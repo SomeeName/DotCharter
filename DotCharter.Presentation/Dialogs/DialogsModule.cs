@@ -47,7 +47,6 @@ public static class DialogsModule
         services.AddSingleton<PackageConversionLauncher>();
         services.AddScoped<IUnsavedChangesScreen, UnsavedChangesViewModel>();
         services.AddScoped<ISetBpmScreen, SetBpmViewModel>();
-        services.AddScoped<IAiToneGenerateScreen, AiToneGenerateViewModel>();
         services.AddScoped<ITempoMapOperationScreen, TempoMapOperationViewModel>();
         services.AddScoped<IAlignBeatGridScreen, AlignBeatGridViewModel>();
         services.AddScoped<IAlignToRecordingScreen, AlignToRecordingViewModel>();
@@ -129,23 +128,6 @@ public static class DialogsModule
                     ? DotCharter.Tone.Audio.ExternalInsert.JuceExternalProcessInsert.ForTonelab(audio)
                     : null));
         services.AddScoped<TonePreviewTargets>();
-        services.AddScoped<DotCharter.Services.Editing.Tones.ToneGenerationRun>();
-        services.AddScoped<ToneDesignerTools>();
-        services.AddScoped<IToneCreatorScreen, ToneCreatorViewModel>();
-        // A factory: its mapper and stem cache come from the app's graph, which a dialog-only container lacks.
-        services.AddSingleton<DotCharter.Services.Ai.Generate.IToneCreator>(sp => DotCharter.Services.Ai.Generate.ToneCreator.CacheOnly(
-            sp.GetRequiredService<DotCharter.Services.Ai.Generate.IRsToneMapper>(),
-            sp.GetRequiredService<DotCharter.Services.Ai.Match.IStemIsolator>()));
-        // The creator's audio check: the real game through tonelab's exchange (offline, only while no live preview
-        // routes audio), the clone and metric of the match lane, the stems cache-only. Factories, for the same reason.
-        services.AddSingleton<DotCharter.Tone.Audio.Tonelab.IGameToneRenderer>(sp => new DotCharter.Tone.Audio.Tonelab.TonelabOfflineRenderer(
-            sp.GetRequiredService<DotCharter.Tone.Audio.Tonelab.ITonelabSession>(), sp.GetService<DotCharter.Tone.Logging.IAppLogger>()));
-        services.AddSingleton<DotCharter.Services.Ai.Generate.IRsToneFeedbackLoop>(sp => DotCharter.Services.Ai.Generate.RsToneFeedbackLoop.CacheOnly(
-            sp.GetRequiredService<DotCharter.Services.Ai.Generate.IRsToneMapper>(),
-            sp.GetRequiredService<DotCharter.Services.Ai.Match.IRigRenderer>(),
-            sp.GetRequiredService<DotCharter.Services.Ai.Match.IToneSimilarity>(),
-            sp.GetRequiredService<DotCharter.Tone.Audio.Tonelab.IGameToneRenderer>(),
-            sp.GetRequiredService<DotCharter.Services.Ai.Match.IStemIsolator>()));
         services.AddScoped<IRocksmithExportScreen, RocksmithExportViewModel>();
         services.AddSingleton<DotCharter.Services.Export.Rocksmith.IRocksmithGameProbe, DotCharter.Services.Export.Rocksmith.RocksmithGameProbe>();
         services.AddScoped(sp => new RocksmithExportServices(

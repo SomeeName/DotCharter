@@ -1,154 +1,151 @@
-﻿// The modal Play Mode raises over a screen: the in-game settings modal (every section, its search, its meter polling).
+﻿// The modal Play Mode raises over a screen: the in-game settings window (every section drawn by its Settings view, Save / Cancel, its meter polling).
 
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Localization;
+using DotCharter.Presentation.Dialogs;
+using DotCharter.Presentation.Screens.Settings;
+using DotCharter.Tests.Presentation.Settings;
+using DotCharter.UI.Controls;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.Views.PlayMode;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DotCharter.Tests.Perf;
 
 public sealed partial class PlayModeScreensUiPerfSmokeTests
 {
     /// <summary>
-    ///     The settings modal (§6.5), section by section. Six panes plus the
-    ///     search results are `IsVisible`-gated siblings inside ONE gated
-    ///     overlay, so a fault on any of them is invisible until the user opens
-    ///     that section — and a pane whose styles failed still ARRANGES, it just
-    ///     has no size. Every one is switched to, laid out and measured.
-    ///     <para>The view model here has no <c>AudioSettingsViewModel</c> and no
-    ///     shell view model above it, so the Devices pane takes its no-engine
-    ///     branch and every `$parent[Window]` path is unresolvable. Both must
-    ///     DEGRADE rather than throw, which is exactly what this asserts.</para>
+    ///     The settings window (§6.5, #1095), section by section, over REAL
+    ///     Settings tabs. Each section pane is an `IsVisible`-gated sibling
+    ///     inside ONE gated overlay and draws a Settings view narrowed to the
+    ///     section's rows, so a fault on any of them is invisible until the user
+    ///     opens that section, and a view whose styles failed still ARRANGES with
+    ///     no size. Every section is switched to, laid out and measured, and its
+    ///     Settings view must measure too.
     /// </summary>
     [Fact]
-    public async Task SettingsModal_laysOutEverySection_andSearchReplacesThePanes()
+    public async Task SettingsModal_laysOutEverySection_overItsSettingsView()
     {
+        using var provider = SettingsModuleTests.Build();
+        using var scope = provider.CreateScope();
+        // Built here so the test disposes it: the window follows the process-wide
+        // localization and would otherwise outlive the dispatch.
+        using var sections = new CuratedSettingsViewModel(scope.ServiceProvider.GetServices<ISettingsTab>(),
+            PlayModeSettingsSections.All, LocalizationService.Instance, new DialogsSlot(), null);
         await WithView((view, vm) =>
         {
             vm.Settings.OpenGameplaySettingsCommand.Execute(null);
             view.UpdateLayout();
 
-            // The three regions.
             AssertLaidOut(view, "GameplaySettingsOverlayCard");
             AssertLaidOut(view, "GameSettingsNav");
             AssertLaidOut(view, "GameSettingsResetButton");
+            AssertLaidOut(view, "GameSettingsSaveButton");
+            AssertLaidOut(view, "GameSettingsCancelButton");
             AssertLaidOut(view, "GameSettingsFullSettingsLink");
 
             var card = Find(view, "GameplaySettingsOverlayCard");
             Assert.Equal(1020, card.Bounds.Width, 1);
             Assert.Equal(660, card.Bounds.Height, 1);
 
-            // The scrim is OPAQUE — a translucent one lets the app bleed
-            // through, which shipped once.
-            var scrim = card.GetVisualAncestors().OfType<Panel>()
-                .First(p => p.Name == "GameplaySettingsOverlay")
-                .GetVisualDescendants().OfType<Border>()
-                .First(b => b.Classes.Contains("FireOverlayScrim"));
+            var overlay = card.GetVisualAncestors().OfType<Panel>().First(p => p.Name == "GameplaySettingsOverlay");
+            var scrim = overlay.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("FireOverlayScrim"));
             Assert.NotNull(scrim.Background);
             Assert.True(scrim.Bounds.Width > 1 && scrim.Bounds.Height > 1);
 
-            // Every section pane, one switch at a time.
-            var panes = PlayModeView.GameplaySettingsPaneNames
-                .Where(n => n != "GameSettingsResultsPane").ToList();
-            for (var section = 0; section < panes.Count; section++)
+            // One rail row per section, each realized and measured.
+            var rail = overlay.GetVisualDescendants().OfType<RadioButton>().Where(r => r.Classes.Contains("FireNavRow")).ToList();
+            Assert.Equal(vm.Settings.Sections.Items.Count, rail.Count);
+            Assert.All(rail, r => Assert.True(r.Bounds is { Width: > 1, Height: > 1 }, $"rail row laid out as {r.Bounds}"));
+
+            var panes = PlayModeView.GameplaySettingsPaneNames;
+            Assert.Equal(panes.Length, vm.Settings.Sections.Items.Count);
+            for (var section = 0; section < panes.Length; section++)
             {
-                vm.Settings.GameplaySettingsSection = section;
+                vm.Settings.Sections.Select(vm.Settings.Sections.Items[section].Key);
                 view.UpdateLayout();
 
                 AssertLaidOut(view, panes[section]);
-                for (var other = 0; other < panes.Count; other++)
+                var pane = Find(view, panes[section]);
+                var settingsViews = pane.GetVisualDescendants().OfType<UserControl>()
+                    .Where(c => c.GetType().Namespace == "DotCharter.UI.Views.Settings").ToList();
+                Assert.True(settingsViews.Count > 0, $"'{panes[section]}' draws no Settings view");
+                Assert.All(settingsViews, v =>
                 {
-                    if (other != section)
-                    {
-                        Assert.False(Find(view, panes[other]).IsVisible,
-                            $"'{panes[other]}' is visible while section {section} is selected — " +
-                            "two panes are stacked on top of each other");
-                    }
-                }
-
-                // The header follows the rail rather than being restated per
-                // pane, so it must never go blank on a switch.
-                Assert.False(string.IsNullOrWhiteSpace(vm.Settings.GameplaySettingsSectionTitle));
-                Assert.False(string.IsNullOrWhiteSpace(vm.Settings.GameplaySettingsSectionSubtitle));
+                    Assert.NotNull(v.DataContext);
+                    Assert.True(v.Bounds is { Width: > 1, Height: > 1 },
+                        $"{v.GetType().Name} in '{panes[section]}' laid out as {v.Bounds} — it rendered nothing");
+                });
+                foreach (var other in panes.Where(n => n != panes[section]))
+                    Assert.False(Find(view, other).IsVisible, $"'{other}' is visible while '{panes[section]}' is selected");
+                Assert.False(string.IsNullOrWhiteSpace(vm.Settings.Sections.SelectedTitle));
+                AssertNarrowedCleanly(pane, panes[section]);
             }
 
-            // Audio: the live meter and the count-in segment really measure.
-            vm.Settings.GameplaySettingsSection = 0;
+            // The live levels strip sits above Settings ▸ Audio, outside Save.
+            vm.Settings.Sections.Select(SettingsPageKeys.Audio);
             view.UpdateLayout();
-            AssertLaidOut(view, "GameSettingsInputMeter");
-            AssertLaidOut(view, "GameSettingsCountIn");
+            AssertLaidOut(view, "GameSettingsLevels");
 
-            // Devices with no audio service: the no-engine branch, not a row of
-            // empty pickers.
-            vm.Settings.GameplaySettingsSection = 1;
-            view.UpdateLayout();
-            AssertLaidOut(view, "GameSettingsDevicesPane");
-            AssertLaidOut(view, "GameSettingsEngineSummary");
-
-            // Search REPLACES the panes. The term is DERIVED from the running
-            // culture's own catalogue, not the literal "volume" this used to
-            // hard-code: `GameplaySettingsCatalog.Search` matches the LOCALIZED
-            // title/description/section, so an English needle finds nothing
-            // under ja-JP and the whole assertion below inverted — the results
-            // pane was correctly hidden and the test read it as a broken pane.
-            // (Found 2026-08-28 running the suite with
-            // DOTCHARTER_HEADLESS_CULTURE=ja-JP.)
-            var firstRowTitle = LocalizationService.Instance[GameplaySettingsCatalog.All[0].TitleKey];
-            Assert.False(string.IsNullOrWhiteSpace(firstRowTitle),
-                "the first catalogue row has no localized title — the search term below would be empty");
-            vm.Settings.GameplaySettingsQuery = firstRowTitle;
-            // Typing coalesces into a Background-priority pass (P1 #16c); a
-            // keystroke's results land on the next dispatcher turn.
-            Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-            view.UpdateLayout();
-            AssertLaidOut(view, "GameSettingsResultsPane");
-            Assert.NotEmpty(vm.Settings.GameplaySettingsResults);
-            // `IsVisible` is the LOCAL value; the panes are hidden wholesale by
-            // their parent while a query is active, which only
-            // `IsEffectivelyVisible` sees.
-            Assert.All(PlayModeView.GameplaySettingsPaneNames.Where(n => n != "GameSettingsResultsPane"),
-                n => Assert.False(Find(view, n).IsEffectivelyVisible,
-                    $"'{n}' is still visible while a search is active — the results paint over live controls"));
-
-            // …and "matched nothing" is its own state with the action that fixes it.
-            vm.Settings.GameplaySettingsQuery = "qzxjvw";
+            // A search with no hit says so instead of leaving a blank pane.
+            vm.Settings.Sections.SearchText = "qzxjvw";
             Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
             view.UpdateLayout();
             AssertLaidOut(view, "GameSettingsNoResults");
-            Assert.Empty(vm.Settings.GameplaySettingsResults);
+            vm.Settings.Sections.SearchText = "";
 
-            vm.Settings.ClearGameplaySettingsSearchCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-            view.UpdateLayout();
-            AssertLaidOut(view, "GameSettingsDevicesPane");
-
-            // Every action in the modal DOES something. A RadioButton counts
-            // through its command; nothing here is decoration.
-            var overlay = card.GetVisualAncestors().OfType<Panel>()
-                .First(p => p.Name == "GameplaySettingsOverlay");
-            // Exact type only: a Slider's PART_DecreaseButton and a ScrollBar's
-            // arrows are RepeatButtons that a template owns, not actions a
-            // screen authored.
+            // Every button in the window DOES something; nothing here is decoration.
             foreach (var button in overlay.GetVisualDescendants().OfType<Button>()
                          .Where(b => b.GetType() == typeof(Button))
-                         .Where(b => !(b.Name ?? "").StartsWith("PART_", StringComparison.Ordinal)))
+                         .Where(b => !(b.Name ?? "").StartsWith("PART_", StringComparison.Ordinal))
+                         .Where(b => b.IsEffectivelyVisible))
             {
                 Assert.True(button.Command != null,
-                    $"a button in the settings modal ('{button.Name ?? button.Content?.ToString()}') has no command");
+                    $"a button in the settings window ('{button.Name ?? button.Content?.ToString()}') has no command");
             }
 
-            foreach (var radio in overlay.GetVisualDescendants().OfType<RadioButton>())
-            {
-                Assert.True(radio.Command != null,
-                    "a rail row / segment in the settings modal switches nothing — that is the exact " +
-                    "fault the front door's practice queue shipped with");
-            }
-
-            vm.Settings.CloseGameplaySettingsCommand.Execute(null);
+            vm.Settings.Sections.CancelCommand.Execute(null);
             view.UpdateLayout();
-        });
+            Assert.False(vm.Settings.IsGameplaySettingsOpen);
+        }, settings: state => new PlayModeSettingsViewModel(state, LocalizationService.Instance, sections));
+    }
+
+    /// <summary>
+    ///     A section narrowed to some rows must look like a page built for them:
+    ///     a hidden row gives its space back (its item container hides too, so a
+    ///     two-up grid closes the hole), a group with no row left hides with its
+    ///     header, consecutive groups sit a group gap apart, and no label is cut
+    ///     short.
+    /// </summary>
+    private static void AssertNarrowedCleanly(Control pane, string name)
+    {
+        var shown = pane.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();
+
+        foreach (var container in shown.OfType<ContentPresenter>().Where(c => c.GetVisualParent() is Panel && c.Child is { IsVisible: false } && c.Bounds.Height > 0))
+            Assert.Fail($"'{name}': an item container stays visible around the hidden row '{container.DataContext}' and keeps its cell ({container.Bounds})");
+
+        var groups = shown.OfType<Border>().Where(b => b.Classes.Contains("SettingsGroup")).ToList();
+        foreach (var group in groups)
+        {
+            var hasRow = group.GetVisualDescendants().OfType<Control>()
+                .Any(c => c.IsEffectivelyVisible && c is ToggleButton or ComboBox or RangeBase or TextBox or NumericUpDown or KeybindCaptureBox);
+            Assert.True(hasRow, $"'{name}': a group shows its header with no row under it ({group.Bounds})");
+        }
+
+        var tops = groups.Select(g => (Top: g.TranslatePoint(default, pane)!.Value.Y, g.Bounds.Height)).OrderBy(g => g.Top).ToList();
+        for (var i = 1; i < tops.Count; i++)
+        {
+            var gap = tops[i].Top - (tops[i - 1].Top + tops[i - 1].Height);
+            Assert.True(gap <= 48, $"'{name}': {gap:F0} px of empty space between two groups");
+        }
+
+        foreach (var text in shown.OfType<TextBlock>().Where(t => t.TextLayout.TextLines.Any(l => l.HasCollapsed)))
+            Assert.Fail($"'{name}': the label '{text.Text}' is cut short at {text.Bounds.Width:F0} px");
     }
 
     /// <summary>
@@ -182,7 +179,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             vm.Settings.PollGameplaySettingsMeters();
             Assert.Equal(afterOpen + 1, vm.Settings.GameplaySettingsMeterPolls);
 
-            vm.Settings.CloseGameplaySettingsCommand.Execute(null);
+            vm.Settings.IsGameplaySettingsOpen = false;
             view.UpdateLayout();
             Assert.False(view.IsMeterClockRunning, "the meter clock outlived the modal");
 

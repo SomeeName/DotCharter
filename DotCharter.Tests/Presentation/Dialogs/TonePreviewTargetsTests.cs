@@ -259,9 +259,7 @@ public sealed class TonePreviewTargetsTests : IDisposable
         var history = new HistoryService(logger);
         var edit = new ChartEditDialogServices(RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy, history,
             new ProjectState { ActiveProject = project }, new FakeConfigurationService(), FakeLocalization.English(), logger);
-        var vm = new ToneDesignerViewModel(edit, new FakeFileStorageService(), targets,
-            new ToneDesignerTools(new DotCharter.Services.Editing.Tones.ToneGenerationRun(history, new ExportTargetWriter(), logger),
-                new DotCharter.Presentation.Dialogs.DialogsSlot()), new DialogMemory(),
+        var vm = new ToneDesignerViewModel(edit, new FakeFileStorageService(), targets, new DialogMemory(),
             DotCharter.Services.Plugins.PackageFeatures.All);
 
         Assert.True(vm.HasSelectedTone);

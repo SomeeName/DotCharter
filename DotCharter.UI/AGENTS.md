@@ -53,7 +53,7 @@ How each rule was learned is in `git log -p DotCharter.UI/AGENTS.md`.
   freeze-frame for an overlay** — `UI/Preview3DComposedOnlyTests` fails on a
   `NativeControlHost` in this assembly or a path switch in `AppConfig`.
   `Views/Shell/MainWindowCapture`'s `PrintWindow` capture stays for the pause/fail
-  backdrop and the highway screenshot (it reads the composed surface; Avalonia's
+  backdrop (it reads the composed surface; Avalonia's
   render-to-bitmap does not).
 - **Popups live IN the window** (`OverlayPopups = true` in `Program.cs`).
   **The default Win32 composition mode must still stay transparency-capable**
@@ -63,7 +63,8 @@ How each rule was learned is in `git log -p DotCharter.UI/AGENTS.md`.
   [docs/agents/ui/rendering-perf/presentation-paths.md](../docs/agents/ui/rendering-perf/presentation-paths.md).
   Because they are in-window, a bring-into-view raised INSIDE a popup could
   scroll the page behind it; `Platform/PopupBringIntoViewPolicy` stops it at the
-  `Popup` (#48).
+  `Popup` (#48). `Platform/PopupWheelPolicy` does the same for wheel notches
+  (#1159, tooltips exempt; `PopupWheelUiPerfSmokeTests`).
 - **A bare wheel notch over a scrolling pane scrolls it — never edits a value.**
   `Platform/SliderWheelPolicy` (tunnel, on `ScrollViewer`) covers `Slider` and
   every `Platform/IWheelAdjustable`. A custom control that edits on the wheel

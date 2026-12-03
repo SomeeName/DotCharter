@@ -42,7 +42,7 @@ public sealed partial class SaveCompanionServiceTests
             AppConfig = new AppConfig
             {
                 SaveCompanionPsarc = true,
-                ExportApplyDlcBuilderFixes = false, ExportGenerateDynamicDifficulty = false
+                ExportApplyDlcBuilderFixes = false, ExportXmlHardestLevelOnly = true
             }
         };
         var logger = new FakeAppLogger();

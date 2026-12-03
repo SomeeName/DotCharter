@@ -68,6 +68,7 @@ public sealed class LiveNoteMatcherLeveledLoadTests
     {
         var arr = TwoPhraseTwoLevelArr();
         arr.PhraseInfos["intro"] = new PhraseInfo(maxDifficulty: 0, solo: false);
+        arr.Levels[1].Notes[0].Fret = 1; // the intro's level 1 is a copy of its level 0
         var matcher = new LiveNoteMatcher();
 
         matcher.Load(arr, Beats(), _ => 99);

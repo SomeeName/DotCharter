@@ -1,7 +1,6 @@
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Presentation.Contracts.Dialogs;
-using DotCharter.Services.Import.Audio;
 using DotCharter.Services.Session;
 
 namespace DotCharter.Presentation.Fakes.Dialogs;
@@ -9,13 +8,13 @@ namespace DotCharter.Presentation.Fakes.Dialogs;
 /// <summary>A services-free <see cref="INewProjectScreen" />; Create answers the details shown.</summary>
 public sealed class FakeNewProjectScreen : FakeDialog<NewProjectDetails?>, INewProjectScreen
 {
-    private FakeNewProjectScreen(bool chooser, bool extracting, string artist = "", string title = "",
+    private FakeNewProjectScreen(bool extracting, string artist = "", string title = "",
         string album = "", string year = "", string date = "", string genre = "", string japaneseArtist = "",
-        string japaneseTitle = "", bool suggestion = false, byte[]? cover = null, bool sortFields = false)
+        string japaneseTitle = "", bool suggestion = false, byte[]? cover = null, bool sortFields = false,
+        FakeCoverCropPart? crop = null)
     {
-        IsChooserStage = chooser;
         IsExtracting = extracting;
-        IsFormStage = !chooser && !extracting;
+        IsFormStage = !extracting;
         Artist = artist;
         Title = title;
         Album = album;
@@ -30,13 +29,11 @@ public sealed class FakeNewProjectScreen : FakeDialog<NewProjectDetails?>, INewP
         TitleSort = title;
         AlbumSort = album;
         DlcKey = artist.Length > 0 ? "DCPolkadotStSakasma" : "";
-        HasOriginalScriptOffer = !suggestion && !chooser && !extracting && artist.Length > 0 && japaneseArtist.Length > 0 && artist == japaneseArtist;
+        HasOriginalScriptOffer = !suggestion && !extracting && artist.Length > 0 && japaneseArtist.Length > 0 && artist == japaneseArtist;
         MoveToOriginalScriptCommand = new RelayCommand(() => { });
-        CoverArtPng = cover;
-        ChooseAudioCommand = new RelayCommand(() => { });
-        StartWithoutAudioCommand = new RelayCommand(() => { });
+        Cover = new FakeCoverArtPart(cover, crop);
+        ChangeAudioCommand = new RelayCommand(() => { });
         ApplyNameSuggestionCommand = new RelayCommand(() => { });
-        BackCommand = new RelayCommand(() => { });
         CreateCommand = Answer(new NewProjectDetails(artist, title, album, year, date, genre, japaneseArtist,
             japaneseTitle, cover, null));
         CancelCommand = Answer(null);
@@ -45,43 +42,41 @@ public sealed class FakeNewProjectScreen : FakeDialog<NewProjectDetails?>, INewP
     public static IReadOnlyList<FakeVariant<INewProjectScreen>> Variants { get; } =
     [
         new(FakeVariantNames.Default, Default),
-        new("Chooser", Chooser),
         new(FakeVariantNames.Empty, Empty),
         new(FakeVariantNames.LongText, LongText),
         new(FakeVariantNames.Full, Full),
         new(FakeVariantNames.Busy, Busy),
-        new("NonLatinNames", NonLatinNames)
+        new("NonLatinNames", NonLatinNames),
+        new("CoverCrop", CoverCrop)
     ];
 
-    public static FakeNewProjectScreen NonLatinNames() => new(false, false, "ヨルシカ", "だから僕は音楽を辞めた",
+    public static FakeNewProjectScreen NonLatinNames() => new(false, "ヨルシカ", "だから僕は音楽を辞めた",
         "エルマ", "2019", "2019-04-10", "J-Pop", "ヨルシカ", "だから僕は音楽を辞めた", suggestion: false);
 
     /// <summary>The form after an audio pick: Create is the default button there.</summary>
-    public static FakeNewProjectScreen Default() => new(false, false, "Polkadot Stingray", "Sakasma", "Ultra Pop", "2019");
+    public static FakeNewProjectScreen Default() => new(false, "Polkadot Stingray", "Sakasma", "Ultra Pop", "2019");
 
-    /// <summary>The first stage: pick the audio or start without.</summary>
-    public static FakeNewProjectScreen Chooser() => new(chooser: true, extracting: false);
-
-    /// <summary>"Start without audio": the plain, empty form.</summary>
-    public static FakeNewProjectScreen Empty() => new(chooser: false, extracting: false);
+    /// <summary>A file with no tags: the plain, empty form.</summary>
+    public static FakeNewProjectScreen Empty() => new(extracting: false);
 
     /// <summary>Japanese tags with a Latin-name suggestion on offer, and a German genre.</summary>
-    public static FakeNewProjectScreen LongText() => new(false, false, "ヨルシカ", "だから僕は音楽を辞めた",
+    public static FakeNewProjectScreen LongText() => new(false, "ヨルシカ", "だから僕は音楽を辞めた",
         "エルマ（初回限定盤）", "2019", "2019-04-10", "Alternativer Rock / Japanischer Indie-Pop",
         "ヨルシカ", "だから僕は音楽を辞めた", suggestion: true);
 
     /// <summary>Every field filled from the tags, with a cover.</summary>
-    public static FakeNewProjectScreen Full() => new(false, false, "Polkadot Stingray", "Sakasma", "Ultra Pop",
+    public static FakeNewProjectScreen Full() => new(false, "Polkadot Stingray", "Sakasma", "Ultra Pop",
         "2019", "2019-11-13", "J-Rock", cover: FakeCover.Png, sortFields: true);
 
-    /// <summary>Reading the tags off the picked file.</summary>
-    public static FakeNewProjectScreen Busy() => new(chooser: false, extracting: true);
+    /// <summary>A picked picture in the square crop step, part-way through.</summary>
+    public static FakeNewProjectScreen CoverCrop() => new(false, "Polkadot Stingray", "Sakasma", "Ultra Pop", "2019",
+        cover: FakeCover.Png, crop: FakeCoverCropPart.MidCrop());
 
-    public bool IsChooserStage { get; }
+    /// <summary>Reading the tags off the picked file.</summary>
+    public static FakeNewProjectScreen Busy() => new(extracting: true);
+
     public bool IsExtracting { get; }
     public bool IsFormStage { get; }
-    public string AcceptedAudioFormats { get; } = string.Join(" · ",
-        AudioFileTypes.Extensions.Select(e => e.TrimStart('.').ToUpperInvariant()));
     public string Artist { get; set; }
     public string Title { get; set; }
     public string JapaneseArtist { get; set; }
@@ -89,8 +84,7 @@ public sealed class FakeNewProjectScreen : FakeDialog<NewProjectDetails?>, INewP
     public string Album { get; set; }
     public string AlbumYear { get; set; }
     public string Genre { get; set; }
-    public byte[]? CoverArtPng { get; }
-    public bool HasCoverArt => CoverArtPng != null;
+    public ICoverArtPart Cover { get; }
     public bool HasNameSuggestion { get; }
     public bool ShowJapaneseFields { get; set; }
     public bool ShowSortFields { get; set; }
@@ -103,10 +97,9 @@ public sealed class FakeNewProjectScreen : FakeDialog<NewProjectDetails?>, INewP
     public string ToolVersion => "DotCharter v1.3.0";
     public bool HasOriginalScriptOffer { get; }
     public ICommand MoveToOriginalScriptCommand { get; }
-    public ICommand ChooseAudioCommand { get; }
-    public ICommand StartWithoutAudioCommand { get; }
+    public ICommand ChangeAudioCommand { get; }
     public ICommand ApplyNameSuggestionCommand { get; }
-    public ICommand BackCommand { get; }
+    public Task UseAudioAsync(string audioFilePath) => Task.CompletedTask;
     public ICommand CreateCommand { get; }
     public ICommand CancelCommand { get; }
 }

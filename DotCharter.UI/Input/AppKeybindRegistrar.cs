@@ -98,10 +98,6 @@ public class AppKeybindRegistrar
         // engine pauses itself there and nothing told the view model).
         _registry.Register(() => _projectState.Keybinds.PlayPause,
             () => _transport.TogglePlayPauseCommand.Execute(null));
-        // v0.32 one-key screenshot (fixed key, the `Key.Add` precedent —
-        // no Keybinds-schema entry needed for a fixed binding).
-        _registry.Register(() => Key.F12,
-            () => _shell.Export.CaptureHighwayScreenshotCommand.Execute(null), "CaptureHighwayScreenshot");
 
         // The transport bar's grouped popovers. `Play Menus.dc.html` prints
         // these three chords in the Mix / Tools / Tracks footers, and until they
@@ -233,7 +229,6 @@ public class AppKeybindRegistrar
         });
         _registry.Register(() => _projectState.Keybinds.ToggleInspector, () => _shell.ToggleInspectorCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.TogglePreview3D, () => _shell.TogglePreviewCommand.Execute(null));
-        _registry.Register(() => _projectState.Keybinds.ToggleAiChat, () => _shell.ToggleAiChatCommand.Execute(null));
 
         // === Global Editing ===
         _registry.Register(() => _projectState.Keybinds.Undo, () => _globalEditing.Undo());

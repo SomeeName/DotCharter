@@ -14,7 +14,8 @@
          by INDEX, which resolves against an empty list on every refresh (this
          repo's own rule, linted by `UI/IssueDotSeverityTests`). -->
     <DataTemplate x:Key="FirePopoverHistoryRow" x:DataType="dialogVms:HistoryPreviewItem">
-        <Button AutomationProperties.Name="{Binding Description}" Theme="{StaticResource FirePopoverHistoryRowButton}" Classes="FirePopoverHistoryRow" Classes.Current="{Binding IsCurrent}">
+        <Button AutomationProperties.Name="{Binding Description}" Theme="{StaticResource FirePopoverHistoryRowButton}" Classes="FirePopoverHistoryRow" Classes.Current="{Binding IsCurrent}"
+                Command="{Binding Jump}">
             <Grid ColumnDefinitions="Auto,*,Auto,52"
                   ColumnSpacing="{StaticResource FireSpaceMd}">
                 <!-- The glow is on the BORDER: Avalonia puts `BoxShadow` on a

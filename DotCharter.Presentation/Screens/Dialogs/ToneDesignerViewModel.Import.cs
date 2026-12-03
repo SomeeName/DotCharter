@@ -1,14 +1,11 @@
-// The Tone designer's tones from elsewhere: another package's definitions, a tone file, the tone rig, and tones generated from the song's own audio.
+// The Tone designer's tones from elsewhere: a package, a tone file and the tone rig; and a tone exported to a file.
 using System.Windows.Input;
-using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Project;
 using DotCharter.Presentation.Contracts.Dialogs;
-using DotCharter.Presentation.Dialogs;
 using DotCharter.Services.Editing.Tones;
 using DotCharter.Services.State;
 using DotCharter.Services.Plugins;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
-using DotCharter.Tone.Audio.Dsp.Tones;
 using DotCharter.Tone.Infrastructure.Configuration;
 using DotCharter.Tone.Infrastructure.Storage;
 
@@ -18,10 +15,7 @@ public sealed partial class ToneDesignerViewModel
 {
     public bool CanImportFromPackages { get; }
 
-    /// <summary>Reads a DLC Builder tone file (tone JSON, tone XML or an <c>.rs2dlc</c>) into the project, in every build.</summary>
-    public ICommand ImportToneFileCommand => _importToneFile ??= new AsyncRelayCommand(ImportToneFileAsync);
-
-    private AsyncRelayCommand? _importToneFile;
+    public string ImportTip => _edit.Localization[CanImportFromPackages ? "Dialog_Tones_Import_Tip" : "Dialog_Tones_ImportNoPackages_Tip"];
 
     /// <summary>Opens the review of the closest Rocksmith tone for the rig being played (<see cref="RigImport" />).</summary>
     public ICommand ImportFromToneRigCommand => RigImporter.Command;
@@ -48,99 +42,73 @@ public sealed partial class ToneDesignerViewModel
         return importer;
     }
 
-    /// <summary>Opens the AI tone creator over the selected tone (<see cref="ToneCreatorViewModel" />).</summary>
-    public ICommand CreateWithAiCommand => _createWithAi ??= new AsyncRelayCommand(CreateWithAiAsync);
-
-    private AsyncRelayCommand? _createWithAi;
-
-    /// <summary>
-    ///     The creator writes the project itself, as ONE undo step, so everything buffered here is committed first and
-    ///     the rows are rebuilt from the project after: a stale slot row would write its old text back on close.
-    /// </summary>
-    private async Task CreateWithAiAsync()
+    /// <summary>One picker for every kind of tone source; the content says which it is.</summary>
+    private async Task ImportAsync()
     {
         if (_project is null) return;
-        CommitPendingEdit();
-        CommitSlotAssignments();
-        IsPreviewOn = false;
-        _liveEdit?.EndToneEditPreview();
-        string? key;
-        try
-        {
-            key = await _tools.Dialogs.ShowAsync(new ToneCreatorRequest(SelectedTone?.Key, SelectedTone?.Name, _preview));
-        }
-        catch (InvalidOperationException ex)
-        {
-            _edit.Logger.Error(AppLogCategory.Project, "The AI tone creator could not open.", ex);
-            return;
-        }
-
-        if (string.IsNullOrEmpty(key)) return;
-        RebuildProjectTones(key);
-        RebuildArrangementRows();
-        ImportStatus = _edit.Localization.Format("Dialog_ToneCreator_Accepted", key);
-    }
-
-    private async Task ImportTonesFromPsarcAsync()
-    {
-        if (_project is null || !CanImportFromPackages) return;
         var loc = _edit.Localization;
-        var path = await _storage.OpenFilePickerAsync(loc["Picker_SelectPsarcTones"],
-            [new FilePickerFilter("Rocksmith Package", ["*.psarc"]), FilePickerFilters.AllFiles],
-            _edit.Config.StartFolder(c => c.LastPsarcToneDir));
+        string[] patterns = CanImportFromPackages ? ["*.psarc", "*.json", "*.xml", "*.rs2dlc"] : ["*.json", "*.xml", "*.rs2dlc"];
+        var path = await _storage.OpenFilePickerAsync(loc["Picker_SelectToneFile"],
+            [new FilePickerFilter(loc.Format("Picker_ToneFiles", string.Join(", ", patterns.Select(p => p[1..]))), patterns), FilePickerFilters.AllFiles],
+            _edit.Config.StartFolder(c => c.LastToneFileDir));
         if (string.IsNullOrEmpty(path)) return;
-        _edit.Config.RememberFileFolder(path, (c, d) => c.LastPsarcToneDir = d);
+        _edit.Config.RememberFileFolder(path, (c, d) => c.LastToneFileDir = d);
 
         try
         {
-            var definitions = await Task.Run(() => PackageTones.Read(path));
-            var added = 0;
-            foreach (var definition in definitions)
+            var isPackage = await ToneFileImport.IsBinaryAsync(path);
+            if (isPackage && !CanImportFromPackages)
             {
-                if (_memory.ImportedTones.Any(t => string.Equals(t.Key, definition.Key, StringComparison.Ordinal))) continue;
-                _memory.ImportedTones.Add(new ToneDefinition { Key = definition.Key, Name = definition.Name, Json = definition.Json });
-                ImportedTones.Add(new ImportedToneItem { Key = definition.Key, Name = definition.Name });
-                added++;
+                ImportStatus = loc["Dialog_Tones_PackagesNotRead"];
+                return;
             }
 
-            ImportStatus = loc.Plural("Dialog_Tones_ImportResultOne", "Dialog_Tones_ImportResult", added);
-            OnPropertyChanged(nameof(HasImportedTones));
-            _edit.Logger.Info(AppLogCategory.Project, $"Tone designer imported {added} tone definition(s) from '{path}'.");
+            IReadOnlyList<ToneDefinition> found = isPackage
+                ? await Task.Run(() => PackageTones.Read(path).Select(t => new ToneDefinition { Key = t.Key, Name = t.Name, Json = t.Json }).ToList())
+                : [.. (await ToneFileImport.ReadAsync(path)).Select(t => new ToneDefinition { Key = t.Key, Name = t.Name, Json = t.Json })];
+            _edit.Logger.Info(AppLogCategory.Project, $"Tone designer read {found.Count} tone(s) from '{path}'.");
+            if (found.Count == 0) ImportStatus = loc["Dialog_Tones_ImportNothing"];
+            else if (found.Count == 1) AddDefinitions(found);
+            else ListImported(found);
         }
         catch (Exception ex)
         {
+            // The package reader is a plugin: what it throws on a broken file is its own.
             _edit.Logger.Warning(AppLogCategory.Project, $"Tone import failed. Path='{path}'.", ex);
             ImportStatus = loc.Format("Dialog_Tones_ImportFailed", ex.Message);
         }
     }
 
-    /// <summary>
-    ///     Reads a DLC Builder tone file (a tone JSON or XML, or a project's Tones) and adds every
-    ///     tone whose key the project does not own, as ONE undo step. Skipped keys are named in the
-    ///     status line; a file that cannot be read is said there and logged, never thrown.
-    /// </summary>
-    private async Task ImportToneFileAsync()
+    /// <summary>Several tones wait in the imported list for the user to choose. A key already listed takes the new body and is named.</summary>
+    private void ListImported(IReadOnlyList<ToneDefinition> found)
     {
-        if (_project is null) return;
         var loc = _edit.Localization;
-        var path = await _storage.OpenFilePickerAsync(loc["Picker_SelectToneFile"],
-            [new FilePickerFilter(loc["Picker_ToneFiles"], ["*.json", "*.xml", "*.rs2dlc"]), FilePickerFilters.AllFiles],
-            _edit.Config.StartFolder(c => c.LastToneFileDir));
-        if (string.IsNullOrEmpty(path)) return;
-        _edit.Config.RememberFileFolder(path, (c, d) => c.LastToneFileDir = d);
-
-        IReadOnlyList<RsToneFileTone> tones;
-        try
+        var updated = new List<string>();
+        foreach (var tone in found)
         {
-            tones = await ToneFileImport.ReadAsync(path);
-        }
-        catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException)
-        {
-            _edit.Logger.Warning(AppLogCategory.Project, $"Tone file import failed. Path='{path}'.", ex);
-            ImportStatus = loc.Format("Dialog_Tones_ImportFailed", ex.Message);
-            return;
+            var at = _memory.ImportedTones.FindIndex(t => ToneKeyEdits.Same(t.Key, tone.Key));
+            var item = new ImportedToneItem { Key = tone.Key, Name = tone.Name };
+            if (at < 0)
+            {
+                _memory.ImportedTones.Add(tone);
+                ImportedTones.Add(item);
+                continue;
+            }
+
+            updated.Add(tone.Key);
+            _memory.ImportedTones[at] = tone;
+            ImportedTones[at] = item;
         }
 
+        OnPropertyChanged(nameof(HasImportedTones));
+        var text = loc.Plural("Dialog_Tones_ImportResultOne", "Dialog_Tones_ImportResult", found.Count);
+        ImportStatus = updated.Count == 0 ? text : text + " " + loc.Format("Dialog_Tones_ListUpdated", string.Join(", ", updated));
+    }
+
+    /// <summary>Adds every tone whose key the project does not own, verbatim and as ONE undo step; the status line names the added and the skipped.</summary>
+    private void AddDefinitions(IReadOnlyList<ToneDefinition> tones)
+    {
+        var loc = _edit.Localization;
         CommitPendingEdit();
         var taken = new HashSet<string>(ProjectTones.Select(t => t.Key.Trim()), StringComparer.OrdinalIgnoreCase);
         var added = new List<ToneDefinition>();
@@ -153,7 +121,7 @@ public sealed partial class ToneDesignerViewModel
 
         if (added.Count > 0)
         {
-            var actions = added.Select(d => (IChartAction)new UpsertToneDefinitionAction(_project, null, d)).ToList();
+            var actions = added.Select(d => (IChartAction)new UpsertToneDefinitionAction(_project!, null, d)).ToList();
             Record(actions.Count == 1 ? actions[0] : new CompositeAction(actions) { LabelKey = "History_ImportToneFile" });
             foreach (var d in added) ProjectTones.Add(new ProjectToneItem(d.Key, d.Name, d.Json));
             OnTonesChanged();
@@ -164,54 +132,41 @@ public sealed partial class ToneDesignerViewModel
         if (added.Count > 0) parts.Add(loc.Format("Dialog_Tones_FileAdded", string.Join(", ", added.Select(d => d.Key))));
         if (skipped.Count > 0) parts.Add(loc.Format("Dialog_Tones_FileSkipped", string.Join(", ", skipped)));
         ImportStatus = string.Join(" ", parts);
-        _edit.Logger.Info(AppLogCategory.Project,
-            $"Tone designer read '{path}': added {added.Count} tone(s), skipped {skipped.Count} already in the project.");
+        _edit.Logger.Info(AppLogCategory.Project, $"Tone designer added {added.Count} imported tone(s), skipped {skipped.Count} already in the project.");
     }
 
-    /// <summary>Copies an imported body into the project verbatim, undoably; a key the project already owns is refused.</summary>
     private void AddImportedToProject(IImportedTone? item)
     {
         if (item is null || _project is null) return;
-        if (_memory.ImportedTones.FirstOrDefault(t => t.Key == item.Key) is not { } imported) return;
-        if (ProjectTones.Any(t => string.Equals(t.Key.Trim(), item.Key.Trim(), StringComparison.OrdinalIgnoreCase)))
-        {
-            ImportStatus = _edit.Localization.Format("Dialog_Tones_AlreadyInProject", item.Key);
-            return;
-        }
-
-        CommitPendingEdit();
-        Upsert(null, new ToneDefinition { Key = imported.Key, Name = imported.Name, Json = imported.Json });
-        ImportStatus = _edit.Localization.Format("Dialog_Tones_AddedToProject", item.Key);
-        _edit.Logger.Info(AppLogCategory.Project, $"Tone designer added imported tone '{item.Key}' to the project.");
+        if (_memory.ImportedTones.FirstOrDefault(t => t.Key == item.Key) is { } imported) AddDefinitions([imported]);
     }
 
-    /// <summary>
-    ///     One tone per tone change PLACED on the arrangement the charter is looking at, from the
-    ///     audio it governs (<see cref="DotCharter.Services.Editing.Tones.ToneGenerationRun" />). Every
-    ///     arrangement at once would author tones into arrangements the charter is not working on.
-    /// </summary>
-    /// <remarks>
-    /// The decode and analysis run in <c>Task.Run</c>, so the window stays live while the
-    ///     song is read. The command is busy, and so disabled, while it runs; the edits are written
-    ///     back here, on the UI thread.
-    /// </remarks>
-    private async Task GenerateTonesFromAudioAsync()
+    private void AddAllImported()
     {
-        if (_project is null) return;
-        CommitPendingEdit();
-        var arrangement = _edit.State.ActiveArrangement ?? Arrangements.FirstOrDefault()?.Arrangement;
-        if (arrangement is null || arrangement.ToneChanges.Count == 0)
-        {
-            ImportStatus = _edit.Localization["Dialog_Tones_GenerateNoChanges"];
-            return;
-        }
+        if (_project is not null && _memory.ImportedTones.Count > 0) AddDefinitions([.. _memory.ImportedTones]);
+    }
 
-        ImportStatus = _edit.Localization["Dialog_Tones_GenerateRunning"];
-        var input = ToneGenerationRun.Capture(_project, arrangement, _edit.State.CurrentProjectPath);
-        var plan = await Task.Run(() => _tools.Estimate.Analyse(input));
-        var outcome = _tools.Estimate.Apply(_project, arrangement, plan);
-        RebuildProjectTones(outcome.Generated.Count > 0 ? outcome.Generated[^1].Key : SelectedTone?.Key);
-        RebuildArrangementRows();
-        ImportStatus = outcome.Describe(_edit.Localization);
+    /// <summary>The selected tone to a file, buffered edits included. The file name's extension picks JSON or XML.</summary>
+    private async Task ExportToneAsync()
+    {
+        CommitPendingEdit();
+        if (SelectedTone is not { } tone) return;
+        var loc = _edit.Localization;
+        var path = await _storage.SaveFilePickerAsync(loc["Picker_SaveToneFile"], tone.Key + ToneFileExport.JsonExtension,
+            [new FilePickerFilter(loc["Picker_ToneJson"], ["*" + ToneFileExport.JsonExtension]), new FilePickerFilter(loc["Picker_ToneXml"], ["*" + ToneFileExport.XmlExtension])],
+            _edit.Config.StartFolder(c => c.LastToneFileDir));
+        if (string.IsNullOrEmpty(path)) return;
+        _edit.Config.RememberFileFolder(path, (c, d) => c.LastToneFileDir = d);
+        try
+        {
+            var written = await ToneFileExport.WriteAsync(path, tone.Json);
+            ImportStatus = loc.Format("Dialog_Tones_Exported", tone.Key, Path.GetFileName(written));
+            _edit.Logger.Info(AppLogCategory.Project, $"Tone designer exported tone '{tone.Key}' to '{written}'.");
+        }
+        catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException)
+        {
+            _edit.Logger.Warning(AppLogCategory.Project, $"Tone export failed. Path='{path}'.", ex);
+            ImportStatus = loc.Format("Dialog_Tones_ExportFailed", ex.Message);
+        }
     }
 }

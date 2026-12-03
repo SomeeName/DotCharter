@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:contracts="using:DotCharter.Presentation.Contracts.Dialogs"
+             xmlns:converters="using:DotCharter.UI.Converters"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Dialogs.CoverCropView"
+             x:DataType="contracts:ICoverCropPart"
+             x:CompileBindings="True">
+
+    <!-- The square crop step New project and Song metadata share. The frame is a
+         fixed square; the picture moves and scales under it (drag, wheel, slider),
+         and the preview beside it is the same frame scaled down: the cover as it
+         will be saved. The placement comes from the part, in frame pixels. Its
+         Cancel and Use this crop sit in the hosting dialog's footer, which keeps
+         its place while the step is open. -->
+    <StackPanel>
+        <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel" Margin="{DynamicResource FireGapRowSm}"
+                   Text="{localization:Loc Dialog_Cover_CropTitle}" />
+        <TextBlock Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" TextWrapping="Wrap" Margin="{DynamicResource FireGapRowSm}"
+                   Text="{localization:Loc Dialog_Cover_CropHint}" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource FireSpaceXl}" Margin="{DynamicResource FireGapRowLg}">
+            <Border x:Name="CropFrame" Grid.Column="0" ClipToBounds="True" Cursor="SizeAll"
+                    Background="{DynamicResource FireBorder}"
+                    BorderBrush="{DynamicResource FireAccent}" BorderThickness="2">
+                <Canvas x:Name="CropCanvas" Width="{Binding FrameSize}" Height="{Binding FrameSize}" ClipToBounds="True">
+                    <Image x:Name="CropImage" AutomationProperties.AccessibilityView="Raw" Stretch="Fill"
+                           Source="{Binding SourceBytes, Converter={x:Static converters:PngBytesToBitmapConverter.Instance}}"
+                           Canvas.Left="{Binding ImageLeft}" Canvas.Top="{Binding ImageTop}"
+                           Width="{Binding ImageWidth}" Height="{Binding ImageHeight}" />
+                </Canvas>
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Top">
+                <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" Text="{localization:Loc Dialog_Cover_Preview}" />
+                <Border Width="96" Height="96" HorizontalAlignment="Left" ClipToBounds="True"
+                        CornerRadius="{DynamicResource FireRadiusCard}"
+                        BorderBrush="{DynamicResource FireBorder}" BorderThickness="1" Margin="{DynamicResource FireGapRowSm}">
+                    <Viewbox x:Name="PreviewImage" Stretch="Uniform">
+                        <Canvas Width="{Binding FrameSize}" Height="{Binding FrameSize}" ClipToBounds="True">
+                            <Image AutomationProperties.AccessibilityView="Raw" Stretch="Fill"
+                                   Source="{Binding SourceBytes, Converter={x:Static converters:PngBytesToBitmapConverter.Instance}}"
+                                   Canvas.Left="{Binding ImageLeft}" Canvas.Top="{Binding ImageTop}"
+                                   Width="{Binding ImageWidth}" Height="{Binding ImageHeight}" />
+                        </Canvas>
+                    </Viewbox>
+                </Border>
+                <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" Text="{localization:Loc Dialog_Cover_Zoom}" />
+                <Slider x:Name="CropZoom" Classes="FireSlider" Minimum="{Binding MinZoom}" Maximum="{Binding MaxZoom}"
+                        Value="{Binding Zoom, Mode=TwoWay}" SmallChange="0.1" LargeChange="0.5"
+                        AutomationProperties.Name="{localization:Loc Dialog_Cover_Zoom}" />
+                <TextBlock x:Name="SoftNote" Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" TextWrapping="Wrap"
+                           IsVisible="{Binding IsUpscaled}" Text="{localization:Loc Dialog_Cover_SoftNote}" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</UserControl>

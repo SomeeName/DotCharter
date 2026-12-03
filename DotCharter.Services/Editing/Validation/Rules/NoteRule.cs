@@ -132,20 +132,10 @@ public sealed class NoteRule : IArrangementRule
         int index, double timeMs)
     {
         var note = level.Notes[index];
-
-        // A tap is not legato from the previous note, and a hammer-on with other sounds played
-        // since the previous note on its string is a hammer-on from nowhere (a fretting-hand
-        // tap, how Rocksmith charts one): repeating the fret is the point of both. Measured
-        // on a tapping CDLC, every one of its 193 findings was one of these two.
-        if (note.Hopo is HopoType.HammerOn or HopoType.PullOff)
+        if (IsHopoIntoSameFret(context, level, index))
         {
-            var prev = FindPreviousNoteOnSameString(level.Notes, index);
-            if (prev != null && prev.Fret == note.Fret
-                && (note.Hopo == HopoType.PullOff || !SoundsBetween(level, prev.Position, note.Position)))
-            {
-                issues.Add(ArrangementIssues.Note(ArrangementIssueType.HopoIntoSameNote, note, timeMs,
-                    "Validation_HopoIntoSameNote"));
-            }
+            issues.Add(ArrangementIssues.Note(ArrangementIssueType.HopoIntoSameNote, note, timeMs,
+                "Validation_HopoIntoSameNote"));
         }
 
         if (note.Hopo != HopoType.PullOff || note.Fret <= 0) return;
@@ -159,6 +149,41 @@ public sealed class NoteRule : IArrangementRule
             issues.Add(ArrangementIssues.Note(ArrangementIssueType.PositionShiftIntoPullOff, note, timeMs,
                 "Validation_PositionShiftIntoPullOffNote"));
         }
+    }
+
+    /// <summary>
+    ///     I31: a hammer-on or pull-off onto the fret its string is already on. Follows DLC Builder's
+    ///     check (Rocksmith2014.NET, InstrumentalChecker.fs "Check for HOPO on same fret as previous
+    ///     note", with findPreviousNoteOnSameString and findPreviousChordUsingSameString from Utils.fs):
+    ///     the string is on the fret the previous sound on it ENDS on, so a note that slides (pitched or
+    ///     not) leaves it on its slide target, and a chord played after that note counts instead of it.
+    ///     <para>
+    ///         A tap is not legato from the previous note, so it is never checked. A hammer-on with other
+    ///         strings played since the previous sound on its string is a hammer-on from nowhere (a
+    ///         fretting-hand tap, how Rocksmith charts one) and repeating the fret is the point; it is
+    ///         skipped only when DLC Builder skips it too (other-string notes in between) AND some sound
+    ///         really starts in between, so this never misses one DLC Builder reports. Pull-offs are
+    ///         always checked: there is no pull-off from nowhere.
+    ///     </para>
+    /// </summary>
+    public static bool IsHopoIntoSameFret(ArrangementValidationContext context, ChartLevel level, int index)
+    {
+        var note = level.Notes[index];
+        if (note.Hopo is not (HopoType.HammerOn or HopoType.PullOff)) return false;
+
+        var (prevNote, otherStringsBetween) = FindPreviousNoteOnSameString(level.Notes, index);
+        var prevChord = context.PreviousChordEndOnStringBefore(level, note.Position, note.StringIndex);
+        int prevFret;
+        FractionalPosition prevPosition;
+        if (prevChord is { } chord && (prevNote == null || chord.Position > prevNote.Position))
+            (prevPosition, prevFret) = chord;
+        else if (prevNote != null)
+            (prevPosition, prevFret) = (prevNote.Position, prevNote.SlideTo ?? prevNote.Fret);
+        else
+            return false;
+
+        if (prevFret != note.Fret) return false;
+        return note.Hopo == HopoType.PullOff || !otherStringsBetween || !SoundsBetween(level, prevPosition, note.Position);
     }
 
     private static void CheckSlideFingering(ArrangementValidationContext context, ICollection<ArrangementIssue> issues,
@@ -208,16 +233,24 @@ public sealed class NoteRule : IArrangementRule
         return false;
     }
 
-    private static GuitarNote? FindPreviousNoteOnSameString(IList<GuitarNote> notes, int currentIndex)
+    /// <summary>
+    ///     The previous note on the same string in list order, and whether a note on another string sits
+    ///     between the two. Notes at the current note's own time are passed over, as DLC Builder does.
+    /// </summary>
+    private static (GuitarNote? Note, bool OtherStringsBetween) FindPreviousNoteOnSameString(IList<GuitarNote> notes,
+        int currentIndex)
     {
         var current = notes[currentIndex];
+        var otherStrings = false;
         for (var i = currentIndex - 1; i >= 0; i--)
         {
-            if (notes[i].StringIndex == current.StringIndex)
-                return notes[i];
+            var candidate = notes[i];
+            if (candidate.Position == current.Position) continue;
+            if (candidate.StringIndex == current.StringIndex) return (candidate, otherStrings);
+            otherStrings = true;
         }
 
-        return null;
+        return (null, otherStrings);
     }
 
     private static double? FindOverlappingBendValue(IList<BendValue> bendValues, IList<BeatMarker> beats)

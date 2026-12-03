@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using DotCharter.Services.Ai.Chat;
 using DotCharter.Services.Package.DcSong;
 using DotCharter.Services.Parsing.Rscp;
 using SkiaSharp;
@@ -26,7 +25,6 @@ internal static class ReadmeDemoContent
         var projectDir = Path.Combine(root, ProjectFolder);
         Directory.CreateDirectory(projectDir);
         var projectPath = await WriteSongAsync(ReadmeDemoSong.Flagship, projectDir, ProjectFile);
-        WriteChat(projectDir, ReadmeDemoSong.StableId(ReadmeDemoSong.Flagship.Title));
 
         var libraryDir = Path.Combine(root, "library");
         Directory.CreateDirectory(libraryDir);
@@ -59,31 +57,6 @@ internal static class ReadmeDemoContent
         {
             return null;
         }
-    }
-
-    /// <summary>
-    ///     A short saved AI chat beside the project, for the chat-pane picture: it is what the pane
-    ///     shows for this chart. The text is written here, not produced by a model; the chart on
-    ///     screen is the one it talks about.
-    /// </summary>
-    private static void WriteChat(string projectDir, string chartId)
-    {
-        var at = new DateTimeOffset(2026, 10, 15, 9, 30, 0, TimeSpan.Zero);
-        var chat = AiChatConversation.Start(chartId, "example-model", at) with { Id = "c0de0000000000000000000000000912" };
-        chat = chat.Append(new AiChatTurn(AiChatRole.User,
-            "Finger the verse chords so my hand stays around the second fret.", at));
-        chat = chat.Append(new AiChatTurn(AiChatRole.Assistant,
-            "Em, C, G and D can all be fingered from the second-fret position, so the hand never has to leave it " +
-            "between bars 5 and 8. I proposed fingerings for those four chord shapes and left every note as it is. " +
-            "The proposals are on the review card: accept or reject each one there.", at.AddSeconds(8)));
-        chat = chat.Append(new AiChatTurn(AiChatRole.User, "Why is the G chord fingered 2-1-3?", at.AddMinutes(2)));
-        chat = chat.Append(new AiChatTurn(AiChatRole.Assistant,
-            "The index finger takes the second fret of the A string, which is where the hand sits for the whole " +
-            "verse. The middle finger plays the low E string and the ring finger the high E string, so there is " +
-            "no stretch. If you prefer 3-2-4, say so and I will re-propose it.", at.AddMinutes(2).AddSeconds(9)));
-        var folder = Path.Combine(projectDir, AiChatStore.FolderName, chartId);
-        Directory.CreateDirectory(folder);
-        File.WriteAllBytes(Path.Combine(folder, chat.Id + ".json"), AiChatJson.Serialize(chat));
     }
 
     private static async Task<string> WriteSongAsync(ReadmeDemoVariant variant, string dir, string fileName)

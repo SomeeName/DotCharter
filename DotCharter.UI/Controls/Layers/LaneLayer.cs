@@ -44,7 +44,7 @@ public class LaneLayer : ITimelineRenderLayer
             for (var i = 0; i < rc.StringCount; i++)
             {
                 var laneTop = rc.LaneTopFor(i);
-                batcher.AddRect(0, laneTop, width, rc.LaneHeight, tints[ChartTheme.StringSlot(i, rc.StringCount)]);
+                batcher.AddRect(0, laneTop, width, rc.LaneHeight, tints[ChartTheme.StringSlot(i, rc.ColorLayout)]);
             }
         }
 
@@ -52,7 +52,7 @@ public class LaneLayer : ITimelineRenderLayer
         {
             var laneTop = rc.LaneTopFor(i);
             var y = laneTop + rc.LaneHeight / 2f;
-            var palIdx = ChartTheme.StringSlot(i, rc.StringCount);
+            var palIdx = ChartTheme.StringSlot(i, rc.ColorLayout);
             var isActive = i == hovered;
             var isMasked = maskActive && mask.IsExplicit(i);
             var isMaskedOut = maskActive && !isMasked;

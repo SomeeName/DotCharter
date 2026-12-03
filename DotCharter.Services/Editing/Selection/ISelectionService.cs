@@ -7,6 +7,7 @@ using FretAnchor = DotCharter.Core.Domain.Events.FretAnchor;
 using GuitarNote = DotCharter.Core.Domain.Guitar.GuitarNote;
 using HandShape = DotCharter.Core.Domain.Guitar.HandShape;
 using LyricEvent = DotCharter.Core.Domain.Vocals.LyricEvent;
+using Showlight = DotCharter.Core.Domain.Events.Showlight;
 using ToneChange = DotCharter.Core.Domain.Events.ToneChange;
 
 namespace DotCharter.Services.Editing.Selection;
@@ -50,6 +51,9 @@ public interface ISelectionService : INotifyPropertyChanged
     ObservableCollection<HandShape> SelectedHandShapes { get; }
     ObservableCollection<FretAnchor> SelectedAnchors { get; }
 
+    /// <summary>Showlights picked on the timeline's SHOWLIGHTS row. Song-wide, like the lyric.</summary>
+    ObservableCollection<Showlight> SelectedShowlights { get; }
+
     ObservableCollection<GuitarNote> PreviewNotes { get; }
     ObservableCollection<Chord> PreviewChords { get; }
     ObservableCollection<HandShape> PreviewHandShapes { get; }
@@ -75,6 +79,7 @@ public interface ISelectionService : INotifyPropertyChanged
     FretAnchor? HoveredAnchor { get; set; }
     LyricEvent? HoveredLyric { get; set; }
     LyricEvent? SelectedLyric { get; set; }
+    Showlight? HoveredShowlight { get; set; }
 
     double HoveredTimeMs { get; set; }
     int HoveredStringIndex { get; set; }

@@ -4,7 +4,7 @@
   "clipSeconds": 5,
   "slots": 7,
   "noneLabel": "\u003Cnone\u003E",
-  "knobDim": 602,
+  "knobDim": 609,
   "families": [
     "amp",
     "cab",
@@ -1020,9 +1020,58 @@
       ]
     },
     {
+      "id": "diatonicharm",
+      "category": "pitch",
+      "paramOffset": 143,
+      "params": [
+        {
+          "id": "key",
+          "min": 0,
+          "max": 11,
+          "default": 0
+        },
+        {
+          "id": "scale",
+          "min": 0,
+          "max": 5,
+          "default": 0
+        },
+        {
+          "id": "interval",
+          "min": 0,
+          "max": 9,
+          "default": 5
+        },
+        {
+          "id": "interval2",
+          "min": 0,
+          "max": 10,
+          "default": 0
+        },
+        {
+          "id": "level",
+          "min": 0,
+          "max": 1,
+          "default": 1
+        },
+        {
+          "id": "level2",
+          "min": 0,
+          "max": 1,
+          "default": 0.8
+        },
+        {
+          "id": "mix",
+          "min": 0,
+          "max": 1,
+          "default": 0.5
+        }
+      ]
+    },
+    {
       "id": "dimension",
       "category": "modulation",
-      "paramOffset": 143,
+      "paramOffset": 150,
       "params": [
         {
           "id": "mode",
@@ -1041,7 +1090,7 @@
     {
       "id": "distortion",
       "category": "drive",
-      "paramOffset": 145,
+      "paramOffset": 152,
       "params": [
         {
           "id": "model",
@@ -1078,7 +1127,7 @@
     {
       "id": "doubler",
       "category": "modulation",
-      "paramOffset": 150,
+      "paramOffset": 157,
       "params": [
         {
           "id": "detuneCents",
@@ -1109,7 +1158,7 @@
     {
       "id": "ds1",
       "category": "drive",
-      "paramOffset": 154,
+      "paramOffset": 161,
       "params": [
         {
           "id": "dist",
@@ -1134,7 +1183,7 @@
     {
       "id": "duckdelay",
       "category": "delay",
-      "paramOffset": 157,
+      "paramOffset": 164,
       "params": [
         {
           "id": "timeMs",
@@ -1183,7 +1232,7 @@
     {
       "id": "ducker",
       "category": "dynamics",
-      "paramOffset": 164,
+      "paramOffset": 171,
       "params": [
         {
           "id": "thresholdDb",
@@ -1220,7 +1269,7 @@
     {
       "id": "ensemble",
       "category": "modulation",
-      "paramOffset": 169,
+      "paramOffset": 176,
       "params": [
         {
           "id": "rateHz",
@@ -1263,7 +1312,7 @@
     {
       "id": "envfilter",
       "category": "filter",
-      "paramOffset": 175,
+      "paramOffset": 182,
       "params": [
         {
           "id": "sensitivity",
@@ -1306,7 +1355,7 @@
     {
       "id": "eq",
       "category": "eq",
-      "paramOffset": 181,
+      "paramOffset": 188,
       "params": [
         {
           "id": "lowFreq",
@@ -1361,7 +1410,7 @@
     {
       "id": "expander",
       "category": "dynamics",
-      "paramOffset": 189,
+      "paramOffset": 196,
       "params": [
         {
           "id": "thresholdDb",
@@ -1398,7 +1447,7 @@
     {
       "id": "feedbacker",
       "category": "synth",
-      "paramOffset": 194,
+      "paramOffset": 201,
       "params": [
         {
           "id": "amount",
@@ -1441,7 +1490,7 @@
     {
       "id": "filterseq",
       "category": "filter",
-      "paramOffset": 200,
+      "paramOffset": 207,
       "params": [
         {
           "id": "rateHz",
@@ -1508,7 +1557,7 @@
     {
       "id": "flanger",
       "category": "modulation",
-      "paramOffset": 210,
+      "paramOffset": 217,
       "params": [
         {
           "id": "rateHz",
@@ -1539,7 +1588,7 @@
     {
       "id": "formant",
       "category": "filter",
-      "paramOffset": 214,
+      "paramOffset": 221,
       "params": [
         {
           "id": "vowel",
@@ -1570,7 +1619,7 @@
     {
       "id": "freeze",
       "category": "synth",
-      "paramOffset": 218,
+      "paramOffset": 225,
       "params": [
         {
           "id": "capture",
@@ -1607,7 +1656,7 @@
     {
       "id": "freqshift",
       "category": "modulation",
-      "paramOffset": 223,
+      "paramOffset": 230,
       "params": [
         {
           "id": "shiftHz",
@@ -1638,7 +1687,7 @@
     {
       "id": "fuzz",
       "category": "drive",
-      "paramOffset": 227,
+      "paramOffset": 234,
       "params": [
         {
           "id": "fuzz",
@@ -1663,7 +1712,7 @@
     {
       "id": "gain",
       "category": "utility",
-      "paramOffset": 230,
+      "paramOffset": 237,
       "params": [
         {
           "id": "gainDb",
@@ -1676,7 +1725,7 @@
     {
       "id": "gate",
       "category": "dynamics",
-      "paramOffset": 231,
+      "paramOffset": 238,
       "params": [
         {
           "id": "thresholdDb",
@@ -1719,7 +1768,7 @@
     {
       "id": "gatedreverb",
       "category": "reverb",
-      "paramOffset": 237,
+      "paramOffset": 244,
       "params": [
         {
           "id": "decayS",
@@ -1768,7 +1817,7 @@
     {
       "id": "glitch",
       "category": "utility",
-      "paramOffset": 244,
+      "paramOffset": 251,
       "params": [
         {
           "id": "mode",
@@ -1823,7 +1872,7 @@
     {
       "id": "granular",
       "category": "delay",
-      "paramOffset": 252,
+      "paramOffset": 259,
       "params": [
         {
           "id": "grainMs",
@@ -1872,7 +1921,7 @@
     {
       "id": "graphiceq",
       "category": "eq",
-      "paramOffset": 259,
+      "paramOffset": 266,
       "params": [
         {
           "id": "band31",
@@ -1945,7 +1994,7 @@
     {
       "id": "hallreverb",
       "category": "reverb",
-      "paramOffset": 270,
+      "paramOffset": 277,
       "params": [
         {
           "id": "space",
@@ -2006,7 +2055,7 @@
     {
       "id": "harmonizer",
       "category": "pitch",
-      "paramOffset": 279,
+      "paramOffset": 286,
       "params": [
         {
           "id": "semitones",
@@ -2031,7 +2080,7 @@
     {
       "id": "harmtremolo",
       "category": "modulation",
-      "paramOffset": 282,
+      "paramOffset": 289,
       "params": [
         {
           "id": "rateHz",
@@ -2056,7 +2105,7 @@
     {
       "id": "hm2",
       "category": "drive",
-      "paramOffset": 285,
+      "paramOffset": 292,
       "params": [
         {
           "id": "dist",
@@ -2087,7 +2136,7 @@
     {
       "id": "klon",
       "category": "drive",
-      "paramOffset": 289,
+      "paramOffset": 296,
       "params": [
         {
           "id": "gain",
@@ -2118,7 +2167,7 @@
     {
       "id": "limiter",
       "category": "dynamics",
-      "paramOffset": 293,
+      "paramOffset": 300,
       "params": [
         {
           "id": "ceilingDb",
@@ -2149,7 +2198,7 @@
     {
       "id": "looper",
       "category": "utility",
-      "paramOffset": 297,
+      "paramOffset": 304,
       "params": [
         {
           "id": "state",
@@ -2204,7 +2253,7 @@
     {
       "id": "merger",
       "category": "routing",
-      "paramOffset": 305,
+      "paramOffset": 312,
       "params": [
         {
           "id": "level1",
@@ -2289,7 +2338,7 @@
     {
       "id": "micpos",
       "category": "cab",
-      "paramOffset": 318,
+      "paramOffset": 325,
       "params": [
         {
           "id": "mic",
@@ -2338,7 +2387,7 @@
     {
       "id": "midside",
       "category": "utility",
-      "paramOffset": 325,
+      "paramOffset": 332,
       "params": [
         {
           "id": "midDb",
@@ -2387,7 +2436,7 @@
     {
       "id": "miku",
       "category": "synth",
-      "paramOffset": 332,
+      "paramOffset": 339,
       "params": [
         {
           "id": "mix",
@@ -2418,7 +2467,7 @@
     {
       "id": "mikustomp",
       "category": "synth",
-      "paramOffset": 336,
+      "paramOffset": 343,
       "params": [
         {
           "id": "mix",
@@ -2479,7 +2528,7 @@
     {
       "id": "multiband",
       "category": "dynamics",
-      "paramOffset": 345,
+      "paramOffset": 352,
       "params": [
         {
           "id": "lowXoverHz",
@@ -2564,7 +2613,7 @@
     {
       "id": "multitap",
       "category": "delay",
-      "paramOffset": 358,
+      "paramOffset": 365,
       "params": [
         {
           "id": "taps",
@@ -2619,7 +2668,7 @@
     {
       "id": "namamp",
       "category": "amp",
-      "paramOffset": 366,
+      "paramOffset": 373,
       "params": [
         {
           "id": "gain",
@@ -2680,7 +2729,7 @@
     {
       "id": "noisereducer",
       "category": "dynamics",
-      "paramOffset": 375,
+      "paramOffset": 382,
       "params": [
         {
           "id": "amount",
@@ -2717,7 +2766,7 @@
     {
       "id": "octaver",
       "category": "pitch",
-      "paramOffset": 380,
+      "paramOffset": 387,
       "params": [
         {
           "id": "sub1",
@@ -2748,7 +2797,7 @@
     {
       "id": "octfuzz",
       "category": "drive",
-      "paramOffset": 384,
+      "paramOffset": 391,
       "params": [
         {
           "id": "fuzz",
@@ -2779,7 +2828,7 @@
     {
       "id": "optocomp",
       "category": "dynamics",
-      "paramOffset": 388,
+      "paramOffset": 395,
       "params": [
         {
           "id": "peakReduction",
@@ -2810,7 +2859,7 @@
     {
       "id": "overdrive",
       "category": "drive",
-      "paramOffset": 392,
+      "paramOffset": 399,
       "params": [
         {
           "id": "model",
@@ -2841,7 +2890,7 @@
     {
       "id": "phaser",
       "category": "modulation",
-      "paramOffset": 396,
+      "paramOffset": 403,
       "params": [
         {
           "id": "rateHz",
@@ -2878,7 +2927,7 @@
     {
       "id": "pitchcorrect",
       "category": "pitch",
-      "paramOffset": 401,
+      "paramOffset": 408,
       "params": [
         {
           "id": "scale",
@@ -2927,7 +2976,7 @@
     {
       "id": "platereverb",
       "category": "reverb",
-      "paramOffset": 408,
+      "paramOffset": 415,
       "params": [
         {
           "id": "decay",
@@ -2964,7 +3013,7 @@
     {
       "id": "poweramp",
       "category": "amp",
-      "paramOffset": 413,
+      "paramOffset": 420,
       "params": [
         {
           "id": "tubes",
@@ -3013,7 +3062,7 @@
     {
       "id": "rat",
       "category": "drive",
-      "paramOffset": 420,
+      "paramOffset": 427,
       "params": [
         {
           "id": "distortion",
@@ -3044,7 +3093,7 @@
     {
       "id": "resonator",
       "category": "synth",
-      "paramOffset": 424,
+      "paramOffset": 431,
       "params": [
         {
           "id": "key",
@@ -3093,7 +3142,7 @@
     {
       "id": "reverb",
       "category": "reverb",
-      "paramOffset": 431,
+      "paramOffset": 438,
       "params": [
         {
           "id": "roomSize",
@@ -3124,7 +3173,7 @@
     {
       "id": "reversedelay",
       "category": "delay",
-      "paramOffset": 435,
+      "paramOffset": 442,
       "params": [
         {
           "id": "timeMs",
@@ -3155,7 +3204,7 @@
     {
       "id": "reversereverb",
       "category": "reverb",
-      "paramOffset": 439,
+      "paramOffset": 446,
       "params": [
         {
           "id": "decayS",
@@ -3198,7 +3247,7 @@
     {
       "id": "rhythmdelay",
       "category": "delay",
-      "paramOffset": 445,
+      "paramOffset": 452,
       "params": [
         {
           "id": "timeMs",
@@ -3247,7 +3296,7 @@
     {
       "id": "ringmod",
       "category": "modulation",
-      "paramOffset": 452,
+      "paramOffset": 459,
       "params": [
         {
           "id": "freqHz",
@@ -3272,7 +3321,7 @@
     {
       "id": "rotary",
       "category": "modulation",
-      "paramOffset": 455,
+      "paramOffset": 462,
       "params": [
         {
           "id": "speed",
@@ -3297,7 +3346,7 @@
     {
       "id": "rsamp",
       "category": "amp",
-      "paramOffset": 458,
+      "paramOffset": 465,
       "params": [
         {
           "id": "model",
@@ -3376,7 +3425,7 @@
     {
       "id": "shimmer",
       "category": "reverb",
-      "paramOffset": 470,
+      "paramOffset": 477,
       "params": [
         {
           "id": "decay",
@@ -3407,7 +3456,7 @@
     {
       "id": "slapback",
       "category": "delay",
-      "paramOffset": 474,
+      "paramOffset": 481,
       "params": [
         {
           "id": "timeMs",
@@ -3450,7 +3499,7 @@
     {
       "id": "splitter",
       "category": "routing",
-      "paramOffset": 480,
+      "paramOffset": 487,
       "params": [
         {
           "id": "enabledBranches",
@@ -3463,7 +3512,7 @@
     {
       "id": "springreverb",
       "category": "reverb",
-      "paramOffset": 481,
+      "paramOffset": 488,
       "params": [
         {
           "id": "decay",
@@ -3494,7 +3543,7 @@
     {
       "id": "subharmonic",
       "category": "pitch",
-      "paramOffset": 485,
+      "paramOffset": 492,
       "params": [
         {
           "id": "sub1",
@@ -3549,7 +3598,7 @@
     {
       "id": "sustainer",
       "category": "dynamics",
-      "paramOffset": 493,
+      "paramOffset": 500,
       "params": [
         {
           "id": "sustain",
@@ -3580,7 +3629,7 @@
     {
       "id": "svf",
       "category": "filter",
-      "paramOffset": 497,
+      "paramOffset": 504,
       "params": [
         {
           "id": "mode",
@@ -3653,7 +3702,7 @@
     {
       "id": "swell",
       "category": "dynamics",
-      "paramOffset": 508,
+      "paramOffset": 515,
       "params": [
         {
           "id": "mode",
@@ -3690,7 +3739,7 @@
     {
       "id": "talkbox",
       "category": "filter",
-      "paramOffset": 513,
+      "paramOffset": 520,
       "params": [
         {
           "id": "vowel",
@@ -3739,7 +3788,7 @@
     {
       "id": "tapedelay",
       "category": "delay",
-      "paramOffset": 520,
+      "paramOffset": 527,
       "params": [
         {
           "id": "timeMs",
@@ -3782,7 +3831,7 @@
     {
       "id": "tapesat",
       "category": "drive",
-      "paramOffset": 526,
+      "paramOffset": 533,
       "params": [
         {
           "id": "drive",
@@ -3819,7 +3868,7 @@
     {
       "id": "tapestop",
       "category": "pitch",
-      "paramOffset": 531,
+      "paramOffset": 538,
       "params": [
         {
           "id": "trigger",
@@ -3856,7 +3905,7 @@
     {
       "id": "tilt",
       "category": "eq",
-      "paramOffset": 536,
+      "paramOffset": 543,
       "params": [
         {
           "id": "tilt",
@@ -3881,7 +3930,7 @@
     {
       "id": "transient",
       "category": "dynamics",
-      "paramOffset": 539,
+      "paramOffset": 546,
       "params": [
         {
           "id": "attackDb",
@@ -3912,7 +3961,7 @@
     {
       "id": "tremolo",
       "category": "modulation",
-      "paramOffset": 543,
+      "paramOffset": 550,
       "params": [
         {
           "id": "rateHz",
@@ -3937,7 +3986,7 @@
     {
       "id": "tubepre",
       "category": "drive",
-      "paramOffset": 546,
+      "paramOffset": 553,
       "params": [
         {
           "id": "gain",
@@ -3980,7 +4029,7 @@
     {
       "id": "twelvestring",
       "category": "pitch",
-      "paramOffset": 552,
+      "paramOffset": 559,
       "params": [
         {
           "id": "octaveLevel",
@@ -4023,7 +4072,7 @@
     {
       "id": "tzflanger",
       "category": "modulation",
-      "paramOffset": 558,
+      "paramOffset": 565,
       "params": [
         {
           "id": "rateHz",
@@ -4066,7 +4115,7 @@
     {
       "id": "univibe",
       "category": "modulation",
-      "paramOffset": 564,
+      "paramOffset": 571,
       "params": [
         {
           "id": "rateHz",
@@ -4097,7 +4146,7 @@
     {
       "id": "vibrato",
       "category": "modulation",
-      "paramOffset": 568,
+      "paramOffset": 575,
       "params": [
         {
           "id": "rateHz",
@@ -4122,7 +4171,7 @@
     {
       "id": "vocoder",
       "category": "filter",
-      "paramOffset": 571,
+      "paramOffset": 578,
       "params": [
         {
           "id": "bands",
@@ -4177,7 +4226,7 @@
     {
       "id": "volume",
       "category": "utility",
-      "paramOffset": 579,
+      "paramOffset": 586,
       "params": [
         {
           "id": "position",
@@ -4214,7 +4263,7 @@
     {
       "id": "wah",
       "category": "filter",
-      "paramOffset": 584,
+      "paramOffset": 591,
       "params": [
         {
           "id": "mode",
@@ -4263,7 +4312,7 @@
     {
       "id": "whammy",
       "category": "pitch",
-      "paramOffset": 591,
+      "paramOffset": 598,
       "params": [
         {
           "id": "position",
@@ -4312,7 +4361,7 @@
     {
       "id": "widener",
       "category": "utility",
-      "paramOffset": 598,
+      "paramOffset": 605,
       "params": [
         {
           "id": "width",

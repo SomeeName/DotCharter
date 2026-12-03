@@ -264,6 +264,7 @@ public sealed class TimelineGutterControl : Control
         if (r.ShowSections) Caption(context, "Ribbon_Sections", r.SectionY, r.RowPitch, w, dim, seam);
         if (r.ShowPhrases) Caption(context, "Ribbon_Phrases", r.PhraseY, r.RowPitch, w, dim, seam);
         if (r.ShowLyrics) Caption(context, "Ribbon_Lyrics", r.LyricY, r.RowPitch, w, dim, seam);
+        if (r.ShowShowlights) Caption(context, "Ribbon_Showlights", r.ShowlightY, r.RowPitch, w, dim, seam);
         if (r.ShowLinks) Caption(context, "Ribbon_Links", r.LinkY, r.RowPitch, w, dim, seam);
         if (r.ShowMeasureMetadata)
             Caption(context, "Timeline_Gutter_Measures", r.MetadataY, r.Band, w, dim, seam);
@@ -286,6 +287,7 @@ public sealed class TimelineGutterControl : Control
         if (layout.LaneHeight <= 2) return;
 
         var names = StringNames(layout.StringCount);
+        var colors = StringColorLayout.Of(Editor?.ActiveArrangement);
 
         // ChartTheme.StringBrushFor hands out the theme layer's own palette-updated
         // brushes — allocating a SolidColorBrush per string per paint was
@@ -295,7 +297,7 @@ public sealed class TimelineGutterControl : Control
         for (var i = 0; i < layout.StringCount; i++)
         {
             var centre = layout.LaneCentreFor(i);
-            var brush = ChartTheme.StringBrushFor(i, layout.StringCount);
+            var brush = ChartTheme.StringBrushFor(i, colors);
 
             // A 3 px tick in the string's own colour — the same mark the Fire
             // layer uses for a selected row, and the one thing here that reads

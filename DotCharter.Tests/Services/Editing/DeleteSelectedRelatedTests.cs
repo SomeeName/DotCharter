@@ -50,6 +50,26 @@ public sealed class DeleteSelectedRelatedTests
         Assert.Equal([kept, doomed], phrase.Lyrics);
     }
 
+    /// <summary>Delete on the event rows removes the showlights picked on the SHOWLIGHTS row (#1065), as one undo step.</summary>
+    [Fact]
+    public void Delete_RemovesSelectedShowlights_AsOneUndoStep()
+    {
+        var h = new Harness();
+        var lights = h.State.ActiveProject!.Showlights;
+        var kept = new Showlight { Position = new FractionalPosition(0), Type = "FOG_GREEN", Note = 24 };
+        var doomed = new Showlight { Position = new FractionalPosition(4), Type = "BEAMS_BLUE", Note = 52 };
+        lights.Add(kept);
+        lights.Add(doomed);
+        h.Selection.SelectedShowlights.Add(doomed);
+
+        h.Coordinator.DeleteSelected(EditorFocusArea.TimelineEvents);
+
+        Assert.Equal([kept], lights);
+        Assert.Empty(h.Selection.SelectedShowlights);
+        h.History.Undo();
+        Assert.Equal([kept, doomed], lights);
+    }
+
     /// <summary>With other content selected too, Delete keeps its focus-area rule and leaves the lyric.</summary>
     [Fact]
     public void Delete_WithANoteSelectedToo_LeavesTheLyric()

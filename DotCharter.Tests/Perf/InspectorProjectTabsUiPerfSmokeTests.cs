@@ -135,6 +135,8 @@ public sealed class InspectorProjectTabsUiPerfSmokeTests
             var restore = LocalizationService.Instance.ConfiguredCulture;
             var previous = (state.ActiveProject, state.ActiveArrangement, state.ActiveLevel, inspector.SelectedTabIndex);
             var added = new List<PhraseCatalogEntry>();
+            var shell = services.GetRequiredService<MainWindowViewModel>();
+            var savedDockLayout = shell.AppConfig.DockLayout;
             try
             {
                 Seed(state);
@@ -168,10 +170,14 @@ public sealed class InspectorProjectTabsUiPerfSmokeTests
 
                 // the editor window at a laptop size: the inspector is a third of its bottom dock. Never closed here
                 // (closing the SHELL ends the testhost); the dispatch releases it.
-                var shell = services.GetRequiredService<MainWindowViewModel>();
                 shell.IsGameplayPresentation = false;
                 shell.SelectedMainTabIndex = 0;
                 shell.IsInspectorVisible = true;
+                // The DEFAULT editor layout, whatever an earlier case in this process saved: the window restores the
+                // saved dock layout on Loaded, and one with the sheet strip open takes 126 px from the bottom dock at
+                // 1280x720 and leaves the riff cards 27 px tall (#1062). That squeeze is EditorRowFloors' own rule.
+                shell.AppConfig.DockLayout = null;
+                shell.IsSheetMusicVisible = false;
                 var main = new MainWindow { DataContext = shell, Width = 1280, Height = 720 };
                 main.Show();
                 foreach (var culture in Cultures)
@@ -188,6 +194,7 @@ public sealed class InspectorProjectTabsUiPerfSmokeTests
                 riffs.SelectedEntry = null;
                 foreach (var entry in added) catalog.Remove(entry);
                 (state.ActiveProject, state.ActiveArrangement, state.ActiveLevel, inspector.SelectedTabIndex) = previous;
+                shell.AppConfig.DockLayout = savedDockLayout;
             }
         }, CancellationToken.None);
 
@@ -240,7 +247,7 @@ public sealed class InspectorProjectTabsUiPerfSmokeTests
 
     private static TabSpec Spec(string tab) => tab switch
     {
-        "song" => new(InspectorViewModel.SongTabIndex, typeof(SongInspectorView), "SongCards", "SongFooter"),
+        "song" => new(InspectorViewModel.SongTabIndex, typeof(SongInspectorView), "SongCards", null),
         "lyrics" => new(InspectorViewModel.LyricsTabIndex, typeof(LyricsInspectorView), "LyricsCards", "LyricsFooter"),
         "annotations" => new(5, typeof(NotesInspectorView), "NotesCards", "NotesFooter"),
         "riffs" => new(InspectorViewModel.RiffLibraryTabIndex, typeof(PhraseCatalogView), "RiffCards", "RiffFooter"),

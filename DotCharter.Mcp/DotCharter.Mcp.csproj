@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <RootNamespace>DotCharter.Mcp</RootNamespace>
+        <AssemblyName>DotCharter.Mcp</AssemblyName>
+    </PropertyGroup>
+
+    <!-- The MCP server for AI apps: the tools, the read projection and the
+         size caps. The only project that references the MCP SDK. May reference
+         Core, Localization, Services and Tone, never the UI (AssemblyLayeringTests). -->
+    <ItemGroup>
+        <ProjectReference Include="..\DotCharter.Core\DotCharter.Core.csproj" />
+        <ProjectReference Include="..\DotCharter.Localization\DotCharter.Localization.csproj" />
+        <ProjectReference Include="..\DotCharter.Services\DotCharter.Services.csproj" />
+        <ProjectReference Include="..\DotCharter.Tone\DotCharter.Tone.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="ModelContextProtocol.Core" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- The pipe-name rule is the bridge's own file, compiled in here by link, so the app
+             and DotCharter.McpBridge.exe always agree on the name. -->
+        <Compile Include="..\DotCharter.McpBridge\McpPipeName.cs" Link="McpPipeName.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="DotCharter.Tests" />
+    </ItemGroup>
+
+</Project>

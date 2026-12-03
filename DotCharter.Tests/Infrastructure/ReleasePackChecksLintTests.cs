@@ -212,4 +212,25 @@ public sealed class ReleasePackChecksLintTests
         Assert.Contains("-p:DotCharterPlugins=false", launcherCall, StringComparison.Ordinal);
         Assert.Contains("-p:RestoreLockedMode=true", launcherCall, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     The MCP stdio bridge ships in app/ beside the real app, published NativeAOT from the
+    ///     committed lock file, and the run refuses a managed publish of it. Nothing is added at the
+    ///     top of the install.
+    /// </summary>
+    [Fact]
+    public void The_release_publishes_the_mcp_bridge_aot_into_the_app_folder()
+    {
+        var script = Script();
+        var publish = IndexOf(script, "& dotnet publish (Join-Path $RepoRoot 'DotCharter.McpBridge/DotCharter.McpBridge.csproj')");
+        var call = script[publish..script.IndexOf("if ($LASTEXITCODE", publish, StringComparison.Ordinal)];
+        Assert.Contains("-r win-x64", call, StringComparison.Ordinal);
+        Assert.Contains("-p:DotCharterPlugins=false", call, StringComparison.Ordinal);
+        Assert.Contains("-p:RestoreLockedMode=true", call, StringComparison.Ordinal);
+        Assert.Contains("throw 'The MCP bridge was published as a managed app", script, StringComparison.Ordinal);
+        Assert.Contains("Copy-Item $exe (Join-Path $AppDir 'DotCharter.McpBridge.exe')", script, StringComparison.Ordinal);
+        Assert.Contains("Publish-McpBridge -AppDir $appDir", script, StringComparison.Ordinal);
+        Assert.Contains("$publishRoots += Join-Path $RepoRoot 'DotCharter.McpBridge/DotCharter.McpBridge.csproj'", script, StringComparison.Ordinal);
+        Assert.Contains("$InstallTopFiles = @('DotCharter.exe', 'README.txt')", script, StringComparison.Ordinal);
+    }
 }

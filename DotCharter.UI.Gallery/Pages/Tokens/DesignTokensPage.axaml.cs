@@ -33,19 +33,19 @@ public partial class DesignTokensPage : UserControl
     private static readonly (string Element, string Classes, string Theme, string Label)[] ButtonClasses =
     [
         ("Button", "", "", "Button (default)"),
-        ("Button", "Primary", "PrimaryButton", "Primary"),
-        ("Button", "Secondary", "SecondaryButton", "Secondary"),
-        ("Button", "Subtle", "SubtleButton", "Subtle"),
         ("Button", "Danger", "DangerButton", "Danger"),
         ("Button", "Pill", "PillButton", "Pill"),
-        ("Button", "Compact", "PrimaryButton", "Compact"),
+        ("Button", "FireGhost Row", "FireGhostButton", "FireGhost Row"),
+        ("Button", "FireGhost Row Compact", "FireGhostButton", "FireGhost Row Compact"),
+        ("Button", "FireGhost Wide", "FireGhostButton", "FireGhost Wide"),
+        ("Button", "FirePrimary Wide", "FirePrimaryButton", "FirePrimary Wide"),
         ("Button", "FirePrimary", "FirePrimaryButton", "FirePrimary"),
         ("Button", "FireCta", "FireCtaButton", "FireCta"),
         ("Button", "FireGhost", "FireGhostButton", "FireGhost"),
         ("Button", "FireQuiet", "FireQuietButton", "FireQuiet"),
         ("ToggleButton", "Chip", "ChipToggle", "Chip"),
         ("ToggleButton", "Chip Mini", "ChipToggle", "Chip Mini"),
-        ("ToggleButton", "Seg", "SegToggle", "Seg"),
+        ("ToggleButton", "Seg", "FireSegToggle", "Seg"),
         ("ToggleButton", "RibbonChip", "RibbonChipToggle", "RibbonChip")
     ];
 

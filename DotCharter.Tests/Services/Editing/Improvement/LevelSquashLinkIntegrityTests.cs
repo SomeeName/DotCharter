@@ -59,6 +59,9 @@ public sealed class LevelSquashLinkIntegrityTests
         var easy = new ChartLevel { DifficultyIndex = 0 };
         easy.Notes.Add(new GuitarNote { Position = new FractionalPosition(0), StringIndex = 2, Fret = 5 });
         easy.Notes.Add(new GuitarNote { Position = new FractionalPosition(4), StringIndex = 0, Fret = 3 });
+        // More verse notes than the hard level has, so the verse stays on this one.
+        easy.Notes.Add(new GuitarNote { Position = new FractionalPosition(5), StringIndex = 0, Fret = 3 });
+        easy.Notes.Add(new GuitarNote { Position = new FractionalPosition(6), StringIndex = 0, Fret = 3 });
         arrangement.Levels.Add(easy);
 
         var hard = new ChartLevel { DifficultyIndex = 1 };

@@ -66,7 +66,7 @@ public sealed class RsXmlSixStringProjectionTests : IDisposable
         Directory.CreateDirectory(_dir);
         // DLC Builder's steps off: the count is the chart's one level, not a generated ladder.
         config.ExportApplyDlcBuilderFixes = false;
-        config.ExportGenerateDynamicDifficulty = false;
+        config.ExportXmlHardestLevelOnly = true;
         Service(config).SaveDlcBuilderXmlBundle(Path.Combine(_dir, "project.rscp"), Chart(strings));
         // The bundle's own file: the other form a standard or RS Extended Range project reads is a sibling (#1036).
         var file = Directory.GetFiles(Path.Combine(_dir, "export", DlcBuilderBundle.DirectoryName), "*_Lead_*.xml")
@@ -80,7 +80,7 @@ public sealed class RsXmlSixStringProjectionTests : IDisposable
         Directory.CreateDirectory(dir);
         var config = new AppConfig
         {
-            RsXmlSixStringProjection = projection, ExportApplyDlcBuilderFixes = false, ExportGenerateDynamicDifficulty = false
+            RsXmlSixStringProjection = projection, ExportApplyDlcBuilderFixes = false, ExportXmlHardestLevelOnly = true
         };
         Service(config).SaveDlcBuilderXmlBundle(Path.Combine(dir, "project.rscp"), bass ? BassChart() : Chart(6));
         var file = Directory.GetFiles(Path.Combine(dir, "export", DlcBuilderBundle.DirectoryName), "*.xml")

@@ -24,6 +24,7 @@ public sealed partial class LatencyWizardViewModel
     private IDisposable? _tick;
     private ILiveInputDetector? _analyzer;
     private LoopbackChannelSearch? _loopback;
+    private IDisposable? _fullClap;
     private bool _metronomeActive;
     private bool _isVisualMetronome;
     private long _periodTicks;
@@ -90,7 +91,18 @@ public sealed partial class LatencyWizardViewModel
         // Two missed clicks per channel: a wrong jack costs ~3 s before the search moves on.
         _loopback = new LoopbackChannelSearch(order,
             static () => new LatencyCalibrationSession { ClicksTarget = 7, MaxMissedEchoes = 2 });
-        ListenOn(_loopback.CurrentChannel, config);
+        // The echo must be loud enough to hear whatever the user set the clap to; StopLoopback gives their level back.
+        _fullClap ??= _audio.HoldFullClapLevel();
+        try
+        {
+            ListenOn(_loopback.CurrentChannel, config);
+        }
+        catch
+        {
+            StopLoopback();
+            throw;
+        }
+
         _loopback.Start(Stopwatch.GetTimestamp());
         IsMeasuringJudging = true;
         JudgingResult = "";
@@ -308,6 +320,7 @@ public sealed partial class LatencyWizardViewModel
     {
         _loopback = null;
         IsMeasuringJudging = false;
+        ReleaseFullClap();
         _audio.RestoreRouting();
         if (!_metronomeActive) StopTick();
     }
@@ -326,8 +339,15 @@ public sealed partial class LatencyWizardViewModel
         _loopback = null;
         _analyzer = null;
         IsMeasuringJudging = false;
+        ReleaseFullClap();
         _audio.RestoreRouting();
         VisualPulse = 0;
+    }
+
+    private void ReleaseFullClap()
+    {
+        _fullClap?.Dispose();
+        _fullClap = null;
     }
 
     private static long MsToTicks(double ms) => (long)(ms / 1000.0 * Stopwatch.Frequency);

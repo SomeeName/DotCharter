@@ -1,4 +1,5 @@
-﻿using DotCharter.Services.Parsing.MoverPhrases;
+﻿using DotCharter.Services.Export.Rocksmith;
+using DotCharter.Services.Parsing.MoverPhrases;
 using Arrangement = DotCharter.Core.Domain.Project.Arrangement;
 
 namespace DotCharter.Services.Parsing.Eof;
@@ -162,6 +163,16 @@ public sealed class EofImporter
         }
 
         EofMoverPhrases.Resolve(arrangement, movers);
+
+        // An .eof has no maximum per phrase. The 0 a solo phrase was added with is only right
+        // when no higher level is played there. The stored value is never lowered later,
+        // so it is the one that every repeat of the phrase reaches.
+        var markers = PhraseMarkers.All(arrangement);
+        var maxima = RsLevelLadder.PlayedMaxima(arrangement, markers);
+        foreach (var repeats in markers.Zip(maxima).GroupBy(m => m.First.Name, m => m.Second))
+        {
+            if (arrangement.PhraseInfos.TryGetValue(repeats.Key, out var info)) info.MaxDifficulty = repeats.Min();
+        }
     }
 
     internal static bool TryTextEventTime(EofTextEventInfo ev, IList<BeatMarker> beats, out double timeMs)

@@ -36,6 +36,8 @@ Validation, evidence and code style: change both together.
 | `DotCharter.Services` | Service layer (Audio, Editing, Session, Parsing, State, Gameplay, Online, Import, Export, Update) |
 | `DotCharter.Presentation` | Screen contracts + view models; no Avalonia/Dock/SkiaSharp/JuceSharp ([target-architecture.md](docs/agents/ui/target-architecture.md)) |
 | `DotCharter.Presentation.Fakes` | Fakes for gallery/tests; **`UI` never references it** |
+| `DotCharter.Mcp` | MCP server for AI apps and its named-pipe host; the only MCP SDK user ([mcp.md](docs/agents/services/mcp.md)) |
+| `DotCharter.McpBridge` | NativeAOT stdio bridge an AI app starts (`app\DotCharter.McpBridge.exe`); references nothing |
 | `DotCharter.Tone.UI` | Rig UI + Fire design system |
 | `DotCharter.UI` | Avalonia app + composition root |
 | `DotCharter.RigLab` | Standalone rig app; NEVER references UI or Services |
@@ -125,7 +127,7 @@ Detail: [stem-separation.md](docs/agents/services/stem-separation.md).
 
 Each project has its own `AGENTS.md`; read the one for the area you touch: `DotCharter.UI`, `.Services`
 (a router), `.Tone`, `.Tone.UI`, `.RigLab`, `.Core`, `.Analysis`, `.Rendering`, `.Localization`,
-`.Presentation`, `.Presentation.Fakes`, `.UI.Gallery`, `.Launcher`, `.Tests`; `JuceSharp/AGENTS.md` and
+`.Presentation`, `.Presentation.Fakes`, `.Mcp`, `.McpBridge`, `.UI.Gallery`, `.Launcher`, `.Tests`; `JuceSharp/AGENTS.md` and
 `JuceSharp/src/JuceSharp/README.md` (native submodule); [docs/agents/claude-code.md](docs/agents/claude-code.md).
 
 ## GitHub workflow: issues, branches, pull requests

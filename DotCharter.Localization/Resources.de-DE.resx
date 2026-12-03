@@ -97,12 +97,20 @@
     <data name="Dialog_OriginalScriptOffer" xml:space="preserve"><value>Dieser Name verwendet nicht-lateinische Zeichen, die Rocksmith eventuell nicht anzeigt. In das Feld „Originalschrift“ verschieben und hier einen englischen oder romanisierten Namen eintragen?</value></data>
     <data name="Dialog_OriginalScriptMove" xml:space="preserve"><value>Zu japanischen Feldern</value></data>
     <data name="Dialog_GenrePlaceholder" xml:space="preserve"><value>z. B. Progressive Metal</value></data>
-    <data name="Dialog_NewProject_ChooseSubtitle" xml:space="preserve"><value>Mit der Audiodatei des Songs beginnen oder mit einem leeren Projekt.</value></data>
     <data name="Dialog_NewProject_FormSubtitle" xml:space="preserve"><value>Prüfe die Angaben unten und korrigiere, was nicht stimmt.</value></data>
-    <data name="Dialog_NewProject_ChooseAudio" xml:space="preserve"><value>Audiodatei auswählen…</value></data>
-    <data name="Dialog_NewProject_ChooseAudio_Sub" xml:space="preserve"><value>Interpret, Titel und Album lesen wir direkt daraus</value></data>
-    <data name="Dialog_NewProject_StartWithoutAudio" xml:space="preserve"><value>Ohne Audio beginnen</value></data>
+    <data name="Dialog_NewProject_ChangeAudio" xml:space="preserve"><value>Audio ändern…</value></data>
     <data name="Dialog_NewProject_ReadingTags" xml:space="preserve"><value>Tags werden gelesen…</value></data>
+    <data name="Picker_ImageFiles" xml:space="preserve"><value>Bilder</value></data>
+    <data name="Status_CoverNeedsSavedProject" xml:space="preserve"><value>Speichere zuerst das Projekt, dann kannst du das Cover setzen.</value></data>
+    <data name="Dialog_Cover_ClickOrDrop" xml:space="preserve"><value>Klicke, um ein Coverbild auszuwählen, oder zieh eins hierher</value></data>
+    <data name="Dialog_Cover_DropHint" xml:space="preserve"><value>Bild hierher ziehen oder klicken</value></data>
+    <data name="Dialog_Cover_Remove" xml:space="preserve"><value>Entfernen</value></data>
+    <data name="Dialog_Cover_CropTitle" xml:space="preserve"><value>Cover zuschneiden</value></data>
+    <data name="Dialog_Cover_CropHint" xml:space="preserve"><value>Zieh das Bild, um es zu verschieben. Scrolle oder nutze den Regler zum Zoomen. Das Quadrat wird als 512 × 512-Cover gespeichert.</value></data>
+    <data name="Dialog_Cover_Preview" xml:space="preserve"><value>Vorschau</value></data>
+    <data name="Dialog_Cover_Zoom" xml:space="preserve"><value>Zoom</value></data>
+    <data name="Dialog_Cover_SoftNote" xml:space="preserve"><value>Dieser Ausschnitt ist kleiner als 512 × 512. Er wird vergrößert und kann unscharf wirken.</value></data>
+    <data name="Dialog_Cover_Use" xml:space="preserve"><value>Diesen Ausschnitt verwenden</value></data>
     <data name="Dialog_CapoFret" xml:space="preserve"><value>Kapo-Bund</value></data>
     <data name="Dialog_CapoFret_Desc" xml:space="preserve"><value>Die Noten verschieben sich mit.</value></data>
     <data name="Dialog_CentOffset" xml:space="preserve"><value>Cent-Versatz</value></data>
@@ -150,17 +158,6 @@
     <data name="Inspector_Phrases_ExportAddsCountEnd" xml:space="preserve"><value>Beim Export: COUNT wird am Anfang und END nach der letzten Note ergänzt.</value></data>
     <data name="Inspector_Phrases_ExportAddsCount" xml:space="preserve"><value>Beim Export: COUNT wird am Anfang ergänzt.</value></data>
     <data name="Inspector_Phrases_ExportAddsEnd" xml:space="preserve"><value>Beim Export: END wird nach der letzten Note ergänzt.</value></data>
-    <data name="Inspector_AudioLint_Title" xml:space="preserve"><value>Audio-Prüfung</value></data>
-    <data name="Inspector_AudioLint_Run" xml:space="preserve"><value>Gegen Audio prüfen</value></data>
-    <data name="Inspector_AudioLint_RunTip" xml:space="preserve"><value>Offline-Analyse des Song-Audios: Klingt jede gechartete Tonhöhe wirklich zu ihrer Zeit? Beratend — Funde sind Review-Hinweise, keine Fehler.</value></data>
-    <data name="Inspector_AudioLint_Running" xml:space="preserve"><value>Song-Audio wird analysiert…</value></data>
-    <data name="Inspector_AudioLint_NoAudio" xml:space="preserve"><value>Kein Song-Audio geladen — zuerst das Audio des Songs öffnen.</value></data>
-    <data name="Inspector_AudioLint_DecodeFailed" xml:space="preserve"><value>Das Song-Audio konnte nicht dekodiert werden.</value></data>
-    <data name="Inspector_AudioLint_NoArrangement" xml:space="preserve"><value>Ein Arrangement auswählen, dann die Audio-Prüfung starten.</value></data>
-    <data name="Inspector_AudioLint_SummaryFmt" xml:space="preserve"><value>{0} von {1} Sounds bestätigt — Funde: {2}.</value></data>
-    <data name="Inspector_AudioLint_FindingFmt" xml:space="preserve"><value>Gechartet {0} bei {1} — Audio sagt {2}</value></data>
-    <data name="Inspector_AudioLint_FindingSilentFmt" xml:space="preserve"><value>Gechartet {0} bei {1} — dort klingt nichts</value></data>
-    <data name="Inspector_AudioLint_Failed" xml:space="preserve"><value>Audio-Prüfung fehlgeschlagen ({0}).</value></data>
     <data name="Dialog_Fhp_Subtitle" xml:space="preserve"><value>Wähle den Bund, auf dem der Zeigefinger liegt, und wie viele Bünde die Hand umspannt.</value></data>
     <data name="Dialog_Fhp_Title" xml:space="preserve"><value>Greifhandposition setzen</value></data>
     <data name="Dialog_EofImport_Subtitle" xml:space="preserve"><value>Wähle die einzuschließenden Spuren aus. Der neue Projektordner wird neben der Audiodatei angelegt.</value></data>
@@ -207,11 +204,6 @@
     <data name="Dialog_AlignBeatGrid_NoEstimate" xml:space="preserve"><value>Zu wenige Noten zum Messen. Gib den Versatz von Hand ein.</value></data>
     <data name="Dialog_SetAllBpm_Subtitle" xml:space="preserve"><value>Überschreibt alle Beat-Zeiten mit einem einheitlichen Tempo.</value></data>
     <data name="Dialog_SetAllBpm_Title" xml:space="preserve"><value>BPM für alle Takte festlegen</value></data>
-    <data name="Dialog_AiToneGenerate_Title" xml:space="preserve"><value>Sounds mit KI erzeugen</value></data>
-    <data name="Dialog_AiToneGenerate_Subtitle" xml:space="preserve"><value>Sag dem Modell, was du über diese Sounds weißt, und erzeuge sie. Dein Text geht in die Anfrage jedes Sounds, neben Band, Song und Arrangement.</value></data>
-    <data name="Dialog_AiToneGenerate_Label" xml:space="preserve"><value>Deine Notizen (optional)</value></data>
-    <data name="Dialog_AiToneGenerate_Placeholder" xml:space="preserve"><value>z. B. Die Strophe ist ein aufgedrehter Marshall, der Refrain bekommt ein Chorus-Pedal, das Solo ein Wah</value></data>
-    <data name="Dialog_AiToneGenerate_Name" xml:space="preserve"><value>Notizen für den KI-Tongenerator</value></data>
     <data name="Dialog_TempoMap_DefaultStartSilence_Title" xml:space="preserve"><value>Standard-Stille am Anfang festlegen</value></data>
     <data name="Dialog_TempoMap_DefaultStartSilence_Subtitle" xml:space="preserve"><value>Wähle, wie viel Stille neue Projekte vor dem Song-Audio erhalten sollen.</value></data>
     <data name="Dialog_TempoMap_AddSilenceAtStart_Title" xml:space="preserve"><value>Stille am Anfang hinzufügen</value></data>
@@ -372,8 +364,6 @@
     <data name="Inspector_Tab_Mixer" xml:space="preserve"><value>Mixer</value></data>
     <data name="Inspector_Tab_Note" xml:space="preserve"><value>Note</value></data>
     <data name="Inspector_Tab_Song" xml:space="preserve"><value>Song</value></data>
-    <data name="Inspector_Key" xml:space="preserve"><value>Tonart</value></data>
-    <data name="Inspector_Minor" xml:space="preserve"><value>Moll</value></data>
     <data name="Inspector_Tones" xml:space="preserve"><value>Sounds</value></data>
     <data name="Inspector_Tones_None" xml:space="preserve"><value>Keine Sounds in diesem Projekt.</value></data>
     <data name="Inspector_Markers_OccurrenceFmt" xml:space="preserve"><value>#{0} · Takt {1} · {2}</value></data>
@@ -876,10 +866,9 @@
     <data name="Picker_SelectProjectFolder" xml:space="preserve"><value>Projektordner auswählen</value></data>
     <data name="Preview3D_Disabled" xml:space="preserve"><value>3D-Vorschau deaktiviert</value></data>
     <data name="Preview3D_ComposedUnavailable" xml:space="preserve"><value>Die 3D-Vorschau konnte mit dieser Grafikkonfiguration nicht starten (der Compositor bietet keine GPU-Interop). Details stehen im Log.</value></data>
-    <data name="Settings_AudioDelay" xml:space="preserve"><value>Audio-Verzögerung (ms)</value></data>
+    <data name="Settings_AudioDelay" xml:space="preserve"><value>Verzögerung Bild zu Ton (ms)</value></data>
     <data name="Settings_AudioDriver" xml:space="preserve"><value>Audio-Treiber</value></data>
     <data name="Settings_AudioTab" xml:space="preserve"><value>Audio</value></data>
-    <data name="Settings_GraphicsTab" xml:space="preserve"><value>Grafik</value></data>
     <data name="Settings_Graphics_HighwayTitle" xml:space="preserve"><value>Highway</value></data>
     <data name="Settings_Graphics_HighwaySubtitle" xml:space="preserve"><value>Visuelle Effekte rund um die 3D-Highway-Vorschau.</value></data>
     <data name="Settings_Graphics_HighwayNearFade" xml:space="preserve"><value>Highway-Nahübergang</value></data>
@@ -892,7 +881,7 @@
     <data name="Settings_Graphics_ShowlightBeams_Desc" xml:space="preserve"><value>Bühnenlicht in der Strahlenfarbe: Scheinwerfer, Lichtkegel, Lichtflecken am Boden und Laserfächer.</value></data>
     <data name="Settings_Graphics_ShowlightFog" xml:space="preserve"><value>Volumetrischer Nebel</value></data>
     <data name="Settings_Graphics_ShowlightFog_Desc" xml:space="preserve"><value>Ein Dunst in der Nebelfarbe am Horizont.</value></data>
-    <data name="Settings_Graphics_DisplayTitle" xml:space="preserve"><value>Darstellung</value></data>
+    <data name="Settings_Graphics_DisplayTitle" xml:space="preserve"><value>Rendering</value></data>
     <data name="Settings_Graphics_DisplaySubtitle" xml:space="preserve"><value>Auflösung, Bildrate und Kantenglättung des 3D-Highways.</value></data>
     <data name="Settings_Graphics_RenderScale" xml:space="preserve"><value>Renderskalierung</value></data>
     <data name="Settings_Graphics_RenderScale_Desc" xml:space="preserve"><value>Niedriger für Tempo, höher für eine schärfere 3D-Notenbahn.</value></data>
@@ -991,6 +980,27 @@
     <data name="Settings_AutoFollowDeviceDescription" xml:space="preserve"><value>Wenn aktiviert, werden Samplerate und Puffergröße schreibgeschützt und spiegeln die vom Treiber tatsächlich verhandelten Werte wider. Änderungen in der Systemsteuerung des Interfaces (z. B. Focusrite Control) werden automatisch erkannt.</value></data>
     <data name="Settings_TakeRecorder" xml:space="preserve"><value>Aufnahme anhören</value></data>
     <data name="Settings_TakeRecorderDescription" xml:space="preserve"><value>Schreibt dein trockenes (unverstärktes) Eingangssignal bei jedem Durchlauf mit, damit du es im Ergebnis-Bildschirm oder im Verlauf abspielen kannst. Standardmäßig aus; alte Aufnahmen werden automatisch entfernt, sobald der Ordner sein Größenlimit überschreitet.</value></data>
+    <data name="Settings_MasterLimiter" xml:space="preserve"><value>Ausgangslimiter</value></data>
+    <data name="Settings_Tip_MasterLimiter" xml:space="preserve"><value>Verhindert, dass alles, was du hörst (Song, Klick und deine Gitarre zusammen), dein Interface oder einen Stream übersteuert. Aus spart etwa 1 ms Verzögerung beim eigenen Spiel, laute Stellen können dann aber verzerren.</value></data>
+    <data name="Settings_MasterLimiterCeiling" xml:space="preserve"><value>Limiter-Obergrenze</value></data>
+    <data name="Settings_Tip_MasterLimiterCeiling" xml:space="preserve"><value>Der höchste Pegel, den der Ausgang erreichen darf, in dB unter Vollaussteuerung (-24 bis 0). Der Standardwert -0,3 passt fast immer; senke ihn, wenn deine Streaming-Software trotzdem Übersteuerung meldet.</value></data>
+    <data name="Settings_DbfsUnit" xml:space="preserve"><value>dBFS</value></data>
+    <data name="Settings_RestoreToneOnStartup" xml:space="preserve"><value>Letzten Sound beim Start laden</value></data>
+    <data name="Settings_Tip_RestoreToneOnStartup" xml:space="preserve"><value>Lädt beim Start von DotCharter den Sound, mit dem du zuletzt gespielt hast. Aus startet mit einem cleanen Signal. Wirkt ab dem nächsten Start von DotCharter.</value></data>
+    <data name="Settings_TakeMaxMinutes" xml:space="preserve"><value>Längste Aufnahme</value></data>
+    <data name="Settings_Tip_TakeMaxMinutes" xml:space="preserve"><value>Die Aufnahme endet nach so vielen Minuten in einem Durchlauf (1 bis 60). Gilt ab dem nächsten Durchlauf.</value></data>
+    <data name="Settings_TakeCacheSize" xml:space="preserve"><value>Speicherplatz für Aufnahmen</value></data>
+    <data name="Settings_Tip_TakeCacheSize" xml:space="preserve"><value>Belegen deine gespeicherten Aufnahmen mehr als das, werden die ältesten zuerst gelöscht.</value></data>
+    <data name="Settings_MegabytesUnit" xml:space="preserve"><value>MB</value></data>
+    <data name="Settings_CrashRecovery" xml:space="preserve"><value>Absturzwiederherstellung</value></data>
+    <data name="Settings_Tip_CrashRecovery" xml:space="preserve"><value>Solange es ungespeicherte Änderungen gibt, wird eine versteckte Momentaufnahme deiner Arbeit gehalten, damit sie nach einem unerwarteten Beenden von DotCharter wiederhergestellt werden kann.</value></data>
+    <data name="Settings_RecoveryInterval" xml:space="preserve"><value>Abstand der Momentaufnahmen</value></data>
+    <data name="Settings_Tip_RecoveryInterval" xml:space="preserve"><value>Wie oft eine Momentaufnahme geschrieben wird, solange es ungespeicherte Änderungen gibt (5 bis 3600 Sekunden).</value></data>
+    <data name="Settings_MediaTools_Title" xml:space="preserve"><value>Medienwerkzeuge</value></data>
+    <data name="Settings_MediaTools_Subtitle" xml:space="preserve"><value>Programme, die DotCharter startet, um Audio für einen neuen Song zu holen.</value></data>
+    <data name="Settings_YtDlpPath" xml:space="preserve"><value>yt-dlp-Programm</value></data>
+    <data name="Settings_Tip_YtDlpPath" xml:space="preserve"><value>Die yt-dlp.exe, mit der Audio von YouTube importiert wird. Leer lassen, um die mitgelieferte Kopie zu verwenden.</value></data>
+    <data name="Settings_YtDlpPath_Placeholder" xml:space="preserve"><value>Mitgelieferte Kopie verwenden</value></data>
     <data name="Settings_AutoCalibrateTiming" xml:space="preserve"><value>Trefferzeitpunkt</value></data>
     <data name="Settings_AutoCalibrateTimingDescription" xml:space="preserve"><value>Nach einem Durchlauf wird der Bewertungs-Offset in Richtung deines gemessenen Timings verschoben, damit die einmalige Latenzmessung nicht veraltet, wenn du Interface oder Puffergröße wechselst. Wird pro Audiogerät gelernt. Es lernt nur aus gleichmäßigen Durchläufen, geht jeweils nur einen Teil des Wegs und entfernt sich nie weit vom gemessenen Wert — es korrigiert also deine Hardware, nicht dein Spiel.</value></data>
     <data name="Settings_CalibrationSync" xml:space="preserve"><value>Kalibrierung &amp; Sync</value></data>
@@ -1055,7 +1065,13 @@
     <data name="Settings_NoiseControl" xml:space="preserve"><value>Rauschkontrolle</value></data>
     <data name="Settings_OutputRouting" xml:space="preserve"><value>Ausgabe-Routing</value></data>
     <data name="Settings_RepeatTiming" xml:space="preserve"><value>Wie oft eine zusammengefasste Zeile ihre Wiederholungszahl schreibt.</value></data>
-    <data name="Settings_ResetDefaultKeybinds" xml:space="preserve"><value>Alle Kürzel zurücksetzen</value></data>
+    <data name="Settings_ResetToPresetKeybinds" xml:space="preserve"><value>Auf Preset zurücksetzen</value></data>
+    <data name="Keybind_Preset_Title" xml:space="preserve"><value>Preset</value></data>
+    <data name="Keybind_Preset_DotCharter" xml:space="preserve"><value>DotCharter</value></data>
+    <data name="Keybind_Preset_Charter" xml:space="preserve"><value>Charter</value></data>
+    <data name="Keybind_Preset_EditorOnFire" xml:space="preserve"><value>Editor on Fire</value></data>
+    <data name="Keybind_Preset_Custom" xml:space="preserve"><value>Eigene (basierend auf {0})</value></data>
+    <data name="Keybind_Preset_Unbound" xml:space="preserve"><value>{0} belegt die Tasten dieser Aktionen anders, daher haben sie kein Kürzel: {1}</value></data>
     <data name="Settings_SummaryMs" xml:space="preserve"><value>Zusammenfassungsintervall</value></data>
     <data name="Settings_WindowMs" xml:space="preserve"><value>Wiederholungsfenster</value></data>
     <data name="Status_ArtistTitleRequired" xml:space="preserve"><value>Künstler und Titel sind erforderlich.</value></data>
@@ -1172,11 +1188,8 @@
     <data name="Progress_DownloadingModel" xml:space="preserve"><value>{0} wird heruntergeladen ({1} MB)…</value></data>
     <data name="Progress_RefiningCandidate" xml:space="preserve"><value>Kandidat {0}/{1} wird verfeinert, {2}/{3} Renderings</value></data>
     <data name="Progress_ScanFailedChartOnly" xml:space="preserve"><value>Audio konnte nicht analysiert werden ({0}) — nur die Abschnitte des Charts werden vorgeschlagen.</value></data>
-    <data name="Progress_ToneOf" xml:space="preserve"><value>Sound {0} von {1}</value></data>
     <data name="Progress_SectionOf" xml:space="preserve"><value>Abschnitt {0} von {1}</value></data>
     <data name="Progress_StepIsolating" xml:space="preserve"><value>{0}: {1} wird isoliert…</value></data>
-    <data name="Progress_StepMeasuring" xml:space="preserve"><value>{0}: wird gemessen…</value></data>
-    <data name="Progress_StepAsking" xml:space="preserve"><value>{0}: {1} wird gefragt…</value></data>
     <data name="Progress_StepFailed" xml:space="preserve"><value>{0}: fehlgeschlagen — {1}</value></data>
     <data name="Progress_StepSkipped" xml:space="preserve"><value>{0}: übersprungen — {1}</value></data>
     <data name="Progress_StepStartingPoint" xml:space="preserve"><value>{0}: Ausgangspunkt wird erfragt…</value></data>
@@ -1300,7 +1313,7 @@
     <data name="Toolbar_MixFlyout_Tip" xml:space="preserve"><value>Audiopegel: Master-Lautstärke, Deine Gitarre, Chart-Klang.</value></data>
     <data name="Toolbar_TempoFlyout" xml:space="preserve"><value>Wiedergabetempo</value></data>
     <data name="Toolbar_TempoFlyout_Tip" xml:space="preserve"><value>Geschwindigkeit und Tonhöhe der Begleitung sowie das (experimentelle) Drop-Tune-Pedal.</value></data>
-    <data name="Toolbar_ToolsFlyout" xml:space="preserve"><value>Übungswerkzeuge</value></data>
+    <data name="Toolbar_ToolsFlyout" xml:space="preserve"><value>Übungs-Setup</value></data>
     <data name="Toolbar_ToolsFlyout_Tip" xml:space="preserve"><value>Stimmgerät, Chart-Klang-Instrument und Live-FX-Kette zum Üben.</value></data>
     <data name="Toolbar_TracksFlyout" xml:space="preserve"><value>Arrangements</value></data>
     <data name="Toolbar_Level" xml:space="preserve"><value>Schwierigkeitsstufe</value></data>
@@ -1314,28 +1327,21 @@
     <data name="Toolbar_InputGain" xml:space="preserve"><value>Deine Gitarre</value></data>
     <data name="Toolbar_Master" xml:space="preserve"><value>Master</value></data>
     <data name="Toolbar_SongVolume" xml:space="preserve"><value>Song-Lautstärke</value></data>
-    <data name="Toolbar_Mix_QuickBalance" xml:space="preserve"><value>Schnelle Balance</value></data>
-    <data name="Toolbar_Mix_SongOnly" xml:space="preserve"><value>Nur Song</value></data>
-    <data name="Toolbar_Mix_Even" xml:space="preserve"><value>Gleich</value></data>
-    <data name="Toolbar_Mix_GuitarOnly" xml:space="preserve"><value>Nur Gitarre</value></data>
     <data name="Toolbar_Mix_Reset" xml:space="preserve"><value>Auf Standard zurücksetzen</value></data>
     <data name="Toolbar_Mix_MuteShort" xml:space="preserve"><value>M</value></data>
-    <data name="Toolbar_Mix_MuteSolo" xml:space="preserve"><value>Stumm und Solo</value></data>
     <data name="Mixer_ChartSynth_VstLink" xml:space="preserve"><value>VST-Instrument…</value></data>
     <data name="Mixer_ChartSynth_VstLink_Tip" xml:space="preserve"><value>Das VST-Instrument wählst du unter Übungswerkzeuge in der Werkzeugleiste. Klicken zum Öffnen.</value></data>
     <data name="Toolbar_Mix_SoloShort" xml:space="preserve"><value>S</value></data>
     <data name="Toolbar_Mix_MuteInput" xml:space="preserve"><value>Deine Gitarre stummschalten</value></data>
     <data name="Toolbar_Mix_SoloInput" xml:space="preserve"><value>Deine Gitarre solo schalten</value></data>
-    <data name="Toolbar_Mix_InputLevel" xml:space="preserve"><value>Deine Gitarre</value></data>
     <data name="Toolbar_Tempo_Presets" xml:space="preserve"><value>Tempo-Vorgaben</value></data>
     <data name="Toolbar_Tempo_Reset" xml:space="preserve"><value>Zurück auf 100 % / 0 Halbtöne</value></data>
     <data name="Toolbar_Tracks_Manage" xml:space="preserve"><value>Arrangements verwalten…</value></data>
     <data name="Keybind_OpenMixPopover" xml:space="preserve"><value>Mix-Panel öffnen</value></data>
-    <data name="Keybind_OpenToolsPopover" xml:space="preserve"><value>Übungswerkzeuge öffnen</value></data>
+    <data name="Keybind_OpenToolsPopover" xml:space="preserve"><value>Übungs-Setup öffnen</value></data>
     <data name="Keybind_OpenTracksPopover" xml:space="preserve"><value>Arrangements-Panel öffnen</value></data>
     <data name="Toolbar_MidiInstrument" xml:space="preserve"><value>Chart-Klang-Instrument</value></data>
     <data name="Toolbar_DropTune_Format" xml:space="preserve"><value>{0} Halbtöne</value></data>
-    <data name="Toolbar_Popover_Live" xml:space="preserve"><value>Live</value></data>
     <data name="Toolbar_Mix_NoInput" xml:space="preserve"><value>— dB PEAK</value></data>
     <data name="Toolbar_FxChain_On" xml:space="preserve"><value>An</value></data>
     <data name="Toolbar_FxChain_Add" xml:space="preserve"><value>+  VST3 hinzufügen…</value></data>
@@ -1349,8 +1355,10 @@
     <data name="Toolbar_Tracks_Mute_Tip" xml:space="preserve"><value>Die Noten dieses Arrangements nicht mehr als Chart-Klang ausgeben. Der Begleitspur läuft weiter.</value></data>
     <data name="Toolbar_Vocals_Track" xml:space="preserve"><value>Spur</value></data>
     <data name="Toolbar_Vocals_NoTrack" xml:space="preserve"><value>Keine Gesangsspur</value></data>
-    <data name="Toolbar_History_Full" xml:space="preserve"><value>Vollständiger Verlauf…</value></data>
     <data name="Toolbar_Mix_Song" xml:space="preserve"><value>Song</value></data>
+    <data name="Toolbar_Mix_Clicks" xml:space="preserve"><value>Klicks</value></data>
+    <data name="Toolbar_Mix_MetronomeVolume" xml:space="preserve"><value>Metronom-Lautstärke</value></data>
+    <data name="Toolbar_Mix_ClapVolume" xml:space="preserve"><value>Clap-Lautstärke</value></data>
     <data name="Toolbar_Mix_GuitarIn" xml:space="preserve"><value>Deine Gitarre</value></data>
     <data name="Toolbar_Mix_MidiInst" xml:space="preserve"><value>Chart-Klang</value></data>
     <data name="Toolbar_OpenGui" xml:space="preserve"><value>GUI</value></data>
@@ -1420,7 +1428,6 @@
  <data name="Inspector_Issues_ListenFirst" xml:space="preserve"><value>Vor dem Bearbeiten an der Stelle anhören.</value></data>
  <data name="Inspector_Issues_About" xml:space="preserve"><value>Details</value></data>
  <data name="Inspector_Issues_AboutTip" xml:space="preserve"><value>Was diese Regel gefunden hat und was zu ändern ist, ohne KI.</value></data>
- <data name="Inspector_Issues_AskAssistant" xml:space="preserve"><value>Den Assistenten fragen</value></data>
  <data name="Inspector_IssueFix_Title" xml:space="preserve"><value>{0} beheben:</value></data>
  <data name="Inspector_IssueFix_RefingerOne" xml:space="preserve"><value>Mit {1} greifen, wie an {0} anderen Stelle</value></data>
  <data name="Inspector_IssueFix_Refinger" xml:space="preserve"><value>Mit {1} greifen, wie an {0} anderen Stellen</value></data>
@@ -1602,8 +1609,7 @@
  <data name="Settings_Tip_RepeatTiming" xml:space="preserve"><value>Wie lange identische Zeilen zu einer zusammengefasst werden.</value></data>
  <data name="Settings_Tip_FileRotation" xml:space="preserve"><value>Neue Logdatei beginnen, wenn die aktuelle das Größenlimit überschreitet; eine feste Anzahl alter Dateien bleibt erhalten.</value></data>
  <data name="Settings_Tip_Categories" xml:space="preserve"><value>Welche Subsysteme ins Log schreiben — laute Kategorien abschalten, die du gerade nicht debuggst.</value></data>
-    <data name="Settings_Section_System" xml:space="preserve"><value>System</value></data>
-    <data name="Settings_Section_Configuration" xml:space="preserve"><value>Konfiguration</value></data>
+    <data name="Settings_Section_System" xml:space="preserve"><value>Aussehen und Klang</value></data>
     <data name="Settings_Section_Workspace" xml:space="preserve"><value>Arbeitsbereich</value></data>
     <data name="Settings_Advanced" xml:space="preserve"><value>Erweitert</value></data>
     <data name="Settings_LanguageRegion_Title" xml:space="preserve"><value>Sprache &amp; Region</value></data>
@@ -1622,8 +1628,8 @@
     <data name="Settings_Tip_RsXmlSixString" xml:space="preserve"><value>Eine 7- oder 8-saitige Gitarre als sechssaitige .xml speichern: Noten auf den Zusatzsaiten entfallen, damit EOF und DLC Builder sie lesen können. Aus lässt alle Saiten stehen. Gilt auch für den Ordner DTRS XML für DLC Builder; die Stimmung im DLC-Builder-Projekt listet immer die sechs Standardsaiten.</value></data>
     <data name="Settings_RsXmlMoverPhrases_RowLabel" xml:space="preserve"><value>RS-XML-Phrasen zwischen Beats als moveR</value></data>
     <data name="Settings_Tip_RsXmlMoverPhrases" xml:space="preserve"><value>Eine Phrase oder Section, die zwischen zwei Beats auf einer Note beginnt, als moveR auf dem Beat davor schreiben — für Tools, die diese Form erwarten. Aus schreibt die echte Zeit, die auch DLC Builder annimmt, mit oder ohne seine Verbesserungen. Gilt für die gespeicherte .xml und den Ordner DTRS XML; das Rocksmith-Paket nutzt immer die echte Zeit.</value></data>
-    <data name="Settings_ExportGenerateDd_RowLabel" xml:space="preserve"><value>Dynamische Schwierigkeit für Arrangements mit einer Stufe erzeugen</value></data>
-    <data name="Settings_Tip_ExportGenerateDd" xml:space="preserve"><value>Wie DLC Builder erzeugt jeder Rocksmith-Export (die .psarc und das DTRS XML, das das DLC-Builder-Projekt nennt) für ein Arrangement mit nur einer Stufe Schwierigkeitsstufen, auf einer Kopie. Das Chart behält seine eine Stufe. Ein Arrangement, das schon Stufen hat, wird unverändert exportiert.</value></data>
+    <data name="Settings_ExportXmlHardestOnly_RowLabel" xml:space="preserve"><value>Nur die schwerste Stufe</value></data>
+    <data name="Settings_Tip_ExportXmlHardestOnly" xml:space="preserve"><value>Für den Ordner DTRS XML und das DLC-Builder-Projekt: schreibt eine Stufe mit allen Noten des Charts und erzeugt keine Stufen. DLC Builder kann die Stufen beim Erstellen des Pakets erzeugen. Das Chart behält seine Stufen, und eine .psarc hat immer dynamische Schwierigkeit. Ist die Option aus, exportiert ein Chart mit mehreren Stufen alle, und eines mit nur einer Stufe bekommt erzeugte.</value></data>
     <data name="Settings_ExportDlcBuilderFixes_RowLabel" xml:space="preserve"><value>Korrekturen von DLC Builder beim Export anwenden</value></data>
     <data name="Settings_Tip_ExportDlcBuilderFixes" xml:space="preserve"><value>Wie DLC Builder wendet jeder Rocksmith-Export dessen Arrangement-Korrekturen auf eine Kopie jedes Arrangements an: Link-Next- und Akkordnoten-Reparaturen, Anker auf Noten und an Phrasenanfänge verschoben, Griffbild-Längen, Ignorieren auf Bund 23/24, Publikumsereignisse und die eigenen Ereignisse (moverN-Phrasen, w3, so). Das Chart bleibt unverändert.</value></data>
     <data name="Settings_ExportDdMlModel_RowLabel" xml:space="preserve"><value>Trainiertes Stufenmodell von DLC Builder verwenden</value></data>
@@ -1648,7 +1654,6 @@
     <data name="Settings_Tip_GpImportTimeSignatures" xml:space="preserve"><value>Importiert die Taktarten der Datei in die Beatmap. Wenn aus, wird die Beatmap als 4/4 erstellt.</value></data>
     <data name="Settings_GpDropMidBeatTempo" xml:space="preserve"><value>Tempo abseits des Beats</value></data>
     <data name="Settings_Tip_GpDropMidBeatTempo" xml:space="preserve"><value>Verwirft beim Erstellen der Beatmap Tempowechsel, die nicht auf einem Beat liegen.</value></data>
-    <data name="Settings_AppearanceTab" xml:space="preserve"><value>Darstellung</value></data>
     <data name="Settings_ChartEditingSubtitle" xml:space="preserve"><value>Regeln beim Bearbeiten von Noten und Akkorden.</value></data>
     <data name="Settings_OutputRouting_Subtitle" xml:space="preserve"><value>Treiber und Gerät für die Audiowiedergabe auswählen.</value></data>
     <data name="Settings_InstrumentInput_Subtitle" xml:space="preserve"><value>Live-Instrumenteneingang (Gitarre, Bass, MIDI) aktivieren und routen.</value></data>
@@ -1661,7 +1666,7 @@
     <data name="Settings_MeasureLatencyTooltip" xml:space="preserve"><value>Liest die aktuell vom Audiogerät gemeldete Ausgabelatenz neu ein. Nur zur Information — sie wird bereits automatisch kompensiert, du musst den Wert nirgends übernehmen.</value></data>
     <data name="Settings_AudioDelayHelp" xml:space="preserve"><value>Die Ausgabelatenz deines Geräts wird bereits automatisch kompensiert. Lass diesen Wert auf 0, außer das Bild wirkt weiterhin vor oder hinter dem Ton — dann nach Gehör nachjustieren (positiv = Abspielposition später anzeigen).</value></data>
     <data name="Settings_MeasuredLatencyPrefix" xml:space="preserve"><value>Gemessen: </value></data>
-    <data name="Settings_Calibration" xml:space="preserve"><value>Kalibrierung</value></data>
+    <data name="Settings_Calibration" xml:space="preserve"><value>Versatz der Notenerkennung</value></data>
     <data name="Settings_CalibrateLatency" xml:space="preserve"><value>Latenz kalibrieren…</value></data>
     <data name="Settings_CalibrateLatencyHelp" xml:space="preserve"><value>Öffnet den geführten Assistenten, der deine Eingangs-Umlaufzeit (wie dein Spiel bewertet wird) und deinen Audio/Video-Versatz (wie Bild und Ton zusammenpassen) misst. Deine eigene Reaktionszeit wird nie kompensiert — sie hebt sich heraus.</value></data>
     <data name="Settings_StreamingMirror" xml:space="preserve"><value>Streaming-Spiegel</value></data>
@@ -1765,7 +1770,7 @@
     <data name="Settings_PsarcOpen_Title" xml:space="preserve"><value>Pakete öffnen</value></data>
     <data name="Settings_PsarcOpen_Subtitle" xml:space="preserve"><value>Wie sich ein Paket aus deiner Bibliothek im Chart-Editor öffnet.</value></data>
     <data name="Settings_PsarcOpenHardestOnly" xml:space="preserve"><value>Nur die schwerste Schwierigkeitsstufe</value></data>
-    <data name="Settings_Tip_PsarcOpenHardestOnly" xml:space="preserve"><value>Öffnet jedes Arrangement nur mit seiner schwersten Stufe, der mit allen Noten, und verwirft die leichteren Stufen der vollständigen Leiter. Die Chart-Prüfungen melden dann das ganze Chart nur einmal, aber ein erneuter Export enthält nur eine Stufe. Live Play baut für die dynamische Schwierigkeit weiterhin seine eigene Leiter.</value></data>
+    <data name="Settings_Tip_PsarcOpenHardestOnly" xml:space="preserve"><value>Öffnet jedes Arrangement nur mit seiner schwersten Stufe, der mit allen Noten, und verwirft die leichteren Stufen der vollständigen Leiter. Die Chart-Prüfungen melden dann das ganze Chart nur einmal, aber ein erneut exportiertes Paket bekommt neu erzeugte Stufen statt der ursprünglichen. Live Play baut für die dynamische Schwierigkeit weiterhin seine eigene Leiter.</value></data>
     <data name="Settings_PsarcAudioCache_Subtitle" xml:space="preserve"><value>Pakete speichern ihr Audio in einem Format, das nichts direkt abspielen kann. Beim Öffnen eines Songs wird es deshalb einmal dekodiert und das Ergebnis hier abgelegt. Anders als der Stem-Cache ist dieser hier begrenzt und wird automatisch aufgeräumt: Zuerst fliegen Ordner von Archiven, die du gelöscht oder aktualisiert hast, danach die am längsten nicht gespielten Songs. Alles Freigegebene kostet genau einen Dekodiervorgang.</value></data>
     <data name="Settings_PsarcAudioCache_UsageLabel" xml:space="preserve"><value>Auf der Festplatte</value></data>
     <data name="Settings_PsarcAudioCache_UsageOne" xml:space="preserve"><value>{0} Song, {1} von {2}</value></data>
@@ -2145,7 +2150,8 @@
     <data name="Menu_GroupFixChart" xml:space="preserve"><value>Korrigieren &amp; Aufräumen</value></data>
     <data name="Menu_GroupGenerate" xml:space="preserve"><value>Erzeugen</value></data>
     <data name="Menu_GroupRepeats" xml:space="preserve"><value>Wiederholungen</value></data>
-    <data name="Menu_GroupTones" xml:space="preserve"><value>Sounds</value></data>
+    <data name="Menu_GroupTones" xml:space="preserve"><value>Sound &amp; Audio</value></data>
+    <data name="Menu_GroupInspect" xml:space="preserve"><value>Prüfen</value></data>
     <data name="Menu_Generate_FhpSelection" xml:space="preserve"><value>Greifhandpositionen (Auswahl)</value></data>
     <data name="Menu_Generate_FhpArrangement" xml:space="preserve"><value>Greifhandpositionen (Arrangement)</value></data>
     <data name="Menu_Generate_Fhp_Tip" xml:space="preserve"><value>Erzeugt die Greifhandpositionen für die ausgewählten Noten und Akkorde oder, wenn nichts ausgewählt ist, für das ganze Arrangement. Ein Rückgängig-Schritt.</value></data>
@@ -2163,14 +2169,12 @@
     <data name="Menu_GroupAudio" xml:space="preserve"><value>Audio</value></data>
     <data name="Dialog_TempoMap_StartEnd_Title" xml:space="preserve"><value>Anfang &amp; Ende</value></data>
     <data name="Dialog_TempoMap_Operation_Label" xml:space="preserve"><value>Was geändert werden soll</value></data>
-    <data name="Preview3D_Screenshot_Tip" xml:space="preserve"><value>PNG der Notenbahn speichern (F12)</value></data>
     <data name="Bookmarks_Title" xml:space="preserve"><value>Lesezeichen</value></data>
     <data name="Bookmarks_NotSet" xml:space="preserve"><value>Nicht gesetzt</value></data>
     <data name="Bookmarks_ShortcutHint" xml:space="preserve"><value>Die Taste jedes Platzes setzt ein Lesezeichen an der Abspielposition, springt dorthin oder löscht es.</value></data>
     <data name="Bookmarks_GoTo" xml:space="preserve"><value>Hinspringen</value></data>
     <data name="Bookmarks_SetHere" xml:space="preserve"><value>Hier setzen</value></data>
     <data name="Bookmarks_Clear" xml:space="preserve"><value>Löschen</value></data>
-    <data name="Inspector_EditSongMetadata" xml:space="preserve"><value>Songdaten bearbeiten…</value></data>
     <data name="Menu_GroupMoveResize" xml:space="preserve"><value>Verschieben &amp; Größe</value></data>
     <data name="Keybind_NudgeEarlier" xml:space="preserve"><value>Früher verschieben (ein Rasterschritt)</value></data>
     <data name="Menu_NudgeEarlier" xml:space="preserve"><value>Früher verschieben (ein Rasterschritt)</value></data>
@@ -2485,6 +2489,7 @@
     <data name="Dialog_Export_PlainPackageWarning" xml:space="preserve"><value>Rocksmith 2014 kann dieses Paket nur öffnen, wenn die rs7string-Mod installiert ist. Exportiere für ein normales 6-Saiten-Chart ein DLC-Builder-Projekt (.rs2dlc) und baue das Paket dort.</value></data>
     <data name="Dialog_Export_DlcBuilderProject" xml:space="preserve"><value>DLC-Builder-Projekt exportieren…</value></data>
     <data name="Dialog_Export_DlcBuilderProjectTip" xml:space="preserve"><value>Schreibt das Chart als DLC-Builder-Projekt (.rs2dlc) samt Rocksmith-XML in einen Ordner deiner Wahl. Im DLC Builder öffnen, um das verschlüsselte Paket zu erstellen.</value></data>
+    <data name="Dialog_Export_DlcBuilderHardestOnlyTip" xml:space="preserve"><value>Schreibt eine Stufe mit allen Noten des Charts. DLC Builder kann die Stufen beim Erstellen des Pakets erzeugen. Das Chart behält seine Stufen, und die .psarc hat immer dynamische Schwierigkeit.</value></data>
     <data name="Dialog_Export_DlcBuilderProjectWritten" xml:space="preserve"><value>DLC-Builder-Projekt geschrieben: {0}</value></data>
     <data name="Dialog_Export_DlcBuilderProjectsWritten" xml:space="preserve"><value>DLC-Builder-Projekte geschrieben: {0} (für DLC Builder) und {1} (RS Extended Range)</value></data>
     <data name="Dialog_Export_DlcBuilderProjectFailed" xml:space="preserve"><value>Das DLC-Builder-Projekt konnte nicht geschrieben werden: {0}</value></data>
@@ -2535,25 +2540,6 @@
     <data name="Menu_ToneDesigner_Tip" xml:space="preserve"><value>Bearbeite die eigenen Sounds dieses Songs: welchen Verstärker und welche Pedale jeder Sound nutzt. Das Spiel und „Sounds vorhören“ spielen diese.</value></data>
     <data name="Menu_Pedalboard" xml:space="preserve"><value>Rig…</value></data>
     <data name="Menu_Pedalboard_Tip" xml:space="preserve"><value>Dein eigener Gitarrensound: Pedale und Verstärker, über die du spielst, für jeden Song gleich. „Sounds vorhören“ spielt die Sounds des Songs darüber ab.</value></data>
-  <data name="Menu_GenerateRocksmithTones" xml:space="preserve"><value>Sounds mit KI erzeugen…</value></data>
-  <data name="Menu_GenerateRocksmithTones_Tip" xml:space="preserve"><value>Fragt deinen KI-Anbieter (Einstellungen ▸ KI) nach je einem Rocksmith-Sound pro gesetztem Sound-Wechsel, aus dem getrennten Stem des Songs und der Ausrüstungsliste des Spiels. Ersetzt die Sound-Slots dieses Arrangements und benennt seine Sound-Wechsel nach den neuen Sounds um, als ein Rückgängig-Schritt. Um deine Sounds zu behalten und ohne KI zu arbeiten, nutze „Sounds aus Audio schätzen…“ im Sound-Designer.</value></data>
-  <data name="ToneGenerate_NoProject" xml:space="preserve"><value>Zum Erzeugen von Sounds muss ein Projekt mit ausgewähltem Arrangement offen sein.</value></data>
-  <data name="ToneGenerate_NoToneChanges" xml:space="preserve"><value>Dieses Arrangement hat keine gesetzten Sound-Wechsel. Setze einen dort, wo der Sound wechseln soll, und starte erneut.</value></data>
-  <data name="ToneGenerate_NoBeatMap" xml:space="preserve"><value>Zum Erzeugen von Sounds wird eine Beat-Map gebraucht: das Fenster eines Sounds ist ein Takt musikalischer Zeit, und ohne Tempo-Map gibt es keinen Takt.</value></data>
-  <data name="ToneGenerate_NoAudio" xml:space="preserve"><value>Zum Erzeugen von Sounds wird das Song-Audio gebraucht, und das Audio dieses Projekts wurde nicht gefunden.</value></data>
-  <data name="ToneGenerate_NotAvailable" xml:space="preserve"><value>Sound-Erzeugung ist in diesem Build nicht verfügbar.</value></data>
-  <data name="ToneGenerate_NoneGenerated" xml:space="preserve"><value>Es konnte kein Sound erzeugt werden. Das Log nennt den Grund je Sound-Wechsel.</value></data>
-  <data name="ToneGenerate_Failed" xml:space="preserve"><value>Das Erzeugen der Sounds ist fehlgeschlagen.</value></data>
-  <data name="ToneGenerate_Done" xml:space="preserve"><value>{0} von {1} Sounds erzeugt; der Basis-Sound des Arrangements ist jetzt „{2}“.</value></data>
-  <data name="ToneGenerate_DoneOne" xml:space="preserve"><value>{0} von {1} Sound erzeugt; der Basis-Sound des Arrangements ist jetzt „{2}“.</value></data>
-  <data name="ToneGenerate_Running" xml:space="preserve"><value>Sounds für „{0}“ werden mit KI erzeugt…</value></data>
-  <data name="ToneGenerate_Cancelled" xml:space="preserve"><value>Das Erzeugen der Sounds mit KI wurde abgebrochen. Es wurde nichts geschrieben.</value></data>
-  <data name="ToneGenerate_ProjectChanged" xml:space="preserve"><value>Das Projekt hat sich geändert, während die Sounds erzeugt wurden, daher wurde nichts geschrieben.</value></data>
-  <data name="ToneGenerate_NoneGeneratedWhy" xml:space="preserve"><value>Es konnte kein Sound erzeugt werden: {0}</value></data>
-  <data name="ToneGenerate_ConfirmTitle" xml:space="preserve"><value>Die erzeugten Sounds schreiben?</value></data>
-  <data name="ToneGenerate_ConfirmOne" xml:space="preserve"><value>Die KI hat {0} Sound für „{1}“ vorgeschlagen. Das Schreiben ersetzt die Sound-Slots dieses Arrangements und die Sound-Namen seiner gesetzten Sound-Wechsel, in einem Rückgängig-Schritt.</value></data>
-  <data name="ToneGenerate_Confirm" xml:space="preserve"><value>Die KI hat {0} Sounds für „{1}“ vorgeschlagen. Das Schreiben ersetzt die Sound-Slots dieses Arrangements und die Sound-Namen seiner gesetzten Sound-Wechsel, in einem Rückgängig-Schritt.</value></data>
-  <data name="ToneGenerate_Declined" xml:space="preserve"><value>Die erzeugten Sounds wurden nicht geschrieben.</value></data>
     <data name="Dialog_Tones_Title" xml:space="preserve"><value>Sound-Designer</value></data>
     <data name="Dialog_Tones_Subtitle" xml:space="preserve"><value>Erstelle vollständige Rocksmith-Sounds für dieses Projekt, weise sie den Arrangement-Slots zu und bette sie ins exportierte Paket ein.</value></data>
     <data name="Dialog_Tones_NoArrangements" xml:space="preserve"><value>Das Projekt hat keine Instrumental-Arrangements.</value></data>
@@ -2563,31 +2549,30 @@
     <data name="Dialog_Tones_SlotC" xml:space="preserve"><value>Sound C</value></data>
     <data name="Dialog_Tones_SlotD" xml:space="preserve"><value>Sound D</value></data>
     <data name="Dialog_Tones_SlotPlaceholder" xml:space="preserve"><value>Sound-Schlüssel</value></data>
-    <data name="Dialog_Tones_ImportFromPsarc" xml:space="preserve"><value>Sounds aus Paket importieren…</value></data>
-    <data name="Dialog_Tones_GenerateFromAudio" xml:space="preserve"><value>Sounds aus Audio schätzen…</value></data>
-    <data name="Dialog_Tones_GenerateFromAudio_Tip" xml:space="preserve"><value>Misst das Audio auf diesem Computer, ohne KI, und erzeugt für jeden gesetzten Sound-Wechsel einen Sound aus dem Audio zwischen diesem Wechsel und dem nächsten. Nutzt die getrennte Gitarrenspur, sofern vorhanden. Das ist ein Ausgangspunkt, nicht der Sound der Aufnahme — eine aufgenommene Gitarre lief bereits durch Verstärker, Raum und Mix. Vorhandene Sounds werden nie überschrieben. Für Ausrüstung, die ein KI-Modell auswählt, nutze Werkzeuge ▸ Sound &amp; Ton ▸ „Sounds mit KI erzeugen…“.</value></data>
-    <data name="Dialog_Tones_GenerateNoChanges" xml:space="preserve"><value>In diesem Arrangement sind keine Sound-Wechsel gesetzt, es gibt also nichts zu erzeugen. Setze zuerst die Sound-Wechsel.</value></data>
-    <data name="Dialog_Tones_GenerateRunning" xml:space="preserve"><value>Sounds werden aus dem Audio geschätzt … bei einem langen Song kann das einen Moment dauern.</value></data>
-    <data name="Dialog_Tones_GenerateDone" xml:space="preserve"><value>{0} Sounds erzeugt.</value></data>
-    <data name="Dialog_Tones_GenerateDoneOne" xml:space="preserve"><value>{0} Sound erzeugt.</value></data>
-    <data name="Dialog_Tones_GenerateSkipped" xml:space="preserve"><value>{0} waren bereits vorhanden und blieben unverändert.</value></data>
-    <data name="Dialog_Tones_GenerateSkippedOne" xml:space="preserve"><value>{0} war bereits vorhanden und blieb unverändert.</value></data>
-    <data name="Dialog_Tones_GenerateSilent" xml:space="preserve"><value>In {0} Abschnitten spielte keine Gitarre.</value></data>
-    <data name="Dialog_Tones_GenerateSilentOne" xml:space="preserve"><value>In {0} Abschnitt spielte keine Gitarre.</value></data>
-    <data name="Dialog_Tones_GenerateNoisy" xml:space="preserve"><value>{0} Abschnitte waren Rauschen statt eines Instruments.</value></data>
-    <data name="Dialog_Tones_GenerateNoisyOne" xml:space="preserve"><value>{0} Abschnitt war Rauschen statt eines Instruments.</value></data>
-    <data name="Dialog_Tones_GenerateTooShort" xml:space="preserve"><value>{0} Abschnitte waren zu kurz zum Messen.</value></data>
-    <data name="Dialog_Tones_GenerateTooShortOne" xml:space="preserve"><value>{0} Abschnitt war zu kurz zum Messen.</value></data>
     <data name="Dialog_Tones_ImportedTones" xml:space="preserve"><value>Importierte Sound-Definitionen</value></data>
     <data name="Dialog_Tones_ImportedHint" xml:space="preserve"><value>Slot-Namen, die einem importierten Sound-Key entsprechen, betten die vollständige Sound-Definition ins exportierte Paket ein.</value></data>
-    <data name="Dialog_Tones_NoImported" xml:space="preserve"><value>Noch keine Sound-Definitionen importiert.</value></data>
-    <data name="Dialog_Tones_ImportResult" xml:space="preserve"><value>{0} Sound-Definitionen importiert.</value></data>
-    <data name="Dialog_Tones_ImportResultOne" xml:space="preserve"><value>{0} Sound-Definition importiert.</value></data>
+    <data name="Dialog_Tones_ImportResult" xml:space="preserve"><value>{0} Sounds gefunden. Wähl rechts aus, welche du hinzufügen willst.</value></data>
+    <data name="Dialog_Tones_ImportResultOne" xml:space="preserve"><value>{0} Sound gefunden. Füg ihn rechts hinzu.</value></data>
     <data name="Dialog_Tones_ImportFailed" xml:space="preserve"><value>Sounds konnten nicht gelesen werden: {0}</value></data>
-    <data name="Dialog_Tones_ImportFile" xml:space="preserve"><value>Sound-Datei importieren…</value></data>
-    <data name="Dialog_Tones_ImportFile_Tip" xml:space="preserve"><value>Liest einen aus DLC Builder oder dem Toolkit exportierten Sound (.tone2014.json, .tone2014.xml) oder die Sounds eines DLC-Builder-Projekts (.rs2dlc) und fügt sie diesem Projekt hinzu. Ein Schlüssel, den das Projekt schon hat, wird übersprungen.</value></data>
-    <data name="Dialog_Tones_CreateWithAi" xml:space="preserve"><value>Mit KI erstellen…</value></data>
-    <data name="Dialog_Tones_CreateWithAi_Tip" xml:space="preserve"><value>Beschreibe einen Sound und die KI schlägt Rocksmith-Ausrüstung vor: anhören, verfeinern und dann in den bearbeiteten oder einen neuen Sound übernehmen.</value></data>
+    <data name="Dialog_Tones_Import" xml:space="preserve"><value>Importieren…</value></data>
+    <data name="Dialog_Tones_Import_Tip" xml:space="preserve"><value>Liest Sounds aus einem Spielpaket (.psarc), einer Sound-Datei (.tone2014.json, .tone2014.xml) oder einem DLC-Builder-Projekt (.rs2dlc). Ein einzelner Sound wird sofort hinzugefügt; mehrere stehen rechts zur Auswahl.</value></data>
+    <data name="Dialog_Tones_ImportNoPackages_Tip" xml:space="preserve"><value>Liest Sounds aus einer Sound-Datei (.tone2014.json, .tone2014.xml) oder einem DLC-Builder-Projekt (.rs2dlc). Ein einzelner Sound wird sofort hinzugefügt; mehrere stehen rechts zur Auswahl.</value></data>
+    <data name="Dialog_Tones_PackagesNotRead" xml:space="preserve"><value>Diese Version kann keine Spielpakete lesen. Sound-Dateien und DLC-Builder-Projekte funktionieren.</value></data>
+    <data name="Dialog_Tones_ImportNothing" xml:space="preserve"><value>Die Datei enthält keine Sounds.</value></data>
+    <data name="Dialog_Tones_ListUpdated" xml:space="preserve"><value>Schon in der Liste, durch die neue Version ersetzt: {0}.</value></data>
+    <data name="Dialog_Tones_AddAllImported" xml:space="preserve"><value>Alle hinzufügen</value></data>
+    <data name="Dialog_Tones_Export" xml:space="preserve"><value>Exportieren…</value></data>
+    <data name="Dialog_Tones_Export_Tip" xml:space="preserve"><value>Speichert den ausgewählten Sound als Datei für DLC Builder oder das Toolkit (.tone2014.json oder .tone2014.xml).</value></data>
+    <data name="Dialog_Tones_Exported" xml:space="preserve"><value>Sound „{0}“ als {1} gespeichert.</value></data>
+    <data name="Dialog_Tones_ExportFailed" xml:space="preserve"><value>Der Sound konnte nicht gespeichert werden: {0}</value></data>
+    <data name="Dialog_Tones_GearHint" xml:space="preserve"><value>Zieh Ausrüstung in einen anderen Slot, oder drück Alt+Auf oder Alt+Ab. Die Regler kommen mit, und ein belegter Slot tauscht.</value></data>
+    <data name="Dialog_Tones_GearRefused" xml:space="preserve"><value>{0} passt nicht in den Slot {1}.</value></data>
+    <data name="Dialog_Tones_GearNoSlotBelow" xml:space="preserve"><value>Kein Slot weiter unten nimmt {0} auf.</value></data>
+    <data name="Dialog_Tones_GearNoSlotAbove" xml:space="preserve"><value>Kein Slot weiter oben nimmt {0} auf.</value></data>
+    <data name="GearPicker_Search" xml:space="preserve"><value>Ausrüstung suchen</value></data>
+    <data name="Picker_SaveToneFile" xml:space="preserve"><value>Sound-Datei speichern</value></data>
+    <data name="Picker_ToneJson" xml:space="preserve"><value>Sound als JSON (.tone2014.json)</value></data>
+    <data name="Picker_ToneXml" xml:space="preserve"><value>Toolkit-Sound als XML (.tone2014.xml)</value></data>
     <data name="Dialog_Tones_ImportFromRig" xml:space="preserve"><value>Aus dem Rig…</value></data>
     <data name="Dialog_Tones_ImportFromRig_Tip" xml:space="preserve"><value>Baut aus dem Rig, das du gerade spielst, den nächstliegenden Rocksmith-Sound: Jedes Modul wird zum Katalog-Gerät, das wieder zu ihm wird, mit passenden Reglern. Alles, was nicht übernommen werden kann, steht vor dem Übernehmen in einer Liste.</value></data>
     <data name="Dialog_Tones_RigImportUnavailable" xml:space="preserve"><value>Das Rig ist in dieser Version nicht verfügbar, es gibt also kein Rig zum Importieren.</value></data>
@@ -2628,10 +2613,10 @@
     <data name="Dialog_Tones_FileAdded" xml:space="preserve"><value>Hinzugefügt: {0}.</value></data>
     <data name="Dialog_Tones_FileSkipped" xml:space="preserve"><value>Schon im Projekt, übersprungen: {0}.</value></data>
     <data name="Picker_SelectToneFile" xml:space="preserve"><value>Sound-Datei auswählen</value></data>
-    <data name="Picker_ToneFiles" xml:space="preserve"><value>Sound-Dateien (.json, .xml, .rs2dlc)</value></data>
+    <data name="Picker_ToneFiles" xml:space="preserve"><value>Sounds ({0})</value></data>
     <data name="Dialog_Tones_ProjectTones" xml:space="preserve"><value>Projekt-Sounds</value></data>
     <data name="Dialog_Tones_NoProjectTones" xml:space="preserve"><value>Noch keine Sounds — füge einen hinzu.</value></data>
-    <data name="Dialog_Tones_PickAToneFirst" xml:space="preserve"><value>Wähle links einen Sound aus, um ihn zu bearbeiten, zu duplizieren, zu löschen oder vorzuhören.</value></data>
+    <data name="Dialog_Tones_PickAToneFirst" xml:space="preserve"><value>Wähl links einen Sound aus, um ihn zu bearbeiten, zu duplizieren, zu löschen, zu exportieren oder vorzuhören.</value></data>
     <data name="Dialog_Tones_Add" xml:space="preserve"><value>Hinzufügen</value></data>
     <data name="Dialog_Tones_Duplicate" xml:space="preserve"><value>Duplizieren</value></data>
     <data name="Dialog_Tones_Delete" xml:space="preserve"><value>Löschen</value></data>
@@ -2681,65 +2666,8 @@
     <data name="Dialog_Tones_InGameVersion" xml:space="preserve"><value>Das tonelab in Rocksmith spricht Protokoll {0}; DotCharter braucht {1}.</value></data>
     <data name="Dialog_Tones_InGameAsioNote" xml:space="preserve"><value>Rocksmith braucht jetzt das Audiogerät. DotCharter nutzt ebenfalls ASIO: In den Einstellungen eine andere Ausgabe wählen oder den Ton von DotCharter stoppen, sonst bleibt das Spiel stumm.</value></data>
     <data name="Dialog_Tones_AddImportedToProject" xml:space="preserve"><value>Zum Projekt hinzufügen</value></data>
-    <data name="Dialog_Tones_AddedToProject" xml:space="preserve"><value>Sound „{0}" zum Projekt hinzugefügt.</value></data>
-    <data name="Dialog_Tones_AlreadyInProject" xml:space="preserve"><value>Sound „{0}" ist bereits im Projekt.</value></data>
     <data name="Dialog_Tones_SlotsSection" xml:space="preserve"><value>Arrangement-Sound-Slots</value></data>
     <data name="Dialog_Tones_SlotsHint" xml:space="preserve"><value>Weise jedem Arrangement Basis-Sound und Slots A–D aus den Projekt-Sound-Keys zu. Wird sofort übernommen; jede Änderung ist rückgängig machbar.</value></data>
-    <data name="Dialog_ToneCreator_Title" xml:space="preserve"><value>Sound mit KI erstellen</value></data>
-    <data name="Dialog_ToneCreator_Subtitle" xml:space="preserve"><value>Sag, was du willst; die KI schlägt Ausrüstung aus dem Spiel vor, geprüft gegen dessen Katalog.</value></data>
-    <data name="Dialog_ToneCreator_Describe" xml:space="preserve"><value>Beschreibe den Sound</value></data>
-    <data name="Dialog_ToneCreator_Placeholder" xml:space="preserve"><value>z. B. Master-of-Puppets-Rhythmus, straff, ausgehöhlte Mitten, kein Hall</value></data>
-    <data name="Dialog_ToneCreator_Scope" xml:space="preserve"><value>Ausrüstung</value></data>
-    <data name="Dialog_ToneCreator_ScopeRocksmith" xml:space="preserve"><value>Nur Rocksmith-Ausrüstung</value></data>
-    <data name="Dialog_ToneCreator_ScopeRig" xml:space="preserve"><value>DotCharter-Rig (nur zum Üben)</value></data>
-    <data name="Dialog_ToneCreator_ScopeRigReason" xml:space="preserve"><value>Nicht hier: Ein DotCharter-Rig lässt sich nicht als Rocksmith-Sound speichern. Entwirf es im Sounds-Modus des Rigs.</value></data>
-    <data name="Dialog_ToneCreator_Evidence" xml:space="preserve"><value>Auch die Spur „{0}“ an der Abspielposition messen ({1}–{2})</value></data>
-    <data name="Dialog_ToneCreator_EvidenceTone" xml:space="preserve"><value>Auch die Spur „{0}“ dort messen, wo {3} spielt ({1}–{2})</value></data>
-    <data name="Dialog_ToneCreator_EvidenceNone" xml:space="preserve"><value>Keine Song-Audiodatei oder Beat-Map zum Messen: Der Sound entsteht aus deinen Worten.</value></data>
-    <data name="Dialog_ToneCreator_EvidenceLabel" xml:space="preserve"><value>Song messen</value></data>
-    <data name="Dialog_ToneCreator_Create" xml:space="preserve"><value>Erstellen</value></data>
-    <data name="Dialog_ToneCreator_Stop" xml:space="preserve"><value>Stopp</value></data>
-    <data name="Dialog_ToneCreator_Asking" xml:space="preserve"><value>Frage die KI…</value></data>
-    <data name="Dialog_ToneCreator_Stopped" xml:space="preserve"><value>Gestoppt. Nichts wurde geändert.</value></data>
-    <data name="Dialog_ToneCreator_Refused" xml:space="preserve"><value>Abgelehnt: {0}</value></data>
-    <data name="Dialog_ToneCreator_Failed" xml:space="preserve"><value>Die KI konnte nicht antworten: {0}</value></data>
-    <data name="Dialog_ToneCreator_Proposal" xml:space="preserve"><value>Vorschlag</value></data>
-    <data name="Dialog_ToneCreator_Measured" xml:space="preserve"><value>Aus der Spur „{0}“ gemessen, dazu deine Worte</value></data>
-    <data name="Dialog_ToneCreator_WordsOnly" xml:space="preserve"><value>Nur aus deinen Worten</value></data>
-    <data name="Dialog_ToneCreator_Audition" xml:space="preserve"><value>Anhören</value></data>
-    <data name="Dialog_ToneCreator_CreateFirst" xml:space="preserve"><value>Erstelle zuerst einen Vorschlag.</value></data>
-    <data name="Dialog_ToneCreator_Refine" xml:space="preserve"><value>Verfeinern</value></data>
-    <data name="Dialog_ToneCreator_RefinePlaceholder" xml:space="preserve"><value>z. B. mehr Gain, weniger Hall</value></data>
-    <data name="Dialog_ToneCreator_RefineName" xml:space="preserve"><value>Was geändert werden soll</value></data>
-    <data name="Dialog_ToneCreator_Check" xml:space="preserve"><value>Mit Audio prüfen</value></data>
-    <data name="Dialog_ToneCreator_CheckTip" xml:space="preserve"><value>Schlägt mehrere Sounds vor, stimmt ihre Regler mit DotCharters Nachbildung auf den Song ab, prüft die besten in Rocksmith selbst, wenn tonelab bereit ist, und überarbeitet sie zweimal mit dem, was zu hören war.</value></data>
-    <data name="Dialog_ToneCreator_CheckNeedsSong" xml:space="preserve"><value>Braucht das Audio des Songs und eine Beatmap an der Abspielposition zum Vergleich</value></data>
-    <data name="Dialog_ToneCreator_Checking" xml:space="preserve"><value>Schlage Sounds vor, stimme Regler ab und höre zu… das dauert eine Weile.</value></data>
-    <data name="Dialog_ToneCreator_CheckNoStem" xml:space="preserve"><value>Die Spuren des Songs sind noch nicht getrennt, es gibt nichts zum Vergleichen. Trenne sie zuerst.</value></data>
-    <data name="Dialog_ToneCreator_CheckNothing" xml:space="preserve"><value>Jeder Vorschlag wurde abgelehnt; nichts wurde behalten.</value></data>
-    <data name="Dialog_ToneCreator_JudgedByGame" xml:space="preserve"><value>Von Rocksmith selbst bewertet: {0}</value></data>
-    <data name="Dialog_ToneCreator_JudgedByClone" xml:space="preserve"><value>Nur von DotCharters Nachbildung bewertet, nicht vom Spiel ({1}): {0}</value></data>
-    <data name="Dialog_ToneCreator_CheckRoundGame" xml:space="preserve"><value>Runde {0}: {1} (Nachbildung {2}, Rocksmith {3})</value></data>
-    <data name="Dialog_ToneCreator_CheckRoundClone" xml:space="preserve"><value>Runde {0}: {1} (Nachbildung {2}; vom Spiel nicht bewertet)</value></data>
-    <data name="Dialog_ToneCreator_CheckRoundRefused" xml:space="preserve"><value>Runde {0}: jeder Vorschlag wurde abgelehnt ({1})</value></data>
-    <data name="Dialog_ToneCreator_Percent" xml:space="preserve"><value>{0} %</value></data>
-    <data name="Dialog_ToneCreator_Unrated" xml:space="preserve"><value>nicht bewertet</value></data>
-    <data name="Dialog_ToneCreator_GameNotReady" xml:space="preserve"><value>Rocksmith mit tonelab ist nicht bereit</value></data>
-    <data name="Dialog_ToneCreator_GameLivePreview" xml:space="preserve"><value>eine Live-Vorschau in Rocksmith spielt über das Spiel; schalte sie aus, um dort zu prüfen</value></data>
-    <data name="Dialog_ToneCreator_GameOwnDevice" xml:space="preserve"><value>Rocksmith wurde außerhalb von DotCharter gestartet und hört auf sein eigenes Audiogerät; starte es aus DotCharter</value></data>
-    <data name="Dialog_ToneCreator_GameFailed" xml:space="preserve"><value>das Spiel konnte nicht rendern ({0})</value></data>
-    <data name="Dialog_ToneCreator_AcceptInto" xml:space="preserve"><value>Übernehmen in</value></data>
-    <data name="Dialog_ToneCreator_Replace" xml:space="preserve"><value>„{0}“ ersetzen (Schlüssel und Name bleiben)</value></data>
-    <data name="Dialog_ToneCreator_ReplaceNone" xml:space="preserve"><value>Bearbeiteten Sound ersetzen: Kein Sound ausgewählt.</value></data>
-    <data name="Dialog_ToneCreator_SaveNew" xml:space="preserve"><value>Als neuen Sound speichern</value></data>
-    <data name="Dialog_ToneCreator_NewName" xml:space="preserve"><value>Name des neuen Sounds</value></data>
-    <data name="Dialog_ToneCreator_Slot" xml:space="preserve"><value>Wird als {0} von {1} eingetragen.</value></data>
-    <data name="Dialog_ToneCreator_NoFreeSlot" xml:space="preserve"><value>{0} hat keinen freien Platz: Basis und A–D sind belegt (Grenze des Spiels).</value></data>
-    <data name="Dialog_ToneCreator_Place" xml:space="preserve"><value>Auch einen Soundwechsel an der Abspielposition setzen ({0})</value></data>
-    <data name="Dialog_ToneCreator_Invalid" xml:space="preserve"><value>Der Sound kann nicht gespeichert werden: {0}</value></data>
-    <data name="Dialog_ToneCreator_Accept" xml:space="preserve"><value>Übernehmen</value></data>
-    <data name="Dialog_ToneCreator_Accepted" xml:space="preserve"><value>KI-Sound als „{0}“ übernommen.</value></data>
-    <data name="Picker_SelectPsarcTones" xml:space="preserve"><value>Paket auswählen (.psarc)</value></data>
     <data name="Dialog_Export_JumpTip" xml:space="preserve"><value>Springt zu dieser Stelle im Chart.</value></data>
     <data name="Dialog_Export_GoTo" xml:space="preserve"><value>Hinspringen</value></data>
     <data name="Inspector_Export_Section" xml:space="preserve"><value>Export-Bereitschaft</value></data>
@@ -2979,48 +2907,6 @@
     <data name="EofExport_Done" xml:space="preserve"><value>EOF-Projekt geschrieben: {0}</value></data>
     <data name="EofExport_DoneLossy" xml:space="preserve"><value>EOF-Projekt geschrieben: {0} — {1} Dinge ließen sich nicht genau übernehmen</value></data>
     <data name="EofExport_DoneLossyOne" xml:space="preserve"><value>EOF-Projekt geschrieben: {0} — {1} Ding ließ sich nicht genau übernehmen</value></data>
-    <data name="EofExport_ShowLosses" xml:space="preserve"><value>Zeigen</value></data>
-    <data name="EofLoss_VocalArrangement" xml:space="preserve"><value>Gesangs-Arrangement ausgelassen: Der Text wird stattdessen aus den Gesangsspuren exportiert.</value></data>
-    <data name="EofLoss_BassInGuitarSlot" xml:space="preserve"><value>Bass-Arrangement in einer Gitarrenspur gespeichert: Beide Bass-Spuren waren schon belegt.</value></data>
-    <data name="EofLoss_NoFreeSlot" xml:space="preserve"><value>Arrangement ausgelassen: Alle Gitarrenspuren von EOF sind schon belegt.</value></data>
-    <data name="EofLoss_MeasureStart" xml:space="preserve"><value>Taktstrich verschoben: EOF setzt Takte nach der Taktart.</value></data>
-    <data name="EofLoss_UnplacedPhrase" xml:space="preserve"><value>Phrase ausgelassen: Sie ist nirgends auf der Zeitleiste platziert.</value></data>
-    <data name="EofLoss_PhraseMaxDifficulty" xml:space="preserve"><value>Maximale Schwierigkeit der Phrase geht verloren: EOF kann sie nicht speichern.</value></data>
-    <data name="EofLoss_MoverPhrase" xml:space="preserve"><value>Phrase zwischen den Schlägen: EOF speichert sie in einer anderen Form (moveR).</value></data>
-    <data name="EofLoss_ExtraVocalTrack" xml:space="preserve"><value>Zusätzliche Gesangsspuren ausgelassen: EOF hat nur eine.</value></data>
-    <data name="EofLoss_LyricPitch" xml:space="preserve"><value>Tonhöhe der Textzeile geht verloren: Sie liegt außerhalb des MIDI-Bereichs, daher wird die Zeile ohne Tonhöhe gespeichert.</value></data>
-    <data name="EofLoss_CentOffset" xml:space="preserve"><value>Cent-Abweichung geht verloren: EOF kann sie nicht speichern.</value></data>
-    <data name="EofLoss_TuningStringCount" xml:space="preserve"><value>Stimmung geändert: Die Saitenzahl weicht ab, fehlende Saiten werden als Standardstimmung gespeichert.</value></data>
-    <data name="EofLoss_PartialChordTremolo" xml:space="preserve"><value>Tremolo geht verloren: Es liegt nur auf einigen Saiten eines Akkords, und das kann EOF nicht speichern.</value></data>
-    <data name="EofLoss_AnchorOnCapo" xml:space="preserve"><value>Greifhandposition geht verloren: Sie liegt auf dem Kapodaster.</value></data>
-    <data name="EofLoss_AnchorWidth" xml:space="preserve"><value>Breite der Greifhandposition geht verloren: EOF nutzt immer 4 Bünde.</value></data>
-    <data name="EofLoss_StartingToneWithoutChange" xml:space="preserve"><value>Start-Sound geht verloren, wenn es keinen Sound-Wechsel gibt: EOF behält ihn nur über einen Sound-Wechsel.</value></data>
-    <data name="EofLoss_StartingToneReplaced" xml:space="preserve"><value>Start-Sound geht verloren: Der erste Sound-Wechsel ersetzt ihn.</value></data>
-    <data name="EofLoss_UnusedTone" xml:space="preserve"><value>Sound geht verloren: Kein Sound-Wechsel nutzt ihn.</value></data>
-    <data name="EofLoss_HandShapeShape" xml:space="preserve"><value>Akkordform des Griffbilds geht verloren: Sie weicht von den Akkorden darin ab.</value></data>
-    <data name="EofLoss_HandShapeGhostGem" xml:space="preserve"><value>Gehaltene Note in einem Griffbild entfällt: EOF kann sie nicht speichern.</value></data>
-    <data name="EofLoss_NoteStringOutOfRange" xml:space="preserve"><value>Note geht verloren: Sie liegt auf einer Saite jenseits der acht von EOF.</value></data>
-    <data name="EofLoss_ChordStringOutOfRange" xml:space="preserve"><value>Akkordnoten gehen verloren: Sie liegen auf Saiten jenseits der acht von EOF.</value></data>
-    <data name="EofLoss_GraceNote" xml:space="preserve"><value>Vorschlagsnote geht verloren: Sie lässt sich nicht als EOF-Slide-in speichern.</value></data>
-    <data name="EofLoss_ChordGraceNote" xml:space="preserve"><value>Vorschlagsnoten im Akkord gehen verloren: Sie lassen sich nicht als EOF-Slide-in speichern.</value></data>
-    <data name="EofLoss_ChordPartialIgnore" xml:space="preserve"><value>Ignorieren-Markierung auf einem Teil des Akkords geht verloren: EOF hat nur eine pro Akkord.</value></data>
-    <data name="EofLoss_ChordMixedHopo" xml:space="preserve"><value>Mischung aus Hammer-on und Pull-off in einem Akkord geht verloren: EOF speichert nur eine Einstellung pro Akkord.</value></data>
-    <data name="EofLoss_ChordMixedHarmonic" xml:space="preserve"><value>Flageoletts auf nur einigen Saiten eines Akkords gehen verloren: EOF speichert nur eine Einstellung pro Akkord.</value></data>
-    <data name="EofLoss_ChordMixedSlapPop" xml:space="preserve"><value>Mischung aus Slap und Pop in einem Akkord geht verloren: EOF speichert nur eine Einstellung pro Akkord.</value></data>
-    <data name="EofLoss_ChordMixedVibrato" xml:space="preserve"><value>Vibrato auf nur einigen Saiten eines Akkords geht verloren: EOF speichert nur eine Einstellung pro Akkord.</value></data>
-    <data name="EofLoss_ChordMixedLinkNext" xml:space="preserve"><value>Verbindung zum nächsten Akkord auf nur einigen Saiten geht verloren: EOF speichert nur eine Einstellung pro Akkord.</value></data>
-    <data name="EofLoss_ChordMixedSustain" xml:space="preserve"><value>Unterschiedliche Sustain-Längen pro Saite in einem Akkord gehen verloren: EOF speichert nur eine Einstellung pro Akkord.</value></data>
-    <data name="EofLoss_ChordMixedPalmMute" xml:space="preserve"><value>Palm Mute auf nur einigen Saiten eines Akkords geht verloren: EOF speichert nur eine Einstellung pro Akkord.</value></data>
-    <data name="EofLoss_ChordMixedSlide" xml:space="preserve"><value>Unterschiedliche Slide-Weiten pro Saite in einem Akkord gehen verloren: EOF speichert nur eine Einstellung pro Akkord.</value></data>
-    <data name="EofLoss_ChordMixedBend" xml:space="preserve"><value>Unterschiedliche Bendings pro Saite in einem Akkord gehen verloren: EOF speichert nur eine Einstellung pro Akkord.</value></data>
-    <data name="EofLoss_VibratoStrength" xml:space="preserve"><value>Vibrato-Stärke geht verloren: EOF liest sie als 80 zurück.</value></data>
-    <data name="EofLoss_FretClamped" xml:space="preserve"><value>Bund geändert: Er lässt sich nicht relativ zum Kapodaster speichern und wurde auf den nächsten erlaubten Wert begrenzt.</value></data>
-    <data name="EofLoss_SlideTargetOutOfRange" xml:space="preserve"><value>Slide-Ziel geht verloren: Es liegt außerhalb des EOF-Bereichs; der Slide bleibt ohne Ziel erhalten.</value></data>
-    <data name="EofLoss_SlideFromOpenString" xml:space="preserve"><value>Slide geht verloren: Er beginnt auf einer leeren oder gedämpften Saite.</value></data>
-    <data name="EofLoss_SlideToSameFret" xml:space="preserve"><value>Slide geht verloren: Er endet auf seinem eigenen Bund.</value></data>
-    <data name="EofLoss_SlideOutOfRange" xml:space="preserve"><value>Slide geht verloren: Er endet außerhalb des EOF-Bundbereichs.</value></data>
-    <data name="EofLoss_FlatBend" xml:space="preserve"><value>Bending geht verloren: Er steigt nie an.</value></data>
-    <data name="EofLoss_BendRounded" xml:space="preserve"><value>Bending auf einen Viertelton gerundet: EOF kann feinere Stufen nicht speichern.</value></data>
     <data name="EofExport_Failed" xml:space="preserve"><value>EOF-Export fehlgeschlagen: {0}</value></data>
     <data name="Menu_ExportSheetPdf" xml:space="preserve"><value>Notenblatt als PDF exportieren…</value></data>
     <data name="SheetPdf_Title" xml:space="preserve"><value>Notenblatt als PDF exportieren</value></data>
@@ -3116,7 +3002,7 @@
     <data name="Profile_Lefty_Tip" xml:space="preserve"><value>Spiegelt die 3D-Bahn und die 2D-Spuren für dieses Profil — auf jedem Rechner, auf dem dieses Profil spielt.</value></data>
     <data name="Profile_Import_Title" xml:space="preserve"><value>Profil importieren</value></data>
     <data name="Profile_FileFilter" xml:space="preserve"><value>DotCharter-Profil</value></data>
-    <data name="Status_CreatedEmptyProject" xml:space="preserve"><value>Leeres Projekt {0} von {1} erstellt — Audio hinzufügen oder Tab importieren, wenn du bereit bist.</value></data>
+    <data name="Status_NewProjectNeedsAudio" xml:space="preserve"><value>Ein neues Projekt braucht die Audiodatei des Songs. Wähle eine aus, um fortzufahren.</value></data>
     <data name="Sort_Direction_Tip" xml:space="preserve"><value>Aufsteigend / absteigend umschalten</value></data>
     <data name="Audio_DeviceLost" xml:space="preserve"><value>Audio-Gerät getrennt — Wiedergabe pausiert, warte auf Wiederverbindung …</value></data>
     <data name="Audio_DeviceRecovered" xml:space="preserve"><value>Audio-Gerät „{0}“ wieder verbunden — Audio-Engine wiederhergestellt.</value></data>
@@ -3174,7 +3060,6 @@
     <data name="History_AddToneChanges" xml:space="preserve"><value>Sound-Wechsel hinzufügen</value></data>
     <data name="History_AddVocalTrack" xml:space="preserve"><value>Gesangsspur hinzufügen</value></data>
     <data name="History_AddActiveVocalTrack" xml:space="preserve"><value>Gesangsspur hinzufügen</value></data>
-    <data name="History_AiToneCreate" xml:space="preserve"><value>KI-Sound</value></data>
     <data name="History_AssignArrangementTones" xml:space="preserve"><value>Sounds zuweisen</value></data>
     <data name="History_AssignTones" xml:space="preserve"><value>Sounds zuweisen</value></data>
     <data name="History_BeatScale" xml:space="preserve"><value>Tempo skalieren</value></data>
@@ -3309,7 +3194,6 @@
     <data name="PlayMode_Guest_NameWatermark" xml:space="preserve"><value>Dein Name</value></data>
     <data name="PlayMode_Guest_Start" xml:space="preserve"><value>Kalibrieren &amp; losspielen</value></data>
     <data name="PlayMode_Guest_Hint" xml:space="preserve"><value>Ein Freund spielt in ~2 Minuten: schnelles Gastprofil, Latenz-Kalibrierung, Stimmen beim ersten Song — das Profil nach dem Abend im Profilwechsler löschen.</value></data>
-    <data name="Settings_UpdatesTab" xml:space="preserve"><value>Updates</value></data>
     <data name="Update_GroupTitle" xml:space="preserve"><value>Anwendungs-Updates</value></data>
     <data name="Update_GroupSubtitle" xml:space="preserve"><value>DotCharter prüft die GitHub-Releases seines Repositories auf neuere Versionen. Updates werden im Hintergrund geladen und mit einem einzigen Neustart installiert.</value></data>
     <data name="Update_CurrentVersion" xml:space="preserve"><value>Aktuelle Version</value></data>
@@ -3365,20 +3249,11 @@
     <data name="PlayMode_AmpFx_Title" xml:space="preserve"><value>VST-Plugins</value></data>
     <data name="PlayMode_Pedalboard" xml:space="preserve"><value>Rig…</value></data>
     <data name="PlayMode_GameSettings_Title" xml:space="preserve"><value>Einstellungen</value></data>
-    <data name="PlayMode_GameSettings_AudioSection" xml:space="preserve"><value>Audio</value></data>
-    <data name="PlayMode_GameSettings_GameplaySection" xml:space="preserve"><value>Gameplay</value></data>
-    <data name="PlayMode_GameSettings_GraphicsSection" xml:space="preserve"><value>Grafik</value></data>
     <data name="PlayMode_GameSettings_MasterVolume" xml:space="preserve"><value>Gesamtlautstärke</value></data>
     <data name="PlayMode_GameSettings_InputVolume" xml:space="preserve"><value>Eingangslautstärke</value></data>
     <data name="PlayMode_GameSettings_MonitorVolume" xml:space="preserve"><value>Monitor-Lautstärke</value></data>
     <data name="PlayMode_GameSettings_FullSettings" xml:space="preserve"><value>Alle Einstellungen…</value></data>
-    <data name="PlayMode_GameSettings_Done" xml:space="preserve"><value>Fertig</value></data>
-    <data name="PlayMode_GameSettings_AppearanceSection" xml:space="preserve"><value>Darstellung</value></data>
     <data name="PlayMode_GameSettings_SongVolume" xml:space="preserve"><value>Begleitspur</value></data>
-    <data name="PlayMode_GameSettings_Performance" xml:space="preserve"><value>Leistung</value></data>
-    <data name="PlayMode_GameSettings_Effects" xml:space="preserve"><value>Effekte</value></data>
-    <data name="PlayMode_GameSettings_FpsCap" xml:space="preserve"><value>Bildraten-Limit</value></data>
-    <data name="PlayMode_GameSettings_RenderScale" xml:space="preserve"><value>Renderskalierung</value></data>
     <data name="PlayMode_GameSettings_CqtVerifier" xml:space="preserve"><value>CQT-Notenprüfer</value></data>
     <data name="PlayMode_GameSettings_CqtVerifier_Desc" xml:space="preserve"><value>Genauere Akkorderkennung (wirkt beim nächsten Lauf).</value></data>
     <data name="PlayMode_GameSettings_JudgeBends" xml:space="preserve"><value>Bendings bewerten</value></data>
@@ -3653,7 +3528,6 @@
     <data name="Inspector_Chord_ApplyToAll" xml:space="preserve"><value>Auf alle Akkorde anwenden</value></data>
     <data name="Inspector_Chord_ApplyToAllTip" xml:space="preserve"><value>Jeden Chip-/Segmentwert oben erneut auf jeden Akkord in der Auswahl anwenden. Unbestimmte Chips bleiben unberührt.</value></data>
     <data name="Inspector_Chord_ResetFlags" xml:space="preserve"><value>Techniken löschen</value></data>
-    <data name="Inspector_KeySignatureTip" xml:space="preserve"><value>Tonart (b/#)</value></data>
     <data name="Settings_Appearance_StringColorsTitle" xml:space="preserve"><value>Saitenfarben</value></data>
     <data name="Settings_Appearance_StringColorsSubtitle" xml:space="preserve"><value>Farbenblind-sichere Paletten für die sechs Saiten in Timeline und Highway. Eine Palette ersetzt die Saitenfarben unten.</value></data>
     <data name="StringPalette_Default" xml:space="preserve"><value>Standard (Design)</value></data>
@@ -3662,15 +3536,11 @@
     <data name="Settings_UiScale" xml:space="preserve"><value>UI-Skalierung</value></data>
     <data name="Settings_UiScale_Auto" xml:space="preserve"><value>Automatisch</value></data>
     <data name="Settings_UiScaleSubtitle" xml:space="preserve"><value>Skaliert die gesamte Oberfläche. Größere Werte verbessern die Lesbarkeit; die Änderung wird sofort übernommen.</value></data>
-    <data name="Settings_Gameplay" xml:space="preserve"><value>Spielmodus</value></data>
-    <data name="Settings_GameplaySubtitle" xml:space="preserve"><value>Wie ein Durchlauf im Spielmodus klingt und ob Fehler ihn scheitern lassen.</value></data>
     <data name="Settings_GameplayCountIn_Off" xml:space="preserve"><value>Aus</value></data>
     <data name="Settings_GameplayCountIn_4" xml:space="preserve"><value>4 Schläge</value></data>
     <data name="Settings_GameplayCountIn_8" xml:space="preserve"><value>8 Schläge</value></data>
     <data name="Settings_GameplayMetronome" xml:space="preserve"><value>Metronom</value></data>
-    <data name="Settings_GameplayMetronomeLabel" xml:space="preserve"><value>Bei jedem Schlag während des Spiels ticken</value></data>
     <data name="Settings_GameplayClaps" xml:space="preserve"><value>Noten-Klicks</value></data>
-    <data name="Settings_GameplayClapsLabel" xml:space="preserve"><value>Bei jeder Note im Chart klicken — höre, ob du zu früh oder zu spät spielst</value></data>
     <data name="PlayMode_RockMeter_SettingLabel" xml:space="preserve"><value>Rock-Meter (Fail-out)</value></data>
     <data name="PlayMode_RockMeter_SettingDesc" xml:space="preserve"><value>Fehler leeren die Energieanzeige — ist sie leer, ist der Song fehlgeschlagen.</value></data>
     <data name="PlayMode_RockMeter_FailTitle" xml:space="preserve"><value>Song fehlgeschlagen</value></data>
@@ -4224,10 +4094,6 @@
     <data name="Status_PropagatePhraseFailed" xml:space="preserve"><value>Phrasenübertragung fehlgeschlagen: {0}</value></data>
     <data name="Menu_Refret" xml:space="preserve"><value>Fingersatz optimieren</value></data>
     <data name="Menu_Refret_Tip" xml:space="preserve"><value>Weist denselben Tonhöhen neue Saiten-/Bund-Positionen zu, um Handbewegung und Spreizung zu minimieren. Wirkt auf die Auswahl, wenn Noten ausgewählt sind, sonst auf das ganze Arrangement. Ein Rückgängig stellt alles wieder her.</value></data>
-    <data name="Menu_Screenshot" xml:space="preserve"><value>Highway-Screenshot</value></data>
-    <data name="Menu_Screenshot_Tip" xml:space="preserve"><value>Speichert ein PNG der aktuellen 3D-Highway-Ansicht im Screenshots-Ordner.</value></data>
-    <data name="Status_ScreenshotSaved" xml:space="preserve"><value>Screenshot gespeichert: {0}</value></data>
-    <data name="Status_ScreenshotFailed" xml:space="preserve"><value>Screenshot fehlgeschlagen — die Highway-Ansicht ist nicht sichtbar.</value></data>
     <data name="Status_RefretApplied" xml:space="preserve"><value>{0} Noten neu gesetzt, Greifhandposition-Wechsel −{1}%. Rückgängig mit Strg+Z.</value></data>
     <data name="Status_RefretAppliedOne" xml:space="preserve"><value>{0} Note neu gesetzt, Greifhandposition-Wechsel −{1}%. Rückgängig mit Strg+Z.</value></data>
     <data name="Status_RefretNoChange" xml:space="preserve"><value>Der Fingersatz ist bereits optimal — nichts geändert.</value></data>
@@ -4248,21 +4114,7 @@
     <data name="Dialog_QualityReport_Warnings" xml:space="preserve"><value>{0} Warnungen</value></data>
     <data name="Dialog_QualityReport_Clean" xml:space="preserve"><value>Sauber</value></data>
     <data name="Dialog_QualityReport_Difficulty" xml:space="preserve"><value>Schwierigkeit {0:0.0}</value></data>
-    <data name="Dialog_QualityReport_EofTitle" xml:space="preserve"><value>Rundreise über Editor on Fire</value></data>
-    <data name="Dialog_QualityReport_EofHint" xml:space="preserve"><value>Was ein Export nach Editor on Fire (Datei ▸ Exportieren oder die .eof neben dem Projekt) annähert oder weglässt. Das Urteil oben berührt es nicht.</value></data>
     <data name="Dialog_QualityReport_CheckFailed" xml:space="preserve"><value>Die Prüfungen konnten nicht laufen: {0}</value></data>
-    <data name="Dialog_QualityReport_EofChecking" xml:space="preserve"><value>Prüfe, was ein Export nach Editor on Fire behält …</value></data>
-    <data name="Dialog_QualityReport_EofSummary" xml:space="preserve"><value>{0} entfallen · {1} angenähert</value></data>
-    <data name="Dialog_QualityReport_EofLossless" xml:space="preserve"><value>Ein Export nach Editor on Fire behält alles aus diesem Chart.</value></data>
-    <data name="Dialog_QualityReport_EofFailed" xml:space="preserve"><value>Die Rundreise über Editor on Fire ließ sich nicht prüfen: {0}</value></data>
-    <data name="Dialog_QualityReport_EofDropped" xml:space="preserve"><value>Entfällt ({0})</value></data>
-    <data name="Dialog_QualityReport_EofApproximated" xml:space="preserve"><value>Angenähert ({0})</value></data>
-    <data name="Dialog_QualityReport_EofMore" xml:space="preserve"><value>{0} weitere — „Alle zeigen“ listet sie</value></data>
-    <data name="Dialog_QualityReport_EofShowAll" xml:space="preserve"><value>Alle zeigen</value></data>
-    <data name="Dialog_QualityReport_EofOpenList" xml:space="preserve"><value>Als Text öffnen</value></data>
-    <data name="Dialog_QualityReport_EofOpenListTip" xml:space="preserve"><value>Jede Stelle jeder Art als reiner Text, zum Lesen oder Kopieren.</value></data>
-    <data name="Dialog_QualityReport_EofBeatMap" xml:space="preserve"><value>Beat-Map</value></data>
-    <data name="Dialog_QualityReport_EofVocals" xml:space="preserve"><value>Gesang</value></data>
     <data name="Dialog_BatchLint_Subtitle" xml:space="preserve"><value>Prüft jedes Projekt (.dcproj, .rscp) in einem Ordner, inklusive Unterordnern.</value></data>
     <data name="Dialog_BatchLint_FolderWatermark" xml:space="preserve"><value>Kein Ordner ausgewählt</value></data>
     <data name="Dialog_BatchLint_ApplyFixes" xml:space="preserve"><value>„Chart-Fehler beheben“ auf jedes Projekt anwenden</value></data>
@@ -4733,98 +4585,22 @@
     <value>Stimmung unbekannt</value>
   </data>
   <data name="Settings_GameplayCountIn_2" xml:space="preserve"><value>2 Schläge</value></data>
-  <data name="PlayMode_GS_DevicesSection" xml:space="preserve"><value>Geräte</value></data>
-  <data name="PlayMode_GS_KeybindsSection" xml:space="preserve"><value>Tastenkürzel</value></data>
-  <data name="PlayMode_GS_AudioSection_Desc" xml:space="preserve"><value>Pegel, Monitoring</value></data>
-  <data name="PlayMode_GS_DevicesSection_Desc" xml:space="preserve"><value>Treiber, Latenz</value></data>
-  <data name="PlayMode_GS_GameplaySection_Desc" xml:space="preserve"><value>Bewertung, Hilfen</value></data>
-  <data name="PlayMode_GS_GraphicsSection_Desc" xml:space="preserve"><value>Leistung, Effekte</value></data>
-  <data name="PlayMode_GS_AppearanceSection_Desc" xml:space="preserve"><value>Highway, Farben</value></data>
-  <data name="PlayMode_GS_KeybindsSection_Desc" xml:space="preserve"><value>Kürzel beim Spielen</value></data>
   <data name="PlayMode_GS_MasterVolume_Desc" xml:space="preserve"><value>Skaliert alles, was du hörst, nach dem Mix.</value></data>
   <data name="PlayMode_GS_SongVolume_Desc" xml:space="preserve"><value>Wie laut der Song unter deiner Gitarre läuft.</value></data>
   <data name="PlayMode_GS_InputVolume_Desc" xml:space="preserve"><value>Verstärkt das Signal, nach dem die Notenerkennung dich bewertet.</value></data>
   <data name="PlayMode_GS_MonitorVolume_Desc" xml:space="preserve"><value>Wie laut dein eigenes Spiel über die Lautsprecher zurückkommt.</value></data>
   <data name="PlayMode_GS_InputLevel" xml:space="preserve"><value>Eingangspegel</value></data>
   <data name="PlayMode_GS_InputLevel_Desc" xml:space="preserve"><value>Live-Spitzenpegel. Ziel ist Grün; Gelb und Rot heißen, du bist nah an der Übersteuerung.</value></data>
-  <data name="PlayMode_GS_Metronome_Desc" xml:space="preserve"><value>Ein leiser Klick auf dem Puls, unter der Begleitspur.</value></data>
-  <data name="PlayMode_GS_Claps_Desc" xml:space="preserve"><value>Höre, ob du gegenüber dem Chart zu früh oder zu spät bist.</value></data>
-  <data name="PlayMode_GS_CountIn_Desc" xml:space="preserve"><value>Metronomschläge, bevor die erste Note kommt.</value></data>
-  <data name="PlayMode_GS_OutputDriver" xml:space="preserve"><value>Ausgabetreiber</value></data>
-  <data name="PlayMode_GS_OutputDriver_Desc" xml:space="preserve"><value>ASIO hat weniger Latenz; WASAPI läuft auf jedem Windows-Rechner. Wirkt beim Übernehmen.</value></data>
-  <data name="PlayMode_GS_OutputDevice" xml:space="preserve"><value>Ausgabegerät</value></data>
-  <data name="PlayMode_GS_OutputDevice_Desc" xml:space="preserve"><value>Wo Song und Metronom ausgegeben werden. Wirkt beim Übernehmen.</value></data>
-  <data name="PlayMode_GS_EnableInput" xml:space="preserve"><value>Auf deine Gitarre hören</value></data>
-  <data name="PlayMode_GS_EnableInput_Desc" xml:space="preserve"><value>Aus bedeutet, dass nichts aufgenommen wird — keine gespielte Note kann bewertet werden.</value></data>
-  <data name="PlayMode_GS_InputDriver" xml:space="preserve"><value>Eingangstreiber</value></data>
-  <data name="PlayMode_GS_InputDriver_Desc" xml:space="preserve"><value>Der Treiber, über den dein Interface aufgenommen wird. Wirkt beim Übernehmen.</value></data>
-  <data name="PlayMode_GS_InputDevice" xml:space="preserve"><value>Eingangsgerät</value></data>
-  <data name="PlayMode_GS_InputDevice_Desc" xml:space="preserve"><value>Das Interface, in dem deine Gitarre steckt. Wirkt beim Übernehmen.</value></data>
-  <data name="PlayMode_GS_AutoFollow" xml:space="preserve"><value>Geräteeinstellungen übernehmen</value></data>
-  <data name="PlayMode_GS_AutoFollow_Desc" xml:space="preserve"><value>Übernimmt Rate und Puffer vom Treiber, statt eigene Werte anzufordern.</value></data>
-  <data name="PlayMode_GS_SampleRate" xml:space="preserve"><value>Abtastrate</value></data>
-  <data name="PlayMode_GS_SampleRate_Desc" xml:space="preserve"><value>Höhere Raten kosten CPU und bringen hier kaum etwas. Wirkt beim Übernehmen.</value></data>
-  <data name="PlayMode_GS_BufferSize" xml:space="preserve"><value>Puffergröße</value></data>
-  <data name="PlayMode_GS_BufferSize_Desc" xml:space="preserve"><value>Kleinere Puffer bedeuten weniger Latenz und mehr Aussetzer-Risiko. Wirkt beim Übernehmen.</value></data>
-  <data name="PlayMode_GS_OutputLatency" xml:space="preserve"><value>Geräteänderungen übernehmen</value></data>
-  <data name="PlayMode_GS_OutputLatency_Desc" xml:space="preserve"><value>Alles andere auf diesem Bildschirm wirkt sofort; die Zeilen darüber nicht — jede stoppt die Wiedergabe, während die Audio-Engine neu aufgebaut wird.</value></data>
-  <data name="PlayMode_GS_ApplyDevices" xml:space="preserve"><value>Übernehmen</value></data>
-  <data name="PlayMode_GS_EngineNow" xml:space="preserve"><value>Aktuell aktiv</value></data>
+  <data name="PlayMode_GS_MetronomeVolume_Desc" xml:space="preserve"><value>Legt fest, wie laut das Metronom tickt. Gilt auch im Mix-Popover des Editors.</value></data>
+  <data name="PlayMode_GS_ClapVolume_Desc" xml:space="preserve"><value>Legt fest, wie laut die Claps auf den Noten klingen. Gilt auch im Mix-Popover des Editors.</value></data>
   <data name="PlayMode_GS_EngineSummary" xml:space="preserve"><value>{0:0.#} kHz · {1} Frames · {2:0.0} ms</value></data>
   <data name="PlayMode_GS_NoDevice" xml:space="preserve"><value>Kein Audiogerät</value></data>
-  <data name="PlayMode_GS_NoDevice_Body" xml:space="preserve"><value>Die Audio-Engine läuft nicht, daher gibt es hier noch nichts einzustellen.</value></data>
   <data name="PlayMode_GS_HitWindow_Desc" xml:space="preserve"><value>Wie weit eine Note vom Schlag abweichen darf und trotzdem als Treffer zählt. „Locker“ zählt auch leicht verstimmte Noten und Akkorde ohne ihre Terz.</value></data>
   <data name="PlayMode_GS_ChordStrictness_Desc" xml:space="preserve"><value>Wie viele Saiten eines Akkords klingen müssen, damit er zählt.</value></data>
-  <data name="PlayMode_GS_Speed_Desc" xml:space="preserve"><value>Spielt den Song langsamer, ohne die Tonhöhe zu ändern. Läufe unter 100 % werden weiterhin gewertet.</value></data>
-  <data name="PlayMode_GS_FpsCap_Desc" xml:space="preserve"><value>Begrenzt die Bildrate, um CPU für Audio frei zu halten. Unbegrenzt kann die Notenerkennung aushungern.</value></data>
-  <data name="PlayMode_GS_RenderScale_Desc" xml:space="preserve"><value>Rendert den Highway unter nativer Größe und skaliert hoch. Niedriger ist schneller und weicher.</value></data>
-  <data name="PlayMode_GS_CameraDistance_Desc" xml:space="preserve"><value>Zieht die Kamera zurück. Höher zeigt mehr vom kommenden Chart.</value></data>
-  <data name="PlayMode_GS_NoteHitExplosions_Desc" xml:space="preserve"><value>Ein Aufblitzen am Griffbrett, wenn eine Note sauber gewertet wird.</value></data>
-  <data name="PlayMode_GS_EnhancedHitFeedback_Desc" xml:space="preserve"><value>Ergänzt die Timing-Färbung, die zeigt, ob ein Treffer zu früh oder zu spät war.</value></data>
-  <data name="PlayMode_GS_HitSparks_Desc" xml:space="preserve"><value>Funken hinter einer getroffenen Note. Reine Deko — aus, wenn der Highway unruhig wirkt.</value></data>
-  <data name="PlayMode_GS_BeatPulse_Desc" xml:space="preserve"><value>Lässt den Highway bei jedem Schlag pulsieren, damit das Tempo auch sichtbar ist.</value></data>
-  <data name="PlayMode_GS_Bloom_Desc" xml:space="preserve"><value>Lässt helle Elemente ausbluten. Kostet auf einer schwachen GPU Bilder.</value></data>
-  <data name="PlayMode_GS_Vignette_Desc" xml:space="preserve"><value>Dunkelt die Ränder ab, damit dein Blick auf der Spur bleibt.</value></data>
-  <data name="PlayMode_GS_FilmicTonemap_Desc" xml:space="preserve"><value>Eine filmartige Kurve auf dem Endbild: wärmer, mit weniger ausgefressenem Weiß.</value></data>
-  <data name="PlayMode_GS_DepthFog_Desc" xml:space="preserve"><value>Blendet entfernte Noten in den Hintergrund, damit die nahen zuerst lesbar sind.</value></data>
-  <data name="PlayMode_GS_HighwayLighting_Desc" xml:space="preserve"><value>Beleuchtet die Spur von oben. Aus ist flacher und günstiger zu zeichnen.</value></data>
-  <data name="PlayMode_GS_StringShimmer_Desc" xml:space="preserve"><value>Lässt die Saiten beim Schwingen das Licht einfangen.</value></data>
-  <data name="PlayMode_GS_HighwayNearFade_Desc" xml:space="preserve"><value>Blendet Noten kurz vor dir aus, statt sie abzuschneiden.</value></data>
-  <data name="PlayMode_GS_AnchorPreview_Desc" xml:space="preserve"><value>Zeigt die Greifhand-Position, zu der du als Nächstes wechselst.</value></data>
-  <data name="PlayMode_GS_AnchorSweep_Desc" xml:space="preserve"><value>Bewegt die Griffbrett-Markierung mit, wenn die Greifhandposition wechselt.</value></data>
-  <data name="PlayMode_GS_ShowlightBeams_Desc" xml:space="preserve"><value>Die Bühnenbeleuchtung des Songs, wenn das Chart Showlights enthält.</value></data>
-  <data name="PlayMode_GS_ShowlightFog_Desc" xml:space="preserve"><value>Ein Dunst am Horizont, in der Nebelfarbe des Songs.</value></data>
-  <data name="PlayMode_GS_CrowdBackground_Desc" xml:space="preserve"><value>Setzt ein Publikum hinter die Bühne. Aus ergibt einen schlichten dunklen Hintergrund.</value></data>
-  <data name="PlayMode_GS_UiScale_Desc" xml:space="preserve"><value>Skaliert alle Menüs und HUDs der App. Wirkt schon beim Ziehen.</value></data>
-  <data name="PlayMode_GS_KbPlayPause_Desc" xml:space="preserve"><value>Startet und stoppt den Lauf, ohne den Highway zu verlassen.</value></data>
-  <data name="PlayMode_GS_KbMetronome_Desc" xml:space="preserve"><value>Schaltet den Klick mitten im Song ein oder aus.</value></data>
-  <data name="PlayMode_GS_KbClaps_Desc" xml:space="preserve"><value>Schaltet den Klick pro Note mitten im Song ein oder aus.</value></data>
-  <data name="PlayMode_GS_KbSpeedUp_Desc" xml:space="preserve"><value>Erhöht das Übungstempo um eine Stufe.</value></data>
-  <data name="PlayMode_GS_KbSpeedDown_Desc" xml:space="preserve"><value>Senkt das Übungstempo um eine Stufe.</value></data>
-  <data name="PlayMode_GS_KbLoopStart_Desc" xml:space="preserve"><value>Setzt den Schleifenanfang an der Abspielposition.</value></data>
-  <data name="PlayMode_GS_KbLoopEnd_Desc" xml:space="preserve"><value>Setzt das Schleifenende an der Abspielposition.</value></data>
-  <data name="PlayMode_GS_KbToggleLoop_Desc" xml:space="preserve"><value>Schaltet die Schleife ein oder aus, ohne ihre Grenzen zu verlieren.</value></data>
-  <data name="PlayMode_GS_KbSeekStart_Desc" xml:space="preserve"><value>Springt zurück an den Anfang des Songs.</value></data>
-  <data name="PlayMode_GS_KbSeekEnd_Desc" xml:space="preserve"><value>Springt ans Ende des Songs.</value></data>
   <data name="PlayMode_GS_Kicker_Levels" xml:space="preserve"><value>Pegel</value></data>
-  <data name="PlayMode_GS_Kicker_Guides" xml:space="preserve"><value>Hilfen beim Spielen</value></data>
-  <data name="PlayMode_GS_Kicker_Output" xml:space="preserve"><value>Ausgang</value></data>
-  <data name="PlayMode_GS_Kicker_Input" xml:space="preserve"><value>Eingang</value></data>
-  <data name="PlayMode_GS_Kicker_Engine" xml:space="preserve"><value>Engine</value></data>
-  <data name="PlayMode_GS_Kicker_Judging" xml:space="preserve"><value>Bewertung</value></data>
-  <data name="PlayMode_GS_Kicker_Practice" xml:space="preserve"><value>Üben</value></data>
-  <data name="PlayMode_GS_Kicker_OnScreen" xml:space="preserve"><value>Auf dem Bildschirm</value></data>
-  <data name="PlayMode_GS_Kicker_Highway" xml:space="preserve"><value>Highway</value></data>
-  <data name="PlayMode_GS_Kicker_Colours" xml:space="preserve"><value>Farben und Skalierung</value></data>
-  <data name="PlayMode_GS_Kicker_Transport" xml:space="preserve"><value>Transport</value></data>
-  <data name="PlayMode_GS_Kicker_Loop" xml:space="preserve"><value>Schleife</value></data>
-  <data name="PlayMode_GS_Kicker_Seek" xml:space="preserve"><value>Navigation</value></data>
   <data name="PlayMode_GS_SearchPlaceholder" xml:space="preserve"><value>Einstellungen suchen…</value></data>
   <data name="PlayMode_GS_NoMatchKicker" xml:space="preserve"><value>Kein Treffer</value></data>
   <data name="PlayMode_GS_NoMatchBody" xml:space="preserve"><value>Keine Einstellung auf diesem Bildschirm passt dazu. Lösche die Suche, um die Bereiche zurückzuholen.</value></data>
-  <data name="PlayMode_GS_ChangesApplyLive" xml:space="preserve"><value>Änderungen wirken sofort</value></data>
-  <data name="PlayMode_GS_ResetSection" xml:space="preserve"><value>{0} auf Standard zurücksetzen</value></data>
-  <data name="PlayMode_GS_ResetScope" xml:space="preserve"><value>Setzt nur diesen Bereich zurück</value></data>
   <data name="PlayMode_GS_LatencyChip" xml:space="preserve"><value>{0:0} ms Latenz</value></data>
   <data name="PlayMode_GS_InputLevelValue" xml:space="preserve"><value>{0:0} dB</value></data>
   <data name="PlayMode_GS_NoSignal" xml:space="preserve"><value>—</value></data>
@@ -5123,13 +4899,11 @@
   <data name="Settings_Kicker_Shortcuts" xml:space="preserve"><value>Tastenkürzel</value></data>
   <data name="Settings_Kicker_Updates" xml:space="preserve"><value>Updates</value></data>
   <data name="Settings_Kicker_Tone" xml:space="preserve"><value>Sound</value></data>
-  <data name="Settings_GeneralTab_Desc" xml:space="preserve"><value>Sprache, Start, Diagnose</value></data>
+  <data name="Settings_GeneralTab_Desc" xml:space="preserve"><value>Sprache, Start, Updates und Absturzberichte</value></data>
   <data name="Settings_EditorTab" xml:space="preserve"><value>Editor</value></data>
   <data name="Settings_EditorTab_Desc" xml:space="preserve"><value>Bearbeitungsregeln, Einfügen, Import</value></data>
   <data name="Settings_PlayTab" xml:space="preserve"><value>Spielen</value></data>
-  <data name="Settings_PlayTab_Desc" xml:space="preserve"><value>Einzähler, Metronom, Energieanzeige</value></data>
-  <data name="Settings_FilesTab" xml:space="preserve"><value>Import &amp; Export</value></data>
-  <data name="Settings_FilesTab_Desc" xml:space="preserve"><value>Guitar-Pro-Import, PSARC, Sicherungen, Audio-Cache</value></data>
+  <data name="Settings_PlayTab_Desc" xml:space="preserve"><value>Einzähler, Bewertung, Üben und HUD</value></data>
   <data name="Settings_General_AdvancedSubtitle" xml:space="preserve"><value>Protokollierung und Rocksmith-Export</value></data>
   <data name="Settings_RocksmithExport_Title" xml:space="preserve"><value>Rocksmith-Export</value></data>
   <data name="Settings_ExportAutoVolumeTarget_RowLabel" xml:space="preserve"><value>Lautheitsziel für die automatische Lautstärke (LUFS)</value></data>
@@ -5143,11 +4917,8 @@
   <data name="Settings_UnitMegabytes" xml:space="preserve"><value>MB</value></data>
   <data name="Settings_UnitMilliseconds" xml:space="preserve"><value>ms</value></data>
   <data name="Status_EditorSettingsApplied" xml:space="preserve"><value>Editor-Einstellungen angewendet.</value></data>
-  <data name="Settings_AppearanceTab_Desc" xml:space="preserve"><value>Design, Farben, Noten-Skin</value></data>
-  <data name="Settings_GraphicsTab_Desc" xml:space="preserve"><value>Renderer, Bildratenlimit, Qualität</value></data>
   <data name="Settings_AudioTab_Desc" xml:space="preserve"><value>Gerät, Puffer, Monitoring</value></data>
   <data name="Settings_KeybindsTab_Desc" xml:space="preserve"><value>Tastenkürzel und Tastenkombinationen</value></data>
-  <data name="Settings_UpdatesTab_Desc" xml:space="preserve"><value>Kanal und Verlauf</value></data>
   <data name="Settings_UnsavedOne" xml:space="preserve"><value>{0} ungespeicherte Änderung</value></data>
   <data name="Settings_Unsaved" xml:space="preserve"><value>{0} ungespeicherte Änderungen</value></data>
   <data name="Settings_NothingUnsaved" xml:space="preserve"><value>Keine ungespeicherten Änderungen</value></data>
@@ -5488,8 +5259,6 @@
   <data name="ToneDesign_Manual_CopyFailed" xml:space="preserve"><value>Der Prompt konnte nicht in die Zwischenablage kopiert werden. Versuche es noch einmal.</value></data>
   <data name="ToneDesign_Manual_InvalidReply" xml:space="preserve"><value>Diese Antwort enthält keinen Sound, den dieses Rig nutzen kann. Füge die ganze Antwort von ChatGPT ein, samt JSON-Block.</value></data>
   <data name="ToneDesign_Manual_Meta" xml:space="preserve"><value>Von ChatGPT (Kopieren &amp; Einfügen)</value></data>
-  <data name="Settings_AiTab" xml:space="preserve"><value>KI &amp; Modelle</value></data>
-  <data name="Settings_AiTab_Desc" xml:space="preserve"><value>Sound-Entwurf, Stem-Trennung und Lyrics-Sync-Modelle</value></data>
   <data name="Settings_LyricModels_Title" xml:space="preserve"><value>Lyrics-Autosync</value></data>
   <data name="Settings_LyricModels_Subtitle" xml:space="preserve"><value>Die Modelle, die eingefügte Lyrics am Gesang ausrichten. Jedes wird einmal heruntergeladen.</value></data>
   <data name="Settings_LyricModels_Multilingual" xml:space="preserve"><value>Mehrsprachiges Modell</value></data>
@@ -5790,7 +5559,8 @@
     <data name="ThemeToken_String4" xml:space="preserve"><value>Saite 4 (G)</value></data>
     <data name="ThemeToken_String5" xml:space="preserve"><value>Saite 5 (H)</value></data>
     <data name="ThemeToken_String6" xml:space="preserve"><value>Saite 6 (hohes E)</value></data>
-    <data name="ThemeToken_StringExtra" xml:space="preserve"><value>7. Saite oder Bass</value></data>
+    <data name="ThemeToken_StringExtra" xml:space="preserve"><value>7. Saite (tiefes H)</value></data>
+    <data name="ThemeToken_StringEighth" xml:space="preserve"><value>8. Saite (tiefes Fis)</value></data>
     <data name="ThemeToken_Phrase" xml:space="preserve"><value>Phrase</value></data>
     <data name="ThemeToken_Section" xml:space="preserve"><value>Abschnitt</value></data>
     <data name="ThemeToken_PhraseEvent" xml:space="preserve"><value>Phrasen-Ereignis</value></data>
@@ -5903,28 +5673,7 @@
   <data name="Keybind_Mode_Midi" xml:space="preserve"><value>MIDI-Controller</value></data>
   <data name="Keybind_Midi_Clear" xml:space="preserve"><value>MIDI-Belegung entfernen</value></data>
   <data name="Settings_ClearMidiBindings" xml:space="preserve"><value>Alle MIDI-Belegungen löschen</value></data>
-  <data name="Menu_AiFixFhpFingering" xml:space="preserve"><value>Greifhandpositionen &amp; Fingersatz mit KI korrigieren</value></data>
-  <data name="Menu_AiFixChordNames" xml:space="preserve"><value>Akkordnamen mit KI korrigieren (EOF-Stil)</value></data>
-  <data name="Menu_AiFixChordNamesMusical" xml:space="preserve"><value>Akkordnamen mit KI korrigieren (musikalisch)</value></data>
-  <data name="Menu_AiSettings" xml:space="preserve"><value>KI-Einstellungen…</value></data>
-  <data name="History_AiChartPass" xml:space="preserve"><value>KI-Durchgang über das Chart</value></data>
-  <data name="AiChart_NoProject" xml:space="preserve"><value>Öffne zuerst ein Chart und wähle ein Arrangement.</value></data>
-  <data name="AiChart_NoBeatMap" xml:space="preserve"><value>Dieses Chart hat noch keine Beat-Map, daher kann der KI-Durchgang nichts setzen.</value></data>
-  <data name="AiChart_NotConfigured" xml:space="preserve"><value>Kein KI-Anbieter eingerichtet. Wähle einen unter Einstellungen ▸ KI und versuche es erneut.</value></data>
-  <data name="AiChart_Running" xml:space="preserve"><value>KI-Durchgang über {0}…</value></data>
-  <data name="AiChart_Progress" xml:space="preserve"><value>KI-Durchgang: {0} von {1} Abschnitten beantwortet</value></data>
-  <data name="AiChart_Cancelled" xml:space="preserve"><value>Der KI-Durchgang wurde abgebrochen. Es wurde nichts geändert.</value></data>
-  <data name="AiChart_Failed" xml:space="preserve"><value>Der KI-Durchgang ist fehlgeschlagen: {0}</value></data>
-  <data name="AiChart_NothingToDo" xml:space="preserve"><value>Hier gibt es nichts zu korrigieren: keine gegriffenen Noten oder Akkorde im Bereich.</value></data>
-  <data name="AiChart_NoChords" xml:space="preserve"><value>Im Bereich gibt es keine Akkorde zu benennen.</value></data>
-  <data name="AiChart_ProjectChanged" xml:space="preserve"><value>Das Chart hat sich geändert, während die KI arbeitete, daher wurde nichts geschrieben.</value></data>
-  <data name="AiChart_AllRejected" xml:space="preserve"><value>Die Antworten der KI wurden für alle {0} Abschnitte verworfen, es hat sich nichts geändert. Erster Grund: {1}</value></data>
-  <data name="AiChart_NoChange" xml:space="preserve"><value>Der KI-Durchgang hat nichts zu ändern gefunden. Verworfene Abschnitte: {0} von {1}.</value></data>
-  <data name="AiChart_Done" xml:space="preserve"><value>KI-Durchgang: Anker geändert {0} · Akkorde neu gegriffen {1} · Abschnitte verworfen {2} von {3}. Strg+Z macht es rückgängig.</value></data>
-  <data name="AiChart_DoneNames" xml:space="preserve"><value>KI-Durchgang: Akkordnamen geändert {0} · Abschnitte verworfen {1} von {2}. Strg+Z macht es rückgängig.</value></data>
-  <data name="Menu_AiFixFhpOnly" xml:space="preserve"><value>Greifhandpositionen mit KI korrigieren (Fingersatz folgt)</value></data>
-  <data name="Menu_AiFixFingeringOnly" xml:space="preserve"><value>Akkord-Fingersatz mit KI korrigieren (Greifhandpositionen bleiben)</value></data>
-  <data name="AiChart_NoChordsToFinger" xml:space="preserve"><value>Im Bereich gibt es keine gegriffenen Akkorde für einen Fingersatz.</value></data>
+  <data name="History_ChartProposal" xml:space="preserve"><value>KI-Vorschlag</value></data>
   <data name="Inspector_Tab_ChordShapes" xml:space="preserve"><value>Akkordformen</value></data>
   <data name="Inspector_Tab_ChordShapes_Tip" xml:space="preserve"><value>Jede Akkordform dieses Arrangements: wo sie benutzt wird, welche Formen dieselben Bünde haben und welchen noch ein Fingersatz fehlt.</value></data>
   <data name="Inspector_Tab_More" xml:space="preserve"><value>Mehr</value></data>
@@ -5993,173 +5742,6 @@
   <data name="ChordShapes_Refused_SameShape" xml:space="preserve"><value>Schon diese Form: nichts geändert.</value></data>
   <data name="ChordShapes_Refused_NoPreviousChord" xml:space="preserve"><value>Vor der Abspielposition steht kein Akkord zum Wiederholen.</value></data>
   <data name="History_ChordShapes_Place" xml:space="preserve"><value>Akkordform setzen</value></data>
-  <data name="AiChart_ReviewReady" xml:space="preserve"><value>KI-Vorschläge bereit: {0} Abschnitte zum Prüfen, markiert in der Zeitleiste und der Songkarte ({1} von den Prüfungen abgelehnt). Geschrieben wird erst, wenn du anwendest.</value></data>
-  <data name="AiChart_ReviewDiscarded" xml:space="preserve"><value>KI-Vorschläge verworfen. Das Chart ist unverändert.</value></data>
-  <data name="AiChart_Busy" xml:space="preserve"><value>Ein KI-Durchgang läuft bereits. Warte, bis er fertig ist, oder brich ihn in der Statusleiste ab.</value></data>
-  <data name="AiChat_Proposed_One" xml:space="preserve"><value>Ich schlage Änderungen in {0} Abschnitt vor:</value></data>
-  <data name="AiChat_Proposed_Many" xml:space="preserve"><value>Ich schlage Änderungen in {0} Abschnitten vor:</value></data>
-  <data name="AiChat_ProposedSection" xml:space="preserve"><value>• {0} ({1}): {2}</value></data>
-  <data name="AiChat_SectionUnnamed" xml:space="preserve"><value>Abschnitt ohne Namen</value></data>
-  <data name="AiChat_ReviewHint" xml:space="preserve"><value>Sie sind in der Zeitleiste und der Songkarte markiert. Nimm jeden Abschnitt in der Prüfkarte an oder lehne ihn ab; geschrieben wird erst, wenn du anwendest.</value></data>
-  <data name="AiChartReview_Title" xml:space="preserve"><value>KI-Vorschläge prüfen</value></data>
-  <data name="AiChartReview_Hint" xml:space="preserve"><value>Pinke Markierungen in der Zeitleiste und der Songkarte zeigen, was die nicht abgelehnten Abschnitte ändern würden. Geschrieben wird erst, wenn du anwendest.</value></data>
-  <data name="AiChartReview_JobFhpFingering" xml:space="preserve"><value>FHP und Fingersatz</value></data>
-  <data name="AiChartReview_JobFhp" xml:space="preserve"><value>Nur FHP</value></data>
-  <data name="AiChartReview_JobFingering" xml:space="preserve"><value>Nur Fingersatz</value></data>
-  <data name="AiChartReview_JobNames" xml:space="preserve"><value>Akkordnamen</value></data>
-  <data name="AiChartReview_Counts" xml:space="preserve"><value>{0} angenommen · {1} abgelehnt · {2} offen</value></data>
-  <data name="AiChartReview_FailedOne" xml:space="preserve"><value>{0} Abschnitt hat die Prüfungen auch nach einem zweiten Versuch nicht bestanden und bleibt, wie er ist.</value></data>
-  <data name="AiChartReview_Failed" xml:space="preserve"><value>{0} Abschnitte haben die Prüfungen auch nach einem zweiten Versuch nicht bestanden und bleiben, wie sie sind.</value></data>
-  <data name="AiChartReview_AnchorsOne" xml:space="preserve"><value>{0} Greifhandposition</value></data>
-  <data name="AiChartReview_Anchors" xml:space="preserve"><value>{0} Greifhandpositionen</value></data>
-  <data name="AiChartReview_FingeringsOne" xml:space="preserve"><value>{0} Fingersatz</value></data>
-  <data name="AiChartReview_Fingerings" xml:space="preserve"><value>{0} Fingersätze</value></data>
-  <data name="AiChartReview_NamesOne" xml:space="preserve"><value>{0} Akkordname</value></data>
-  <data name="AiChartReview_Names" xml:space="preserve"><value>{0} Akkordnamen</value></data>
-  <data name="AiChartReview_StateAccepted" xml:space="preserve"><value>Angenommen</value></data>
-  <data name="AiChartReview_StateRejected" xml:space="preserve"><value>Abgelehnt</value></data>
-  <data name="AiChartReview_StatePending" xml:space="preserve"><value>Offen</value></data>
-  <data name="AiChartReview_Accept" xml:space="preserve"><value>Annehmen</value></data>
-  <data name="AiChartReview_Reject" xml:space="preserve"><value>Ablehnen</value></data>
-  <data name="AiChartReview_Show_Tip" xml:space="preserve"><value>Die Abspielposition an den Anfang dieses Abschnitts setzen (↑↓ wechselt den Abschnitt)</value></data>
-  <data name="AiChartReview_Apply" xml:space="preserve"><value>Angenommene anwenden ({0})</value></data>
-  <data name="AiChartReview_Apply_Tip" xml:space="preserve"><value>Die angenommenen Abschnitte als einen Rückgängig-Schritt schreiben (Enter)</value></data>
-  <data name="AiChartReview_AcceptAll" xml:space="preserve"><value>Alle annehmen</value></data>
-  <data name="AiChartReview_AcceptAll_Tip" xml:space="preserve"><value>Jeden Abschnitt annehmen, den du nicht abgelehnt hast</value></data>
-  <data name="AiChartReview_Discard" xml:space="preserve"><value>Verwerfen</value></data>
-  <data name="AiChartReview_Discard_Tip" xml:space="preserve"><value>Die Prüfung schließen, ohne etwas zu schreiben</value></data>
-  <data name="AiChartReview_RejectAll" xml:space="preserve"><value>Alle ablehnen</value></data>
-  <data name="AiChartReview_RejectAll_Tip" xml:space="preserve"><value>Jeden Abschnitt ablehnen, den du nicht angenommen hast</value></data>
-  <data name="AiChartReview_Accept_Tip" xml:space="preserve"><value>Diesen Abschnitt annehmen (A). Erneut klicken, um ihn offen zu lassen</value></data>
-  <data name="AiChartReview_Reject_Tip" xml:space="preserve"><value>Diesen Abschnitt ablehnen (R). Erneut klicken, um ihn offen zu lassen</value></data>
-  <data name="AiChartReview_Keys" xml:space="preserve"><value>↑↓ zwischen Abschnitten wechseln · A annehmen · R ablehnen · Enter anwenden</value></data>
-  <data name="AiChartReview_Info" xml:space="preserve"><value>So funktioniert die Prüfung</value></data>
-  <data name="AiChat_History" xml:space="preserve"><value>Frühere Chats</value></data>
-  <data name="AiChat_History_Tip" xml:space="preserve"><value>Einen früheren Chat zu diesem Chart öffnen</value></data>
-  <data name="AiChat_NewChat" xml:space="preserve"><value>Neuer Chat</value></data>
-  <data name="AiChat_Current" xml:space="preserve"><value>Aktuell</value></data>
-  <data name="AiChat_TitleBox" xml:space="preserve"><value>Chat-Titel</value></data>
-  <data name="AiChat_RenameApply" xml:space="preserve"><value>Speichern</value></data>
-  <data name="AiChat_RenameCancel" xml:space="preserve"><value>Abbrechen</value></data>
-  <data name="AiChat_Rename" xml:space="preserve"><value>Umbenennen</value></data>
-  <data name="AiChat_Delete" xml:space="preserve"><value>Löschen</value></data>
-  <data name="AiChat_Delete_Tip" xml:space="preserve"><value>Diesen Chat löschen; das Chart bleibt unverändert</value></data>
-  <data name="AiChat_OpenSettings" xml:space="preserve"><value>KI-Einstellungen öffnen</value></data>
-  <data name="AiChat_Scope" xml:space="preserve"><value>Bereich</value></data>
-  <data name="AiChat_Scope_Tip" xml:space="preserve"><value>Worauf sich die nächste Nachricht bezieht: die Auswahl, den Abschnitt an der Abspielposition oder das ganze Arrangement</value></data>
-  <data name="AiChat_InputHint" xml:space="preserve"><value>Nachricht an die KI</value></data>
-  <data name="AiChat_Input_Tip" xml:space="preserve"><value>Eingabe sendet, Umschalt+Eingabe beginnt eine neue Zeile</value></data>
-  <data name="AiChat_NoModel" xml:space="preserve"><value>Kein Modell</value></data>
-  <data name="AiChat_Model" xml:space="preserve"><value>Modell</value></data>
-  <data name="AiChat_Send" xml:space="preserve"><value>Senden</value></data>
-  <data name="AiChat_Send_Tip" xml:space="preserve"><value>Nachricht senden (Eingabe)</value></data>
-  <data name="AiChat_Stop" xml:space="preserve"><value>Stoppen</value></data>
-  <data name="AiChat_Stop_Tip" xml:space="preserve"><value>Antwort abbrechen; deine Nachricht bleibt im Chat</value></data>
-  <data name="AiChat_HistorySearch" xml:space="preserve"><value>Chats durchsuchen</value></data>
-  <data name="AiChat_DeleteConfirm" xml:space="preserve"><value>Chat löschen</value></data>
-  <data name="AiChat_DeleteKeep" xml:space="preserve"><value>Behalten</value></data>
-  <data name="AiChat_DeletePrompt" xml:space="preserve"><value>„{0}“ löschen? Das lässt sich nicht rückgängig machen.</value></data>
-  <data name="AiChat_NoProvider" xml:space="preserve"><value>Kein KI-Anbieter eingerichtet. Wähle einen unter Einstellungen ▸ KI und dann hier ein Modell.</value></data>
-  <data name="AiChat_EmptyNoChart" xml:space="preserve"><value>Öffne ein Chart, um darüber zu chatten.</value></data>
-  <data name="AiChat_Empty_FingeringOnly" xml:space="preserve"><value>Sag in deinen Worten, wie die Akkorde gegriffen werden sollen. Greifhandpositionen und Noten bleiben, wie sie sind. Die Vorschläge kommen in die Prüfkarte; nichts ändert sich, bevor du sie dort annimmst.</value></data>
-  <data name="AiChat_Empty_Fingering" xml:space="preserve"><value>Sag, wo die Hand liegen und wie die Akkorde gegriffen werden sollen. Die Noten bleiben, wie sie sind. Die Vorschläge kommen in die Prüfkarte; nichts ändert sich, bevor du sie dort annimmst.</value></data>
-  <data name="AiChat_Empty_Structure" xml:space="preserve"><value>Sag, wo die Abschnitte liegen und wie die Phrasen geteilt werden: Namen, Takte, Längen. Die Noten bleiben, wie sie sind. Die Vorschläge kommen in die Prüfkarte; nichts ändert sich, bevor du sie dort annimmst.</value></data>
-  <data name="AiChat_Empty_Explain" xml:space="preserve"><value>Stell eine Frage zu diesem Chart: warum diese Greifhandposition oder dieser Fingersatz, was der Qualitätsbericht meldet, was schwer zu spielen ist. Du bekommst eine Antwort in Worten; nichts wird vorgeschlagen oder geändert.</value></data>
-  <data name="AiChat_Empty_Tones" xml:space="preserve"><value>Beschreib den Sound, den du für die gesetzten Sound-Wechsel willst: Amp, Gain, Effekte, heller oder dunkler. Die KI schlägt Rocksmith-Sounds aus dem Song-Audio und deinen Worten vor; sie kommen in die Prüfkarte, und nichts ändert sich, bevor du sie dort annimmst.</value></data>
-  <data name="AiChat_Hint_FingeringOnly" xml:space="preserve"><value>z. B. Powerchords mit 1·3·4 greifen</value></data>
-  <data name="AiChat_Hint_Fingering" xml:space="preserve"><value>z. B. In der Strophe in der 5. Lage bleiben</value></data>
-  <data name="AiChat_Hint_Structure" xml:space="preserve"><value>z. B. Intro, Strophe, Refrain, Solo; Phrasen zu 4 Takten</value></data>
-  <data name="AiChat_Hint_Explain" xml:space="preserve"><value>z. B. Warum liegt die Hand in Takt 19 in der 5. Lage?</value></data>
-  <data name="AiChat_Hint_Tones" xml:space="preserve"><value>z. B. Lead-Sound: High-Gain-Amp, etwas dunkler</value></data>
-  <data name="AiChat_Retry" xml:space="preserve"><value>Erneut versuchen</value></data>
-  <data name="AiChat_Retry_Tip" xml:space="preserve"><value>Dieselbe Nachricht noch einmal senden, mit derselben Aufgabe und demselben Bereich</value></data>
-  <data name="AiChat_Working" xml:space="preserve"><value>Wird bearbeitet: Die Vorschläge kommen in die Prüfkarte…</value></data>
-  <data name="AiChat_Stopped" xml:space="preserve"><value>Abgebrochen. Es wurde nichts vorgeschlagen und am Chart nichts geändert.</value></data>
-  <data name="AiChat_Tokens" xml:space="preserve"><value>{0} ein · {1} aus</value></data>
-  <data name="AiChat_You" xml:space="preserve"><value>Du</value></data>
-  <data name="AiChat_NotSaved" xml:space="preserve"><value>Deine Nachricht wurde nicht gespeichert. {0}</value></data>
-  <data name="AiChat_Caption" xml:space="preserve"><value>Chats über {0}</value></data>
-  <data name="AiChat_CaptionNoChart" xml:space="preserve"><value>Kein Chart geöffnet</value></data>
-  <data name="AiChat_HistoryEmpty" xml:space="preserve"><value>Noch keine früheren Chats über dieses Chart.</value></data>
-  <data name="AiChat_HistoryNoMatch" xml:space="preserve"><value>Keine Chats passen zu „{0}“.</value></data>
-  <data name="AiChat_Notice_Skipped" xml:space="preserve"><value>{0} gespeicherte Chats wurden nicht aufgelistet. {1}</value></data>
-  <data name="AiChat_Today" xml:space="preserve"><value>Heute, {0}</value></data>
-  <data name="AiChat_Yesterday" xml:space="preserve"><value>Gestern, {0}</value></data>
-  <data name="AiChat_Scope_Selection" xml:space="preserve"><value>Auswahl</value></data>
-  <data name="AiChat_Scope_Section" xml:space="preserve"><value>Dieser Abschnitt</value></data>
-  <data name="AiChat_Scope_Arrangement" xml:space="preserve"><value>Ganzes Arrangement</value></data>
-  <data name="AiChat_Summary_Selection" xml:space="preserve"><value>{0} ausgewählt</value></data>
-  <data name="AiChat_Count_Pair" xml:space="preserve"><value>{0} · {1}</value></data>
-  <data name="AiChat_Count_NotesOne" xml:space="preserve"><value>{0} Note</value></data>
-  <data name="AiChat_Count_Notes" xml:space="preserve"><value>{0} Noten</value></data>
-  <data name="AiChat_Count_ChordsOne" xml:space="preserve"><value>{0} Akkord</value></data>
-  <data name="AiChat_Count_Chords" xml:space="preserve"><value>{0} Akkorde</value></data>
-  <data name="AiChat_Summary_NothingSelected" xml:space="preserve"><value>Auf der Zeitleiste ist nichts ausgewählt</value></data>
-  <data name="AiChat_Summary_Section" xml:space="preserve"><value>{0}, an der Abspielposition</value></data>
-  <data name="AiChat_Summary_NoSection" xml:space="preserve"><value>Kein Abschnitt an der Abspielposition</value></data>
-  <data name="AiChat_Summary_Arrangement" xml:space="preserve"><value>{0}: {1}</value></data>
-  <data name="AiChat_AllArrangements" xml:space="preserve"><value>Alle Arrangements</value></data>
-  <data name="AiChat_ArrangementsN" xml:space="preserve"><value>{0} Arrangements</value></data>
-  <data name="AiChat_Arrangements_Tip" xml:space="preserve"><value>Welche Arrangements die nächste Nachricht betrifft: eins, mehrere oder alle. Sie läuft nacheinander auf jedem.</value></data>
-  <data name="AiChat_Summary_ArrangementMany" xml:space="preserve"><value>{0} Arrangements: {1}</value></data>
-  <data name="AiChat_Summary_SectionMany" xml:space="preserve"><value>{0} · {1} Arrangements</value></data>
-  <data name="AiChat_Summary_SelectionOnly" xml:space="preserve"><value>{0} · nur in {1}</value></data>
-  <data name="AiChat_Summary_TonesMany" xml:space="preserve"><value>{0} Arrangements: {1} Sound-Wechsel</value></data>
-  <data name="AiChat_ArrangementHeader" xml:space="preserve"><value>{0}:</value></data>
-  <data name="AiChat_QueuedReviews" xml:space="preserve"><value>Die {0} Vorschläge liegen in der Prüfkarte, ein Arrangement nach dem anderen.</value></data>
-  <data name="AiChartReview_MoreWaiting" xml:space="preserve"><value>{0} weitere warten</value></data>
-  <data name="AiChat_Summary_NoArrangement" xml:space="preserve"><value>Dieses Chart hat noch kein Arrangement</value></data>
-  <data name="AiChat_Status_NoChart" xml:space="preserve"><value>Es ist kein Chart geöffnet.</value></data>
-  <data name="AiChat_Status_ChartNotSaved" xml:space="preserve"><value>Speichere das Chart zuerst als Projekt: Seine Chats liegen neben der Projektdatei.</value></data>
-  <data name="AiChat_Status_ChartMismatch" xml:space="preserve"><value>Dieser Chat gehört zu einem anderen Chart und wurde nicht geöffnet. Hier stehen nur die Chats dieses Charts.</value></data>
-  <data name="AiChat_Status_NotFound" xml:space="preserve"><value>Dieser Chat ist nicht mehr vorhanden.</value></data>
-  <data name="AiChat_Status_Corrupt" xml:space="preserve"><value>Die Chat-Datei ist beschädigt und wurde nicht angetastet.</value></data>
-  <data name="AiChat_Status_UnsupportedFormat" xml:space="preserve"><value>Eine neuere DotCharter-Version hat diesen Chat geschrieben; diese Version kann ihn nicht lesen.</value></data>
-  <data name="AiChat_Status_Unreadable" xml:space="preserve"><value>Die Chat-Datei ließ sich nicht lesen (vielleicht ist sie in einem anderen Programm geöffnet) und wurde nicht angetastet.</value></data>
-  <data name="AiChat_Status_TooLarge" xml:space="preserve"><value>Dieser Chat ist zu lang zum Speichern. Beginne einen neuen Chat.</value></data>
-  <data name="AiChat_Status_LimitReached" xml:space="preserve"><value>Dieses Chart hat schon 200 gespeicherte Chats. Lösche einige, um neue zu beginnen.</value></data>
-  <data name="AiChat_Status_InvalidId" xml:space="preserve"><value>Das ist kein Chat dieses Charts.</value></data>
-  <data name="AiChat_Status_WriteFailed" xml:space="preserve"><value>Die Chat-Datei konnte nicht geschrieben werden.</value></data>
-  <data name="Main_ToggleAiChat" xml:space="preserve"><value>KI-Chat</value></data>
-  <data name="Toolbar_ToggleAiChat_Hint" xml:space="preserve"><value>KI-Chat ({0}). Zeigt oder verbirgt das KI-Chat-Panel.</value></data>
-  <data name="Keybind_ToggleAiChat" xml:space="preserve"><value>KI-Chat ein/aus</value></data>
-  <data name="Menu_PanelAiChat" xml:space="preserve"><value>KI-Chat</value></data>
-  <data name="Dock_Floating_AiChat" xml:space="preserve"><value>Der KI-Chat ist in einem eigenen Fenster.</value></data>
-  <data name="AiChat_Job" xml:space="preserve"><value>Aufgabe</value></data>
-  <data name="AiChat_Job_Tip" xml:space="preserve"><value>Woran die KI arbeitet: Akkord-Fingersatz, Greifhandpositionen (mit oder ohne Fingersatz), Akkordnamen, Abschnitte und Phrasen, Sounds oder nur eine Frage zum Chart beantworten. Noten ändern sich nie. Eine Korrekturaufgabe wird auch mit leerem Feld gesendet.</value></data>
-  <data name="AiChat_Job_Fingering" xml:space="preserve"><value>Greifhandpositionen &amp; Fingersätze</value></data>
-  <data name="AiChat_Job_Structure" xml:space="preserve"><value>Abschnitte &amp; Phrasen</value></data>
-  <data name="AiChat_Job_Explain" xml:space="preserve"><value>Fragen / erklären</value></data>
-  <data name="AiChat_ExplainNoAnswer" xml:space="preserve"><value>Die KI hat nicht geantwortet. Frag noch einmal oder wähle einen kleineren Bereich.</value></data>
-  <data name="AiChartReview_JobStructure" xml:space="preserve"><value>Abschnitte &amp; Phrasen</value></data>
-  <data name="AiStructure_Section" xml:space="preserve"><value>Abschnitt „{0}“</value></data>
-  <data name="AiStructure_Phrase" xml:space="preserve"><value>Phrase „{0}“</value></data>
-  <data name="AiStructure_Add" xml:space="preserve"><value>Neu</value></data>
-  <data name="AiStructure_EventLabel" xml:space="preserve"><value>Ereignismarker</value></data>
-  <data name="AiStructure_EventStatus" xml:space="preserve"><value>Status {0}</value></data>
-  <data name="AiStructure_EventSolo" xml:space="preserve"><value>Solo-Phrase</value></data>
-  <data name="AiStructure_EventNotSolo" xml:space="preserve"><value>Keine Solo-Phrase</value></data>
-  <data name="AiStructure_EventTone" xml:space="preserve"><value>Sound {0}</value></data>
-  <data name="AiStructure_EventCodes" xml:space="preserve"><value>Ereignisse {0}</value></data>
-  <data name="AiStructure_EventNoCodes" xml:space="preserve"><value>Keine Rocksmith-Ereignisse</value></data>
-  <data name="AiStructure_EventOn" xml:space="preserve"><value>Auf {0}</value></data>
-  <data name="AiStructure_EventClearSection" xml:space="preserve"><value>Entfernt die Sektion</value></data>
-  <data name="AiStructure_EventClearPhrase" xml:space="preserve"><value>Entfernt die Phrase</value></data>
-  <data name="AiStructure_EventClearTone" xml:space="preserve"><value>Entfernt den Sound</value></data>
-  <data name="AiStructure_Rename" xml:space="preserve"><value>Umbenannt von „{0}“</value></data>
-  <data name="AiStructure_Move" xml:space="preserve"><value>Verschoben von {0}</value></data>
-  <data name="AiStructure_Remove" xml:space="preserve"><value>Entfernt</value></data>
-  <data name="AiStructure_AnchorAdded" xml:space="preserve"><value>+ Greifhandposition auf Bund {0}</value></data>
-  <data name="AiStructure_AnchorsAdded" xml:space="preserve"><value>+ Greifhandpositionen auf den Bünden {0}</value></data>
-  <data name="AiStructure_FailedOne" xml:space="preserve"><value>{0} vorgeschlagene Änderung hat die Chart-Prüfungen nicht bestanden und bleibt weg.</value></data>
-  <data name="AiStructure_Failed" xml:space="preserve"><value>{0} vorgeschlagene Änderungen haben die Chart-Prüfungen nicht bestanden und bleiben weg.</value></data>
-  <data name="AiChat_StructureProposed_One" xml:space="preserve"><value>Ich schlage {0} Änderung an Abschnitten oder Phrasen vor:</value></data>
-  <data name="AiChat_StructureProposed_Many" xml:space="preserve"><value>Ich schlage {0} Änderungen an Abschnitten und Phrasen vor:</value></data>
-  <data name="AiStructure_RulesRefused" xml:space="preserve"><value>Nichts wurde geschrieben: Die angenommenen Änderungen würden Befunde der Chart-Prüfung hinzufügen ({0}). Lehne die verursachende Änderung ab und übernimm erneut.</value></data>
-  <data name="AiStructure_Done" xml:space="preserve"><value>KI-Durchlauf: {0} Änderungen an Abschnitten und Phrasen geschrieben · {1} nicht geschrieben. Strg+Z macht es rückgängig.</value></data>
-  <data name="AiStructure_NoChange" xml:space="preserve"><value>Die KI hat keine Änderungen an Abschnitten oder Phrasen vorgeschlagen ({0} von den Prüfungen abgelehnt).</value></data>
-  <data name="AiStructure_Refused" xml:space="preserve"><value>Die Antwort der KI wurde abgelehnt, daher hat sich nichts geändert: {0}</value></data>
-  <data name="AiStructure_ReviewReady" xml:space="preserve"><value>KI-Vorschläge bereit: {0} Änderungen an Abschnitten und Phrasen zum Prüfen, markiert auf der Zeitleiste und der Song-Übersicht ({1} von den Prüfungen abgelehnt). Nichts wird geschrieben, bevor du übernimmst.</value></data>
   <data name="Inspector_Section_Task" xml:space="preserve"><value>Nächste Aufgabe</value></data>
   <data name="Inspector_Section_Findings" xml:space="preserve"><value>Befunde</value></data>
   <data name="Inspector_Findings_FixAllAsk" xml:space="preserve"><value>{0} Befunde an {1} Stellen beheben?</value></data>
@@ -6185,38 +5767,6 @@
   <data name="Inspector_Task_FixNext" xml:space="preserve"><value>Erstes Problem anzeigen</value></data>
   <data name="Inspector_Task_FixNextTip" xml:space="preserve"><value>Filtert die Klang-Warteschlange auf diese Aufgabe und wählt ihren ersten Klang</value></data>
   <data name="Inspector_Sections_None" xml:space="preserve"><value>Keine Abschnitte in diesem Arrangement.</value></data>
-  <data name="AiChat_Job_Tones" xml:space="preserve"><value>Song-Sounds</value></data>
-  <data name="AiChat_Summary_Tones" xml:space="preserve"><value>Sounds: {0}</value></data>
-  <data name="AiChat_Summary_NoToneSelected" xml:space="preserve"><value>Auf der Zeitleiste ist kein Sound-Wechsel ausgewählt</value></data>
-  <data name="AiChat_Summary_NoToneAtPlayhead" xml:space="preserve"><value>Kein Sound-Wechsel an oder vor der Abspielposition</value></data>
-  <data name="AiChat_Summary_NoTones" xml:space="preserve"><value>Dieses Arrangement hat keine gesetzten Sound-Wechsel</value></data>
-  <data name="AiChat_ToneUnnamed" xml:space="preserve"><value>(ohne Namen)</value></data>
-  <data name="AiChat_TonesProposed_One" xml:space="preserve"><value>Ich schlage {0} Sound vor:</value></data>
-  <data name="AiChat_TonesProposed_Many" xml:space="preserve"><value>Ich schlage {0} Sounds vor:</value></data>
-  <data name="AiChat_TonesReviewHint" xml:space="preserve"><value>Vergleiche jeden mit dem aktuellen Sound in der Prüfkarte und hör ihn an; nichts wird geschrieben, bevor du übernimmst.</value></data>
-  <data name="AiTones_FailedOne" xml:space="preserve"><value>{0} Sound wurde abgelehnt:</value></data>
-  <data name="AiTones_Failed" xml:space="preserve"><value>{0} Sounds wurden abgelehnt:</value></data>
-  <data name="AiTones_Unnamed" xml:space="preserve"><value>Der Sound-Wechsel bei {0} nennt keinen Sound — gib ihm zuerst einen Namen.</value></data>
-  <data name="AiTones_NotGenerated" xml:space="preserve"><value>Kein Sound für „{0}“: {1}</value></data>
-  <data name="AiTones_NoToneChanges" xml:space="preserve"><value>Der Bereich enthält keinen gesetzten Sound-Wechsel.</value></data>
-  <data name="AiTones_NoneHeld" xml:space="preserve"><value>Es konnte kein Sound vorgeschlagen werden: {0}</value></data>
-  <data name="AiTones_ReviewReady" xml:space="preserve"><value>KI-Vorschläge bereit: {0} Sounds zum Prüfen ({1} abgelehnt). Nichts wird geschrieben, bevor du übernimmst.</value></data>
-  <data name="AiTones_Done" xml:space="preserve"><value>KI-Durchlauf: {0} Sound-Definitionen geschrieben · {1} nicht geschrieben. Strg+Z macht es rückgängig.</value></data>
-  <data name="AiTones_NoChange" xml:space="preserve"><value>Keine Sound-Definition wurde geschrieben ({0} nicht geschrieben).</value></data>
-  <data name="AiTones_FromWordsOnly" xml:space="preserve"><value>Nur aus deinen Worten: für diesen Song sind keine getrennten Stems gespeichert</value></data>
-  <data name="AiTones_FromStem" xml:space="preserve"><value>Am {0}-Stem gemessen</value></data>
-  <data name="AiTones_FromStemRated" xml:space="preserve"><value>Am {0}-Stem gemessen · {1} % Konfidenz</value></data>
-  <data name="Progress_StepNoStem" xml:space="preserve"><value>{0}: keine gespeicherten Stems — nur aus deinen Worten…</value></data>
-  <data name="Stems_NotCachedNoSeparation" xml:space="preserve"><value>Für diesen Song sind keine getrennten Stems gespeichert, und der KI-Chat startet nie eine Trennung. Führe einmal „Stems trennen…“ aus, um den Song zu messen.</value></data>
-  <data name="AiChartReview_JobTones" xml:space="preserve"><value>Song-Sounds</value></data>
-  <data name="AiChartReview_ToneProposed" xml:space="preserve"><value>Vorschlag</value></data>
-  <data name="AiChartReview_ToneCurrent" xml:space="preserve"><value>Aktuell</value></data>
-  <data name="AiChartReview_ToneNone" xml:space="preserve"><value>Noch kein Sound-Inhalt</value></data>
-  <data name="AiChartReview_Audition" xml:space="preserve"><value>Anhören</value></data>
-  <data name="AiChartReview_Audition_Tip" xml:space="preserve"><value>Spielt den Abschnitt dieses Sounds einmal mit dem vorgeschlagenen Sound im Rig (P): deine Gitarre über „Sounds vorhören“ und den Chart-Synth, wenn er an ist. Nichts wird geschrieben.</value></data>
-  <data name="AiChartReview_AuditionNeedsBody" xml:space="preserve"><value>Dieser Sound hat im Projekt noch keinen Inhalt, daher kann das Rig ihn nicht spielen: übernimm ihn zuerst, um ihn zu hören.</value></data>
-  <data name="AiChartReview_AuditionUnavailable" xml:space="preserve"><value>Anhören ist hier nicht verfügbar: kein Rig erreichbar.</value></data>
-  <data name="AiChartReview_HintTones" xml:space="preserve"><value>Jeder vorgeschlagene Sound steht neben dem aktuellen; „Anhören“ spielt seinen Abschnitt über das Rig. Geschrieben wird erst, wenn du anwendest.</value></data>
   <data name="Ai_EffortLabel" xml:space="preserve"><value>Denkaufwand</value></data>
   <data name="Ai_EffortDesc" xml:space="preserve"><value>Wie lange das Modell nachdenkt, bevor es antwortet. „Standard“ überlässt es dem Anbieter; höher ist langsamer und kostet mehr.</value></data>
   <data name="Ai_EffortDesc_OpenAi" xml:space="preserve"><value>Wie lange das Modell nachdenkt, bevor es antwortet, gesendet als reasoning_effort. Lehnt ein Server oder Modell das ab, wird die Anfrage ohne wiederholt. „Standard“ sendet nichts.</value></data>
@@ -6226,24 +5776,6 @@
   <data name="Ai_Effort_High" xml:space="preserve"><value>Hoch</value></data>
   <data name="Ai_Effort_Unsupported_ClaudeModel" xml:space="preserve"><value>Dieses Claude-Modell kennt keine Denkstufe (die kam mit Claude Opus 4.5 und Sonnet 4.6); es läuft mit seiner eigenen.</value></data>
   <data name="Ai_Effort_Unsupported_NoProvider" xml:space="preserve"><value>Zuerst einen Anbieter wählen.</value></data>
-  <data name="AiChat_Effort" xml:space="preserve"><value>Denkaufwand: {0}</value></data>
-  <data name="AiChat_Effort_Tip" xml:space="preserve"><value>Wie lange das Modell nachdenkt, bevor es antwortet — aus Einstellungen ▸ KI ▸ Denkaufwand.</value></data>
-  <data name="AiChat_Job_FingeringOnly" xml:space="preserve"><value>Fingersätze (Greifhandpositionen bleiben)</value></data>
-  <data name="AiChat_Job_FhpOnly" xml:space="preserve"><value>Greifhandpositionen (Fingersatz folgt)</value></data>
-  <data name="AiChat_Job_ChordNamesEof" xml:space="preserve"><value>Akkordnamen (EOF-Stil)</value></data>
-  <data name="AiChat_Job_ChordNamesMusical" xml:space="preserve"><value>Akkordnamen (musikalisch)</value></data>
-  <data name="AiChat_Empty_FhpOnly" xml:space="preserve"><value>Sag in deinen Worten, wo die Hand sitzen soll, oder sende mit leerem Feld. Das Modell ändert nur die Greifhandpositionen; Akkord-Fingersätze, die noch Vorschläge sind, folgen ihnen. Die Noten bleiben, wie sie sind. Die Vorschläge kommen in die Prüfkarte; nichts ändert sich, bevor du sie dort annimmst.</value></data>
-  <data name="AiChat_Empty_ChordNames" xml:space="preserve"><value>Sag in deinen Worten, wie die Akkorde heißen sollen, oder sende mit leerem Feld, um alle zu benennen. Die Noten bleiben, wie sie sind. Die Vorschläge kommen in die Prüfkarte; nichts ändert sich, bevor du sie dort annimmst.</value></data>
-  <data name="AiChat_Hint_FhpOnly" xml:space="preserve"><value>z. B. Die Hand im Vers in der 5. Lage halten</value></data>
-  <data name="AiChat_Hint_ChordNames" xml:space="preserve"><value>z. B. Powerchords als 5-Akkorde benennen</value></data>
-  <data name="AiChat_Default_FingeringOnly" xml:space="preserve"><value>Korrigiere den Akkord-Fingersatz.</value></data>
-  <data name="AiChat_Default_Fingering" xml:space="preserve"><value>Korrigiere die Greifhandpositionen und den Akkord-Fingersatz.</value></data>
-  <data name="AiChat_Default_FhpOnly" xml:space="preserve"><value>Korrigiere die Greifhandpositionen.</value></data>
-  <data name="AiChat_Default_ChordNames" xml:space="preserve"><value>Korrigiere die Akkordnamen.</value></data>
-  <data name="AiChat_JobNote_Guitar" xml:space="preserve"><value>Empfohlen: Die KI vergibt Akkord-Fingersätze deutlich besser als die eingebaute Methode, während die eingebaute Methode Greifhandpositionen schon so gut setzt wie die KI; sie bleiben daher unverändert.</value></data>
-  <data name="AiChat_JobNote_GuitarFhp" xml:space="preserve"><value>Greifhandpositionen ebenfalls vom Modell: gemessen auf Gitarre kein klarer Gewinn gegenüber dem Algorithmus (Modelle 92,4–96,6 % gegenüber 95,7 %).</value></data>
-  <data name="AiChat_JobNote_Bass" xml:space="preserve"><value>Auf dem Bass schlugen die Greifhandpositionen des Algorithmus jedes gemessene Modell (79,5 % gegenüber 65,3–77,7 %); sie bleiben, nur der Fingersatz kommt vom Modell.</value></data>
-  <data name="AiChat_JobNote_BassFhp" xml:space="preserve"><value>Greifhandpositionen vom Modell auf dem Bass: Gemessen war jedes Modell schlechter als der Algorithmus (65,3–77,7 % gegenüber 79,5 %).</value></data>
   <data name="PlayMode_TuningMatch_Title" xml:space="preserve"><value>In meiner Stimmung spielen</value></data>
   <data name="PlayMode_TuningMatch_ToggleOne" xml:space="preserve"><value>In meiner Stimmung spielen ({0} Halbton)</value></data>
   <data name="PlayMode_TuningMatch_Toggle" xml:space="preserve"><value>In meiner Stimmung spielen ({0} Halbtöne)</value></data>
@@ -6446,26 +5978,6 @@
   <data name="Settings_Tip_TappedHarmonicFretOffset" xml:space="preserve"><value>Wie viele Bünde unter der getappten Note die Hand greift, wenn die Tastenkombination für getappte Flageoletts das Griffbild anlegt. 12 ist die Oktave.</value></data>
   <data name="Inspector_GripPinned" xml:space="preserve"><value>Selbst erstellter Griff (fixiert)</value></data>
   <data name="Inspector_GripPinned_Tip" xml:space="preserve"><value>Eine gesperrte Akkordform wird weder vom automatischen Fingersatz noch von „Fingersatz optimieren“, „Greifhandpositionen erzeugen“ oder dem Ändern der Griffbild-Größe verändert. Akkordformen mit gehaltenen (Geister-)Noten sind immer gesperrt.</value></data>
-  <data name="AiChat_Fix_Header" xml:space="preserve"><value>Behebe diese Befunde im Chart. Ändere nur, was die Aufgabe erlaubt, und erzeuge keinen neuen Befund:</value></data>
-  <data name="AiChat_Explain_Question" xml:space="preserve"><value>Erkläre den Befund {0} bei {1}: {2} Was ist hier falsch, und welche Möglichkeiten habe ich?</value></data>
-  <data name="AiChat_Leftovers_One" xml:space="preserve"><value>{0} Befund ist in diesem Bereich noch offen:</value></data>
-  <data name="AiChat_Leftovers_Many" xml:space="preserve"><value>{0} Befunde sind in diesem Bereich noch offen:</value></data>
-  <data name="AiChat_Leftovers_More" xml:space="preserve"><value>… und {0} weitere</value></data>
-  <data name="AiChat_Leftovers_HeldHint" xml:space="preserve"><value>Sie bleiben, auch wenn du jeden Abschnitt annimmst. Nach dem Anwenden kann ich versuchen, sie zu beheben.</value></data>
-  <data name="AiChat_Leftovers_None" xml:space="preserve"><value>Angewendet. In diesem Bereich sind keine Befunde zu Griffpositionen oder Fingersatz mehr offen.</value></data>
-  <data name="AiChat_TypedTargets_One" xml:space="preserve"><value>{0} Befund in diesem Bereich wurde als Ziel hinzugefügt: Die KI soll ihn mit beheben.</value></data>
-  <data name="AiChat_TypedTargets_Many" xml:space="preserve"><value>{0} Befunde in diesem Bereich wurden als Ziele hinzugefügt: Die KI soll sie mit beheben.</value></data>
-  <data name="AiChat_MenuPassApplied" xml:space="preserve"><value>Nach dem KI-Durchlauf aus dem Menü:</value></data>
-  <data name="AiChat_FixThese" xml:space="preserve"><value>Die KI diese beheben lassen</value></data>
-  <data name="AiChat_FixThese_Tip" xml:space="preserve"><value>Startet einen weiteren Durchlauf mit diesen Befunden im Prompt. Die Vorschläge warten in der Prüfkarte; ein Abschnitt, der einen Befund stehen lässt oder einen neuen erzeugt, wird abgelehnt.</value></data>
-  <data name="AiChat_Busy_Findings" xml:space="preserve"><value>Der Chat arbeitet noch an einer Antwort. Frage erneut, wenn sie fertig ist.</value></data>
-  <data name="Inspector_IssueAi_Fix" xml:space="preserve"><value>Mit KI beheben</value></data>
-  <data name="Inspector_IssueAi_FixTip" xml:space="preserve"><value>Bittet den KI-Chat um einen Durchlauf über die Phrase dieses Befunds, mit dem Befund und seiner Regel im Prompt. Das Ergebnis wartet in der Prüfkarte; es muss den Befund entfernen und darf keinen neuen erzeugen. Das Anwenden ist ein Rückgängig-Schritt.</value></data>
-  <data name="Inspector_IssueAi_FixPhrase" xml:space="preserve"><value>Alle {0} in dieser Phrase mit KI beheben</value></data>
-  <data name="Inspector_IssueAi_FixPhraseTip" xml:space="preserve"><value>Derselbe Durchlauf für jeden Befund zu Griffpositionen und Fingersatz dieser Stufe in dieser Phrase.</value></data>
-  <data name="Inspector_IssueAi_Explain" xml:space="preserve"><value>Mit KI erklären</value></data>
-  <data name="Inspector_IssueAi_ExplainTip" xml:space="preserve"><value>Fragt den KI-Chat, was hier falsch ist und welche Möglichkeiten es gibt, mit der Regel und dem umgebenden Chart. Es wird nichts geschrieben.</value></data>
-  <data name="Inspector_IssueAi_NoJob" xml:space="preserve"><value>Kein KI-Auftrag kann {0} beheben: Die KI ändert nur Greifhandpositionen und Akkord-Fingersätze. Nutze „Chart-Fehler beheben“ oder bearbeite es von Hand; Mit KI erklären hilft trotzdem.</value></data>
   <data name="Validation_NoBeatGridSoNoChecksRan" xml:space="preserve"><value>Diese Spur hat kein Beat-Raster, daher konnte keine der Chart-Prüfungen laufen. Dass hier nichts steht, heißt nicht, dass das Chart sauber ist — erzeuge oder importiere zuerst eine Beat-Map.</value></data>
   <data name="Validation_ValidationRuleCrashed" xml:space="preserve"><value>Die Prüfung '{0}' konnte nicht ausgeführt werden ({1}); was sie untersucht, ist hier UNGEPRÜFT. Das ist ein Fehler — bitte melde ihn.</value></data>
   <data name="Validation_AnchorInsideHandShapeAtPhraseBoundary" xml:space="preserve"><value>Der Anker liegt an einer Phrasengrenze innerhalb eines Griffbilds — um ca. 1 ms verschieben.</value></data>
@@ -6486,7 +5998,7 @@
   <data name="Validation_ShowlightsMissingFog" xml:space="preserve"><value>Rocksmith kann abstürzen, wenn die Showlights keine Nebelnote enthalten. Füge eine Nebelnote hinzu.</value></data>
   <data name="Validation_ShowlightsMissingBeam" xml:space="preserve"><value>Rocksmith kann abstürzen, wenn die Showlights keine Strahlennote enthalten. Füge eine Strahlennote hinzu.</value></data>
   <data name="Validation_ShowlightsClosingFog" xml:space="preserve"><value>Die letzte Nebelfarbe kann in Rocksmith falsch angezeigt werden. Füge am Ende des Songs eine andere Nebelfarbe hinzu.</value></data>
-  <data name="Validation_HandShapeGap" xml:space="preserve"><value>Das Griffbild reicht bis direkt an die nächste Note oder den nächsten Akkord. Offizielle Charts lassen eine Lücke, auch vor demselben Akkord: Lass die Form mindestens {0} Schlag früher enden.</value></data>
+  <data name="Validation_HandShapeGap" xml:space="preserve"><value>Das Griffbild reicht bis direkt an die nächste Note oder den nächsten Akkord. Offizielle Charts lassen eine Lücke, auch vor demselben Akkord: Lass die Form mindestens {0} früher enden (deine Einstellung „Mindestabstand zwischen Noten“).</value></data>
   <data name="Validation_LyricLineStartsLowercase" xml:space="preserve"><value>Die Liedtextzeile, die mit „{0}“ beginnt, fängt mit einem Kleinbuchstaben an. Beginne jede Zeile mit einem Großbuchstaben.</value></data>
   <data name="Validation_LyricStrayPunctuation" xml:space="preserve"><value>Der Liedtext „{0}“ enthält einen überzähligen Punkt oder ein Komma. Entferne ihn; Abkürzungen wie S.O.S. und Auslassungspunkte dürfen bleiben.</value></data>
   <data name="Validation_LyricUnsplitSyllable" xml:space="preserve"><value>Der Liedtext „{0}“ enthält mehrere Wörter in einer Silbe. Teile ihn auf, damit jedes Wort einzeln gesungen wird.</value></data>
@@ -6512,6 +6024,7 @@
   <data name="Validation_SectionWithoutPhrase" xml:space="preserve"><value>Abschnitt „{0}“ hat an seiner Position keine Phrase. Rocksmith beginnt einen Abschnitt an einer Phrase, also setze auch hier eine Phrase.</value></data>
   <data name="Validation_NoGuitarSectionSplit" xml:space="preserve"><value>Diese stille Strecke ist in mehrere noguitar-Abschnitte geteilt. Ein noguitar-Abschnitt deckt sie ab.</value></data>
   <data name="Validation_TempoLooksDoubled" xml:space="preserve"><value>Das Chart läuft im Schnitt mit {0:F1} BPM, etwa doppelt so schnell wie die {1:F1} BPM aus dem Audio: Die Beat-Map zählt vermutlich Achtel als Beats. Halbiere das Tempo in der Tempo-Map.</value></data>
+  <data name="Validation_PhraseMaximaAllZero" xml:space="preserve"><value>Jede Phrase gibt 0 als höchste Schwierigkeitsstufe an, aber die Stufen darüber, bis Stufe {0}, haben eigenen Inhalt. Der Export enthält diese Stufen; prüfe also, ob sie zum Chart gehören sollen.</value></data>
   <data name="Validation_TempoLooksHalved" xml:space="preserve"><value>Das Chart läuft im Schnitt mit {0:F1} BPM, etwa halb so schnell wie die {1:F1} BPM aus dem Audio: Jede Beat-Linie umfasst vermutlich zwei Beats. Verdopple das Tempo in der Tempo-Map.</value></data>
   <data name="Validation_TempoOutOfRange" xml:space="preserve"><value>Dieser Beat läuft mit {0:F1} BPM, außerhalb von {1:F0} bis {2:F0} BPM. Prüfe die Beat-Linien hier: Ein so abweichendes Tempo ist meist ein verdoppelter oder halbierter Beat.</value></data>
   <data name="Validation_TempoSpike" xml:space="preserve"><value>Dieser Beat läuft mit {0:F1} BPM gegenüber {1:F1} BPM beim Beat davor, und der nächste Beat schwingt zurück: eher eine verrutschte Beat-Linie als ein Tempowechsel. Rücke sie zurück auf den Beat.</value></data>
@@ -6522,7 +6035,7 @@
   <data name="Status_GpImport_Checklist" xml:space="preserve"><value>Nach einem Guitar-Pro-Import prüfen: das Metrum (Taktartwechsel: {0}), die Slides ({1}) und die als Link-Next erhaltenen Haltebögen ({2}).</value></data>
   <data name="Validation_HarmonicVibrato" xml:space="preserve"><value>Dieses Flageolett hat Vibrato. Ein Flageolett klingt als ein reiner Ton und nimmt kein Vibrato an, man hört es nie; entferne es.</value></data>
   <data name="Validation_UnpitchedSlideOneFret" xml:space="preserve"><value>Dieses Slide ohne Tonhöhe überbrückt nur einen Bund (Bund {0} bis Bund {1}). Das ist zu kurz, um als Slide zu klingen; verlängere ihn oder entferne den Slide.</value></data>
-  <data name="Validation_SustainTooCloseToNext" xml:space="preserve"><value>Der Sustain endet direkt vor der nächsten Note oder dem nächsten Akkord. Charter lassen vor der nächsten Note mindestens eine Zweiunddreißigstelnote frei: Lass ihn mindestens {0} Schlag früher enden.</value></data>
+  <data name="Validation_SustainTooCloseToNext" xml:space="preserve"><value>Der Sustain endet direkt vor der nächsten Note oder dem nächsten Akkord. Lass ihn mindestens {0} früher enden (deine Einstellung „Mindestabstand zwischen Noten“).</value></data>
   <data name="Validation_SustainUnderFiveMs" xml:space="preserve"><value>Diese Note hat einen Sustain unter 5 ms, zu kurz, um ihn zu sehen oder zu hören. Entferne ihn oder mache daraus einen echten Sustain.</value></data>
   <data name="Validation_ChordWithoutTemplate_One" xml:space="preserve"><value>{0} Akkord nennt keine Akkordvorlage, und keine Vorlage dieser Spur passt zu den gespielten Noten, daher können die Griffprüfungen (I44/I45, L06–L08) ihn nicht beurteilen. Beim Speichern wird für ihn eine Vorlage mit GERATENEM Griff erzeugt.</value></data>
   <data name="Validation_ChordWithoutTemplate_Many" xml:space="preserve"><value>{0} Akkorde nennen keine Akkordvorlage, und keine Vorlage dieser Spur passt zu den gespielten Noten, daher können die Griffprüfungen (I44/I45, L06–L08) sie nicht beurteilen. Beim Speichern wird für jeden eine Vorlage mit GERATENEM Griff erzeugt.</value></data>
@@ -6550,6 +6063,9 @@
   <data name="Validation_FretOne" xml:space="preserve"><value>Bund {0}</value></data>
   <data name="Validation_FretPair" xml:space="preserve"><value>Bund {0} oder {1}</value></data>
   <data name="Validation_FretRange" xml:space="preserve"><value>Bund {0} bis {1}</value></data>
+  <data name="Validation_MinNoteDistanceMeasure" xml:space="preserve"><value>1/{0} Takt</value></data>
+  <data name="Validation_MinNoteDistanceBeat" xml:space="preserve"><value>1/{0} Schlag</value></data>
+  <data name="Validation_MinNoteDistanceMilliseconds" xml:space="preserve"><value>{0:0.###} ms</value></data>
   <data name="Validation_HandShapeWithoutTemplate_One" xml:space="preserve"><value>{0} Griffbild nennt keine Akkordvorlage, daher gibt nichts den Griff an, den es abdeckt — es wird mit chordId -1 exportiert, und die Griffbild-Prüfungen (I46, E05) können es nicht beurteilen.</value></data>
   <data name="Validation_HandShapeWithoutTemplate_Many" xml:space="preserve"><value>{0} Griffbilder nennen keine Akkordvorlage, daher gibt nichts den Griff an, den sie abdecken — sie werden mit chordId -1 exportiert, und die Griffbild-Prüfungen (I46, E05) können sie nicht beurteilen.</value></data>
   <data name="Validation_IndexFingerStated_Inferred" xml:space="preserve"><value>Dieser Akkord hat keinen Finger 1, aber sein Finger {0} auf Bund {1} legt den Zeigefinger auf {2} (abgeleitet)</value></data>
@@ -6573,7 +6089,7 @@
   <data name="Validation_NoteTechniqueNoteWithoutSustain" xml:space="preserve"><value>Tremolo-/Vibrato-/Slide-Noten brauchen Sustain, um hörbar zu sein.</value></data>
   <data name="Validation_NoteUnpitchedSlideWithLinkNext" xml:space="preserve"><value>Tonlose Slide-Noten können Link-Next nicht verwenden.</value></data>
   <data name="Validation_PhraseChangeOnLinkNextNote" xml:space="preserve"><value>Ein Phrasenwechsel (ohne Mover) findet statt, während diese Link-Next-Note noch klingt.</value></data>
-  <data name="Validation_HopoIntoSameNote" xml:space="preserve"><value>HOPO auf eine Note im selben Bund wie die vorherige Note.</value></data>
+  <data name="Validation_HopoIntoSameNote" xml:space="preserve"><value>Die Saite liegt schon auf diesem Bund (Bund der vorherigen Note oder Endpunkt ihres Slides), daher lässt sich dieses Hammer-on oder Pull-off nicht spielen und das Spiel zeigt es falsch an.</value></data>
   <data name="Validation_PositionShiftIntoPullOffNote" xml:space="preserve"><value>Die Pull-off-Note fällt mit einem Ankerwechsel zusammen — die Fingerposition müsste wechseln.</value></data>
   <data name="Validation_FingerChangeDuringSlide" xml:space="preserve"><value>Der Slide erfordert einen Fingerwechsel ({0} → {1}) — vermutlich ein Ankerfehler.</value></data>
   <data name="Validation_OpenNoteWithBend_Capo" xml:space="preserve"><value>Saite {0} wird leer gespielt (vom Kapodaster auf Bund {1} abgegriffen), trägt aber ein Bending. Eine Saite unter dem Kapodaster lässt sich nicht benden, und Rocksmith kann sie weder darstellen noch werten.</value></data>
@@ -6628,6 +6144,8 @@
   <data name="Inspector_IssueFix_TrimToBoundaryTip" xml:space="preserve"><value>Kürzt den Sustain oder das Griffbild, sodass es genau dort endet, wo die Phrase, der Abschnitt oder END beginnt. Ein Rückgängig-Schritt.</value></data>
   <data name="Inspector_IssueFix_RemoveVibrato" xml:space="preserve"><value>Vibrato entfernen</value></data>
   <data name="Inspector_IssueFix_RemoveVibratoTip" xml:space="preserve"><value>Entfernt das Vibrato vom Flageolett; das Flageolett selbst bleibt. Ein Rückgängig-Schritt.</value></data>
+  <data name="Inspector_IssueFix_RemoveHopo" xml:space="preserve"><value>Hammer-on/Pull-off entfernen</value></data>
+  <data name="Inspector_IssueFix_RemoveHopoTip" xml:space="preserve"><value>Entfernt das Hammer-on oder Pull-off von dieser Note; die Note selbst bleibt. Ein Rückgängig-Schritt.</value></data>
   <data name="Validation_NoteNearlyOnGrid" xml:space="preserve"><value>Die Note liegt {0:F1} ms neben dem Beat-Raster, ein Timing-Ausrutscher: rücke sie auf die nächste Rasterlinie.</value></data>
   <data name="Validation_NoteOffGrid" xml:space="preserve"><value>Die Note liegt {0:F1} ms neben dem Beat-Raster (gerade Unterteilungen bis 1/16 eines Beats, Triolen bis 1/24). Setze sie aufs Raster oder prüfe ihr Timing.</value></data>
   <data name="Validation_LeadInShort" xml:space="preserve"><value>Die erste Note beginnt {0:F1} s nach Songbeginn. Etwa {1:F0} s Vorlauf geben dem Spieler Zeit, sich bereitzumachen: Tempo-Map ▸ Stille am Anfang hinzufügen.</value></data>
@@ -6635,8 +6153,8 @@
   <data name="Validation_NoCountMeasure" xml:space="preserve"><value>Vor der ersten Note liegt kein leerer Takt. Füge mit Tempo-Map ▸ Takte am Anfang hinzufügen einen Einzähltakt hinzu (ein Rückgängig-Schritt); die Beat-Map wird nie von selbst geändert.</value></data>
   <data name="Inspector_IssueFix_SnapToGrid" xml:space="preserve"><value>Aufs Raster rücken</value></data>
   <data name="Inspector_IssueFix_SnapToGridTip" xml:space="preserve"><value>Rückt die Note oder den Akkord samt dort beginnendem Griffbild und Anker auf die nächste Beat-Unterteilung. Ein Rückgängig-Schritt.</value></data>
-  <data name="Inspector_IssueFix_TrimToGap" xml:space="preserve"><value>Eine Zweiunddreißigstel vor der nächsten Note enden lassen</value></data>
-  <data name="Inspector_IssueFix_TrimToGapTip" xml:space="preserve"><value>Kürzt den Sustain oder das Griffbild, sodass es eine Zweiunddreißigstelnote vor der nächsten Note oder dem nächsten Akkord endet. Ein Rückgängig-Schritt.</value></data>
+  <data name="Inspector_IssueFix_TrimToGap" xml:space="preserve"><value>{0} vor der nächsten Note enden lassen</value></data>
+  <data name="Inspector_IssueFix_TrimToGapTip" xml:space="preserve"><value>Kürzt den Sustain oder das Griffbild, sodass es {0} vor der nächsten Note oder dem nächsten Akkord endet. Ein Rückgängig-Schritt.</value></data>
   <data name="Inspector_IssueFix_ClearSustain" xml:space="preserve"><value>Sustain entfernen</value></data>
   <data name="Inspector_IssueFix_ClearSustainTip" xml:space="preserve"><value>Setzt den Sustain auf null, sodass die Note nur angeschlagen wird. Ein Rückgängig-Schritt.</value></data>
   <data name="Validation_NeedsAudioCheck_One" xml:space="preserve"><value>Der Import hat eine Stelle geraten, die die Tabulatur nicht angibt: {1}. Hör sie mit dem Audio ab und markiere sie dann als geprüft.</value></data>
@@ -6932,15 +6450,6 @@
   <data name="Inspector_Grip_NoRebind" xml:space="preserve"><value>Keine Neuzuordnung ausstehend</value></data>
   <data name="Inspector_Grip_NoDestination" xml:space="preserve"><value>Keine mehr</value></data>
   <data name="Inspector_Grip_Unavailable" xml:space="preserve"><value>Wähle einen Akkord oder eine Griffform, um den Griff zu bearbeiten.</value></data>
-  <data name="Inspector_Song_Information" xml:space="preserve"><value>Songinformationen</value></data>
-  <data name="Inspector_Song_Title" xml:space="preserve"><value>Titel</value></data>
-  <data name="Inspector_Song_Artist" xml:space="preserve"><value>Interpret</value></data>
-  <data name="Inspector_Song_Album" xml:space="preserve"><value>Album</value></data>
-  <data name="Inspector_Song_Year" xml:space="preserve"><value>Jahr</value></data>
-  <data name="Inspector_Song_MoreDetails" xml:space="preserve"><value>Weitere Angaben</value></data>
-  <data name="Inspector_Song_Apply" xml:space="preserve"><value>Songdaten übernehmen</value></data>
-  <data name="Inspector_Song_Revert" xml:space="preserve"><value>Verwerfen</value></data>
-  <data name="Inspector_Song_Pending" xml:space="preserve"><value>Songdaten noch nicht übernommen</value></data>
   <data name="Notes_Filter" xml:space="preserve"><value>Anmerkungsfilter</value></data>
   <data name="Notes_Filter_All" xml:space="preserve"><value>Offen und erledigt</value></data>
   <data name="Notes_Filter_Open" xml:space="preserve"><value>Offen</value></data>
@@ -7064,7 +6573,6 @@
   <data name="Inspector_Library_EditTemplateTip" xml:space="preserve"><value>Öffnet „Form bearbeiten“ für die gewählte Vorlage und zeigt darunter ihren Namen und ihre Finger.</value></data>
   <data name="Issues_Card_Fixes" xml:space="preserve"><value>Korrekturen</value></data>
   <data name="Issues_Card_Project" xml:space="preserve"><value>Projekt</value></data>
-  <data name="Issues_Card_Review" xml:space="preserve"><value>Prüfung</value></data>
   <data name="Issues_Findings_Title" xml:space="preserve"><value>Befunde im Arrangement</value></data>
   <data name="Issues_Row_Fix" xml:space="preserve"><value>Beheben</value></data>
   <data name="Issues_Row_FixTip" xml:space="preserve"><value>Zu diesem Befund springen und die Standardkorrektur anwenden</value></data>
@@ -7165,4 +6673,197 @@
   <data name="Validation_BendNeedsPinky" xml:space="preserve"><value>Das Bending auf Bund {0} fällt auf den kleinen Finger. Bendings spielt man mit dem Ringfinger: Verschiebe die Greifhandposition einen Bund nach oben.</value></data>
   <data name="Inspector_IssueFix_MoveAnchorToNextNote" xml:space="preserve"><value>Auf die nächste Note verschieben</value></data>
   <data name="Inspector_IssueFix_MoveAnchorToNextNoteTip" xml:space="preserve"><value>Verschiebt die Greifhandposition auf die nächste Note oder den nächsten Akkord oder entfernt sie, wenn dort schon eine eigene liegt. Ein Rückgängig-Schritt.</value></data>
+    <data name="Ribbon_Showlights" xml:space="preserve"><value>Showlights</value></data>
+    <data name="Ribbon_ShowlightChip" xml:space="preserve"><value>{0}: {1}</value></data>
+    <data name="Showlight_Menu_Change" xml:space="preserve"><value>Ändern zu</value></data>
+    <data name="Showlight_Menu_Delete" xml:space="preserve"><value>Showlight löschen</value></data>
+    <data name="Showlight_Menu_OpenEditor" xml:space="preserve"><value>Showlights-Editor öffnen…</value></data>
+    <data name="Showlight_Menu_AddFog" xml:space="preserve"><value>Nebel hinzufügen</value></data>
+    <data name="Showlight_Menu_AddBeams" xml:space="preserve"><value>Strahlen hinzufügen</value></data>
+    <data name="Showlight_Menu_AddLasers" xml:space="preserve"><value>Laser hinzufügen</value></data>
+    <data name="Settings_DisplayPage" xml:space="preserve"><value>Anzeige</value></data>
+    <data name="Settings_DisplayPage_Desc" xml:space="preserve"><value>Oberflächenskalierung, Rendering, Highway-Effekte und Kamera</value></data>
+    <data name="Settings_ColorsPage" xml:space="preserve"><value>Farben</value></data>
+    <data name="Settings_ColorsPage_Desc" xml:space="preserve"><value>Theme-Farben und Saitenfarben</value></data>
+    <data name="Settings_ImportExportPage" xml:space="preserve"><value>Import &amp; Export</value></data>
+    <data name="Settings_ImportExportPage_Desc" xml:space="preserve"><value>Guitar Pro, PSARC, Begleitdateien und DLC Builder</value></data>
+    <data name="Settings_LibraryPage" xml:space="preserve"><value>Bibliothek &amp; Sicherungen</value></data>
+    <data name="Settings_LibraryPage_Desc" xml:space="preserve"><value>Automatische Sicherungen und der Cache für dekodiertes Audio</value></data>
+    <data name="Settings_OnlineAiPage" xml:space="preserve"><value>Online &amp; KI</value></data>
+    <data name="Settings_OnlineAiPage_Desc" xml:space="preserve"><value>KI-Anbieter, Stem- und Liedtextmodelle, TONE3000</value></data>
+    <data name="Settings_AdvancedPage" xml:space="preserve"><value>Erweitert</value></data>
+    <data name="Settings_AdvancedPage_Desc" xml:space="preserve"><value>Protokollierung, Prozesspriorität und Plug-ins im eigenen Prozess</value></data>
+    <data name="Settings_Section_FilesOnline" xml:space="preserve"><value>Dateien und online</value></data>
+    <data name="Settings_Section_Controls" xml:space="preserve"><value>Steuerung und Erweitert</value></data>
+    <data name="Settings_AudioProcess" xml:space="preserve"><value>Audioprozess</value></data>
+    <data name="Settings_AudioProcess_Subtitle" xml:space="preserve"><value>Wie die App und ihre Plug-ins auf diesem Computer laufen.</value></data>
+    <data name="Settings_StringOrder_Editor" xml:space="preserve"><value>Saitenreihenfolge im Editor</value></data>
+    <data name="Settings_StringOrder_Play" xml:space="preserve"><value>Saitenreihenfolge im Spielmodus</value></data>
+    <data name="Settings_PlaySound_Title" xml:space="preserve"><value>Klang</value></data>
+    <data name="Settings_PlaySound_Subtitle" xml:space="preserve"><value>Was du während eines Spielmodus-Durchlaufs hörst.</value></data>
+    <data name="Settings_PlayJudging_Title" xml:space="preserve"><value>Bewertung</value></data>
+    <data name="Settings_PlayJudging_Subtitle" xml:space="preserve"><value>Wie streng dein Spiel bewertet wird und wie die Noten erkannt werden.</value></data>
+    <data name="Settings_PlayPractice_Title" xml:space="preserve"><value>Üben</value></data>
+    <data name="Settings_PlayPractice_Subtitle" xml:space="preserve"><value>Hilfen beim Lernen: ein Vorlauf nach einer Pause und ein Tempo, das mit jedem fehlerfreien Durchgang steigt.</value></data>
+    <data name="Settings_PlayHud_Title" xml:space="preserve"><value>HUD und Highway</value></data>
+    <data name="Settings_PlayHud_Subtitle" xml:space="preserve"><value>Was der Highway während eines Durchlaufs zeigt und ob Fehler ihn beenden können.</value></data>
+  <data name="AiApps_Kicker" xml:space="preserve">
+    <value>Charting</value>
+  </data>
+  <data name="AiApps_Title" xml:space="preserve">
+    <value>KI-Apps (MCP)</value>
+  </data>
+  <data name="AiApps_Subtitle" xml:space="preserve">
+    <value>Lass eine KI-App wie Claude Code oder Claude Desktop das geöffnete Chart lesen und Änderungen vorschlagen. Nichts ändert sich, bis du einen Vorschlag in DotCharter annimmst.</value>
+  </data>
+  <data name="AiApps_Enable" xml:space="preserve">
+    <value>KI-Apps das geöffnete Chart lesen und Änderungen vorschlagen lassen</value>
+  </data>
+  <data name="AiApps_EnableHint" xml:space="preserve">
+    <value>Standardmäßig aus. Solange es aus ist, kann sich keine KI-App verbinden.</value>
+  </data>
+  <data name="AiApps_Status_Off" xml:space="preserve">
+    <value>Aus.</value>
+  </data>
+  <data name="AiApps_Status_Waiting" xml:space="preserve">
+    <value>An. Wartet darauf, dass sich eine KI-App verbindet.</value>
+  </data>
+  <data name="AiApps_Status_Connected" xml:space="preserve">
+    <value>Verbunden: {0}</value>
+  </data>
+  <data name="AiApps_Status_InUse" xml:space="preserve">
+    <value>Ein anderes DotCharter-Fenster lässt KI-Apps schon herein.</value>
+  </data>
+  <data name="AiApps_Status_InUseHint" xml:space="preserve">
+    <value>Schalte KI-Apps im anderen Fenster aus und speichere hier dann erneut.</value>
+  </data>
+  <data name="AiApps_UnnamedClient" xml:space="preserve">
+    <value>KI-App</value>
+  </data>
+  <data name="AiApps_Setup" xml:space="preserve">
+    <value>KI-App einrichten</value>
+  </data>
+  <data name="AiApps_SetupHint" xml:space="preserve">
+    <value>Kopiere die Einrichtung für deine KI-App und füge sie dort ein. Damit startet die hier gezeigte DotCharter-Brücke, die sich mit diesem Fenster verbindet.</value>
+  </data>
+  <data name="AiApps_BridgePath" xml:space="preserve">
+    <value>DotCharter-Brücke</value>
+  </data>
+  <data name="AiApps_CopyClaudeCode" xml:space="preserve">
+    <value>Für Claude Code kopieren</value>
+  </data>
+  <data name="AiApps_CopyClaudeDesktop" xml:space="preserve">
+    <value>Für Claude Desktop kopieren</value>
+  </data>
+  <data name="AiApps_CopiedClaudeCode" xml:space="preserve">
+    <value>Kopiert. Führe es in einem Terminal aus und starte dann Claude Code.</value>
+  </data>
+  <data name="AiApps_CopiedClaudeDesktop" xml:space="preserve">
+    <value>Kopiert. Füge es in claude_desktop_config.json ein und starte Claude Desktop neu.</value>
+  </data>
+  <data name="AiApps_DisconnectAll" xml:space="preserve">
+    <value>Alle trennen</value>
+  </data>
+  <data name="Proposals_Title" xml:space="preserve">
+    <value>KI-Vorschläge ({0})</value>
+  </data>
+  <data name="Proposals_TitleTip" xml:space="preserve">
+    <value>Was KI-Apps für dieses Chart vorschlagen. Nichts ändert sich, bis du einen Vorschlag übernimmst.</value>
+  </data>
+  <data name="Proposals_RowTip" xml:space="preserve">
+    <value>Spring hin und markiere, was dieser Vorschlag ändert</value>
+  </data>
+  <data name="Proposals_Apply" xml:space="preserve">
+    <value>Übernehmen</value>
+  </data>
+  <data name="Proposals_ApplyTip" xml:space="preserve">
+    <value>Schreib diesen Vorschlag als einen Rückgängig-Schritt ins Chart</value>
+  </data>
+  <data name="Proposals_Reject" xml:space="preserve">
+    <value>Ablehnen</value>
+  </data>
+  <data name="Proposals_RejectTip" xml:space="preserve">
+    <value>Verwirf diesen Vorschlag; das Chart bleibt, wie es ist</value>
+  </data>
+  <data name="Proposals_Kind_Anchors" xml:space="preserve">
+    <value>Anker (Lagen)</value>
+  </data>
+  <data name="Proposals_Kind_Fingering" xml:space="preserve">
+    <value>Fingersatz</value>
+  </data>
+  <data name="Proposals_Kind_ChordNames" xml:space="preserve">
+    <value>Akkordnamen</value>
+  </data>
+  <data name="Proposals_Kind_Structure" xml:space="preserve">
+    <value>Abschnitte und Phrasen</value>
+  </data>
+  <data name="Proposals_Kind_Tone" xml:space="preserve">
+    <value>Sound</value>
+  </data>
+  <data name="Proposals_Kind_ToneSlots" xml:space="preserve">
+    <value>Sound-Slots</value>
+  </data>
+  <data name="Proposals_Stale_ToneChanged" xml:space="preserve">
+    <value>Veraltet: der Sound oder seine Verwendung im Chart hat sich inzwischen geändert.</value>
+  </data>
+  <data name="Proposals_Stale_OtherProject" xml:space="preserve">
+    <value>Veraltet: er wurde für ein anderes Projekt gemacht.</value>
+  </data>
+  <data name="Proposals_Status_ToneArrived" xml:space="preserve">
+    <value>{0} schlägt eine Änderung am Sound {2} vor</value>
+  </data>
+  <data name="Proposals_Status_ToneSlotsArrived" xml:space="preserve">
+    <value>{0} schlägt Sound-Slots für {2} vor</value>
+  </data>
+  <data name="Proposals_Status_ToneDesignerOpen" xml:space="preserve">
+    <value>Schließ zuerst den Sound-Designer. Der Vorschlag wartet so lange.</value>
+  </data>
+  <data name="Proposals_Tone_New" xml:space="preserve">
+    <value>Neuer Sound: {0}</value>
+  </data>
+  <data name="Proposals_Tone_Delete" xml:space="preserve">
+    <value>Löscht diesen Sound</value>
+  </data>
+  <data name="Proposals_Tone_UseOne" xml:space="preserve">
+    <value>{0} Stelle, die ihn nutzt, zieht mit</value>
+  </data>
+  <data name="Proposals_Tone_Uses" xml:space="preserve">
+    <value>{0} Stellen, die ihn nutzen, ziehen mit</value>
+  </data>
+  <data name="Proposals_Tone_MoreOne" xml:space="preserve">
+    <value>{0} weitere Änderung</value>
+  </data>
+  <data name="Proposals_Tone_More" xml:space="preserve">
+    <value>{0} weitere Änderungen</value>
+  </data>
+  <data name="Proposals_Span" xml:space="preserve">
+    <value>T. {0}–{1}</value>
+  </data>
+  <data name="Proposals_SpanOne" xml:space="preserve">
+    <value>T. {0}</value>
+  </data>
+  <data name="Proposals_Change" xml:space="preserve">
+    <value>{0} Änderung</value>
+  </data>
+  <data name="Proposals_Changes" xml:space="preserve">
+    <value>{0} Änderungen</value>
+  </data>
+  <data name="Proposals_Stale_ChartChanged" xml:space="preserve">
+    <value>Veraltet: du hast diese Stelle im Chart inzwischen bearbeitet.</value>
+  </data>
+  <data name="Proposals_Stale_ArrangementGone" xml:space="preserve">
+    <value>Veraltet: das Arrangement gibt es nicht mehr.</value>
+  </data>
+  <data name="Proposals_Stale_NoChange" xml:space="preserve">
+    <value>Veraltet: er würde nichts mehr ändern.</value>
+  </data>
+  <data name="Proposals_Status_Arrived" xml:space="preserve">
+    <value>{0} schlägt {1} für {2} vor</value>
+  </data>
+  <data name="Proposals_Status_Applied" xml:space="preserve">
+    <value>KI-Vorschlag übernommen. Strg+Z macht ihn rückgängig.</value>
+  </data>
+  <data name="Proposals_Status_Stale" xml:space="preserve">
+    <value>Das Chart hat sich unter diesem Vorschlag geändert, darum wurde nichts übernommen.</value>
+  </data>
 </root>

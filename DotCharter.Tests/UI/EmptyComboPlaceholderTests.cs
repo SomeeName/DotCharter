@@ -1,36 +1,15 @@
-using System.Text.RegularExpressions;
-
 namespace DotCharter.Tests.UI;
 
 /// <summary>
 ///     A ComboBox whose value can be LEGITIMATELY empty must say so
-///     (2026-08-11): with no <c>PlaceholderText</c> an empty device / key /
-///     vocal-track combo renders as a blank box and reads as broken. And a
-///     168 px device combo fed "Focusrite Thunderbolt …" must TRIM with the
-///     full name on a tooltip instead of hard-clipping mid-word (owner
-///     report). Site-anchored on purpose — these are the combos the live
-///     audit found blank or clipping; a new empty-capable combo should follow
-///     the same pattern.
+///     (2026-08-11): with no <c>PlaceholderText</c> an empty key or vocal-track
+///     combo renders as a blank box and reads as broken. Site-anchored on
+///     purpose: these are the combos the live audit found blank. Play Mode's
+///     own device combos went with its old settings panes (#1095); its window
+///     now draws Settings ▸ Audio.
 /// </summary>
 public sealed class EmptyComboPlaceholderTests
 {
-    /// <summary>The four Play Mode device combos + the two single sites.</summary>
-    [Theory]
-    [InlineData(@"Views\PlayMode\Screens\GameSettingsDevicesView.axaml", "GameSettingsOutputDevice")]
-    [InlineData(@"Views\PlayMode\Screens\GameSettingsDevicesView.axaml", "GameSettingsOutputDeviceAsio")]
-    [InlineData(@"Views\PlayMode\Screens\GameSettingsDevicesView.axaml", "GameSettingsInputDevice")]
-    [InlineData(@"Views\PlayMode\Screens\GameSettingsDevicesView.axaml", "GameSettingsInputDeviceAsio")]
-    public void EveryDeviceCombo_CarriesAPlaceholder_AndTrimsItsItems(string relativePath, string name)
-    {
-        var markup = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", relativePath)));
-        var tag = Regex.Match(markup, $"<ComboBox x:Name=\"{name}\".*?</ComboBox>", RegexOptions.Singleline);
-        Assert.True(tag.Success, $"{name} is gone from {relativePath}");
-
-        Assert.Contains("PlaceholderText=", tag.Value, StringComparison.Ordinal);
-        Assert.Contains("TextTrimming=\"CharacterEllipsis\"", tag.Value, StringComparison.Ordinal);
-        Assert.Contains("ToolTip.Tip=", tag.Value, StringComparison.Ordinal);
-    }
-
     [Fact]
     public void TheKeyCombo_AndTheVocalTrackCombo_SayWhenTheyAreEmpty()
     {

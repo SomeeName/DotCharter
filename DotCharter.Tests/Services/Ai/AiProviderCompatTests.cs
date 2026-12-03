@@ -69,27 +69,15 @@ public sealed class AiProviderCompatTests
         "items", "enum", "const", "anyOf", "allOf", "$ref", "$defs", "definitions", "default"
     };
 
-    /// <summary>Every strict reply schema the app sends to a provider: the tone draft, the AI
-    /// chart pass's four (#497) and the AI chat's sections &amp; phrases job (#561).</summary>
+    /// <summary>Every strict reply schema the app sends to a provider: the tone draft.</summary>
     public static TheoryData<string> Schemas =>
     [
         nameof(ToneDraftJson),
-        nameof(DotCharter.Services.Ai.Chart.AiChartPrompt.FingeringSchema),
-        nameof(DotCharter.Services.Ai.Chart.AiChartPrompt.NamesSchema),
-        nameof(DotCharter.Services.Ai.Chart.AiChartPrompt.FhpSchema),
-        nameof(DotCharter.Services.Ai.Chart.AiChartPrompt.FingeringOnlySchema),
-        nameof(DotCharter.Services.Ai.Chart.AiStructurePrompt),
     ];
 
     private static string SchemaNamed(string name) => name switch
     {
         nameof(ToneDraftJson) => ToneDraftJson.Schema,
-        nameof(DotCharter.Services.Ai.Chart.AiChartPrompt.FingeringSchema) => DotCharter.Services.Ai.Chart.AiChartPrompt.FingeringSchema,
-        nameof(DotCharter.Services.Ai.Chart.AiChartPrompt.NamesSchema) => DotCharter.Services.Ai.Chart.AiChartPrompt.NamesSchema,
-        nameof(DotCharter.Services.Ai.Chart.AiChartPrompt.FhpSchema) => DotCharter.Services.Ai.Chart.AiChartPrompt.FhpSchema,
-        nameof(DotCharter.Services.Ai.Chart.AiChartPrompt.FingeringOnlySchema) => DotCharter.Services.Ai.Chart.AiChartPrompt.FingeringOnlySchema,
-        // The AI chat's sections & phrases job (#561).
-        nameof(DotCharter.Services.Ai.Chart.AiStructurePrompt) => DotCharter.Services.Ai.Chart.AiStructurePrompt.Schema,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null)
     };
 

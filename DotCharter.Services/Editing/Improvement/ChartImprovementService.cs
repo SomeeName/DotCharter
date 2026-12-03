@@ -465,7 +465,8 @@ public sealed class ChartImprovementService : IChartImprovementService
         // Position, and this pass writes only HandShape.EndPosition, so nothing
         // it does can invalidate them.
         var index = new HandShapeLengthIndex(level);
-        // The D15 check's own gap: no shape this pass leaves may be reported by it.
+        // The D15 check's own gap: no shape this pass leaves may be reported by it. The sustains a
+        // shortened shape would cut are trimmed with it (ChartSpacingFix.TrimSustainsCutBy below).
         var gaps = HandShapeGap.For(level, beats, spacing);
 
         for (var i = 0; i < orderedHandShapes.Count; i++)
@@ -487,16 +488,19 @@ public sealed class ChartImprovementService : IChartImprovementService
                     : extendedEnd;
             }
 
+            // Space the shape from the next one by the D15 gap, but never cut it back onto or before
+            // a note or chord it covered (a run of repeated chords right up to the next shape keeps
+            // every repeat inside).
             if (i + 1 < orderedHandShapes.Count)
             {
-                var nextHandShape = orderedHandShapes[i + 1];
-                var minGap = GetBeatFraction(handShape.EndPosition, beats, 8);
-                var latestEnd = nextHandShape.Position - minGap;
-                if (latestEnd > handShape.Position && handShape.EndPosition > latestEnd)
+                var latestEnd = orderedHandShapes[i + 1].Position - gaps.RequiredGap(handShape);
+                var floor = gaps.LastSoundIn(handShape.Position, originalEnd) ?? handShape.Position;
+                if (latestEnd > floor && handShape.EndPosition > latestEnd)
                     handShape.EndPosition = latestEnd;
             }
 
             gaps.TrimToGap(handShape);
+            ChartSpacingFix.TrimSustainsCutBy(level, handShape.Position, originalEnd, handShape.EndPosition, beats);
 
             if (handShape.EndPosition < handShape.Position)
                 handShape.EndPosition = handShape.Position;

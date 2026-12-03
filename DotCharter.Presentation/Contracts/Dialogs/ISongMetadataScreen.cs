@@ -17,6 +17,9 @@ public interface ISongMetadataScreen : IDialogScreen<bool>, ISongNamesFields
 
     string AlbumName { get; set; }
 
+    /// <summary>The cover tile: click to pick, drop an image, crop, remove; written on Save.</summary>
+    ICoverArtPart Cover { get; }
+
     string AlbumYear { get; set; }
 
     string Genre { get; set; }

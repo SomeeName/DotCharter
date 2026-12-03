@@ -2,6 +2,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Guitar;
+using DotCharter.Core.Utilities;
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Editor;
 using DotCharter.Services.Editing.ChordShapes;
@@ -65,6 +66,7 @@ public sealed partial class ShapePanelRowViewModel : ObservableObject, IShapePan
     [ObservableProperty] private ChordTemplate _diagram = new();
     [ObservableProperty] private Chord _diagramChord = new();
     [ObservableProperty] private int _stringCount = 6;
+    [ObservableProperty] private StringColorLayout _colorLayout = StringColorLayout.Standard(StandardOpenStrings.DefaultStringCount);
     [ObservableProperty] private string _usesText = "";
     [ObservableProperty] private bool _isUnused;
     [NotifyPropertyChangedFor(nameof(HasIssue))]
@@ -174,12 +176,14 @@ public sealed partial class ShapePanelRowViewModel : ObservableObject, IShapePan
     public ICommand DeleteCommand { get; }
 
     /// <summary>Re-reads the card from a fresh catalog entry; a value that did not move raises nothing.</summary>
-    internal void Update(ChordShapeEntry entry, ChordShapeIssue issue, string keeperTitle, int stringCount, string suggestedName)
+    internal void Update(ChordShapeEntry entry, ChordShapeIssue issue, string keeperTitle, int stringCount, StringColorLayout colorLayout,
+        string suggestedName)
     {
         Entry = entry;
         Issue = issue;
         var template = entry.Template;
         StringCount = Math.Max(1, stringCount);
+        ColorLayout = colorLayout;
         FretsText = ChordShapeNames.FretPattern(template, StringCount);
         NamePlaceholder = FretsText;
         Title = ChordShapeNames.DisplayName(template, StringCount);

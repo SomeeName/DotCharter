@@ -36,7 +36,7 @@ public sealed class QualityReportSnapshotTests
     public void TheCheck_ReadsTheCopy_AndTheReportLandsOnTheLiveChart()
     {
         var (live, hard, bad) = Chart();
-        var snapshot = QualityReportSnapshot.Take(live, null);
+        var snapshot = QualityReportSnapshot.Take(live);
 
         // Whatever happens to the live chart after the copy, the check sees the chart as copied.
         bad.Fret = 5;
@@ -60,7 +60,7 @@ public sealed class QualityReportSnapshotTests
     public void AnElementThatMoved_IsDroppedFromItsFinding_WhichKeepsItsTime()
     {
         var (live, hard, bad) = Chart();
-        var snapshot = QualityReportSnapshot.Take(live, null);
+        var snapshot = QualityReportSnapshot.Take(live);
         var check = snapshot.Check(Reporter, null);
 
         bad.Position = new FractionalPosition(13);
@@ -76,7 +76,7 @@ public sealed class QualityReportSnapshotTests
     public void ALiveChartWhoseArrangementsChanged_GetsNoReport()
     {
         var (live, _, _) = Chart();
-        var snapshot = QualityReportSnapshot.Take(live, null);
+        var snapshot = QualityReportSnapshot.Take(live);
         var check = snapshot.Check(Reporter, null);
 
         live.Arrangements.Add(new Arrangement { Name = "Rhythm" });

@@ -64,7 +64,8 @@ public sealed class SettingsConstructionUiPerfSmokeTests
         nameof(LyricModelsSettingsView),
         nameof(UpdatesSettingsView),
         nameof(Tone3000SettingsView),
-        nameof(AiSettingsView)
+        nameof(AiSettingsView),
+        nameof(AiAppsSettingsView)
     ];
 
     [Fact]
@@ -229,8 +230,49 @@ public sealed class SettingsConstructionUiPerfSmokeTests
         nameof(UpdatesSettingsView) => new UpdatesSettingsView { DataContext = FakeUpdatesSettingsScreen.UpdateAvailable() },
         nameof(Tone3000SettingsView) => new Tone3000SettingsView { DataContext = FakeTone3000SettingsScreen.SignedIn() },
         nameof(AiSettingsView) => new AiSettingsView { DataContext = FakeAiSettingsScreen.OpenAiCompatible() },
+        nameof(AiAppsSettingsView) => new AiAppsSettingsView { DataContext = FakeAiAppsSettingsScreen.Connected() },
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "unknown settings tab")
     };
+
+    /// <summary>
+    ///     The AI apps (MCP) group on its REAL view model over a fresh config: the switch is off,
+    ///     the group, the switch and both copy buttons measure non-zero, and the bridge path shows.
+    /// </summary>
+    [Fact]
+    public async Task AiAppsTab_is_off_by_default_and_its_rows_measure()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            var vm = new DotCharter.Presentation.Screens.Settings.AiAppsSettingsViewModel(new FakeConfigurationService(),
+                FakeLocalization.English(), new TestUiDispatcher(),
+                new DotCharter.Tests.Presentation.Settings.AiAppsSettingsViewModelTests.FakeAiAppServer(),
+                new DotCharter.Tests.Presentation.Settings.StubClipboard(), new FakeAppLogger());
+            vm.Load();
+            var tab = new AiAppsSettingsView { DataContext = vm };
+            WithLaidOutTab(tab, () =>
+            {
+                var toggle = tab.FindControl<ToggleSwitch>("AiAppsEnabled")!;
+                Assert.False(toggle.IsChecked);
+                foreach (var name in new[] { "AiAppsGroup", "AiAppsEnabled", "AiAppsCopyClaudeCode", "AiAppsCopyClaudeDesktop", "AiAppsBridgePath" })
+                {
+                    var control = tab.FindControl<Control>(name)!;
+                    Assert.True(control.Bounds.Width > 1 && control.Bounds.Height > 1, $"{name} laid out as {control.Bounds}");
+                }
+
+                // The copy buttons once overflowed the 300 px value column: past the group's right edge and its bottom.
+                var group = tab.FindControl<Control>("AiAppsGroup")!;
+                foreach (var name in new[] { "AiAppsCopyClaudeCode", "AiAppsCopyClaudeDesktop" })
+                {
+                    var button = tab.FindControl<Control>(name)!;
+                    var topLeft = button.TranslatePoint(default, group)!.Value;
+                    var inside = new Rect(group.Bounds.Size).Contains(new Rect(topLeft, button.Bounds.Size));
+                    Assert.True(inside, $"{name} at {new Rect(topLeft, button.Bounds.Size)} leaves the group {group.Bounds.Size}");
+                }
+
+                Assert.Equal(vm.BridgePath, tab.FindControl<TextBox>("AiAppsBridgePath")!.Text);
+            });
+        }, CancellationToken.None);
+    }
 
     private sealed class NoSetup : DotCharter.Services.Infrastructure.Shell.IFirstRunSetupPrompt
     {
@@ -305,6 +347,7 @@ public sealed class SettingsConstructionUiPerfSmokeTests
                 // but any a tab still declares must resolve, for the day they return.
                 foreach (var badge in badges)
                     Assert.NotNull(badge.Data);
+                CaptureTab(tabName, tab);
             });
         }, CancellationToken.None);
     }
@@ -941,6 +984,32 @@ public sealed class SettingsConstructionUiPerfSmokeTests
         var window = (Window)TopLevel.GetTopLevel(tab)!;
         NarrowWidthLayout.Settle(window);
         NarrowWidthLayout.Capture(window, name);
+    }
+
+    /// <summary>
+    ///     #1097: with <c>DOTCHARTER_UI_SWEEP_DUMP=1</c> and <c>DOTCHARTER_RIG_CAPTURE_DIR</c> set,
+    ///     a PNG of the laid-out tab on the app background, and every shown button's size and type
+    ///     metrics beside it, so a theme move can be compared before and after by number.
+    /// </summary>
+    private static void CaptureTab(string tabName, Control tab)
+    {
+        var dir = Environment.GetEnvironmentVariable("DOTCHARTER_RIG_CAPTURE_DIR");
+        if (!UiSweepRunner.CaptureEnabled || string.IsNullOrWhiteSpace(dir)) return;
+        Directory.CreateDirectory(dir);
+        var size = new PixelSize((int)Math.Ceiling(tab.Bounds.Width), (int)Math.Ceiling(tab.Bounds.Height));
+        using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(size);
+        using (var context = bitmap.CreateDrawingContext())
+        {
+            if (Application.Current!.FindResource("AppBackground") is Avalonia.Media.IBrush background)
+                context.FillRectangle(background, new Rect(0, 0, size.Width, size.Height));
+        }
+
+        bitmap.Render(tab);
+        bitmap.Save(Path.Combine(dir, $"{tabName}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        var metrics = tab.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.IsEffectivelyVisible && b.Bounds is { Width: > 0, Height: > 0 })
+            .Select(b => $"{b.Name ?? b.Content?.ToString()}	{b.Bounds.Width:0.##}x{b.Bounds.Height:0.##}	{b.FontSize:0.##} {b.FontWeight}	{b.Padding}");
+        File.WriteAllLines(Path.Combine(dir, $"{tabName}.metrics.txt"), metrics);
     }
 
     private static void WithLaidOutTab(Control tab, Action assert)

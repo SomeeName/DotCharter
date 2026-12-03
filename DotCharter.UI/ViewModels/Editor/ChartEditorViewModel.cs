@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Services.Editing.HandShapes;
@@ -6,6 +7,7 @@ using DotCharter.Services.Export.Rocksmith;
 using DotCharter.Tone.UI.ViewModels.Shell;
 using DotCharter.UI.Constants;
 using DotCharter.UI.Editing.Linking;
+using DotCharter.UI.Editing.Showlights;
 using DotCharter.UI.ViewModels.Editor.Linking;
 
 namespace DotCharter.UI.ViewModels.Editor;
@@ -38,6 +40,7 @@ public partial class ChartEditorViewModel : ViewModelBase, IChartEditorSurface
         _transport = transport;
         HistoryManager = historyManager;
         historyManager.HistoryChanged += () => Interlocked.Increment(ref _historyRevision);
+        historyManager.HistoryChanged += QueueHistoryPreviewRefresh;
         Selection = selectionManager;
         Tempo = tempoManager;
         TrackContexts = trackContexts;
@@ -273,6 +276,8 @@ public partial class ChartEditorViewModel : ViewModelBase, IChartEditorSurface
     private IHistoryService HistoryManager { get; }
 
     private long _historyRevision;
+    private bool _historyPreviewRefreshQueued;
+    private volatile bool _historyPreviewOpen;
 
     /// <summary>Moves on every undo-history change (do, undo, redo, a merged
     /// gesture tick, clear) — the content version the renderers' per-chart
@@ -291,6 +296,9 @@ public partial class ChartEditorViewModel : ViewModelBase, IChartEditorSurface
 
     /// <summary>The link group every timeline emphasises or flashes.</summary>
     public LinkHighlight LinkHighlight { get; } = new();
+
+    /// <summary>The timeline's SHOWLIGHTS row: its block layout, labels and the drag in progress.</summary>
+    public ShowlightRow ShowlightRow { get; } = new();
 
     /// <summary>
     ///     The linked-measures surfaces (panel, toast, Inspector banner), for the menus and the
@@ -374,9 +382,9 @@ public partial class ChartEditorViewModel : ViewModelBase, IChartEditorSurface
     private ITempoService Tempo { get; }
 
     /// <summary>Undo chain rows for the toolbar hover preview (element 0 =
-    /// what the next Ctrl+Z reverts). Rebuilt on demand by
-    /// <see cref="RefreshHistoryPreviews"/> right before the flyout opens —
-    /// no reason to track history churn while nobody is looking.</summary>
+    /// what the next Ctrl+Z reverts). Rebuilt by <see cref="RefreshHistoryPreviews"/>
+    /// right before the flyout opens, and again after every history change (once per
+    /// dispatcher turn), so an open list never shows a chain that is gone.</summary>
     public ObservableCollection<Dialogs.HistoryPreviewItem> UndoPreview { get; } = [];
 
     /// <summary>Redo chain rows along the preferred branch, same contract.</summary>
@@ -392,21 +400,65 @@ public partial class ChartEditorViewModel : ViewModelBase, IChartEditorSurface
         var step = 1;
         foreach (var s in HistoryManager.GetUndoSteps())
         {
+            var target = s.JumpTargetId;
             UndoPreview.Add(new Dialogs.HistoryPreviewItem(step,
                 DescribeStep(s.Description),
                 s.TimestampUtc.ToLocalTime().ToString("HH:mm:ss"),
-                IsCurrent: step++ == 1));
+                IsCurrent: step++ == 1,
+                Jump: new RelayCommand(() => JumpHistory(target, "Undo"))));
         }
 
         RedoPreview.Clear();
         step = 1;
         foreach (var s in HistoryManager.GetRedoSteps())
         {
+            var target = s.JumpTargetId;
             RedoPreview.Add(new Dialogs.HistoryPreviewItem(step,
                 DescribeStep(s.Description),
                 s.TimestampUtc.ToLocalTime().ToString("HH:mm:ss"),
-                IsCurrent: step++ == 1));
+                IsCurrent: step++ == 1,
+                Jump: new RelayCommand(() => JumpHistory(target, "Redo"))));
         }
+    }
+
+    /// <summary>A click on a row of the Undo or Redo list: one jump to the place in the history
+    /// that row names. It goes by node, not by a step count, so a Ctrl+Z or an edit made while
+    /// the list was open cannot shift where the click lands. The open list is rebuilt straight
+    /// after, so it shows the new chain without the pointer leaving and coming back.</summary>
+    private void JumpHistory(int targetNodeId, string label)
+    {
+        HistoryStepGuard.Run(() => _ = HistoryManager.NavigateTo(targetNodeId), label, _projectState, null, _localization);
+        RefreshHistoryPreviews();
+    }
+
+    /// <summary>True while the toolbar's Undo or Redo list is on screen. Only then does a
+    /// history change rebuild the lists.</summary>
+    public bool IsHistoryPreviewOpen => _historyPreviewOpen;
+
+    /// <summary>The toolbar opened its Undo or Redo list: fill it now and keep it current
+    /// until <see cref="CloseHistoryPreviews"/>.</summary>
+    public void OpenHistoryPreviews()
+    {
+        _historyPreviewOpen = true;
+        RefreshHistoryPreviews();
+    }
+
+    /// <summary>The list closed: history changes stop rebuilding it until it opens again.</summary>
+    public void CloseHistoryPreviews() => _historyPreviewOpen = false;
+
+    /// <summary>Rebuilds the Undo and Redo lists after a history change. A burst of changes
+    /// (a drag that merges steps) costs one rebuild, on the UI thread. It runs only while a
+    /// list is open: a closed list is refilled when it opens, and the many editing paths that
+    /// run with no UI thread at all (services, tests) never touch the dispatcher.</summary>
+    private void QueueHistoryPreviewRefresh()
+    {
+        if (!_historyPreviewOpen || _historyPreviewRefreshQueued) return;
+        _historyPreviewRefreshQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _historyPreviewRefreshQueued = false;
+            RefreshHistoryPreviews();
+        });
     }
 
     public ObservableCollection<GuitarNote> PreviewNotes => Selection.PreviewNotes;

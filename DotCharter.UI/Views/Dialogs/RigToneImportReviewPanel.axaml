@@ -40,7 +40,7 @@
                         <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions" HorizontalAlignment="Right">
                             <Button x:Name="RigImportCancel" Content="{localization:Loc Action_Cancel}"
                                     Command="{Binding CancelCommand}" />
-                            <Button Theme="{DynamicResource PrimaryButton}" Classes="Primary" x:Name="RigImportAccept" Content="{localization:Loc RigImport_Accept}"
+                            <Button Theme="{DynamicResource FirePrimaryButton}" Classes="FirePrimary Wide" x:Name="RigImportAccept" Content="{localization:Loc RigImport_Accept}"
                                     Command="{Binding AcceptCommand}" />
                         </StackPanel>
                     </DockPanel>

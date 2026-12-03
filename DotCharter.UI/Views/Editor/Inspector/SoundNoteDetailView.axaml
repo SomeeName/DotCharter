@@ -49,32 +49,32 @@
             <TextBlock Grid.Row="1" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowLabel" VerticalAlignment="Center"
                        Text="{localization:Loc Inspector_Finger}" ToolTip.Tip="{localization:Loc Inspector_FingerTip}" />
             <WrapPanel Grid.Row="1" Grid.Column="1" x:Name="NoteFingerRow" Orientation="Horizontal" LineSpacing="{StaticResource SpaceXxs}">
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Content="—"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="—"
                               AutomationProperties.Name="{localization:Loc Inspector_None}"
                               ToolTip.Tip="{localization:Loc Inspector_None}"
                               IsChecked="{Binding Staged.NoteTechnique.FingerIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetFingerCommand}" CommandParameter="0" />
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Content="T"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="T"
                               AutomationProperties.Name="{localization:Loc Inspector_Thumb}"
                               ToolTip.Tip="{localization:Loc Inspector_Thumb}"
                               IsChecked="{Binding Staged.NoteTechnique.FingerIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetFingerCommand}" CommandParameter="1" />
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Content="1"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="1"
                               AutomationProperties.Name="{localization:Loc Inspector_Finger}"
                               ToolTip.Tip="{localization:Loc Inspector_Finger}"
                               IsChecked="{Binding Staged.NoteTechnique.FingerIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetFingerCommand}" CommandParameter="2" />
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Content="2"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="2"
                               AutomationProperties.Name="{localization:Loc Inspector_Finger}"
                               ToolTip.Tip="{localization:Loc Inspector_Finger}"
                               IsChecked="{Binding Staged.NoteTechnique.FingerIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=3, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetFingerCommand}" CommandParameter="3" />
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Content="3"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="3"
                               AutomationProperties.Name="{localization:Loc Inspector_Finger}"
                               ToolTip.Tip="{localization:Loc Inspector_Finger}"
                               IsChecked="{Binding Staged.NoteTechnique.FingerIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=4, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetFingerCommand}" CommandParameter="4" />
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Content="4"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="4"
                               AutomationProperties.Name="{localization:Loc Inspector_Finger}"
                               ToolTip.Tip="{localization:Loc Inspector_Finger}"
                               IsChecked="{Binding Staged.NoteTechnique.FingerIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=5, Mode=OneWay}"
@@ -83,17 +83,17 @@
             <TextBlock Grid.Row="2" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowLabel" VerticalAlignment="Center"
                        Text="{localization:Loc Inspector_PickDirection}" />
             <WrapPanel Grid.Row="2" Grid.Column="1" x:Name="NotePickDirectionRow" Orientation="Horizontal" LineSpacing="{StaticResource SpaceXxs}">
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Content="—"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="—"
                               AutomationProperties.Name="{localization:Loc Inspector_None}"
                               ToolTip.Tip="{localization:Loc Inspector_None}"
                               IsChecked="{Binding Staged.NoteTechnique.PickDirection, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetPickDirectionCommand}" CommandParameter="0" />
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Content="↓"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="↓"
                               AutomationProperties.Name="{localization:Loc Inspector_PickDown}"
                               ToolTip.Tip="{localization:Loc Inspector_PickDown}"
                               IsChecked="{Binding Staged.NoteTechnique.PickDirection, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetPickDirectionCommand}" CommandParameter="1" />
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Content="↑"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="↑"
                               AutomationProperties.Name="{localization:Loc Inspector_PickUp}"
                               ToolTip.Tip="{localization:Loc Inspector_PickUp}"
                               IsChecked="{Binding Staged.NoteTechnique.PickDirection, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2, Mode=OneWay}"

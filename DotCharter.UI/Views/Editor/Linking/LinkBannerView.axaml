@@ -12,21 +12,21 @@
     <Border x:Name="LinkBanner"
             Background="{DynamicResource FireSurfaceRaised}"
             BorderBrush="{Binding BannerBrush}"
-            BorderThickness="2,0,0,0" CornerRadius="3" Padding="8,4"
+            BorderThickness="{StaticResource FireBorderAccentStart}" CornerRadius="{StaticResource FireRadiusMicro}" Padding="{StaticResource FirePadInlineBanner}"
             AutomationProperties.Name="{localization:Loc LinkToast_Linked}">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="4">
-            <PathIcon Grid.Column="0" Data="{DynamicResource IconLink}" Width="12" Height="12"
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{StaticResource FireSpaceXs}">
+            <PathIcon Grid.Column="0" Data="{DynamicResource IconLink}" Width="{StaticResource FireInlineIconSize}" Height="{StaticResource FireInlineIconSize}"
                       Foreground="{Binding BannerBrush}" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1" Text="{localization:Loc LinkToast_Linked}" FontSize="12" FontWeight="SemiBold"
+            <TextBlock Grid.Column="1" Text="{localization:Loc LinkToast_Linked}" FontSize="{StaticResource FireSizeXs}" FontWeight="SemiBold"
                        Foreground="{DynamicResource FireTextBright}" VerticalAlignment="Center" />
-            <TextBlock x:Name="LinkBannerText" Grid.Column="2" Text="{Binding BannerText}" FontSize="12"
+            <TextBlock x:Name="LinkBannerText" Grid.Column="2" Text="{Binding BannerText}" FontSize="{StaticResource FireSizeXs}"
                        Foreground="{DynamicResource FireTextSecondary}" VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding BannerText}" />
             <Button x:Name="LinkBannerOnlyThisOne" Grid.Column="3" Command="{Binding OnlyThisOneCommand}"
-                    Content="{localization:Loc LinkBanner_OnlyThisOne}" FontSize="11" Padding="8,2"
+                    Content="{localization:Loc LinkBanner_OnlyThisOne}" FontSize="{StaticResource FireSizeMicro}" Padding="{StaticResource FirePadInlineAction}"
                     VerticalAlignment="Center" />
             <Button x:Name="LinkBannerPanel" Grid.Column="4" Command="{Binding OpenBannerPanelCommand}"
-                    Content="{localization:Loc LinkBanner_Panel}" FontSize="11" Padding="8,2"
+                    Content="{localization:Loc LinkBanner_Panel}" FontSize="{StaticResource FireSizeMicro}" Padding="{StaticResource FirePadInlineAction}"
                     VerticalAlignment="Center" />
         </Grid>
     </Border>

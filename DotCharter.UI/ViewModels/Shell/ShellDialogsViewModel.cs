@@ -46,9 +46,7 @@ public sealed partial class ShellDialogsViewModel : ViewModelBase, IFhpEditLaunc
         IPlaybackTransport playback,
         ChartIssuesDoor issuesDoor,
         SelectionEditsViewModel selectionEdits,
-        InlineEditViewModel inlineEdit,
-        AiChartViewModel? aiChart = null,
-        Editor.AiChatDockViewModel? aiChat = null)
+        InlineEditViewModel inlineEdit)
     {
         _projectState = projectState;
         _chartEditor = chartEditor;
@@ -61,8 +59,6 @@ public sealed partial class ShellDialogsViewModel : ViewModelBase, IFhpEditLaunc
         SelectionEdits = selectionEdits;
         InlineEdit = inlineEdit;
         inlineEdit.OpenEventDialog = request => OpenEvent(request.TimeMs, request.Target, request.SectionName);
-        AiChart = aiChart;
-        AiChat = aiChat;
     }
 
     /// <summary>
@@ -74,21 +70,6 @@ public sealed partial class ShellDialogsViewModel : ViewModelBase, IFhpEditLaunc
     /// <summary>The timeline's in-place fret-hand position and section editors (bound by the overlay over the timeline).</summary>
     public InlineEditViewModel InlineEdit { get; }
 
-    /// <summary>
-    /// Tools ▸ Fix &amp; clean up's AI chart pass verbs and their door to
-    ///     Settings ▸ AI. They run on the status rail rather than in a dialog; they hang
-    ///     here because the shell's own constructor is at its dependency budget
-    ///     (<c>MainWindowViewModelDependencyBudgetTests</c>). Null only in a host built
-    ///     without them.
-    /// </summary>
-    public AiChartViewModel? AiChart { get; }
-
-    /// <summary>
-    /// The AI chat pane's dock Context. It hangs here for the same reason
-    ///     <see cref="AiChart" /> does: the shell's constructor is at its dependency budget.
-    ///     Null only in a host built without it.
-    /// </summary>
-    public Editor.AiChatDockViewModel? AiChat { get; }
 
     /// <summary>Edit ▸ Paste special, from the menu, the palette and its keybind.</summary>
     [RelayCommand]
@@ -242,7 +223,13 @@ public sealed partial class ShellDialogsViewModel : ViewModelBase, IFhpEditLaunc
 
     /// <summary>Tools ▸ Showlights; says so instead when no chart is loaded.</summary>
     [RelayCommand]
-    private void OpenShowlights()
+    private void OpenShowlights() => OpenShowlightsAt(null);
+
+    /// <summary>
+    ///     The Showlights editor on <paramref name="at" /> exactly (a cue on the timeline row), or on the
+    ///     playhead snapped to the grid when null.
+    /// </summary>
+    public void OpenShowlightsAt(FractionalPosition? at)
     {
         if (_projectState.ActiveProject == null)
         {
@@ -250,14 +237,14 @@ public sealed partial class ShellDialogsViewModel : ViewModelBase, IFhpEditLaunc
             return;
         }
 
-        Launch(ShowShowlightsAsync, "showlights");
+        Launch(() => ShowShowlightsAsync(at), "showlights");
     }
 
-    private async Task ShowShowlightsAsync()
+    private async Task ShowShowlightsAsync(FractionalPosition? at)
     {
         // The 3D preview's show-light chip shows with nothing active only while this editor is open.
         _projectState.EditorUi.IsShowlightsEditorOpen = true;
-        try { await _hostedDialogs.ShowAsync<IShowlightsScreen, bool>(); }
+        try { await _hostedDialogs.ShowAsync<IShowlightsScreen, bool>(at is { } p ? s => s.StartAt(p) : null); }
         finally { _projectState.EditorUi.IsShowlightsEditorOpen = false; }
     }
 

@@ -48,9 +48,11 @@ public sealed class UntranslatedLongValueTests
     private static readonly (string File, string Key, string Reason)[] Allowed =
     [
         ("Resources.de-DE.resx", "RigLab_Title", "The product name — the standalone rig's window title."),
+        ("Resources.de-DE.resx", "Settings_ImportExportPage", "'Import & Export' is the German page title too: both are German words."),
         ("Resources.de-DE.resx", "ChartSynth_Model_PrecisionBass", "A Fender model name (#50); German players use the brand name as is."),
         ("Resources.de-DE.resx", "ChartSynth_Model_StratHss", "A Fender model name and its pickup code (#50), used as is in German."),
         ("Resources.ja-JP.resx", "RigLab_Title", "The product name — the standalone rig's window title."),
+        ("Resources.de-DE.resx", "Keybind_Preset_EditorOnFire", "The name of another charting program (#1109), used as is."),
         ("Resources.de-DE.resx", "About_RenderingBody",
             "Product names only — Silk.NET / SkiaSharp / AlphaTab / AlphaSkia."),
         ("Resources.de-DE.resx", "About_Runtime",

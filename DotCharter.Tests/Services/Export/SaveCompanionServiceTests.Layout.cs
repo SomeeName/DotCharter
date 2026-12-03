@@ -1,13 +1,9 @@
 using System.Reflection;
 using System.Text.Json;
-using DotCharter.Services.Ai.Chat;
 using DotCharter.Services.Export;
 using DotCharter.Services.Export.Audio;
 using DotCharter.Services.Export.DlcBuilder;
-using DotCharter.Services.Infrastructure.Documents;
-using DotCharter.Services.Parsing;
 using DotCharter.Services.Parsing.Rscp;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace DotCharter.Tests.Services.Export;
 
@@ -77,20 +73,6 @@ public sealed partial class SaveCompanionServiceTests
         var eof = service.WriteEof(path, project)!;
         Assert.Equal("song.ogg", new DotCharter.Services.Parsing.Eof.EofImporter().ImportTracksWithMetadata(eof, []).Metadata.AudioFileName);
         Assert.Equal("song.wav", project.AudioFileName);
-    }
-
-    [Fact]
-    public void Rule3_ownership_and_chat_live_in_hidden_metadata()
-    {
-        var service = Create(new AppConfig());
-        service.WriteCharterProject(Path.Combine(_dir, "project.dcproj"), CreateProject());
-        var metadata = Path.Combine(_dir, ".dotcharter");
-        Assert.True(File.Exists(Path.Combine(metadata, "companions.json")));
-        if (OperatingSystem.IsWindows())
-            Assert.True(File.GetAttributes(metadata).HasFlag(FileAttributes.Hidden));
-        var chart = new AiChatChart(Guid.NewGuid().ToString("N"), _dir);
-        Assert.Equal(AiChatStatus.Ok, AiChatStore.TryOpen(chart, out var store));
-        Assert.Equal(Path.Combine(metadata, "ai-chats", chart.ChartId), store!.FolderPath);
     }
 
     [Fact]
@@ -173,34 +155,4 @@ public sealed partial class SaveCompanionServiceTests
         }
     }
 
-    [Fact]
-    public async Task Rule6_save_and_preview_build_leave_only_inputs_at_top_level()
-    {
-        var path = Path.Combine(_dir, "project.dcproj");
-        WriteWav(Path.Combine(_dir, "song.wav"));
-        var project = CreateProject();
-        using var provider = new ServiceCollection().AddKeyedTransient<IChartSerializer, RscpChartSerializer>("rscp").BuildServiceProvider();
-        var documents = new ProjectDocumentService(provider, new FakeAppLogger());
-        documents.SaveChart(path, project);
-        var ffmpeg = Path.Combine(_dir, ".dotcharter", "ffmpeg.exe");
-        Directory.CreateDirectory(Path.GetDirectoryName(ffmpeg)!);
-        File.WriteAllText(ffmpeg, "injected runner");
-        var service = new SaveCompanionService(new FakeConfigurationService
-        {
-            AppConfig = new AppConfig { FfmpegPath = ffmpeg }
-        }, new FakeAppLogger(), (_, args, _) =>
-        {
-            File.WriteAllText(args[^1], "encoded audio");
-            return new MediaProcess.MediaProcessResult(0, "");
-        });
-        service.WriteCharterProject(path, project);
-        service.WriteEof(path, project);
-        documents.SaveDlcBuilderXmlBundle(path, project, 1000);
-        service.WriteDlcBuilderProject(path, project, 1000);
-        Assert.NotNull(await service.BuildPsarcAsync(path, project, 1000, CancellationToken.None));
-        Assert.Equal(AiChatStatus.Ok, AiChatStore.TryOpen(new AiChatChart(project.ProjectId, _dir), out var store));
-        Assert.Equal(AiChatStatus.Ok, store!.Write(AiChatConversation.Start(project.ProjectId, "model", DateTimeOffset.UnixEpoch)).Status);
-        Assert.Equal(new[] { "project.dcproj", "song.wav" }, Directory.GetFiles(_dir).Select(Path.GetFileName).Order().ToArray());
-        Assert.Equal(new[] { ".dotcharter", "export" }, Directory.GetDirectories(_dir).Select(Path.GetFileName).Order().ToArray());
-    }
 }

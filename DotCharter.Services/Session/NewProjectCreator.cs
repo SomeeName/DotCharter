@@ -10,8 +10,8 @@ using DotCharter.Services.State;
 
 namespace DotCharter.Services.Session;
 
-/// <summary>What the New project dialog answers: the confirmed song details, the picked audio (null for an
-///     empty project) and the cover art the audio carried.</summary>
+/// <summary>What the New project dialog answers: the confirmed song details, the picked audio (required:
+///     a null or empty path is refused) and the cover art the audio carried.</summary>
 public sealed record NewProjectDetails(
     string Artist,
     string Title,
@@ -34,7 +34,7 @@ public sealed record NewProjectDetails(
 ///     Creates the project the New project dialog described, once it has closed: asks
 ///     before replacing the open project, picks the folder, bakes the configured silence
 ///     into the working audio off the UI thread, and lays a default 4/4 grid down where
-///     the music starts. An empty project gets the same grid over a fixed timeline.
+///     the music starts. There is no empty project: a chart is timed to its song.
 /// </summary>
 public sealed class NewProjectCreator(
     IChartEditorSurface editor,
@@ -50,17 +50,20 @@ public sealed class NewProjectCreator(
     PrepareImportAudio prepareAudio,
     ILocalizationService localization)
 {
-    /// <summary>Timeline of an empty project's default grid; loading audio later re-derives the length.</summary>
-    private const double EmptyProjectTimelineMs = 5 * 60_000.0;
-
     /// <summary>Reports every failure itself, on the status bar.</summary>
     public async Task CreateAsync(NewProjectDetails details)
     {
         ArgumentNullException.ThrowIfNull(details);
+        if (string.IsNullOrEmpty(details.AudioFilePath))
+        {
+            logger.Warning(AppLogCategory.Project,
+                $"New project refused: no audio file. Artist='{details.Artist}', title='{details.Title}'.");
+            state.SetMessage(localization["Status_NewProjectNeedsAudio"]);
+            return;
+        }
 
         // Creating a project REPLACES the open one (ApplyProject(resetHistory: true)
-        // clears the undo history), so ask once, ahead of the folder picker, for both
-        // the audio-backed and the empty path.
+        // clears the undo history), so ask once, ahead of the folder picker.
         if (!await session.MayReplaceOpenProjectAsync())
         {
             logger.Info(AppLogCategory.Project,
@@ -78,12 +81,6 @@ public sealed class NewProjectCreator(
         }
 
         config.RememberPickedFolder(baseDir, (c, d) => c.LastProjectFolderDir = d);
-
-        if (string.IsNullOrEmpty(details.AudioFilePath))
-        {
-            CreateEmptyProject(details, baseDir, appConfig);
-            return;
-        }
 
         var audioFilePath = details.AudioFilePath;
         try
@@ -164,47 +161,6 @@ public sealed class NewProjectCreator(
         }
 
         return ("", name);
-    }
-
-    /// <summary>The empty project: the default arrangement and a 4/4 grid at the current BPM. Its only caller,
-    ///     <see cref="CreateAsync" />, has already asked before replacing the open project.</summary>
-    private void CreateEmptyProject(NewProjectDetails details, string baseDir, AppConfig appConfig)
-    {
-        try
-        {
-            logger.Info(AppLogCategory.Project,
-                $"Creating new empty project (no audio). Artist='{details.Artist}', title='{details.Title}', baseDir='{baseDir}'.");
-            var projectDir = NewProjectFolder.Create(baseDir, FolderName(details));
-
-            state.CurrentAudioFileName = "";
-            state.CurrentTimeMs = 0;
-            state.TotalAudioLengthMs = 0;
-            state.WaveformData = null;
-            session.FreeAudio();
-
-            var project = documents.CreateNewProject(details.Title, details.Artist, "");
-            if (string.IsNullOrWhiteSpace(project.Chart.Charter)) project.Chart.Charter = appConfig.DefaultCharterName;
-            ApplyChartMetadata(project, details);
-
-            editor.ApplyProject(project, resetHistory: true);
-            state.CurrentProjectPath = ProjectFiles.DefaultPath(projectDir);
-            session.MarkProjectDirty();
-
-            if (transport.Bpm <= 0) transport.Bpm = 120.0;
-            tempo.GenerateInitialBeats(editor.Beats, EmptyProjectTimelineMs, transport.Bpm);
-            editor.ExecuteSeek(0);
-            editor.RequestRedraw();
-
-            logger.Info(AppLogCategory.Project,
-                $"New empty project created. ProjectDir='{projectDir}', projectPath='{state.CurrentProjectPath}', arrangements={project.Arrangements.Count}, beats={editor.Beats.Count}, bpm={transport.Bpm:0.###}.");
-            state.SetMessage(localization.Format("Status_CreatedEmptyProject", details.Title, details.Artist), StatusSeverity.Success);
-        }
-        catch (Exception ex)
-        {
-            logger.Error(AppLogCategory.Project,
-                $"Error creating new empty project. Artist='{details.Artist}', title='{details.Title}', baseDir='{baseDir}'.", ex);
-            state.SetMessage(localization.Format("Status_CreateProjectFailed", ex.Message), StatusSeverity.Error);
-        }
     }
 
     /// <summary>Song name and artist always; the rest only when non-empty, so a blank keeps the model default.</summary>

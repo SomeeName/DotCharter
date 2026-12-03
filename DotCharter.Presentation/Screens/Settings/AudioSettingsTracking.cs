@@ -20,6 +20,9 @@ internal sealed class AudioSettingsTracking(AudioSettingsViewModel owner)
         nameof(AudioSettingsViewModel.AutoFollowDeviceSettings), nameof(AudioSettingsViewModel.SampleRate),
         nameof(AudioSettingsViewModel.BufferSizeFrames), nameof(AudioSettingsViewModel.AudioDelayMs),
         nameof(AudioSettingsViewModel.AutoCalibrateTiming), nameof(AudioSettingsViewModel.TakeRecorderEnabled),
+        nameof(AudioSettingsViewModel.TakeMaxMinutes), nameof(AudioSettingsViewModel.TakeCacheMaxMB),
+        nameof(AudioSettingsViewModel.EnableMasterLimiter), nameof(AudioSettingsViewModel.MasterLimiterCeilingDb),
+        nameof(AudioSettingsViewModel.RestoreToneOnStartup),
         nameof(AudioSettingsViewModel.EnableHighProcessPriority), nameof(AudioSettingsViewModel.OutOfProcessVst),
         nameof(AudioSettingsViewModel.EnableStreamingMirror), nameof(AudioSettingsViewModel.MidiDelayMs)
     ];

@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Guitar;
+using DotCharter.Core.Utilities;
 using DotCharter.Presentation.Contracts.Editor;
 using DotCharter.Presentation.Fakes.Dialogs;
 
@@ -123,6 +124,8 @@ public sealed class FakeShapeEditScreen : FakeDialog<bool>, IShapeEditScreen
     public Chord AfterChord { get; }
 
     public int StringCount => _spec.StringNames.Length;
+
+    public StringColorLayout ColorLayout => StringColorLayout.Standard(StringCount);
 
     public IReadOnlyList<IShapeEditString> Strings { get; }
 

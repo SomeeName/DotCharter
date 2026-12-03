@@ -44,6 +44,16 @@ internal sealed class AudioDeviceProbeBuilder
     internal void MarkDeviceClosed(object engine) => _closedDeviceEngine = engine;
 
     /// <summary>
+    /// Clears the closed mark after <paramref name="engine"/> reopened its device in
+    /// place: the same engine object is alive again, and the mark would otherwise
+    /// call it dead on every probe.
+    /// </summary>
+    internal void ForgetDeviceClosed(object engine) => Interlocked.CompareExchange(ref _closedDeviceEngine, null, engine);
+
+    /// <summary>Whether <paramref name="engine"/> carries the closed mark.</summary>
+    internal bool IsMarkedClosed(object engine) => ReferenceEquals(_closedDeviceEngine, engine);
+
+    /// <summary>
     /// Forgets what the probe knew about the device world, after a manual apply:
     /// the next tick scans the devices and does not report the new list as a change
     /// from an old one.
@@ -99,7 +109,7 @@ internal sealed class AudioDeviceProbeBuilder
             var deviceOpen = engine.SampleRate > 0;
             var clockValid = engine.TryGetRenderClock(out var renderFrames, out _);
             var stalled = _callbackStall.Observe(engine, clockValid, renderFrames, deviceOpen);
-            var reportedClosed = ReferenceEquals(_closedDeviceEngine, engine);
+            var reportedClosed = IsMarkedClosed(engine);
             engineAlive = deviceOpen && !stalled && !reportedClosed;
             if (stalled && !reportedClosed && state == AudioDeviceRecoveryState.Healthy)
             {
@@ -150,9 +160,24 @@ internal sealed class AudioDeviceProbeBuilder
 
         var signature = BuildTopologySignature(outs);
         var topologyChanged = !string.Equals(signature, _outputTopologySignature, StringComparison.Ordinal);
+        var added = topologyChanged && SignatureGainedDevice(_outputTopologySignature, signature);
         _outputTopologySignature = signature;
 
-        return new AudioDeviceProbe(present, engineAlive, onDesired, topologyChanged);
+        return new AudioDeviceProbe(present, engineAlive, onDesired, topologyChanged) { DeviceAdded = added };
+    }
+
+    /// <summary>
+    /// Whether <paramref name="current"/> lists a device that <paramref name="previous"/>
+    /// did not, i.e. something was plugged in. The first scan (no previous list)
+    /// is not a plug-in. Pure so it can be unit-tested without a device.
+    /// </summary>
+    internal static bool SignatureGainedDevice(string? previous, string current)
+    {
+        if (previous is null || current.Length == 0) return false;
+        var before = previous.Length == 0
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : new HashSet<string>(previous.Split('\n'), StringComparer.Ordinal);
+        return current.Split('\n').Any(d => !before.Contains(d));
     }
 
     private static string BuildTopologySignature(IReadOnlyList<JuceAudioDevice> devices)

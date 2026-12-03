@@ -169,7 +169,7 @@
     refused unprobed and the normal "audio missing" flow takes over
     (`ProjectAudioLocator`, the save companions' `SaveCompanionService.ResolveAudio`,
     `StemFolderProbe.ResolveStemPath`,
-    `ProjectSilencePadder`, `ToneGenerationRun`, `ExportPathDefaults.ProjectAudio`).
+    `ProjectSilencePadder`, `ExportPathDefaults.ProjectAudio`).
   - **Nothing a file declares is a write directory.** `ProjectAudioLocator.ResolveOutputDirectory`
     returns the project folder unless the audio is a plain relative name; only an
     unsaved session (no project path — its rooted audio was made by the session)

@@ -217,6 +217,11 @@ public class BackgroundLayer : ITimelineRenderLayer
             if ((bandIndex++ & 1) == 1)
                 batcher.AddRect(0, rc.Ribbon.LyricY, width, rowH, RibbonRowBand);
         }
+        if (rc.Ribbon.ShowShowlights)
+        {
+            if ((bandIndex++ & 1) == 1)
+                batcher.AddRect(0, rc.Ribbon.ShowlightY, width, rowH, RibbonRowBand);
+        }
         if (rc.Ribbon.ShowLinks)
         {
             if ((bandIndex & 1) == 1)

@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using DotCharter.Core.Domain.Primitives;
 using DotCharter.Presentation.Contracts.Dialogs;
 
 namespace DotCharter.Presentation.Fakes.Dialogs;
@@ -33,6 +34,9 @@ public sealed class FakeShowlightsScreen : FakeDialog<bool>, IShowlightsScreen
         SaveCommand = Answer(true);
         CancelCommand = Answer(false);
     }
+
+    /// <summary>The fake keeps its scripted target.</summary>
+    public void StartAt(FractionalPosition position) { }
 
     public static IReadOnlyList<FakeVariant<IShowlightsScreen>> Variants { get; } =
     [

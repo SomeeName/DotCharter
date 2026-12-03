@@ -9,6 +9,7 @@ DotCharter-v<ver>-win-x64/
 ├── DotCharter.exe            the launcher (DotCharter.Launcher, NativeAOT, ~1 MB)
 ├── README.txt
 ├── app/                      the app and its ~390 files; app/DotCharter.exe is the real app
+│   ├── DotCharter.McpBridge.exe the MCP stdio bridge (NativeAOT, ~1.6 MB; ../mcp.md)
 │   └── payload-manifest.json this release's manifest (paths relative to the TOP)
 ├── voices/                   the voice sample packs
 └── tools/                    ffmpeg, yt-dlp and their notices

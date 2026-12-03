@@ -34,26 +34,19 @@ public sealed class MainWindowLayoutController
     private GridLength _savedDockRowHeight = Views.Shell.EditorSplitDefaults.DockRow;
     private GridLength _savedDockSplitterHeight = new(6);
 
-    // The side columns' widths as the user chose them: a narrow window narrows the columns,
-    // never these, and these are what is saved (a hidden chat column is 0 px wide).
-    private readonly SideColumnWidth _chatWidth = new();
+    // The Inspector column's width as the user chose it: a narrow window narrows the column,
+    // never this, and this is what is saved.
     private readonly SideColumnWidth _inspectorWidth = new();
 
     private bool _sideColumnClampHooked;
 
-    public MainWindowLayoutController(Window window)
-    {
-        _window = window;
-        _chatWidth.Prefer(AiChatColumnPolicy.DefaultWidthPx);
-    }
+    public MainWindowLayoutController(Window window) => _window = window;
 
-    private double ChatPreferredPx => _chatWidth.PreferredPx ?? AiChatColumnPolicy.DefaultWidthPx;
 
     public void Bind(MainWindowViewModel vm)
     {
         ApplyBottomDockRowSizing(vm);
         UpdateStackedRowSizing(vm);
-        ApplyAiChatColumn(vm.IsAiChatVisible);
 
         vm.PropertyChanged += (_, e) =>
         {
@@ -111,11 +104,6 @@ public sealed class MainWindowLayoutController
             _savedDockRowHeight = mainGrid.RowDefinitions[2].Height;
         }
 
-        // The AI chat column: its width, then whether it shows (the flag's change applies both).
-        _chatWidth.Prefer(AiChatColumnPolicy.Restored(cfg.LayoutAiChatWidth));
-        vm.IsAiChatVisible = cfg.LayoutAiChatVisible;
-        ApplyAiChatColumn(vm.IsAiChatVisible);
-
         // Restore dock column widths (Inspector in col 0, 3D Preview in col 2).
         if (_window.FindControl<Grid>("InspectorSplitGrid") is { } inspGrid &&
             inspGrid.ColumnDefinitions.Count >= 3 &&
@@ -143,8 +131,6 @@ public sealed class MainWindowLayoutController
         _sideColumnClampHooked = true;
         if (_window.FindControl<Grid>("MainSplitGrid") is { } split) split.SizeChanged += (_, _) => ClampSideColumns();
         if (_window.FindControl<Grid>("InspectorSplitGrid") is { } insp) insp.SizeChanged += (_, _) => ClampSideColumns();
-        if (_window.FindControl<GridSplitter>("AiChatSplitter") is { } chatSplitter)
-            AdoptDrags(chatSplitter, ShownChatColumn, _chatWidth);
         if (_window.FindControl<GridSplitter>("InspectorPreviewSplitter") is { } inspSplitter)
             AdoptDrags(inspSplitter, PixelInspectorColumn, _inspectorWidth);
         _window.Deactivated += (_, _) => CancelSideColumnDrags();
@@ -209,7 +195,6 @@ public sealed class MainWindowLayoutController
     /// <summary>Cancels unfinished side-column drags and re-fits their original preferences.</summary>
     public void CancelSideColumnDrags()
     {
-        _chatWidth.CancelDrag(ShownChatColumn()?.Width.Value);
         _inspectorWidth.CancelDrag(PixelInspectorColumn()?.Width.Value);
         ClampSideColumns();
     }
@@ -217,15 +202,8 @@ public sealed class MainWindowLayoutController
     /// <summary>A width the splitter wrote into a side column becomes that column's preferred width.</summary>
     private void ObserveSideColumns()
     {
-        if (ShownChatColumn() is { } chat) _chatWidth.Observe(chat.Width.Value);
         if (PixelInspectorColumn() is { } inspector) _inspectorWidth.Observe(inspector.Width.Value);
     }
-
-    private ColumnDefinition? ShownChatColumn() =>
-        _window.FindControl<Grid>("MainSplitGrid") is { ColumnDefinitions.Count: >= 3 } split &&
-        split.ColumnDefinitions[2] is { Width.IsAbsolute: true, Width.Value: > 0 } chat
-            ? chat
-            : null;
 
     /// <summary>
     ///     The Inspector column while it shows a pixel width. A run collapses it to 0 px, and a
@@ -238,21 +216,15 @@ public sealed class MainWindowLayoutController
             : null;
 
     /// <summary>
-    ///     Keeps the AI chat column and the Inspector column inside the split they live in, read
-    ///     from the grids' own bounds (inside the UI-scale transform, so already in the units the
-    ///     widths are in). A width saved on a wider monitor otherwise put its splitter off-screen
-    ///     and left the editor or the 3D preview no room. Each column shows its preferred width as
-    ///     far as the split allows, so a temporary shrink gives the width back when it grows.
+    ///     Keeps the Inspector column inside the split it lives in, read from the grid's own bounds
+    ///     (inside the UI-scale transform, so already in the units the width is in). A width saved
+    ///     on a wider monitor otherwise put its splitter off-screen and left the 3D preview no room.
+    ///     The column shows its preferred width as far as the split allows, so a temporary shrink
+    ///     gives the width back when it grows.
     /// </summary>
     private void ClampSideColumns()
     {
         ObserveSideColumns();
-        if (!_chatWidth.IsDragging && _window.FindControl<Grid>("MainSplitGrid") is { } split && ShownChatColumn() is { } chat &&
-            _chatWidth.Shown(px => AiChatColumnPolicy.ClampToSplit(px, split.Bounds.Width)) is { } chatPx)
-        {
-            SetPixelWidth(chat, chatPx);
-        }
-
         if (!_inspectorWidth.IsDragging && _window.FindControl<Grid>("InspectorSplitGrid") is { } insp &&
             PixelInspectorColumn() is { } inspector && _inspectorWidth.Shown(px => ClampedInspectorWidth(px, insp.Bounds.Width)) is { } inspectorPx)
         {
@@ -432,12 +404,6 @@ public sealed class MainWindowLayoutController
             }
         }
 
-        if (!inRun) cfg.LayoutAiChatVisible = vm.IsAiChatVisible;
-        if (AiChatColumnPolicy.ToPersist(ChatPreferredPx, vm.IsAiChatVisible, inRun, ChatPreferredPx) is { } chatPx)
-        {
-            cfg.LayoutAiChatWidth = chatPx;
-        }
-
         if (_window.FindControl<Grid>("SheetSplitGrid") is { } sheetGrid &&
             sheetGrid.RowDefinitions.Count > 0)
         {
@@ -460,41 +426,6 @@ public sealed class MainWindowLayoutController
         {
             // Saving layout must not block window close.
         }
-    }
-
-    /// <summary>
-    /// Shows or hides the AI chat column: its splitter and its width come back at the
-    ///     size the user left them, and a hidden column takes no pixels from the editor.
-    /// </summary>
-    public void ApplyAiChatColumn(bool visible)
-    {
-        if (_window.FindControl<Grid>("MainSplitGrid") is not { ColumnDefinitions.Count: >= 3 } grid) return;
-        var editor = grid.ColumnDefinitions[0];
-        var splitter = grid.ColumnDefinitions[1];
-        var chat = grid.ColumnDefinitions[2];
-        if (visible)
-        {
-            editor.MinWidth = AiChatColumnPolicy.MinEditorWidthPx;
-            splitter.Width = new GridLength(AiChatColumnPolicy.SplitterPx);
-            chat.MinWidth = AiChatColumnPolicy.MinWidthPx;
-            // A width remembered on a wider window comes back only as wide as the split allows.
-            var shown = _chatWidth.Shown(px => AiChatColumnPolicy.ClampToSplit(px, grid.Bounds.Width));
-            chat.Width = new GridLength(shown ?? AiChatColumnPolicy.DefaultWidthPx);
-            return;
-        }
-
-        if (chat is { Width.IsAbsolute: true, Width.Value: > 0 }) _chatWidth.Observe(chat.Width.Value);
-        editor.MinWidth = 0;
-        splitter.Width = new GridLength(0);
-        chat.MinWidth = 0;
-        chat.Width = new GridLength(0);
-    }
-
-    /// <summary>View ▸ Reset Layout: the chat column goes back to its first-show width.</summary>
-    public void ResetAiChatColumn(bool visible)
-    {
-        _chatWidth.Prefer(AiChatColumnPolicy.DefaultWidthPx);
-        if (visible) ApplyAiChatColumn(true);
     }
 
     private void ApplyBottomDockRowSizing(MainWindowViewModel vm)

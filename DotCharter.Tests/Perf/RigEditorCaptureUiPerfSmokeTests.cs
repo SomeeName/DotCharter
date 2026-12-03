@@ -50,6 +50,10 @@ public sealed class RigEditorCaptureUiPerfSmokeTests
     [InlineData("miku")]
     [InlineData("splitter")]
     [InlineData("gain")] // the one-knob enclosure (Clean Boost)
+    // The two harmonizers side by side: the fixed-semitone one and the key-aware
+    // one (#1082), whose seven controls are four pickers and three knobs.
+    [InlineData("harmonizer")]
+    [InlineData("diatonicharm")]
     public async Task TheEditorAlone_LaysOutAtTheOwnersDockWidth(string moduleId)
     {
         await HeadlessSessionFixture.Dispatch(() =>

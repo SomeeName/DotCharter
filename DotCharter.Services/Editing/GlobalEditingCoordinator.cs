@@ -586,6 +586,16 @@ public class GlobalEditingCoordinator : IGlobalEditingCoordinator
             return actions;
         }
 
+        // Selected showlights (the SHOWLIGHTS row, song-wide) go with the event rows' Delete.
+        if (focusArea == EditorFocusArea.TimelineEvents && _selectionManager.SelectedShowlights.Count > 0 &&
+            _projectState.ActiveProject is { } showlightProject)
+        {
+            var lights = _selectionManager.SelectedShowlights.ToList();
+            if (Showlights.ShowlightEdits.Remove(showlightProject, lights, null, null) is { } removeShowlights)
+                actions.Add(removeShowlights);
+            _selectionManager.SelectedShowlights.Clear();
+        }
+
         if (focusArea == EditorFocusArea.TimelineEvents &&
             (_selectionManager.SelectedEventPoints.Any() || _selectionManager.SelectedTones.Any()))
         {
@@ -639,7 +649,8 @@ public class GlobalEditingCoordinator : IGlobalEditingCoordinator
     private bool HasNonLyricSelection() =>
         _selectionManager.SelectedNotes.Count > 0 || _selectionManager.SelectedChords.Count > 0 ||
         _selectionManager.SelectedHandShapes.Count > 0 || _selectionManager.SelectedAnchors.Count > 0 ||
-        _selectionManager.SelectedEventPoints.Count > 0 || _selectionManager.SelectedTones.Count > 0;
+        _selectionManager.SelectedEventPoints.Count > 0 || _selectionManager.SelectedTones.Count > 0 ||
+        _selectionManager.SelectedShowlights.Count > 0;
 
     public void DeleteSelectedRelated(EditorFocusArea focusArea)
     {

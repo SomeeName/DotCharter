@@ -20,7 +20,10 @@
         </ControlTheme>
 
         <ControlTheme x:Key="FirePopoverEmptyBorder" TargetType="Border">
-            <!-- `padding:13px; border-radius:10px; background:rgba(0,0,0,.24); gap:3px` -->
+            <!-- `padding:13px; border-radius:10px; background:rgba(0,0,0,.24); gap:3px`.
+                 The gap is the wearer's StackPanel's own Spacing="{StaticResource FirePopoverGapHair}":
+                 a `Border.FirePopoverEmpty > StackPanel` rule was attached to every StackPanel
+                 in the app (#428). -->
             <Style Selector="^.FirePopoverEmpty">
                 <Setter Property="Padding" Value="{StaticResource FirePadPopoverEmpty}" />
                 <Setter Property="CornerRadius" Value="{StaticResource FireRadiusRow}" />
@@ -589,10 +592,6 @@
         <Setter Property="RadiusX" Value="10" />
         <Setter Property="RadiusY" Value="10" />
         <Setter Property="IsHitTestVisible" Value="False" />
-    </Style>
-
-    <Style Selector="Border.FirePopoverEmpty > StackPanel">
-        <Setter Property="Spacing" Value="{StaticResource FirePopoverGapHair}" />
     </Style>
 
     <Style Selector="Button.FirePopoverIcon PathIcon, ToggleButton.FirePopoverIcon PathIcon">

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DotCharter.Core.Linking;
 using DotCharter.Services.Editing.Anchors;
 using DotCharter.Services.Editing.Tones;
 
@@ -39,9 +40,10 @@ namespace DotCharter.UI.ViewModels.Editor.Inspector;
 ///         nearest grid line with what starts with it, one undo step, computed again on the live level.
 ///     </para>
 ///     <para>
-///         D15/D90 — a hand shape or sustain ending closer to the next note than a 32nd note — and D91 — a
-///         sustain under 5 ms — offer <see cref="ChartSpacingFix.For" />: end it a 32nd note before the
-///         next note, or clear the stray sustain, one undo step, again computed on the live level.
+///         D15/D90 — a hand shape or sustain ending closer to the next note than the minimum note
+///         distance setting — and D91 — a sustain under 5 ms — offer <see cref="ChartSpacingFix.For" />:
+///         end it the finding's own gap before the next note, or clear the stray sustain, one undo step,
+///         again computed on the live level.
 ///     </para>
 ///     <para>
 ///         D110 — spots the import guessed — offers <see cref="AudioCheckMarks" />: "Checked" clears the spot the
@@ -96,18 +98,20 @@ public sealed partial class IssueFixViewModel : ObservableObject
     public string DefaultLabel => _lyricFix != null
         ? _localization.Format(_lyricFix.IsSplit ? "Inspector_IssueFix_LyricSplit" : "Inspector_IssueFix_LyricText", _lyricFix.Text)
         : _trim && _issue?.Type == ArrangementIssueType.HarmonicVibrato ? _localization["Inspector_IssueFix_RemoveVibrato"]
+        : _trim && _issue?.Type == ArrangementIssueType.HopoIntoSameNote ? _localization["Inspector_IssueFix_RemoveHopo"]
         : _audioCheck ? _localization["Inspector_IssueFix_AudioChecked"]
         : _snap ? _localization["Inspector_IssueFix_SnapToGrid"]
-        : _trim ? _localization[MovesAnchor ? "Inspector_IssueFix_MoveAnchorToNextNote" : TrimKeys(_issue).Label]
+        : _trim ? TrimText(MovesAnchor ? "Inspector_IssueFix_MoveAnchorToNextNote" : TrimKeys(_issue).Label)
         : _nudge != null ? _localization["Inspector_IssueFix_ToneEarlier"]
         : _repair == null ? "" : _repair.PrefersRefinger ? RefingerLabel(_repair) : MoveLabel(_repair);
 
     public string DefaultTip => _lyricFix != null
         ? _localization[_lyricFix.IsSplit ? "Inspector_IssueFix_LyricSplitTip" : "Inspector_IssueFix_LyricTextTip"]
         : _trim && _issue?.Type == ArrangementIssueType.HarmonicVibrato ? _localization["Inspector_IssueFix_RemoveVibratoTip"]
+        : _trim && _issue?.Type == ArrangementIssueType.HopoIntoSameNote ? _localization["Inspector_IssueFix_RemoveHopoTip"]
         : _audioCheck ? _localization["Inspector_IssueFix_AudioCheckedTip"]
         : _snap ? _localization["Inspector_IssueFix_SnapToGridTip"]
-        : _trim ? _localization[MovesAnchor ? "Inspector_IssueFix_MoveAnchorToNextNoteTip" : TrimKeys(_issue).Tip]
+        : _trim ? TrimText(MovesAnchor ? "Inspector_IssueFix_MoveAnchorToNextNoteTip" : TrimKeys(_issue).Tip)
         : _nudge != null ? _localization["Inspector_IssueFix_ToneEarlierTip"]
         : _repair == null ? "" : _repair.PrefersRefinger ? RefingerTip(_repair) : MoveTip(_repair);
 
@@ -149,7 +153,8 @@ public sealed partial class IssueFixViewModel : ObservableObject
         IList<BeatMarker>? beats) =>
         issue != null && arrangement != null && level != null
             ? BoundaryCrossing.Trim(arrangement, level, issue) ?? FhpPlacement.MoveToNextSound(level, issue)
-                ?? HarmonicVibratoFix.For(issue, level) ?? (beats == null ? null : ChartSpacingFix.For(level, issue, beats))
+                ?? HarmonicVibratoFix.For(issue, level) ?? HopoSameFretFix.For(issue, level)
+                ?? (beats == null ? null : ChartSpacingFix.For(level, issue, beats))
             : null;
 
     /// <summary>The label and tip keys of the trim on offer.</summary>
@@ -160,6 +165,17 @@ public sealed partial class IssueFixViewModel : ObservableObject
             ("Inspector_IssueFix_TrimToGap", "Inspector_IssueFix_TrimToGapTip"),
         _ => ("Inspector_IssueFix_TrimToBoundary", "Inspector_IssueFix_TrimToBoundaryTip")
     };
+
+    /// <summary>
+    ///     The trim's label or tip. The D15/D90 trim names its gap the way the finding does
+    ///     (<see cref="MinNoteDistanceText" />), the gap its fix trims to.
+    /// </summary>
+    private string TrimText(string key)
+    {
+        if (key is not ("Inspector_IssueFix_TrimToGap" or "Inspector_IssueFix_TrimToGapTip")) return _localization[key];
+        var gap = MinNoteDistanceText.Of((_issue == null ? null : MinNoteDistanceText.GapOf(_issue)) ?? SpacingGap.AppDefault);
+        return _localization.Format(key, _localization.Format(gap.Key, [.. gap.Args ?? []]));
+    }
 
     private static IChartAction? AudioCheck(ArrangementIssue? issue, Arrangement? arrangement) =>
         issue?.Type == ArrangementIssueType.NeedsAudioCheck && arrangement != null ? AudioCheckMarks.CheckFirst(arrangement) : null;

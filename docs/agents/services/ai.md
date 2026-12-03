@@ -652,8 +652,8 @@ CONVERSATION on stdin, never the system prompt, so the cached grounding is
 unchanged by the setting. The API providers have no web tools and ignore it; the
 Settings row (`Ai_WebResearch*`) shows for the two CLIs only. **The lanes that
 print project text into a prompt never research:** `AiProviderResolution.Create`
-(the Rocksmith tone generator's mapper, the narrator) forces `WebResearch = false`
-like the chart pass does, because a model that can fetch pages while it reads a
+(the Rocksmith tone generator's mapper, the narrator) forces `WebResearch = false`,
+because a model that can fetch pages while it reads a
 stranger's song title can be steered into fetching an address that carries the prompt. Every request also
 carries the rig tuner's tuning when one is picked (`ToneDesignRequest.Tuning`,
 "The player's guitar is tuned to: Drop D (D A D G B E)"). Pinned by
@@ -800,8 +800,7 @@ Settings ▸ AI ▸ **Reasoning** (Default / Low / Medium / High) is
 Default, persisted by NAME). **`AiReasoning` (`Ai/AiReasoning.cs`) is the ONE rule** —
 `Support(kind, modelId)` and `WireValue(effort, kind, modelId)` — that every provider
 applies to the model it is about to call, and that the Settings row
-(`Presentation/Screens/Settings/AiReasoningPart`) and the chat's label
-(`AiChatTaskDefaults.EffortLabel`) read, so a level the UI shows as live is exactly the
+(`Presentation/Screens/Settings/AiReasoningPart`) reads, so a level the UI shows as live is exactly the
 level the request carries. **Default sends nothing** — the provider's own default, what
 every build before it did.
 
@@ -815,16 +814,12 @@ every build before it did.
 **Unsupported → the row is disabled with the reason printed**: a Claude model older
 than the parameter (`claude-3*`, `claude-haiku-4*`, `claude-sonnet-4-0/4-2*/4-5`,
 `claude-opus-4-0/4-1/4-2*`; effort arrived with Opus 4.5 and Sonnet 4.6), on the API and
-on the CLI alike — those models are sent nothing whatever the setting says. The chat
-pane prints the level beside the model (`AiChat_Effort`), Default where the model cannot
-take one. `tools/chart-eval/AiChartEval.cs --effort default|low|medium|high` passes it the
-same way. RigLab's own AI tab does not offer it (its `riglab.json` saves Default).
+on the CLI alike — those models are sent nothing whatever the setting says. RigLab's own AI tab does not offer it (its `riglab.json` saves Default).
 Tests: `Services/Ai/AiReasoningEffortTests` (the rule, the CLI argument lists, the
 OpenAI body and retry), `ClaudeToneModelTests.TheEffort_IsOnTheWire_…`,
 `Presentation/Settings/AiSettingsReasoningTests`,
 `Services/Configuration/AppConfigAiRoundTripTests`, and the headless
-`SettingsConstructionUiPerfSmokeTests.AiTab_TheReasoningRow_…` /
-`AiChatPaneConstructionUiPerfSmokeTests.TheEffortLabel_…` in three cultures.
+`SettingsConstructionUiPerfSmokeTests.AiTab_TheReasoningRow_…` in three cultures.
 
 ### Adding a third provider
 

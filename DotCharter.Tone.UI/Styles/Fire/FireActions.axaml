@@ -1,4 +1,4 @@
-﻿<Styles xmlns="https://github.com/avaloniaui"
+<Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- Part of the Fire component layer — see `Styles/Fire.axaml`, which
@@ -43,6 +43,34 @@
                 <Setter Property="FontSize" Value="{StaticResource FireSizeCaption}" />
                 <Setter Property="CornerRadius" Value="{StaticResource FireRadiusField}" />
             </Style>
+            <!-- #1097: the sizes of the old Subtle (Row) and Secondary (Wide) buttons, so a
+                 dialog button moved onto the ghost keeps its height, padding and weight.
+                 The padding is one pixel less than the old one because the ghost draws a
+                 1 px border the old Subtle did not. In a dialog footer the footer's own
+                 rule sets the padding and the font; Row only frees the height. -->
+            <Style Selector="^.FireGhost.Row">
+                <Setter Property="Height" Value="NaN" />
+                <Setter Property="Padding" Value="13,7" />
+                <Setter Property="FontWeight" Value="Medium" />
+                <Setter Property="FontSize" Value="{StaticResource FontSizeMd}" />
+            </Style>
+            <Style Selector="^.FireGhost.Wide">
+                <Setter Property="Height" Value="NaN" />
+                <Setter Property="MinHeight" Value="36" />
+                <Setter Property="Padding" Value="20,10" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="FontSize" Value="{StaticResource FontSizeMd}" />
+            </Style>
+            <!-- The old Subtle Compact (the dense row button: Browse, Auto, Swap), one pixel
+                 short of the old padding on every side for the same border reason. Declared
+                 after Row so the three-class selector wins over it and over FireGhost.Compact. -->
+            <Style Selector="^.FireGhost.Row.Compact">
+                <Setter Property="Height" Value="NaN" />
+                <Setter Property="MinHeight" Value="28" />
+                <Setter Property="Padding" Value="9,4" />
+                <Setter Property="FontWeight" Value="Medium" />
+                <Setter Property="FontSize" Value="{StaticResource FontSizeSm}" />
+            </Style>
             <Style Selector="^.FireGhost /template/ ContentPresenter">
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextBody}" />
@@ -59,6 +87,11 @@
             </Style>
             <Style Selector="^.FireGhost:disabled">
                 <Setter Property="Opacity" Value="0.45" />
+            </Style>
+            <!-- A disabled ghost is its resting self, dimmed: without this Fluent's disabled
+                 border colour shows through on the frame (#1097, ControlStateColourUiPerfSmokeTests). -->
+            <Style Selector="^.FireGhost:disabled /template/ ContentPresenter">
+                <Setter Property="BorderBrush" Value="{DynamicResource FireBorder}" />
             </Style>
             <!-- The accented secondary: "RESUME SESSION". Between Ghost and Primary —
                  it carries the accent as an outline and a tint, never as a fill. -->

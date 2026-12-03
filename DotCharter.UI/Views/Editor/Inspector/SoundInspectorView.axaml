@@ -392,13 +392,13 @@
                           DataContext="{Binding ChordTemplateEditor.Preview}" x:DataType="panelVms:ChordApplyPreview">
                         <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="{Binding Summary}" TextWrapping="Wrap"
                                    FontSize="{StaticResource FireSizeNano}" Foreground="{DynamicResource FireTextSecondary}" />
-                        <Button x:Name="NoteApplyPreviewPrevious" Grid.Column="1" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact"
+                        <Button x:Name="NoteApplyPreviewPrevious" Grid.Column="1" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact"
                                 Command="{Binding PreviousTargetCommand}" IsEnabled="{Binding CanStep}"
                                 ToolTip.Tip="{localization:Loc ChordTemplate_Preview_Previous}"
                                 AutomationProperties.Name="{localization:Loc ChordTemplate_Preview_Previous}">
                             <PathIcon Data="{DynamicResource IconChevronLeft}" Width="9" Height="9" />
                         </Button>
-                        <Button x:Name="NoteApplyPreviewNext" Grid.Column="2" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact"
+                        <Button x:Name="NoteApplyPreviewNext" Grid.Column="2" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact"
                                 Command="{Binding NextTargetCommand}" IsEnabled="{Binding CanStep}"
                                 ToolTip.Tip="{localization:Loc ChordTemplate_Preview_Next}"
                                 AutomationProperties.Name="{localization:Loc ChordTemplate_Preview_Next}">

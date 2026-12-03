@@ -79,8 +79,8 @@
                 </ListBox>
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Classes="InlineLabel" Text="{localization:Loc InlineSection_Hint}" />
-                    <Button x:Name="SectionMoreButton" Grid.Column="1" Theme="{StaticResource SubtleButton}"
-                            Classes="Subtle" Content="{localization:Loc InlineSection_More}"
+                    <Button x:Name="SectionMoreButton" Grid.Column="1" Theme="{StaticResource FireGhostButton}"
+                            Classes="FireGhost Row" Content="{localization:Loc InlineSection_More}"
                             Click="SectionMore_Click"
                             AutomationProperties.Name="{localization:Loc InlineSection_More}" />
                 </Grid>

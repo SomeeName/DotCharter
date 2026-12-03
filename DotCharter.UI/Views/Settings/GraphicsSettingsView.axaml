@@ -17,7 +17,7 @@
         <StyleInclude Source="avares://DotCharter/Views/Settings/SettingsStyles.axaml" />
     </UserControl.Styles>
     <ScrollViewer Padding="0,8,14,8" VerticalScrollBarVisibility="Auto">
-        <ctl:MasonryPanel Classes="SettingsFlow" Margin="0,0,0,72">
+        <ctl:MasonryPanel Classes="SettingsFlow" Margin="0,0,0,72" settings:SettingsFirstGroup.IsEnabled="True">
 
             <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup First" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=graphics.group.0}">
                 <StackPanel>
@@ -278,7 +278,7 @@
                  the settings search still finds every toggle (they stay inline in
                  the LOGICAL tree, never an Expander); the search box force-opens
                  this while a query is active. -->
-            <ToggleButton AutomationProperties.Name="{localization:Loc Settings_Advanced}" Classes="AdvancedHeader" x:Name="GraphicsAdvanced" Cursor="Hand"
+            <ToggleButton AutomationProperties.Name="{localization:Loc Settings_Advanced}" Classes="AdvancedHeader" x:Name="GraphicsAdvanced" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=graphics.advancedHeader}" Cursor="Hand"
                           IsChecked="{Binding IsAdvancedOpen, Mode=TwoWay}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <StackPanel Grid.Column="0">

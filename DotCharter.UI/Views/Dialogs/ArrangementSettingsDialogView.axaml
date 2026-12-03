@@ -99,10 +99,10 @@
                                            TextWrapping="Wrap" Text="{Binding ReferencePitch.StatusText}" />
                             </StackPanel>
                             <StackPanel VerticalAlignment="Center" Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                <Button x:Name="ReferencePitchMeasure" Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle"
+                                <Button x:Name="ReferencePitchMeasure" Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row"
                                         Content="{localization:Loc Dialog_ReferencePitch_Measure}"
                                         Command="{Binding ReferencePitch.MeasureCommand}" />
-                                <Button x:Name="ReferencePitchApply" Theme="{DynamicResource PrimaryButton}" Classes="DlgAction Primary"
+                                <Button x:Name="ReferencePitchApply" Theme="{DynamicResource FirePrimaryButton}" Classes="DlgAction FirePrimary Wide"
                                         Content="{Binding ReferencePitch.ApplyLabel}"
                                         IsVisible="{Binding ReferencePitch.HasSuggestion}"
                                         AutomationProperties.Name="{Binding ReferencePitch.ApplyLabel}"
@@ -298,7 +298,7 @@
                                        VerticalAlignment="Center" />
                         </StackPanel>
                         <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="2" Classes="DlgActions">
-                            <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Action_Cancel}"
+                            <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
                                     Command="{Binding CancelCommand}" IsCancel="True" />
                             <Button Classes="DlgAction Primary" Content="{localization:Loc Action_SaveSettings}"
                                     Command="{Binding SaveCommand}" IsDefault="True" />

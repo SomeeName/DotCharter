@@ -1,8 +1,12 @@
+using DotCharter.UI.Editing.Linking;
+using DotCharter.UI.ViewModels.Editor;
+
 namespace DotCharter.UI.Editing.Tracks;
 
 /// <summary>What one track HAS for each ribbon lane — the content half of the
 /// lane rules. <see cref="DistinctTones" /> is 0, 1, or 2 for "two or more".</summary>
-public readonly record struct RibbonContent(int DistinctTones, bool HasSections, bool HasPhrases, bool HasLyrics, bool HasLinks = false);
+public readonly record struct RibbonContent(int DistinctTones, bool HasSections, bool HasPhrases, bool HasLyrics, bool HasLinks = false,
+    bool HasShowlights = false);
 
 /// <summary>Why a lane whose row the user may expect is not on screen.</summary>
 public enum RibbonLaneHiddenReason
@@ -33,6 +37,8 @@ public enum RibbonLaneHiddenReason
 ///         empty, or the first event could never be added from the timeline.
 ///         LYRICS hides when empty like PHRASES; the first syllable is placed with the
 ///         "insert vocal at playhead" command (palette <c>vocals.insert</c>).
+///         SHOWLIGHTS hides when empty too; switching its toggle on or "Show all rows"
+///         keeps the empty row so the first cue can be added on it.
 ///     </para>
 /// </summary>
 public static class RibbonLaneRules
@@ -53,16 +59,17 @@ public static class RibbonLaneRules
         if (!content.HasSections && hasEventContent) lanes &= ~RibbonLanes.Sections;
         if (!content.HasPhrases) lanes &= ~RibbonLanes.Phrases;
         if (!content.HasLyrics) lanes &= ~RibbonLanes.Lyrics;
+        if (!content.HasShowlights) lanes &= ~RibbonLanes.Showlights;
         // A toggle the user just switched on keeps its (empty) row until it is switched off.
         lanes |= toggles & forced;
         return lanes;
     }
 
-    /// <summary>The layout a track draws; stacked rows exclude song-wide lyrics regardless of the saved toggle.</summary>
+    /// <summary>The layout a track draws; stacked rows exclude the song-wide lyrics and showlights regardless of the saved toggle.</summary>
     public static RibbonLayout Compose(RibbonVisibility visibility, RibbonContent content, bool isStacked = false)
     {
         var lanes = Visible(visibility.Lanes(), visibility.AutoHideEmpty, content, visibility.ForcedLanes());
-        if (isStacked) lanes &= ~RibbonLanes.Lyrics;
+        if (isStacked) lanes &= ~(RibbonLanes.Lyrics | RibbonLanes.Showlights);
         return new RibbonLayout(lanes, visibility.Density());
     }
 
@@ -96,5 +103,20 @@ public static class RibbonLaneRules
         }
 
         return first == null ? 0 : 1;
+    }
+}
+
+/// <summary>What the track a timeline draws has for each ribbon lane: its tones, sections and phrases
+/// (latched, so a phrases-only chart is not walked per call), the song's lyrics and showlights, and its links.</summary>
+public static class RibbonTrackContent
+{
+    public static RibbonContent Of(ChartEditorViewModel editor, TrackEditorContext ctx,
+        RibbonEventContentLatch latch)
+    {
+        var (hasSections, hasPhrases) = latch.Get(ctx.EventPoints, editor.HistoryRevision, Environment.TickCount64);
+        return new RibbonContent(RibbonLaneRules.DistinctTones(ctx.Arrangement.ToneBase, ctx.Tones),
+            hasSections, hasPhrases, editor.LyricPhrases.Count > 0,
+            LinkLaneModel.HasLinks(editor.ActiveProject, ctx.Arrangement),
+            editor.Showlights.Count > 0);
     }
 }

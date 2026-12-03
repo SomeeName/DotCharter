@@ -1,6 +1,4 @@
-using DotCharter.Analysis.AudioToChart;
 using DotCharter.Presentation.Fakes.Dialogs;
-using DotCharter.Services.Editing.Quality;
 using DotCharter.Tone.Audio.Tuning;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 
@@ -8,22 +6,6 @@ namespace DotCharter.Tests.UI;
 
 public sealed class ReviewNoteSpellingTests
 {
-    [Theory]
-    [InlineData(null)]
-    [InlineData(61)]
-    public void AudioFindings_UseArrangementSpelling(int? heard)
-    {
-        var arrangement = new Arrangement();
-        for (var i = 0; i < 6; i++) arrangement.TuningPitches.Add(new TuningOffset(-1));
-        var audio = new ChartAudioFinding(0, 56, 0.9f, heard, 0.8f);
-        var finding = new QualityFinding(QualityChecks.AudioLint, QualitySeverity.Warning, "audio",
-            arrangement, null, 0, null, null, null, audio);
-        var message = QualityFindingText.Message(finding, FakeLocalization.English());
-        Assert.Contains("Ab3", message, StringComparison.Ordinal);
-        Assert.DoesNotContain("G#3", message, StringComparison.Ordinal);
-        if (heard != null) Assert.Contains("Db4", message, StringComparison.Ordinal);
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

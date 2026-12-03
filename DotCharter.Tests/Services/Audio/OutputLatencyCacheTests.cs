@@ -99,7 +99,11 @@ public sealed class OutputLatencyCacheTests
         var reconfigure = config.IndexOf("engine.Reconfigure(sr, buf, outDev, inDev);", StringComparison.Ordinal);
         Assert.True(reconfigure >= 0, "the in-place Reconfigure call has moved — repoint this lint");
         var after = config.Substring(reconfigure, 400);
-        Assert.Contains("_latencyCache.Invalidate();", after);
+        Assert.Contains("AfterDeviceChangedInPlace(engine);", after);
+        Assert.Contains("_latencyCache.Invalidate();", Body(config, "private void AfterDeviceChangedInPlace"));
+        // The watchdog's in-place reopen after a replug runs the same refresh.
+        var watchdog = Source("JuceAudioPlaybackService.DeviceWatchdog.cs");
+        Assert.Contains("AfterDeviceChangedInPlace(engine);", Body(watchdog, "private JuceDeviceReopenResult TryReopenDeviceInPlace"));
     }
 
     [Fact]

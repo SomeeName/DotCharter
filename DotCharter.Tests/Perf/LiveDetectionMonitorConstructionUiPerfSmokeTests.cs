@@ -104,7 +104,7 @@ public sealed class LiveDetectionMonitorConstructionUiPerfSmokeTests
             new LiveStringConfidenceReading(3, 0, 0f),
             new LiveStringConfidenceReading(4, 2, 0.55f),
             new LiveStringConfidenceReading(5, 3, 0.29f)
-        ], LiveStringConfidenceViewModel.LabelsFor(null));
+        ], LiveStringConfidenceViewModel.LabelsFor(null), StringColorLayout.Standard(6));
 
         livePlay.DetectionLog.Clear();
         // Newest first, as the monitor inserts them.

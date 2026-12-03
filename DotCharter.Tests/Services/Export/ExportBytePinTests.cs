@@ -507,18 +507,22 @@ public sealed class ExportBytePinTests
     // one in TABS, with their hand shapes),
     // which leaves one template unused and drops it. With the pass switched off all four hash to
     // the pins before it.
+    //
+    // ALL FOUR RE-CAPTURED for #1067: the import's last pass now ends hand shapes and sustains the
+    // default minimum note distance (1/16 beat in 4/4) before the next sound instead of a 32nd note
+    // (1/8 beat). With that pass given a 1/8-beat gap again, all four hash to the pins before it.
 
     [Theory]
     [InlineData(@"EOF\Yorushika - Fireworks Beneath My Shoes\Yorushika - Firworks Beneath My Shoes.gp",
-        "cf501e3d6bc2b802c753ba609abe771d")] // Guitar Pro import fixes; #943 grip subset fingers; #973 hand shapes end a 32nd note early; repeats in a hand shape play an unnamed twin; #1007 shape reach excludes the sound at its end; #1009 strike sustain reverted, D90 sustain gap
+        "cc02f0a7c262e2d33206e6074281dca0")] // Guitar Pro import fixes; #943 grip subset fingers; #973 hand shapes end early; repeats in a hand shape play an unnamed twin; #1007 shape reach excludes the sound at its end; #1009 strike sustain reverted, D90 sustain gap; #1067 gaps follow the minimum note distance
     [InlineData(@"EOF\Ave Mujica - Musica Caelestis\Ave Mujica - Musica Caelestis.gp",
-        "51b151872df406e9c87577536f9d7094")] // slide-into-shape start anchors; #1007 shape reach; staccato + #940 barline arpeggio split; #943 grip subset fingers; #973 shape gap; #981 guessed dead-note slide landings saved as dcAudioCheck spots; #1009 strike sustain reverted, D90 sustain gap
+        "0c5110ad06b39ac26f7f59ad1b2c36c2")] // slide-into-shape start anchors; #1007 shape reach; staccato + #940 barline arpeggio split; #943 grip subset fingers; #973 shape gap; #981 guessed dead-note slide landings saved as dcAudioCheck spots; #1009 strike sustain reverted, D90 sustain gap; #1067 gaps follow the minimum note distance
     [InlineData(@"EOF\Yorushika - Parade\Yorushika - Parade.gp",
-        "84d571f7e87c8626f13b6e09ea08c7e3")] // #973 hand shapes end a 32nd note before the next attack; #981 guessed dead-note slide landings saved as dcAudioCheck spots; #1009 strike sustain reverted, D90 sustain gap
+        "605944fb40b8697cbccccd1924222b39")] // #973 hand shapes end before the next attack; #981 guessed dead-note slide landings saved as dcAudioCheck spots; #1009 strike sustain reverted, D90 sustain gap; #1067 gaps follow the minimum note distance
     // The GP3-5 BINARY reader, which shares none of the gpif property code —
     // here so a change to one importer that silently moves the other is caught.
     [InlineData("TABS.gp5",
-        "6795ee794ef458ed63de956bf0ce92c0")] // #1007 shape reach; #973 shape gap; Legacy swing placement, including derived anchors and hand shapes; #943 grip subset fingers; #985 swung strums end on the swung grid; #986 strike sustain (reverted in #1009); #1009 D90 sustain gap; a pitched slide on a tie's tail merges into the tied note; #981 guessed dead-note slide landings saved as dcAudioCheck spots (merged pin: both change the output)
+        "73c89b5dbf85f3ae408976e69be3e2a3")] // #1007 shape reach; #973 shape gap; Legacy swing placement, including derived anchors and hand shapes; #943 grip subset fingers; #985 swung strums end on the swung grid; #986 strike sustain (reverted in #1009); #1009 D90 sustain gap; a pitched slide on a tie's tail merges into the tied note; #981 guessed dead-note slide landings saved as dcAudioCheck spots (merged pin: both change the output); #1067 gaps follow the minimum note distance
     public void GuitarProImport_IsByteIdenticalToThePreOptimisationParser(string relative, string expected)
     {
         var path = Resolve(relative);

@@ -135,7 +135,7 @@ public sealed class QualityReportCopiesTests
     {
         var copies = new QualityReportCopies();
         var live = Chart(8, 2);
-        var snapshot = QualityReportSnapshot.Take(live, null, copies);
+        var snapshot = QualityReportSnapshot.Take(live, copies);
         var check = snapshot.Check(Reporter, null);
         Assert.NotNull(snapshot.Rebind(check));
         Assert.False(snapshot.Reused);
@@ -145,7 +145,7 @@ public sealed class QualityReportCopiesTests
 
         Assert.Throws<ObjectDisposedException>(() => snapshot.Check(Reporter, null));
         Assert.Throws<ObjectDisposedException>(() => snapshot.Rebind(check));
-        var next = QualityReportSnapshot.Take(live, null, copies);
+        var next = QualityReportSnapshot.Take(live, copies);
         Assert.True(next.Reused);
         Assert.Same(snapshot.Copy, next.Copy);
     }
@@ -234,7 +234,7 @@ public sealed class QualityReportCopiesTests
     {
         foreach (var live in new[] { Chart(30, 6), DomainFieldProbe.Populated<ChartProject>() })
         {
-            var snapshot = QualityReportSnapshot.Take(live, null, new QualityReportCopies());
+            var snapshot = QualityReportSnapshot.Take(live, new QualityReportCopies());
             _ = snapshot.Check(Reporter, 60_000);
             Assert.Empty(DeepCompare.Diff("ChartProject", ChartProjectCloner.Clone(live), snapshot.Copy, new HashSet<string>()));
         }

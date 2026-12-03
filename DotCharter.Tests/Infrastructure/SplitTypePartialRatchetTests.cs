@@ -102,7 +102,7 @@ public sealed partial class SplitTypePartialRatchetTests
         new("RsTonePlaybackCoordinator", "DotCharter.Services/Audio/Coordination", 79 * 1024,
             "ONE rig owner at a time: levelling and the tone edit act on the driver state the root holds",
             ["RsTonePlaybackCoordinator.cs", "RsTonePlaybackCoordinator.Levelling.cs", "RsTonePlaybackCoordinator.ToneEdit.cs"]),
-        new("MainWindow", "DotCharter.UI/Views", 78 * 1024,
+        new("MainWindow", "DotCharter.UI/Views", 70 * 1024,
             "one window's code-behind over one namescope; four former partials are already collaborators under Views/Shell/",
             ["MainWindow.axaml.cs", "MainWindow.Docking.cs", "MainWindow.Input.cs", "MainWindow.WindowChrome.cs"]),
         new("FrameSnapshot", "DotCharter.Rendering/Data", 75 * 1024,

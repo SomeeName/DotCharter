@@ -14,7 +14,7 @@ using DotCharter.Services.Session;
 
 namespace DotCharter.Tests.UI.ViewModels.Dialogs;
 
-public sealed class NewProjectViewModelTests : IDisposable
+public sealed partial class NewProjectViewModelTests : IDisposable
 {
     private readonly string _tempDir = Directory.CreateTempSubdirectory("dotcharter-newprojectvm-").FullName;
 
@@ -98,7 +98,6 @@ public sealed class NewProjectViewModelTests : IDisposable
     public void TheSortNamesAndDlcKey_ArePrefilledFromTheNames_AndFollowThemUntilEdited()
     {
         var h = new Harness();
-        h.Vm.StartWithoutAudioCommand.Execute(null);
 
         h.Vm.Artist = "The Polkadot Stingray";
         h.Vm.Title = "The Sakasama";
@@ -120,7 +119,7 @@ public sealed class NewProjectViewModelTests : IDisposable
     {
         var h = new Harness();
         h.Storage.NextFolder = _tempDir;
-        h.Vm.StartWithoutAudioCommand.Execute(null);
+        await PickAudioAsync(h);
         h.Vm.Artist = "The Polkadot Stingray";
         h.Vm.Title = "The Sakasama";
         h.Vm.AlbumSort = "Wall, Ice";
@@ -142,7 +141,6 @@ public sealed class NewProjectViewModelTests : IDisposable
     public void ANonLatinMainName_OffersToMoveToTheJapaneseField()
     {
         var h = new Harness();
-        h.Vm.StartWithoutAudioCommand.Execute(null);
         Assert.False(h.Vm.HasOriginalScriptOffer);
         Assert.False(h.Vm.ShowJapaneseFields);
 
@@ -170,7 +168,8 @@ public sealed class NewProjectViewModelTests : IDisposable
         var services = new ChartEditDialogServices(h.Editor, new HistoryService(new FakeAppLogger()), h.State, h.Config,
             FakeLocalization.English(), new FakeAppLogger());
         var offer = new ReferencePitchOffer(new FixedPitch(-31), services);
-        var launcher = new NewProjectLauncher(new AnsweringDialogs(details), h.Creator, h.State, offer);
+        h.Storage.NextOpenFile = source;
+        var launcher = h.Launcher(new AnsweringDialogs(details), offer);
 
         await launcher.OpenAsync();
 
@@ -214,7 +213,7 @@ public sealed class NewProjectViewModelTests : IDisposable
                 State, Transport, new HistoryService(logger), selection,
                 new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
 
-            Vm = new NewProjectViewModel(Storage, Config, new FakeSources(extractor), State,
+            Vm = new NewProjectViewModel(Storage, Config, new FakeSources(extractor, Covers), State,
                 FakeLocalization.English(), logger, new TestUiDispatcher());
             // Default to a deterministic verbatim copy so the audio-path tests never
             // spawn the real ffmpeg. Tests that exercise baking inject their own fake.
@@ -225,8 +224,15 @@ public sealed class NewProjectViewModelTests : IDisposable
 
         public NewProjectCreator Creator { get; }
 
+        /// <summary>The cover seam: real image work over a scripted picker.</summary>
+        public FakeCoverImages Covers { get; } = new();
+
+        /// <summary>File ▸ New project as the app wires it, on these fakes.</summary>
+        public NewProjectLauncher Launcher(DotCharter.Presentation.Dialogs.IDialogs dialogs, ReferencePitchOffer? offer = null) =>
+            new(dialogs, Creator, Storage, Config, FakeLocalization.English(), State, offer);
+
         /// <summary>The dialog's Choose audio, awaited.</summary>
-        public Task ChooseAudioAsync() => ((IAsyncRelayCommand)Vm.ChooseAudioCommand).ExecuteAsync(null);
+        public Task ChangeAudioAsync() => ((IAsyncRelayCommand)Vm.ChangeAudioCommand).ExecuteAsync(null);
 
         /// <summary>Create as the launcher runs it: the dialog answers, then the creator builds on that
         ///     answer. A refused Create leaves the dialog open and creates nothing.</summary>
@@ -236,7 +242,7 @@ public sealed class NewProjectViewModelTests : IDisposable
             if (Vm.Result.IsCompleted && await Vm.Result is { } details) await Creator.CreateAsync(details);
         }
 
-        private sealed class FakeSources(Func<string, AudioMetadataResult>? extractor) : INewProjectSources
+        private sealed class FakeSources(Func<string, AudioMetadataResult>? extractor, DotCharter.Services.Session.CoverArt.ICoverImages covers) : INewProjectSources
         {
             public AudioMetadataResult ReadTags(string audioFilePath) =>
                 extractor?.Invoke(audioFilePath) ?? AudioMetadataResult.Empty;
@@ -244,6 +250,8 @@ public sealed class NewProjectViewModelTests : IDisposable
             public Task<OnlineResult<LatinNameSuggestion>> FindLatinNamesAsync(string artist, string title,
                 string album, Action<LatinNameSuggestion> onArtist) =>
                 Task.FromResult(OnlineResult<LatinNameSuggestion>.Fail(OnlineError.NotConfigured, "offline in tests"));
+
+            public DotCharter.Services.Session.CoverArt.ICoverImages CoverImages => covers;
         }
 
         // The verbatim-copy fallback the preparer produces when no silence is
@@ -277,41 +285,144 @@ public sealed class NewProjectViewModelTests : IDisposable
         return path;
     }
 
-    // ---- no-audio path --------------------------------------------------------
+    // ---- the audio requirement ------------------------------------------------
+
+    /// <summary>The dialog's Change audio on a fresh source file; the form then holds its names.</summary>
+    private async Task PickAudioAsync(Harness h, string fileName = "source.wav")
+    {
+        h.Storage.NextOpenFile = CreateSourceAudio(fileName);
+        await h.ChangeAudioAsync();
+        Assert.True(h.Vm.IsFormStage);
+    }
+
+    /// <summary>The launcher starts the tag read and returns; wait for it (bounded, not a timing assertion).</summary>
+    private static async Task WaitForFormAsync(NewProjectViewModel vm)
+    {
+        for (var i = 0; i < 500 && !vm.IsFormStage; i++) await Task.Delay(10);
+        Assert.True(vm.IsFormStage);
+    }
+
+    /// <summary>Shows the given screen: runs the launcher's init on it and answers nothing.</summary>
+    private sealed class DialogsShowing(object screen) : DotCharter.Presentation.Dialogs.IDialogs
+    {
+        public int Shown { get; private set; }
+
+        public bool HasOpenDialog => false;
+
+        public event EventHandler<DotCharter.Presentation.Dialogs.DialogChange>? Changed { add { } remove { } }
+
+        public Task<TResult?> ShowAsync<TContract, TResult>(Action<TContract>? init = null)
+            where TContract : class, DotCharter.Presentation.Dialogs.IDialogScreen<TResult>
+        {
+            Shown++;
+            init?.Invoke((TContract)screen);
+            return Task.FromResult(default(TResult));
+        }
+
+        public Task<bool> MessageAsync(string title, string message, bool isConfirmation = false) => Task.FromResult(false);
+
+        public bool CloseTop() => false;
+    }
+
+    /// <summary>
+    ///     A chart is timed to its song, so the dialog cannot create a project until an audio
+    ///     file is picked. Create is disabled, and even run directly it answers nothing.
+    /// </summary>
+    [Fact]
+    public async Task Create_WithoutAudio_IsDisabled_AndCreatesNothing()
+    {
+        var h = new Harness();
+        h.Storage.NextFolder = _tempDir;
+        h.Vm.Artist = "Some Artist";
+        h.Vm.Title = "Some Song";
+
+        Assert.False(h.Vm.HasAudio);
+        Assert.False(h.Vm.CreateCommand.CanExecute(null));
+        await h.CreateAsync();
+
+        Assert.False(h.Vm.Result.IsCompleted);
+        Assert.Empty(h.Storage.RequestedTitles);
+        Assert.Equal("", h.State.CurrentProjectPath);
+        Assert.Null(h.State.ActiveProject);
+    }
 
     [Fact]
-    public async Task StartWithoutAudio_ThenCreate_BuildsEmptyProjectWithDefaultBeatGrid()
+    public async Task PickingAudio_EnablesCreate()
+    {
+        var h = new Harness();
+        await PickAudioAsync(h);
+
+        Assert.True(h.Vm.HasAudio);
+        Assert.True(h.Vm.CreateCommand.CanExecute(null));
+    }
+
+    /// <summary>The creator refuses an answer without audio too, so no other caller can make an empty chart.</summary>
+    [Fact]
+    public async Task Creator_RefusesDetailsWithoutAudio()
     {
         var h = new Harness();
         h.Storage.NextFolder = _tempDir;
 
-        // Stage 2 (no-audio): the form appears, cleared, ready for plain entry.
-        h.Vm.StartWithoutAudioCommand.Execute(null);
+        await h.Creator.CreateAsync(new NewProjectDetails("Some Artist", "Some Song", "", "", "", "", "", "", null, null));
+
+        Assert.Empty(h.Storage.RequestedTitles);
+        Assert.Equal("", h.State.CurrentProjectPath);
+        Assert.Null(h.State.ActiveProject);
+        Assert.Empty(Directory.GetDirectories(_tempDir));
+    }
+
+    /// <summary>File ▸ New project opens the audio picker FIRST; the picked file opens the dialog on it.</summary>
+    [Fact]
+    public async Task NewProject_PicksAudioFirst_ThenOpensTheDialogOnIt()
+    {
+        var h = new Harness(_ => new AudioMetadataResult("Tag Artist", "Tag Title", "", "", "", "", null));
+        h.Storage.NextOpenFile = CreateSourceAudio("source.mp3");
+        var dialogs = new DialogsShowing(h.Vm);
+
+        await h.Launcher(dialogs).OpenAsync();
+        await WaitForFormAsync(h.Vm);
+
+        Assert.Equal(new[] { AudioPickerTitle }, h.Storage.RequestedTitles);
+        Assert.Equal(1, dialogs.Shown);
+        Assert.True(h.Vm.HasAudio);
+        Assert.Equal("Tag Artist", h.Vm.Artist);
+        Assert.Equal("Tag Title", h.Vm.Title);
+    }
+
+    /// <summary>Cancelling that first audio picker opens no dialog and creates nothing.</summary>
+    [Fact]
+    public async Task NewProject_CancellingTheAudioPicker_OpensNothing()
+    {
+        var h = new Harness();
+        h.Storage.NextOpenFile = null;
+        var dialogs = new DialogsShowing(h.Vm);
+
+        await h.Launcher(dialogs).OpenAsync();
+
+        Assert.Equal(new[] { AudioPickerTitle }, h.Storage.RequestedTitles);
+        Assert.Equal(0, dialogs.Shown);
+        Assert.Equal("", h.State.CurrentProjectPath);
+    }
+
+    /// <summary>Change audio opens the OS picker straight from the form; the picked file re-reads the tags.</summary>
+    [Fact]
+    public async Task ChangeAudio_Picked_ReReadsTheTagsIntoTheForm()
+    {
+        var h = new Harness(path => Path.GetFileName(path).StartsWith("Second", StringComparison.Ordinal)
+            ? new AudioMetadataResult("Tag Artist 2", "Tag Title 2", "Tag Album 2", "2021", "", "Rock", null)
+            : AudioMetadataResult.Empty);
+        await PickAudioAsync(h, "First Band - First Song.wav");
+        Assert.Equal("First Band", h.Vm.Artist);
+
+        h.Storage.NextOpenFile = CreateSourceAudio("Second Band - Second Song.wav");
+        await h.ChangeAudioAsync();
+
+        Assert.Equal(new[] { AudioPickerTitle, AudioPickerTitle }, h.Storage.RequestedTitles);
         Assert.True(h.Vm.IsFormStage);
-        h.Vm.Artist = "Some Artist";
-        h.Vm.Title = "Some Song";
-
-        await h.CreateAsync();
-
-        // Only the folder picker ran — no audio picker in the no-audio path.
-        Assert.Equal(new[] { FolderPickerTitle }, h.Storage.RequestedTitles);
-
-        var projectDir = Path.Combine(_tempDir, "Some Artist - Some Song");
-        Assert.True(Directory.Exists(projectDir));
-        Assert.Equal(Path.Combine(projectDir, "project.dcproj"), h.State.CurrentProjectPath);
-
-        // No audio: nothing loaded, previous audio freed, no audio file name.
-        Assert.Equal("", h.State.CurrentAudioFileName);
-        Assert.Empty(h.Session.LoadedAudioFiles);
-        Assert.Equal(1, h.Session.FreeAudioCalls);
-        Assert.Equal(0, h.State.TotalAudioLengthMs);
-
-        // Default arrangement plus a generated beat grid at the transport BPM.
-        Assert.Single(h.Editor.Arrangements);
-        Assert.True(h.Editor.Beats.Count > 1);
-        var expectedSpacingMs = 60000.0 / h.Transport.Bpm;
-        Assert.Equal(expectedSpacingMs, h.Editor.Beats[1].Time - h.Editor.Beats[0].Time, 3);
-        Assert.True(h.Editor.Beats[0].IsMeasure);
+        Assert.Equal("Tag Artist 2", h.Vm.Artist);
+        Assert.Equal("Tag Title 2", h.Vm.Title);
+        Assert.Equal("Tag Album 2", h.Vm.Album);
+        Assert.Equal("2021", h.Vm.AlbumYear);
     }
 
     /// <summary>
@@ -332,7 +443,7 @@ public sealed class NewProjectViewModelTests : IDisposable
     {
         var h = new Harness();
         h.Storage.NextFolder = _tempDir;
-        h.Vm.StartWithoutAudioCommand.Execute(null);
+        await PickAudioAsync(h);
         h.Vm.Artist = "Some Artist";
         h.Vm.Title = "Some Song";
 
@@ -360,7 +471,7 @@ public sealed class NewProjectViewModelTests : IDisposable
         Directory.CreateDirectory(existing);
         File.WriteAllText(Path.Combine(existing, "project.dcproj"), "<project>the earlier one</project>");
 
-        h.Vm.StartWithoutAudioCommand.Execute(null);
+        await PickAudioAsync(h);
         h.Vm.Artist = "Some Artist";
         h.Vm.Title = "Some Song";
 
@@ -378,30 +489,30 @@ public sealed class NewProjectViewModelTests : IDisposable
         var h = new Harness();
         h.Storage.NextFolder = _tempDir;
 
-        h.Vm.StartWithoutAudioCommand.Execute(null);
+        await PickAudioAsync(h);
         h.Vm.Artist = "";
         h.Vm.Title = "Something";
 
         await h.CreateAsync();
 
-        Assert.Empty(h.Storage.RequestedTitles); // no picker reached
+        Assert.Equal(new[] { AudioPickerTitle }, h.Storage.RequestedTitles); // no folder picker reached
         Assert.Equal("", h.State.CurrentProjectPath);
         Assert.Equal(0, h.Session.FreeAudioCalls);
     }
 
     [Fact]
-    public async Task Create_WithoutAudio_CancelingFolderPickerAbortsCreation()
+    public async Task Create_CancelingFolderPickerAbortsCreation()
     {
         var h = new Harness();
         h.Storage.NextFolder = null; // user cancels the folder picker
 
-        h.Vm.StartWithoutAudioCommand.Execute(null);
+        await PickAudioAsync(h);
         h.Vm.Artist = "A";
         h.Vm.Title = "B";
 
         await h.CreateAsync();
 
-        Assert.Equal(new[] { FolderPickerTitle }, h.Storage.RequestedTitles);
+        Assert.Equal(new[] { AudioPickerTitle, FolderPickerTitle }, h.Storage.RequestedTitles);
         Assert.Equal("", h.State.CurrentProjectPath);
         Assert.Equal(0, h.Session.FreeAudioCalls);
     }
@@ -409,27 +520,33 @@ public sealed class NewProjectViewModelTests : IDisposable
     // ---- audio-first path -----------------------------------------------------
 
     [Fact]
-    public async Task ChooseAudio_CancelingPicker_StaysOnChooser()
+    public async Task ChangeAudio_CancelledPicker_LeavesTheFormUnchanged()
     {
         var h = new Harness();
+        await PickAudioAsync(h, "First Band - First Song.wav");
+        h.Vm.Album = "Edited Album";
         h.Storage.NextOpenFile = null; // user cancels the audio picker
 
-        await h.ChooseAudioAsync();
+        await h.ChangeAudioAsync();
 
-        Assert.Equal(new[] { AudioPickerTitle }, h.Storage.RequestedTitles);
-        Assert.True(h.Vm.IsChooserStage);
-        Assert.False(h.Vm.IsFormStage);
+        Assert.Equal(new[] { AudioPickerTitle, AudioPickerTitle }, h.Storage.RequestedTitles);
+        Assert.True(h.Vm.IsFormStage);
+        Assert.True(h.Vm.HasAudio);
+        Assert.True(h.Vm.CreateCommand.CanExecute(null));
+        Assert.Equal("First Band", h.Vm.Artist);
+        Assert.Equal("First Song", h.Vm.Title);
+        Assert.Equal("Edited Album", h.Vm.Album);
     }
 
     [Fact]
-    public async Task ChooseAudio_ExtractsMetadata_PrefillsEditableFields()
+    public async Task ChangeAudio_ExtractsMetadata_PrefillsEditableFields()
     {
         var meta = new AudioMetadataResult(
             "Tag Artist", "Tag Title", "Tag Album", "2019", "2019-05-01", "Metal", null);
         var h = new Harness(_ => meta);
         h.Storage.NextOpenFile = CreateSourceAudio("source.mp3");
 
-        await h.ChooseAudioAsync();
+        await h.ChangeAudioAsync();
 
         Assert.True(h.Vm.IsFormStage);
         Assert.Equal("Tag Artist", h.Vm.Artist);
@@ -440,12 +557,12 @@ public sealed class NewProjectViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task ChooseAudio_EmptyTags_FallsBackToFilenameHeuristic()
+    public async Task ChangeAudio_EmptyTags_FallsBackToFilenameHeuristic()
     {
         var h = new Harness(_ => AudioMetadataResult.Empty);
         h.Storage.NextOpenFile = CreateSourceAudio("Some Band - Cool Song.mp3");
 
-        await h.ChooseAudioAsync();
+        await h.ChangeAudioAsync();
 
         Assert.True(h.Vm.IsFormStage);
         Assert.Equal("Some Band", h.Vm.Artist);
@@ -463,7 +580,7 @@ public sealed class NewProjectViewModelTests : IDisposable
         h.Storage.NextFolder = _tempDir;
 
         // Audio first…
-        await h.ChooseAudioAsync();
+        await h.ChangeAudioAsync();
         Assert.True(h.Vm.IsFormStage);
 
         // …then folder + create.
@@ -504,7 +621,7 @@ public sealed class NewProjectViewModelTests : IDisposable
         h.Storage.NextOpenFile = CreateSourceAudio("Broken Band - Broken Song.flac");
         h.Storage.NextFolder = _tempDir;
 
-        await h.ChooseAudioAsync();
+        await h.ChangeAudioAsync();
 
         // A throwing extractor degrades to filename-derived fields, still on the form.
         Assert.True(h.Vm.IsFormStage);
@@ -543,7 +660,7 @@ public sealed class NewProjectViewModelTests : IDisposable
         h.Config.AppConfig.LeadingSilenceSeconds = 10.0;
         h.Config.AppConfig.TrailingSilenceSeconds = 2.0;
 
-        await h.ChooseAudioAsync();
+        await h.ChangeAudioAsync();
         // A padded song is longer than the audio; give the beat generator a length.
         h.State.TotalAudioLengthMs = 60_000;
 
@@ -585,7 +702,7 @@ public sealed class NewProjectViewModelTests : IDisposable
         h.Config.AppConfig.LeadingSilenceSeconds = 10.0;
         h.Config.AppConfig.TrailingSilenceSeconds = 2.0;
 
-        await h.ChooseAudioAsync();
+        await h.ChangeAudioAsync();
         h.State.TotalAudioLengthMs = 60_000;
 
         await h.CreateAsync();
@@ -609,7 +726,7 @@ public sealed class NewProjectViewModelTests : IDisposable
         h.Storage.NextFolder = _tempDir;
         h.Config.AppConfig.PadSilenceOnNewProject = false;
 
-        await h.ChooseAudioAsync();
+        await h.ChangeAudioAsync();
         h.State.TotalAudioLengthMs = 60_000;
 
         await h.CreateAsync();
@@ -648,32 +765,6 @@ public sealed class NewProjectViewModelTests : IDisposable
 
     // ── a second song in one open starts from nothing ─────────────────────────
 
-    /// <summary>
-    ///     The dialog is one instance per open, so nothing survives a reopen. What is left
-    ///     is the switch INSIDE one open: a Japanese-tagged file read, then "Start without
-    ///     audio". The creator writes the Japanese names unconditionally, so a leftover would
-    ///     ship the first song's original-script artist and title in the second project's
-    ///     manifest, and a leftover suggestion would paste its Latin names over the new form.
-    /// </summary>
-    [Fact]
-    public async Task StartingWithoutAudio_ClearsWhatTheAudioPathWrote()
-    {
-        var h = new Harness(_ => new AudioMetadataResult("ヨルシカ", "だから僕は音楽を辞めた", "エルマ", "", "", "", null));
-        h.Storage.NextOpenFile = CreateSourceAudio("song.mp3");
-        await h.ChooseAudioAsync();
-        Assert.Equal("ヨルシカ", h.Vm.JapaneseArtist);
-        h.Vm.SuggestedArtist = "Yorushika";
-        Assert.True(h.Vm.HasNameSuggestion);
-
-        h.Vm.StartWithoutAudioCommand.Execute(null);
-
-        Assert.Equal("", h.Vm.JapaneseArtist);
-        Assert.Equal("", h.Vm.JapaneseTitle);
-        Assert.False(h.Vm.HasNameSuggestion);
-        Assert.Equal("", h.Vm.Artist);
-        Assert.Equal("", h.Vm.Album);
-    }
-
     [Fact]
     public void Conforms_to_its_contract()
     {
@@ -683,14 +774,37 @@ public sealed class NewProjectViewModelTests : IDisposable
     }
 
     [Fact]
-    public void A_fresh_dialog_opens_on_the_chooser_with_an_empty_form()
+    public void A_fresh_dialog_opens_on_the_tag_read_with_an_empty_form()
     {
         var h = new Harness();
 
-        Assert.True(h.Vm.IsChooserStage);
+        Assert.True(h.Vm.IsExtracting);
+        Assert.False(h.Vm.IsFormStage);
         Assert.Equal("", h.Vm.Artist);
         Assert.Equal("", h.Vm.JapaneseArtist);
         Assert.False(h.Vm.HasNameSuggestion);
+    }
+
+    /// <summary>The one-button in-dialog chooser is gone for good: no stage, member or command leads back to it.</summary>
+    [Fact]
+    public async Task The_chooser_screen_cannot_be_reached()
+    {
+        NewProjectStage[] onlyStages = [NewProjectStage.Extracting, NewProjectStage.Form];
+        Assert.Equal(onlyStages, Enum.GetValues<NewProjectStage>());
+        var members = typeof(DotCharter.Presentation.Contracts.Dialogs.INewProjectScreen).GetMembers().Select(m => m.Name).ToArray();
+        Assert.DoesNotContain(members, name => name.Contains("Chooser", StringComparison.Ordinal) ||
+                                               name is "BackCommand" or "ChooseAudioCommand" or "AcceptedAudioFormats");
+
+        var h = new Harness();
+        var stages = new List<NewProjectStage> { h.Vm.Stage };
+        h.Vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(NewProjectViewModel.Stage)) stages.Add(h.Vm.Stage); };
+        await PickAudioAsync(h, "First Band - First Song.wav");
+        h.Storage.NextOpenFile = null;
+        await h.ChangeAudioAsync();
+        await PickAudioAsync(h, "Second Band - Second Song.wav");
+
+        Assert.All(stages, stage => Assert.True(stage is NewProjectStage.Extracting or NewProjectStage.Form));
+        Assert.Equal(NewProjectStage.Form, stages[^1]);
     }
 
     [Fact]

@@ -28,21 +28,6 @@ public sealed class ChartDocumentState
     /// </summary>
     public string CurrentSongIdentity { get; set; } = "";
 
-    /// <summary>
-    ///     The project whose Chart quality report opens with its Editor on Fire round trip expanded:
-    /// set by File ▸ Export ▸ Editor on Fire and by expanding the section, cleared by
-    ///     collapsing it. Held weakly, so a closed project is not kept alive. The <c>.eof</c> the
-    ///     save companion writes does not count: it is on by default, so it says nothing about
-    ///     whether this charter uses Editor on Fire.
-    /// </summary>
-    public ChartProject? EofRoundTripProject
-    {
-        get => _eofRoundTripProject is not null && _eofRoundTripProject.TryGetTarget(out var project) ? project : null;
-        set => _eofRoundTripProject = value is null ? null : new WeakReference<ChartProject>(value);
-    }
-
-    private WeakReference<ChartProject>? _eofRoundTripProject;
-
     public string CurrentAudioFileName { get; set; } = "";
     public double TotalAudioLengthMs { get; set; }
     public WaveformSamples? WaveformData { get; set; }

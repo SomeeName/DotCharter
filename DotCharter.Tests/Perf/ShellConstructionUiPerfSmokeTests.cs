@@ -170,11 +170,11 @@ public sealed class ShellConstructionUiPerfSmokeTests
             var quick = Find(view, "ToolbarQuickGroup");
             var toggles = quick.GetVisualDescendants().OfType<ToggleButton>().ToList();
 
-            // inspector · 3D · sheet · AI chat · tone preview (#492 moved loop, metronome,
-            // claps and play-the-chart to the playback cluster). The pedalboard toggle
-            // left in 2026-09 — the activity rail's Rig row beside this toolbar is the
-            // one door onto the same overlay.
-            Assert.True(toggles.Count >= 5,
+            // tone preview · inspector · 3D · sheet (#492 moved loop, metronome, claps and
+            // play-the-chart to the playback cluster; #1106 removed the AI chat toggle). The
+            // pedalboard toggle left in 2026-09 — the activity rail's Rig row beside this
+            // toolbar is the one door onto the same overlay.
+            Assert.True(toggles.Count >= 4,
                 $"the quick cluster laid out {toggles.Count} toggles — the panel toggles " +
                 "the icon rail used to own, or the tone-preview toggle, are missing");
             Assert.All(toggles, t => Assert.True(t.Bounds.Width > 1 && t.Bounds.Height > 1,

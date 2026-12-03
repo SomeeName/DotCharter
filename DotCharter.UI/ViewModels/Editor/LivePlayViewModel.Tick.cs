@@ -21,6 +21,7 @@ public partial class LivePlayViewModel
             {
                 _calibration?.Cancel();
                 _calibration = null;
+                _calibrationClap.End();
                 IsCalibrating = false;
                 CalibrationStatus = string.Empty;
             }
@@ -49,24 +50,8 @@ public partial class LivePlayViewModel
         if (_calibration is not { } calibration) return;
         var now = Stopwatch.GetTimestamp();
 
-        if (calibration.ShouldEmitClick(now))
-        {
-            // Emit the reference click on the sample-accurate SCHEDULED path and time
-            // the round trip from when it is actually AUDIBLE. PlayClap fires one
-            // output latency after the call, yet we would have stamped the emit at the
-            // call instant — inflating every measured round trip by that latency and
-            // baking an output-latency bias into the judging offset. Fall back to
-            // trigger-now only until the render clock is up.
-            if (_audio.TryScheduleCalibrationClap(out var emitTicks))
-            {
-                calibration.NotifyClickEmitted(emitTicks);
-            }
-            else
-            {
-                _audio.PlayClap();
-                calibration.NotifyClickEmitted(Stopwatch.GetTimestamp());
-            }
-        }
+        // Scheduled, timed from when it is audible, at the built-in level (CalibrationClap).
+        if (calibration.ShouldEmitClick(now)) _calibrationClap.EmitTo(calibration);
 
         calibration.Advance(now);
 
@@ -80,11 +65,13 @@ public partial class LivePlayViewModel
                     $"Live Play latency calibrated: {_latencyOffsetMs:0.0} ms round trip " +
                     $"({calibration.SamplesMs.Count} clicks).");
                 _calibration = null; // nulled HERE or the next tick re-fires the outcome
+                _calibrationClap.End();
                 ui.CalibrationFinished = true;
                 ui.CalibrationResultMs = _latencyOffsetMs;
                 break;
             case LatencyCalibrationState.Failed:
                 _calibration = null;
+                _calibrationClap.End();
                 ui.CalibrationFinished = true;
                 ui.CalibrationResultMs = null;
                 break;

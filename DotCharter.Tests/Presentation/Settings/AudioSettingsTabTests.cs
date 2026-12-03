@@ -166,6 +166,47 @@ public sealed class AudioSettingsTabTests
         Assert.Empty(vm.UnsavedSettings);
     }
 
+    /// <summary>
+    ///     The tab is split: process priority and out-of-process plug-ins sit on Settings ▸ Advanced, the rest on
+    ///     Settings ▸ Audio. Resetting one page's groups keeps the other page's edits.
+    /// </summary>
+    [Fact]
+    public async Task ResetGroups_DiscardsOnlyThoseGroupsEdits()
+    {
+        var vm = OpenedVm();
+        var vst = vm.OutOfProcessVst;
+        var delay = vm.AudioDelayMs;
+        vm.OutOfProcessVst = !vst;
+        vm.AudioDelayMs = delay + 7;
+
+        vm.ResetGroups(new HashSet<int> { AudioSettingsCatalog.ProcessGroup });
+
+        Assert.Equal(vst, vm.OutOfProcessVst);
+        Assert.Equal([nameof(AudioSettingsViewModel.AudioDelayMs)], vm.UnsavedSettings);
+
+        vm.OutOfProcessVst = !vst;
+        vm.ResetGroups(Enumerable.Range(0, AudioSettingsCatalog.ProcessGroup).ToHashSet());
+        await BoundedWait.ForAsync(vm.DeviceProbe, "the re-opened device probe", TestContext.Current.CancellationToken);
+
+        Assert.Equal(delay, vm.AudioDelayMs);
+        Assert.Equal(!vst, vm.OutOfProcessVst);
+        Assert.Equal([nameof(AudioSettingsViewModel.OutOfProcessVst)], vm.UnsavedSettings);
+    }
+
+    /// <summary>#1094: Settings ▸ Advanced draws only the process group, so the device readout is not shown there.</summary>
+    [Fact]
+    public void TheReadout_ShowsOnlyOnAPageWithTheDeviceRows()
+    {
+        var vm = OpenedVm();
+        Assert.True(vm.ShowsReadout);
+
+        vm.ShowPageGroups(Enumerable.Range(0, AudioSettingsCatalog.ProcessGroup).ToHashSet());
+        Assert.False(vm.ShowsReadout);
+
+        vm.ShowPageGroups(new HashSet<int> { AudioSettingsCatalog.ProcessGroup });
+        Assert.True(vm.ShowsReadout);
+    }
+
     [Fact]
     public void Search_HidesWhatDoesNotMatch_AndOpensAdvancedForAMidiHit()
     {
@@ -215,8 +256,10 @@ public sealed class AudioSettingsTabTests
             .ToHashSet(StringComparer.Ordinal);
 
         var groups = AudioSettingsCatalog.Groups(FakeLocalization.English());
+        // The Advanced disclosure's key too: it is hidden while the tab is split over the Audio and Advanced pages.
         var inCatalogue = groups.SelectMany(g => g.Rows).Select(r => r.Key)
             .Concat(Enumerable.Range(0, groups.Count).Select(AudioSettingsCatalog.GroupKey))
+            .Append(AudioSettingsCatalog.Prefix + "advancedHeader")
             .ToHashSet(StringComparer.Ordinal);
 
         Assert.Equal(inCatalogue.Order(), inView.Order());

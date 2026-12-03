@@ -183,7 +183,7 @@
                                     AutomationProperties.Name="{Binding FretsText}"
                                     ToolTip.Tip="{localization:Loc ChordShapes_Place_Tip}">
                                 <ctl:ChordDiagramControl Width="60" Height="58" Chord="{Binding DiagramChord}"
-                                                         Template="{Binding Diagram}" StringCount="{Binding StringCount}" />
+                                                         Template="{Binding Diagram}" StringCount="{Binding StringCount}" ColorLayout="{Binding ColorLayout}" />
                             </Button>
                             <StackPanel Grid.Column="1" Spacing="{StaticResource FireSpaceXs}">
                                 <!-- The name, typed in place and applied on Enter or when the box loses focus. -->

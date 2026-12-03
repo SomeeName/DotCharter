@@ -16,11 +16,20 @@ namespace DotCharter.Services.Parsing.UltraStar;
 /// the MIDI note numbers DotCharter stores for Rocksmith vocals. Word
 /// boundaries are carried by a trailing space on the syllable text.
 /// </para>
+/// <para>
+/// A note whose text is a lone <c>~</c> keeps singing the syllable before it
+///. It is no syllable of its own: the syllable before it in the line
+/// lasts until the hold ends and takes the hold's word end and line end. A hold
+/// with nothing before it in its line has nothing to hold and is dropped.
+/// </para>
 /// </summary>
 public static class UltraStarVocalConverter
 {
     public const int MidiPitchOffset = 60;
     public const double DefaultBpm = 120.0;
+
+    /// <summary>UltraStar's held syllable: keep singing the one before it.</summary>
+    private const string HoldText = "~";
 
     internal static double BeatDurationMs(double bpm)
     {
@@ -107,6 +116,16 @@ public static class UltraStarVocalConverter
                 // next syllable. The final note of a line always ends a word.
                 var joinsNext = !isLast && !note.Text.EndsWith(' ');
 
+                if (note.Text.Trim() == HoldText)
+                {
+                    if (phrase.Lyrics.Count == 0) continue;
+                    var held = phrase.Lyrics[^1];
+                    held.EndPosition = FractionalPosition.Max(held.EndPosition, endPos);
+                    held.IsWordPart = joinsNext;
+                    held.IsPhraseEnd = isLast;
+                    continue;
+                }
+
                 phrase.Lyrics.Add(new LyricEvent
                 {
                     Position = pos,
@@ -118,6 +137,8 @@ public static class UltraStarVocalConverter
                 });
             }
 
+            if (phrase.Lyrics.Count == 0) continue;
+            phrase.Lyrics[^1].IsPhraseEnd = true;
             phrase.Position = phrase.Lyrics[0].Position;
             phrase.EndPosition = phrase.Lyrics[^1].EndPosition;
             track.Phrases.Add(phrase);

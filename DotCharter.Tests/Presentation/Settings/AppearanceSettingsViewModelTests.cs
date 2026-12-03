@@ -443,6 +443,51 @@ public sealed class AppearanceSettingsViewModelTests
         Assert.All(r.Vm.ColorGroups, g => Assert.False(g.IsVisible));
     }
 
+    // ── split over Display and Colours (#1094) ──────────────────────────────
+
+    [Fact]
+    public void ThePage_HidesTheOtherPagesGroup()
+    {
+        var r = NewRig();
+
+        r.Vm.ShowPageGroups(new HashSet<int> { 1 });
+        Assert.DoesNotContain(AppearanceSettingsViewModel.GroupKey(0), r.Vm.HiddenKeys);
+        Assert.Contains(AppearanceSettingsViewModel.GroupKey(1), r.Vm.HiddenKeys);
+
+        r.Vm.ShowPageGroups(new HashSet<int> { 0 });
+        Assert.Contains(AppearanceSettingsViewModel.GroupKey(0), r.Vm.HiddenKeys);
+        Assert.DoesNotContain(AppearanceSettingsViewModel.GroupKey(1), r.Vm.HiddenKeys);
+        Assert.DoesNotContain("appearance.stringPalette", r.Vm.HiddenKeys);
+    }
+
+    [Fact]
+    public void ResettingTheColours_KeepsTheScaleEdit()
+    {
+        var r = NewRig();
+        r.Vm.UiScaleChoiceIndex = 2;
+        Row(r.Vm, ThemeTokens.AppBackground).Hex = "#123456";
+
+        r.Vm.ResetGroups(new HashSet<int> { 1 });
+
+        Assert.Equal(2, r.Vm.UiScaleChoiceIndex);
+        Assert.Equal(["appearance.UiScaleChoiceIndex"], r.Vm.UnsavedSettings);
+        Assert.Equal(0, r.Vm.GroupOf("appearance.UiScaleChoiceIndex"));
+        Assert.Equal(1, r.Vm.GroupOf(AppearanceSettingsViewModel.ColorsKey));
+    }
+
+    [Fact]
+    public void ResettingTheInterface_KeepsTheColourEdit()
+    {
+        var r = NewRig();
+        r.Vm.UiScaleChoiceIndex = 2;
+        Row(r.Vm, ThemeTokens.AppBackground).Hex = "#123456";
+
+        r.Vm.ResetGroups(new HashSet<int> { 0 });
+
+        Assert.Equal("#123456", r.Theme.Color(ThemeTokens.AppBackground));
+        Assert.Equal([AppearanceSettingsViewModel.ColorsKey], r.Vm.UnsavedSettings);
+    }
+
     /// <summary>Each colour is a searchable row; a hit shows its own heading and hides the others.</summary>
     [Fact]
     public void Search_AColourName_ShowsThatColourAndItsHeadingOnly()
@@ -473,12 +518,14 @@ public sealed class AppearanceSettingsViewModelTests
         var axaml = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "Views", "Settings", "AppearanceSettingsView.axaml")));
         var inView = Regex.Matches(axaml, @"ConverterParameter=""?(appearance\.[A-Za-z0-9.]+)")
             .Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
-        var fixedKeys = r.Vm.SearchGroups[0].Rows.Select(row => row.Key)
+        // The string palette heads the colours group (Settings ▸ Colours); every other row of that group is a colour.
+        var fixedKeys = r.Vm.SearchGroups[0].Rows.Select(row => row.Key).Append("appearance.stringPalette")
             .Append(AppearanceSettingsViewModel.GroupKey(0)).Append(AppearanceSettingsViewModel.GroupKey(1))
             .ToHashSet(StringComparer.Ordinal);
 
         Assert.Equal(fixedKeys.Order(StringComparer.Ordinal), inView.Order(StringComparer.Ordinal));
-        Assert.All(r.Vm.SearchGroups[1].Rows, row => Assert.StartsWith("appearance.color.", row.Key, StringComparison.Ordinal));
+        Assert.Equal("appearance.stringPalette", r.Vm.SearchGroups[1].Rows[0].Key);
+        Assert.All(r.Vm.SearchGroups[1].Rows.Skip(1), row => Assert.StartsWith("appearance.color.", row.Key, StringComparison.Ordinal));
     }
 
     // ── the contract ────────────────────────────────────────────────────────

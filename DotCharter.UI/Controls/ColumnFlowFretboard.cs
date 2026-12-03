@@ -290,7 +290,7 @@ public sealed class ColumnFlowFretboard : ChordBoxControl
         for (var index = 0; index < StringCount; index++)
         {
             var y = lanes.StringY(index);
-            var color = ChartTheme.StringBrushes[ChartTheme.StringSlot(index, StringCount)];
+            var color = ChartTheme.StringBrushes[ChartTheme.StringSlot(index, ColorsFor(StringCount))];
             if (Mask.IsExplicit(index) || _hover?.String == index)
                 context.FillRectangle(ChartTheme.HoverBrush, new Rect(0, y - LaneHeight / 2d, Bounds.Width, LaneHeight));
             context.DrawLine(new Pen(color, 1.5), new Point(lanes.NutX, y), new Point(lanes.NutX + lanes.FretboardWidth, y));
@@ -320,7 +320,7 @@ public sealed class ColumnFlowFretboard : ChordBoxControl
             var index = note.StringIndex;
             if (index < 0 || index >= StringCount) continue;
             var y = lanes.StringY(index);
-            var color = ChartTheme.StringBrushes[ChartTheme.StringSlot(index, StringCount)];
+            var color = ChartTheme.StringBrushes[ChartTheme.StringSlot(index, ColorsFor(StringCount))];
             var ghost = Template?.IsGhost(index) == true;
             if (note.Fret <= Capo)
             {
@@ -365,7 +365,7 @@ public sealed class ColumnFlowFretboard : ChordBoxControl
                 continue;
             }
 
-            var color = ChartTheme.StringBrushes[ChartTheme.StringSlot(note.StringIndex, StringCount)];
+            var color = ChartTheme.StringBrushes[ChartTheme.StringSlot(note.StringIndex, ColorsFor(StringCount))];
             var fret = note.Fret.ToString(CultureInfo.InvariantCulture);
             var text = Format(note.Fret < lanes.MinFret ? $"‹{fret}" : $"{fret}›", color, 10);
             context.DrawText(text, new Point(right + 3, lanes.StringY(note.StringIndex) - text.Height / 2));

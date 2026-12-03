@@ -84,7 +84,6 @@ public sealed class LinkPolicyReachabilityTests
         ["RenameStringFieldAction`1"] = LinkPolicy.Retain,
         ["SetKeySignatureAction"] = LinkPolicy.Retain,
         ["SetStartingToneAction"] = LinkPolicy.Retain,
-        ["ReplaceListContentAction`1"] = LinkPolicy.Retain,
         ["MoveLyricAction"] = LinkPolicy.Retain,
         ["ResizeLyricAction"] = LinkPolicy.Retain,
         ["MarkLyricReviewedAction"] = LinkPolicy.Retain,
@@ -129,8 +128,6 @@ public sealed class LinkPolicyReachabilityTests
     /// policy it wraps them with, and the behaviour test that proves the wrap.</summary>
     public static readonly (string File, LinkPolicy Policy, string Test)[] ToolFlows =
     [
-        ("DotCharter.Services/Ai/Chart/AiChartApplier.cs", LinkPolicy.ShareFirstChanged,
-            nameof(LinkedMeasuresGeneratorTests.An_ai_chat_pass_keeps_every_link_and_writes_the_first_copy_into_the_others)),
         ("DotCharter.Services/Editing/Maintenance/FhpGenerationCommands.cs", LinkPolicy.ShareFirstChanged,
             nameof(LinkedMeasuresGeneratorTests.Generate_fhp_keeps_every_link_and_writes_the_first_copy_into_the_others)),
         ("DotCharter.Services/Editing/Maintenance/ChartMaintenanceService.Generation.cs", LinkPolicy.ShareFirstChanged,

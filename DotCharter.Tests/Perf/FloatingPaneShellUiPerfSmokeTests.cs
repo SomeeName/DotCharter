@@ -1,11 +1,7 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless;
-using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Dock.Avalonia.Controls;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.UI;
 using DotCharter.UI.Services;
@@ -63,41 +59,6 @@ public sealed class FloatingPaneShellUiPerfSmokeTests
             Assert.True(timeline.Bounds is { Width: > 0, Height: > 0 }, $"the floated timeline laid out as {timeline.Bounds}");
             pop.Close();
             Settle(window);
-        }), CancellationToken.None);
-
-    [Fact]
-    public Task AFloatedDockPane_IsScaled_AndKeepsTheShellsShortcuts() =>
-        HeadlessSessionFixture.Dispatch(() => WithShell((window, vm) =>
-        {
-            vm.IsAiChatVisible = true;
-            Settle(window);
-            var side = window.SideDockController!;
-            side.FloatPane(MainWindow.AiChatPaneId, 100, 100, 480, 600);
-            Settle(window);
-            var host = Assert.IsType<HostWindow>(side.GetFloatWindow(MainWindow.AiChatPaneId)?.Host);
-            try
-            {
-                Settle(host);
-                AssertScaled(host);
-
-                // The key must start INSIDE the float window: with the focus left in the shell the
-                // keyboard routes it through MainWindow, whose own handlers answer it.
-                var target = host.GetVisualDescendants().OfType<InputElement>()
-                    .First(c => c is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true });
-                Assert.True(target.Focus(), $"{target.GetType().Name} in the float window took no focus");
-                Settle(host);
-                Assert.Same(host, TopLevel.GetTopLevel(host.FocusManager?.GetFocusedElement() as Visual));
-                Assert.False(vm.CommandPalette.IsOpen);
-                host.KeyPress(Key.P, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.P, null);
-                Settle(host);
-                Assert.True(vm.CommandPalette.IsOpen, "Ctrl+Shift+P in the floated pane's window did not reach the shell");
-            }
-            finally
-            {
-                vm.CommandPalette.Close();
-                side.DockPaneHome(MainWindow.AiChatPaneId);
-                Settle(window);
-            }
         }), CancellationToken.None);
 
     /// <summary>The wrapper on a plain templated window: the scaler goes around the content presenter, the content is measured inside it, and the window takes the shell root's flow direction.</summary>
@@ -207,7 +168,6 @@ public sealed class FloatingPaneShellUiPerfSmokeTests
         vm.SelectedMainTabIndex = 0;
         vm.IsInspectorVisible = true;
         vm.IsPreviewVisible = true;
-        vm.IsAiChatVisible = false;
         var previous = (state.ActiveProject, state.ActiveArrangement);
         NarrowWidthLayout.SeedSong(state);
         services.GetRequiredService<ISelectionService>().ClearSelections();
@@ -223,7 +183,6 @@ public sealed class FloatingPaneShellUiPerfSmokeTests
         finally
         {
             window.ClosePopOutWindows();
-            vm.IsAiChatVisible = false;
             state.ActiveProject = previous.ActiveProject;
             state.ActiveArrangement = previous.ActiveArrangement;
         }

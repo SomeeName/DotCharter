@@ -89,7 +89,6 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
         ExportReadinessViewModel exportReadiness,
         IHistoryService historyService,
         ILocalizationService localization,
-        Func<DotCharter.Presentation.Screens.Editor.IAiChatFindingsDoor?> aiChat,
         IUiDispatcher ui,
         IAppLogger logger)
     {
@@ -105,8 +104,8 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
         WeakLanguageSubscription.Subscribe(localization, this, static vm => vm.OnLanguageChanged());
         // the fix menu for the finding last jumped to (E04 / I46).
         IssueFix = new IssueFixViewModel(historyService, localization);
-        // Fix / Explain with AI for the same finding, through the AI chat.
-        IssueAi = new IssueAiViewModel(projectState, localization, aiChat);
+        // the finding the Fixes card shows.
+        IssueDetail = new IssueDetailViewModel();
         AutoFixConfirm = new InspectorPendingAction().ClearOn(projectState, historyService);
         // design D's flat, virtualized finding rows follow the groups and the finding on the Fixes card
         FixIssueCommand = new RelayCommand<ArrangementIssue?>(FixIssue);
@@ -117,9 +116,9 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
             new RelayCommand<ArrangementIssue?>(StopIgnoringAllLike));
         Rows = new InspectorIssueRows(localization, JumpToIssueCommand, FixIssueCommand, () => _projectState.ActiveProject, Ignore);
         IssueGroups.CollectionChanged += (_, _) => Rows.Rebuild(IssueGroups, _projectState.ActiveArrangement, _projectState.Beats);
-        IssueAi.PropertyChanged += (_, _) =>
+        IssueDetail.PropertyChanged += (_, _) =>
         {
-            Rows.MarkShown(IssueAi.Issue);
+            Rows.MarkShown(IssueDetail.Issue);
             NotifyIssueExplanation();
         };
         IssueFix.PropertyChanged += (_, _) => NotifyIssueExplanation();
@@ -145,7 +144,7 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
     public BulkObservableCollection<InspectorIssueGroup> IssueGroups { get; } = [];
 
     /// <summary>The finding on the Fixes card stops the export (the last whole-project check says so), design D's status line.</summary>
-    public bool IssueBlocksExport => IssueAi.Issue is { } issue && _exportReadiness.ProjectFindings.Blocks(issue);
+    public bool IssueBlocksExport => IssueDetail.Issue is { } issue && _exportReadiness.ProjectFindings.Blocks(issue);
 
     /// <summary>"Export blocker" or "Needs review".</summary>
     public string IssueStatus => _localization[IssueBlocksExport ? "Inspector_Issues_ExportBlocker" : "Inspector_Issues_NeedsReview"];
@@ -168,8 +167,8 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
     /// <summary>The Issues tab's fixes for the finding last jumped to.</summary>
     public IssueFixViewModel IssueFix { get; }
 
-    /// <summary>The Issues tab's Fix / Explain with AI for the finding last jumped to.</summary>
-    public IssueAiViewModel IssueAi { get; }
+    /// <summary>The finding last jumped to, shown on the Issues tab's Fixes card.</summary>
+    public IssueDetailViewModel IssueDetail { get; }
 
     /// <summary>
     ///     Localized headline for the FEHLER tab ("14 Probleme gefunden" /
@@ -259,7 +258,7 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
         if (owner != null && !ReferenceEquals(owner, _projectState.ActiveLevel))
             _projectState.ActiveLevel = owner;
         IssueFix.Offer(issue, _projectState.ActiveArrangement, owner, _projectState.Beats, _projectState.ActiveProject);
-        IssueAi.Offer(issue, _projectState.ActiveArrangement, owner, Items);
+        IssueDetail.Offer(issue);
 
         if (issue.HasTime)
             _chartEditor.ExecuteSeek(issue.TimeMs!.Value);
@@ -383,7 +382,7 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
         Items.ResetWith([]);
         IssueCount = 0;
         IssueFix.Offer(null, null, null);
-        IssueAi.Offer(null, null, null, []);
+        IssueDetail.Offer(null);
         _chartEditor.PublishHandShapeFindings(HandShapeFindings.None);
         RebuildIssueGroups();
     }
@@ -402,7 +401,7 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
         try
         {
             var watch = Stopwatch.StartNew();
-            snapshot = QualityReportSnapshot.Take(project, null, _copies);
+            snapshot = QualityReportSnapshot.Take(project, _copies);
             var copied = watch.Elapsed;
             _ = RunPassAsync(snapshot, copied, generation, revision, arr, arrangementIndex, levelIndex, beats,
                 totalAudioLengthMs, done);
@@ -513,7 +512,7 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
         Items.ResetWith(results);
         IssueCount = Items.Count;
         IssueFix.Refresh(results, arr);
-        IssueAi.Refresh(results, arr);
+        IssueDetail.Refresh(results);
 
         RebuildIssueGroups();
 

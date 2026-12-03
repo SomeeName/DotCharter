@@ -525,6 +525,12 @@ public class JsonConfigurationService : IConfigurationService, IDisposable
             config.LivePlayJudgeTechniqueContours = null;
         }
 
+        // 1.5.1: "Generate dynamic difficulty" off meant exports with one level. That is
+        // "Hardest level only" now, and only for the XML. On was the default, so it says nothing.
+        // Read once; the next save drops it (WhenWritingNull).
+        if (config.ExportGenerateDynamicDifficulty == false) config.ExportXmlHardestLevelOnly = true;
+        config.ExportGenerateDynamicDifficulty = null;
+
         // An explicit `"Ai": null` in the file. System.Text.Json ASSIGNS that over
         // the property initializer, so AppConfig.Ai — declared non-nullable, and
         // therefore read without a null check by everything that is entitled to —

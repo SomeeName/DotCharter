@@ -20,6 +20,10 @@ public interface ISettingsShellScreen : INotifyPropertyChanged
     /// <summary>The selected tab's screen contract, or null while the selected tab is hosted elsewhere.</summary>
     Type? CurrentScreen { get; }
 
+    /// <summary>The screens the selected page draws, top to bottom. A page can draw several tabs, and a tab split
+    /// across pages is drawn on each with only that page's groups.</summary>
+    IReadOnlyList<Type> CurrentScreens { get; }
+
     string SearchQuery { get; set; }
 
     bool HasSearchQuery { get; }

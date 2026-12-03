@@ -137,10 +137,11 @@ that — see the take-sweep bullet in `gameplay.md`.
 
 Every file dialog opens in the folder of the last pick of its kind (empty = none yet).
 
-- **Where the settings live.** `AppConfig` derives from `FolderConfig` (Services, the
+- **Where the settings live.** `AppConfig` derives from `ClickConfig` (Services: the
+  metronome and clap switches and levels), which derives from `FolderConfig` (Services, the
   app-level `Last*Dir` strings: profile, profile picture, diagnostics, backup, lyrics,
   chart diff, conversion output, `.dcsong`), which derives from `RigConfig` (Tone, the
-  tone-side ones: `LastToneFileDir`, `LastPsarcToneDir`, `LastNamCaptureDir`,
+  tone-side ones: `LastToneFileDir`, `LastNamCaptureDir`,
   `LastIrDir`, `LastPresetDir`, `LastReampDiDir`). The JSON file is unchanged. The older
   per-purpose folders (`LastAudioDir`, `LastExportDir`, ...) stay on `AppConfig`.
 - **Reading and writing.** App code uses `PickerDirectoryMemory.StartDirectory` /

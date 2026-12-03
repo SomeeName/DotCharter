@@ -183,6 +183,7 @@ public partial class TransportViewModel : ViewModelBase, IEditorTransport
         _localization = localization;
         _audioService = audioService;
         InputMeter = new TransportInputMeter(audioService, localization);
+        ClickVolumes = new ClickVolumesViewModel(audioService, configService);
         _projectState = projectState;
         _configService = configService;
         _sessionMemory = new EditorSessionMemory(configService);

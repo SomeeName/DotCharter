@@ -1,6 +1,7 @@
 using DotCharter.Services.Import.Audio;
 using DotCharter.Tone.Online;
 using DotCharter.Services.Online.MusicBrainz;
+using DotCharter.Services.Session.CoverArt;
 
 namespace DotCharter.Services.Session;
 
@@ -18,11 +19,16 @@ public interface INewProjectSources
     /// </summary>
     Task<OnlineResult<LatinNameSuggestion>> FindLatinNamesAsync(
         string artist, string title, string album, Action<LatinNameSuggestion> onArtist);
+
+    /// <summary>Picking, cropping and storing a cover picture: the New project and Song metadata dialogs' crop step.</summary>
+    ICoverImages CoverImages { get; }
 }
 
 /// <summary>The real sources: ffprobe/ffmpeg through <see cref="AudioMetadataExtractor" /> and a MusicBrainz client.</summary>
-public sealed class NewProjectSources(IConfigurationService config, IAppLogger logger) : INewProjectSources
+public sealed class NewProjectSources(IConfigurationService config, IAppLogger logger, ICoverImages coverImages) : INewProjectSources
 {
+    public ICoverImages CoverImages => coverImages;
+
     public AudioMetadataResult ReadTags(string audioFilePath)
     {
         var ffmpeg = config.LoadAppConfig().FfmpegPath;

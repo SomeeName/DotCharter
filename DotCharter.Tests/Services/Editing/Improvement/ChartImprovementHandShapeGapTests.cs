@@ -61,9 +61,9 @@ public sealed class ChartImprovementHandShapeGapTests
     }
 
     /// <summary>A shape over a held chord that touches the next note is trimmed to the same gap as
-    /// any other shape: a 32nd note, 1/8 beat.</summary>
+    /// any other shape: the default minimum note distance, 1/16 beat in 4/4.</summary>
     [Fact]
-    public void AHeldChordTouchingTheNextNote_IsTrimmedToA32ndNote()
+    public void AHeldChordTouchingTheNextNote_IsTrimmedToTheMinimumNoteDistance()
     {
         var arr = ChordHandShapePlannerTests.Arr();
         var level = arr.Levels[0];
@@ -77,7 +77,7 @@ public sealed class ChartImprovementHandShapeGapTests
 
         Improve(level, beats);
 
-        Assert.Equal(At(30), shape.EndPosition);
+        Assert.Equal(At(31), shape.EndPosition);
         Assert.Empty(Check(arr, beats));
     }
 

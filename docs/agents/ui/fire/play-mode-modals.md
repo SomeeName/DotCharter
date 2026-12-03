@@ -2,50 +2,40 @@
 
 Part of the Fire design system. Router: [../fire-design-system.md](../fire-design-system.md).
 
-**The Play Mode SETTINGS MODAL is on the layer (§6.5, 0.48)** —
-`GameplaySettingsOverlay` / `GameplaySettingsOverlayCard` in `Screens/GameplaySettingsView.axaml`
-(each section pane its own `GameSettings*View`),
-built from `Settings.dc.html`. A **1020 × 660** `Border.FireScreen` of three
-regions that meet hard edges: a 230 px `Border.FireRail`, the content pane, and
-a `Border.FireFooter`. Six sections — Audio · Devices · Gameplay · Graphics ·
-Appearance · Keybinds — over ~57 rows. Five things it settled:
+**The Play Mode SETTINGS WINDOW is on the layer (§6.5, 0.48; rebuilt in #1095)** —
+`GameplaySettingsOverlay` / `GameplaySettingsOverlayCard` in `Screens/GameplaySettingsView.axaml`.
+A **1020 × 660** `Border.FireScreen` of three regions that meet hard edges: a
+230 px `Border.FireRail`, the content pane, and a `Border.FireFooter`. What it
+settled:
 
-1. **Every row carries its explanation, and that is enforced from BOTH ends.**
-   `ViewModels/PlayMode/GameplaySettingsCatalog` is the row catalogue and its
-   `GameplaySettingsEntry` takes `DescriptionKey` as a REQUIRED constructor
-   argument — there is no overload that omits it. The markup half is
-   `UI/GameplaySettingsModalTests.EveryControlInTheModal_SitsInARowThatExplainsItself`,
-   which walks every `ToggleSwitch`/`ComboBox`/`Slider`/`KeybindCaptureBox` in the
-   modal and demands a `FireRowDesc` in its row.
-2. **The catalogue and the markup are proven to be ONE list.** The modal's rows
-   are inline XAML and its search runs over the catalogue — two sources — so
-   `EveryRowInTheModal_IsInTheCatalogue_AndViceVersa` lints both directions AND
-   the title↔description pairing. Without it "search matches the real
-   catalogue" degrades to "search matches whatever the catalogue said last year".
-   (This is why it is a catalogue and not a `SettingsSearchWalker`-style tree
-   walk: the editor's eight tab VIEWS can be walked platform-free; this modal was
-   one region of `PlayModeView.axaml` when that was decided.)
-3. **The scrim is `Border.FireOverlayScrim`, and that is asserted twice** — that
-   `FireOverlayFill`'s gradient stops are all `#FF…`, and that the modal really
-   paints with it rather than one of the app's translucent `OverlayScrim*`
-   brushes. An overlay is SUPPOSED to cover what it covers; the "let the animated
-   backdrop through" rule is for SCREENS.
-4. **The rail is `RadioButton.FireNavRow`** (added to `Fire.axaml` for this) with
-   a **string** `CommandParameter`. Both halves are the documented traps: a
-   ToggleButton rail unchecks the active row when it is clicked again, and a
-   `RelayCommand<int>` fed a literal `CommandParameter` throws during layout.
-5. **Seven gated bodies inside ONE gated root** — so
+1. **Its sections are Settings pages, drawn by the Settings views.** Play ·
+   Display · Colours · Audio · Keybinds, each a Settings page narrowed to the rows
+   a run needs. The row lists live in
+   `Presentation/Screens/Settings/CuratedSettingsSections.cs`; the window's view
+   model is `CuratedSettingsViewModel`, over tabs from one scope of its own
+   (`PlayModeSettingsTabs`). A tab hides the rows outside the list through the
+   shared row filter (`ISettingsCuratedTab.ShowOnly`). There is no second row
+   catalogue: `CuratedSettingsViewModelTests` proves every listed row is a row of
+   the Settings page it is filed under.
+2. **It saves like Settings.** Edits wait for Save; Cancel, the close button, Esc
+   and "Full settings…" put them back; Reset section asks first. After a Save the
+   metronome and the claps are re-armed on a run that is already going
+   (`PlayModeRunChainStateTests`).
+3. **The scrim is `Border.FireOverlayScrim`** (translucent: a modal is about the
+   surface behind it) and the window paints no backdrop of its own
+   (`GameplaySettingsModalTests`).
+4. **The rail is `RadioButton.FireNavRow`**, so clicking the active row cannot
+   uncheck it.
+5. **Five gated panes inside ONE gated root** — so
    `PlayModeView.GameplaySettingsPaneNames` is appended to `HiddenSurfaces()`
    after the overlay root, cross-checked against the markup's `x:Name`s by
    `EveryGatedPane_IsExposedForPrewarm`.
 
-Its live values are real: the input meter is `FireLevelMeter` over
-`LivePlayViewModel.ReadInputPeak` (the same capture tap the menu backdrop's EQ
-bars read, polled by a 20 Hz `DispatcherTimer` in `PlayModeView.axaml.cs` that
-runs only while the modal is open and stops on detach), the latency chip is
-`IAudioPlaybackService.MeasuredOutputLatencyMs`, and the Devices section binds
-the app's ONE `AudioSettingsViewModel` — the real enumerated WASAPI/ASIO
-devices, applied through the real `ApplyAudioConfiguration`.
+What is not a setting stays live and outside Save: the mix levels and the input
+meter at the top of Audio (`GameSettingsAudioView`; the meter is `FireLevelMeter`
+over the same capture tap the menu backdrop's EQ bars read, polled by a 20 Hz
+`DispatcherTimer` in `PlayModeView.axaml.cs` only while the window is open) and
+the latency chip, read from `IAudioPlaybackService.MeasuredOutputLatencyMs`.
 
 **GET READY is on the layer (§6.6, 0.48)** — `TuningCheckScreenRoot` in
 `Views/PlayMode/Screens/GetReadyView.axaml` (its centre column `GetReadyCentreView`), built from `Get Ready.dc.html`. The densest screen in the

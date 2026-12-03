@@ -216,11 +216,11 @@ public sealed class Rs2DlcLowBassAndExtendedRangeTests : IDisposable
     {
         var config = Config();
         return new DlcBuilderProjectWriter(Documents(config), new FakeConfigurationService { AppConfig = config }, _logger)
-            .Write(_dir, project, new DlcBuilderProjectSources("", "", null, fix));
+            .Write(_dir, project, new DlcBuilderProjectSources("", "", null, fix, false));
     }
 
     private static AppConfig Config() =>
-        new() { ExportApplyDlcBuilderFixes = false, ExportGenerateDynamicDifficulty = false, RsXmlSixStringProjection = false };
+        new() { ExportApplyDlcBuilderFixes = false, ExportXmlHardestLevelOnly = true, RsXmlSixStringProjection = false };
 
     private ProjectDocumentService Documents(AppConfig config)
     {

@@ -93,12 +93,13 @@ public sealed partial class StringMaskViewModel : ViewModelBase
     ///     string, its name AND its colour, so a tuning or string-count change over the same
     ///     strings renames the row too.
     /// </summary>
-    internal void SyncChips(IEnumerable<int> strings, int stringCount, IReadOnlyList<string>? tuning)
+    internal void SyncChips(IEnumerable<int> strings, int stringCount, StringColorLayout colors,
+        IReadOnlyList<string>? tuning)
     {
         var format = _localization["Inspector_StringLabelFmt"];
         var wanted = strings.Distinct().Order()
             .Select(index => (index, GuitarStringLabel.Format(index, stringCount, tuning, format),
-                StringColorSlots.For(index, stringCount)))
+                StringColorSlots.For(index, colors)))
             .ToList();
         if (!wanted.SequenceEqual(Chips.Select(c => (c.StringIndex, c.Name, c.ColorSlot))))
         {

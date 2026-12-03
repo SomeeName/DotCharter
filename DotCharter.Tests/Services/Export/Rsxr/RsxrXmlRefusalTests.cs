@@ -31,7 +31,7 @@ public sealed class RsxrXmlRefusalTests : IDisposable
             AppConfig = new AppConfig
             {
                 RsXmlSixStringProjection = projection,
-                ExportApplyDlcBuilderFixes = false, ExportGenerateDynamicDifficulty = false
+                ExportApplyDlcBuilderFixes = false, ExportXmlHardestLevelOnly = true
             }
         };
         using var provider = new ServiceCollection().AddSingleton<IConfigurationService>(config)

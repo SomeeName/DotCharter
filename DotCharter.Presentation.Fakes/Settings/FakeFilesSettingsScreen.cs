@@ -15,7 +15,7 @@ public sealed partial class FakeFilesSettingsScreen : ObservableObject, IFilesSe
     [ObservableProperty] private bool _saveCompanionRs2Dlc = true;
     [ObservableProperty] private bool _rsXmlSixStringProjection;
     [ObservableProperty] private bool _rsXmlMoverPhrases;
-    [ObservableProperty] private bool _exportGenerateDynamicDifficulty = true;
+    [ObservableProperty] private bool _exportXmlHardestLevelOnly;
     [ObservableProperty] private bool _exportDdUseMlModel;
     [ObservableProperty] private bool _exportApplyDlcBuilderFixes = true;
     [ObservableProperty] private bool _autoBackupEnabled = true;
@@ -31,6 +31,9 @@ public sealed partial class FakeFilesSettingsScreen : ObservableObject, IFilesSe
     [ObservableProperty] private bool _gpImportTimeSignatures = true;
     [ObservableProperty] private bool _gpImportDropMidBeatTempoChanges;
     [ObservableProperty] private int _gpImportSlideInFretDistance = 2;
+    [ObservableProperty] private bool _recoveryEnabled = true;
+    [ObservableProperty] private int _recoveryAutosaveSeconds = 60;
+    [ObservableProperty] private string _ytDlpPath = "";
 
     private FakeFilesSettingsScreen(FakeBackupMigratePart backup) => Backup = backup;
 
@@ -65,6 +68,7 @@ public sealed partial class FakeFilesSettingsScreen : ObservableObject, IFilesSe
         SaveCompanionPsarc = false,
         SaveCompanionRs2Dlc = false,
         AutoBackupEnabled = false,
+        RecoveryEnabled = false,
         LibraryAudioCacheUsage = "Empty — no Rocksmith song audio has been decoded yet."
     };
 
@@ -76,6 +80,8 @@ public sealed partial class FakeFilesSettingsScreen : ObservableObject, IFilesSe
         {
             SaveCompanionPsarcCodecIndex = 1,
             AutoBackupIntervalMinutes = 1440,
+            RecoveryAutosaveSeconds = 3600,
+            YtDlpPath = @"D:\Benutzerdaten\Programme und Werkzeuge\Medienwerkzeuge\yt-dlp (nightly)\2026.11.28\yt-dlp.exe",
             LibraryAudioCacheUsage = "2.543 Songs, 127,6 GB von 8,0 GB (wird beim nächsten Start bereinigt)",
             LibraryAudioCacheHasEntries = true,
             LibraryAudioCacheDetail = "Der Ordner konnte nicht gelöscht werden: Der Prozess kann nicht auf die Datei zugreifen, da sie von einem anderen Prozess verwendet wird."

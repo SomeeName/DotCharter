@@ -539,19 +539,22 @@ public class HistoryService : IHistoryService
         return root;
     }
 
-    private Node? NextRedoChild()
+    private Node? NextRedoChild() => NextRedoChild(_current);
+
+    /// <summary>The child Redo steps into from <paramref name="node" />: the preferred branch, else the newest.</summary>
+    private static Node? NextRedoChild(Node node)
     {
-        if (_current.Children.Count == 0) return null;
-        var preferred = _current.PreferredChild;
-        if (preferred != null && preferred.Parent == _current) return preferred;
-        return _current.Children[^1];
+        if (node.Children.Count == 0) return null;
+        var preferred = node.PreferredChild;
+        if (preferred != null && preferred.Parent == node) return preferred;
+        return node.Children[^1];
     }
 
     public IReadOnlyList<HistoryStepInfo> GetUndoSteps(int max = 64)
     {
         var steps = new List<HistoryStepInfo>();
         for (var n = _current; n != _root && steps.Count < max; n = n.Parent!)
-            steps.Add(new HistoryStepInfo(n.Description, n.TimestampUtc));
+            steps.Add(new HistoryStepInfo(n.Description, n.TimestampUtc, n.Parent!.Id));
         return steps;
     }
 
@@ -561,12 +564,8 @@ public class HistoryService : IHistoryService
         var n = NextRedoChild();
         while (n != null && steps.Count < max)
         {
-            steps.Add(new HistoryStepInfo(n.Description, n.TimestampUtc));
-            // Mirror NextRedoChild: the preferred branch, else the newest.
-            var preferred = n.PreferredChild;
-            n = preferred != null && preferred.Parent == n
-                ? preferred
-                : n.Children.Count > 0 ? n.Children[^1] : null;
+            steps.Add(new HistoryStepInfo(n.Description, n.TimestampUtc, n.Id));
+            n = NextRedoChild(n);
         }
 
         return steps;

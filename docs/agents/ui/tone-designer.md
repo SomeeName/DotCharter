@@ -59,21 +59,29 @@ the THREE owners of that chain lives.
     `Perf/DialogConstructionUiPerfSmokeTests
     .ToneDesigner_LaysOutThreeColumns_MarksItsRows_AndOpensThePickedGearSlot`
     asserts exactly one picker is visible and that it follows the selection.
-  - **The gear picker is searchable (#6):** the selected row's picker is a
-    `DotCharter.UI/Controls/DeferredChoiceBox.cs`, a `DeferredFieldBase` (the resting
-    field shared with `DeferredAutoCompleteBox`) over an `AutoCompleteBox` built on first
-    focus, so an open still builds none. Typing filters by a case-insensitive substring of
-    the display name OR the gear key (`ISearchableChoice.SearchKey`, the catalogue key of a
-    `ToneGearOption`; a separate interface because `ContractBindingLintTests` wants every `IToneChoice` member bound by XAML); a click shows the whole family; Up/Down move, Enter commits (with
-    nothing highlighted, the first match); Escape and leaving the field keep the old
-    choice. The box selects an item as soon as the text equals its name, so a selection is
-    NOT a commit: the commit is the list closing on a pick while the caret is in the field
-    (`OnEditorDropDownClosed`). Knob enum pickers stay `ComboBox`es. Pinned by
-    `Perf/ToneDesignerGearSearchUiPerfSmokeTests`; the "exactly one gear picker is visible"
-    case above looks for the `DeferredChoiceBox`.
+  - **The gear picker is a drop-down with a search box (#6, #1143):** the selected row's picker is
+    `DotCharter.UI/Controls/DeferredChoiceBox.cs`. Closed it is a field (`GearPickerField`) that shows the
+    chosen gear and takes no text. A click, Enter, Space, Down, F4 or typing opens a `Popup` (built on the
+    first open, so opening the dialog builds none) with an EMPTY, focused search box over the whole list;
+    "(empty)" is a row like any other and never text. Typing filters by a case-insensitive substring of the
+    display name OR the gear key (`ISearchableChoice.SearchKey`; a separate interface because
+    `ContractBindingLintTests` wants every `IToneChoice` member bound by XAML). Up/Down/Page move, Enter or a
+    tap on a row picks; Escape, Tab and a click elsewhere keep the old choice. Only a pick writes
+    `SelectedItem`; the list's own selection is just the highlight. The list closes when its row folds away, and
+    the dialog closes it when an undo, a redo or another tone reloads the rows (#1151). While it is open Ctrl+Z and
+    Ctrl+Y belong to the search box and never reach the tone, also with nothing typed. Knob enum pickers stay `ComboBox`es.
+    Pinned by `Perf/ToneDesignerGearSearchUiPerfSmokeTests` and `Perf/ToneDesignerGearRemoveUiPerfSmokeTests`.
+  - **Gear moves between slots (#1143):** drag a filled row's heading line onto another slot, or press
+    Alt+Up / Alt+Down on the row (`Views/Dialogs/GearRowDrag.cs`; pointer capture, not OS drag and drop). The
+    rules are `ToneEditorViewModel.MoveGear.cs`: both slots must accept what they end up with, a filled target
+    swaps, the knob values travel, and it is one undo step. The row under the pointer wears `GearDropOk` or
+    `GearDropNo`, and a refusal is written under the list (`GearMoveNote`). A press on the heading selects its
+    row on the RELEASE, because opening a row moves the rows below it. Pinned by
+    `Perf/ToneDesignerGearDragUiPerfSmokeTests` and `ToneDesignerViewModelTests.ExportAndMove.cs`.
   - **The list is a Fire card (#329):** `Views/Dialogs/DialogStyles/GearPicker.axaml`
-    (class `GearPicker`, included from `DialogStyles.axaml`) styles the popup; `GearPickerParts.cs`
-    pins it under the field at the field's width, heads each group (`IGroupedChoice`, implemented by
+    (class `GearPicker`, included from `DialogStyles.axaml`) styles the rows; `GearPickerParts.cs`
+    builds the card at the field's width, heads each group outside the row's highlight (`GearPickerRow`;
+    `IGroupedChoice`, implemented by
     `ToneGearOption`), marks the picked gear, highlights the typed text in the rows and shows a
     `GearPicker_NoMatch` row (`GearNoMatchChoice`) when nothing matches. Pinned by the two
     #329 facts in `Perf/ToneDesignerGearSearchUiPerfSmokeTests`.
@@ -179,68 +187,32 @@ the THREE owners of that chain lives.
   greyed with its reason. VM logic is headless-testable (`ToneDesignerViewModelTests`
   over `FakeDspChainService`; `TonePreviewSession.OffThreadRunner` is the inline-run
   test seam).
-- The imported-tones list (psarc import) is a session-only passthrough for the
+- The imported-tones list (an import that held several tones) is a session-only passthrough for the
   export, kept in `DialogMemory.ImportedTones` for the project it was imported for
   (held weakly) and read back by the export dialog through
   `DialogMemory.ImportedToneBodiesFor(project)` — the authored set overlays it at
   build time. The per-arrangement slot rows need no passthrough any more: they are
   committed to the arrangements when the designer closes, and the export reads the
-  arrangements. "Add to project" copies a body verbatim into the project.
-- "Import tone file…" (`ImportToneFileCommand`, public build, NOT gated) reads a DLC Builder
-  tone file straight into the project: `RsToneFileReader` (Tone) tells the format from the content —
-  a tone JSON body, `Tone2014` XML (either DataContract namespace), or a `.rs2dlc` project's `Tones`
-  array — and `ToneFileImport.ReadAsync` (Services) does the file I/O. New keys land as ONE undo step;
-  a key the project owns is skipped and named in `ImportStatus`; a bad file is a status line + log.
-
-## Creating a tone with AI
-
-**Create with AI…** (`CreateWithAiCommand`, the designer's `.Import.cs` half, chip `CreateWithAiChip`)
-opens `IToneCreatorScreen` — `Screens/Dialogs/ToneCreatorViewModel` (+ `.Accept.cs`), view
-`Views/Dialogs/ToneCreatorDialogView` — as its OWN hosted dialog over the designer, so the designer's
-open cost does not grow (nothing of the creator is built until the chip is pressed). The designer reaches
-`IDialogs` and its estimate run through one part, `ToneDesignerTools`.
-
-- **Before it opens** the designer commits the buffered tone edit and the slot rows, turns its Preview
-  off and ends the live edit; **after an Accept** it rebuilds its tone list and slot rows from the project
-  and selects the key the creator answers. A stale slot row would otherwise write its old text back on close.
-- **Gear scope:** "Rocksmith gear only" is the one live scope here. "DotCharter rig" is shown greyed with
-  its reason printed (`Dialog_ToneCreator_ScopeRigReason`): the creator proposes Rocksmith gear
-  only; the closest-tone rig → Rocksmith conversion is the separate "From tone rig…" chip (§ From the tone rig below). The rig's own AI
-  designer ([pedalboard/ai-tone-design.md](pedalboard/ai-tone-design.md)) is where rig tones are made.
-- **The model side** is `Services/Ai/Generate/ToneCreator` (`IToneCreator`) — the W6 lane's own
-  `IRsToneMapper` (Rocksmith catalogue prompt, `RsToneReplyReader`, reject never repair) plus the
-  instrument check the catalogue gate does not make (`ToneCreator.InstrumentFault`: a guitar tone naming a
-  `Bass_` amp, cabinet or pedal, or a bass tone naming a guitar amp or cabinet). Registered in
-  `DialogsModule` as `ToneCreator.CacheOnly`: the stems are read from the cache and never separated.
-  [../services/ai-tone-generate.md](../services/ai-tone-generate.md) § The Tone designer's AI creator.
-- **Evidence** is optional and off by default: the cached stem over the span at the playhead
-  (`ToneCreatorEvidence.AtPlayhead` — the placed change's planned window that holds the playhead, else the
-  next 10 s); a cache miss is "from your words only", said on the proposal.
-- **The call never runs on the UI thread** (`Task.Run`) and Stop cancels it; a refusal names the gear in
-  the status line and leaves no proposal.
-- **The proposal** shows every slot (`AiToneText.Gear`: display name + every knob), the volume, the model's
-  rationale and where the evidence came from. **Audition** puts it on the DESIGNER's preview target (the
-  rig or Rocksmith through tonelab — `ToneCreatorRequest.Preview`) and is stopped on Accept, Cancel and
-  dispose. **Refine** sends the current proposal as JSON (`RsToneMapRequest.PreviousProposal`, its own
-  prompt section) with the description and the change.
-- **Check with audio** (`CheckCommand`, chip `CheckButton`) runs the audio check over the span at the playhead
-  ([../services/ai-tone-generate.md](../services/ai-tone-generate.md) § The audio check): greyed with its reason
-  (`CheckReason`) without song audio and a beat map; it stops Audition first; its best becomes the proposal, and
-  `CheckPanel` prints who judged it (`Dialog_ToneCreator_JudgedByGame` / `…JudgedByClone` with the reason) and
-  one line per round. Pinned by `Presentation/Dialogs/ToneCreatorCheckViewModelTests`.
-- **Accept** is `Services/Editing/Tones/ToneCreatorAccept.Build` → ONE `CompositeAction`
-  (`History_AiToneCreate`): replace the edited tone's body (key and name stay, so the placed changes that
-  name it follow), or a new definition with a unique key declared in the first free slot of Base, A–D
-  (`ToneCreatorAccept.FreeSlot`; all five taken ⇒ Accept is greyed with the reason), plus optionally a tone
-  change at the playhead (declared in a free slot when the arrangement does not declare the key yet).
-  **Cancel writes nothing.**
-- Pinned by `Presentation/Dialogs/ToneCreatorViewModelTests` (fake model, real creator and gate),
-  `Ai/Generate/ToneCreatorTests`, `ToneDesignerViewModelTests.Create_with_AI_opens_the_creator_over_the_selected_tone_and_lists_what_it_accepted`
-  and the headless `Perf/DialogConstructionUiPerfSmokeTests.ToneCreator_LaysOutTheDescription_TheGreyedRigScope_TheAudioCheck_AndTheProposalRows`.
+  arrangements. "Add to project" and "Add all" copy bodies verbatim into the project.
+  The card shows only while the list holds something.
+- **One "Import…" button (`ImportCommand`, #1143)** with one file picker. The CONTENT says what the file is:
+  `ToneFileImport.IsBinaryAsync` sends a binary file to the package reader (`PackageTones`; the tree holds no
+  container magic, #892), and
+  `RsToneFileReader` (Tone) tells a tone JSON body, `Tone2014` XML (either DataContract namespace) and a
+  `.rs2dlc` project's `Tones` array apart. Without the package reader the picker and the tip leave packages
+  out, and a package picked anyway is refused in words. One tone is added at once, several go to the
+  imported-tones list; every add is ONE undo step, and a key the project owns is skipped and named in
+  `ImportStatus`. A bad file is a status line + log.
+- **"Export…" (`ExportToneCommand`)** commits the buffered edit and writes the selected tone through
+  `ToneFileExport` (Services): the stored JSON body, or for an `.xml` name `RsToneXmlWriter`'s Toolkit
+  `Tone2014` XML (alphabetical element order is the format; pedal skins are not in it).
+- **The rail is three rows of two** (`ToneRailActions`): Add / From tone rig, Duplicate / Delete, Import /
+  Export; Undo and Redo are icons beside the PROJECT TONES caption. The first column is content-sized so no
+  label clips in German or Japanese (`DialogConstructionUiPerfSmokeTests.ToneDesigner_TheRail_IsThreeRows_AndNothingIsClipped`).
 
 ## From the tone rig (the inverse of `RsToneConverter`)
 
-**"From tone rig…"** (`ImportFromToneRigCommand`, beside Import tone file) builds the closest
+**"From tone rig…"** (`ImportFromToneRigCommand`, beside Add) builds the closest
 catalogue-valid Rocksmith tone for the rig being played and opens a review over the dialog
 before anything is written.
 The flow is its own collaborator, `Screens/Dialogs/ToneDesignerRigImport` (the designer holds it
@@ -278,82 +250,3 @@ covers the footer every variant is graded on); `RigToneImportReviewUiPerfSmokeTe
   the param match through the forward converter; the VST chain is not read (it is not part of
   the DSP chain the snapshot sees); and the rig's own "Send to Tone Designer" entry point.
 
-## Estimating tones from the song's audio
-
-**Estimate tones from audio…** — `GenerateTonesFromAudioCommand` (the dialog's
-`.Import.cs` half), which hands the active arrangement to
-`DotCharter.Services/Editing/Tones/ToneGenerationRun.cs` — the third button beside
-Add / Import. It measures on this computer with no AI and never overwrites a tone.
-
-**It is not Tools ▸ Tones ▸ "Generate tones with AI…"** (`Services/Ai/Generate/AiToneGenerationRun`,
-[../services/ai-tone-generate.md](../services/ai-tone-generate.md)), which asks the AI
-provider and REPLACES the arrangement's slots. Both stay (#216); each tooltip names the
-other by its exact label, linted by `UI/ToneGenerationReachabilityTests`.
-
-**It never decodes on the UI thread (#215).** The run is three phases:
-`ToneGenerationRun.Capture` reads the project (UI thread, no file I/O), `Analyse`
-decodes and analyses inside the command's `await Task.Run(...)`, and `Apply` writes
-the undoable edits back on the UI thread, skipping a name or key the project gained
-meanwhile. `ToneGenerationService` decodes each audio file ONCE per run (it caches
-per path); it used to decode the whole song again for every placed tone change,
-inline, which froze the window. The command is an `AsyncRelayCommand`, so the button
-is disabled while it runs, and `ImportStatus` says `Dialog_Tones_GenerateRunning`.
-Pinned by `UI/ToneGenerationReachabilityTests` (the async shape) and
-`Services/Editing/Tones/ToneGenerationRunTests` (one decode for N changes).
-`Capture` keeps declared stem paths as stored. On the worker, `Analyse` resolves them
-through `StemFolderProbe.ResolveStemPath`, using the chart directory first and the
-resolved song audio's directory as the legacy fallback. Audio in a parent folder is
-resolved by `ProjectAudioLocator`; only after these probes may the run use the full mix (#572).
-
-**The owner's rule, and it is load-bearing: the tone PLACEMENT is not generated.**
-The charter drops the tone changes; the command reads them and builds a tone from
-the audio each one governs — the span between that change and the next. It adds
-no change, moves none, removes none, and `UI/ToneGenerationReachabilityTests`
-lints that (`ToneChanges.Add`/`Remove`/`Clear` and `.Position =` may not appear
-in the run).
-
-The chain, each part pure and tested without a file:
-
-| Piece | Answers | Where |
-|---|---|---|
-| `ToneChangeSpans` | which audio | `DotCharter.Core/Utilities/` |
-| `ToneAudioSource` | whose audio | `Services/Audio/Dsp/Tones/` |
-| `ToneAudioAnalyzer` → `ToneAudioProfile` | what it measures | `DotCharter.Analysis/Tone/` |
-| `ToneEvidence` | whether that is worth using | `Services/Audio/Dsp/Tones/` |
-| `ToneFromAudioBuilder` | what gear it implies | `Services/Audio/Dsp/Tones/` |
-| `ToneGenerationService` | orders them; the ONLY part that opens a file | `Services/Audio/Dsp/Tones/` |
-
-Things that will bite:
-
-- **The source choice matters more than the gear mapping.** A cymbal is
-  broadband noise, so analysing a full mix reads as distortion and returns a
-  high-gain amp for a clean song. `ToneAudioSource` takes the `guitar` stem, else
-  `other` (where a 4-source separation folds guitar), else the mix — and FLAGS
-  the mix case. Drums/bass/vocals are never evidence, and the command filters the
-  dictionary through `ToneAudioSource.IsGuitarish` before handing it over.
-- **`ToneAudioProfile.IsSilent` does not cover loud noise.** White noise measures
-  `Drive` **0.990** — the strongest possible "build a high-gain amp" signal from
-  a span with no guitar. `ToneEvidence` is the guard, and it needs BOTH high
-  flatness and low harmonicity because either alone has a real guitar case. The
-  measured gap is wide: clipped guitar 0.027 flatness against noise 0.846.
-- **`Drive` is only comparable between spans of real PLAYING.** The crest term
-  maps 18 dB → 0 and 6 dB → 1, and a continuous full-level sine has a 3.01 dB
-  crest *by definition*, so a steady synthetic tone scores ~0.50. It is not a
-  bug and it is not fixable from the crest side; do not "correct" it against a
-  synthetic fixture.
-- **`Drive` conflates compression with distortion.** A clean part through a heavy
-  studio compressor squashes the crest exactly as an overdriven amp does. Expect
-  compressed clean funk to land in edge-of-breakup — which is the band whose amp
-  is easiest to correct by hand, and that is why the widest ambiguity was put
-  there.
-- **The archetype thresholds (0.22 / 0.42 / 0.68 / 0.82) are ARGUED, not
-  calibrated.** Nothing was fitted against labelled audio. The monotonicity test
-  does not care where the boundaries sit, only that the gain windows stay
-  ordered, so moving them when a real corpus exists is cheap.
-- **Existing tones are never overwritten**, and each generated tone is declared
-  in a free A–D slot as it is created — a tone the arrangement does not declare
-  is the D01 fault the export check reports.
-- **Nothing verifies how the tone SOUNDS.** Every test asserts structure: right
-  gear, right ranges, right direction, right JSON round-trip. There is no test
-  that the generated tone rendered through the engine resembles the span it came
-  from. Present it as a starting point; it cannot recover the rig from a record.

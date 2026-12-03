@@ -13,15 +13,6 @@ public partial class MainWindow
 {
     private DockLayoutController? _dockController;
     private DockLayoutController? _topDockController;
-    private DockLayoutController? _sideDockController;
-
-    /// <summary>
-    ///     Whether the AI chat pane is in the side dock's layout. It stays there while the
-    ///     pane is hidden — hiding is the column's <c>IsVisible</c>, so the view is built,
-    ///     prewarmed and shown again without a rebuild — and leaves it only when the pane's
-    ///     own close or float-window close removes it.
-    /// </summary>
-    private bool _aiChatInLayout = true;
 
     /// <summary>The 3D-preview and timeline pop-out windows (<see cref="MainWindowPopOuts" />), built on
     /// first use: it holds no state until something pops out.</summary>
@@ -97,72 +88,17 @@ public partial class MainWindow
         _topDockController = new DockLayoutController(TopDock, topPanes) { FloatingWindowCreated = PrepareDockWindow };
         _topDockController.Rebuild();
 
-        InitializeSideDock(vm);
 
         // "Dock it back" on the card a floated pane leaves in its spot.
         DockInspectorHomeButton.Click += (_, _) => _dockController?.DockPaneHome("Inspector");
         DockSheetMusicHomeButton.Click += (_, _) => _topDockController?.DockPaneHome("SheetMusic");
     }
 
-    /// <summary>
-    /// The editor's right-hand dock: the AI chat pane. The toggle, the keybind, the
-    ///     palette and the View menu write <see cref="MainWindowViewModel.IsAiChatVisible" />,
-    ///     which shows the column (<see cref="SyncAiChatPane" />); the pane's own ✕ closes it.
-    /// </summary>
-    private void InitializeSideDock(MainWindowViewModel vm)
-    {
-        if (vm.AiChatPane is null) return;
-        var sidePanes = new List<DockPaneDefinition>
-        {
-            new()
-            {
-                Id = AiChatPaneId,
-                Title = vm.AiChatPane.PaneTitle,
-                Context = vm.AiChatPane,
-                IsVisible = () => _aiChatInLayout,
-                SetVisible = v =>
-                {
-                    _aiChatInLayout = v;
-                    if (!v) vm.IsAiChatVisible = false;
-                },
-                SetFloating = f => vm.IsAiChatFloating = f
-            }
-        };
-
-        _sideDockController = new DockLayoutController(SideDock, sidePanes) { FloatingWindowCreated = PrepareDockWindow };
-        _sideDockController.Rebuild();
-        DockAiChatHomeButton.Click += (_, _) => _sideDockController?.DockPaneHome(AiChatPaneId);
-    }
-
-    internal const string AiChatPaneId = "AiChat";
-
     /// <summary>A Dock float window is a top-level of the shell like the pop-outs: its key routes, scale and direction.</summary>
     private void PrepareDockWindow(Window window)
     {
         WireGlobalKeyRoutes(window);
         FloatingWindowShell.HostTemplated(window, WindowRootGrid);
-    }
-
-    /// <summary>The side dock (tests read its layout).</summary>
-    internal DockLayoutController? SideDockController => _sideDockController;
-
-    /// <summary>
-    ///     Follows <see cref="MainWindowViewModel.IsAiChatVisible" />: showing a pane its ✕
-    ///     closed puts it back in the layout; hiding a FLOATED pane closes its window too, so
-    ///     the toggle never leaves a chat window behind it.
-    /// </summary>
-    private void SyncAiChatPane(MainWindowViewModel vm)
-    {
-        if (_sideDockController is not { } side) return;
-        if (vm.IsAiChatVisible && !_aiChatInLayout)
-        {
-            _aiChatInLayout = true;
-            side.SetPaneVisible(AiChatPaneId, true);
-        }
-        else if (!vm.IsAiChatVisible && side.IsPaneFloating(AiChatPaneId))
-        {
-            side.SetPaneVisible(AiChatPaneId, false);
-        }
     }
 
     /// <summary>
@@ -197,9 +133,6 @@ public partial class MainWindow
         {
             _dockController?.RestoreState(state);
             _topDockController?.RestoreState(state);
-            // The chat pane's column visibility is its own setting (AppConfig.LayoutAiChatVisible);
-            // the snapshot says only where the pane is, so a "Closed" entry must not hide it.
-            if (state.Panes.ContainsKey(AiChatPaneId)) _sideDockController?.RestoreState(state);
         }
         catch (Exception ex)
         {
@@ -232,7 +165,6 @@ public partial class MainWindow
         var state = new DockLayoutState();
         _dockController?.CaptureState(state);
         _topDockController?.CaptureState(state);
-        _sideDockController?.CaptureState(state);
         vm.AppConfig.DockLayout = state;
     }
 
@@ -267,14 +199,9 @@ public partial class MainWindow
         cfg.LayoutSheetHeight = null;
         _shellLayout.UpdateSheetRowLayout(vm);
 
-        cfg.LayoutAiChatWidth = null;
-        _layout.ResetAiChatColumn(vm.IsAiChatVisible);
-
         // Rebuild so floated/closed panes come home docked.
         _dockController?.Rebuild();
         _topDockController?.Rebuild();
-        _aiChatInLayout = true;
-        _sideDockController?.Rebuild();
 
         // ...and so do the two pop-outs. They are NOT Dock.Avalonia panes, so
         // Rebuild() cannot see them: before this, "float the timeline, then

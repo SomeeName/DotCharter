@@ -1,7 +1,8 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:contracts="using:DotCharter.Presentation.Contracts.Dialogs">
 
-    <!-- The searchable gear picker's list (DeferredChoiceBox adds the GearPicker class to its box).
+    <!-- The lists of the gear picker (DeferredChoiceBox) and the tone-slot boxes (DeferredAutoCompleteBox).
          The popup's chrome (card, width, alignment) is set in code, where the field is known;
          these are the row states: hover, the keyboard-highlighted row, and the picked one. -->
     <Style Selector="AutoCompleteBox.GearPicker ListBoxItem">
@@ -17,5 +18,51 @@
     </Style>
     <Style Selector="AutoCompleteBox.GearPicker ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource FireRowSelectedFill}" />
+    </Style>
+
+    <!-- The gear picker's item may hold a group heading too (GearPickerParts.Row), so the item itself
+         paints nothing and the row inside it wears the states. -->
+    <Style Selector="ListBox.GearPicker ListBoxItem">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="ListBox.GearPicker ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.GearPicker ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.GearPicker ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.GearPicker ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.GearPicker Border.GearPickerRow">
+        <Setter Property="Padding" Value="8,5" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="ListBox.GearPicker ListBoxItem:pointerover Border.GearPickerRow">
+        <Setter Property="Background" Value="{DynamicResource FireSurfaceChip}" />
+    </Style>
+    <Style Selector="ListBox.GearPicker ListBoxItem:selected Border.GearPickerRow">
+        <Setter Property="Background" Value="{DynamicResource FireRowSelectedFill}" />
+    </Style>
+
+    <!-- A gear row's accessible name: the slot and what is in it. -->
+    <Style Selector="ListBox#GearSlotList > ListBoxItem" x:DataType="contracts:IToneGearSlot">
+        <Setter Property="AutomationProperties.Name">
+            <Setter.Value>
+                <MultiBinding StringFormat="{}{0}: {1}">
+                    <Binding Path="Label" />
+                    <Binding Path="GearDisplayName" />
+                </MultiBinding>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- While gear is dragged over the gear list: the slot under the pointer takes it, or refuses it. -->
+    <Style Selector="ListBox.DlgList > ListBoxItem.GearDropOk Border.DlgListRow">
+        <Setter Property="Background" Value="{DynamicResource FireAccentTint}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FireAccent}" />
+    </Style>
+    <Style Selector="ListBox.DlgList > ListBoxItem.GearDropNo Border.DlgListRow">
+        <Setter Property="Background" Value="{DynamicResource FireDangerTint}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FireDanger}" />
+    </Style>
+    <Style Selector="ListBox.DlgList > ListBoxItem.GearDragged">
+        <Setter Property="Opacity" Value="0.55" />
     </Style>
 </Styles>

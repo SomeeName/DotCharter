@@ -7,6 +7,7 @@ using FretAnchor = DotCharter.Core.Domain.Events.FretAnchor;
 using GuitarNote = DotCharter.Core.Domain.Guitar.GuitarNote;
 using HandShape = DotCharter.Core.Domain.Guitar.HandShape;
 using LyricEvent = DotCharter.Core.Domain.Vocals.LyricEvent;
+using Showlight = DotCharter.Core.Domain.Events.Showlight;
 using ToneChange = DotCharter.Core.Domain.Events.ToneChange;
 
 namespace DotCharter.Services.Editing.Selection;
@@ -24,6 +25,7 @@ public partial class SelectionService : ObservableObject, ISelectionService
     [ObservableProperty] private ToneChange? _hoveredTone;
     [ObservableProperty] private LyricEvent? _hoveredLyric;
     [ObservableProperty] private LyricEvent? _selectedLyric;
+    [ObservableProperty] private Showlight? _hoveredShowlight;
 
     [ObservableProperty] private Chord? _selectedChord;
     [ObservableProperty] private GuitarNote? _selectedNote;
@@ -43,6 +45,7 @@ public partial class SelectionService : ObservableObject, ISelectionService
         SelectedChords.CollectionChanged += (_, e) => { SelectedChord = SelectedChords.FirstOrDefault(); DropLyricIfNoteLaneGained(SelectedChords.Count, e); RaiseSelectionChanged(); };
         SelectedEventPoints.CollectionChanged += (_, _) => RaiseSelectionChanged();
         SelectedTones.CollectionChanged += (_, _) => RaiseSelectionChanged();
+        SelectedShowlights.CollectionChanged += (_, _) => RaiseSelectionChanged();
         SelectedHandShapes.CollectionChanged += (_, e) => { DropLyricIfNoteLaneGained(SelectedHandShapes.Count, e); RaiseSelectionChanged(); };
         SelectedAnchors.CollectionChanged += (_, e) => { DropLyricIfNoteLaneGained(SelectedAnchors.Count, e); RaiseSelectionChanged(); };
     }
@@ -87,6 +90,7 @@ public partial class SelectionService : ObservableObject, ISelectionService
     public ObservableCollection<ToneChange> SelectedTones { get; } = new BulkObservableCollection<ToneChange>();
     public ObservableCollection<HandShape> SelectedHandShapes { get; } = new BulkObservableCollection<HandShape>();
     public ObservableCollection<FretAnchor> SelectedAnchors { get; } = new BulkObservableCollection<FretAnchor>();
+    public ObservableCollection<Showlight> SelectedShowlights { get; } = new BulkObservableCollection<Showlight>();
 
     public ObservableCollection<GuitarNote> PreviewNotes { get; } = new BulkObservableCollection<GuitarNote>();
     public ObservableCollection<Chord> PreviewChords { get; } = new BulkObservableCollection<Chord>();
@@ -102,6 +106,7 @@ public partial class SelectionService : ObservableObject, ISelectionService
         SelectedTones.Clear();
         SelectedHandShapes.Clear();
         SelectedAnchors.Clear();
+        SelectedShowlights.Clear();
         // SelectedLyric is a CONTENT selection like the six collections, it is
         // just scalar. It must be dropped by every clear: after a project swap
         // (ChartEditorViewModel.ApplyProject) or a whole-project tool's snapshot
@@ -136,6 +141,7 @@ public partial class SelectionService : ObservableObject, ISelectionService
         HoveredTone = null;
         HoveredAnchor = null;
         HoveredLyric = null;
+        HoveredShowlight = null;
         HoveredTimeMs = -1.0;
         HoveredStringIndex = -1;
     }

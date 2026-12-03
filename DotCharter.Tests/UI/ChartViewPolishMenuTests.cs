@@ -90,7 +90,7 @@ public sealed class ChartViewPolishMenuTests
     public void TheToolsGroupsAndTheirRowsUseTheAppIconSet()
     {
         var tools = Load("ToolsMenu.axaml");
-        foreach (var key in new[] { "IconPulse", "IconChat", "IconSheetMusic", "IconTune", "IconLightbulb" })
+        foreach (var key in new[] { "IconPulse", "IconSheetMusic", "IconTune", "IconLightbulb" })
             Assert.Contains($"{{DynamicResource {key}}}", tools.ToString());
     }
 

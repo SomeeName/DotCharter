@@ -69,7 +69,7 @@
                         <TextBlock x:Name="TotalText" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap"
                                    Theme="{DynamicResource DlgHintText}" Classes="DlgHint" Text="{Binding TotalSummary}" />
                         <StackPanel Grid.Column="1" Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">
-                            <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Action_Cancel}"
+                            <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
                                     Command="{Binding CancelCommand}" IsCancel="True" />
                             <Button x:Name="ApplyButton" Classes="DlgAction Primary" Content="{localization:Loc Dialog_FixChart_Apply}"
                                     AutomationProperties.Name="{localization:Loc Dialog_FixChart_Apply}"

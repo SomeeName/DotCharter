@@ -1,3 +1,4 @@
+using DotCharter.Tone.Audio.Engine;
 using DotCharter.Tone.Audio.Midi;
 
 namespace DotCharter.Tone.Audio.Abstractions;
@@ -59,6 +60,12 @@ public interface IAudioDeviceControl
     event EventHandler<AudioDeviceReconnectedEventArgs>? DeviceReconnected;
 
     void ApplyAudioConfiguration(RigConfig config);
+
+    /// <summary>
+    ///     Sets the master-bus limiter on the running engine at once, with no device
+    ///     restart. The service keeps the value and replays it on every engine rebuild.
+    /// </summary>
+    void SetMasterLimiter(MasterLimiterSetting setting);
     void EnsureAsioDevicesProbed(RigConfig config);
     void EnsureWasapiDevicesProbed(RigConfig config);
 

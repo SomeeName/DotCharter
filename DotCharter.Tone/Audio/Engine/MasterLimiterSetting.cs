@@ -47,15 +47,16 @@ public readonly record struct MasterLimiterSetting(bool Enabled, float CeilingDb
     public static MasterLimiterSetting FromConfig(RigConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
+        return Create(config.EnableMasterLimiter, config.MasterLimiterCeilingDb);
+    }
 
-        var ceiling = config.MasterLimiterCeilingDb;
+    /// <summary>The switch and ceiling a user picked (Settings ▸ Audio), clamped the way the engine will take them.</summary>
+    public static MasterLimiterSetting Create(bool enabled, float ceilingDb)
+    {
         // NaN / ±infinity is a REJECT native-side, not a clamp, so it never
         // reaches the engine: fall back to the shipped ceiling instead.
-        if (!float.IsFinite(ceiling)) ceiling = Default.CeilingDb;
+        if (!float.IsFinite(ceilingDb)) ceilingDb = Default.CeilingDb;
 
-        return new MasterLimiterSetting(
-            config.EnableMasterLimiter,
-            Math.Clamp(ceiling, MinCeilingDb, MaxCeilingDb),
-            Default.ReleaseMs);
+        return new MasterLimiterSetting(enabled, Math.Clamp(ceilingDb, MinCeilingDb, MaxCeilingDb), Default.ReleaseMs);
     }
 }

@@ -197,9 +197,7 @@ public sealed partial class RocksmithExportDialogViewModelTests : IDisposable
                 DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy,
                 history, State, Config, FakeLocalization.English(), logger);
             return new ToneDesignerViewModel(services, Storage,
-                FakeTonelabSession.Targets(new TonePreviewSession(chain, new DotCharter.Tone.Audio.Dsp.RsToneConversion.DcRigApplier(chain))),
-                new ToneDesignerTools(new DotCharter.Services.Editing.Tones.ToneGenerationRun(history,
-                    new DotCharter.Tone.Infrastructure.Storage.ExportTargetWriter(), logger), new DotCharter.Presentation.Dialogs.DialogsSlot()), Memory,
+                FakeTonelabSession.Targets(new TonePreviewSession(chain, new DotCharter.Tone.Audio.Dsp.RsToneConversion.DcRigApplier(chain))), Memory,
                 DotCharter.Services.Plugins.PackageFeatures.All);
         }
     }

@@ -95,6 +95,10 @@ public partial class FrameSnapshot
     public RenderChordNote[] GhostChordNotes = [];
     public RenderChord[] GhostChords = [];
     public int StringCount;
+
+    /// <summary>Which strings sit below the low E, for the colour lookup (<see cref="StringColorLayout" />),
+    /// taken once per snapshot from the arrangement's tuning.</summary>
+    public StringColorLayout StringColors = StringColorLayout.Standard(6);
     public int TemplateCount;
     public RenderChordTemplate[] Templates = [];
     public int ToneCount;
@@ -319,6 +323,7 @@ public partial class FrameSnapshot
         // ChartData) — there is no project-level fallback in the middle
         // of this expression, since a second copy would go stale.
         StringCount = ctx.Arrangement?.Tuning is { Length: > 0 } t ? t.Length : 6;
+        StringColors = StringColorLayout.Of(ctx.Arrangement);
         DebugText = ctx.DebugText;
         BendValueCount = 0;
 

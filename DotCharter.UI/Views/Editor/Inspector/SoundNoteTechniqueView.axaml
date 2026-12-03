@@ -16,19 +16,19 @@
             <TextBlock Grid.Row="0" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowLabel" VerticalAlignment="Center"
                        Text="{localization:Loc Inspector_Mute}" />
             <WrapPanel Grid.Row="0" Grid.Column="1" x:Name="NoteMuteRow" Orientation="Horizontal" LineSpacing="{StaticResource SpaceXxs}">
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Content="—"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="—"
                               AutomationProperties.Name="{localization:Loc Inspector_None}"
                               ToolTip.Tip="{localization:Loc Inspector_None}"
                               IsChecked="{Binding Staged.NoteTechnique.Mute, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetMuteCommand}" CommandParameter="0" />
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg"
                               AutomationProperties.Name="{localization:Loc Inspector_FullMute}"
                               ToolTip.Tip="{localization:Loc Inspector_FullMute}"
                               IsChecked="{Binding Staged.NoteTechnique.Mute, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetMuteCommand}" CommandParameter="1">
                     <PathIcon Data="{DynamicResource IconTechMute}" />
                 </ToggleButton>
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg"
                               AutomationProperties.Name="{localization:Loc Inspector_PalmMute}"
                               ToolTip.Tip="{localization:Loc Inspector_PalmMute}"
                               IsChecked="{Binding Staged.NoteTechnique.Mute, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2, Mode=OneWay}"
@@ -39,26 +39,26 @@
             <TextBlock Grid.Row="1" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowLabel" VerticalAlignment="Center"
                        Text="{localization:Loc Inspector_Hopo}" />
             <WrapPanel Grid.Row="1" Grid.Column="1" x:Name="NoteHopoRow" Orientation="Horizontal" LineSpacing="{StaticResource SpaceXxs}">
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Content="—"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="—"
                               AutomationProperties.Name="{localization:Loc Inspector_None}"
                               ToolTip.Tip="{localization:Loc Inspector_None}"
                               IsChecked="{Binding Staged.NoteTechnique.Hopo, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetHopoCommand}" CommandParameter="0" />
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg"
                               AutomationProperties.Name="{localization:Loc Inspector_HammerOn}"
                               ToolTip.Tip="{localization:Loc Inspector_HammerOn}"
                               IsChecked="{Binding Staged.NoteTechnique.Hopo, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetHopoCommand}" CommandParameter="1">
                     <PathIcon Data="{DynamicResource IconTechHammerOn}" />
                 </ToggleButton>
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg"
                               AutomationProperties.Name="{localization:Loc Inspector_PullOff}"
                               ToolTip.Tip="{localization:Loc Inspector_PullOff}"
                               IsChecked="{Binding Staged.NoteTechnique.Hopo, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetHopoCommand}" CommandParameter="2">
                     <PathIcon Data="{DynamicResource IconTechPullOff}" />
                 </ToggleButton>
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg"
                               AutomationProperties.Name="{localization:Loc Inspector_Tap}"
                               ToolTip.Tip="{localization:Loc Inspector_Tap}"
                               IsChecked="{Binding Staged.NoteTechnique.Hopo, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=3, Mode=OneWay}"
@@ -69,19 +69,19 @@
             <TextBlock Grid.Row="2" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowLabel" VerticalAlignment="Center"
                        Text="{localization:Loc Inspector_Harmonic}" />
             <WrapPanel Grid.Row="2" Grid.Column="1" x:Name="NoteHarmonicRow" Orientation="Horizontal" LineSpacing="{StaticResource SpaceXxs}">
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Content="—"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="—"
                               AutomationProperties.Name="{localization:Loc Inspector_None}"
                               ToolTip.Tip="{localization:Loc Inspector_None}"
                               IsChecked="{Binding Staged.NoteTechnique.Harmonic, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetHarmonicCommand}" CommandParameter="0" />
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg"
                               AutomationProperties.Name="{localization:Loc Inspector_Normal}"
                               ToolTip.Tip="{localization:Loc Inspector_Normal}"
                               IsChecked="{Binding Staged.NoteTechnique.Harmonic, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetHarmonicCommand}" CommandParameter="1">
                     <PathIcon Data="{DynamicResource IconTechHarmonic}" />
                 </ToggleButton>
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg"
                               AutomationProperties.Name="{localization:Loc Inspector_Pinch}"
                               ToolTip.Tip="{localization:Loc Inspector_Pinch}"
                               IsChecked="{Binding Staged.NoteTechnique.Harmonic, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2, Mode=OneWay}"
@@ -92,19 +92,19 @@
             <TextBlock Grid.Row="3" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowLabel" VerticalAlignment="Center"
                        Text="{localization:Loc Inspector_Picking}" />
             <WrapPanel Grid.Row="3" Grid.Column="1" x:Name="NotePickingRow" Orientation="Horizontal" LineSpacing="{StaticResource SpaceXxs}">
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Content="—"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="—"
                               AutomationProperties.Name="{localization:Loc Inspector_None}"
                               ToolTip.Tip="{localization:Loc Inspector_None}"
                               IsChecked="{Binding Staged.NoteTechnique.BassPicking, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetBassPickingCommand}" CommandParameter="0" />
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg"
                               AutomationProperties.Name="{localization:Loc Inspector_Pop}"
                               ToolTip.Tip="{localization:Loc Inspector_Pop}"
                               IsChecked="{Binding Staged.NoteTechnique.BassPicking, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1, Mode=OneWay}"
                               Command="{Binding Staged.NoteTechnique.SetBassPickingCommand}" CommandParameter="1">
                     <PathIcon Data="{DynamicResource IconTechPop}" />
                 </ToggleButton>
-                <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg"
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg"
                               AutomationProperties.Name="{localization:Loc Inspector_Slap}"
                               ToolTip.Tip="{localization:Loc Inspector_Slap}"
                               IsChecked="{Binding Staged.NoteTechnique.BassPicking, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2, Mode=OneWay}"

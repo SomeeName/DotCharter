@@ -367,9 +367,7 @@ public sealed class SurfaceShowRewarmUiPerfSmokeTests(ITestOutputHelper output)
             DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<IChartEditorSurface>().Proxy,
             history, new ProjectState { ActiveProject = project }, new FakeConfigurationService(),
             FakeLocalization.English(), logger);
-        return new ToneDesignerViewModel(edit, new FakeFileStorageService(), FakeTonelabSession.Targets(new TonePreviewSession(chain, new DcRigApplier(chain))),
-            new ToneDesignerTools(new DotCharter.Services.Editing.Tones.ToneGenerationRun(history,
-                new DotCharter.Tone.Infrastructure.Storage.ExportTargetWriter(), logger), new DotCharter.Presentation.Dialogs.DialogsSlot()), new DialogMemory(),
+        return new ToneDesignerViewModel(edit, new FakeFileStorageService(), FakeTonelabSession.Targets(new TonePreviewSession(chain, new DcRigApplier(chain))), new DialogMemory(),
             DotCharter.Services.Plugins.PackageFeatures.All);
     }
 

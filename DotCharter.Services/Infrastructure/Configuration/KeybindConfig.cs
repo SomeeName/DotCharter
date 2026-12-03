@@ -44,6 +44,14 @@ public partial class KeybindConfig : ObservableObject
     /// </summary>
     public int MigrationVersion { get; set; }
 
+    /// <summary>
+    ///     The preset the chords were last set from in Settings ▸ Keybinds
+    ///     (<see cref="KeybindPresets" />). The chords may have been edited since;
+    ///     the page then says "Custom (based on …)". A file written before presets
+    ///     existed reads as <see cref="KeybindPreset.DotCharter" />.
+    /// </summary>
+    [ObservableProperty] private KeybindPreset _preset;
+
     // --- Transport ---
     [ObservableProperty] private KeyChord _playPause = new(Key.Space);
     [ObservableProperty] private KeyChord _toggleMetronome = new(Key.M);
@@ -445,8 +453,6 @@ public partial class KeybindConfig : ObservableObject
     /// migrates a config still holding the old default.</summary>
     [ObservableProperty] private KeyChord _togglePreview3D = new(Key.P, KeyModifiers.Control);
 
-    /// <summary>The AI chat pane: <c>Ctrl+Shift+A</c>, A for AI; it was free.</summary>
-    [ObservableProperty] private KeyChord _toggleAiChat = new(Key.A, KeyModifiers.Control | KeyModifiers.Shift);
 
     [ObservableProperty] private KeyChord _tapLyric = new(Key.Space, KeyModifiers.Control);
 

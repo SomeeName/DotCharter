@@ -50,6 +50,9 @@ public class PhrasePreviewControl : Control
         if (entry == null || bounds.Width <= 2 * SidePadding || bounds.Height <= 4) return;
 
         var strings = Math.Max(1, entry.Source.StringCount);
+        var source = entry.Source;
+        var colors = StringColorLayout.FromTuning(strings, source.ArrangementType == ArrangementType.Bass,
+            source.TuningOffsets.Count > 0 ? source.TuningOffsets[0] : 0);
         var laneHeight = Math.Max(MinLaneHeight, bounds.Height / strings);
         var plotWidth = bounds.Width - 2 * SidePadding;
         var span = Math.Max(MinSpanInBeats, entry.LengthInBeats);
@@ -85,7 +88,7 @@ public class PhrasePreviewControl : Control
         foreach (var note in entry.Payload.Notes)
         {
             DrawSound(context, note.StringIndex, note.Fret, X(note.Position),
-                X(note.Position + note.Sustain), LaneY(note.StringIndex), strings);
+                X(note.Position + note.Sustain), LaneY(note.StringIndex), colors);
         }
 
         foreach (var chord in entry.Payload.Chords)
@@ -93,15 +96,15 @@ public class PhrasePreviewControl : Control
             foreach (var chordNote in chord.ChordNotes)
             {
                 DrawSound(context, chordNote.StringIndex, chordNote.Fret, X(chord.Position),
-                X(chord.Position + chordNote.Sustain), LaneY(chordNote.StringIndex), strings);
+                X(chord.Position + chordNote.Sustain), LaneY(chordNote.StringIndex), colors);
             }
         }
     }
 
     private static void DrawSound(DrawingContext context, int stringIndex, int fret,
-        double x, double sustainEnd, double y, int stringCount)
+        double x, double sustainEnd, double y, StringColorLayout colors)
     {
-        var brush = ChartTheme.StringBrushFor(Math.Abs(stringIndex), stringCount);
+        var brush = ChartTheme.StringBrushFor(Math.Abs(stringIndex), colors);
 
         if (sustainEnd > x + 2)
             context.FillRectangle(brush, new Rect(x, y - 1, sustainEnd - x, 2));

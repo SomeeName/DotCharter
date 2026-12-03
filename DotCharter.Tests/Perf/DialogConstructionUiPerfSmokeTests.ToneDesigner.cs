@@ -63,7 +63,6 @@ public sealed partial class DialogConstructionUiPerfSmokeTests
                 var editor = Region("ToneEditor");
                 var gear = Region("GearListFrame");
                 var slots = Region("ArrangementSlotsCard");
-                var imported = Region("ImportedTonesCard");
 
                 // ── …side by side, in the mockup's order ─────────────────────
                 double LeftIn(Control c) => (c.TranslatePoint(new Point(0, 0), dialog) ?? default).X;
@@ -71,7 +70,6 @@ public sealed partial class DialogConstructionUiPerfSmokeTests
                     "the Tone Designer's three columns are not laid out left to right " +
                     $"(tones {LeftIn(tones):0}, editor {LeftIn(editor):0}, slots {LeftIn(slots):0}) — " +
                     "the body's ColumnDefinitions never reached it");
-                Assert.Equal(LeftIn(slots), LeftIn(imported), 1.0);
                 Assert.Equal(212, tones.Bounds.Width, 1.0);
 
                 // ── the project tones: one row each, and the picked one is the
@@ -184,47 +182,54 @@ public sealed partial class DialogConstructionUiPerfSmokeTests
     }
 
     /// <summary>
-    ///     Without the package reader (#887) the Tone Designer has no "Import from PSARC"
-    ///     chip and no IMPORTED TONES section — absent, not greyed — while its three columns
-    ///     still lay out and Generate (which reads the project's own audio) stays.
+    ///     #1143: the rail is three rows of two buttons inside its 212 px column, none clipped in any language, and the
+    ///     imported-tones card is there only while it holds tones. Without the package reader (#887) the one Import
+    ///     button stays and its tip leaves packages out.
     /// </summary>
-    [Fact]
-    public async Task ToneDesigner_WithoutThePackageReader_HasNoPackageImport_AndStillLaysOut()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ToneDesigner_TheRail_IsThreeRows_AndNothingIsClipped(bool packages)
     {
         await HeadlessSessionFixture.Dispatch(() =>
         {
-            var off = CreateToneDesignerViewModel(features: DotCharter.Services.Plugins.PackageFeatures.None);
-            var dialog = new ToneDesignerDialogView { DataContext = off };
+            var vm = CreateToneDesignerViewModel(features: packages ? DotCharter.Services.Plugins.PackageFeatures.All : DotCharter.Services.Plugins.PackageFeatures.None);
+            var dialog = new ToneDesignerDialogView { DataContext = vm };
             WithLaidOutDialog(dialog, () =>
             {
                 Control Named(string name) => Descendants<Control>(dialog).First(c => c.Name == name);
+                var rail = Named("ToneRailActions");
+                var buttons = Descendants<Button>(rail).ToList();
+                Assert.Equal(["AddToneChip", "ImportFromToneRigChip", "DuplicateToneChip", "DeleteToneChip", "ImportChip", "ExportChip"], buttons.Select(b => b.Name));
+                Assert.Equal(3, buttons.Select(b => Math.Round(b.TranslatePoint(default, rail)!.Value.Y)).Distinct().Count());
+                Assert.True(rail.Bounds.Width <= 213, $"the rail is {rail.Bounds.Width:0} px wide");
+                foreach (var name in new[] { "UndoChip", "RedoChip" })
+                    Assert.True(Named(name).IsEffectivelyVisible && Named(name).Bounds is { Width: > 1, Height: > 1 }, $"{name} laid out {Named(name).Bounds}");
+                foreach (var button in buttons)
+                {
+                    Assert.True(button.Bounds is { Width: > 1, Height: > 1 } && button.IsEffectivelyVisible, $"{button.Name} laid out {button.Bounds}");
+                    Assert.True(button.TranslatePoint(new Point(button.Bounds.Width, 0), rail)!.Value.X <= rail.Bounds.Width + 1, $"{button.Name} runs past the rail");
+                    var label = Descendants<TextBlock>(button).First();
+                    var ideal = new TextBlock { Text = label.Text, FontSize = label.FontSize, FontFamily = label.FontFamily, FontWeight = label.FontWeight };
+                    ideal.Measure(Size.Infinity);
+                    Assert.True(label.Bounds.Width + 1 >= ideal.DesiredSize.Width,
+                        $"{button.Name} '{label.Text}' has {label.Bounds.Width:0.0} px and needs {ideal.DesiredSize.Width:0.0}");
+                }
 
-                foreach (var name in new[] { "ToneListFrame", "ToneEditor", "GearListFrame", "ArrangementSlotsCard" })
-                    Assert.True(Named(name).Bounds is { Width: > 1, Height: > 1 }, $"{name} laid out {Named(name).Bounds}");
-                Assert.False(Named("ImportFromPackageChip").IsVisible, "the package import chip is still offered");
-                Assert.False(Named("ImportedTonesCard").IsVisible, "the imported-tones section is still offered");
-                Assert.True(off.GenerateTonesFromAudioCommand.CanExecute(null));
+                Assert.Equal(vm.ImportTip, ToolTip.GetTip(Named("ImportChip")));
+                Assert.Equal(packages, vm.ImportTip.Contains(".psarc", StringComparison.Ordinal));
+                Assert.False(Named("ImportedTonesCard").IsEffectivelyVisible, "an empty imported-tones card is shown");
             });
-            off.CloseCommand.Execute(null);
-
-            var on = CreateToneDesignerViewModel();
-            var withReader = new ToneDesignerDialogView { DataContext = on };
-            WithLaidOutDialog(withReader, () =>
-            {
-                Assert.True(Descendants<Control>(withReader).First(c => c.Name == "ImportFromPackageChip").IsEffectivelyVisible);
-                Assert.True(Descendants<Control>(withReader).First(c => c.Name == "ImportedTonesCard").IsEffectivelyVisible);
-            });
-            on.CloseCommand.Execute(null);
+            vm.CloseCommand.Execute(null);
         }, CancellationToken.None);
     }
 
     /// <summary>
-    ///     "Import tone file…" sits in the tones rail in EVERY build (it reads a file the charter
-    ///     picked, not a game package): the chip lays out inside the rail, and pressing it drives
+    ///     "Import…" sits in the tones rail in EVERY build: the chip lays out inside the rail, and pressing it drives
     ///     the real command — a DLC Builder tone file lands in the project's tone list.
     /// </summary>
     [Fact]
-    public async Task ToneDesigner_OffersTheToneFileImport_InEveryBuild_AndItDrivesTheCommand()
+    public async Task ToneDesigner_OffersTheImport_InEveryBuild_AndItDrivesTheCommand()
     {
         var file = Path.Combine(Path.GetTempPath(), "dc-tonefile-" + Guid.NewGuid().ToString("N") + ".tone2014.xml");
         await File.WriteAllTextAsync(file, DotCharter.Tests.Audio.Dsp.Tones.ToneFileFixtures.ToolkitXml, CancellationToken.None);
@@ -237,19 +242,19 @@ public sealed partial class DialogConstructionUiPerfSmokeTests
                 var dialog = new ToneDesignerDialogView { DataContext = vm };
                 WithLaidOutDialog(dialog, () =>
                 {
-                    var chip = Assert.IsType<Button>(Descendants<Control>(dialog).First(c => c.Name == "ImportToneFileChip"));
+                    var chip = Assert.IsType<Button>(Descendants<Control>(dialog).First(c => c.Name == "ImportChip"));
                     Assert.True(chip.IsEffectivelyVisible, "the tone-file import chip is not offered");
                     Assert.True(chip.Bounds is { Width: > 1, Height: > 1 }, $"the chip laid out {chip.Bounds}");
                     var rail = Descendants<Control>(dialog).First(c => c.Name == "ToneListFrame");
                     Assert.True(chip.TranslatePoint(new Point(chip.Bounds.Width, 0), rail)?.X <= rail.Bounds.Width + 1,
                         "the chip runs past the right edge of the tones rail");
-                    Assert.Same(vm.ImportToneFileCommand, chip.Command);
+                    Assert.Same(vm.ImportCommand, chip.Command);
 
                     var before = vm.ProjectTones.Count;
                     // The command resumes on this dispatcher after reading the file: pump it until the
                     // command's own task ends, never block it. The minute is a deadlock detector.
                     chip.Command!.Execute(null);
-                    var import = ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)vm.ImportToneFileCommand).ExecutionTask;
+                    var import = ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)vm.ImportCommand).ExecutionTask;
                     Assert.NotNull(import);
                     var deadlock = System.Diagnostics.Stopwatch.StartNew();
                     while (!import.IsCompleted && deadlock.Elapsed < TimeSpan.FromSeconds(60))
@@ -342,8 +347,6 @@ public sealed partial class DialogConstructionUiPerfSmokeTests
             history, state, new FakeConfigurationService(), DotCharter.Localization.LocalizationService.Instance, logger);
         var vm = new DotCharter.Presentation.Screens.Dialogs.ToneDesignerViewModel(services, storage ?? new FakeFileStorageService(),
             FakeTonelabSession.Targets(new DotCharter.Presentation.Screens.Dialogs.TonePreviewSession(chain, new DcRigApplier(chain))),
-            new DotCharter.Presentation.Screens.Dialogs.ToneDesignerTools(new DotCharter.Services.Editing.Tones.ToneGenerationRun(history,
-                new DotCharter.Tone.Infrastructure.Storage.ExportTargetWriter(), logger), new DotCharter.Presentation.Dialogs.DialogsSlot()),
             new DotCharter.Presentation.Screens.Dialogs.DialogMemory(), features ?? DotCharter.Services.Plugins.PackageFeatures.All);
         vm.Preview.OffThreadRunner = action =>
         {

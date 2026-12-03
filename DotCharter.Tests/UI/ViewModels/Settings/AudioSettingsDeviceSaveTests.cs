@@ -24,15 +24,12 @@ public sealed class AudioSettingsDeviceSaveTests
     {
         var (vm, config) = NewVm();
         var c = config.AppConfig;
-        c.WasapiOutputDevice = 4;
         c.WasapiOutputDeviceName = "Focusrite USB (Speakers)";
-        c.AsioOutputDevice = 2;
         c.AsioOutputDeviceName = "Focusrite USB ASIO";
         c.WasapiInputDevice = 7;
         c.WasapiInputDeviceName = "Line In (Focusrite)";
         c.AsioInputDevice = 1;
         c.AsioInputDeviceName = "Focusrite USB ASIO";
-        c.StreamingMirrorDevice = 3;
         c.StreamingMirrorDeviceName = "VoiceMeeter Input";
 
         vm.Open();                        // the probe's PostNormal is never drained
@@ -41,14 +38,11 @@ public sealed class AudioSettingsDeviceSaveTests
         vm.SaveCommand.Execute(null);
 
         var after = config.AppConfig;
-        Assert.Equal(4, after.WasapiOutputDevice);
         Assert.Equal("Focusrite USB (Speakers)", after.WasapiOutputDeviceName);
-        Assert.Equal(2, after.AsioOutputDevice);
         Assert.Equal("Focusrite USB ASIO", after.AsioOutputDeviceName);
         Assert.Equal(7, after.WasapiInputDevice);
         Assert.Equal("Line In (Focusrite)", after.WasapiInputDeviceName);
         Assert.Equal(1, after.AsioInputDevice);
-        Assert.Equal(3, after.StreamingMirrorDevice);
         Assert.Equal("VoiceMeeter Input", after.StreamingMirrorDeviceName);
     }
 
@@ -73,11 +67,9 @@ public sealed class AudioSettingsDeviceSaveTests
         vm.SaveCommand.Execute(null);
 
         var after = config.AppConfig;
-        Assert.Equal(1, after.WasapiOutputDevice);
         Assert.Equal("Focusrite USB (Speakers)", after.WasapiOutputDeviceName);
         Assert.Equal(0, after.WasapiInputDevice);
         Assert.Equal("Line In (Focusrite)", after.WasapiInputDeviceName);
-        Assert.Equal(0, after.StreamingMirrorDevice);
         Assert.Equal("VoiceMeeter Input", after.StreamingMirrorDeviceName);
     }
 

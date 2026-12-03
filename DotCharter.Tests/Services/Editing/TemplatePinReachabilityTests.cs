@@ -28,8 +28,7 @@ public sealed class TemplatePinReachabilityTests
         ("DotCharter.Core/Utilities/HandShapeAutoTemplate.cs", nameof(TemplatePinTests.HandShapeAutoTemplate_NeverRebuildsAPinnedGrip)),
         ("DotCharter.UI/Input/TimelineWheelAdjuster.cs", nameof(TemplatePinTests.HandShapeAutoTemplate_NeverRebuildsAPinnedGrip)),
         ("DotCharter.UI/ViewModels/Panels/ChordTemplateFingeringBackfill.cs", "AutoFill_LeavesAPinnedTemplateAsItIs"),
-        ("DotCharter.Services/Editing/Sync/ArrangementRuleSync.cs", nameof(ArrangementRuleSyncTests.APinnedTargetOccurrence_IsNeverOverwritten_AnUnpinnedControlIs)),
-        ("DotCharter.Services/Ai/Chart/AiChartApplier.cs", "An_AI_fingering_never_moves_a_chord_off_a_pinned_template")
+        ("DotCharter.Services/Editing/Sync/ArrangementRuleSync.cs", nameof(ArrangementRuleSyncTests.APinnedTargetOccurrence_IsNeverOverwritten_AnUnpinnedControlIs))
     ];
 
     /// <summary>Files that call a verb below but never rewrite a template that already exists.</summary>
@@ -44,7 +43,6 @@ public sealed class TemplatePinReachabilityTests
         ["DotCharter.Services/Editing/HandShapes/HandShapeSuggester.cs"] = "fingers a probe clone for a suggested bar's label",
         ["DotCharter.Services/Parsing/GuitarPro/ChordHandShapeBuilder.cs"] = "import: fingers a template it has just minted",
         ["DotCharter.Services/Parsing/GuitarPro/GpHandShapeBuilder.cs"] = "import: fingers a template it has just minted",
-        ["DotCharter.Services/Ai/Chart/AiChartPrompt.cs"] = "reads the free grips to describe them; FreeGripResolver asks IsPinned",
         ["DotCharter.Services/Editing/FretAnchors/ImportFhpPass.cs"] = "delegates to FollowAuthored and FreeGripResolver, which ask IsPinned",
         ["DotCharter.Services/Editing/Maintenance/FhpGenerationCommands.cs"] = "Generate FHP: delegates to FreeGripResolver, which asks IsPinned",
         ["DotCharter.UI/ViewModels/Panels/ChordDisplayTemplates.cs"] = "the display seed of an UNTEMPLATED chord, a probe never added"

@@ -23,10 +23,7 @@ from one rule class. A rule only reports; it never edits the chart.
 5. **Add an auto-fix, if there is a safe one.** See
    `DotCharter.Services/Editing/Fixing/ArrangementAutoFixService.cs`. A fix must be
    a fixed point: running it twice changes nothing more.
-6. **Decide what the AI chart pass does with it.** Every production rule must be
-   either in the AI pass's rule gate or listed with a reason in
-   `DotCharter.Tests/Ai/Chart/AiChartRuleGateCoverageTests.cs`.
-7. **Check what the rule reads.** Phrases live in two stores, and a rule that reads
+6. **Check what the rule reads.** Phrases live in two stores, and a rule that reads
    only one is silent on the other. Read
    `docs/agents/services/editing-invariants/validation-and-fixing.md` first.
 

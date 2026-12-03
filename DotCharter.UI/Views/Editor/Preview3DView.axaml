@@ -72,6 +72,11 @@
             <Setter Property="Padding" Value="8,6" />
             <Setter Property="MinWidth" Value="0" />
         </Style>
+        <!-- The ghost draws a 1 px frame the old Subtle did not, so its padding is one
+             pixel less on every side and the icon buttons keep their old box (#1097). -->
+        <Style Selector="Button.FireGhost.GameIcon">
+            <Setter Property="Padding" Value="7,5" />
+        </Style>
         <Style Selector="ToggleButton.GameIcon:checked /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource AccentSubtle}" />
         </Style>
@@ -248,14 +253,6 @@
 
                 <!-- Quick toggles for the Vulkan eye candy — the same flags
                      as Settings → Graphics, surfaced where the effect is. -->
-                <!-- The highway screenshot (#494): File ▸ Export and F12 reach the same command. -->
-                <Button x:Name="ScreenshotButton" Grid.Column="10" Classes="HudAction"
-                        Command="{Binding Export.CaptureHighwayScreenshotCommand}"
-                        AutomationProperties.Name="{localization:Loc Menu_Screenshot}"
-                        ToolTip.Tip="{localization:Loc Preview3D_Screenshot_Tip}">
-                    <PathIcon Data="{DynamicResource IconCamera}"
-                              Width="12" Height="12" />
-                </Button>
                 <DropDownButton Grid.Column="12" Classes="HudAction"
                                 Content="{localization:Loc Preview3D_Effects}"
                                 ToolTip.Tip="{localization:Loc Preview3D_Effects_Tip}">
@@ -294,13 +291,13 @@
                 <!-- LEFT: quiet transport + subordinate context. -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal"
                             Spacing="{StaticResource SpaceXs}" VerticalAlignment="Center">
-                    <Button Theme="{StaticResource SubtleButton}" Classes="Subtle GameIcon"
+                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row GameIcon"
                             Command="{Binding PauseGameplayRunCommand}"
                             AutomationProperties.Name="{localization:Loc Gameplay_Pause_Tip}"
                             ToolTip.Tip="{localization:Loc Gameplay_Pause_Tip}">
                         <PathIcon Data="{DynamicResource IconPause}" Width="14" Height="14" />
                     </Button>
-                    <Button Theme="{StaticResource SubtleButton}" Classes="Subtle GameIcon"
+                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row GameIcon"
                             Command="{Binding EndGameplayRunCommand}"
                             AutomationProperties.Name="{localization:Loc Gameplay_EndRun_Tip}"
                             ToolTip.Tip="{localization:Loc Gameplay_EndRun_Tip}">

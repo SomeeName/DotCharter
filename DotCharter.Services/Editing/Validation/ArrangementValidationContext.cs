@@ -538,7 +538,21 @@ public sealed class ArrangementValidationContext
     {
         if (!_chordStringIndexes.TryGetValue(level, out var index))
             _chordStringIndexes[level] = index = new LevelChordStringIndex(level.Chords);
-        return index.LastBefore(before, stringIndex);
+        return index.LastBefore(before, stringIndex) is { } e ? (e.Position, e.Fret) : null;
+    }
+
+    /// <summary>
+    ///     The same chord <see cref="PreviousChordOnStringBefore" /> finds, with the fret that string
+    ///     ENDS on: its slide target when the chord note slides (pitched or not), else its fret. This is
+    ///     the fret the string is on when the next sound starts, which is what the hammer-on/pull-off
+    ///     same-fret check compares against.
+    /// </summary>
+    public (FractionalPosition Position, int EndFret)? PreviousChordEndOnStringBefore(
+        ChartLevel level, FractionalPosition before, int stringIndex)
+    {
+        if (!_chordStringIndexes.TryGetValue(level, out var index))
+            _chordStringIndexes[level] = index = new LevelChordStringIndex(level.Chords);
+        return index.LastBefore(before, stringIndex) is { } e ? (e.Position, e.EndFret) : null;
     }
 
     /// <summary>
@@ -549,12 +563,12 @@ public sealed class ArrangementValidationContext
     /// </summary>
     private sealed class LevelChordStringIndex
     {
-        private readonly Dictionary<int, List<(FractionalPosition Position, int Fret)>> _byString = [];
+        private readonly Dictionary<int, List<(FractionalPosition Position, int Fret, int EndFret)>> _byString = [];
 
         public LevelChordStringIndex(IList<Chord> chords)
         {
             var order = 0;
-            var scratch = new Dictionary<int, List<(FractionalPosition Position, int Fret, int Order)>>();
+            var scratch = new Dictionary<int, List<(FractionalPosition Position, int Fret, int EndFret, int Order)>>();
             foreach (var chord in chords)
             {
                 foreach (var cn in chord.ChordNotes)
@@ -564,7 +578,7 @@ public sealed class ArrangementValidationContext
                     if (!scratch.TryGetValue(cn.StringIndex, out var list))
                         scratch[cn.StringIndex] = list = [];
                     if (list.Count > 0 && list[^1].Order == order) continue;
-                    list.Add((chord.Position, cn.Fret, order));
+                    list.Add((chord.Position, cn.Fret, cn.SlideTo ?? cn.Fret, order));
                 }
 
                 order++;
@@ -575,12 +589,12 @@ public sealed class ArrangementValidationContext
                 _byString[stringIndex] = list
                     .OrderBy(e => e.Position)
                     .ThenBy(e => e.Order)
-                    .Select(e => (e.Position, e.Fret))
+                    .Select(e => (e.Position, e.Fret, e.EndFret))
                     .ToList();
             }
         }
 
-        public (FractionalPosition Position, int Fret)? LastBefore(FractionalPosition before, int stringIndex)
+        public (FractionalPosition Position, int Fret, int EndFret)? LastBefore(FractionalPosition before, int stringIndex)
         {
             if (!_byString.TryGetValue(stringIndex, out var list)) return null;
 

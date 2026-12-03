@@ -606,7 +606,8 @@ its original baseline (`StemWaveformFileLatchTests`, #634).
   for easy of coding". Do not reintroduce a preset without one: every surface is
   designed against known values now rather than against a range.
   `StringColorPresets` STAYS and is a different thing: colour-blind-safe
-  overrides for the seven `String*` tokens, persisted as
+  overrides for the `String*` tokens (a preset may leave out
+  `StringEighth`, which then stays derived from the 7th), persisted as
   `AppConfig.StringColorPresetId` and merged over `ThemeColorOverrides` when the
   theme is applied, so both the 2D timeline and the 3D fretboard repaint. The
   per-token user overrides stay too — customising a colour is not choosing a

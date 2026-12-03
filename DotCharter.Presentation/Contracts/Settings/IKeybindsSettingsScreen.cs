@@ -19,7 +19,25 @@ public interface IKeybindsSettingsScreen : INotifyPropertyChanged
 {
     IReadOnlyList<IKeybindGroup> Groups { get; }
 
-    /// <summary>Puts every chord back to its factory default; Save persists it.</summary>
+    /// <summary>
+    ///     The key layouts to start from: DotCharter, Charter, Editor on Fire.
+    ///     Picking one sets every chord it defines; Save persists the chords and the choice.
+    /// </summary>
+    IReadOnlyList<IKeybindPresetOption> Presets { get; }
+
+    /// <summary>True once a chord differs from what the picked preset gives.</summary>
+    bool IsPresetCustomized { get; }
+
+    /// <summary>"Custom (based on Charter)" while <see cref="IsPresetCustomized" />; empty otherwise.</summary>
+    string PresetStatus { get; }
+
+    /// <summary>True when the picked preset leaves some actions without a key.</summary>
+    bool HasPresetUnbound { get; }
+
+    /// <summary>The actions the picked preset leaves without a key, in words; empty when there are none.</summary>
+    string PresetUnboundNote { get; }
+
+    /// <summary>Puts every chord back to what the picked preset gives (DotCharter's defaults for DotCharter); Save persists it.</summary>
     ICommand ResetToDefaultsCommand { get; }
 
     /// <summary>The rows show and record key chords. Always the opposite of <see cref="IsMidiMode" />.</summary>
@@ -40,6 +58,14 @@ public interface IKeybindsSettingsScreen : INotifyPropertyChanged
     ///     warning: a trigger cannot be learned and a bound one fires nothing.
     /// </summary>
     bool IsMidiInputLive { get; }
+}
+
+/// <summary>One entry of the preset picker. Checking it applies the preset.</summary>
+public interface IKeybindPresetOption : INotifyPropertyChanged
+{
+    string Label { get; }
+
+    bool IsSelected { get; set; }
 }
 
 public interface IKeybindGroup : INotifyPropertyChanged

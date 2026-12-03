@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using System.Text.Json;
-using DotCharter.Services.Ai.Chat;
 using DotCharter.Services.Export;
 using DotCharter.Services.Export.DlcBuilder;
 using DotCharter.Services.Export.Rocksmith;
@@ -86,7 +85,6 @@ internal static class ProjectFolderTidy
         if (Directory.Exists(remainingBundle))
             foreach (var file in Directory.EnumerateFiles(remainingBundle, "*.xml")) notices.Unproven(file);
 
-        MoveLegacyChats(root, recycle, Attempt);
         return changed;
     }
 
@@ -166,36 +164,6 @@ internal static class ProjectFolderTidy
                 });
             }
             if (obsolete.IsMatch(name)) attempt(file, () => recycle(file));
-        }
-    }
-
-    private static void MoveLegacyChats(string root, Action<string> recycle, Action<string, Action> attempt)
-    {
-        var oldChats = Path.Combine(root, AiChatStore.FolderName);
-        if (Directory.Exists(oldChats))
-        {
-            foreach (var folder in Directory.EnumerateDirectories(oldChats))
-            {
-                var chartId = Path.GetFileName(folder);
-                if (!ProjectIdentity.IsWellFormed(chartId)) continue;
-                foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
-                {
-                    attempt(file, () =>
-                    {
-                        if (AiChatJson.TryRead(AtomicFile.ReadAllBytes(file), out var chat, out _) != AiChatStatus.Ok ||
-                            chat!.ChartId != chartId || chat.Id != Path.GetFileNameWithoutExtension(file))
-                        {
-                            return;
-                        }
-                        var target = Path.Combine(ProjectFolderLayout.MetadataDirectory(root), AiChatStore.FolderName, chartId, Path.GetFileName(file));
-                        if (File.Exists(target)) return;
-                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                        AtomicFile.MoveAside(file, target, overwrite: false);
-                    });
-                }
-                if (!Directory.EnumerateFileSystemEntries(folder).Any()) attempt(folder, () => recycle(folder));
-            }
-            if (!Directory.EnumerateFileSystemEntries(oldChats).Any()) attempt(oldChats, () => recycle(oldChats));
         }
     }
 

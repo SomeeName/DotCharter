@@ -57,8 +57,9 @@ public sealed class RigLabelVocabularyTests
             DcRigTargetCatalog.ModuleTypeIds.OrderBy(id => id, StringComparer.Ordinal).ToList(),
             RigLabelVocabulary.Modules.Select(m => m.TypeId).ToList());
 
-        // The slot softmax is 1 + N wide, with none at 0. 101 since `rsamp` (#88).
-        Assert.Equal(101, RigLabelVocabulary.Modules.Count);
+        // The slot softmax is 1 + N wide, with none at 0. 101 since `rsamp` (#88),
+        // 102 since `diatonicharm` (#1082).
+        Assert.Equal(102, RigLabelVocabulary.Modules.Count);
     }
 
     [Fact]

@@ -152,7 +152,7 @@ internal static class SustainRenderer
         var hasTechnique =
             (flags & (NoteFlags.HasSlide | NoteFlags.Vibrato | NoteFlags.Tremolo | NoteFlags.HasBends)) != 0;
         var baseNy = FretboardConstants.BottomStringPosition + lane * FretboardConstants.StringDistance;
-        var nc = FretboardConstants.StringColorFor(stringIndex, context.Snapshot.StringCount);
+        var nc = FretboardConstants.StringColorFor(stringIndex, context.Snapshot.StringColors);
         if (NoteRenderMath.IsDeadNote(context, noteTime)) nc = DeadNoteMath.Dim(nc);
         var tailC = Color.FromArgb(RenderingConstants.BarAlpha, nc.R, nc.G, nc.B);
         var innerAlphaC = Color.FromArgb(RenderingConstants.TailInnerAlpha, tailC.R, tailC.G, tailC.B);
@@ -260,7 +260,7 @@ internal static class SustainRenderer
         var flags = tail.Flags;
         var slideTo = tail.SlideTo;
         var baseNy = FretboardConstants.BottomStringPosition + lane * FretboardConstants.StringDistance;
-        var nc = FretboardConstants.StringColorFor(stringIndex, context.Snapshot.StringCount);
+        var nc = FretboardConstants.StringColorFor(stringIndex, context.Snapshot.StringColors);
         if (NoteRenderMath.IsDeadNote(context, noteTime)) nc = DeadNoteMath.Dim(nc);
         var edgeC = Color.FromArgb(RenderingConstants.OpenTailEdgeAlpha, nc.R, nc.G, nc.B);
         var (spanX0, spanX1) = NoteRenderMath.GetAnchorSpan(context, noteTime);

@@ -133,6 +133,10 @@ public partial class OnboardingWizardViewModel : ViewModelBase, IDialogViewModel
     // ---- dialog state --------------------------------------------------------
 
     [ObservableProperty] private bool _isOpen;
+
+    /// <summary>Keeps the clap at the built-in level while the Audio page's test
+    /// sound may play; null when no test has played on this visit.</summary>
+    private IDisposable? _testClapFullLevel;
     [ObservableProperty] private OnboardingStep _step;
 
     public bool IsWelcome => Step == OnboardingStep.Welcome;
@@ -498,6 +502,7 @@ public partial class OnboardingWizardViewModel : ViewModelBase, IDialogViewModel
 
     private void MoveTo(OnboardingStep step)
     {
+        ReleaseTestClapLevel();
         Step = step;
         EnterStep(step);
     }
@@ -689,6 +694,9 @@ public partial class OnboardingWizardViewModel : ViewModelBase, IDialogViewModel
             return;
         }
 
+        // The test sound plays at the built-in level, whatever the clap volume is set
+        // to. The hold lasts until the wizard leaves this page or closes.
+        _testClapFullLevel ??= _engine.HoldFullClapLevel();
         try
         {
             _engine.PlayClap();
@@ -697,10 +705,23 @@ public partial class OnboardingWizardViewModel : ViewModelBase, IDialogViewModel
         }
         catch (Exception ex)
         {
+            ReleaseTestClapLevel();
             AudioTestFailed = true;
             AudioTestStatus = LocF("Onboarding_Audio_TestFailed", ex.Message);
             _logger.Warning(AppLogCategory.Audio, "Onboarding audio test failed", ex);
         }
+    }
+
+    /// <summary>Gives the user's clap level back after the Audio page's test sound.</summary>
+    private void ReleaseTestClapLevel()
+    {
+        _testClapFullLevel?.Dispose();
+        _testClapFullLevel = null;
+    }
+
+    partial void OnIsOpenChanged(bool value)
+    {
+        if (!value) ReleaseTestClapLevel();
     }
 
     private string OutputDeviceLabel()

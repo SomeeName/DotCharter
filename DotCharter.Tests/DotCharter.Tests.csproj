@@ -19,6 +19,7 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="Microsoft.Testing.Extensions.HangDump" />
         <PackageReference Include="xunit.v3" />
         <PackageReference Include="xunit.runner.visualstudio" />
         <PackageReference Include="coverlet.collector" />
@@ -43,6 +44,10 @@
         <ProjectReference Include="..\DotCharter.Tone.UI\DotCharter.Tone.UI.csproj" />
         <ProjectReference Include="..\DotCharter.RigLab\DotCharter.RigLab.csproj" />
         <ProjectReference Include="..\DotCharter.UI\DotCharter.UI.csproj" />
+        <ProjectReference Include="..\DotCharter.Mcp\DotCharter.Mcp.csproj" />
+        <!-- The MCP stdio bridge. Referenced so its exe lands beside the tests:
+             Mcp/McpPipeBridgeTests start the REAL bridge process against an in-test pipe host. -->
+        <ProjectReference Include="..\DotCharter.McpBridge\DotCharter.McpBridge.csproj" />
         <ProjectReference Include="..\DotCharter.Presentation\DotCharter.Presentation.csproj" />
         <ProjectReference Include="..\DotCharter.Presentation.Fakes\DotCharter.Presentation.Fakes.csproj" />
         <!-- The UI gallery. Referenced so Perf/GalleryPagesUiPerfSmokeTests can

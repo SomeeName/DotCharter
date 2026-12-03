@@ -117,6 +117,6 @@ public sealed partial class SaveCompanionServiceTests
 
     private static AppConfig NamingConfig() => new()
     {
-        SaveCompanionPsarc = true, ExportApplyDlcBuilderFixes = false, ExportGenerateDynamicDifficulty = false
+        SaveCompanionPsarc = true, ExportApplyDlcBuilderFixes = false, ExportXmlHardestLevelOnly = true
     };
 }

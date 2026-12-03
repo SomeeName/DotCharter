@@ -1,5 +1,8 @@
 using System.Reflection;
+using DotCharter.Presentation.Dialogs;
+using DotCharter.Presentation.Screens.Settings;
 using DotCharter.Services.Audio.LivePlay;
+using DotCharter.Tests.Presentation.Settings;
 using DotCharter.Services.Gameplay.Leaderboards;
 using DotCharter.Services.Gameplay.Profiles;
 using DotCharter.Services.Gameplay.Stats;
@@ -175,15 +178,16 @@ public sealed class PlayModeRunChainStateTests : IDisposable
     }
 
     /// <summary>
-    ///     The gameplay-settings overlay opens from the PAUSE menu so settings can
-    ///     be changed mid-song. The metronome and the note claps are armed once, in
-    ///     <c>BeginGameplay</c>, off AppConfig — so persisting them on close was the
-    ///     whole of the effect, and a mid-run flip did nothing until the NEXT run.
+    ///     The settings window opens from the PAUSE menu so settings can be
+    ///     changed mid-song. The metronome and the note claps are armed once, in
+    ///     <c>BeginGameplay</c>, off AppConfig, so saving them alone did nothing
+    ///     until the NEXT run. A Save re-arms them on the run the window was
+    ///     opened over (#1095: the window now saves like Settings does).
     /// </summary>
     [Fact]
-    public void FlippingTheMetronomeMidRun_ArmsItForTheRunTheOverlayWasOpenedOver()
+    public void SavingTheMetronomeMidRun_ArmsItForTheRunTheWindowWasOpenedOver()
     {
-        var vm = NewVm(out _, out var transport, out var config);
+        var vm = NewVm(out _, out var transport, out var config, out var play);
         config.AppConfig.GameplayMetronomeEnabled = false;
         config.AppConfig.GameplayClapsEnabled = false;
 
@@ -191,30 +195,62 @@ public sealed class PlayModeRunChainStateTests : IDisposable
         Assert.False(transport.GameplayMetronomeActive);
 
         vm.Settings.OpenGameplaySettingsCommand.Execute(null);
-        vm.Settings.GameplayMetronomeEnabled = true;
-        vm.Settings.GameplayClapsEnabled = true;
-        vm.Settings.CloseGameplaySettingsCommand.Execute(null);
+        play.GameplayMetronomeEnabled = true;
+        play.GameplayClapsEnabled = true;
+        Assert.False(transport.GameplayMetronomeActive);
+        vm.Settings.Sections.SaveCommand.Execute(null);
 
-        Assert.True(config.AppConfig.GameplayMetronomeEnabled, "the flip must still persist");
+        Assert.False(vm.Settings.IsGameplaySettingsOpen);
+        Assert.True(config.AppConfig.GameplayMetronomeEnabled, "Save must still persist the flip");
         Assert.True(transport.GameplayMetronomeActive,
-            "the run the overlay was opened over never heard the metronome the player just switched on");
+            "the run the window was opened over never heard the metronome the player just switched on");
         Assert.True(transport.GameplayClapsActive);
     }
 
-    /// <summary>…and OUTSIDE a run it must not touch the transport at all: the
-    /// coordinator ORs this flag with the EDITOR's own metronome toggle, which
-    /// this overlay does not own.</summary>
+    /// <summary>Closing without Save (Esc, the close button, Cancel) puts the
+    /// edits back: nothing is written and the run keeps what it had.</summary>
     [Fact]
-    public void FlippingTheMetronomeWithNoRun_LeavesTheEditorsTransportAlone()
+    public void EscMidRun_PutsTheEditsBack_AndArmsNothing()
     {
-        var vm = NewVm(out _, out var transport, out var config);
+        var vm = NewVm(out _, out var transport, out var config, out var play);
+        config.AppConfig.GameplayMetronomeEnabled = false;
+        config.AppConfig.GameplayClapsEnabled = false;
+        BeginGameplay(vm);
 
         vm.Settings.OpenGameplaySettingsCommand.Execute(null);
-        vm.Settings.GameplayMetronomeEnabled = true;
-        vm.Settings.GameplayClapsEnabled = true;
-        vm.Settings.CloseGameplaySettingsCommand.Execute(null);
+        play.GameplayMetronomeEnabled = true;
+        play.GameplayClapsEnabled = true;
+        Assert.True(vm.TryCloseOverlay());
 
-        Assert.True(config.AppConfig.GameplayMetronomeEnabled);
+        Assert.False(vm.Settings.IsGameplaySettingsOpen);
+        Assert.False(play.GameplayMetronomeEnabled, "Esc left the unsaved edit on the page");
+        Assert.False(play.GameplayClapsEnabled);
+        Assert.False(config.AppConfig.GameplayMetronomeEnabled, "Esc saved an edit");
+        Assert.False(transport.GameplayMetronomeActive);
+        Assert.False(transport.GameplayClapsActive);
+
+        vm.Settings.OpenGameplaySettingsCommand.Execute(null);
+        play.GameplayMetronomeEnabled = true;
+        vm.Settings.Sections.CancelCommand.Execute(null);
+        Assert.False(vm.Settings.IsGameplaySettingsOpen);
+        Assert.False(config.AppConfig.GameplayMetronomeEnabled, "Cancel saved an edit");
+        Assert.False(transport.GameplayMetronomeActive);
+    }
+
+    /// <summary>…and OUTSIDE a run a Save must not touch the transport at all:
+    /// the coordinator ORs this flag with the EDITOR's own metronome toggle,
+    /// which this window does not own.</summary>
+    [Fact]
+    public void SavingTheMetronomeWithNoRun_LeavesTheEditorsTransportAlone()
+    {
+        var vm = NewVm(out _, out var transport, out var config, out var play);
+
+        vm.Settings.OpenGameplaySettingsCommand.Execute(null);
+        play.GameplayMetronomeEnabled = !play.GameplayMetronomeEnabled;
+        play.GameplayClapsEnabled = !play.GameplayClapsEnabled;
+        vm.Settings.Sections.SaveCommand.Execute(null);
+
+        Assert.Equal(play.GameplayMetronomeEnabled, config.AppConfig.GameplayMetronomeEnabled);
         Assert.False(transport.GameplayMetronomeActive);
         Assert.False(transport.GameplayClapsActive);
     }
@@ -225,7 +261,12 @@ public sealed class PlayModeRunChainStateTests : IDisposable
     /// Play view model with fake audio and a valid chart. Accepted runs keep
     /// their side effects through the retry chain; leaving preparation unwinds a refused start.</summary>
     private PlayModeViewModel NewVm(out ProjectState state, out TransportViewModel transport,
-        out FakeConfigurationService config)
+        out FakeConfigurationService config) => NewVm(out state, out transport, out config, out _);
+
+    /// <summary>As above, with the settings window over a real Settings ▸ Play
+    /// tab, so a Save writes AppConfig the way the app does.</summary>
+    private PlayModeViewModel NewVm(out ProjectState state, out TransportViewModel transport,
+        out FakeConfigurationService config, out PlaySettingsViewModel play)
     {
         var profiles = new PlayerProfileService(FakeLocalization.English(), logger: null,
             filePath: Path.Combine(_dir, "player-profiles.json"), defaultProfileName: "Tester");
@@ -246,9 +287,15 @@ public sealed class PlayModeRunChainStateTests : IDisposable
         transport = new TransportViewModel(audio, state, config, FakeLocalization.KeysOnly());
         var livePlay = LivePlayTestFactory.Create(audio, state, new FakeAppLogger(), config, store);
 
+        play = new PlaySettingsViewModel(config, FakeLocalization.English(), state,
+            new PlaySettingsViewModelTests.FakePlayModeLiveSettings());
+        var sections = new CuratedSettingsViewModel([play], PlayModeSettingsSections.All, FakeLocalization.English(),
+            new DialogsSlot(), null);
+        var settings = new PlayModeSettingsViewModel(state, FakeLocalization.English(), sections, config, transport, audio);
+
         var vm = TestRigBuilders.PlayMode(profiles, new GameplayStatsService(store),
             new LeaderboardService(profiles), state, FakeLocalization.English(), config,
-            livePlay: livePlay, transport: transport);
+            livePlay: livePlay, transport: transport, settings: settings);
         _runs.Add((vm, livePlay));
         return vm;
     }

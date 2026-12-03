@@ -1,4 +1,3 @@
-using DotCharter.Core.Linking;
 using DotCharter.Services.Editing.Validation.Rules;
 using DotCharter.Tests.Services.Editing.HandShapes;
 using DotCharter.UI.ViewModels.Editor.Inspector;
@@ -6,9 +5,9 @@ using DotCharter.UI.ViewModels.Editor.Inspector;
 namespace DotCharter.Tests.Services.Editing.Validation;
 
 /// <summary>
-///     D90/D91 (<see cref="SustainSpacingRule" />): a sustain ending closer to the next note than a
-///     32nd note, a note sustain under 5 ms, and the D15/D90/D91 fixes (<see cref="ChartSpacingFix" />).
-///     The grid is 120 BPM 4/4, one beat 500 ms, so a 32nd note is 1/8 beat.
+///     D90/D91 (<see cref="SustainSpacingRule" />): a sustain ending closer to the next note than the
+///     minimum note distance, a note sustain under 5 ms, and the D15/D90/D91 fixes (<see cref="ChartSpacingFix" />).
+///     The grid is 120 BPM 4/4, one beat 500 ms, so the default setting (1/64 measure) is 1/16 beat.
 /// </summary>
 public sealed class SustainSpacingRuleTests
 {
@@ -45,34 +44,34 @@ public sealed class SustainSpacingRuleTests
         Assert.Equal("D91", ArrangementIssueType.SustainUnderFiveMs.GetCode());
         Assert.Equal(ArrangementIssueSeverity.Warning, ArrangementIssueType.SustainTooCloseToNext.GetSeverity());
         Assert.Equal(ArrangementIssueSeverity.Warning, ArrangementIssueType.SustainUnderFiveMs.GetSeverity());
-        var issues = new ArrangementValidationService(new FakeAppLogger()).Validate(HeldThenNext(At(15, 16)).Arr, Beats(), null);
+        var issues = new ArrangementValidationService(new FakeAppLogger()).Validate(HeldThenNext(At(31, 32)).Arr, Beats(), null);
         Assert.Contains(issues, i => i.Type == ArrangementIssueType.SustainTooCloseToNext);
     }
 
-    /// <summary>The spacing clean-up's 1/16 beat is too close; a 32nd note (1/8 beat) is the gap.</summary>
+    /// <summary>The gap is the minimum note distance setting alone: 1/16 beat by default, with no
+    /// 32nd-note floor, and the message names the setting.</summary>
     [Theory]
-    [InlineData(16, true)]
-    [InlineData(15, true)]
-    [InlineData(14, false)]
-    [InlineData(8, false)]
-    public void ASustainNeedsA32ndNoteBeforeTheNextNote(int sixteenths, bool warns)
+    [InlineData(32, true)]
+    [InlineData(31, true)]
+    [InlineData(30, false)]
+    [InlineData(16, false)]
+    public void ASustainNeedsTheMinimumNoteDistanceBeforeTheNextNote(int thirtySeconds, bool warns)
     {
-        var issues = Run(HeldThenNext(At(sixteenths, 16)).Arr);
+        var issues = Run(HeldThenNext(At(thirtySeconds, 32)).Arr);
 
-        if (!warns) Assert.Empty(issues);
-        else Assert.Equal(["1/8"], Assert.Single(issues, i => i.Type == ArrangementIssueType.SustainTooCloseToNext).MessageArgs);
-    }
-
-    [Fact]
-    public void TheGapIsA32ndNote_SoAnEighthNoteBeatAsksForAQuarterBeat()
-    {
-        Assert.Equal(At(1, 8), SpacingGap.ThirtySecondNote(At(0, 1), Beats()));
-        Assert.Equal(At(1, 4), SpacingGap.ThirtySecondNote(At(0, 1), Beats(denominator: 8)));
-        Assert.Single(Run(HeldThenNext(At(7, 8)).Arr, Beats(denominator: 8)));
+        if (!warns)
+        {
+            Assert.Empty(issues);
+        }
+        else
+        {
+            Assert.Contains("at least 1/64 measure earlier (your minimum note distance setting)",
+                Assert.Single(issues, i => i.Type == ArrangementIssueType.SustainTooCloseToNext).Message);
+        }
     }
 
     /// <summary>A Guitar Pro strum keeps a strike sustain of min(1/4 beat, half its written length):
-    /// eighth and sixteenth strums leave their 32nd note, a 32nd strum has no room and is left alone.</summary>
+    /// eighth and sixteenth strums leave the gap, a 32nd strum keeps exactly the gap.</summary>
     [Theory]
     [InlineData(2)]
     [InlineData(4)]
@@ -92,23 +91,23 @@ public sealed class SustainSpacingRuleTests
         Assert.Empty(Run(arr));
     }
 
-    /// <summary>Triplets: a sustain 1/16 beat short of the next triplet is reported and trimmed to
-    /// leave exactly 1/8 beat, one undo step, after which nothing is reported.</summary>
+    /// <summary>Triplets: a sustain 1/32 beat short of the next triplet is reported and trimmed to
+    /// leave exactly 1/16 beat, one undo step, after which nothing is reported.</summary>
     [Fact]
-    public void ATripletSustain_IsTrimmedToLeaveA32ndNote_AndTheTrimUndoes()
+    public void ATripletSustain_IsTrimmedToLeaveTheMinimumNoteDistance_AndTheTrimUndoes()
     {
         var arr = ChordHandShapePlannerTests.Arr();
         var level = arr.Levels[0];
-        var notes = new[] { Note(At(0, 3), At(13, 48)), Note(At(1, 3), At(13, 48), 2), Note(At(2, 3), FractionalPosition.Zero) };
+        var notes = new[] { Note(At(0, 3), At(29, 96)), Note(At(1, 3), At(29, 96), 2), Note(At(2, 3), FractionalPosition.Zero) };
         foreach (var note in notes) level.Notes.Add(note);
         var findings = Run(arr);
         Assert.Equal(2, findings.Count);
 
         var fix = ChartSpacingFix.For(level, findings[0], Beats())!;
         fix.Execute();
-        Assert.Equal(At(5, 24), notes[0].Sustain);
-        fix.Undo();
         Assert.Equal(At(13, 48), notes[0].Sustain);
+        fix.Undo();
+        Assert.Equal(At(29, 96), notes[0].Sustain);
 
         foreach (var finding in findings) ChartSpacingFix.For(level, finding, Beats())!.Execute();
         Assert.Empty(Run(arr));
@@ -119,21 +118,21 @@ public sealed class SustainSpacingRuleTests
     {
         var arr = ChordHandShapePlannerTests.Arr();
         var chord = ChordHandShapePlannerTests.Chord(0, 0, (0, 3), (1, 5));
-        chord.ChordNotes[0].Sustain = At(15, 16);
+        chord.ChordNotes[0].Sustain = At(31, 32);
         chord.ChordNotes[1].Sustain = At(1, 2);
         arr.Levels[0].Chords.Add(chord);
         arr.Levels[0].Notes.Add(Note(At(1, 1), FractionalPosition.Zero, stringIndex: 3));
 
         ChartSpacingFix.For(arr.Levels[0], Assert.Single(Run(arr)), Beats())!.Execute();
 
-        Assert.Equal([At(7, 8), At(1, 2)], arr.Levels[0].Chords[0].ChordNotes.Select(n => n.Sustain));
+        Assert.Equal([At(15, 16), At(1, 2)], arr.Levels[0].Chords[0].ChordNotes.Select(n => n.Sustain));
     }
 
     [Fact]
     public void ALinkedNote_IsNotReported()
     {
         var arr = ChordHandShapePlannerTests.Arr();
-        arr.Levels[0].Notes.Add(Note(At(0, 1), At(15, 16), linkNext: true));
+        arr.Levels[0].Notes.Add(Note(At(0, 1), At(31, 32), linkNext: true));
         arr.Levels[0].Notes.Add(Note(At(1, 1), FractionalPosition.Zero));
 
         Assert.Empty(Run(arr));
@@ -143,7 +142,7 @@ public sealed class SustainSpacingRuleTests
     [Fact]
     public void ASlide_IsNotReported()
     {
-        var (arr, held) = HeldThenNext(At(15, 16));
+        var (arr, held) = HeldThenNext(At(31, 32));
         held.UnpitchedSlide = true;
 
         Assert.Empty(Run(arr));
@@ -170,22 +169,22 @@ public sealed class SustainSpacingRuleTests
         Assert.Equal(FractionalPosition.Zero, held.Sustain);
     }
 
-    /// <summary>D15's fix ends a shape that stops 1/16 beat short of the next chord a 32nd note
-    /// before it.</summary>
+    /// <summary>D15's fix ends a shape that stops 1/32 beat short of the next chord the minimum
+    /// note distance (1/16 beat) before it.</summary>
     [Fact]
-    public void AHandShapeGapFinding_IsTrimmedToA32ndNote()
+    public void AHandShapeGapFinding_IsTrimmedToTheMinimumNoteDistance()
     {
         var arr = ChordHandShapePlannerTests.Arr();
         var level = arr.Levels[0];
         level.Chords.Add(ChordHandShapePlannerTests.Chord(0, 0, (0, 3), (1, 5)));
         level.Chords.Add(ChordHandShapePlannerTests.Chord(2, 0, (0, 5), (1, 7)));
-        level.HandShapes.Add(new HandShape { Position = At(0, 1), EndPosition = At(31, 16) });
+        level.HandShapes.Add(new HandShape { Position = At(0, 1), EndPosition = At(63, 32) });
         level.HandShapes.Add(new HandShape { Position = At(2, 1), EndPosition = At(3, 1) });
         var issues = new List<ArrangementIssue>();
         new HandShapeGapRule().Validate(ArrangementValidationContext.Build(arr, Beats(), null), issues);
 
         IssueFixViewModel.DefaultFix(Assert.Single(issues), arr, level, Beats())!.Execute();
 
-        Assert.Equal(At(15, 8), level.HandShapes[0].EndPosition);
+        Assert.Equal(At(31, 16), level.HandShapes[0].EndPosition);
     }
 }

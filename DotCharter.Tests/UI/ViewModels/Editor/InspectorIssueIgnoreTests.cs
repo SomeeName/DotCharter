@@ -158,7 +158,7 @@ public sealed class InspectorIssueIgnoreTests
                 new DotCharter.Presentation.Dialogs.DialogsSlot(), new FakeAppLogger(),
                 new DotCharter.Services.Editing.Quality.ChartQualityReporter(new DotCharter.Services.Editing.Validation.ArrangementValidationService(new FakeAppLogger())),
                 new DotCharter.Tests.Infrastructure.TestUiDispatcher()),
-            harness.History, FakeLocalization.KeysOnly(), () => null, new GatedInlineDispatcher(), new FakeAppLogger())
+            harness.History, FakeLocalization.KeysOnly(), new GatedInlineDispatcher(), new FakeAppLogger())
         {
             OffThread = work => Task.FromResult(work())
         };

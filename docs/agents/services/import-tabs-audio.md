@@ -919,8 +919,8 @@ share one bounded denominator. Ordinary exact fractions remain exact.
   handshape bar carries the duration) with ZERO sustain; only a technique,
   slide, link-next or tie keeps one (a short strike tail, #986, was reverted at
   the owner's request in #1009). The last pass (`GpPostProcessor.FinishHandShapes`, on
-  the final beat grid) ends every sustain D90 would report a 32nd note before the
-  next sound with `ChartSpacingFix.TrimSustainsToGap`, the D90 fix's own trim, so
+  the final beat grid) ends every sustain D90 would report the default minimum note
+  distance (`SpacingGap.AppDefault`) before the next sound with `ChartSpacingFix.TrimSustainsToGap`, the D90 fix's own trim, so
   a fresh import opens without D90 findings. **Since 0.26 new templates arrive
   charting-ready**: suggested fingering (`ChordTemplateFingerSetter`) + a
   suggested name (`ChordNameSuggester`, tuning-aware) — which is why all three

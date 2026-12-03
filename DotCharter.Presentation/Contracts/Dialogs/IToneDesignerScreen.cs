@@ -69,22 +69,21 @@ public interface IToneDesignerScreen : IDialogScreen<bool>
     /// <summary>The user let go of a control or left a field: the next edit is a new undo step (so a drag is one step), and a typed key is recorded when <paramref name="leavingField" />.</summary>
     void EndEditGesture(bool leavingField = false);
 
-    /// <summary>One tone per PLACED tone change on the active arrangement, from the audio it governs.</summary>
-    ICommand GenerateTonesFromAudioCommand { get; }
+    /// <summary>One picker for a package, a tone file or a DLC Builder project, told apart by content. One tone is added at once;
+    /// several are listed in <see cref="ImportedTones" /> to choose from. A key clash is named in <see cref="ImportStatus" />.</summary>
+    ICommand ImportCommand { get; }
 
-    ICommand ImportTonesFromPsarcCommand { get; }
+    /// <summary>What <see cref="ImportCommand" /> reads in this build: packages only with the package reader.</summary>
+    string ImportTip { get; }
 
-    /// <summary>Reads a DLC Builder tone file (.json, .xml or a .rs2dlc project) straight into the project's tones.</summary>
-    ICommand ImportToneFileCommand { get; }
-
-    /// <summary>Opens the AI tone creator (<see cref="IToneCreatorScreen" />) over the selected tone; what it accepts lands as ONE undo step.</summary>
-    ICommand CreateWithAiCommand { get; }
-
-    /// <summary>Whether this build reads game packages; when false the import button is ABSENT.</summary>
-    bool CanImportFromPackages { get; }
+    /// <summary>Writes the selected tone, as it is on screen, to a .tone2014.json or .tone2014.xml file.</summary>
+    ICommand ExportToneCommand { get; }
 
     /// <summary>Copies an imported tone (the parameter, an <see cref="IImportedTone" />) into the project.</summary>
     ICommand AddImportedToProjectCommand { get; }
+
+    /// <summary>Copies every listed tone whose key the project does not have, as ONE undo step; the others are named.</summary>
+    ICommand AddAllImportedCommand { get; }
 
     /// <summary>Opens <see cref="RigImport" />: the closest Rocksmith tone for the rig being played, every loss named.</summary>
     ICommand ImportFromToneRigCommand { get; }
@@ -128,6 +127,20 @@ public interface IToneEditor : INotifyPropertyChanged
     IReadOnlyList<IToneGearSlot> GearSlots { get; }
 
     IToneGearSlot? SelectedGearSlot { get; set; }
+
+    /// <summary>Why the last move of gear did nothing; empty after one that worked.</summary>
+    string GearMoveNote { get; }
+
+    bool HasGearMoveNote { get; }
+
+    /// <summary>Whether <paramref name="to" /> takes the gear of <paramref name="from" /> (and, when filled, the other way round: it swaps).</summary>
+    bool CanMoveGear(IToneGearSlot from, IToneGearSlot to);
+
+    /// <summary>Moves gear and its knob values, swapping with a filled target, as ONE undo step; a refusal sets <see cref="GearMoveNote" />.</summary>
+    bool MoveGear(IToneGearSlot from, IToneGearSlot to);
+
+    /// <summary>The keyboard's move: to the next slot up (-1) or down (1) that takes the gear.</summary>
+    bool MoveGearBy(IToneGearSlot from, int direction);
 }
 
 /// <summary>

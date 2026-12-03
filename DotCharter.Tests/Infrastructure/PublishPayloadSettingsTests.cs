@@ -111,6 +111,7 @@ public sealed class PublishPayloadSettingsTests
     [Theory]
     [InlineData("DotCharter.UI", "_RequiresILLinkPack", new[] { "Microsoft.NET.ILLink.Tasks" })]
     [InlineData("DotCharter.Launcher", "PublishAot", new[] { "Microsoft.DotNet.ILCompiler", "Microsoft.NET.ILLink.Tasks" })]
+    [InlineData("DotCharter.McpBridge", "PublishAot", new[] { "Microsoft.DotNet.ILCompiler", "Microsoft.NET.ILLink.Tasks" })]
     public void Publish_toolchain_packages_are_requested_by_every_restore_and_locked(string project, string property, string[] packages)
     {
         var root = TestPaths.RepoRoot();

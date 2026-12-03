@@ -15,62 +15,109 @@ public static class SettingsTabKeys
     public const string LyricModels = "lyricModels";
     public const string Tone3000 = "tone3000";
     public const string Ai = "ai";
+    public const string AiApps = "aiApps";
     public const string Updates = "updates";
+}
+
+/// <summary>The rail's pages. A page draws one or more tabs, or only some groups of a tab (<see cref="SettingsRail.PageOf(string, int)" />).</summary>
+public static class SettingsPageKeys
+{
+    public const string General = "general";
+    public const string Editor = "editor";
+    public const string Play = "play";
+    public const string Display = "display";
+    public const string Colors = "colors";
+    public const string Audio = "audio";
+    public const string ImportExport = "importExport";
+    public const string Library = "library";
+    public const string OnlineAi = "onlineAi";
+    public const string Keybinds = "keybinds";
+    public const string Advanced = "advanced";
 }
 
 public enum SettingsRailSection
 {
     Workspace,
     System,
-    Configuration
+    FilesOnline,
+    Controls
 }
 
-/// <summary>One rail row: where it sits and what it says. The keys are localization keys.</summary>
+/// <summary>One rail row: where it sits, what it says (localization keys) and the tabs its page draws, in order.</summary>
 public sealed record SettingsRailEntry(
     string Key,
     SettingsRailSection Section,
     string TitleKey,
     string DescriptionKey,
-    string IconKey);
+    string IconKey,
+    params string[] Tabs);
 
 /// <summary>
-///     The rail, declared once: the order the tabs appear in, the eyebrow each
-///     run sits under, and each row's title, description and glyph. A tab the
-///     app registers must have a row here; the shell refuses one that does not.
+///     The rail, declared once: page order, eyebrows, titles, glyphs and the tabs each page draws. A tab is the
+///     unit of load, save and search; a page is what the user sees. A split tab (<see cref="MovedGroups" />) is
+///     drawn on each of its pages with the other pages' groups hidden.
 /// </summary>
 public static class SettingsRail
 {
     public static IReadOnlyList<SettingsRailEntry> Entries { get; } =
     [
-        new(SettingsTabKeys.General, SettingsRailSection.Workspace,
-            "Settings_GeneralTab", "Settings_GeneralTab_Desc", "IconCog"),
-        new(SettingsTabKeys.Editor, SettingsRailSection.Workspace,
-            "Settings_EditorTab", "Settings_EditorTab_Desc", "IconPencil"),
-        new(SettingsTabKeys.Play, SettingsRailSection.Workspace,
-            "Settings_PlayTab", "Settings_PlayTab_Desc", "IconPlay"),
-        new(SettingsTabKeys.Appearance, SettingsRailSection.Workspace,
-            "Settings_AppearanceTab", "Settings_AppearanceTab_Desc", "IconPalette"),
-        new(SettingsTabKeys.Graphics, SettingsRailSection.System,
-            "Settings_GraphicsTab", "Settings_GraphicsTab_Desc", "IconMonitor"),
-        new(SettingsTabKeys.Audio, SettingsRailSection.System,
-            "Settings_AudioTab", "Settings_AudioTab_Desc", "IconVolumeHigh"),
-        new(SettingsTabKeys.Files, SettingsRailSection.System,
-            "Settings_FilesTab", "Settings_FilesTab_Desc", "IconFolder"),
-        new(SettingsTabKeys.Keybinds, SettingsRailSection.Configuration,
-            "Settings_KeybindsTab", "Settings_KeybindsTab_Desc", "IconKeyboard"),
-        new(SettingsTabKeys.Tone3000, SettingsRailSection.Configuration,
-            "Tone3000_Title", "Tone3000_Subtitle", "IconAmp"),
-        new(SettingsTabKeys.Ai, SettingsRailSection.Configuration,
-            "Settings_AiTab", "Settings_AiTab_Desc", "IconSparkles"),
-        new(SettingsTabKeys.Updates, SettingsRailSection.Configuration,
-            "Settings_UpdatesTab", "Settings_UpdatesTab_Desc", "IconUpdate")
+        new(SettingsPageKeys.General, SettingsRailSection.Workspace,
+            "Settings_GeneralTab", "Settings_GeneralTab_Desc", "IconCog",
+            SettingsTabKeys.General, SettingsTabKeys.Updates),
+        new(SettingsPageKeys.Editor, SettingsRailSection.Workspace,
+            "Settings_EditorTab", "Settings_EditorTab_Desc", "IconPencil", SettingsTabKeys.Editor),
+        new(SettingsPageKeys.Play, SettingsRailSection.Workspace,
+            "Settings_PlayTab", "Settings_PlayTab_Desc", "IconPlay", SettingsTabKeys.Play),
+        new(SettingsPageKeys.Display, SettingsRailSection.System,
+            "Settings_DisplayPage", "Settings_DisplayPage_Desc", "IconMonitor",
+            SettingsTabKeys.Appearance, SettingsTabKeys.Graphics),
+        new(SettingsPageKeys.Colors, SettingsRailSection.System,
+            "Settings_ColorsPage", "Settings_ColorsPage_Desc", "IconPalette", SettingsTabKeys.Appearance),
+        new(SettingsPageKeys.Audio, SettingsRailSection.System,
+            "Settings_AudioTab", "Settings_AudioTab_Desc", "IconVolumeHigh", SettingsTabKeys.Audio),
+        new(SettingsPageKeys.ImportExport, SettingsRailSection.FilesOnline,
+            "Settings_ImportExportPage", "Settings_ImportExportPage_Desc", "IconFolder",
+            SettingsTabKeys.Files, SettingsTabKeys.General),
+        new(SettingsPageKeys.Library, SettingsRailSection.FilesOnline,
+            "Settings_LibraryPage", "Settings_LibraryPage_Desc", "IconUpdate", SettingsTabKeys.Files),
+        new(SettingsPageKeys.OnlineAi, SettingsRailSection.FilesOnline,
+            "Settings_OnlineAiPage", "Settings_OnlineAiPage_Desc", "IconSparkles",
+            SettingsTabKeys.Ai, SettingsTabKeys.AiApps, SettingsTabKeys.Tone3000),
+        new(SettingsPageKeys.Keybinds, SettingsRailSection.Controls,
+            "Settings_KeybindsTab", "Settings_KeybindsTab_Desc", "IconKeyboard", SettingsTabKeys.Keybinds),
+        new(SettingsPageKeys.Advanced, SettingsRailSection.Controls,
+            "Settings_AdvancedPage", "Settings_AdvancedPage_Desc", "IconAmp",
+            SettingsTabKeys.General, SettingsTabKeys.Audio)
     ];
+
+    /// <summary>
+    ///     The groups that sit on another page than their tab's home page (the
+    ///     first page listing the tab), keyed by tab and group index. Every
+    ///     other group sits on its tab's home page.
+    /// </summary>
+    public static IReadOnlyDictionary<(string Tab, int Group), string> MovedGroups { get; } =
+        new Dictionary<(string Tab, int Group), string>
+        {
+            // General: logging is Advanced, the Rocksmith export defaults are Import & Export.
+            [(SettingsTabKeys.General, 2)] = SettingsPageKeys.Advanced,
+            [(SettingsTabKeys.General, 3)] = SettingsPageKeys.ImportExport,
+            // Appearance: the string palette and the theme colours are Colours; scale and the home hero stay on Display.
+            [(SettingsTabKeys.Appearance, 1)] = SettingsPageKeys.Colors,
+            // Files: backups and the decoded-audio cache are Library & Backups.
+            [(SettingsTabKeys.Files, 3)] = SettingsPageKeys.Library,
+            [(SettingsTabKeys.Files, 4)] = SettingsPageKeys.Library,
+            // Files: the media tools (yt-dlp) are an import concern.
+            [(SettingsTabKeys.Files, FilesSettingsViewModel.MediaToolsGroup)] = SettingsPageKeys.ImportExport,
+            // Audio: process priority and out-of-process plug-ins are Advanced.
+            [(SettingsTabKeys.Audio, AudioSettingsCatalog.ProcessGroup)] = SettingsPageKeys.Advanced
+        };
 
     public static string SectionTitleKey(SettingsRailSection section) => section switch
     {
         SettingsRailSection.Workspace => "Settings_Section_Workspace",
         SettingsRailSection.System => "Settings_Section_System",
-        _ => "Settings_Section_Configuration"
+        SettingsRailSection.FilesOnline => "Settings_Section_FilesOnline",
+        _ => "Settings_Section_Controls"
     };
 
     /// <summary>
@@ -85,28 +132,45 @@ public static class SettingsRail
         [SettingsTabKeys.LyricModels] = SettingsTabKeys.Ai
     };
 
-    public static SettingsRailEntry? Find(string key) =>
-        Entries.FirstOrDefault(e => string.Equals(e.Key, key, StringComparison.Ordinal));
+    public static SettingsRailEntry? Find(string pageKey) =>
+        Entries.FirstOrDefault(e => string.Equals(e.Key, pageKey, StringComparison.Ordinal));
 
-    /// <summary>The rail row a tab is shown under: its own, or its host's.</summary>
-    public static string PageOf(string key) => Hosted.GetValueOrDefault(key, key);
+    /// <summary>The tab that draws a tab's view: the tab itself, or its host.</summary>
+    public static string HostOf(string tabKey) => Hosted.GetValueOrDefault(tabKey, tabKey);
 
-    /// <summary>The tabs in rail order, each hosted tab after its host. Throws for a tab with no rail
-    /// row and no host — that is a missing line, not a hidden tab.</summary>
+    /// <summary>A tab's home page: the first page that draws it (or its host). Null for a tab on no page.</summary>
+    public static string? HomePageOf(string tabKey)
+    {
+        var host = HostOf(tabKey);
+        return Entries.FirstOrDefault(e => e.Tabs.Contains(host, StringComparer.Ordinal))?.Key;
+    }
+
+    /// <summary>The page one group of a tab sits on. A hosted tab's groups all follow its host's home page.</summary>
+    public static string? PageOf(string tabKey, int group) =>
+        !Hosted.ContainsKey(tabKey) && MovedGroups.TryGetValue((tabKey, group), out var page)
+            ? page
+            : HomePageOf(tabKey);
+
+    /// <summary>The page a key opens: a page key is itself, a tab key is the tab's home page.</summary>
+    public static string PageOf(string key) => Find(key) is not null ? key : HomePageOf(key) ?? key;
+
+    /// <summary>The tabs in rail order, each hosted tab after its host. Throws for a tab on no page;
+    /// that is a missing line, not a hidden tab.</summary>
     public static List<ISettingsTab> Order(IEnumerable<ISettingsTab> tabs)
     {
         var byKey = new Dictionary<string, ISettingsTab>(StringComparer.Ordinal);
         foreach (var tab in tabs)
         {
-            if (Find(PageOf(tab.Key)) is null)
-                throw new InvalidOperationException($"Settings tab '{tab.Key}' has no row in SettingsRail.");
+            if (HomePageOf(tab.Key) is null)
+                throw new InvalidOperationException($"Settings tab '{tab.Key}' is on no page in SettingsRail.");
             if (!byKey.TryAdd(tab.Key, tab))
                 throw new InvalidOperationException($"Settings tab '{tab.Key}' is registered twice.");
         }
 
+        var drawn = Entries.SelectMany(e => e.Tabs).Distinct(StringComparer.Ordinal);
         return
         [
-            .. Entries.SelectMany(e => Hosted.Where(h => h.Value == e.Key).Select(h => h.Key).Prepend(e.Key))
+            .. drawn.SelectMany(k => Hosted.Where(h => h.Value == k).Select(h => h.Key).Prepend(k))
                 .Where(byKey.ContainsKey).Select(k => byKey[k])
         ];
     }

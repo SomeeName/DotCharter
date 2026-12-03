@@ -74,7 +74,7 @@ public sealed class PopoverPixelUiPerfSmokeTests
     /// </summary>
     public static TheoryData<string, double> Surfaces => new()
     {
-        { "mix", 344 },
+        { "mix", 384 },
         { "tempo", 344 },
         // 420 (the FirePopoverMaxWidth cap), not the drawing's 400: at 400 the drop-tuning field read "0 semi…" (2026-09-24).
         { "tools", 420 },

@@ -118,71 +118,55 @@
 
                         <!-- ═══ LEFT: the project's tones ═══════════════════════ -->
                         <DockPanel Grid.Column="0">
-                            <TextBlock Theme="{DynamicResource DlgSectionLabelText}" DockPanel.Dock="Top" Classes="DlgSectionLabel"
-                                       Text="{localization:Loc Dialog_Tones_ProjectTones}" />
-                            <!-- Add / Duplicate / Delete: content-sized and wrapping, because no fixed division of the rail holds three of these words in every language. -->
-                            <WrapPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
-                                       ItemSpacing="{DynamicResource FireSpaceSm}"
-                                       LineSpacing="{DynamicResource FireSpaceSm}"
-                                       Margin="{DynamicResource FireGapTopMd}">
-                                <Button Classes="DlgChip" Margin="0"
+                            <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource FireGapRowMd}">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource FireSpaceSm}">
+                                    <Button Classes="DlgChip" Margin="0" x:Name="UndoChip" Command="{Binding UndoCommand}"
+                                            ToolTip.Tip="{localization:Loc Dialog_Tones_Undo_Tip}"
+                                            AutomationProperties.Name="{localization:Loc Dialog_Tones_Undo_Tip}">
+                                        <PathIcon Data="{DynamicResource IconUndo}" Width="12" Height="12" />
+                                    </Button>
+                                    <Button Classes="DlgChip" Margin="0" x:Name="RedoChip" Command="{Binding RedoCommand}"
+                                            ToolTip.Tip="{localization:Loc Dialog_Tones_Redo_Tip}"
+                                            AutomationProperties.Name="{localization:Loc Dialog_Tones_Redo_Tip}">
+                                        <PathIcon Data="{DynamicResource IconRedo}" Width="12" Height="12" />
+                                    </Button>
+                                </StackPanel>
+                                <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel" Margin="0" VerticalAlignment="Center"
+                                           Text="{localization:Loc Dialog_Tones_ProjectTones}" />
+                            </DockPanel>
+                            <!-- Three rows of two: make a tone, change the list, files. The first column is content-sized, because no
+                                 fixed division of the rail holds these words in every language. -->
+                            <Grid x:Name="ToneRailActions" DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto"
+                                  ColumnSpacing="{DynamicResource FireSpaceSm}"
+                                  RowSpacing="{DynamicResource FireSpaceSm}"
+                                  Margin="{DynamicResource FireGapTopMd}">
+                                <Button Grid.Row="0" Classes="DlgChip" Margin="0" HorizontalAlignment="Stretch" x:Name="AddToneChip"
                                         Content="{localization:Loc Dialog_Tones_Add}"
                                         Command="{Binding AddToneCommand}" />
-                                <Button Classes="DlgChip" Margin="0"
-                                        Content="{localization:Loc Dialog_Tones_Duplicate}"
-                                        Command="{Binding DuplicateToneCommand}"
-                                        IsEnabled="{Binding HasSelectedTone}" />
-                                <Button Theme="{DynamicResource DangerButton}" Classes="DlgChip Danger" Margin="0"
-                                        Content="{localization:Loc Dialog_Tones_Delete}"
-                                        Command="{Binding DeleteToneCommand}"
-                                        IsEnabled="{Binding HasSelectedTone}" />
-                                <Button Classes="DlgChip" Margin="0" x:Name="UndoChip"
-                                        Content="{localization:Loc Menu_Undo}"
-                                        Command="{Binding UndoCommand}"
-                                        ToolTip.Tip="{localization:Loc Dialog_Tones_Undo_Tip}"
-                                        AutomationProperties.Name="{localization:Loc Dialog_Tones_Undo_Tip}" />
-                                <Button Classes="DlgChip" Margin="0" x:Name="RedoChip"
-                                        Content="{localization:Loc Menu_Redo}"
-                                        Command="{Binding RedoCommand}"
-                                        ToolTip.Tip="{localization:Loc Dialog_Tones_Redo_Tip}"
-                                        AutomationProperties.Name="{localization:Loc Dialog_Tones_Redo_Tip}" />
-                                <!-- Offered here because the empty-list hint below names it. -->
-                                <!-- Absent, not greyed, in a build that cannot read game packages (#887). -->
-                                <Button Classes="DlgChip" Margin="0" x:Name="ImportFromPackageChip"
-                                        Content="{localization:Loc Dialog_Tones_ImportFromPsarc}"
-                                        IsVisible="{Binding CanImportFromPackages}"
-                                        Command="{Binding ImportTonesFromPsarcCommand}" />
-                                <!-- Builds a tone per PLACED tone change from the audio it
-                                     governs. It sits here because it is a third way to get a
-                                     tone into the list, beside Add and Import — the owner's
-                                     rule is that the placement stays theirs and only the tone
-                                     is generated. -->
-                                <Button Classes="DlgChip" Margin="0"
-                                        Content="{localization:Loc Dialog_Tones_GenerateFromAudio}"
-                                        ToolTip.Tip="{localization:Loc Dialog_Tones_GenerateFromAudio_Tip}"
-                                        Command="{Binding GenerateTonesFromAudioCommand}" />
-                                <!-- A tone file from DLC Builder / the Toolkit (.tone2014.json,
-                                     .tone2014.xml, or a project's .rs2dlc). Public in every
-                                     build: it reads a file the charter chose, not a game package. -->
-                                <Button Classes="DlgChip" Margin="0" x:Name="ImportToneFileChip"
-                                        Content="{localization:Loc Dialog_Tones_ImportFile}"
-                                        ToolTip.Tip="{localization:Loc Dialog_Tones_ImportFile_Tip}"
-                                        Command="{Binding ImportToneFileCommand}" />
-                                <!-- Its own hosted dialog over this one (ToneCreatorDialogView): nothing of it is built on open. -->
-                                <Button Classes="DlgChip" Margin="0" x:Name="CreateWithAiChip"
-                                        Content="{localization:Loc Dialog_Tones_CreateWithAi}"
-                                        ToolTip.Tip="{localization:Loc Dialog_Tones_CreateWithAi_Tip}"
-                                        Command="{Binding CreateWithAiCommand}" />
-                                <Button Classes="DlgChip" Margin="0" x:Name="ImportFromToneRigChip"
+                                <Button Grid.Row="0" Grid.Column="1" Classes="DlgChip" Margin="0" HorizontalAlignment="Stretch" x:Name="ImportFromToneRigChip"
                                         Content="{localization:Loc Dialog_Tones_ImportFromRig}"
                                         ToolTip.Tip="{localization:Loc Dialog_Tones_ImportFromRig_Tip}"
                                         Command="{Binding ImportFromToneRigCommand}" />
-                            </WrapPanel>
+                                <Button Grid.Row="1" Classes="DlgChip" Margin="0" HorizontalAlignment="Stretch" x:Name="DuplicateToneChip"
+                                        Content="{localization:Loc Dialog_Tones_Duplicate}"
+                                        Command="{Binding DuplicateToneCommand}" />
+                                <Button Theme="{DynamicResource DangerButton}" Grid.Row="1" Grid.Column="1" Classes="DlgChip Danger" Margin="0" HorizontalAlignment="Stretch" x:Name="DeleteToneChip"
+                                        Content="{localization:Loc Dialog_Tones_Delete}"
+                                        Command="{Binding DeleteToneCommand}" />
+                                <Button Grid.Row="2" Classes="DlgChip" Margin="0" HorizontalAlignment="Stretch" x:Name="ImportChip"
+                                        Content="{localization:Loc Dialog_Tones_Import}"
+                                        ToolTip.Tip="{Binding ImportTip}"
+                                        Command="{Binding ImportCommand}" />
+                                <Button Grid.Row="2" Grid.Column="1" Classes="DlgChip" Margin="0" HorizontalAlignment="Stretch" x:Name="ExportChip"
+                                        Content="{localization:Loc Dialog_Tones_Export}"
+                                        ToolTip.Tip="{localization:Loc Dialog_Tones_Export_Tip}"
+                                        Command="{Binding ExportToneCommand}" />
+                            </Grid>
 
-                            <!-- Whatever Generate / Import / Add just did, said HERE, where
+                            <!-- Whatever Import / Export / Add just did, said HERE, where
                                  the buttons that did it are. It used to print only inside
                                  IMPORTED TONES, 900 px away in the right column and inside a
-                                 scroller — so pressing Generate looked like it did nothing. -->
+                                 scroller — so pressing a button looked like it did nothing. -->
                             <TextBlock Theme="{DynamicResource DlgHintText}" x:Name="ToneRailStatus" DockPanel.Dock="Bottom" Classes="DlgHint"
                                        TextWrapping="Wrap" Margin="{DynamicResource FireGapTopSm}"
                                        Text="{Binding ImportStatus}"
@@ -301,13 +285,14 @@
                                 </DockPanel>
                             </Grid>
 
-                            <!-- the tone's descriptors (Rocksmith's own tags) -->
-                            <Grid Grid.Row="2" ColumnDefinitions="118,*,*,*"
+                            <!-- the tone's descriptors (Rocksmith's own tags). The label stands above: beside
+                                 it the boxes were too narrow for most of the names. -->
+                            <Grid Grid.Row="2" ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto"
                                   ColumnSpacing="{DynamicResource FireSpaceMd}"
                                   Margin="{DynamicResource FireGapTopRow}">
-                                <TextBlock Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Grid.ColumnSpan="3" Classes="DlgSectionLabel" Margin="0,0,0,5"
                                            Text="{localization:Loc Dialog_Tones_Descriptors}" />
-                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                <ComboBox Grid.Row="1" Grid.Column="0" HorizontalAlignment="Stretch"
                                           ItemsSource="{Binding Editor.DescriptorOptions}"
                                           AutomationProperties.Name="{localization:Loc Dialog_Tones_Descriptor1}"
                                           SelectedItem="{Binding Editor.Descriptor1, Mode=TwoWay}">
@@ -317,7 +302,7 @@
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
-                                <ComboBox Grid.Column="2" HorizontalAlignment="Stretch"
+                                <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
                                           ItemsSource="{Binding Editor.DescriptorOptions}"
                                           AutomationProperties.Name="{localization:Loc Dialog_Tones_Descriptor2}"
                                           SelectedItem="{Binding Editor.Descriptor2, Mode=TwoWay}">
@@ -327,7 +312,7 @@
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
-                                <ComboBox Grid.Column="3" HorizontalAlignment="Stretch"
+                                <ComboBox Grid.Row="1" Grid.Column="2" HorizontalAlignment="Stretch"
                                           ItemsSource="{Binding Editor.DescriptorOptions}"
                                           AutomationProperties.Name="{localization:Loc Dialog_Tones_Descriptor3}"
                                           SelectedItem="{Binding Editor.Descriptor3, Mode=TwoWay}">
@@ -344,6 +329,16 @@
                             <DockPanel Grid.Row="3" Margin="{DynamicResource FireGapTopRow}">
                                 <TextBlock Theme="{DynamicResource DlgSectionLabelText}" DockPanel.Dock="Top" Classes="DlgSectionLabel"
                                            Text="{localization:Loc Dialog_Tones_Gear}" />
+                                <TextBlock Theme="{DynamicResource DlgHintText}" x:Name="GearMoveHint" DockPanel.Dock="Bottom" Classes="DlgHint"
+                                           Margin="{DynamicResource FireGapTopSm}" TextWrapping="Wrap"
+                                           Text="{localization:Loc Dialog_Tones_GearHint}"
+                                           IsVisible="{Binding !Editor.HasGearMoveNote}" />
+                                <TextBlock Theme="{DynamicResource DlgHintText}" x:Name="GearMoveNote" DockPanel.Dock="Bottom" Classes="DlgHint"
+                                           Margin="{DynamicResource FireGapTopSm}" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource FireDanger}"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           Text="{Binding Editor.GearMoveNote}"
+                                           IsVisible="{Binding Editor.HasGearMoveNote}" />
                                 <Border Theme="{DynamicResource DlgListFrameBorder}" x:Name="GearListFrame" Classes="DlgListFrame" Margin="0">
                                     <!-- The bar stays drawn: fourteen slots overflow the column,
                                          and a list cut mid-card with no bar reads as the end.
@@ -351,7 +346,7 @@
                                          the rest, so a virtualizing panel's estimated extent moved
                                          as it scrolled (the thumb shrank on the way up). Fourteen
                                          rows cost nothing to realize. -->
-                                    <ListBox Classes="DlgList" ItemsSource="{Binding Editor.GearSlots}"
+                                    <ListBox x:Name="GearSlotList" Classes="DlgList" ItemsSource="{Binding Editor.GearSlots}"
                                              ScrollViewer.AllowAutoHide="False"
                                              AutomationProperties.Name="{localization:Loc Dialog_Tones_Gear}"
                                              SelectedItem="{Binding Editor.SelectedGearSlot, Mode=TwoWay}">
@@ -364,7 +359,8 @@
                                             <DataTemplate x:DataType="contracts:IToneGearSlot">
                                                 <Border Theme="{DynamicResource DlgListRowBorder}" Classes="DlgListRow">
                                                     <StackPanel Spacing="{DynamicResource FireSpaceSm}">
-                                                        <Grid ColumnDefinitions="*,Auto"
+                                                        <!-- What GearRowDrag grabs; the fill makes the gap between the words grabbable too. -->
+                                                        <Grid Classes="GearRowHead" Background="Transparent" ColumnDefinitions="*,Auto"
                                                               ColumnSpacing="{DynamicResource FireSpaceRow}">
                                                             <TextBlock Theme="{DynamicResource DlgValueText}" Grid.Column="0" Classes="DlgValue"
                                                                        TextWrapping="NoWrap"
@@ -376,7 +372,7 @@
                                                         </Grid>
                                                         <StackPanel Spacing="{DynamicResource FireSpaceSm}"
                                                                     IsVisible="{Binding $parent[ListBoxItem].IsSelected}">
-                                                            <controls:DeferredChoiceBox HorizontalAlignment="Stretch"
+                                                            <controls:DeferredChoiceBox PlaceholderText="{localization:Loc GearPicker_Search}" HorizontalAlignment="Stretch"
                                                                                         ItemsSource="{Binding Options}"
                                                                                         AutomationProperties.Name="{Binding Label}"
                                                                                         SelectedItem="{Binding SelectedOption, Mode=TwoWay}" />
@@ -587,21 +583,24 @@
                                     </StackPanel>
                                 </Border>
 
-                                <!-- Imported tones only ever come from a game package: the section is
-                                     absent in a build that cannot read one (#887). -->
-                                <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel" Margin="0,8,0,10"
-                                           IsVisible="{Binding CanImportFromPackages}"
-                                           Text="{localization:Loc Dialog_Tones_ImportedTones}" />
+                                <!-- Only while there is something to choose from: an import with several tones fills it. -->
+                                <DockPanel Margin="0,8,0,10" IsVisible="{Binding HasImportedTones}">
+                                    <Button x:Name="AddAllImportedChip" DockPanel.Dock="Right" Classes="DlgChip" Margin="0"
+                                            Content="{localization:Loc Dialog_Tones_AddAllImported}"
+                                            Command="{Binding AddAllImportedCommand}" />
+                                    <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel" Margin="0"
+                                               VerticalAlignment="Center"
+                                               Text="{localization:Loc Dialog_Tones_ImportedTones}" />
+                                </DockPanel>
                                 <Border Theme="{DynamicResource DlgSectionBorder}" x:Name="ImportedTonesCard" Classes="DlgSection" Margin="0"
-                                        IsVisible="{Binding CanImportFromPackages}">
+                                        IsVisible="{Binding HasImportedTones}">
                                     <StackPanel>
                                         <TextBlock Theme="{DynamicResource DlgHintText}" Classes="DlgHint"
                                                    Margin="{DynamicResource FireGapRowMd}"
                                                    Text="{localization:Loc Dialog_Tones_ImportedHint}" />
                                         <Border Theme="{DynamicResource DlgListFrameBorder}" Classes="DlgListFrame" Padding="12" Margin="0">
                                             <StackPanel Spacing="{DynamicResource FireSpaceSmPlus}">
-                                                <ItemsControl ItemsSource="{Binding ImportedTones}"
-                                                              IsVisible="{Binding HasImportedTones}">
+                                                <ItemsControl ItemsSource="{Binding ImportedTones}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate x:DataType="contracts:IImportedTone">
                                                             <Grid ColumnDefinitions="*,Auto"
@@ -621,16 +620,6 @@
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
-                                                <Grid ColumnDefinitions="*,Auto"
-                                                      ColumnSpacing="{DynamicResource FireSpaceMd}">
-                                                    <TextBlock Theme="{DynamicResource DlgHintText}" Grid.Column="0" Classes="DlgHint"
-                                                               VerticalAlignment="Center"
-                                                               Text="{localization:Loc Dialog_Tones_NoImported}"
-                                                               IsVisible="{Binding !HasImportedTones}" />
-                                                    <Button Grid.Column="1" Classes="DlgLink"
-                                                            Content="{localization:Loc Dialog_Tones_ImportFromPsarc}"
-                                                            Command="{Binding ImportTonesFromPsarcCommand}" />
-                                                </Grid>
                                             </StackPanel>
                                         </Border>
                                         <TextBlock Theme="{DynamicResource DlgHintText}" Classes="DlgHint" Margin="{DynamicResource FireGapTopSm}"

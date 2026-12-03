@@ -13,7 +13,7 @@ public sealed class PlaySettingsViewModelTests
     {
         var config = new FakeConfigurationService();
         seed?.Invoke(config.AppConfig);
-        var vm = new PlaySettingsViewModel(config, FakeLocalization.English(), state);
+        var vm = new PlaySettingsViewModel(config, FakeLocalization.English(), state, new FakePlayModeLiveSettings());
         vm.Load();
         return (vm, config);
     }
@@ -125,4 +125,19 @@ public sealed class PlaySettingsViewModelTests
     [Fact]
     public void TheScreen_ConformsToItsContract() =>
         Assert.Empty(ContractConformanceTests.Violations(typeof(IPlaySettingsScreen), NewRig().Vm));
+
+    /// <summary>A services-free <see cref="IPlayModeLiveSettings" />: plain properties at the app's defaults.</summary>
+    internal sealed class FakePlayModeLiveSettings : IPlayModeLiveSettings
+    {
+        public int HitWindowIndex { get; set; } = 1;
+        public int ChordStrictnessIndex { get; set; } = 1;
+        public bool UseCqtVerifier { get; set; } = true;
+        public bool JudgeBends { get; set; } = true;
+        public bool JudgeSlides { get; set; }
+        public bool JudgeVibrato { get; set; }
+        public bool ShowDetectionMonitor { get; set; }
+        public bool IsSpeedLadderEnabled { get; set; }
+        public bool UseInGameTones { get; set; }
+        public bool ShowGameplayToneHud { get; set; } = true;
+    }
 }

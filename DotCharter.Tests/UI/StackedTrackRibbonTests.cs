@@ -27,9 +27,13 @@ public sealed class StackedTrackRibbonTests
         var active = RibbonLaneRules.Compose(visibility, content);
 
         Assert.False(stacked.ShowLyrics);
-        Assert.Equal(active.Lanes & ~RibbonLanes.Lyrics, stacked.Lanes);
+        // Showlights are song-wide too (#1065): with auto-hide off the active ribbon keeps their empty row.
+        Assert.False(stacked.ShowShowlights);
+        Assert.Equal(active.Lanes & ~(RibbonLanes.Lyrics | RibbonLanes.Showlights), stacked.Lanes);
         Assert.Equal(lyrics, active.ShowLyrics);
-        Assert.Equal(lyrics ? active.RowPitch : 0f, active.TotalHeight - stacked.TotalHeight);
+        Assert.Equal(!autoHide, active.ShowShowlights);
+        var songWideRows = (lyrics ? 1 : 0) + (active.ShowShowlights ? 1 : 0);
+        Assert.Equal(songWideRows * active.RowPitch, active.TotalHeight - stacked.TotalHeight);
         Assert.Equal(lyrics, visibility.ShowLyrics);
     }
 

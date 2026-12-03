@@ -21,8 +21,8 @@ audio-only loads and import-dialog routes do not request that navigation.
 
 Commands only move; none is removed, each stays in the menu bar and in "Go to anything" under the same palette id (`UI/SmallMovesReachabilityTests`).
 
-- **File ▸ Audio** holds Attach audio…, Audio from YouTube… (contested, pruned by `ContestedMenu`) and Separate stems…; Tools ▸ Tones kept Tone designer, Pedalboard and Tuner (three rows, the floor).
-- **Screenshot highway** is File ▸ Export ▸ and the camera button `ScreenshotButton` on the 3D preview's editor strip (F12 unchanged).
+- **File ▸ Audio** holds Attach audio…, Audio from YouTube… (contested, pruned by `ContestedMenu`) and Separate stems…; Tools ▸ Tone & audio kept Tone designer, Pedalboard and Tuner (three rows, the floor).
+- **Tools groups (#1098):** Generate, Fix & clean up, Repeats, Tone & audio, Showlights editor, then Inspect (Quality report, Compare with another project, Batch lint). No group holds more than 10 rows (`UI/MenuGroupSizeTests`). The toolbar popover is "Practice setup", never "Tools", and History reads "History…" in the Edit menu and both undo popovers (`Localization/MenuWordingDriftTests`).
 - **Tempo map ▸ Start & end…** is one dialog (`ITempoMapOperationScreen`) with the five operations as a choice; the five `tempo.*` palette ids open it on their own choice. Tempo map is flat now (the lint's "carries a group" list drops it).
 - **Help** has no submenu for diagnostics: Usage statistics and Diagnostics sit below a separator after Check for updates (two rows are under the submenu floor).
 - **Edit ▸ Bookmarks…** opens the Bookmarks dialog (`IBookmarksScreen`): ten slots with times, Go to / Set here / Clear. The Shift+0-9 keys and the ten `edit.toggleBookmark.N` palette rows are unchanged.
@@ -35,6 +35,6 @@ Commands only move; none is removed, each stays in the menu bar and in "Go to an
 - **Short labels, full sentence in the tooltip:** Arrangements ▸ Copy sections & phrases (`Menu_CopyStructure`), Tools ▸ Generate ▸ Accept suggested hand shapes / as arpeggios / Chord shape from hand shape; each tooltip starts with the full sentence (`UI/ChartViewPolishMenuTests`). Tone designer and Rig… have tooltips saying what each is for.
 - **Grips from held notes** is in Edit ▸ Chord and on Shift+right-click over a
   hand shape. Right-clicking a selected bar with Shift keeps the run selected.
-- **Distinct Tools glyphs:** no row shares its glyph with a sibling or its own group (Fix & clean up IconPulse, AI chat IconChat, Linked measures IconSheetMusic, Tones group IconTune, Showlights IconLightbulb).
+- **Distinct Tools glyphs:** no row shares its glyph with a sibling or its own group (Fix & clean up IconPulse, Linked measures IconSheetMusic, Tones group IconTune, Showlights IconLightbulb).
 - **New default chords** for commands that had none: Generate fret hand positions Alt+Shift+F, Merge notes into chord Ctrl+J, Split chord into notes Alt+Shift+J, Fix chart Ctrl+Shift+Q (settings rows, palette gestures, menu rows).
 - **Quiet 3D preview and status rail:** see `rendering/scene-and-components/components-and-batching.md` (show-light chip), `ui/rendering-perf/preview-3d-loop.md` (statistics line) and `shell-chrome/chrome-grammar-and-status-rail.md` (audio health dot, no Snap on the rail).

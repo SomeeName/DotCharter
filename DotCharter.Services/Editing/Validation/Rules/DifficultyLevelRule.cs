@@ -5,7 +5,8 @@ namespace DotCharter.Services.Editing.Validation.Rules;
 /// <summary>
 ///     Checks the dynamic-difficulty ladder phrase by phrase (community charting guides): repeats
 ///     of one phrase with different level counts, a playable phrase with fewer than
-///     <see cref="MinLevels" /> levels and one with more than <see cref="MaxLevels" />.
+///     <see cref="MinLevels" /> levels, one with more than <see cref="MaxLevels" />, and a chart
+///     whose phrases all store the maximum 0 below levels with content of their own.
 ///     <para>
 ///         It reads what the export ships, never a reader of its own: the export's phrase
 ///         iterations and their owning starts (<see cref="RsPhraseExportData" />), and each
@@ -48,6 +49,7 @@ public sealed class DifficultyLevelRule : IArrangementRule
         }
 
         ReportMismatches(data.Phrases, ordered, maxima, playable, issues);
+        ReportAllZeroMaxima(arrangement, data.Phrases, ordered, maxima, playable, issues);
     }
 
     /// <summary>Per export phrase: the first playable repeat whose count differs from the most
@@ -74,6 +76,29 @@ public sealed class DifficultyLevelRule : IArrangementRule
             issues.Add(Make("Validation_PhraseLevelsMismatch", ordered[at].StartMs,
                 [phrases[id], maxima[at] + 1, common + 1]));
         }
+    }
+
+    /// <summary>
+    ///     Every phrase stores the maximum 0 while the levels above hold content of their own: the
+    ///     stored maxima are wrong, not the levels. A phrase without a stored maximum is
+    ///     fully levelled, so one of those is enough for silence. COUNT, END and noguitar do not count.
+    /// </summary>
+    private static void ReportAllZeroMaxima(Arrangement arrangement, IReadOnlyList<string> phrases,
+        List<(int PhraseId, int StartMs)> ordered, int[] maxima, bool[] playable, ICollection<ArrangementIssue> issues)
+    {
+        var first = -1;
+        var highest = 0;
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var name = phrases[ordered[i].PhraseId];
+            if (PhraseMarkers.IsStructural(name)) continue;
+            if (!arrangement.PhraseInfos.TryGetValue(name, out var info) || info.MaxDifficulty > 0) return;
+            if (!playable[i] || maxima[i] == 0) continue;
+            if (first < 0) first = i;
+            highest = Math.Max(highest, maxima[i]);
+        }
+
+        if (first >= 0) issues.Add(Make("Validation_PhraseMaximaAllZero", ordered[first].StartMs, [highest]));
     }
 
     private static ArrangementIssue Make(string key, int startMs, object[] args) =>

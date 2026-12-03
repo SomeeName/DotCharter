@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using DotCharter.Localization;
-using DotCharter.Services.Ai.Chat;
 using DotCharter.Services.Audio.Coordination;
 using DotCharter.Services.Audio.Dsp.Tones;
 using DotCharter.Services.Diagnostics;
@@ -260,7 +259,6 @@ internal sealed class ProjectSaver
         var openProject = _projectState.ActiveProject;
         var mediaFrom = _projectState.CurrentProjectPath;
         var checkpointsFrom = CheckpointIdentity.For(_projectState.CurrentProjectPath, _projectState.CurrentSongIdentity);
-        var chatsFrom = string.IsNullOrEmpty(_projectState.CurrentProjectPath) ? null : Path.GetDirectoryName(_projectState.CurrentProjectPath);
 
         if (!await SaveProjectCoreAsync(picked, origin, mediaFrom)) return false;
         if (!ReferenceEquals(openProject, _projectState.ActiveProject)) return false;
@@ -270,8 +268,6 @@ internal sealed class ProjectSaver
         await RekeyMigratedProjectAsync(origin, picked);
         if (!ReferenceEquals(openProject, _projectState.ActiveProject)) return false;
         await CarryCheckpointsAsync(checkpointsFrom, picked);
-        if (!ReferenceEquals(openProject, _projectState.ActiveProject)) return false;
-        await CarryAiChatsAsync(chatsFrom, picked);
         if (!ReferenceEquals(openProject, _projectState.ActiveProject)) return false;
         var dir = Path.GetDirectoryName(picked);
         // …through the host's config update, because a bare assignment to the
@@ -323,32 +319,6 @@ internal sealed class ProjectSaver
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.Warning(AppLogCategory.Project, "Save As could not carry the checkpoints over", ex);
-        }
-    }
-
-    /// <summary>
-    /// Save As keeps the chart's AI chats: they live beside the project, so a Save As into
-    ///     another folder opened with an empty chat history. COPIED, so the old project keeps its own;
-    ///     best-effort like the checkpoints, and a chat that fails to copy stays where it was.
-    /// </summary>
-    private async Task CarryAiChatsAsync(string? fromFolder, string picked)
-    {
-        var chartId = _projectState.ActiveProject?.ProjectId;
-        try
-        {
-            var result = await Task.Run(() => AiChatSaveAsCarry.Carry(fromFolder, Path.GetDirectoryName(picked), chartId));
-            if (result.Copied > 0 || result.Skipped > 0)
-            {
-                _logger.Info(AppLogCategory.Project,
-                    $"Save As carried {result.Copied} AI chat(s) to the new project folder; {result.Skipped} already there were left as they are.");
-            }
-
-            foreach (var failure in result.Failures)
-                _logger.Warning(AppLogCategory.Project, $"Save As could not carry an AI chat over; it stays in the old folder. {failure}");
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            _logger.Warning(AppLogCategory.Project, "Save As could not carry the AI chats over", ex);
         }
     }
 

@@ -48,7 +48,6 @@ public sealed class GermanTerminologyTests
         { "ShapeEdit_OpenedFromChordNoBar", "Der Akkord, über den du diesen Dialog geöffnet hast" },
         { "ShapeEdit_Result_None", "Noch ändert sich nichts: ändere einen Bund, einen Finger oder den Namen." },
         { "ShapeCleanup_ReviewDesc", "Fast gleich. Nichts ändert sich, bis du wählst." },
-        { "Dialog_AiToneGenerate_Title", "Sounds mit KI erzeugen" },
         { "Inspector_Tones", "Sounds" },
         { "Dialog_Tone", "Sound" },
         { "Rig_ToneImported", "„{0}“ zu Meine Sounds hinzugefügt." },
@@ -64,7 +63,7 @@ public sealed class GermanTerminologyTests
         { "SongBrowser_Col_Paths", "Parts" },
         { "SongBrowser_Detail_Paths", "Welchen Part laden" },
         { "Dialog_Showlights_UsePlayhead", "Abspielposition verwenden" },
-        { "Settings_ResetDefaultKeybinds", "Alle Kürzel zurücksetzen" },
+        { "Settings_ResetToPresetKeybinds", "Auf Preset zurücksetzen" },
         { "PresetBrowser_SaveAsNew", "Neu speichern…" }
     };
 
@@ -152,27 +151,16 @@ public sealed class GermanTerminologyTests
         // These pronouns refer to models, runs, chart objects, files or messages in the third person.
         ("Formelle Anrede", "Settings_StemModels_Subtitle", "Sie werden"),
         ("Formelle Anrede", "PlayMode_Results_Leaderboard_Detector_Tip", "Sie stehen"),
-        ("Formelle Anrede", "EofLoss_UnplacedPhrase", "Sie ist"),
-        ("Formelle Anrede", "EofLoss_LyricPitch", "Sie liegt"),
-        ("Formelle Anrede", "EofLoss_AnchorOnCapo", "Sie liegt"),
-        ("Formelle Anrede", "EofLoss_HandShapeShape", "Sie weicht"),
-        ("Formelle Anrede", "EofLoss_NoteStringOutOfRange", "Sie liegt"),
-        ("Formelle Anrede", "EofLoss_ChordStringOutOfRange", "Sie liegen"),
-        ("Formelle Anrede", "EofLoss_GraceNote", "Sie lässt"),
-        ("Formelle Anrede", "EofLoss_ChordGraceNote", "Sie lassen"),
         ("Formelle Anrede", "PhraseCatalog_Issue_StringOutOfRange", "Sie spielt"),
         ("Formelle Anrede", "PhraseCatalog_Issue_FretOutOfRange", "Sie spielt"),
         ("Formelle Anrede", "PhraseCatalog_Issue_FretBelowCapo", "Sie spielt"),
         ("Formelle Anrede", "PhraseCatalog_Issue_CapoDiffers", "Sie wurde"),
         ("Formelle Anrede", "ChordTemplate_Apply_SelectedTip", "Sie wechseln"),
         ("Formelle Anrede", "Dialog_Event_RsEvents_Desc", "Sie liegen"),
-        ("Formelle Anrede", "AiChat_ReviewHint", "Sie sind"),
-        ("Formelle Anrede", "AiChat_Arrangements_Tip", "Sie läuft"),
         ("Formelle Anrede", "DcSong_ReadFailure_Unreadable", "Sie fehlt"),
         ("Formelle Anrede", "DcSong_ReadFailure_ManifestMissing", "Ihr fehlt"),
         ("Formelle Anrede", "PlayMode_Setlist_Corrupt", "Sie wurde"),
         ("Formelle Anrede", "Status_GhostGems_Ghosted", "Sie bleiben"),
-        ("Formelle Anrede", "AiChat_Leftovers_HeldHint", "Sie bleiben"),
         ("Formelle Anrede", "Status_LinkSuggestionsNone", "Sie wurden"),
         ("Formelle Anrede", "Shapes_Pending_DeleteMany", "Ihre Verwendungen")
     ];

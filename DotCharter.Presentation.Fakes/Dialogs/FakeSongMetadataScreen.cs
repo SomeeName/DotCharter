@@ -36,8 +36,10 @@ public sealed partial class FakeSongMetadataScreen : FakeDialog<bool>, ISongMeta
 
     [ObservableProperty] private bool _keyLocked;
 
-    private FakeSongMetadataScreen(string[] fields, IReadOnlyList<string> genres, int accidentals, bool minor, bool sortFields = false)
+    private FakeSongMetadataScreen(string[] fields, IReadOnlyList<string> genres, int accidentals, bool minor, bool sortFields = false,
+        byte[]? cover = null, FakeCoverCropPart? crop = null)
     {
+        Cover = new FakeCoverArtPart(cover, crop);
         (_artist, _songName, _japaneseArtist, _japaneseTitle, _albumName) =
             (fields[0], fields[1], fields[2], fields[3], fields[4]);
         (_albumYear, _releaseDate, _charter, _genre) = (fields[5], fields[6], fields[7], fields[8]);
@@ -68,7 +70,8 @@ public sealed partial class FakeSongMetadataScreen : FakeDialog<bool>, ISongMeta
         new(FakeVariantNames.Default, Default),
         new(FakeVariantNames.Empty, Empty),
         new(FakeVariantNames.LongText, LongText),
-        new(FakeVariantNames.Full, Full)
+        new(FakeVariantNames.Full, Full),
+        new("CoverCrop", CoverCrop)
     ];
 
     /// <summary>A charted song with two genre picks and a minor key.</summary>
@@ -89,7 +92,14 @@ public sealed partial class FakeSongMetadataScreen : FakeDialog<bool>, ISongMeta
     /// <summary>Every field set, five genre picks, the widest key.</summary>
     public static FakeSongMetadataScreen Full() => new(
         ["Dream Theater", "Metropolis Pt. 1", "", "", "Images and Words", "1992", "1992-07-07", "alex", "Progressive metal"],
-        ["Progressive metal", "Rock", "Metal", "Djent", "Post-rock"], 7, false, sortFields: true);
+        ["Progressive metal", "Rock", "Metal", "Djent", "Post-rock"], 7, false, sortFields: true, cover: FakeCover.Png);
+
+    /// <summary>The cover's square crop step open over a wide picture.</summary>
+    public static FakeSongMetadataScreen CoverCrop() => new(
+        ["Dream Theater", "Metropolis Pt. 1", "", "", "Images and Words", "1992", "1992-07-07", "alex", "Progressive metal"],
+        ["Progressive metal", "Rock"], 7, false, cover: FakeCover.Png, crop: FakeCoverCropPart.MidCrop());
+
+    public ICoverArtPart Cover { get; }
 
     public IReadOnlyList<string> GenreSuggestions { get; }
 

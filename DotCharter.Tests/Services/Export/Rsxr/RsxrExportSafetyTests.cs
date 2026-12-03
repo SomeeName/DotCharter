@@ -125,7 +125,7 @@ public sealed class RsxrExportSafetyTests : IDisposable
         {
             AppConfig = new AppConfig
             {
-                ExportApplyDlcBuilderFixes = false, ExportGenerateDynamicDifficulty = false
+                ExportApplyDlcBuilderFixes = false, ExportXmlHardestLevelOnly = true
             }
         };
         using var provider = new ServiceCollection().AddSingleton<IConfigurationService>(config)
@@ -151,7 +151,7 @@ public sealed class RsxrExportSafetyTests : IDisposable
         project.Arrangements[0].TuningPitches.Add(new TuningOffset(0));
         var harness = new ExportHarness(project);
         harness.Config.AppConfig.ExportApplyDlcBuilderFixes = false;
-        harness.Config.AppConfig.ExportGenerateDynamicDifficulty = false;
+        harness.Config.AppConfig.ExportXmlHardestLevelOnly = true;
         return harness;
     }
 

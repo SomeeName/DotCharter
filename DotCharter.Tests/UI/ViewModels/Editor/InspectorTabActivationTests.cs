@@ -44,7 +44,7 @@ public sealed class InspectorTabActivationTests
             new ChartQualityReporter(new ArrangementValidationService(new FakeAppLogger())), new TestUiDispatcher());
         var issues = new InspectorIssuesViewModel(harness.State, harness.Editor,
             new ArrangementValidationService(new FakeAppLogger()), maintenance, readiness, harness.History,
-            FakeLocalization.KeysOnly(), () => null, new GatedInlineDispatcher(), new FakeAppLogger());
+            FakeLocalization.KeysOnly(), new GatedInlineDispatcher(), new FakeAppLogger());
         var queue = new SoundQueueViewModel(() => null, () => null, () => [], () => issues.Items,
             harness.Editor.Selection, _ => { }, FakeLocalization.English(),
             _ => (ChordNamingOptions.Default, DoubleStopNameOptions.Default));

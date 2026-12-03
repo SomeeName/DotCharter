@@ -9,6 +9,8 @@ This guide shows how to chart a song and how to play one, and it explains every 
 4. [Tone rig](tone-rig.md) covers amps, cabinets and pedals for your guitar, and RigLab, the rig as an
    app of its own.
 5. [Settings reference](settings.md) says what each settings page holds.
+6. [AI apps](ai-apps.md) sets up Claude Code or Claude Desktop to read your chart and propose edits, and
+   shows how to review what they propose.
 
 ## How the pictures are made
 

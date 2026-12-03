@@ -2,7 +2,7 @@ using DotCharter.Tone.Audio.Dsp.Tones;
 
 namespace DotCharter.Tone.Audio.Tonelab;
 
-/// <summary>Why a tone could not be rendered through the game: stable codes, printed in the AI tone check's provenance.</summary>
+/// <summary>Why a tone could not be rendered through the game: stable codes.</summary>
 public static class GameRenderRefusals
 {
     /// <summary>This build or container has no game renderer at all.</summary>
@@ -45,7 +45,7 @@ public sealed record GameRenderResult(float[]? Samples, string? Refusal, string 
 }
 
 /// <summary>
-///     Renders a dry DI through the real game, one Rocksmith tone after another: the AI tone check's "real check". The
+///     Renders a dry DI through the real game, one Rocksmith tone after another. The
 ///     shipping implementation is <see cref="TonelabOfflineRenderer" /> (tonelab's shared-memory exchange, driven
 ///     offline); tests hand in a fake. Never runs while a live preview routes audio through the game.
 /// </summary>

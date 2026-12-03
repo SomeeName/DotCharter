@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:viewModels="using:DotCharter.UI.ViewModels.Shell"
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
@@ -152,7 +152,10 @@
                         <Button.Content>
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <PathIcon Data="{DynamicResource IconClock}" />
-                                <TextBlock x:Name="TempoLabel" Text="{Binding Transport.PlaybackSpeed, StringFormat=\{0:P0\}}" />
+                                <!-- Fixed width: sized for the widest three-digit value, so dragging
+                                     the speed does not shove every button to its right. -->
+                                <controls:FixedDigitsTextBlock x:Name="TempoLabel" Digits="3"
+                                                                  Text="{Binding Transport.PlaybackSpeed, StringFormat=\{0:P0\}}" />
                                 <PathIcon Classes="TbCaret" Data="{DynamicResource IconChevronDown}" />
                             </StackPanel>
                         </Button.Content>
@@ -492,19 +495,6 @@
                           ToolTip.Tip="{localization:Loc Main_ToggleSheetMusic}"
                           AutomationProperties.Name="{localization:Loc Main_ToggleSheetMusic}">
                 <PathIcon Data="{DynamicResource IconSheetMusic}" />
-            </ToggleButton>
-            <!-- The AI chat pane (#559): lit while its column shows. -->
-            <ToggleButton Theme="{StaticResource ToolbarToggleBtn}" x:Name="ToolbarAiChatToggle"
-                          IsChecked="{Binding IsAiChatVisible, Mode=TwoWay}"
-                          AutomationProperties.Name="{localization:Loc Main_ToggleAiChat}">
-                <ToolTip.Tip>
-                    <MultiBinding Converter="{x:Static converters:StringFormatMultiConverter.Instance}">
-                        <Binding Source="{x:Static locSvc:LocalizationService.Instance}"
-                                 Path="[Toolbar_ToggleAiChat_Hint]" />
-                        <Binding Path="ProjectState.Keybinds.ToggleAiChat" />
-                    </MultiBinding>
-                </ToolTip.Tip>
-                <PathIcon Data="{DynamicResource IconChat}" />
             </ToggleButton>
 
             <Border Classes="GroupDivider" />

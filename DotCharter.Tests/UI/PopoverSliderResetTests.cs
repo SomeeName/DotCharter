@@ -12,8 +12,8 @@ namespace DotCharter.Tests.UI;
 /// </summary>
 public sealed class PopoverSliderResetTests
 {
-    private static readonly Regex SliderTag = new(@"<Slider\b[^>]*>", RegexOptions.Singleline);
-    private static readonly Regex ResetKey = new(@"ResetOnDoubleClick\.CommandParameter=""(\w+)""");
+    private static readonly Regex SliderTag = new(@"<(?:Slider|appControls:MixLevelRow)\b[^>]*>", RegexOptions.Singleline);
+    private static readonly Regex ResetKey = new(@"(?:ResetOnDoubleClick\.CommandParameter|\bResetCommandParameter)=""(\w+)""");
 
     private static IEnumerable<string> PopoverViews() =>
         UiSourceTree.EnumerateFiles(
@@ -31,7 +31,7 @@ public sealed class PopoverSliderResetTests
             foreach (Match m in SliderTag.Matches(text))
             {
                 sliders++;
-                if (!m.Value.Contains("ResetOnDoubleClick.", StringComparison.Ordinal))
+                if (!m.Value.Contains("ResetOnDoubleClick.", StringComparison.Ordinal) && !m.Value.Contains("ResetCommand=", StringComparison.Ordinal) && !m.Value.Contains("ResetValue=", StringComparison.Ordinal))
                     missing.Add($"{Path.GetFileName(file)}:{text[..m.Index].Count(c => c == '\n') + 1}");
             }
         }
@@ -60,6 +60,8 @@ public sealed class PopoverSliderResetTests
             ["MidiInstSlider"] = (() => transport.MidiVolume = 0.3, () => transport.MidiVolume == 1.0),
             ["SpeedSlider"] = (() => transport.PlaybackSpeed = 0.5, () => transport.PlaybackSpeed == 1.0),
             ["PitchShiftSlider"] = (() => transport.PitchShift = -3, () => transport.PitchShift == 0),
+            ["MetronomeVolumeSlider"] = (() => transport.ClickVolumes.MetronomeVolume = 30, () => transport.ClickVolumes.MetronomeVolume == 100),
+            ["ClapVolumeSlider"] = (() => transport.ClickVolumes.ClapVolume = 30, () => transport.ClickVolumes.ClapVolume == 100),
         };
 
         foreach (var key in keys)

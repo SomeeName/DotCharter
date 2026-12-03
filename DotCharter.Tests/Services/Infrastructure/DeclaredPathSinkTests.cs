@@ -235,22 +235,6 @@ public sealed class DeclaredPathSinkTests : IDisposable
         Assert.DoesNotContain(audio, files.Probed);
     }
 
-    [Theory]
-    [InlineData(@"\\server\share\song.wav")]
-    [InlineData(@"\\?\C:\song.wav")]
-    [InlineData("song.wav:stream")]
-    public void ToneAnalysis_NeverProbesUnsafeCapturedInputs(string reference)
-    {
-        var files = new RecordingFiles();
-        var logger = new FakeAppLogger();
-        var input = new DotCharter.Services.Editing.Tones.ToneGenerationInput(
-            [], [], 0, [("guitar", reference)], reference, [], []);
-
-        new DotCharter.Services.Editing.Tones.ToneGenerationRun(new HistoryService(logger), files, logger).Analyse(input);
-
-        Assert.Empty(files.Probed);
-    }
-
     // ---- profile import avatar ----
 
     /// <summary>

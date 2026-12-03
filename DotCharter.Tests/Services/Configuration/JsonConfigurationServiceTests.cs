@@ -272,6 +272,59 @@ public class JsonConfigurationServiceTests : IDisposable
     }
 
     /// <summary>
+    ///     The three device ROW indexes (#1096) were written by every build before
+    ///     their removal but never read: the engine opens devices by name. A config
+    ///     that still holds them loads with the device NAMES and the neighbouring
+    ///     settings intact, is not quarantined, and keeps the old keys on the next
+    ///     save, so an older build that is run again still finds them (#806).
+    /// </summary>
+    [Fact]
+    public void LoadAppConfig_WithTheRetiredDeviceIndexes_StillLoads()
+    {
+        var path = Path.Combine(_tempDir, "appconfig.json");
+        File.WriteAllText(path, """
+            {
+              "LanguageCulture": "de-DE",
+              "AudioDriver": "ASIO",
+              "WasapiOutputDevice": 3,
+              "AsioOutputDevice": 1,
+              "AsioOutputDeviceName": "Focusrite USB ASIO",
+              "WasapiOutputDeviceName": "Speakers (Realtek(R) Audio)",
+              "EnableStreamingMirror": true,
+              "StreamingMirrorDevice": 2,
+              "StreamingMirrorDeviceName": "CABLE Input (VB-Audio Virtual Cable)",
+              "EnableMasterLimiter": false,
+              "MasterLimiterCeilingDb": -1.5
+            }
+            """);
+
+        var svc = NewService();
+        var logger = new FakeAppLogger();
+        svc.Logger = logger;
+        var loaded = svc.LoadAppConfig();
+
+        Assert.Equal("de-DE", loaded.LanguageCulture);
+        Assert.Equal("ASIO", loaded.AudioDriver);
+        Assert.Equal("Focusrite USB ASIO", loaded.AsioOutputDeviceName);
+        Assert.Equal("Speakers (Realtek(R) Audio)", loaded.WasapiOutputDeviceName);
+        Assert.True(loaded.EnableStreamingMirror);
+        Assert.Equal("CABLE Input (VB-Audio Virtual Cable)", loaded.StreamingMirrorDeviceName);
+        Assert.False(loaded.EnableMasterLimiter);
+        Assert.Equal(-1.5f, loaded.MasterLimiterCeilingDb);
+        Assert.Empty(Directory.GetFiles(_tempDir, "appconfig.corrupt-*.json"));
+        Assert.DoesNotContain(logger.Entries, e => e.Level == "WARN");
+        Assert.Null(typeof(AppConfig).GetProperty("WasapiOutputDevice"));
+        Assert.Null(typeof(AppConfig).GetProperty("AsioOutputDevice"));
+        Assert.Null(typeof(AppConfig).GetProperty("StreamingMirrorDevice"));
+
+        svc.SaveAppConfig(loaded);
+        svc.Flush();
+        var written = File.ReadAllText(path);
+        Assert.Contains("\"WasapiOutputDevice\": 3", written, StringComparison.Ordinal);
+        Assert.Contains("\"StreamingMirrorDevice\": 2", written, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     The two stem-orchestrator keys (#662: deleted with the JuceSharp
     ///     orchestrator, which never separated anything) sit in every config
     ///     written before the removal. Such a config must still load with the
@@ -357,7 +410,7 @@ public class JsonConfigurationServiceTests : IDisposable
     public void Update_ConcurrentIncrement_NeverThrowsAndNeverLosesAWrite()
     {
         var svc = NewService();
-        svc.Update(c => c.AsioOutputDevice = 0); // use this int field as a counter
+        svc.Update(c => c.AsioInputDevice = 0); // use this int field as a counter
 
         const int threads = 8;
         const int perThread = 64;
@@ -368,7 +421,7 @@ public class JsonConfigurationServiceTests : IDisposable
             try
             {
                 for (var i = 0; i < perThread; i++)
-                    svc.Update(c => c.AsioOutputDevice++);
+                    svc.Update(c => c.AsioInputDevice++);
             }
             catch (Exception ex)
             {
@@ -377,7 +430,7 @@ public class JsonConfigurationServiceTests : IDisposable
         });
 
         Assert.Empty(exceptions);
-        Assert.Equal(threads * perThread, svc.LoadAppConfig().AsioOutputDevice);
+        Assert.Equal(threads * perThread, svc.LoadAppConfig().AsioInputDevice);
     }
 
     /// <summary>
@@ -594,6 +647,21 @@ public class JsonConfigurationServiceTests : IDisposable
             var reloaded = NewService().LoadKeybinds();
             Assert.Equal(wanted, (KeyChord)typeof(KeybindConfig).GetProperty(property)!.GetValue(reloaded)!);
         }
+    }
+
+    /// <summary>The keybind preset is saved with the chords and read back, so the
+    /// page still says which preset a table came from after a restart.</summary>
+    [Fact]
+    public void KeybindPreset_SurvivesASaveAndLoad()
+    {
+        var table = NewService().LoadKeybinds();
+        KeybindPresets.Apply(table, KeybindPreset.EditorOnFire);
+        NewService().SaveKeybinds(table);
+
+        var reloaded = NewService().LoadKeybinds();
+
+        Assert.Equal(KeybindPreset.EditorOnFire, reloaded.Preset);
+        Assert.True(KeybindPresets.Matches(reloaded, KeybindPreset.EditorOnFire));
     }
 
     /// <summary>The stamp must be written, or every launch re-migrates from
@@ -830,7 +898,7 @@ public class JsonConfigurationServiceTests : IDisposable
     {
         var path = Path.Combine(_tempDir, "appconfig.json");
         File.WriteAllText(path, """
-            { "LanguageCulture": "de-DE", "StartupScreen": "Dashboard", "AsioOutputDevice": "loud", "WasapiInputDevice": 7 }
+            { "LanguageCulture": "de-DE", "StartupScreen": "Dashboard", "AsioInputDevice": "loud", "WasapiInputDevice": 7 }
             """);
 
         var svc = NewService();
@@ -841,10 +909,10 @@ public class JsonConfigurationServiceTests : IDisposable
         Assert.Equal("de-DE", loaded.LanguageCulture);
         Assert.Equal(7, loaded.WasapiInputDevice);
         Assert.Equal(new AppConfig().StartupScreen, loaded.StartupScreen);
-        Assert.Equal(0, loaded.AsioOutputDevice);
+        Assert.Equal(0, loaded.AsioInputDevice);
         Assert.Empty(Directory.GetFiles(_tempDir, "appconfig.corrupt-*.json"));
         Assert.Contains(logger.Entries, e => e.Level == "WARN" && e.Message.Contains("StartupScreen"));
-        Assert.Contains(logger.Entries, e => e.Level == "WARN" && e.Message.Contains("AsioOutputDevice"));
+        Assert.Contains(logger.Entries, e => e.Level == "WARN" && e.Message.Contains("AsioInputDevice"));
     }
 
     [Fact]

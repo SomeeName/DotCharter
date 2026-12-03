@@ -13,3 +13,4 @@ One file per subject under `editing-invariants/`. Read the one you need:
 - [structure-improvement-refret.md](editing-invariants/structure-improvement-refret.md) — `Editing/Structure/`, `Editing/Improvement/` (dynamic difficulty), `Editing/Refret/`
 - [dlc-builder-fixes.md](editing-invariants/dlc-builder-fixes.md) — the chart's "Apply DLC Builder fixes" (one undo step; replaces what it touches) and `Editing/Preparation/`: the export findings' Fix
 - [catalog-and-tempo.md](editing-invariants/catalog-and-tempo.md) — `Editing/Catalog/` (the phrase catalog) and `Editing/Tempo/` (the beat grid)
+- [chart-proposals.md](chart-proposals.md) — `Editing/Proposals/`: held chart proposals from an outside client, checked on arrival, applied by the charter as one undo step

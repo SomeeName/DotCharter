@@ -1,3 +1,4 @@
+using static DotCharter.Tests.Presentation.Settings.SplitTabStubs;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Presentation.Contracts.Settings;
@@ -115,32 +116,35 @@ public sealed class SettingsShellViewModelTests
     {
         public FakeTab General = new(SettingsTabKeys.General);
         public FakeTab Keybinds = new(SettingsTabKeys.Keybinds, typeof(IKeybindsSettingsScreen));
-        public FakeTab Updates = new(SettingsTabKeys.Updates, typeof(IUpdatesSettingsScreen));
+        public FakeTab Editor = new(SettingsTabKeys.Editor, typeof(IEditorSettingsScreen));
         public SettingsSession Session = new();
         public QueueDispatcher Ui = new();
         public FakeAppLogger Logger = new();
         public ConfirmDialogs Dialogs = new();
 
-        public IEnumerable<FakeTab> Tabs => [Updates, General, Keybinds];
+        public IEnumerable<FakeTab> Tabs => [Editor, General, Keybinds];
 
         public SettingsShellViewModel Shell() =>
             new(Tabs, Tabs, Session, FakeLocalization.English(), Ui, Dialogs, Logger);
     }
 
+    /// <summary>The rail row of a page, or of a tab's home page.</summary>
     private static ISettingsRailItem Item(SettingsShellViewModel shell, string key) =>
-        shell.Sections.SelectMany(s => s.Items).Cast<SettingsRailItemViewModel>().Single(i => i.Tab.Key == key);
+        shell.Sections.SelectMany(s => s.Items).Cast<SettingsRailItemViewModel>().Single(i => i.Key == SettingsRail.PageOf(key));
 
     [Fact]
     public void TheRail_FollowsTheDeclaredOrderAndSections_WhateverTheRegistrationOrder()
     {
         using var shell = new Rig().Shell();
 
-        Assert.Equal(new[] { "Settings_Section_Workspace", "Settings_Section_Configuration" }
+        Assert.Equal(new[] { "Settings_Section_Workspace", "Settings_Section_FilesOnline", "Settings_Section_Controls" }
                 .Select(k => FakeLocalization.English()[k]),
             shell.Sections.Select(s => s.Title));
-        Assert.Equal([SettingsTabKeys.General, SettingsTabKeys.Keybinds, SettingsTabKeys.Updates],
-            shell.Sections.SelectMany(s => s.Items).Cast<SettingsRailItemViewModel>().Select(i => i.Tab.Key));
-        Assert.Equal([typeof(IKeybindsSettingsScreen), typeof(IUpdatesSettingsScreen)], shell.TabScreens);
+        // General's tab also draws Import & Export and Advanced: a page shows when any tab it draws is registered.
+        Assert.Equal([SettingsPageKeys.General, SettingsPageKeys.Editor, SettingsPageKeys.ImportExport, SettingsPageKeys.Keybinds,
+                SettingsPageKeys.Advanced],
+            shell.Sections.SelectMany(s => s.Items).Cast<SettingsRailItemViewModel>().Select(i => i.Key));
+        Assert.Equal([typeof(IEditorSettingsScreen), typeof(IKeybindsSettingsScreen)], shell.TabScreens);
         Assert.All(shell.Sections.SelectMany(s => s.Items), i =>
         {
             Assert.False(string.IsNullOrWhiteSpace(i.Title));
@@ -208,7 +212,7 @@ public sealed class SettingsShellViewModelTests
         rig.Ui.Drain();
 
         Assert.Equal(["load", "rebaseline"], rig.General.Log.Where(l => l is "load" or "rebaseline"));
-        Assert.Contains("load", rig.Updates.Log);
+        Assert.Contains("load", rig.Editor.Log);
         Assert.False(shell.HasUnsavedChanges);
     }
 
@@ -228,7 +232,7 @@ public sealed class SettingsShellViewModelTests
         rig.Ui.Drain();
 
         Assert.Single(rig.General.Log, l => l == "load");
-        Assert.Single(rig.Updates.Log, l => l == "load");
+        Assert.Single(rig.Editor.Log, l => l == "load");
     }
 
     [Fact]
@@ -242,13 +246,13 @@ public sealed class SettingsShellViewModelTests
         Assert.True(shell.HasUnsavedChanges);
         Assert.Equal(FakeLocalization.English().Plural("Settings_UnsavedOne", "Settings_Unsaved", 1), shell.UnsavedChangesText);
 
-        rig.Updates.SetUnsaved("updates.UpdateCheckOnStartup", "updates.GitHubClientId");
+        rig.Editor.SetUnsaved("editor.Snap", "editor.Lyrics");
         Assert.Equal(FakeLocalization.English().Plural("Settings_UnsavedOne", "Settings_Unsaved", 3), shell.UnsavedChangesText);
         Assert.Contains(rig.Logger.Entries, e => e.Message.Contains("keybinds.PlayPause", StringComparison.Ordinal)
-                                                  && e.Message.Contains("updates.GitHubClientId", StringComparison.Ordinal));
+                                                  && e.Message.Contains("editor.Lyrics", StringComparison.Ordinal));
 
         rig.Keybinds.SetUnsaved();
-        rig.Updates.SetUnsaved();
+        rig.Editor.SetUnsaved();
         Assert.False(shell.HasUnsavedChanges);
     }
 
@@ -372,17 +376,57 @@ public sealed class SettingsShellViewModelTests
     {
         var rig = new Rig();
         using var shell = rig.Shell();
-        Item(shell, SettingsTabKeys.Updates).SelectCommand.Execute(null);
-        rig.Updates.SetUnsaved("updates.UpdateCheckOnStartup", "updates.GitHubClientId");
+        Item(shell, SettingsTabKeys.Editor).SelectCommand.Execute(null);
+        rig.Editor.SetUnsaved("editor.Snap", "editor.Lyrics");
         rig.General.SetUnsaved("general.Language");
 
         await ((IAsyncRelayCommand)shell.ResetSectionCommand).ExecuteAsync(null);
 
         var asked = Assert.Single(rig.Dialogs.Asked);
-        Assert.Contains(Item(shell, SettingsTabKeys.Updates).Title, asked, StringComparison.Ordinal);
-        Assert.Contains("reset", rig.Updates.Log);
+        Assert.Contains(Item(shell, SettingsTabKeys.Editor).Title, asked, StringComparison.Ordinal);
+        Assert.Contains("reset", rig.Editor.Log);
         Assert.DoesNotContain("reset", rig.General.Log);
         Assert.DoesNotContain("reset", rig.Keybinds.Log);
+    }
+
+    /// <summary>
+    ///     General's tab is drawn on three pages: language and diagnostics on General, logging on Advanced, the
+    ///     Rocksmith export defaults on Import &amp; Export. Reset on one page asks about and discards that page's
+    ///     edits only; the other pages' edits stay unsaved.
+    /// </summary>
+    [Fact]
+    public async Task ResetSection_OnASplitPage_ResetsOnlyThatPagesGroups()
+    {
+        var rig = new Rig();
+        var config = new FakeConfigurationService();
+        var loc = new RecordingLocalization();
+        var general = new GeneralSettingsViewModel(config, loc, new FakeSetup(), new FakeFileStorageService());
+        general.Load();
+        using var shell = new SettingsShellViewModel([general, rig.Keybinds], [general, rig.Keybinds], rig.Session,
+            FakeLocalization.English(), rig.Ui, rig.Dialogs, rig.Logger);
+        var level = general.MinimumLogLevelIndex;
+        var crash = general.CrashReportOptIn;
+        var lufs = general.ExportAutoVolumeTargetLufs;
+        general.MinimumLogLevelIndex = level == 0 ? 1 : 0;
+        general.CrashReportOptIn = !crash;
+        general.ExportAutoVolumeTargetLufs = lufs - 2;
+
+        shell.Select(SettingsPageKeys.Advanced);
+        await ((IAsyncRelayCommand)shell.ResetSectionCommand).ExecuteAsync(null);
+
+        var english = FakeLocalization.English();
+        Assert.EndsWith(english.Plural("Settings_ResetSectionConfirmOne", "Settings_ResetSectionConfirm", 1,
+            Item(shell, SettingsPageKeys.Advanced).Title), Assert.Single(rig.Dialogs.Asked), StringComparison.Ordinal);
+        Assert.Equal(level, general.MinimumLogLevelIndex);
+        Assert.Equal(["general.CrashReportOptIn", "general.ExportAutoVolumeTargetLufs"], general.UnsavedSettings);
+        Assert.False(shell.ResetSectionCommand.CanExecute(null));
+
+        shell.Select(SettingsPageKeys.General);
+        await ((IAsyncRelayCommand)shell.ResetSectionCommand).ExecuteAsync(null);
+
+        Assert.Equal(crash, general.CrashReportOptIn);
+        Assert.Equal(lufs - 2, general.ExportAutoVolumeTargetLufs);
+        Assert.Equal(["general.ExportAutoVolumeTargetLufs"], general.UnsavedSettings);
     }
 
     [Fact]
@@ -390,14 +434,14 @@ public sealed class SettingsShellViewModelTests
     {
         var rig = new Rig();
         using var shell = rig.Shell();
-        Item(shell, SettingsTabKeys.Updates).SelectCommand.Execute(null);
-        rig.Updates.SetUnsaved("updates.UpdateCheckOnStartup");
+        Item(shell, SettingsTabKeys.Editor).SelectCommand.Execute(null);
+        rig.Editor.SetUnsaved("editor.Snap");
         rig.Dialogs.Answer = false;
 
         await ((IAsyncRelayCommand)shell.ResetSectionCommand).ExecuteAsync(null);
 
         Assert.Single(rig.Dialogs.Asked);
-        Assert.DoesNotContain("reset", rig.Updates.Log);
+        Assert.DoesNotContain("reset", rig.Editor.Log);
     }
 
     [Fact]
@@ -405,7 +449,7 @@ public sealed class SettingsShellViewModelTests
     {
         var rig = new Rig();
         using var shell = rig.Shell();
-        Item(shell, SettingsTabKeys.Updates).SelectCommand.Execute(null);
+        Item(shell, SettingsTabKeys.Editor).SelectCommand.Execute(null);
         rig.General.SetUnsaved("general.Language");
         Assert.False(shell.ResetSectionCommand.CanExecute(null));
 
@@ -485,7 +529,7 @@ public sealed class SettingsShellViewModelTests
     {
         var rig = new Rig();
         rig.Keybinds.SearchGroups = [new SettingsSearchGroup("Transport", null, [new SettingsSearchRow("k.1", "Play / Pause")])];
-        rig.Updates.SearchGroups = [new SettingsSearchGroup("Updates", null, [new SettingsSearchRow("u.1", "Play nice with GitHub")])];
+        rig.Editor.SearchGroups = [new SettingsSearchGroup("Playback", null, [new SettingsSearchRow("e.1", "Play cursor follows")])];
         using var shell = rig.Shell();
         shell.SearchQuery = "play";
         rig.Ui.Drain();
@@ -502,7 +546,7 @@ public sealed class SettingsShellViewModelTests
 
         shell.ActivateResultCommand.Execute(null);
 
-        Assert.Same(rig.Updates, shell.SelectedTab);
+        Assert.Same(rig.Keybinds, shell.SelectedTab);
         Assert.False(shell.IsSearchOpen);
         Assert.Equal("play", shell.SearchQuery);
     }
@@ -512,16 +556,16 @@ public sealed class SettingsShellViewModelTests
     {
         var rig = new Rig();
         rig.Keybinds.SearchGroups = [new SettingsSearchGroup("Transport", null, [new SettingsSearchRow("k.1", "Play / Pause")])];
-        rig.Updates.SearchGroups = [new SettingsSearchGroup("Updates", null, [new SettingsSearchRow("u.1", "Play nice")])];
+        rig.Editor.SearchGroups = [new SettingsSearchGroup("Playback", null, [new SettingsSearchRow("e.1", "Play cursor")])];
         using var shell = rig.Shell();
         shell.SearchQuery = "play";
         rig.Ui.Drain();
 
         shell.ActivateResultCommand.Execute(null);
-        Assert.Same(rig.Keybinds, shell.SelectedTab);
+        Assert.Same(rig.Editor, shell.SelectedTab);
 
         shell.SearchResults[1].GoCommand.Execute(null);
-        Assert.Same(rig.Updates, shell.SelectedTab);
+        Assert.Same(rig.Keybinds, shell.SelectedTab);
     }
 
     [Fact]
@@ -597,7 +641,7 @@ public sealed class SettingsShellViewModelTests
 
         shell.SearchQuery = "adapter";
         rig.Ui.Drain();
-        Assert.Equal(FakeLocalization.English()[SettingsRail.Find(SettingsTabKeys.Ai)!.TitleKey], Assert.Single(shell.SearchResults).TabName);
+        Assert.Equal(FakeLocalization.English()[SettingsRail.Find(SettingsPageKeys.OnlineAi)!.TitleKey], Assert.Single(shell.SearchResults).TabName);
 
         stems.SetUnsaved("stemModels.Provider");
         await ((IAsyncRelayCommand)shell.ResetSectionCommand).ExecuteAsync(null);

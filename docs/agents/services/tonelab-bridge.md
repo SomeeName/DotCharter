@@ -262,18 +262,18 @@ closes it and reads its counters (`IExternalProcessInsert`).
 
 The native insert is JuceSharp ABI v47 (`dca_engine_extproc_*`, `JuceSharp/docs/agents/native-engine-abi.md`), managed in `DotCharter.Tone/Audio/ExternalInsert/` (`JuceExternalProcessInsert`, replayed on engine rebuilds by `ExternalProcessInserts`). The app registers ONE for seat 0 in `App.AudioServices` with `TonelabProtocol.HeaderMagic`; without the JUCE engine it is `UnsupportedExternalProcessInsert`. An underrun plays the dry input (64-frame ramps); a device off 48 kHz is re-clocked in place like the NAM request.
 
-## Offline renders for the AI tone check (#12)
+## Offline renders (#12)
 
-The AI tone check ([ai-tone-generate.md](ai-tone-generate.md) § The audio check) judges its finalists
-through the game itself. `IGameToneRenderer` (`DotCharter.Tone/Audio/Tonelab/IGameToneRenderer.cs`) is the seam;
-`TonelabOfflineRenderer` is the shipping one, registered in `DialogsModule` over the app's session.
+Renders a DI through the game itself. `IGameToneRenderer` (`DotCharter.Tone/Audio/Tonelab/IGameToneRenderer.cs`) is the
+seam and `TonelabOfflineRenderer` the implementation. Its only caller, the AI song-tone check, was removed (#1152), so
+nothing in the app registers or calls it today.
 
 - **One user of the game at a time.** The game has one tone and one exchange. `ITonelabSession.TryLeaseAudio`
   answers null while any owner routes the live input (a live preview), and one lease at a time. While a lease
   is held a route claim is RECORDED but the insert stays closed (queued) and the lease reads `Interrupted`;
   ending the lease opens the insert for the waiting claim. A render that saw the claim is discarded
   (`GameRenderRefusals.Interrupted`), the rest of its batch is not sent.
-- **Refusals are codes, printed by the creator:** `game-not-ready`, `live-preview-routing`, `game-own-device`
+- **Refusals are codes:** `game-not-ready`, `live-preview-routing`, `game-own-device`
   (a game the user started holds RS ASIO's device, so its input is that device and not the exchange; only a game
   DotCharter launched opens none), `no-audio-ring`, `tone-refused`, `interrupted-by-live-preview`, `game-stalled`.
 - **Per batch:** take the lease, open the exchange (`TonelabAudioRing.TryOpen`: magic, version 1, 48 kHz, waits
@@ -296,14 +296,11 @@ only counterpart this code has met):
 2. **Tone change before the next block.** `ok applied` is taken to mean the chain is swapped before the next
    input block is processed; 500 ms of lead-in covers a later swap only up to that.
 3. **Back-to-back renders as fast as the game can.** Tonelab M10's null renderer and fast start were the
-   precondition; the issue asks to measure how fast a whole DI medley renders through the game before the round
-   budget is fixed. Not measured: the budget (`RsToneLoopOptions`: 3 proposals, 2 revision rounds, 2 finalists)
-   is the clone side's.
+   precondition; how fast a whole DI medley renders through the game is not measured.
 4. **The game's own DSP state** (a looper, a noise gate's hold) is not reset between tones beyond the silence.
 
 Tests: `Audio/Tonelab/TonelabOfflineRendererTests` (the mock's exchange: input × gain, delayed, per tone, restore
-once; the refusals; a route claimed mid-batch; the session's lease) and `Ai/Generate/RsToneFeedbackLoopTests`
-(the loop over the real renderer and a routed fake session: clone-only, nothing sent).
+once; the refusals; a route claimed mid-batch; the session's lease).
 
 ## Lifecycle: the launcher
 

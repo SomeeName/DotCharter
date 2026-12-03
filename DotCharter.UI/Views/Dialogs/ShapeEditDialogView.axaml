@@ -101,14 +101,14 @@
                                     <StackPanel Grid.Column="0" Spacing="4">
                                         <TextBlock Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" Text="{localization:Loc ShapeEdit_Before}" />
                                         <ctl:ChordDiagramControl Width="88" Height="86" Chord="{Binding BeforeChord}"
-                                                                 Template="{Binding BeforeDiagram}" StringCount="{Binding StringCount}" />
+                                                                 Template="{Binding BeforeDiagram}" StringCount="{Binding StringCount}" ColorLayout="{Binding ColorLayout}" />
                                     </StackPanel>
                                     <PathIcon Grid.Column="1" Width="12" Height="12" VerticalAlignment="Center"
                                               Data="{DynamicResource IconChevronRight}" Foreground="{DynamicResource FireTextDim}" />
                                     <StackPanel Grid.Column="2" Spacing="4">
                                         <TextBlock Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" Text="{localization:Loc ShapeEdit_After}" />
                                         <ctl:ChordDiagramControl Width="88" Height="86" Chord="{Binding AfterChord}"
-                                                                 Template="{Binding AfterDiagram}" StringCount="{Binding StringCount}" />
+                                                                 Template="{Binding AfterDiagram}" StringCount="{Binding StringCount}" ColorLayout="{Binding ColorLayout}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="3" Spacing="2">
                                         <Grid ColumnDefinitions="40,56,56,10" ColumnSpacing="6">
@@ -189,7 +189,7 @@
 
                 <Border Theme="{DynamicResource DialogFooterBorder}" Grid.Row="2" Classes="DialogFooter">
                     <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">
-                        <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Action_Cancel}"
+                        <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
                                 Command="{Binding CancelCommand}" IsCancel="True" />
                         <Button Classes="DlgAction Primary" Content="{Binding ApplyLabel}"
                                 AutomationProperties.Name="{localization:Loc Action_Apply}"

@@ -169,4 +169,117 @@ public sealed class AudioHealthMonitorLoopTests
         Assert.True(loop.Join(TimeSpan.FromSeconds(60)));
         stop.Dispose();
     }
+
+    /// <summary>
+    /// A stop that times out says WHERE the loop was. The poll parks in
+    /// a known step until released, the join gets a short timeout, and the
+    /// warning must name that step rather than the old generic line.
+    /// </summary>
+    [Fact]
+    public void ATimedOutStopNamesTheStepTheLoopWasIn()
+    {
+        var stop = new AutoResetEvent(false);
+        var progress = new AudioHealthLoopProgress();
+        var parked = new ManualResetEventSlim(false);
+        var release = new ManualResetEventSlim(false);
+
+        var loop = new Thread(() => AudioHealthMonitor.RunPollLoop(stop, 1, () =>
+            {
+                progress.Enter(HealthLoopStep.XrunReport);
+                parked.Set();
+                release.Wait(TimeSpan.FromSeconds(60));
+            }, _ => { }, progress))
+        { IsBackground = true, Name = "parked-health-loop" };
+
+        loop.Start();
+        Assert.True(parked.Wait(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken));
+
+        var warnings = new List<string>();
+        var joined = AudioHealthMonitor.StopLoop(stop, loop, TimeSpan.FromMilliseconds(50), progress,
+            TimeSpan.FromSeconds(60), warnings.Add, _ => { });
+
+        Assert.False(joined);
+        var warning = Assert.Single(warnings);
+        Assert.Contains("'xrun report'", warning);
+        Assert.DoesNotContain("loop exited", warning);
+
+        release.Set();
+        Assert.True(loop.Join(TimeSpan.FromSeconds(60)));
+        Assert.Equal(HealthLoopStep.Exited, progress.Step);
+        stop.Dispose();
+    }
+
+    /// <summary>
+    /// The loop body has returned but the thread has not finished
+    /// exiting (the loader-lock / scheduling case). The thread is held alive
+    /// past the loop so the join is forced to time out; the warning must say
+    /// the loop had exited, which points away from anything the loop does.
+    /// </summary>
+    [Fact]
+    public void ATimedOutStopAfterTheLoopReturnedSaysTheLoopExited()
+    {
+        var stop = new AutoResetEvent(false);
+        var progress = new AudioHealthLoopProgress();
+        var running = new ManualResetEventSlim(false);
+        var returned = new ManualResetEventSlim(false);
+        var release = new ManualResetEventSlim(false);
+
+        var loop = new Thread(() =>
+        {
+            running.Set();
+            AudioHealthMonitor.RunPollLoop(stop, 1, () => { }, _ => { }, progress);
+            returned.Set();
+            // Stands in for the OS thread exit that does not complete.
+            release.Wait(TimeSpan.FromSeconds(60));
+        })
+        { IsBackground = true, Name = "exited-health-loop" };
+
+        loop.Start();
+        Assert.True(running.Wait(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken));
+        stop.Set();
+        Assert.True(returned.Wait(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken));
+
+        var warnings = new List<string>();
+        var joined = AudioHealthMonitor.StopLoop(stop, loop, TimeSpan.FromMilliseconds(50), progress,
+            TimeSpan.FromSeconds(60), warnings.Add, _ => { });
+
+        Assert.False(joined);
+        Assert.Contains("loop exited", Assert.Single(warnings));
+
+        release.Set();
+        Assert.True(loop.Join(TimeSpan.FromSeconds(60)));
+        stop.Dispose();
+    }
+
+    /// <summary>
+    /// A stop that succeeds but takes longer than the slow-stop limit is
+    /// reported at Info so near misses show up. A zero limit makes every stop
+    /// "slow", so this asserts the line exists without timing anything.
+    /// </summary>
+    [Fact]
+    public void ASlowButSuccessfulStopIsReportedAtInfo()
+    {
+        var stop = new AutoResetEvent(false);
+        var progress = new AudioHealthLoopProgress();
+        var running = new ManualResetEventSlim(false);
+
+        var loop = new Thread(() =>
+        {
+            running.Set();
+            AudioHealthMonitor.RunPollLoop(stop, 1, () => { }, _ => { }, progress);
+        })
+        { IsBackground = true, Name = "slow-stop-loop" };
+
+        loop.Start();
+        Assert.True(running.Wait(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken));
+
+        var warnings = new List<string>();
+        var infos = new List<string>();
+        var joined = AudioHealthMonitor.StopLoop(stop, loop, TimeSpan.FromSeconds(60), progress,
+            TimeSpan.Zero, warnings.Add, infos.Add);
+
+        Assert.True(joined);
+        Assert.Empty(warnings);
+        Assert.Contains("took", Assert.Single(infos));
+    }
 }

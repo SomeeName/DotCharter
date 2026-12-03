@@ -24,8 +24,7 @@ namespace DotCharter.UI.Controls;
 ///     <para>
 ///         A derived control supplies the editor (<see cref="RealizeEditor" />), the
 ///         text the resting field shows (<see cref="RestingText" />) and the value
-///         the peer reports. <see cref="DeferredAutoCompleteBox" /> edits a string,
-///         <see cref="DeferredChoiceBox" /> picks one object out of a long list.
+///         the peer reports. <see cref="DeferredAutoCompleteBox" /> edits a string.
 ///     </para>
 /// </summary>
 public abstract class DeferredFieldBase : Decorator
@@ -128,13 +127,6 @@ public abstract class DeferredFieldBase : Decorator
         // Out of the tab order only AFTER the focus moved on: the editor now sits in
         // this control's place, so Tab and Shift+Tab reach it instead.
         SetCurrentValue(FocusableProperty, false);
-        OnEditorFocused(editor, e.NavigationMethod);
-    }
-
-    /// <summary>Called once, right after the first focus built the editor and moved
-    /// the focus into it.</summary>
-    protected virtual void OnEditorFocused(Control editor, NavigationMethod method)
-    {
     }
 
     protected override void OnPointerEntered(PointerEventArgs e)

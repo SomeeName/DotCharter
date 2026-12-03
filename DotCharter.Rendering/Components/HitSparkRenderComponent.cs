@@ -75,7 +75,7 @@ public class HitSparkRenderComponent : IRenderable
             x = FretboardConstants.GetLinearFretMiddle(fret);
         }
 
-        var sc = FretboardConstants.StringColorFor(stringIndex, context.Snapshot.StringCount);
+        var sc = FretboardConstants.StringColorFor(stringIndex, context.Snapshot.StringColors);
         // Young sparks burn white-hot, cooling into the string colour.
         var heat = MathF.Max(0f, 1f - t * 3f);
         var r = (byte)(sc.R + (255 - sc.R) * heat);

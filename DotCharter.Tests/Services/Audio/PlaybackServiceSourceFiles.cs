@@ -17,6 +17,7 @@ internal static class PlaybackServiceSourceFiles
         "DotCharter.Tone/Audio/AudioDeviceProbeBuilder.cs",
         "DotCharter.Tone/Audio/ChartSynth/ChartSynthEngineDriver.cs",
         "DotCharter.Tone/Audio/ChartSynth/IChartSynthBackend.cs",
+        "DotCharter.Tone/Audio/ClickLevels.cs",
         "DotCharter.Tone/Audio/Diagnostics/AudioHealthMonitor.cs",
         "DotCharter.Tone/Audio/Engine/AudioWaveformGeneration.cs",
         "DotCharter.Tone/Audio/Engine/MediaRebuildReplay.cs",

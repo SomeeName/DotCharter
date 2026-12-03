@@ -586,6 +586,59 @@ public class HistoryServiceTests
         public void Undo() => throw new InvalidOperationException("undo failed");
     }
 
+    /// <summary>The toolbar's Undo and Redo lists: each row names the history node a click lands on.
+    /// Undo row #N is the state before the Nth newest step, Redo row #N the state after the Nth
+    /// next step, and one NavigateTo there is one jump with one notification.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(5)]
+    public void StepRows_NameTheNodeAClickLandsOn(int row)
+    {
+        var svc = new HistoryService(new FakeAppLogger());
+        var ids = new List<int> { svc.CurrentNodeId };
+        for (var i = 0; i < 5; i++)
+        {
+            svc.Do(new RecordingAction());
+            ids.Add(svc.CurrentNodeId);
+        }
+
+        var changed = 0;
+        svc.HistoryChanged += () => changed++;
+
+        var undoTarget = svc.GetUndoSteps()[row - 1].JumpTargetId;
+        Assert.Equal(ids[5 - row], undoTarget);
+        Assert.True(svc.NavigateTo(undoTarget));
+        Assert.Equal(1, changed);
+        Assert.Equal(row, svc.GetRedoSteps().Count);
+
+        var redoTarget = svc.GetRedoSteps()[row - 1].JumpTargetId;
+        Assert.Equal(ids[5], redoTarget);
+        Assert.True(svc.NavigateTo(redoTarget));
+        Assert.Equal(2, changed);
+        Assert.False(svc.CanRedo);
+    }
+
+    [Fact]
+    public void RedoRows_FollowTheBranchRedoWould()
+    {
+        var svc = new HistoryService(new FakeAppLogger());
+        var older = new RecordingAction();
+        var newer = new RecordingAction();
+        svc.Do(new RecordingAction());
+        svc.Do(older);
+        svc.Undo();
+        svc.Do(newer); // a second branch after the first step
+        var newest = svc.CurrentNodeId;
+        svc.Undo();
+        svc.Undo();
+
+        Assert.Equal(newest, svc.GetRedoSteps()[1].JumpTargetId);
+        Assert.True(svc.NavigateTo(svc.GetRedoSteps()[1].JumpTargetId));
+        Assert.Equal(2, newer.ExecuteCount);
+        Assert.Equal(1, older.ExecuteCount);
+    }
+
     private sealed class RecordingAction : IChartAction
     {
         public int ExecuteCount;

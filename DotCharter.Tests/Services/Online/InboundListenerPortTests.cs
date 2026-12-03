@@ -103,6 +103,59 @@ public sealed class InboundListenerPortTests
         Assert.True(uri.IsLoopback, $"{uri} is not a loopback prefix — HTTP.SYS would need a URL ACL.");
     }
 
+    /// <summary>The app's pipe for AI apps: the one site allowed to open a pipe server with an ACL.</summary>
+    private const string SanctionedMcpPipeSite = "McpPipeHost.cs";
+
+    /// <summary>The VST sandbox's pipe to its own child process (one instance, a per-process name).</summary>
+    private const string SanctionedVstPipeSite = "VstSandboxHost.cs";
+
+    /// <summary>
+    ///     A named pipe server is a listener too, without a port: any process of the same user (and,
+    ///     with the default ACL, more) can open it. Only the MCP pipe host and the VST sandbox open one.
+    /// </summary>
+    [Fact]
+    public void Only_the_sanctioned_sites_open_a_named_pipe_server()
+    {
+        var roots = new[] { "DotCharter.Services", "DotCharter.Tone", "DotCharter.Mcp", "DotCharter.Presentation", "DotCharter.UI" };
+        var files = roots
+            .SelectMany(r => Directory.EnumerateFiles(RepoPath(r), "*.cs", SearchOption.AllDirectories))
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) &&
+                        !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .ToList();
+        Assert.Contains(files, f => Path.GetFileName(f) == SanctionedMcpPipeSite);
+        Assert.Contains(files, f => Path.GetFileName(f) == SanctionedVstPipeSite);
+
+        var opening = files
+            .Where(f =>
+            {
+                var src = StripLineComments(File.ReadAllText(f));
+                return src.Contains("new NamedPipeServerStream(", StringComparison.Ordinal) ||
+                       src.Contains("NamedPipeServerStreamAcl.Create(", StringComparison.Ordinal);
+            })
+            .Select(Path.GetFileName)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal([SanctionedMcpPipeSite, SanctionedVstPipeSite], opening);
+    }
+
+    /// <summary>
+    ///     The positive twin: the MCP pipe is created with its own ACL (current user allowed, the
+    ///     network denied), never the default one, and its first instance claims the name.
+    ///     <c>McpPipeBridgeTests</c> reads the live ACL back; this pins the source shape.
+    /// </summary>
+    [Fact]
+    public void The_mcp_pipe_is_opened_with_its_own_acl_and_claims_the_name()
+    {
+        var src = StripLineComments(File.ReadAllText(RepoPath("DotCharter.Mcp/McpPipeHost.cs")));
+
+        Assert.Contains("NamedPipeServerStreamAcl.Create(", src, StringComparison.Ordinal);
+        Assert.DoesNotContain("new NamedPipeServerStream(", src, StringComparison.Ordinal);
+        Assert.Contains("CreateSecurity()", src, StringComparison.Ordinal);
+        Assert.Contains("WellKnownSidType.NetworkSid", src, StringComparison.Ordinal);
+        Assert.Contains("AccessControlType.Deny", src, StringComparison.Ordinal);
+        Assert.Contains("PipeOptions.FirstPipeInstance", src, StringComparison.Ordinal);
+    }
+
     private static string StripLineComments(string src)
     {
         var sb = new System.Text.StringBuilder(src.Length);

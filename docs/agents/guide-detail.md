@@ -165,11 +165,28 @@ two lanes is free, else one after the other; together they share `-Shards`
 testhosts per lane, dealt by `tools/ci/lane-weights.json` (#325,
 `GateShards.psm1` `Get-LaneShardCounts`). After the gate the 20 slowest classes are printed and every class's
 duration lands in `gate-durations.json` beside `gate.trx`.
+**A hung shard names its test (#1127).** Every shard folder (`<label>-shard<N>`)
+holds `classes.txt` (its classes; a remainder shard also runs what its filter
+leaves in), `args.txt` (the full `dotnet` command line, to re-run it alone),
+`stdout.log`, `stderr.log` and the merged `shard.log`. Each shard runs with
+MTP's hang dump (`--hangdump --hangdump-timeout 20m`, from the
+`Microsoft.Testing.Extensions.HangDump` package): a case still running after 20
+minutes leaves a heap dump and `*_hang.log` (the tests still running) in the
+folder, and `shard.log` gets a `hang dump fired. Tests still running:` line. The
+timer restarts with each case, so a long shard is not cut. If the 60-minute
+deadlock detector still has to kill a shard, it first writes `stacks.txt`
+(`dotnet-stack report` for every process under the shard, asked again when it
+prints nothing, as it can on a loaded box, #1162; without dotnet-stack
+the file points at the hang dump) and logs the test methods on those stacks.
 **CPUs (#171).** `Invoke-Gate.ps1` and `Merge-Train.ps1` pin themselves at
 below-normal priority on CPUs 8-15 (the owner games on 0-7); there is no game
 detection. `-AllCores`, passed by hand, uses every core. The first output line
 prints the mask and the reason ("default" / "-AllCores"); shards default to 4 on
 half, 8 on all. The decision is `tools/agent/DevBuild.psm1`'s `Get-DevCpuPlan`.
+Session limit (#1136): set `DOTCHARTER_CPU_MASK` (hex, e.g. `FF0000`) and every gate and
+train pins to that mask, with max(1, min(8, CPUs in the mask / 2)) shards; it wins over
+`-AllCores`, the first line says `override`, and a bad value stops with an error. Unset =
+the default above. Child gates inherit it through the environment.
 Measured 2026-10-21 on CPUs 8-15 with other gates running: `-Build -Gate
 -Headless` 404–572 s concurrent against 915 s one after the other; the gate
 alone 363 s in 4 shards against 465 s in one process. Eight cores are the ceiling, not the sharding: under load the

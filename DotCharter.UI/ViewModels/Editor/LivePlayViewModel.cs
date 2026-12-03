@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DotCharter.Services.Audio.Calibration;
 using DotCharter.Services.Audio.LivePlay;
 using DotCharter.Services.Audio.LivePlay.Takes;
 using DotCharter.Services.Gameplay;
@@ -123,6 +124,7 @@ public partial class LivePlayViewModel : ObservableObject
     private readonly FirstNoteCountInSchedule _firstNoteCountIn = new();
 
     private LatencyCalibrationSession? _calibration;
+    private readonly CalibrationClap _calibrationClap;
     private double _latencyOffsetMs;
 
     /// <summary>Computed 1–10 rating of the chart this session plays
@@ -305,6 +307,7 @@ public partial class LivePlayViewModel : ObservableObject
         ILocalizationService localization)
     {
         _audio = audio;
+        _calibrationClap = new CalibrationClap(audio);
         _localization = localization;
         _projectState = projectState;
         _logger = logger;

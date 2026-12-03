@@ -158,6 +158,7 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
         _layers.Add(new FretAnchorLayer());
         _layers.Add(new NoteLayer());
         _layers.Add(new LinkLayer());
+        _layers.Add(new ShowlightLayer());
         _layers.Add(new PlayheadLayer());
     }
 
@@ -224,15 +225,8 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
     /// <summary>What this renderer's track has per lane — the lane menu's hints read it.</summary>
     internal RibbonContent? CurrentRibbonContent() => CurrentTrack is { } ctx ? RibbonContentOf(ctx) : null;
 
-    private RibbonContent RibbonContentOf(TrackEditorContext ctx)
-    {
-        if (Editor == null) return default;
-        // Latched: a phrases-only chart walked the whole list per call.
-        var (hasSections, hasPhrases) =
-            _ribbonEvents.Get(ctx.EventPoints, Editor.HistoryRevision, Environment.TickCount64);
-        return new RibbonContent(RibbonLaneRules.DistinctTones(ctx.Arrangement.ToneBase, ctx.Tones),
-            hasSections, hasPhrases, Editor.LyricPhrases.Count > 0, LinkLaneModel.HasLinks(Editor.ActiveProject, ctx.Arrangement));
-    }
+    private RibbonContent RibbonContentOf(TrackEditorContext ctx) =>
+        Editor == null ? default : RibbonTrackContent.Of(Editor, ctx, _ribbonEvents);
 
     public double TopMargin => TopRibbon.TotalHeight;
 
@@ -641,6 +635,10 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
             {
                 var pinnedRegistry = App.Services.GetRequiredService<PinnedLabelHitRegistry>();
                 _layers.Insert(4, new EventLayer(pinnedRegistry, this));
+                // The showlight row's pinned blocks are clickable too: swap in the layer that
+                // registers them, in the same slot.
+                var showlights = _layers.FindIndex(l => l is ShowlightLayer);
+                if (showlights >= 0) _layers[showlights] = new ShowlightLayer(pinnedRegistry, this);
             }
         }
 
@@ -809,6 +807,7 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
         rc.LaneHeight = laneHeight;
         rc.FhpY = fhpY;
         rc.StringCount = stringCount;
+        rc.ColorLayout = StringColorLayout.Of(arrForLayout);
         rc.LeftyFlip = LeftyFlip;
         rc.InvertStrings = InvertStrings;
         rc.CurrentTimeMs = exactTimeMs;
@@ -886,6 +885,8 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
             // BackgroundLayer draws these labels after BeginFrame, too late
             // to add glyphs then. Also covers in-place text edits and resolving.
             ChartTextPreRegistration.RegisterAnnotations(atlas, Editor.Annotations);
+
+            Editor.ShowlightRow.RegisterGlyphs(atlas, Editor.Localization);
 
             var sig = ComputeRegisterSignature();
             if (sig != _lastRegisterSig)

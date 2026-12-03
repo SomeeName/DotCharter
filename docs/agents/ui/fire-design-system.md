@@ -115,7 +115,7 @@ bite whatever you came for, plus the row that tells you which file to open.
   activator and its `DynamicResource` setters, whether or not the class is set:
   98 value frames per button after the prewarm, 17 once the families moved. So
   each family is a `ControlTheme` keyed `<Family>Button` (`FireGhostButton`,
-  `SubtleButton`; a class already ending in `Button` keeps its name:
+  `DangerButton`; a class already ending in `Button` keeps its name:
   `FireOutlineButton`) in the family's own file, and a button names it:
   `Theme="{StaticResource FireGhostButton}" Classes="FireGhost Compact"`
   (`DynamicResource` in a top-level `Views/Dialogs` or `Views/Diagnostics`
@@ -125,13 +125,28 @@ bite whatever you came for, plus the row that tells you which file to open.
     A gated rule is a style TRIGGER, so it still beats Fluent's TemplateBinding
     and its state setters exactly as the global one did; an ungated theme setter
     would lose to both. The class also keeps view-local overrides
-    (`Button.Subtle` in `InspectorStyles`) and descendant rules
+    (`Button.FireGhost.Row` in `InspectorStyles`) and descendant rules
     (`Button.FireCta TextBlock.FireCtaLabel`) working.
   - **A Button has ONE theme**, so a modifier two families share (`^.Compact`,
     `^.Danger`, the plain `^.Primary` that the dialog footer's `FirePrimaryButton`
     also carries) is COPIED into each theme that needs it, and the copies stay
     identical. A class worn only with one family (`FireMapTool`, `FireGearStep`,
     `Stepper` → `FireQuietButton`) lives in that family's theme.
+  - **Moving a button off a legacy theme keeps its box (#1097).** Each legacy size
+    has a Fire twin with the same height, padding, font size and weight:
+    `Subtle` → `FireGhost Row`, `Subtle Compact` → `FireGhost Row Compact`,
+    `Secondary` → `FireGhost Wide`, `Primary` → `FirePrimary Wide` on
+    `FirePrimaryButton`. A row's `Subtle Danger` delete goes to `DangerButton`
+    `Danger`, which has the same metrics. The legacy themes are deleted now
+    (`LegacyButtonThemeRatchetTests` fails if one comes back), so
+    `FireButtonMigrationUiPerfSmokeTests` pins each twin to the box, font size and
+    weight the legacy button measured, in its view's own styles where those resize
+    it (the inspector's row verbs, the Play Mode menu). A local padding written
+    for the old borderless Subtle is one pixel less on a ghost, which draws a
+    1 px frame (Preview3D's `GameIcon`, the sheet music toolbar); the Play Mode
+    menu's primary takes the old 3,1,1,1 frame into its padding, because the
+    chamfered template draws no border. Settings' Save wears `FireGhost Wide`
+    under its block's own rule (no chamfer), the same box as Cancel.
   - **A copied state rule that paints `/template/ ContentPresenter` assumes
     Fluent's template, where the presenter IS the button.** `FireCtaButton` and
     `FirePrimaryButton` own their template, and there the presenter is the padded
@@ -189,7 +204,7 @@ bite whatever you came for, plus the row that tells you which file to open.
 - **TextBlock and ToggleButton families are ControlThemes too (#240).** A
   TextBlock family is `<Family>Text` (`FireMonoText`, `FireEyebrowText`,
   `CaptionText`, `GroupTitleText`; `HelpText` and `FireStatusText` keep their
-  names), a ToggleButton family `<Family>Toggle` (`ChipToggle`, `SegToggle`,
+  names), a ToggleButton family `<Family>Toggle` (`ChipToggle`, `FireSegToggle`,
   `FireGhostToggle`, `FirePopoverChipToggle`), based on Fluent's ToggleButton
   theme. Each lives in the file that held its rules, in their old order, and the
   control wears both: `Theme="{StaticResource FireMonoText}" Classes="FireMono Faint"`
@@ -318,8 +333,7 @@ bite whatever you came for, plus the row that tells you which file to open.
   - **The COMPACT size (#600) is a class, not a local `Height`:** `FireField
     Compact` (and `.Tall.Compact`, 10,5) and `ComboBox.FireCombo.Compact` are
     `FireFieldHeightCompact` (28) tall, for a docked pane where every pixel of
-    chrome comes out of its content — the AI chat's head and composer
-    (`Perf/AiChatPaneConstructionUiPerfSmokeTests` budgets both). The compact
+    chrome comes out of its content. The compact
     combo's NEGATIVE right inset (`FirePadComboCompact`) is deliberate: Fluent's
     template keeps a fixed 32 px chevron column, so its selected text runs on
     into it beside a smaller chevron. A compact wrapping box sizes by

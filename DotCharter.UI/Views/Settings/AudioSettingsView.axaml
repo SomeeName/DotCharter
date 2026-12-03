@@ -20,7 +20,7 @@
                  display on the interface itself. The one bold thing on the
                  tab — every figure in mono, the device in the reading face,
                  labels quiet. It reports; nothing in it is a control. -->
-            <Border Theme="{StaticResource SettingsReadoutBorder}" x:Name="AudioReadout" Classes="SettingsReadout" Margin="0,4,0,28">
+            <Border Theme="{StaticResource SettingsReadoutBorder}" x:Name="AudioReadout" Classes="SettingsReadout" Margin="0,4,0,28" IsVisible="{Binding ShowsReadout}">
                 <Grid ColumnDefinitions="2*,Auto,*,Auto,*,Auto,*">
                     <StackPanel Theme="{StaticResource ReadoutCellPanel}" Grid.Column="0" Classes="ReadoutCell">
                         <TextBlock Theme="{StaticResource ReadoutLabelText}" Classes="ReadoutLabel" Text="{localization:Loc Settings_Audio_ReadoutDevice}" />
@@ -102,6 +102,30 @@
                                   AutomationProperties.Name="{localization:Loc Settings_OutChannels}"
                                   ItemsSource="{Binding OutputPairOptions}"
                                   SelectedIndex="{Binding SelectedOutputPairIndex}" />
+                    </Grid>
+
+                    <!-- The master-bus limiter: pushed to the running engine on Save and replayed
+                         on every engine rebuild (JuceAudioPlaybackService.ReapplyMasterBusStateLocked). -->
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=audio.limiter}" Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_MasterLimiter}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_MasterLimiter}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" AutomationProperties.Name="{localization:Loc Settings_MasterLimiter}" Grid.Column="1" IsChecked="{Binding EnableMasterLimiter}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=audio.limiterCeiling}" Classes="FormRow Sub" ColumnDefinitions="*,300"
+                          IsEnabled="{Binding EnableMasterLimiter}">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_MasterLimiterCeiling}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_MasterLimiterCeiling}" />
+                        </StackPanel>
+                        <Grid VerticalAlignment="Top" Grid.Column="1" ColumnDefinitions="140,*" ColumnSpacing="12">
+                            <NumericUpDown x:Name="AudioLimiterCeiling" Grid.Column="0" AutomationProperties.Name="{localization:Loc Settings_MasterLimiterCeiling}"
+                                           Value="{Binding MasterLimiterCeilingDb}" Minimum="-24" Maximum="0" Increment="0.1" FormatString="0.0" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Grid.Column="1" Classes="SettingDesc" Margin="0" VerticalAlignment="Center"
+                                       Text="{localization:Loc Settings_DbfsUnit}" />
+                        </Grid>
                     </Grid>
                 </StackPanel>
             </Border>
@@ -198,6 +222,14 @@
                                       SelectedIndex="{Binding SelectedDropTunerEngineIndex}" />
                         </Grid>
                     </StackPanel>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=audio.restoreTone}" Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_RestoreToneOnStartup}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_RestoreToneOnStartup}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" AutomationProperties.Name="{localization:Loc Settings_RestoreToneOnStartup}" Grid.Column="1" IsChecked="{Binding RestoreToneOnStartup}" />
+                    </Grid>
                 </StackPanel>
             </Border>
 
@@ -258,7 +290,7 @@
                             <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_AsioControlPanelHint}" />
                         </StackPanel>
                         <StackPanel VerticalAlignment="Top" Grid.Column="1" Spacing="6">
-                            <Button Theme="{StaticResource SecondaryButton}" Classes="Secondary" HorizontalAlignment="Right"
+                            <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Wide" HorizontalAlignment="Right"
                                     Content="{localization:Loc Settings_OpenAsioControlPanel}"
                                     Command="{Binding OpenAsioControlPanelCommand}"
                                     ToolTip.Tip="{localization:Loc Settings_OpenAsioControlPanelTooltip}" />
@@ -278,7 +310,7 @@
                                            AutomationProperties.Name="{localization:Loc Settings_AudioDelay}"
                                            Value="{Binding AudioDelayMs}" Minimum="-2000" Maximum="2000" />
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                <Button Grid.Column="0" Theme="{StaticResource SecondaryButton}" Classes="Secondary"
+                                <Button Grid.Column="0" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Wide"
                                         Content="{localization:Loc Settings_MeasureLatency}"
                                         Command="{Binding MeasureLatencyCommand}"
                                         ToolTip.Tip="{localization:Loc Settings_MeasureLatencyTooltip}" />
@@ -303,7 +335,7 @@
                             <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_Calibration}" />
                             <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_CalibrateLatencyHelp}" />
                         </StackPanel>
-                        <Button VerticalAlignment="Top" Grid.Column="1" Theme="{StaticResource SecondaryButton}" Classes="Secondary" HorizontalAlignment="Right"
+                        <Button VerticalAlignment="Top" Grid.Column="1" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Wide" HorizontalAlignment="Right"
                                 Content="{localization:Loc Settings_CalibrateLatency}"
                                 Command="{Binding OpenLatencyWizardCommand}" />
                     </Grid>
@@ -318,21 +350,34 @@
                         <ToggleSwitch VerticalAlignment="Top" AutomationProperties.Name="{localization:Loc Settings_TakeRecorder}" Grid.Column="1" IsChecked="{Binding TakeRecorderEnabled}" />
                     </Grid>
 
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=audio.highPriority}" Classes="FormRow" ColumnDefinitions="*,300">
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=audio.takeMaxMinutes}" Classes="FormRow Sub" ColumnDefinitions="*,300"
+                          IsEnabled="{Binding TakeRecorderEnabled}">
                         <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_HighPriority}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_HighPriorityDescription}" />
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_TakeMaxMinutes}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_TakeMaxMinutes}" />
                         </StackPanel>
-                        <ToggleSwitch VerticalAlignment="Top" AutomationProperties.Name="{localization:Loc Settings_HighPriority}" Grid.Column="1" IsChecked="{Binding EnableHighProcessPriority}" />
+                        <Grid VerticalAlignment="Top" Grid.Column="1" ColumnDefinitions="140,*" ColumnSpacing="12">
+                            <NumericUpDown Grid.Column="0" AutomationProperties.Name="{localization:Loc Settings_TakeMaxMinutes}"
+                                           Value="{Binding TakeMaxMinutes}" Minimum="1" Maximum="60" Increment="1" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Grid.Column="1" Classes="SettingDesc" Margin="0" VerticalAlignment="Center"
+                                       Text="{localization:Loc Settings_Minutes}" />
+                        </Grid>
                     </Grid>
 
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=audio.vstSandbox}" Classes="FormRow" ColumnDefinitions="*,300">
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=audio.takeCacheSize}" Classes="FormRow Sub" ColumnDefinitions="*,300"
+                          IsEnabled="{Binding TakeRecorderEnabled}">
                         <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_VstSandbox}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_VstSandboxDescription}" />
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_TakeCacheSize}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_TakeCacheSize}" />
                         </StackPanel>
-                        <ToggleSwitch VerticalAlignment="Top" AutomationProperties.Name="{localization:Loc Settings_VstSandbox}" Grid.Column="1" IsChecked="{Binding OutOfProcessVst}" />
+                        <Grid VerticalAlignment="Top" Grid.Column="1" ColumnDefinitions="140,*" ColumnSpacing="12">
+                            <NumericUpDown Grid.Column="0" AutomationProperties.Name="{localization:Loc Settings_TakeCacheSize}"
+                                           Value="{Binding TakeCacheMaxMB}" Minimum="16" Maximum="100000" Increment="64" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Grid.Column="1" Classes="SettingDesc" Margin="0" VerticalAlignment="Center"
+                                       Text="{localization:Loc Settings_MegabytesUnit}" />
+                        </Grid>
                     </Grid>
+
                 </StackPanel>
             </Border>
 
@@ -342,7 +387,7 @@
                  IsVisible-bound panel so search still finds every row (inline in
                  the LOGICAL tree, never an Expander); the search box force-opens
                  this while a query is active. -->
-            <ToggleButton AutomationProperties.Name="{localization:Loc Settings_Advanced}" Classes="AdvancedHeader" x:Name="AudioAdvanced" Cursor="Hand"
+            <ToggleButton AutomationProperties.Name="{localization:Loc Settings_Advanced}" Classes="AdvancedHeader" x:Name="AudioAdvanced" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=audio.advancedHeader}" Cursor="Hand"
                           IsChecked="{Binding IsAdvancedOpen, Mode=TwoWay}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <StackPanel Grid.Column="0">
@@ -413,6 +458,38 @@
                 </Border>
             </StackPanel>
             </ctl:MasonryPanel>
+
+            <!-- Process priority and out-of-process plug-ins: drawn on Settings > Advanced (SettingsRail.MovedGroups). -->
+            <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=audio.group.5}">
+                <StackPanel>
+                    <Grid Theme="{StaticResource GroupHeadGrid}" Classes="GroupHead" ColumnDefinitions="Auto,*">
+                        <Border Theme="{StaticResource GroupIconBoxBorder}" Grid.Column="0" Classes="GroupIconBox">
+                            <PathIcon Classes="GroupIcon" Data="{DynamicResource IconPulse}" />
+                        </Border>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Theme="{StaticResource GroupKickerText}" Classes="GroupKicker" Text="{localization:Loc Settings_Kicker_Audio}" />
+                            <TextBlock Theme="{StaticResource GroupTitleText}" Classes="GroupTitle" Text="{localization:Loc Settings_AudioProcess}" />
+                            <TextBlock Theme="{StaticResource GroupSubtitleText}" Classes="GroupSubtitle" Text="{localization:Loc Settings_AudioProcess_Subtitle}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=audio.highPriority}" Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_HighPriority}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_HighPriorityDescription}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" AutomationProperties.Name="{localization:Loc Settings_HighPriority}" Grid.Column="1" IsChecked="{Binding EnableHighProcessPriority}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=audio.vstSandbox}" Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_VstSandbox}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_VstSandboxDescription}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" AutomationProperties.Name="{localization:Loc Settings_VstSandbox}" Grid.Column="1" IsChecked="{Binding OutOfProcessVst}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

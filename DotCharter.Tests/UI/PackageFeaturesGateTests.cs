@@ -166,7 +166,7 @@ public sealed partial class PackageFeaturesGateTests
             "docs/agents/services/contested-features.md"));
     }
 
-    [GeneratedRegex(@"\b(IGameInstallReader|IPackageToneImporter|PackageTones|DroppedFileRoute\.RocksmithPackage|ImportTonesFromPsarcAsync)\b")]
+    [GeneratedRegex(@"\b(IGameInstallReader|IPackageToneImporter|PackageTones|DroppedFileRoute\.RocksmithPackage)\b")]
     private static partial Regex ReaderName();
 
     [GeneratedRegex(@"\b(ReadsGamePackages|ReadsGameInstall|readsGamePackages|CanImportFromPackages)\b")]

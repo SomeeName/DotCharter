@@ -97,12 +97,20 @@
     <data name="Dialog_OriginalScriptOffer" xml:space="preserve"><value>この名前には Rocksmith が表示できない可能性のある非ラテン文字が含まれています。「原文表記」欄に移し、ここには英語またはローマ字の名前を入力しますか？</value></data>
     <data name="Dialog_OriginalScriptMove" xml:space="preserve"><value>日本語フィールドへ移動</value></data>
     <data name="Dialog_GenrePlaceholder" xml:space="preserve"><value>例: Progressive Metal</value></data>
-    <data name="Dialog_NewProject_ChooseSubtitle" xml:space="preserve"><value>曲のオーディオファイルから、または空のプロジェクトから始めます。</value></data>
     <data name="Dialog_NewProject_FormSubtitle" xml:space="preserve"><value>以下の内容を確認し、誤りがあれば修正してください。</value></data>
-    <data name="Dialog_NewProject_ChooseAudio" xml:space="preserve"><value>オーディオファイルを選択…</value></data>
-    <data name="Dialog_NewProject_ChooseAudio_Sub" xml:space="preserve"><value>アーティスト・タイトル・アルバムを直接読み取ります</value></data>
-    <data name="Dialog_NewProject_StartWithoutAudio" xml:space="preserve"><value>オーディオなしで開始</value></data>
+    <data name="Dialog_NewProject_ChangeAudio" xml:space="preserve"><value>オーディオを変更…</value></data>
     <data name="Dialog_NewProject_ReadingTags" xml:space="preserve"><value>タグを読み取り中…</value></data>
+    <data name="Picker_ImageFiles" xml:space="preserve"><value>画像</value></data>
+    <data name="Status_CoverNeedsSavedProject" xml:space="preserve"><value>カバーを設定する前にプロジェクトを保存してください。</value></data>
+    <data name="Dialog_Cover_ClickOrDrop" xml:space="preserve"><value>クリックしてカバー画像を選ぶか、ここに画像をドロップ</value></data>
+    <data name="Dialog_Cover_DropHint" xml:space="preserve"><value>画像をドロップ、またはクリックして選択</value></data>
+    <data name="Dialog_Cover_Remove" xml:space="preserve"><value>削除</value></data>
+    <data name="Dialog_Cover_CropTitle" xml:space="preserve"><value>カバーを切り抜き</value></data>
+    <data name="Dialog_Cover_CropHint" xml:space="preserve"><value>画像をドラッグして位置を調整し、スクロールまたはスライダーで拡大します。四角の部分が 512 × 512 のカバーとして保存されます。</value></data>
+    <data name="Dialog_Cover_Preview" xml:space="preserve"><value>プレビュー</value></data>
+    <data name="Dialog_Cover_Zoom" xml:space="preserve"><value>ズーム</value></data>
+    <data name="Dialog_Cover_SoftNote" xml:space="preserve"><value>この範囲は 512 × 512 より小さいため拡大され、ぼやけて見えることがあります。</value></data>
+    <data name="Dialog_Cover_Use" xml:space="preserve"><value>この範囲を使う</value></data>
     <data name="Dialog_CapoFret" xml:space="preserve"><value>カポのフレット</value></data>
     <data name="Dialog_CapoFret_Desc" xml:space="preserve"><value>ノートも一緒に移動します。</value></data>
     <data name="Dialog_CentOffset" xml:space="preserve"><value>セントオフセット</value></data>
@@ -150,17 +158,6 @@
     <data name="Inspector_Phrases_ExportAddsCountEnd" xml:space="preserve"><value>エクスポート時：先頭に COUNT、最後のノートの後に END が追加されます。</value></data>
     <data name="Inspector_Phrases_ExportAddsCount" xml:space="preserve"><value>エクスポート時：先頭に COUNT が追加されます。</value></data>
     <data name="Inspector_Phrases_ExportAddsEnd" xml:space="preserve"><value>エクスポート時：最後のノートの後に END が追加されます。</value></data>
-    <data name="Inspector_AudioLint_Title" xml:space="preserve"><value>オーディオチェック</value></data>
-    <data name="Inspector_AudioLint_Run" xml:space="preserve"><value>オーディオと照合</value></data>
-    <data name="Inspector_AudioLint_RunTip" xml:space="preserve"><value>曲のオーディオをオフライン解析し、譜面の各ピッチが実際にその時間で鳴っているかを確認します。参考情報であり、エラーではありません。</value></data>
-    <data name="Inspector_AudioLint_Running" xml:space="preserve"><value>曲のオーディオを解析中…</value></data>
-    <data name="Inspector_AudioLint_NoAudio" xml:space="preserve"><value>曲のオーディオが読み込まれていません。先に曲のオーディオを開いてください。</value></data>
-    <data name="Inspector_AudioLint_DecodeFailed" xml:space="preserve"><value>曲のオーディオをデコードできませんでした。</value></data>
-    <data name="Inspector_AudioLint_NoArrangement" xml:space="preserve"><value>アレンジメントを選択してから、オーディオチェックを実行してください。</value></data>
-    <data name="Inspector_AudioLint_SummaryFmt" xml:space="preserve"><value>{1}件中{0}件の発音を確認しました — 指摘{2}件。</value></data>
-    <data name="Inspector_AudioLint_FindingFmt" xml:space="preserve"><value>譜面は{1}で{0} — オーディオは{2}</value></data>
-    <data name="Inspector_AudioLint_FindingSilentFmt" xml:space="preserve"><value>譜面は{1}で{0} — そこでは何も鳴っていません</value></data>
-    <data name="Inspector_AudioLint_Failed" xml:space="preserve"><value>オーディオチェックに失敗しました（{0}）。</value></data>
     <data name="Dialog_Fhp_Subtitle" xml:space="preserve"><value>人差し指を置くフレットと、手が届くフレット数を選びます。</value></data>
     <data name="Dialog_Fhp_Title" xml:space="preserve"><value>フレットハンド位置を設定</value></data>
     <data name="Dialog_EofImport_Subtitle" xml:space="preserve"><value>取り込むトラックを選択してください。新しいプロジェクトフォルダーはオーディオの隣に作成されます。</value></data>
@@ -205,11 +202,6 @@
     <data name="Dialog_AlignBeatGrid_NoEstimate" xml:space="preserve"><value>測定するにはノートが少なすぎます。オフセットを手動で入力してください。</value></data>
     <data name="Dialog_SetAllBpm_Subtitle" xml:space="preserve"><value>単一のテンポですべてのビート位置を書き換えます。</value></data>
     <data name="Dialog_SetAllBpm_Title" xml:space="preserve"><value>すべての小節にBPMを設定</value></data>
-    <data name="Dialog_AiToneGenerate_Title" xml:space="preserve"><value>AIでトーンを生成</value></data>
-    <data name="Dialog_AiToneGenerate_Subtitle" xml:space="preserve"><value>これらのトーンについて知っていることをモデルに伝えてから生成します。入力した内容は、バンド・曲・アレンジメントとともに各トーンのリクエストに含まれます。</value></data>
-    <data name="Dialog_AiToneGenerate_Label" xml:space="preserve"><value>メモ(任意)</value></data>
-    <data name="Dialog_AiToneGenerate_Placeholder" xml:space="preserve"><value>例：Aメロは歪ませたマーシャル、サビはコーラス、ソロはワウ</value></data>
-    <data name="Dialog_AiToneGenerate_Name" xml:space="preserve"><value>AIトーン生成へのメモ</value></data>
     <data name="Dialog_TempoMap_DefaultStartSilence_Title" xml:space="preserve"><value>既定の開始無音を設定</value></data>
     <data name="Dialog_TempoMap_DefaultStartSilence_Subtitle" xml:space="preserve"><value>新規プロジェクトで曲のオーディオの前に入れる無音の長さを選択します。</value></data>
     <data name="Dialog_TempoMap_AddSilenceAtStart_Title" xml:space="preserve"><value>先頭に無音を追加</value></data>
@@ -370,8 +362,6 @@
     <data name="Inspector_Tab_Mixer" xml:space="preserve"><value>ミキサー</value></data>
     <data name="Inspector_Tab_Note" xml:space="preserve"><value>ノート</value></data>
     <data name="Inspector_Tab_Song" xml:space="preserve"><value>曲</value></data>
-    <data name="Inspector_Key" xml:space="preserve"><value>キー</value></data>
-    <data name="Inspector_Minor" xml:space="preserve"><value>マイナー</value></data>
     <data name="Inspector_Tones" xml:space="preserve"><value>トーン</value></data>
     <data name="Inspector_Tones_None" xml:space="preserve"><value>このプロジェクトにはトーンがありません。</value></data>
     <data name="Inspector_Markers_OccurrenceFmt" xml:space="preserve"><value>#{0} · {1}小節 · {2}</value></data>
@@ -874,10 +864,9 @@
     <data name="Picker_SelectProjectFolder" xml:space="preserve"><value>プロジェクトフォルダーの場所を選択</value></data>
     <data name="Preview3D_Disabled" xml:space="preserve"><value>3Dプレビュー無効</value></data>
     <data name="Preview3D_ComposedUnavailable" xml:space="preserve"><value>このグラフィック環境では3Dプレビューを開始できませんでした（コンポジターがGPU相互運用に対応していません）。詳細はログを確認してください。</value></data>
-    <data name="Settings_AudioDelay" xml:space="preserve"><value>オーディオ遅延（ms）</value></data>
+    <data name="Settings_AudioDelay" xml:space="preserve"><value>映像と音のずれ (ms)</value></data>
     <data name="Settings_AudioDriver" xml:space="preserve"><value>オーディオドライバー</value></data>
     <data name="Settings_AudioTab" xml:space="preserve"><value>オーディオ</value></data>
-    <data name="Settings_GraphicsTab" xml:space="preserve"><value>グラフィック</value></data>
     <data name="Settings_Graphics_HighwayTitle" xml:space="preserve"><value>ハイウェイ</value></data>
     <data name="Settings_Graphics_HighwaySubtitle" xml:space="preserve"><value>3Dハイウェイプレビュー周りの視覚演出です。</value></data>
     <data name="Settings_Graphics_HighwayNearFade" xml:space="preserve"><value>ハイウェイの手前フェード</value></data>
@@ -890,7 +879,7 @@
     <data name="Settings_Graphics_ShowlightBeams_Desc" xml:space="preserve"><value>ビーム色のステージ照明（ライト、光の円錐、床の光だまり、レーザー）を表示します。</value></data>
     <data name="Settings_Graphics_ShowlightFog" xml:space="preserve"><value>ボリューメトリックフォグ</value></data>
     <data name="Settings_Graphics_ShowlightFog_Desc" xml:space="preserve"><value>地平線に沿ってフォグ色のもやを表示します。</value></data>
-    <data name="Settings_Graphics_DisplayTitle" xml:space="preserve"><value>ディスプレイ</value></data>
+    <data name="Settings_Graphics_DisplayTitle" xml:space="preserve"><value>レンダリング</value></data>
     <data name="Settings_Graphics_DisplaySubtitle" xml:space="preserve"><value>3Dハイウェイの解像度、フレームレート、アンチエイリアスです。</value></data>
     <data name="Settings_Graphics_RenderScale" xml:space="preserve"><value>レンダースケール</value></data>
     <data name="Settings_Graphics_RenderScale_Desc" xml:space="preserve"><value>低くすると軽く、高くすると 3D ハイウェイが鮮明になります。</value></data>
@@ -989,6 +978,27 @@
     <data name="Settings_AutoFollowDeviceDescription" xml:space="preserve"><value>有効にすると、サンプルレートとバッファサイズの項目は読み取り専用になり、ドライバーが実際にネゴシエートした値を表示します。オーディオインターフェイスのコントロールパネル（Focusrite Control など）での変更も自動的に検出します。</value></data>
     <data name="Settings_TakeRecorder" xml:space="preserve"><value>聴き返し</value></data>
     <data name="Settings_TakeRecorderDescription" xml:space="preserve"><value>実行のたびにドライ（アンプ前）入力をディスクに記録し、リザルト画面やセッション履歴から再生できるようにします。既定はオフで、フォルダーが容量上限を超えると古いテイクは自動的に削除されます。</value></data>
+    <data name="Settings_MasterLimiter" xml:space="preserve"><value>出力リミッター</value></data>
+    <data name="Settings_Tip_MasterLimiter" xml:space="preserve"><value>聞こえる音すべて（曲、クリック、ギターの合計）がオーディオインターフェースや配信で音割れしないようにします。オフにすると自分の演奏の遅れが約 1 ms 減りますが、大きな音の部分が歪むことがあります。</value></data>
+    <data name="Settings_MasterLimiterCeiling" xml:space="preserve"><value>リミッターの上限</value></data>
+    <data name="Settings_Tip_MasterLimiterCeiling" xml:space="preserve"><value>出力が到達できる最大レベル（フルスケールからの dB、-24～0）。既定の -0.3 でほぼ問題ありません。配信ソフトでまだクリップが表示される場合は下げてください。</value></data>
+    <data name="Settings_DbfsUnit" xml:space="preserve"><value>dBFS（フルスケール）</value></data>
+    <data name="Settings_RestoreToneOnStartup" xml:space="preserve"><value>起動時に前回のトーンを復元</value></data>
+    <data name="Settings_Tip_RestoreToneOnStartup" xml:space="preserve"><value>DotCharter の起動時に、最後に使っていたトーンを読み込みます。オフにするとクリーンな信号で始まります。次回の起動から有効になります。</value></data>
+    <data name="Settings_TakeMaxMinutes" xml:space="preserve"><value>最長テイク</value></data>
+    <data name="Settings_Tip_TakeMaxMinutes" xml:space="preserve"><value>1 回のプレイでこの分数を超えると録音を止めます（1～60）。次のプレイから有効です。</value></data>
+    <data name="Settings_TakeCacheSize" xml:space="preserve"><value>テイクの保存容量</value></data>
+    <data name="Settings_Tip_TakeCacheSize" xml:space="preserve"><value>保存したテイクがこの容量を超えると、古いものから削除されます。</value></data>
+    <data name="Settings_MegabytesUnit" xml:space="preserve"><value>MB</value></data>
+    <data name="Settings_CrashRecovery" xml:space="preserve"><value>クラッシュからの復元</value></data>
+    <data name="Settings_Tip_CrashRecovery" xml:space="preserve"><value>未保存の変更がある間、作業の非表示スナップショットを保持し、DotCharter が予期せず終了しても復元できるようにします。</value></data>
+    <data name="Settings_RecoveryInterval" xml:space="preserve"><value>スナップショットの間隔</value></data>
+    <data name="Settings_Tip_RecoveryInterval" xml:space="preserve"><value>未保存の変更がある間、復元用スナップショットを書き込む間隔（5～3600 秒）。</value></data>
+    <data name="Settings_MediaTools_Title" xml:space="preserve"><value>メディアツール</value></data>
+    <data name="Settings_MediaTools_Subtitle" xml:space="preserve"><value>新しい曲の音声を取得するために DotCharter が実行するプログラム。</value></data>
+    <data name="Settings_YtDlpPath" xml:space="preserve"><value>yt-dlp プログラム</value></data>
+    <data name="Settings_Tip_YtDlpPath" xml:space="preserve"><value>YouTube から音声を取り込むときに使う yt-dlp.exe。空のままにすると DotCharter に同梱のものを使います。</value></data>
+    <data name="Settings_YtDlpPath_Placeholder" xml:space="preserve"><value>同梱のものを使う</value></data>
     <data name="Settings_AutoCalibrateTiming" xml:space="preserve"><value>ヒットタイミング</value></data>
     <data name="Settings_AutoCalibrateTimingDescription" xml:space="preserve"><value>実行後、判定オフセットを実測タイミングへ少しずつ近づけ、インターフェイスやバッファサイズを変えても一度きりのレイテンシー測定値がずれないようにします。学習はオーディオデバイスごとです。安定した実行からのみ学習し、毎回少しずつ動き、実測値から大きく離れることはありません。補正するのは機材であって、あなたの演奏ではありません。</value></data>
     <data name="Settings_CalibrationSync" xml:space="preserve"><value>キャリブレーションと同期</value></data>
@@ -1053,7 +1063,13 @@
     <data name="Settings_Tip_DefaultCharterName" xml:space="preserve"><value>新規プロジェクトの譜面作成者として初期入力され、譜面に作成者が設定されていない場合は psarc パッケージの作者として使われます。</value></data>
     <data name="Settings_DefaultCharterNameWatermark" xml:space="preserve"><value>例: 譜面作成者のハンドル名</value></data>
     <data name="Settings_RepeatTiming" xml:space="preserve"><value>まとめた行が繰り返し回数を書き出す頻度です。</value></data>
-    <data name="Settings_ResetDefaultKeybinds" xml:space="preserve"><value>キー割り当てを既定にリセット</value></data>
+    <data name="Settings_ResetToPresetKeybinds" xml:space="preserve"><value>プリセットに戻す</value></data>
+    <data name="Keybind_Preset_Title" xml:space="preserve"><value>プリセット</value></data>
+    <data name="Keybind_Preset_DotCharter" xml:space="preserve"><value>DotCharter 標準</value></data>
+    <data name="Keybind_Preset_Charter" xml:space="preserve"><value>Charter 互換</value></data>
+    <data name="Keybind_Preset_EditorOnFire" xml:space="preserve"><value>Editor on Fire 互換</value></data>
+    <data name="Keybind_Preset_Custom" xml:space="preserve"><value>カスタム（{0} ベース）</value></data>
+    <data name="Keybind_Preset_Unbound" xml:space="preserve"><value>{0} はこれらの操作のキーを別の操作に使うため、キーが割り当てられていません: {1}</value></data>
     <data name="Settings_SummaryMs" xml:space="preserve"><value>集計の間隔</value></data>
     <data name="Settings_WindowMs" xml:space="preserve"><value>まとめる期間</value></data>
     <data name="Status_ArtistTitleRequired" xml:space="preserve"><value>アーティストとタイトルは必須です。</value></data>
@@ -1170,11 +1186,8 @@
     <data name="Progress_DownloadingModel" xml:space="preserve"><value>{0} をダウンロードしています（{1} MB）…</value></data>
     <data name="Progress_RefiningCandidate" xml:space="preserve"><value>候補 {0}/{1} を調整中、{2}/{3} レンダリング</value></data>
     <data name="Progress_ScanFailedChartOnly" xml:space="preserve"><value>オーディオをスキャンできませんでした（{0}）。譜面のセクションのみを提案します。</value></data>
-    <data name="Progress_ToneOf" xml:space="preserve"><value>トーン {0}/{1}</value></data>
     <data name="Progress_SectionOf" xml:space="preserve"><value>セクション {0}/{1}</value></data>
     <data name="Progress_StepIsolating" xml:space="preserve"><value>{0}: {1} を分離しています…</value></data>
-    <data name="Progress_StepMeasuring" xml:space="preserve"><value>{0}: 測定しています…</value></data>
-    <data name="Progress_StepAsking" xml:space="preserve"><value>{0}: {1} に問い合わせています…</value></data>
     <data name="Progress_StepFailed" xml:space="preserve"><value>{0}: 失敗しました — {1}</value></data>
     <data name="Progress_StepSkipped" xml:space="preserve"><value>{0}: スキップしました — {1}</value></data>
     <data name="Progress_StepStartingPoint" xml:space="preserve"><value>{0}: 出発点を問い合わせています…</value></data>
@@ -1298,7 +1311,7 @@
     <data name="Toolbar_MixFlyout_Tip" xml:space="preserve"><value>オーディオレベル: マスター音量、あなたのギター、チャートサウンド。</value></data>
     <data name="Toolbar_TempoFlyout" xml:space="preserve"><value>再生速度</value></data>
     <data name="Toolbar_TempoFlyout_Tip" xml:space="preserve"><value>バッキングトラックの速度とピッチ、および（実験的な）ドロップチューンペダル。</value></data>
-    <data name="Toolbar_ToolsFlyout" xml:space="preserve"><value>練習ツール</value></data>
+    <data name="Toolbar_ToolsFlyout" xml:space="preserve"><value>練習セットアップ</value></data>
     <data name="Toolbar_ToolsFlyout_Tip" xml:space="preserve"><value>練習用のチューナー、チャートサウンドの楽器、ライブFXチェーン。</value></data>
     <data name="Toolbar_TracksFlyout" xml:space="preserve"><value>アレンジメント</value></data>
     <data name="Toolbar_Level" xml:space="preserve"><value>難易度レベル</value></data>
@@ -1312,28 +1325,21 @@
     <data name="Toolbar_InputGain" xml:space="preserve"><value>あなたのギター</value></data>
     <data name="Toolbar_Master" xml:space="preserve"><value>マスター</value></data>
     <data name="Toolbar_SongVolume" xml:space="preserve"><value>曲の音量</value></data>
-    <data name="Toolbar_Mix_QuickBalance" xml:space="preserve"><value>クイックバランス</value></data>
-    <data name="Toolbar_Mix_SongOnly" xml:space="preserve"><value>曲のみ</value></data>
-    <data name="Toolbar_Mix_Even" xml:space="preserve"><value>均等</value></data>
-    <data name="Toolbar_Mix_GuitarOnly" xml:space="preserve"><value>ギターのみ</value></data>
     <data name="Toolbar_Mix_Reset" xml:space="preserve"><value>既定値にリセット</value></data>
     <data name="Toolbar_Mix_MuteShort" xml:space="preserve"><value>M</value></data>
-    <data name="Toolbar_Mix_MuteSolo" xml:space="preserve"><value>ミュートとソロ</value></data>
     <data name="Mixer_ChartSynth_VstLink" xml:space="preserve"><value>VST インストゥルメント…</value></data>
     <data name="Mixer_ChartSynth_VstLink_Tip" xml:space="preserve"><value>VST インストゥルメントはツールバーの「練習ツール」で選びます。クリックで開きます。</value></data>
     <data name="Toolbar_Mix_SoloShort" xml:space="preserve"><value>S</value></data>
     <data name="Toolbar_Mix_MuteInput" xml:space="preserve"><value>あなたのギターをミュート</value></data>
     <data name="Toolbar_Mix_SoloInput" xml:space="preserve"><value>あなたのギターをソロ</value></data>
-    <data name="Toolbar_Mix_InputLevel" xml:space="preserve"><value>あなたのギター</value></data>
     <data name="Toolbar_Tempo_Presets" xml:space="preserve"><value>速度プリセット</value></data>
     <data name="Toolbar_Tempo_Reset" xml:space="preserve"><value>100 % / 0 st に戻す</value></data>
     <data name="Toolbar_Tracks_Manage" xml:space="preserve"><value>アレンジメントの管理…</value></data>
     <data name="Keybind_OpenMixPopover" xml:space="preserve"><value>ミックスパネルを開く</value></data>
-    <data name="Keybind_OpenToolsPopover" xml:space="preserve"><value>練習ツールを開く</value></data>
+    <data name="Keybind_OpenToolsPopover" xml:space="preserve"><value>練習セットアップを開く</value></data>
     <data name="Keybind_OpenTracksPopover" xml:space="preserve"><value>アレンジメントパネルを開く</value></data>
     <data name="Toolbar_MidiInstrument" xml:space="preserve"><value>チャートサウンドの楽器</value></data>
     <data name="Toolbar_DropTune_Format" xml:space="preserve"><value>{0}半音</value></data>
-    <data name="Toolbar_Popover_Live" xml:space="preserve"><value>ライブ</value></data>
     <data name="Toolbar_Mix_NoInput" xml:space="preserve"><value>— dB PEAK</value></data>
     <data name="Toolbar_FxChain_On" xml:space="preserve"><value>オン</value></data>
     <data name="Toolbar_FxChain_Add" xml:space="preserve"><value>+  VST3を追加…</value></data>
@@ -1347,8 +1353,10 @@
     <data name="Toolbar_Tracks_Mute_Tip" xml:space="preserve"><value>このアレンジメントのノートをチャートサウンドで鳴らさないようにします。バッキングトラックは再生され続けます。</value></data>
     <data name="Toolbar_Vocals_Track" xml:space="preserve"><value>トラック</value></data>
     <data name="Toolbar_Vocals_NoTrack" xml:space="preserve"><value>ボーカルトラックなし</value></data>
-    <data name="Toolbar_History_Full" xml:space="preserve"><value>履歴をすべて表示…</value></data>
     <data name="Toolbar_Mix_Song" xml:space="preserve"><value>曲</value></data>
+    <data name="Toolbar_Mix_Clicks" xml:space="preserve"><value>クリック音</value></data>
+    <data name="Toolbar_Mix_MetronomeVolume" xml:space="preserve"><value>メトロノーム音量</value></data>
+    <data name="Toolbar_Mix_ClapVolume" xml:space="preserve"><value>クラップ音量</value></data>
     <data name="Toolbar_Mix_GuitarIn" xml:space="preserve"><value>あなたのギター</value></data>
     <data name="Toolbar_Mix_MidiInst" xml:space="preserve"><value>チャートサウンド</value></data>
     <data name="Toolbar_OpenGui" xml:space="preserve"><value>GUI</value></data>
@@ -1418,7 +1426,6 @@
     <data name="Inspector_Issues_ListenFirst" xml:space="preserve"><value>編集する前に該当箇所を聴いてください。</value></data>
     <data name="Inspector_Issues_About" xml:space="preserve"><value>詳細</value></data>
     <data name="Inspector_Issues_AboutTip" xml:space="preserve"><value>このルールが見つけた内容と変更すべき点を、AIなしで表示します。</value></data>
-    <data name="Inspector_Issues_AskAssistant" xml:space="preserve"><value>アシスタントに聞く</value></data>
     <data name="Inspector_IssueFix_Title" xml:space="preserve"><value>{0} を修正:</value></data>
     <data name="Inspector_IssueFix_RefingerOne" xml:space="preserve"><value>{1} で押さえ直す（他の {0} か所と同じ）</value></data>
     <data name="Inspector_IssueFix_Refinger" xml:space="preserve"><value>{1} で押さえ直す（他の {0} か所と同じ）</value></data>
@@ -1600,8 +1607,7 @@
     <data name="Settings_Tip_RepeatTiming" xml:space="preserve"><value>同じ行を1行にまとめる期間です。</value></data>
     <data name="Settings_Tip_FileRotation" xml:space="preserve"><value>現在のログファイルがサイズ上限を超えたら新しいファイルを開始し、古いファイルを一定数だけ保持します。</value></data>
     <data name="Settings_Tip_Categories" xml:space="preserve"><value>どのサブシステムがログを書き込むか — デバッグしていないノイズの多いカテゴリは無効にしてください。</value></data>
-    <data name="Settings_Section_System" xml:space="preserve"><value>システム</value></data>
-    <data name="Settings_Section_Configuration" xml:space="preserve"><value>構成</value></data>
+    <data name="Settings_Section_System" xml:space="preserve"><value>外観とサウンド</value></data>
     <data name="Settings_Section_Workspace" xml:space="preserve"><value>ワークスペース</value></data>
     <data name="Settings_Advanced" xml:space="preserve"><value>詳細設定</value></data>
     <data name="Settings_LanguageRegion_Title" xml:space="preserve"><value>言語と地域</value></data>
@@ -1620,8 +1626,8 @@
     <data name="Settings_Tip_RsXmlSixString" xml:space="preserve"><value>7弦・8弦ギターを6弦の .xml として保存します。追加弦のノートは省かれ、EOF や DLC Builder で読み込めます。オフのときはすべての弦を残します。DLC Builder 用の DTRS XML フォルダーにも適用されます。DLC Builder プロジェクトのチューニングは常に標準の6弦を並べます。</value></data>
     <data name="Settings_RsXmlMoverPhrases_RowLabel" xml:space="preserve"><value>拍の間のフレーズを moveR で RS XML に書く</value></data>
     <data name="Settings_Tip_RsXmlMoverPhrases" xml:space="preserve"><value>拍と拍の間のノートで始まるフレーズやセクションを、その前の拍に moveR として書きます。この形式を必要とするツール向けです。オフのときは実際の時刻を書きます。DLC Builder は改善処理の有無にかかわらずこちらも受け付けます。保存する .xml と DTRS XML フォルダーに適用され、Rocksmith パッケージは常に実際の時刻を使います。</value></data>
-    <data name="Settings_ExportGenerateDd_RowLabel" xml:space="preserve"><value>1 レベルのアレンジメントにダイナミック難易度を生成</value></data>
-    <data name="Settings_Tip_ExportGenerateDd" xml:space="preserve"><value>DLC Builder と同じく、Rocksmith の書き出し（.psarc と、DLC Builder プロジェクトが参照する DTRS XML）では、難易度レベルが 1 つだけのアレンジメントのコピーに難易度レベルを生成します。譜面自体は 1 レベルのままです。すでにレベルがあるアレンジメントはそのまま書き出されます。</value></data>
+    <data name="Settings_ExportXmlHardestOnly_RowLabel" xml:space="preserve"><value>最高難易度レベルのみ</value></data>
+    <data name="Settings_Tip_ExportXmlHardestOnly" xml:space="preserve"><value>DTRS XML フォルダーと DLC Builder プロジェクトに、譜面のすべてのノートを含む 1 レベルだけを書き出し、レベルは生成しません。レベルは DLC Builder がビルドするときに生成できます。譜面のレベルはそのまま残り、.psarc には常にダイナミック難易度が付きます。オフのときは、複数レベルの譜面はすべてのレベルを書き出し、1 レベルの譜面にはレベルを生成します。</value></data>
     <data name="Settings_ExportDlcBuilderFixes_RowLabel" xml:space="preserve"><value>書き出し時に DLC Builder の修正を適用</value></data>
     <data name="Settings_Tip_ExportDlcBuilderFixes" xml:space="preserve"><value>DLC Builder と同じく、Rocksmith の書き出しでは各アレンジメントのコピーに修正を適用します：リンクネクストとコードノートの修復、アンカーをノートやフレーズ先頭へ移動、ハンドシェイプの長さ、23・24 フレットの ignore、観客イベント、カスタムイベント（moverN フレーズ、w3、so）。譜面自体は変わりません。</value></data>
     <data name="Settings_ExportDdMlModel_RowLabel" xml:space="preserve"><value>DLC Builder の学習済みレベル数モデルを使う</value></data>
@@ -1646,7 +1652,6 @@
     <data name="Settings_Tip_GpImportTimeSignatures" xml:space="preserve"><value>ファイルの拍子をビートマップに取り込みます。オフの場合、ビートマップは4/4で作成されます。</value></data>
     <data name="Settings_GpDropMidBeatTempo" xml:space="preserve"><value>ビート途中のテンポ</value></data>
     <data name="Settings_Tip_GpDropMidBeatTempo" xml:space="preserve"><value>ビート上にないテンポ変更を、ビートマップ作成時に破棄します。</value></data>
-    <data name="Settings_AppearanceTab" xml:space="preserve"><value>外観</value></data>
     <data name="Settings_ChartEditingSubtitle" xml:space="preserve"><value>ノートとコードの編集時に使われるルールです。</value></data>
     <data name="Settings_OutputRouting_Subtitle" xml:space="preserve"><value>オーディオ再生に使うドライバーとデバイスを選択します。</value></data>
     <data name="Settings_InstrumentInput_Subtitle" xml:space="preserve"><value>ライブ楽器入力（ギター、ベース、MIDI）を有効にしてルーティングします。</value></data>
@@ -1659,7 +1664,7 @@
     <data name="Settings_MeasureLatencyTooltip" xml:space="preserve"><value>オーディオデバイスが現在報告している出力レイテンシーを読み直します。これは情報表示のみで、すでに自動補正されているため、どこかに書き写す必要はありません。</value></data>
     <data name="Settings_AudioDelayHelp" xml:space="preserve"><value>お使いのデバイスの出力レイテンシーは自動的に補正済みです。映像が音より先行または遅れて見えない限り、0のままにしてください。ずれる場合は好みに合わせて調整します（正の値＝再生位置を遅らせる）。</value></data>
     <data name="Settings_MeasuredLatencyPrefix" xml:space="preserve"><value>計測値: </value></data>
-    <data name="Settings_Calibration" xml:space="preserve"><value>キャリブレーション</value></data>
+    <data name="Settings_Calibration" xml:space="preserve"><value>ノート検出のオフセット</value></data>
     <data name="Settings_CalibrateLatency" xml:space="preserve"><value>レイテンシーを調整…</value></data>
     <data name="Settings_CalibrateLatencyHelp" xml:space="preserve"><value>ガイド付きウィザードで、入力の往復レイテンシー（演奏の判定に使用）と映像／音声のオフセット（映像と音の合い方）を計測します。自分自身の反応時間は補正されません — 相殺されるためです。</value></data>
     <data name="Settings_StreamingMirror" xml:space="preserve"><value>ストリーミングミラー</value></data>
@@ -1763,7 +1768,7 @@
     <data name="Settings_PsarcOpen_Title" xml:space="preserve"><value>パッケージを開く</value></data>
     <data name="Settings_PsarcOpen_Subtitle" xml:space="preserve"><value>ライブラリのパッケージを譜面エディターでどう開くか。</value></data>
     <data name="Settings_PsarcOpenHardestOnly" xml:space="preserve"><value>最高難易度レベルのみ</value></data>
-    <data name="Settings_Tip_PsarcOpenHardestOnly" xml:space="preserve"><value>各アレンジメントを、すべてのノートがある最高難易度レベルだけで開き、完全なラダーのやさしいレベルは読み込みません。譜面チェックは譜面全体を一度だけ報告しますが、再書き出しは 1 レベルだけになります。ライブプレイはダイナミック難易度用に自分でラダーを作ります。</value></data>
+    <data name="Settings_Tip_PsarcOpenHardestOnly" xml:space="preserve"><value>各アレンジメントを、すべてのノートがある最高難易度レベルだけで開き、完全なラダーのやさしいレベルは読み込みません。譜面チェックは譜面全体を一度だけ報告しますが、書き出し直したパッケージには元のレベルではなく、新しく生成したレベルが入ります。ライブプレイはダイナミック難易度用に自分でラダーを作ります。</value></data>
     <data name="Settings_PsarcAudioCache_Subtitle" xml:space="preserve"><value>パッケージは直接再生できない形式で音声を保存しているため、曲を開くときに一度デコードし、その結果をここに保持します。ステムキャッシュと違い、こちらは上限付きで自動的に整理されます: 削除・更新されたアーカイブのフォルダーが先に消え、次に最後に再生してから最も時間が経った曲が消えます。消えても再デコード1回で取り戻せます。</value></data>
     <data name="Settings_PsarcAudioCache_UsageLabel" xml:space="preserve"><value>ディスク使用量</value></data>
     <data name="Settings_PsarcAudioCache_UsageOne" xml:space="preserve"><value>{0}曲、{1}／{2}</value></data>
@@ -2143,7 +2148,8 @@
     <data name="Menu_GroupFixChart" xml:space="preserve"><value>修正とクリーンアップ</value></data>
     <data name="Menu_GroupGenerate" xml:space="preserve"><value>生成</value></data>
     <data name="Menu_GroupRepeats" xml:space="preserve"><value>繰り返し</value></data>
-    <data name="Menu_GroupTones" xml:space="preserve"><value>トーン</value></data>
+    <data name="Menu_GroupTones" xml:space="preserve"><value>トーンとオーディオ</value></data>
+    <data name="Menu_GroupInspect" xml:space="preserve"><value>検査</value></data>
     <data name="Menu_Generate_FhpSelection" xml:space="preserve"><value>フレットハンド位置（選択範囲）</value></data>
     <data name="Menu_Generate_FhpArrangement" xml:space="preserve"><value>フレットハンド位置（アレンジメント全体）</value></data>
     <data name="Menu_Generate_Fhp_Tip" xml:space="preserve"><value>選択したノートとコードのフレットハンド位置を生成します。何も選択していないときはアレンジメント全体が対象です。元に戻す操作は 1 回です。</value></data>
@@ -2161,14 +2167,12 @@
     <data name="Menu_GroupAudio" xml:space="preserve"><value>オーディオ</value></data>
     <data name="Dialog_TempoMap_StartEnd_Title" xml:space="preserve"><value>開始と終了</value></data>
     <data name="Dialog_TempoMap_Operation_Label" xml:space="preserve"><value>変更する内容</value></data>
-    <data name="Preview3D_Screenshot_Tip" xml:space="preserve"><value>ハイウェイのPNGを保存します（F12）</value></data>
     <data name="Bookmarks_Title" xml:space="preserve"><value>ブックマーク</value></data>
     <data name="Bookmarks_NotSet" xml:space="preserve"><value>未設定</value></data>
     <data name="Bookmarks_ShortcutHint" xml:space="preserve"><value>各スロットのキーで、再生位置のブックマークを設定・移動・削除します。</value></data>
     <data name="Bookmarks_GoTo" xml:space="preserve"><value>移動</value></data>
     <data name="Bookmarks_SetHere" xml:space="preserve"><value>ここに設定</value></data>
     <data name="Bookmarks_Clear" xml:space="preserve"><value>削除</value></data>
-    <data name="Inspector_EditSongMetadata" xml:space="preserve"><value>曲のメタデータを編集…</value></data>
     <data name="Menu_GroupMoveResize" xml:space="preserve"><value>移動とサイズ</value></data>
     <data name="Keybind_NudgeEarlier" xml:space="preserve"><value>早める(グリッド1つ分)</value></data>
     <data name="Menu_NudgeEarlier" xml:space="preserve"><value>早める(グリッド1つ分)</value></data>
@@ -2482,6 +2486,7 @@
     <data name="Dialog_Export_PlainPackageWarning" xml:space="preserve"><value>rs7string MOD がインストールされていない限り、Rocksmith 2014 はこのパッケージを開けません。通常の6弦チャートでは、DLC Builder プロジェクト（.rs2dlc）を書き出し、そこでパッケージを作成してください。</value></data>
     <data name="Dialog_Export_DlcBuilderProject" xml:space="preserve"><value>DLC Builder プロジェクトを書き出す…</value></data>
     <data name="Dialog_Export_DlcBuilderProjectTip" xml:space="preserve"><value>チャートを DLC Builder プロジェクト（.rs2dlc）と Rocksmith XML として、選んだフォルダーに書き出します。DLC Builder で開いて、暗号化されたパッケージを作成します。</value></data>
+    <data name="Dialog_Export_DlcBuilderHardestOnlyTip" xml:space="preserve"><value>譜面のすべてのノートを含む 1 レベルだけを書き出します。レベルは DLC Builder がビルドするときに生成できます。譜面のレベルはそのまま残り、.psarc には常にダイナミック難易度が付きます。</value></data>
     <data name="Dialog_Export_DlcBuilderProjectWritten" xml:space="preserve"><value>DLC Builder プロジェクトを書き出しました: {0}</value></data>
     <data name="Dialog_Export_DlcBuilderProjectsWritten" xml:space="preserve"><value>DLC Builder プロジェクトを書き出しました: {0}（DLC Builder でビルド可能）と {1}（RS Extended Range）</value></data>
     <data name="Dialog_Export_DlcBuilderProjectFailed" xml:space="preserve"><value>DLC Builder プロジェクトを書き出せませんでした: {0}</value></data>
@@ -2532,25 +2537,6 @@
     <data name="Menu_ToneDesigner_Tip" xml:space="preserve"><value>この曲専用のトーンを編集します。各トーンが使うアンプとペダルを決めます。ゲームと「トーンをプレビュー」はこれを再生します。</value></data>
     <data name="Menu_Pedalboard" xml:space="preserve"><value>リグ…</value></data>
     <data name="Menu_Pedalboard_Tip" xml:space="preserve"><value>あなた自身のギターサウンドです。どの曲でも共通の、演奏に使うペダルとアンプ。「トーンをプレビュー」は曲のトーンをこのリグで再生します。</value></data>
-  <data name="Menu_GenerateRocksmithTones" xml:space="preserve"><value>AI でトーンを生成…</value></data>
-  <data name="Menu_GenerateRocksmithTones_Tip" xml:space="preserve"><value>設定 ▸ AI で選んだ AI プロバイダーに、配置したトーンチェンジごとの Rocksmith トーンを問い合わせます。曲の分離ステムとゲームの機材リストを使います。このアレンジのトーンスロットを置き換え、トーンチェンジの名前を新しいトーンに変更します（1 回の元に戻す操作で戻せます）。自分のトーンを残し、AI を使わずに作るには、トーンデザイナーの「オーディオからトーンを推定…」を使ってください。</value></data>
-  <data name="ToneGenerate_NoProject" xml:space="preserve"><value>トーンの生成には、アレンジを選択した状態でプロジェクトを開いている必要があります。</value></data>
-  <data name="ToneGenerate_NoToneChanges" xml:space="preserve"><value>このアレンジにはトーンチェンジが配置されていません。音が変わる位置に配置してから再実行してください。</value></data>
-  <data name="ToneGenerate_NoBeatMap" xml:space="preserve"><value>トーンの生成にはビートマップが必要です。トーンの区間は 1 小節の音楽的な長さで、テンポマップがなければ小節も定まりません。</value></data>
-  <data name="ToneGenerate_NoAudio" xml:space="preserve"><value>トーンの生成には曲のオーディオが必要ですが、このプロジェクトのオーディオが見つかりませんでした。</value></data>
-  <data name="ToneGenerate_NotAvailable" xml:space="preserve"><value>このビルドではトーン生成を利用できません。</value></data>
-  <data name="ToneGenerate_NoneGenerated" xml:space="preserve"><value>トーンを 1 つも生成できませんでした。理由はトーンチェンジごとにログに記録されています。</value></data>
-  <data name="ToneGenerate_Failed" xml:space="preserve"><value>トーンの生成に失敗しました。</value></data>
-  <data name="ToneGenerate_Done" xml:space="preserve"><value>{1} 件中 {0} 件のトーンを生成しました。アレンジのベーストーンは「{2}」になりました。</value></data>
-  <data name="ToneGenerate_DoneOne" xml:space="preserve"><value>{1} 件中 {0} 件のトーンを生成しました。アレンジのベーストーンは「{2}」になりました。</value></data>
-  <data name="ToneGenerate_Running" xml:space="preserve"><value>「{0}」のトーンを AI で生成しています…</value></data>
-  <data name="ToneGenerate_Cancelled" xml:space="preserve"><value>AI によるトーン生成をキャンセルしました。何も書き込まれていません。</value></data>
-  <data name="ToneGenerate_ProjectChanged" xml:space="preserve"><value>トーンの生成中にプロジェクトが変わったため、何も書き込みませんでした。</value></data>
-  <data name="ToneGenerate_NoneGeneratedWhy" xml:space="preserve"><value>トーンを 1 つも生成できませんでした: {0}</value></data>
-  <data name="ToneGenerate_ConfirmTitle" xml:space="preserve"><value>生成したトーンを書き込みますか?</value></data>
-  <data name="ToneGenerate_ConfirmOne" xml:space="preserve"><value>AI が「{1}」に {0} 件のトーンを提案しました。書き込むと、このアレンジのトーンスロットと、配置済みトーンチェンジのトーン名が置き換えられます(元に戻す操作は 1 回分です)。</value></data>
-  <data name="ToneGenerate_Confirm" xml:space="preserve"><value>AI が「{1}」に {0} 件のトーンを提案しました。書き込むと、このアレンジのトーンスロットと、配置済みトーンチェンジのトーン名が置き換えられます(元に戻す操作は 1 回分です)。</value></data>
-  <data name="ToneGenerate_Declined" xml:space="preserve"><value>生成したトーンは書き込まれませんでした。</value></data>
     <data name="Dialog_Tones_Title" xml:space="preserve"><value>トーンデザイナー</value></data>
     <data name="Dialog_Tones_Subtitle" xml:space="preserve"><value>このプロジェクト用に Rocksmith のトーンを作成し、アレンジメントのスロットに割り当てて、エクスポートするパッケージに埋め込みます。</value></data>
     <data name="Dialog_Tones_NoArrangements" xml:space="preserve"><value>プロジェクトに楽器アレンジメントがありません。</value></data>
@@ -2560,31 +2546,30 @@
     <data name="Dialog_Tones_SlotC" xml:space="preserve"><value>トーン C</value></data>
     <data name="Dialog_Tones_SlotD" xml:space="preserve"><value>トーン D</value></data>
     <data name="Dialog_Tones_SlotPlaceholder" xml:space="preserve"><value>トーンキー</value></data>
-    <data name="Dialog_Tones_ImportFromPsarc" xml:space="preserve"><value>パッケージからトーンをインポート…</value></data>
-    <data name="Dialog_Tones_GenerateFromAudio" xml:space="preserve"><value>オーディオからトーンを推定…</value></data>
-    <data name="Dialog_Tones_GenerateFromAudio_Tip" xml:space="preserve"><value>AI を使わずにこのコンピューター上でオーディオを測定し、配置した各トーンチェンジについて、そのチェンジから次のチェンジまでのオーディオからトーンを作成します。分離したギターステムがあればそれを使用します。これは出発点であり、レコードのトーンそのものではありません — 録音されたギターは既にアンプ・部屋・ミックスを通っています。既存のトーンが上書きされることはありません。AI モデルに機材を選ばせるには、ツール ▸ トーンとサウンド ▸「AI でトーンを生成…」を使ってください。</value></data>
-    <data name="Dialog_Tones_GenerateNoChanges" xml:space="preserve"><value>このアレンジにはトーンチェンジが配置されていないため、生成する対象がありません。先にトーンチェンジを配置してください。</value></data>
-    <data name="Dialog_Tones_GenerateRunning" xml:space="preserve"><value>オーディオからトーンを推定しています… 長い曲では少し時間がかかります。</value></data>
-    <data name="Dialog_Tones_GenerateDone" xml:space="preserve"><value>{0} 個のトーンを生成しました。</value></data>
-    <data name="Dialog_Tones_GenerateDoneOne" xml:space="preserve"><value>{0} 個のトーンを生成しました。</value></data>
-    <data name="Dialog_Tones_GenerateSkipped" xml:space="preserve"><value>{0} 個は既に存在するためそのままにしました。</value></data>
-    <data name="Dialog_Tones_GenerateSkippedOne" xml:space="preserve"><value>{0} 個は既に存在するためそのままにしました。</value></data>
-    <data name="Dialog_Tones_GenerateSilent" xml:space="preserve"><value>{0} 区間ではギターが鳴っていませんでした。</value></data>
-    <data name="Dialog_Tones_GenerateSilentOne" xml:space="preserve"><value>{0} 区間ではギターが鳴っていませんでした。</value></data>
-    <data name="Dialog_Tones_GenerateNoisy" xml:space="preserve"><value>{0} 区間は楽器ではなくノイズでした。</value></data>
-    <data name="Dialog_Tones_GenerateNoisyOne" xml:space="preserve"><value>{0} 区間は楽器ではなくノイズでした。</value></data>
-    <data name="Dialog_Tones_GenerateTooShort" xml:space="preserve"><value>{0} 区間は測定するには短すぎました。</value></data>
-    <data name="Dialog_Tones_GenerateTooShortOne" xml:space="preserve"><value>{0} 区間は測定するには短すぎました。</value></data>
     <data name="Dialog_Tones_ImportedTones" xml:space="preserve"><value>インポートしたトーン定義</value></data>
     <data name="Dialog_Tones_ImportedHint" xml:space="preserve"><value>インポートしたトーンキーと一致するスロット名は、完全なトーン定義がエクスポートパッケージに埋め込まれます。</value></data>
-    <data name="Dialog_Tones_NoImported" xml:space="preserve"><value>インポートされたトーン定義はまだありません。</value></data>
-    <data name="Dialog_Tones_ImportResult" xml:space="preserve"><value>トーン定義を{0}件インポートしました。</value></data>
-    <data name="Dialog_Tones_ImportResultOne" xml:space="preserve"><value>トーン定義を{0}件インポートしました。</value></data>
+    <data name="Dialog_Tones_ImportResult" xml:space="preserve"><value>{0} 個のトーンが見つかりました。追加するものを右側で選んでください。</value></data>
+    <data name="Dialog_Tones_ImportResultOne" xml:space="preserve"><value>{0} 個のトーンが見つかりました。右側で追加してください。</value></data>
     <data name="Dialog_Tones_ImportFailed" xml:space="preserve"><value>トーンを読み込めませんでした：{0}</value></data>
-    <data name="Dialog_Tones_ImportFile" xml:space="preserve"><value>トーンファイルを読み込む…</value></data>
-    <data name="Dialog_Tones_ImportFile_Tip" xml:space="preserve"><value>DLC Builder またはツールキットから書き出したトーン（.tone2014.json、.tone2014.xml）、または DLC Builder プロジェクト（.rs2dlc）のトーンを読み込み、このプロジェクトに追加します。プロジェクトに既にあるキーはスキップされます。</value></data>
-    <data name="Dialog_Tones_CreateWithAi" xml:space="preserve"><value>AIで作成…</value></data>
-    <data name="Dialog_Tones_CreateWithAi_Tip" xml:space="preserve"><value>トーンを説明すると、AIがRocksmithの機材を提案します。試聴・調整してから、編集中のトーンか新しいトーンに採用できます。</value></data>
+    <data name="Dialog_Tones_Import" xml:space="preserve"><value>インポート…</value></data>
+    <data name="Dialog_Tones_Import_Tip" xml:space="preserve"><value>ゲームパッケージ（.psarc）、トーンファイル（.tone2014.json、.tone2014.xml）、または DLC Builder プロジェクト（.rs2dlc）からトーンを読み込みます。1 つならすぐに追加され、複数なら右側の一覧から選べます。</value></data>
+    <data name="Dialog_Tones_ImportNoPackages_Tip" xml:space="preserve"><value>トーンファイル（.tone2014.json、.tone2014.xml）または DLC Builder プロジェクト（.rs2dlc）からトーンを読み込みます。1 つならすぐに追加され、複数なら右側の一覧から選べます。</value></data>
+    <data name="Dialog_Tones_PackagesNotRead" xml:space="preserve"><value>このビルドではゲームパッケージを読み込めません。トーンファイルと DLC Builder プロジェクトは使えます。</value></data>
+    <data name="Dialog_Tones_ImportNothing" xml:space="preserve"><value>このファイルにはトーンがありません。</value></data>
+    <data name="Dialog_Tones_ListUpdated" xml:space="preserve"><value>一覧にあったため新しい内容に置き換えました: {0}。</value></data>
+    <data name="Dialog_Tones_AddAllImported" xml:space="preserve"><value>すべて追加</value></data>
+    <data name="Dialog_Tones_Export" xml:space="preserve"><value>エクスポート…</value></data>
+    <data name="Dialog_Tones_Export_Tip" xml:space="preserve"><value>選択したトーンを DLC Builder や Toolkit 用のファイル（.tone2014.json または .tone2014.xml）として保存します。</value></data>
+    <data name="Dialog_Tones_Exported" xml:space="preserve"><value>トーン「{0}」を {1} として保存しました。</value></data>
+    <data name="Dialog_Tones_ExportFailed" xml:space="preserve"><value>トーンを保存できませんでした: {0}</value></data>
+    <data name="Dialog_Tones_GearHint" xml:space="preserve"><value>機材は別のスロットへドラッグするか、Alt+↑ / Alt+↓ で移動できます。ノブの値も一緒に移り、使用中のスロットとは入れ替わります。</value></data>
+    <data name="Dialog_Tones_GearRefused" xml:space="preserve"><value>{0} はスロット「{1}」には入りません。</value></data>
+    <data name="Dialog_Tones_GearNoSlotBelow" xml:space="preserve"><value>これより下に {0} を入れられるスロットはありません。</value></data>
+    <data name="Dialog_Tones_GearNoSlotAbove" xml:space="preserve"><value>これより上に {0} を入れられるスロットはありません。</value></data>
+    <data name="GearPicker_Search" xml:space="preserve"><value>機材を検索</value></data>
+    <data name="Picker_SaveToneFile" xml:space="preserve"><value>トーンファイルを保存</value></data>
+    <data name="Picker_ToneJson" xml:space="preserve"><value>トーン JSON（.tone2014.json）</value></data>
+    <data name="Picker_ToneXml" xml:space="preserve"><value>Toolkit トーン XML（.tone2014.xml）</value></data>
     <data name="Dialog_Tones_ImportFromRig" xml:space="preserve"><value>トーンリグから…</value></data>
     <data name="Dialog_Tones_ImportFromRig_Tip" xml:space="preserve"><value>演奏中のリグから最も近いRocksmithトーンを作ります。各モジュールは、変換するとそのモジュールになるカタログの機材になり、ノブも合わせます。引き継げないものはすべて、確定する前に一覧で示します。</value></data>
     <data name="Dialog_Tones_RigImportUnavailable" xml:space="preserve"><value>このビルドにはトーンリグがないため、読み込むリグがありません。</value></data>
@@ -2625,10 +2610,10 @@
     <data name="Dialog_Tones_FileAdded" xml:space="preserve"><value>追加：{0}。</value></data>
     <data name="Dialog_Tones_FileSkipped" xml:space="preserve"><value>既にプロジェクトにあるためスキップ：{0}。</value></data>
     <data name="Picker_SelectToneFile" xml:space="preserve"><value>トーンファイルを選択</value></data>
-    <data name="Picker_ToneFiles" xml:space="preserve"><value>トーンファイル（.json、.xml、.rs2dlc）</value></data>
+    <data name="Picker_ToneFiles" xml:space="preserve"><value>トーン（{0}）</value></data>
     <data name="Dialog_Tones_ProjectTones" xml:space="preserve"><value>プロジェクトのトーン</value></data>
     <data name="Dialog_Tones_NoProjectTones" xml:space="preserve"><value>トーンがまだありません。追加してください。</value></data>
-    <data name="Dialog_Tones_PickAToneFirst" xml:space="preserve"><value>編集・複製・削除・試聴するには、左でトーンを選んでください。</value></data>
+    <data name="Dialog_Tones_PickAToneFirst" xml:space="preserve"><value>左側でトーンを選ぶと、編集、複製、削除、エクスポート、試聴ができます。</value></data>
     <data name="Dialog_Tones_Add" xml:space="preserve"><value>追加</value></data>
     <data name="Dialog_Tones_Duplicate" xml:space="preserve"><value>複製</value></data>
     <data name="Dialog_Tones_Delete" xml:space="preserve"><value>削除</value></data>
@@ -2678,65 +2663,8 @@
     <data name="Dialog_Tones_InGameVersion" xml:space="preserve"><value>Rocksmith の tonelab はプロトコル {0} です。DotCharter には {1} が必要です。</value></data>
     <data name="Dialog_Tones_InGameAsioNote" xml:space="preserve"><value>Rocksmith がオーディオデバイスを使用します。DotCharter も ASIO を使用中です。設定で別の出力を選ぶか DotCharter の音声を停止してください。そうしないとゲームは無音のままです。</value></data>
     <data name="Dialog_Tones_AddImportedToProject" xml:space="preserve"><value>プロジェクトに追加</value></data>
-    <data name="Dialog_Tones_AddedToProject" xml:space="preserve"><value>トーン「{0}」をプロジェクトに追加しました。</value></data>
-    <data name="Dialog_Tones_AlreadyInProject" xml:space="preserve"><value>トーン「{0}」はすでにプロジェクトにあります。</value></data>
     <data name="Dialog_Tones_SlotsSection" xml:space="preserve"><value>アレンジメントのトーンスロット</value></data>
     <data name="Dialog_Tones_SlotsHint" xml:space="preserve"><value>各アレンジメントのベーストーンとスロット A〜D にプロジェクトのトーンキーを割り当てます。編集するとすぐに適用され、すべての変更を元に戻せます。</value></data>
-    <data name="Dialog_ToneCreator_Title" xml:space="preserve"><value>AIでトーンを作成</value></data>
-    <data name="Dialog_ToneCreator_Subtitle" xml:space="preserve"><value>欲しい音を説明すると、AIがゲーム内の機材を提案します（ゲームのカタログで検証）。</value></data>
-    <data name="Dialog_ToneCreator_Describe" xml:space="preserve"><value>トーンの説明</value></data>
-    <data name="Dialog_ToneCreator_Placeholder" xml:space="preserve"><value>例：Master of Puppets のリズム、タイト、ドンシャリ、リバーブなし</value></data>
-    <data name="Dialog_ToneCreator_Scope" xml:space="preserve"><value>機材</value></data>
-    <data name="Dialog_ToneCreator_ScopeRocksmith" xml:space="preserve"><value>Rocksmith の機材のみ</value></data>
-    <data name="Dialog_ToneCreator_ScopeRig" xml:space="preserve"><value>DotCharter リグ（練習用のみ）</value></data>
-    <data name="Dialog_ToneCreator_ScopeRigReason" xml:space="preserve"><value>ここでは使えません：DotCharter リグは Rocksmith のトーンとして保存できません。リグのトーンモードで作成してください。</value></data>
-    <data name="Dialog_ToneCreator_Evidence" xml:space="preserve"><value>再生位置の{0}ステムも測定する（{1}–{2}）</value></data>
-    <data name="Dialog_ToneCreator_EvidenceTone" xml:space="preserve"><value>{3}が鳴る区間の{0}ステムも測定する（{1}–{2}）</value></data>
-    <data name="Dialog_ToneCreator_EvidenceNone" xml:space="preserve"><value>測定できる音声またはビートマップがありません。トーンは説明文だけから作られます。</value></data>
-    <data name="Dialog_ToneCreator_EvidenceLabel" xml:space="preserve"><value>曲を測定</value></data>
-    <data name="Dialog_ToneCreator_Create" xml:space="preserve"><value>作成</value></data>
-    <data name="Dialog_ToneCreator_Stop" xml:space="preserve"><value>停止</value></data>
-    <data name="Dialog_ToneCreator_Asking" xml:space="preserve"><value>AIに問い合わせ中…</value></data>
-    <data name="Dialog_ToneCreator_Stopped" xml:space="preserve"><value>停止しました。変更はありません。</value></data>
-    <data name="Dialog_ToneCreator_Refused" xml:space="preserve"><value>却下：{0}</value></data>
-    <data name="Dialog_ToneCreator_Failed" xml:space="preserve"><value>AIが応答できませんでした：{0}</value></data>
-    <data name="Dialog_ToneCreator_Proposal" xml:space="preserve"><value>提案</value></data>
-    <data name="Dialog_ToneCreator_Measured" xml:space="preserve"><value>{0}ステムの測定と説明文から</value></data>
-    <data name="Dialog_ToneCreator_WordsOnly" xml:space="preserve"><value>説明文のみから作成</value></data>
-    <data name="Dialog_ToneCreator_Audition" xml:space="preserve"><value>試聴</value></data>
-    <data name="Dialog_ToneCreator_CreateFirst" xml:space="preserve"><value>先に提案を作成してください。</value></data>
-    <data name="Dialog_ToneCreator_Refine" xml:space="preserve"><value>調整</value></data>
-    <data name="Dialog_ToneCreator_RefinePlaceholder" xml:space="preserve"><value>例：ゲインを上げ、リバーブを減らす</value></data>
-    <data name="Dialog_ToneCreator_RefineName" xml:space="preserve"><value>変更内容</value></data>
-    <data name="Dialog_ToneCreator_Check" xml:space="preserve"><value>音で確認</value></data>
-    <data name="Dialog_ToneCreator_CheckTip" xml:space="preserve"><value>複数のトーンを提案し、DotCharterの再現でノブを曲に合わせ、tonelabの準備ができていればRocksmith本体で上位を確認し、聴いた結果をもとに2回改訂します。</value></data>
-    <data name="Dialog_ToneCreator_CheckNeedsSong" xml:space="preserve"><value>比較のため、再生位置に曲の音声とビートマップが必要です</value></data>
-    <data name="Dialog_ToneCreator_Checking" xml:space="preserve"><value>トーンを提案し、ノブを調整して試聴中…しばらくかかります。</value></data>
-    <data name="Dialog_ToneCreator_CheckNoStem" xml:space="preserve"><value>曲のステムがまだ分離されていないため、比較対象がありません。先に分離してください。</value></data>
-    <data name="Dialog_ToneCreator_CheckNothing" xml:space="preserve"><value>すべての提案が却下されました。何も保持されていません。</value></data>
-    <data name="Dialog_ToneCreator_JudgedByGame" xml:space="preserve"><value>Rocksmith本体で評価：{0}</value></data>
-    <data name="Dialog_ToneCreator_JudgedByClone" xml:space="preserve"><value>ゲームではなくDotCharterの再現のみで評価（{1}）：{0}</value></data>
-    <data name="Dialog_ToneCreator_CheckRoundGame" xml:space="preserve"><value>ラウンド{0}：{1}（再現 {2}、Rocksmith {3}）</value></data>
-    <data name="Dialog_ToneCreator_CheckRoundClone" xml:space="preserve"><value>ラウンド{0}：{1}（再現 {2}、ゲームでは未評価）</value></data>
-    <data name="Dialog_ToneCreator_CheckRoundRefused" xml:space="preserve"><value>ラウンド{0}：すべての提案が却下されました（{1}）</value></data>
-    <data name="Dialog_ToneCreator_Percent" xml:space="preserve"><value>{0}%</value></data>
-    <data name="Dialog_ToneCreator_Unrated" xml:space="preserve"><value>未評価</value></data>
-    <data name="Dialog_ToneCreator_GameNotReady" xml:space="preserve"><value>tonelab付きのRocksmithが準備できていません</value></data>
-    <data name="Dialog_ToneCreator_GameLivePreview" xml:space="preserve"><value>Rocksmithのライブプレビューがゲームを通して再生中です。確認するにはオフにしてください</value></data>
-    <data name="Dialog_ToneCreator_GameOwnDevice" xml:space="preserve"><value>RocksmithはDotCharterの外で起動され、独自のオーディオデバイスを使用しています。DotCharterから起動してください</value></data>
-    <data name="Dialog_ToneCreator_GameFailed" xml:space="preserve"><value>ゲームでレンダリングできませんでした（{0}）</value></data>
-    <data name="Dialog_ToneCreator_AcceptInto" xml:space="preserve"><value>採用先</value></data>
-    <data name="Dialog_ToneCreator_Replace" xml:space="preserve"><value>「{0}」を置き換える（キーと名前はそのまま）</value></data>
-    <data name="Dialog_ToneCreator_ReplaceNone" xml:space="preserve"><value>編集中のトーンを置き換える：トーンが選択されていません。</value></data>
-    <data name="Dialog_ToneCreator_SaveNew" xml:space="preserve"><value>新しいトーンとして保存</value></data>
-    <data name="Dialog_ToneCreator_NewName" xml:space="preserve"><value>新しいトーンの名前</value></data>
-    <data name="Dialog_ToneCreator_Slot" xml:space="preserve"><value>{1} の {0} に登録されます。</value></data>
-    <data name="Dialog_ToneCreator_NoFreeSlot" xml:space="preserve"><value>{0} に空きスロットがありません：ベースと A–D がすべて使用中です（ゲームの上限）。</value></data>
-    <data name="Dialog_ToneCreator_Place" xml:space="preserve"><value>再生位置にトーンチェンジも配置する（{0}）</value></data>
-    <data name="Dialog_ToneCreator_Invalid" xml:space="preserve"><value>トーンを保存できません：{0}</value></data>
-    <data name="Dialog_ToneCreator_Accept" xml:space="preserve"><value>採用</value></data>
-    <data name="Dialog_ToneCreator_Accepted" xml:space="preserve"><value>AIトーンを「{0}」として採用しました。</value></data>
-    <data name="Picker_SelectPsarcTones" xml:space="preserve"><value>パッケージ（.psarc）を選択</value></data>
     <data name="Dialog_Export_JumpTip" xml:space="preserve"><value>譜面のこの位置へジャンプします。</value></data>
     <data name="Dialog_Export_GoTo" xml:space="preserve"><value>移動</value></data>
     <data name="Inspector_Export_Section" xml:space="preserve"><value>エクスポート準備状況</value></data>
@@ -2975,48 +2903,6 @@
     <data name="EofExport_Done" xml:space="preserve"><value>EOF プロジェクトを書き出しました: {0}</value></data>
     <data name="EofExport_DoneLossy" xml:space="preserve"><value>EOF プロジェクトを書き出しました: {0} — {1} 件は正確に保持できませんでした</value></data>
     <data name="EofExport_DoneLossyOne" xml:space="preserve"><value>EOF プロジェクトを書き出しました: {0} — {1} 件は正確に保持できませんでした</value></data>
-    <data name="EofExport_ShowLosses" xml:space="preserve"><value>表示</value></data>
-    <data name="EofLoss_VocalArrangement" xml:space="preserve"><value>ボーカルのアレンジを省略：歌詞はボーカルトラックから書き出されます。</value></data>
-    <data name="EofLoss_BassInGuitarSlot" xml:space="preserve"><value>ベースのアレンジをギタートラックに保存：ベースのトラック2本が既に使用済みです。</value></data>
-    <data name="EofLoss_NoFreeSlot" xml:space="preserve"><value>アレンジを省略：EOF のギタートラックがすべて使用済みです。</value></data>
-    <data name="EofLoss_MeasureStart" xml:space="preserve"><value>小節線を移動：EOF は拍子に従って小節を配置します。</value></data>
-    <data name="EofLoss_UnplacedPhrase" xml:space="preserve"><value>フレーズを省略：タイムライン上のどこにも配置されていません。</value></data>
-    <data name="EofLoss_PhraseMaxDifficulty" xml:space="preserve"><value>フレーズの最大難易度は失われます：EOF は保存できません。</value></data>
-    <data name="EofLoss_MoverPhrase" xml:space="preserve"><value>拍の間にあるフレーズ：EOF は別の形式（moveR）で保存します。</value></data>
-    <data name="EofLoss_ExtraVocalTrack" xml:space="preserve"><value>追加のボーカルトラックを省略：EOF には1本しかありません。</value></data>
-    <data name="EofLoss_LyricPitch" xml:space="preserve"><value>歌詞の音程は失われます：MIDI の範囲外のため、音程なしで保存されます。</value></data>
-    <data name="EofLoss_CentOffset" xml:space="preserve"><value>セントのずれは失われます：EOF は保存できません。</value></data>
-    <data name="EofLoss_TuningStringCount" xml:space="preserve"><value>チューニングを変更：弦の数が異なるため、足りない弦はスタンダードチューニングで保存されます。</value></data>
-    <data name="EofLoss_PartialChordTremolo" xml:space="preserve"><value>トレモロは失われます：コードの一部の弦だけにあり、EOF は保存できません。</value></data>
-    <data name="EofLoss_AnchorOnCapo" xml:space="preserve"><value>フレットハンド位置は失われます：カポの位置にあります。</value></data>
-    <data name="EofLoss_AnchorWidth" xml:space="preserve"><value>フレットハンド位置の幅は失われます：EOF は常に 4 フレットです。</value></data>
-    <data name="EofLoss_StartingToneWithoutChange" xml:space="preserve"><value>開始トーンはトーン切り替えがないと失われます：EOF はトーン切り替えを通してのみ保持します。</value></data>
-    <data name="EofLoss_StartingToneReplaced" xml:space="preserve"><value>開始トーンは失われます：最初のトーン切り替えで置き換えられます。</value></data>
-    <data name="EofLoss_UnusedTone" xml:space="preserve"><value>トーンは失われます：どのトーン切り替えでも使われていません。</value></data>
-    <data name="EofLoss_HandShapeShape" xml:space="preserve"><value>ハンドシェイプのコードシェイプは失われます：中のコードと一致しません。</value></data>
-    <data name="EofLoss_HandShapeGhostGem" xml:space="preserve"><value>ハンドシェイプ内の保持ノートは破棄されます：EOF は保存できません。</value></data>
-    <data name="EofLoss_NoteStringOutOfRange" xml:space="preserve"><value>ノートは失われます：EOF の8弦を超える弦にあります。</value></data>
-    <data name="EofLoss_ChordStringOutOfRange" xml:space="preserve"><value>コードのノートは失われます：EOF の8弦を超える弦にあります。</value></data>
-    <data name="EofLoss_GraceNote" xml:space="preserve"><value>グレースノートは失われます：EOF のスライドインとして保存できません。</value></data>
-    <data name="EofLoss_ChordGraceNote" xml:space="preserve"><value>コードのグレースノートは失われます：EOF のスライドインとして保存できません。</value></data>
-    <data name="EofLoss_ChordPartialIgnore" xml:space="preserve"><value>コードの一部の「無視」フラグは失われます：EOF ではコードごとに1つです。</value></data>
-    <data name="EofLoss_ChordMixedHopo" xml:space="preserve"><value>コード内のハンマリングとプルオフの混在は失われます：EOF ではコードごとに1つの設定しか保存できません。</value></data>
-    <data name="EofLoss_ChordMixedHarmonic" xml:space="preserve"><value>コードの一部の弦だけのハーモニクスは失われます：EOF ではコードごとに1つの設定しか保存できません。</value></data>
-    <data name="EofLoss_ChordMixedSlapPop" xml:space="preserve"><value>コード内のスラップとポップの混在は失われます：EOF ではコードごとに1つの設定しか保存できません。</value></data>
-    <data name="EofLoss_ChordMixedVibrato" xml:space="preserve"><value>コードの一部の弦だけのビブラートは失われます：EOF ではコードごとに1つの設定しか保存できません。</value></data>
-    <data name="EofLoss_ChordMixedLinkNext" xml:space="preserve"><value>コードの一部の弦だけの次コードへの連結は失われます：EOF ではコードごとに1つの設定しか保存できません。</value></data>
-    <data name="EofLoss_ChordMixedSustain" xml:space="preserve"><value>コード内の弦ごとに異なるサステイン長は失われます：EOF ではコードごとに1つの設定しか保存できません。</value></data>
-    <data name="EofLoss_ChordMixedPalmMute" xml:space="preserve"><value>コードの一部の弦だけのパームミュートは失われます：EOF ではコードごとに1つの設定しか保存できません。</value></data>
-    <data name="EofLoss_ChordMixedSlide" xml:space="preserve"><value>コード内の弦ごとに異なるスライド距離は失われます：EOF ではコードごとに1つの設定しか保存できません。</value></data>
-    <data name="EofLoss_ChordMixedBend" xml:space="preserve"><value>コード内の弦ごとに異なるベンドは失われます：EOF ではコードごとに1つの設定しか保存できません。</value></data>
-    <data name="EofLoss_VibratoStrength" xml:space="preserve"><value>ビブラートの強さは失われます：EOF では 80 として読み戻されます。</value></data>
-    <data name="EofLoss_FretClamped" xml:space="preserve"><value>フレットを変更：カポ基準では保存できないため、最も近い許容値に制限されました。</value></data>
-    <data name="EofLoss_SlideTargetOutOfRange" xml:space="preserve"><value>スライドの目標は失われます：EOF の範囲外のため、目標なしのスライドとして残ります。</value></data>
-    <data name="EofLoss_SlideFromOpenString" xml:space="preserve"><value>スライドは失われます：開放弦またはミュートした弦から始まっています。</value></data>
-    <data name="EofLoss_SlideToSameFret" xml:space="preserve"><value>スライドは失われます：自分自身と同じフレットで終わっています。</value></data>
-    <data name="EofLoss_SlideOutOfRange" xml:space="preserve"><value>スライドは失われます：EOF のフレット範囲を超えて終わっています。</value></data>
-    <data name="EofLoss_FlatBend" xml:space="preserve"><value>ベンドは失われます：音程が上がっていません。</value></data>
-    <data name="EofLoss_BendRounded" xml:space="preserve"><value>ベンドは 1/4 音に丸められます：EOF はそれより細かい段階を保存できません。</value></data>
     <data name="EofExport_Failed" xml:space="preserve"><value>EOF のエクスポートに失敗しました: {0}</value></data>
     <data name="Menu_ExportSheetPdf" xml:space="preserve"><value>楽譜を PDF としてエクスポート…</value></data>
     <data name="SheetPdf_Title" xml:space="preserve"><value>楽譜を PDF としてエクスポート</value></data>
@@ -3112,7 +2998,7 @@
     <data name="Profile_Lefty_Tip" xml:space="preserve"><value>このプロファイルの 3D ハイウェイと 2D レーンを左右反転します。このプロファイルでプレイするすべてのマシンに適用されます。</value></data>
     <data name="Profile_Import_Title" xml:space="preserve"><value>プロファイルをインポート</value></data>
     <data name="Profile_FileFilter" xml:space="preserve"><value>DotCharter プロファイル</value></data>
-    <data name="Status_CreatedEmptyProject" xml:space="preserve"><value>空のプロジェクト「{0}」（{1}）を作成しました。準備ができたらオーディオを追加するか、タブ譜をインポートしてください。</value></data>
+    <data name="Status_NewProjectNeedsAudio" xml:space="preserve"><value>新しいプロジェクトには曲のオーディオファイルが必要です。続けるにはファイルを選んでください。</value></data>
     <data name="Sort_Direction_Tip" xml:space="preserve"><value>昇順／降順を切り替え</value></data>
     <data name="Audio_DeviceLost" xml:space="preserve"><value>オーディオデバイスが切断されました。再生を一時停止し、再接続を待っています…</value></data>
     <data name="Audio_DeviceRecovered" xml:space="preserve"><value>オーディオデバイス「{0}」が再接続されました。オーディオエンジンを復旧しました。</value></data>
@@ -3170,7 +3056,6 @@
     <data name="History_AddToneChanges" xml:space="preserve"><value>トーン切り替えを追加</value></data>
     <data name="History_AddVocalTrack" xml:space="preserve"><value>ボーカルトラックを追加</value></data>
     <data name="History_AddActiveVocalTrack" xml:space="preserve"><value>ボーカルトラックを追加</value></data>
-    <data name="History_AiToneCreate" xml:space="preserve"><value>AIトーン</value></data>
     <data name="History_AssignArrangementTones" xml:space="preserve"><value>トーンを割り当て</value></data>
     <data name="History_AssignTones" xml:space="preserve"><value>トーンを割り当て</value></data>
     <data name="History_BeatScale" xml:space="preserve"><value>テンポを変更</value></data>
@@ -3306,7 +3191,6 @@
     <data name="PlayMode_Guest_NameWatermark" xml:space="preserve"><value>名前</value></data>
     <data name="PlayMode_Guest_Start" xml:space="preserve"><value>キャリブレーションして開始</value></data>
     <data name="PlayMode_Guest_Hint" xml:space="preserve"><value>友達を約2分でプレイさせられます。簡易ゲストプロファイル、レイテンシーのキャリブレーション、最初の曲でチューニング。遊び終わったらプロファイル切り替え画面から削除してください。</value></data>
-    <data name="Settings_UpdatesTab" xml:space="preserve"><value>更新</value></data>
     <data name="Update_GroupTitle" xml:space="preserve"><value>アプリケーションの更新</value></data>
     <data name="Update_GroupSubtitle" xml:space="preserve"><value>DotCharterはリポジトリのGitHubリリースで新しいバージョンを確認します。更新はバックグラウンドでダウンロードされ、再起動1回で適用されます。</value></data>
     <data name="Update_CurrentVersion" xml:space="preserve"><value>現在のバージョン</value></data>
@@ -3362,20 +3246,11 @@
     <data name="PlayMode_AmpFx_Title" xml:space="preserve"><value>VSTプラグイン</value></data>
     <data name="PlayMode_Pedalboard" xml:space="preserve"><value>リグ…</value></data>
     <data name="PlayMode_GameSettings_Title" xml:space="preserve"><value>設定</value></data>
-    <data name="PlayMode_GameSettings_AudioSection" xml:space="preserve"><value>オーディオ</value></data>
-    <data name="PlayMode_GameSettings_GameplaySection" xml:space="preserve"><value>ゲームプレイ</value></data>
-    <data name="PlayMode_GameSettings_GraphicsSection" xml:space="preserve"><value>グラフィック</value></data>
     <data name="PlayMode_GameSettings_MasterVolume" xml:space="preserve"><value>マスター音量</value></data>
     <data name="PlayMode_GameSettings_InputVolume" xml:space="preserve"><value>入力音量</value></data>
     <data name="PlayMode_GameSettings_MonitorVolume" xml:space="preserve"><value>モニター音量</value></data>
     <data name="PlayMode_GameSettings_FullSettings" xml:space="preserve"><value>すべての設定…</value></data>
-    <data name="PlayMode_GameSettings_Done" xml:space="preserve"><value>完了</value></data>
-    <data name="PlayMode_GameSettings_AppearanceSection" xml:space="preserve"><value>外観</value></data>
     <data name="PlayMode_GameSettings_SongVolume" xml:space="preserve"><value>バッキングトラック</value></data>
-    <data name="PlayMode_GameSettings_Performance" xml:space="preserve"><value>パフォーマンス</value></data>
-    <data name="PlayMode_GameSettings_Effects" xml:space="preserve"><value>エフェクト</value></data>
-    <data name="PlayMode_GameSettings_FpsCap" xml:space="preserve"><value>フレームレート上限</value></data>
-    <data name="PlayMode_GameSettings_RenderScale" xml:space="preserve"><value>レンダースケール</value></data>
     <data name="PlayMode_GameSettings_CqtVerifier" xml:space="preserve"><value>CQTノート検証</value></data>
     <data name="PlayMode_GameSettings_CqtVerifier_Desc" xml:space="preserve"><value>コード検出の精度が向上します（次回の実行から有効）。</value></data>
     <data name="PlayMode_GameSettings_JudgeBends" xml:space="preserve"><value>ベンドを判定</value></data>
@@ -3646,7 +3521,6 @@
     <data name="Inspector_Chord_ApplyToAll" xml:space="preserve"><value>すべてのコードに適用</value></data>
     <data name="Inspector_Chord_ApplyToAllTip" xml:space="preserve"><value>上のチップ / セグメント値をすべて、選択中のすべてのコードに再適用します。不確定のチップはそのまま残ります。</value></data>
     <data name="Inspector_Chord_ResetFlags" xml:space="preserve"><value>奏法をクリア</value></data>
-    <data name="Inspector_KeySignatureTip" xml:space="preserve"><value>調号（♭/♯）</value></data>
     <data name="Settings_Appearance_StringColorsTitle" xml:space="preserve"><value>弦の色</value></data>
     <data name="Settings_Appearance_StringColorsSubtitle" xml:space="preserve"><value>タイムラインとハイウェイの 6 本の弦に使う、色覚に配慮したパレットです。パレットを選ぶと下の弦の色が置き換わります。</value></data>
     <data name="StringPalette_Default" xml:space="preserve"><value>既定（テーマ）</value></data>
@@ -3655,15 +3529,11 @@
     <data name="Settings_UiScale" xml:space="preserve"><value>UIスケール</value></data>
     <data name="Settings_UiScale_Auto" xml:space="preserve"><value>自動</value></data>
     <data name="Settings_UiScaleSubtitle" xml:space="preserve"><value>インターフェース全体を拡大縮小します。値を大きくすると読みやすくなり、変更は即座に適用されます。</value></data>
-    <data name="Settings_Gameplay" xml:space="preserve"><value>ゲームプレイ</value></data>
-    <data name="Settings_GameplaySubtitle" xml:space="preserve"><value>プレイモードでの音の鳴り方と、ミスで失敗になるかどうかです。</value></data>
     <data name="Settings_GameplayCountIn_Off" xml:space="preserve"><value>オフ</value></data>
     <data name="Settings_GameplayCountIn_4" xml:space="preserve"><value>4ビート</value></data>
     <data name="Settings_GameplayCountIn_8" xml:space="preserve"><value>8ビート</value></data>
     <data name="Settings_GameplayMetronome" xml:space="preserve"><value>メトロノーム</value></data>
-    <data name="Settings_GameplayMetronomeLabel" xml:space="preserve"><value>プレイ中、ビートごとにクリック音を鳴らす</value></data>
     <data name="Settings_GameplayClaps" xml:space="preserve"><value>ノートクラップ</value></data>
-    <data name="Settings_GameplayClapsLabel" xml:space="preserve"><value>プレイ中、譜面のノートごとにクリック音を鳴らす — 走りや遅れを耳で確認できます</value></data>
     <data name="PlayMode_RockMeter_SettingLabel" xml:space="preserve"><value>ロックメーター（失敗あり）</value></data>
     <data name="PlayMode_RockMeter_SettingDesc" xml:space="preserve"><value>ミスするとパフォーマンスメーターが減り、空になると曲は失敗になります。</value></data>
     <data name="PlayMode_RockMeter_FailTitle" xml:space="preserve"><value>曲に失敗</value></data>
@@ -4217,10 +4087,6 @@
     <data name="Status_PropagatePhraseFailed" xml:space="preserve"><value>フレーズの反映に失敗しました: {0}</value></data>
     <data name="Menu_Refret" xml:space="preserve"><value>運指を最適化</value></data>
     <data name="Menu_Refret_Tip" xml:space="preserve"><value>同じピッチのまま弦とフレットの位置を割り当て直し、手の移動とストレッチを最小化します。ノートが選択されている場合は選択範囲に、それ以外はアレンジメント全体に適用します。元に戻す操作1回ですべて復元できます。</value></data>
-    <data name="Menu_Screenshot" xml:space="preserve"><value>ハイウェイのスクリーンショット</value></data>
-    <data name="Menu_Screenshot_Tip" xml:space="preserve"><value>現在の3Dハイウェイ表示のPNGをスクリーンショットフォルダーに保存します。</value></data>
-    <data name="Status_ScreenshotSaved" xml:space="preserve"><value>スクリーンショットを保存しました: {0}</value></data>
-    <data name="Status_ScreenshotFailed" xml:space="preserve"><value>スクリーンショットに失敗しました — ハイウェイ表示が表示されていません。</value></data>
     <data name="Status_RefretApplied" xml:space="preserve"><value>{0}個の音をリフレットしました。手のポジション移動 −{1}%。Ctrl+Zで元に戻せます。</value></data>
     <data name="Status_RefretAppliedOne" xml:space="preserve"><value>{0}個の音をリフレットしました。手のポジション移動 −{1}%。Ctrl+Zで元に戻せます。</value></data>
     <data name="Status_RefretNoChange" xml:space="preserve"><value>運指はすでに最適です — 変更はありません。</value></data>
@@ -4241,21 +4107,7 @@
     <data name="Dialog_QualityReport_Warnings" xml:space="preserve"><value>警告 {0} 件</value></data>
     <data name="Dialog_QualityReport_Clean" xml:space="preserve"><value>問題なし</value></data>
     <data name="Dialog_QualityReport_Difficulty" xml:space="preserve"><value>難易度 {0:0.0}</value></data>
-    <data name="Dialog_QualityReport_EofTitle" xml:space="preserve"><value>Editor on Fire 往復</value></data>
-    <data name="Dialog_QualityReport_EofHint" xml:space="preserve"><value>Editor on Fire への書き出し（ファイル ▸ エクスポート、またはプロジェクトと一緒に保存される .eof）で近似または省略される内容です。判定には影響しません。</value></data>
     <data name="Dialog_QualityReport_CheckFailed" xml:space="preserve"><value>チェックを実行できませんでした: {0}</value></data>
-    <data name="Dialog_QualityReport_EofChecking" xml:space="preserve"><value>Editor on Fire への書き出しで保たれる内容を確認しています…</value></data>
-    <data name="Dialog_QualityReport_EofSummary" xml:space="preserve"><value>省略 {0} 件 · 近似 {1} 件</value></data>
-    <data name="Dialog_QualityReport_EofLossless" xml:space="preserve"><value>Editor on Fire への書き出しで、このチャートの内容はすべて保持されます。</value></data>
-    <data name="Dialog_QualityReport_EofFailed" xml:space="preserve"><value>Editor on Fire 往復を確認できませんでした: {0}</value></data>
-    <data name="Dialog_QualityReport_EofDropped" xml:space="preserve"><value>省略 ({0})</value></data>
-    <data name="Dialog_QualityReport_EofApproximated" xml:space="preserve"><value>近似 ({0})</value></data>
-    <data name="Dialog_QualityReport_EofMore" xml:space="preserve"><value>ほか {0} 件 — 「すべて表示」で一覧</value></data>
-    <data name="Dialog_QualityReport_EofShowAll" xml:space="preserve"><value>すべて表示</value></data>
-    <data name="Dialog_QualityReport_EofOpenList" xml:space="preserve"><value>テキストで開く</value></data>
-    <data name="Dialog_QualityReport_EofOpenListTip" xml:space="preserve"><value>すべての種類のすべての箇所をプレーンテキストで表示します（閲覧・コピー用）。</value></data>
-    <data name="Dialog_QualityReport_EofBeatMap" xml:space="preserve"><value>ビートマップ</value></data>
-    <data name="Dialog_QualityReport_EofVocals" xml:space="preserve"><value>ボーカル</value></data>
     <data name="Dialog_BatchLint_Subtitle" xml:space="preserve"><value>サブフォルダーを含め、フォルダー内のすべてのプロジェクト (.dcproj, .rscp) を検証します。</value></data>
     <data name="Dialog_BatchLint_FolderWatermark" xml:space="preserve"><value>フォルダー未選択</value></data>
     <data name="Dialog_BatchLint_ApplyFixes" xml:space="preserve"><value>各プロジェクトに「譜面のエラーを修正」を適用する</value></data>
@@ -4700,98 +4552,22 @@
     <data name="PlayMode_SongSelect_NeedsTuningFmt" xml:space="preserve"><value>{0}が必要</value></data>
     <data name="PlayMode_SongSelect_TuningUnknown" xml:space="preserve"><value>チューニング不明</value></data>
     <data name="Settings_GameplayCountIn_2" xml:space="preserve"><value>2ビート</value></data>
-    <data name="PlayMode_GS_DevicesSection" xml:space="preserve"><value>デバイス</value></data>
-    <data name="PlayMode_GS_KeybindsSection" xml:space="preserve"><value>キー割り当て</value></data>
-    <data name="PlayMode_GS_AudioSection_Desc" xml:space="preserve"><value>レベル、モニタリング</value></data>
-    <data name="PlayMode_GS_DevicesSection_Desc" xml:space="preserve"><value>ドライバー、レイテンシー</value></data>
-    <data name="PlayMode_GS_GameplaySection_Desc" xml:space="preserve"><value>判定、アシスト</value></data>
-    <data name="PlayMode_GS_GraphicsSection_Desc" xml:space="preserve"><value>パフォーマンス、エフェクト</value></data>
-    <data name="PlayMode_GS_AppearanceSection_Desc" xml:space="preserve"><value>ハイウェイ、配色</value></data>
-    <data name="PlayMode_GS_KeybindsSection_Desc" xml:space="preserve"><value>プレイ中のショートカット</value></data>
     <data name="PlayMode_GS_MasterVolume_Desc" xml:space="preserve"><value>ミックス後の、耳に届くすべての音量を調整します。</value></data>
     <data name="PlayMode_GS_SongVolume_Desc" xml:space="preserve"><value>ギターの下で曲を鳴らす音量です。</value></data>
     <data name="PlayMode_GS_InputVolume_Desc" xml:space="preserve"><value>ノート検出が判定に使う信号を増幅します。</value></data>
     <data name="PlayMode_GS_MonitorVolume_Desc" xml:space="preserve"><value>自分の演奏がスピーカーから返ってくる音量です。</value></data>
     <data name="PlayMode_GS_InputLevel" xml:space="preserve"><value>入力レベル</value></data>
     <data name="PlayMode_GS_InputLevel_Desc" xml:space="preserve"><value>ライブ入力のピークです。緑を目安にしてください。黄と赤はクリップ寸前を意味します。</value></data>
-    <data name="PlayMode_GS_Metronome_Desc" xml:space="preserve"><value>バックトラックの下で、拍に合わせて小さくクリックを鳴らします。</value></data>
-    <data name="PlayMode_GS_Claps_Desc" xml:space="preserve"><value>譜面に対して早いか遅いかを音で確認できます。</value></data>
-    <data name="PlayMode_GS_CountIn_Desc" xml:space="preserve"><value>最初のノートが来るまでに鳴らすメトロノームの拍数です。</value></data>
-    <data name="PlayMode_GS_OutputDriver" xml:space="preserve"><value>出力ドライバー</value></data>
-    <data name="PlayMode_GS_OutputDriver_Desc" xml:space="preserve"><value>ASIOはレイテンシーが低く、WASAPIはどのWindows機でも動作します。適用時に反映されます。</value></data>
-    <data name="PlayMode_GS_OutputDevice" xml:space="preserve"><value>出力デバイス</value></data>
-    <data name="PlayMode_GS_OutputDevice_Desc" xml:space="preserve"><value>曲とメトロノームを再生する出力先です。適用時に反映されます。</value></data>
-    <data name="PlayMode_GS_EnableInput" xml:space="preserve"><value>ギターを聴き取る</value></data>
-    <data name="PlayMode_GS_EnableInput_Desc" xml:space="preserve"><value>オフにすると何も取り込まれないため、演奏したノートは判定されません。</value></data>
-    <data name="PlayMode_GS_InputDriver" xml:space="preserve"><value>入力ドライバー</value></data>
-    <data name="PlayMode_GS_InputDriver_Desc" xml:space="preserve"><value>インターフェースの入力に使うドライバーです。適用時に反映されます。</value></data>
-    <data name="PlayMode_GS_InputDevice" xml:space="preserve"><value>入力デバイス</value></data>
-    <data name="PlayMode_GS_InputDevice_Desc" xml:space="preserve"><value>ギターを接続しているインターフェースです。適用時に反映されます。</value></data>
-    <data name="PlayMode_GS_AutoFollow" xml:space="preserve"><value>デバイス側の設定に従う</value></data>
-    <data name="PlayMode_GS_AutoFollow_Desc" xml:space="preserve"><value>独自の値を要求せず、ドライバーが報告するレートとバッファを使います。</value></data>
-    <data name="PlayMode_GS_SampleRate" xml:space="preserve"><value>サンプルレート</value></data>
-    <data name="PlayMode_GS_SampleRate_Desc" xml:space="preserve"><value>レートを上げてもCPUを消費するだけで、ここでの効果はごくわずかです。適用時に反映されます。</value></data>
-    <data name="PlayMode_GS_BufferSize" xml:space="preserve"><value>バッファサイズ</value></data>
-    <data name="PlayMode_GS_BufferSize_Desc" xml:space="preserve"><value>バッファが小さいほどレイテンシーは減りますが、音切れの危険が増えます。適用時に反映されます。</value></data>
-    <data name="PlayMode_GS_OutputLatency" xml:space="preserve"><value>デバイス変更を適用</value></data>
-    <data name="PlayMode_GS_OutputLatency_Desc" xml:space="preserve"><value>この画面の他の項目は即座に反映されますが、上の行は違います。いずれもオーディオエンジンの再構築中に再生が止まるためです。</value></data>
-    <data name="PlayMode_GS_ApplyDevices" xml:space="preserve"><value>適用</value></data>
-    <data name="PlayMode_GS_EngineNow" xml:space="preserve"><value>現在の動作</value></data>
+    <data name="PlayMode_GS_MetronomeVolume_Desc" xml:space="preserve"><value>メトロノームの音量を設定します。エディターのミックス画面と共通です。</value></data>
+    <data name="PlayMode_GS_ClapVolume_Desc" xml:space="preserve"><value>ノートごとのクラップの音量を設定します。エディターのミックス画面と共通です。</value></data>
     <data name="PlayMode_GS_EngineSummary" xml:space="preserve"><value>{0:0.#} kHz · {1}フレーム · {2:0.0} ms</value></data>
     <data name="PlayMode_GS_NoDevice" xml:space="preserve"><value>オーディオデバイスなし</value></data>
-    <data name="PlayMode_GS_NoDevice_Body" xml:space="preserve"><value>オーディオエンジンが動作していないため、ここに設定できる項目はまだありません。</value></data>
     <data name="PlayMode_GS_HitWindow_Desc" xml:space="preserve"><value>ヒットと見なされる、拍からのずれの許容幅です。「ゆるい」では、少しチューニングのずれた音や、3度の音が鳴っていないコードもヒットになります。</value></data>
     <data name="PlayMode_GS_ChordStrictness_Desc" xml:space="preserve"><value>コードが成立するまでに鳴っている必要のある弦の本数です。</value></data>
-    <data name="PlayMode_GS_Speed_Desc" xml:space="preserve"><value>ピッチを変えずに曲をゆっくり再生します。100 %未満のランもスコアの対象です。</value></data>
-    <data name="PlayMode_GS_FpsCap_Desc" xml:space="preserve"><value>フレームレートを制限してオーディオ用のCPUを確保します。無制限にするとノート検出が処理落ちすることがあります。</value></data>
-    <data name="PlayMode_GS_RenderScale_Desc" xml:space="preserve"><value>ハイウェイをネイティブ解像度より低く描画して拡大します。低いほど高速ですが、ぼやけます。</value></data>
-    <data name="PlayMode_GS_CameraDistance_Desc" xml:space="preserve"><value>カメラを後ろに引きます。高いほど先の譜面まで見えます。</value></data>
-    <data name="PlayMode_GS_NoteHitExplosions_Desc" xml:space="preserve"><value>ノートがクリーンに判定されるたびに、指板でエフェクトが弾けます。</value></data>
-    <data name="PlayMode_GS_EnhancedHitFeedback_Desc" xml:space="preserve"><value>ヒットが早かったか遅かったかを示す色味を追加します。</value></data>
-    <data name="PlayMode_GS_HitSparks_Desc" xml:space="preserve"><value>ヒットしたノートから散る火花です。装飾のみなので、ハイウェイがうるさく感じるならオフにしてください。</value></data>
-    <data name="PlayMode_GS_BeatPulse_Desc" xml:space="preserve"><value>ビートごとにハイウェイを脈動させ、テンポを耳だけでなく目でも捉えられるようにします。</value></data>
-    <data name="PlayMode_GS_Bloom_Desc" xml:space="preserve"><value>明るい部分から光をにじませます。非力なGPUではフレームレートが落ちます。</value></data>
-    <data name="PlayMode_GS_Vignette_Desc" xml:space="preserve"><value>画面の端を暗くして、視線がレーンに集中するようにします。</value></data>
-    <data name="PlayMode_GS_FilmicTonemap_Desc" xml:space="preserve"><value>最終画像にフィルム風のカーブをかけます。より暖かく、白飛びが減ります。</value></data>
-    <data name="PlayMode_GS_DepthFog_Desc" xml:space="preserve"><value>遠くのノートを背景に溶け込ませ、手前のノートが先に読めるようにします。</value></data>
-    <data name="PlayMode_GS_HighwayLighting_Desc" xml:space="preserve"><value>レーンを上から照らします。オフにすると平坦になり、描画も軽くなります。</value></data>
-    <data name="PlayMode_GS_StringShimmer_Desc" xml:space="preserve"><value>弦が振動しながら光を反射するようになります。</value></data>
-    <data name="PlayMode_GS_HighwayNearFade_Desc" xml:space="preserve"><value>ノートを手前で切り落とさず、到達直前にフェードアウトさせます。</value></data>
-    <data name="PlayMode_GS_AnchorPreview_Desc" xml:space="preserve"><value>次に移動する左手ポジションを表示します。</value></data>
-    <data name="PlayMode_GS_AnchorSweep_Desc" xml:space="preserve"><value>ハンドポジションが変わるとき、指板のマーカーをスライドさせます。</value></data>
-    <data name="PlayMode_GS_ShowlightBeams_Desc" xml:space="preserve"><value>譜面にショーライトが含まれる場合、その曲自身のステージ照明を再現します。</value></data>
-    <data name="PlayMode_GS_ShowlightFog_Desc" xml:space="preserve"><value>地平線に沿って、曲のフォグ色でもやを表示します。</value></data>
-    <data name="PlayMode_GS_CrowdBackground_Desc" xml:space="preserve"><value>ステージの後ろに観客を配置します。オフでは暗い無地の背景になります。</value></data>
-    <data name="PlayMode_GS_UiScale_Desc" xml:space="preserve"><value>アプリのすべてのメニューとHUDを拡大縮小します。ドラッグ中に反映されます。</value></data>
-    <data name="PlayMode_GS_KbPlayPause_Desc" xml:space="preserve"><value>ハイウェイを離れずにランを開始・停止します。</value></data>
-    <data name="PlayMode_GS_KbMetronome_Desc" xml:space="preserve"><value>曲の途中でクリックをオン・オフします。</value></data>
-    <data name="PlayMode_GS_KbClaps_Desc" xml:space="preserve"><value>曲の途中でノートごとのクリックをオン・オフします。</value></data>
-    <data name="PlayMode_GS_KbSpeedUp_Desc" xml:space="preserve"><value>練習速度を1段階上げます。</value></data>
-    <data name="PlayMode_GS_KbSpeedDown_Desc" xml:space="preserve"><value>練習速度を1段階下げます。</value></data>
-    <data name="PlayMode_GS_KbLoopStart_Desc" xml:space="preserve"><value>再生位置をループの開始点に設定します。</value></data>
-    <data name="PlayMode_GS_KbLoopEnd_Desc" xml:space="preserve"><value>再生位置をループの終了点に設定します。</value></data>
-    <data name="PlayMode_GS_KbToggleLoop_Desc" xml:space="preserve"><value>範囲を保ったままループをオン・オフします。</value></data>
-    <data name="PlayMode_GS_KbSeekStart_Desc" xml:space="preserve"><value>曲の先頭に戻ります。</value></data>
-    <data name="PlayMode_GS_KbSeekEnd_Desc" xml:space="preserve"><value>曲の最後にジャンプします。</value></data>
     <data name="PlayMode_GS_Kicker_Levels" xml:space="preserve"><value>レベル</value></data>
-    <data name="PlayMode_GS_Kicker_Guides" xml:space="preserve"><value>プレイ中のガイド</value></data>
-    <data name="PlayMode_GS_Kicker_Output" xml:space="preserve"><value>出力</value></data>
-    <data name="PlayMode_GS_Kicker_Input" xml:space="preserve"><value>入力</value></data>
-    <data name="PlayMode_GS_Kicker_Engine" xml:space="preserve"><value>エンジン</value></data>
-    <data name="PlayMode_GS_Kicker_Judging" xml:space="preserve"><value>判定</value></data>
-    <data name="PlayMode_GS_Kicker_Practice" xml:space="preserve"><value>練習</value></data>
-    <data name="PlayMode_GS_Kicker_OnScreen" xml:space="preserve"><value>画面表示</value></data>
-    <data name="PlayMode_GS_Kicker_Highway" xml:space="preserve"><value>ハイウェイ</value></data>
-    <data name="PlayMode_GS_Kicker_Colours" xml:space="preserve"><value>配色とスケール</value></data>
-    <data name="PlayMode_GS_Kicker_Transport" xml:space="preserve"><value>トランスポート</value></data>
-    <data name="PlayMode_GS_Kicker_Loop" xml:space="preserve"><value>ループ</value></data>
-    <data name="PlayMode_GS_Kicker_Seek" xml:space="preserve"><value>シーク</value></data>
     <data name="PlayMode_GS_SearchPlaceholder" xml:space="preserve"><value>設定を検索…</value></data>
     <data name="PlayMode_GS_NoMatchKicker" xml:space="preserve"><value>該当なし</value></data>
     <data name="PlayMode_GS_NoMatchBody" xml:space="preserve"><value>この画面に一致する設定はありません。検索をクリアするとセクションが戻ります。</value></data>
-    <data name="PlayMode_GS_ChangesApplyLive" xml:space="preserve"><value>変更は即座に反映</value></data>
-    <data name="PlayMode_GS_ResetSection" xml:space="preserve"><value>{0}を既定にリセット</value></data>
-    <data name="PlayMode_GS_ResetScope" xml:space="preserve"><value>このセクションのみリセット</value></data>
     <data name="PlayMode_GS_LatencyChip" xml:space="preserve"><value>レイテンシー{0:0} ms</value></data>
     <data name="PlayMode_GS_InputLevelValue" xml:space="preserve"><value>{0:0} dB</value></data>
     <data name="PlayMode_GS_NoSignal" xml:space="preserve"><value>—</value></data>
@@ -5087,13 +4863,11 @@
     <data name="Settings_Kicker_Shortcuts" xml:space="preserve"><value>ショートカット</value></data>
     <data name="Settings_Kicker_Updates" xml:space="preserve"><value>更新</value></data>
     <data name="Settings_Kicker_Tone" xml:space="preserve"><value>トーン</value></data>
-    <data name="Settings_GeneralTab_Desc" xml:space="preserve"><value>言語、起動画面、診断</value></data>
+    <data name="Settings_GeneralTab_Desc" xml:space="preserve"><value>言語、起動、アップデート、クラッシュレポート</value></data>
     <data name="Settings_EditorTab" xml:space="preserve"><value>エディター</value></data>
     <data name="Settings_EditorTab_Desc" xml:space="preserve"><value>編集ルール、貼り付け、インポート</value></data>
     <data name="Settings_PlayTab" xml:space="preserve"><value>プレイ</value></data>
-    <data name="Settings_PlayTab_Desc" xml:space="preserve"><value>カウントイン、メトロノーム、メーター</value></data>
-    <data name="Settings_FilesTab" xml:space="preserve"><value>インポートとエクスポート</value></data>
-    <data name="Settings_FilesTab_Desc" xml:space="preserve"><value>Guitar Pro インポート、PSARC、バックアップ、オーディオキャッシュ</value></data>
+    <data name="Settings_PlayTab_Desc" xml:space="preserve"><value>カウントイン、判定、練習、HUD</value></data>
     <data name="Settings_General_AdvancedSubtitle" xml:space="preserve"><value>ログと Rocksmith の書き出し</value></data>
     <data name="Settings_RocksmithExport_Title" xml:space="preserve"><value>Rocksmith の書き出し</value></data>
     <data name="Settings_ExportAutoVolumeTarget_RowLabel" xml:space="preserve"><value>自動音量の目標ラウドネス（LUFS）</value></data>
@@ -5107,11 +4881,8 @@
     <data name="Settings_UnitMegabytes" xml:space="preserve"><value>MB</value></data>
     <data name="Settings_UnitMilliseconds" xml:space="preserve"><value>ミリ秒</value></data>
     <data name="Status_EditorSettingsApplied" xml:space="preserve"><value>エディター設定を適用しました。</value></data>
-    <data name="Settings_AppearanceTab_Desc" xml:space="preserve"><value>テーマ、色、ノートスキン</value></data>
-    <data name="Settings_GraphicsTab_Desc" xml:space="preserve"><value>レンダラー、フレーム上限、品質</value></data>
     <data name="Settings_AudioTab_Desc" xml:space="preserve"><value>デバイス、バッファ、モニタリング</value></data>
     <data name="Settings_KeybindsTab_Desc" xml:space="preserve"><value>ショートカットとキー操作</value></data>
-    <data name="Settings_UpdatesTab_Desc" xml:space="preserve"><value>チャンネルと履歴</value></data>
     <data name="Settings_UnsavedOne" xml:space="preserve"><value>未保存の変更{0}件</value></data>
     <data name="Settings_Unsaved" xml:space="preserve"><value>未保存の変更{0}件</value></data>
     <data name="Settings_NothingUnsaved" xml:space="preserve"><value>未保存の変更はありません</value></data>
@@ -5452,8 +5223,6 @@
   <data name="ToneDesign_Manual_CopyFailed" xml:space="preserve"><value>プロンプトをクリップボードにコピーできませんでした。もう一度お試しください。</value></data>
   <data name="ToneDesign_Manual_InvalidReply" xml:space="preserve"><value>この回答には、このリグで使えるトーンがありません。JSON ブロックを含めて、ChatGPT の回答をまるごと貼り付けてください。</value></data>
   <data name="ToneDesign_Manual_Meta" xml:space="preserve"><value>ChatGPT から（コピー＆ペースト）</value></data>
-  <data name="Settings_AiTab" xml:space="preserve"><value>AIとモデル</value></data>
-  <data name="Settings_AiTab_Desc" xml:space="preserve"><value>トーン設計、ステム分離、歌詞同期モデル</value></data>
   <data name="Settings_LyricModels_Title" xml:space="preserve"><value>歌詞の自動同期</value></data>
   <data name="Settings_LyricModels_Subtitle" xml:space="preserve"><value>貼り付けた歌詞を歌声に合わせるモデル。それぞれ一度だけダウンロードします。</value></data>
   <data name="Settings_LyricModels_Multilingual" xml:space="preserve"><value>多言語モデル</value></data>
@@ -5754,7 +5523,8 @@
     <data name="ThemeToken_String4" xml:space="preserve"><value>4 弦 (G)</value></data>
     <data name="ThemeToken_String5" xml:space="preserve"><value>5 弦 (B)</value></data>
     <data name="ThemeToken_String6" xml:space="preserve"><value>6 弦 (高い E)</value></data>
-    <data name="ThemeToken_StringExtra" xml:space="preserve"><value>7 弦またはベース</value></data>
+    <data name="ThemeToken_StringExtra" xml:space="preserve"><value>7 弦 (低い B)</value></data>
+    <data name="ThemeToken_StringEighth" xml:space="preserve"><value>8 弦 (低い F#)</value></data>
     <data name="ThemeToken_Phrase" xml:space="preserve"><value>フレーズ</value></data>
     <data name="ThemeToken_Section" xml:space="preserve"><value>セクション</value></data>
     <data name="ThemeToken_PhraseEvent" xml:space="preserve"><value>フレーズイベント</value></data>
@@ -5867,28 +5637,7 @@
   <data name="Keybind_Mode_Midi" xml:space="preserve"><value>MIDI コントローラー</value></data>
   <data name="Keybind_Midi_Clear" xml:space="preserve"><value>MIDI 割り当てを解除</value></data>
   <data name="Settings_ClearMidiBindings" xml:space="preserve"><value>MIDI 割り当てをすべて解除</value></data>
-  <data name="Menu_AiFixFhpFingering" xml:space="preserve"><value>AI でフレットハンド位置と運指を修正</value></data>
-  <data name="Menu_AiFixChordNames" xml:space="preserve"><value>AI でコード名を修正（EOF 方式）</value></data>
-  <data name="Menu_AiFixChordNamesMusical" xml:space="preserve"><value>AI でコード名を修正（音楽的表記）</value></data>
-  <data name="Menu_AiSettings" xml:space="preserve"><value>AI 設定…</value></data>
-  <data name="History_AiChartPass" xml:space="preserve"><value>AI によるチャート修正</value></data>
-  <data name="AiChart_NoProject" xml:space="preserve"><value>先にチャートを開いてアレンジを選んでください。</value></data>
-  <data name="AiChart_NoBeatMap" xml:space="preserve"><value>このチャートにはまだビートマップがないため、AI による修正は何も配置できません。</value></data>
-  <data name="AiChart_NotConfigured" xml:space="preserve"><value>AI プロバイダーが設定されていません。設定 ▸ AI で選んでから、もう一度お試しください。</value></data>
-  <data name="AiChart_Running" xml:space="preserve"><value>{0} を AI で修正中…</value></data>
-  <data name="AiChart_Progress" xml:space="preserve"><value>AI による修正: {1} 区間中 {0} 区間に回答</value></data>
-  <data name="AiChart_Cancelled" xml:space="preserve"><value>AI による修正をキャンセルしました。何も変更されていません。</value></data>
-  <data name="AiChart_Failed" xml:space="preserve"><value>AI による修正に失敗しました: {0}</value></data>
-  <data name="AiChart_NothingToDo" xml:space="preserve"><value>範囲内に押弦する音もコードもないため、修正するものがありません。</value></data>
-  <data name="AiChart_NoChords" xml:space="preserve"><value>範囲内に名前を付けるコードがありません。</value></data>
-  <data name="AiChart_ProjectChanged" xml:space="preserve"><value>AI の処理中にチャートが変わったため、何も書き込みませんでした。</value></data>
-  <data name="AiChart_AllRejected" xml:space="preserve"><value>{0} 区間すべての AI の回答が破棄されたため、何も変わっていません。最初の理由: {1}</value></data>
-  <data name="AiChart_NoChange" xml:space="preserve"><value>AI による修正で変えるものは見つかりませんでした。破棄された区間: {1} 中 {0}。</value></data>
-  <data name="AiChart_Done" xml:space="preserve"><value>AI による修正: アンカー変更 {0} · 運指変更 {1} · 破棄された区間 {3} 中 {2}。Ctrl+Z で元に戻せます。</value></data>
-  <data name="AiChart_DoneNames" xml:space="preserve"><value>AI による修正: コード名変更 {0} · 破棄された区間 {2} 中 {1}。Ctrl+Z で元に戻せます。</value></data>
-  <data name="Menu_AiFixFhpOnly" xml:space="preserve"><value>AI でフレットハンド位置を修正（運指は追従）</value></data>
-  <data name="Menu_AiFixFingeringOnly" xml:space="preserve"><value>AI でコードの運指を修正（フレットハンド位置は固定）</value></data>
-  <data name="AiChart_NoChordsToFinger" xml:space="preserve"><value>範囲内に運指を付ける押弦コードがありません。</value></data>
+  <data name="History_ChartProposal" xml:space="preserve"><value>AI の提案</value></data>
   <data name="Inspector_Tab_ChordShapes" xml:space="preserve"><value>コードフォーム</value></data>
   <data name="Inspector_Tab_ChordShapes_Tip" xml:space="preserve"><value>このアレンジメントのすべてのコードフォーム：使われている場所、同じフレットを持つフォーム、運指が未設定のフォーム。</value></data>
   <data name="Inspector_Tab_More" xml:space="preserve"><value>その他</value></data>
@@ -5957,173 +5706,6 @@
   <data name="ChordShapes_Refused_SameShape" xml:space="preserve"><value>すでにこのフォームです。変更はありません。</value></data>
   <data name="ChordShapes_Refused_NoPreviousChord" xml:space="preserve"><value>再生位置より前に繰り返すコードがありません。</value></data>
   <data name="History_ChordShapes_Place" xml:space="preserve"><value>コードフォームを配置</value></data>
-  <data name="AiChart_ReviewReady" xml:space="preserve"><value>AIの提案の準備ができました：確認するセクションが{0}個あり、タイムラインとソングマップにマークされています（チェックで却下{1}個）。適用するまで何も書き込まれません。</value></data>
-  <data name="AiChart_ReviewDiscarded" xml:space="preserve"><value>AIの提案を破棄しました。チャートは変更されていません。</value></data>
-  <data name="AiChart_Busy" xml:space="preserve"><value>AI による修正はすでに実行中です。終わるまで待つか、ステータスバーでキャンセルしてください。</value></data>
-  <data name="AiChat_Proposed_One" xml:space="preserve"><value>{0}個のセクションに変更を提案します：</value></data>
-  <data name="AiChat_Proposed_Many" xml:space="preserve"><value>{0}個のセクションに変更を提案します：</value></data>
-  <data name="AiChat_ProposedSection" xml:space="preserve"><value>・{0}（{1}）：{2}</value></data>
-  <data name="AiChat_SectionUnnamed" xml:space="preserve"><value>名前のないセクション</value></data>
-  <data name="AiChat_ReviewHint" xml:space="preserve"><value>タイムラインとソングマップにマークされています。レビューカードでセクションごとに承認または却下してください。適用するまで何も書き込まれません。</value></data>
-  <data name="AiChartReview_Title" xml:space="preserve"><value>AIの提案を確認</value></data>
-  <data name="AiChartReview_Hint" xml:space="preserve"><value>タイムラインとソングマップのピンクのマークは、却下していないセクションが変更する箇所です。適用するまで何も書き込まれません。</value></data>
-  <data name="AiChartReview_JobFhpFingering" xml:space="preserve"><value>FHPと運指</value></data>
-  <data name="AiChartReview_JobFhp" xml:space="preserve"><value>FHPのみ</value></data>
-  <data name="AiChartReview_JobFingering" xml:space="preserve"><value>運指のみ</value></data>
-  <data name="AiChartReview_JobNames" xml:space="preserve"><value>コード名</value></data>
-  <data name="AiChartReview_Counts" xml:space="preserve"><value>承認 {0} · 却下 {1} · 未決定 {2}</value></data>
-  <data name="AiChartReview_FailedOne" xml:space="preserve"><value>{0}個のセクションは再試行後もチェックに通らず、そのままです。</value></data>
-  <data name="AiChartReview_Failed" xml:space="preserve"><value>{0}個のセクションは再試行後もチェックに通らず、そのままです。</value></data>
-  <data name="AiChartReview_AnchorsOne" xml:space="preserve"><value>ハンドポジション {0}</value></data>
-  <data name="AiChartReview_Anchors" xml:space="preserve"><value>ハンドポジション {0}</value></data>
-  <data name="AiChartReview_FingeringsOne" xml:space="preserve"><value>運指 {0}</value></data>
-  <data name="AiChartReview_Fingerings" xml:space="preserve"><value>運指 {0}</value></data>
-  <data name="AiChartReview_NamesOne" xml:space="preserve"><value>コード名 {0}</value></data>
-  <data name="AiChartReview_Names" xml:space="preserve"><value>コード名 {0}</value></data>
-  <data name="AiChartReview_StateAccepted" xml:space="preserve"><value>承認済み</value></data>
-  <data name="AiChartReview_StateRejected" xml:space="preserve"><value>却下</value></data>
-  <data name="AiChartReview_StatePending" xml:space="preserve"><value>未決定</value></data>
-  <data name="AiChartReview_Accept" xml:space="preserve"><value>承認</value></data>
-  <data name="AiChartReview_Reject" xml:space="preserve"><value>却下</value></data>
-  <data name="AiChartReview_Show_Tip" xml:space="preserve"><value>再生位置をこのセクションの先頭に移動（↑↓ でセクション間を移動）</value></data>
-  <data name="AiChartReview_Apply" xml:space="preserve"><value>承認したものを適用（{0}）</value></data>
-  <data name="AiChartReview_Apply_Tip" xml:space="preserve"><value>承認したセクションを1回の取り消し単位で書き込みます（Enter）</value></data>
-  <data name="AiChartReview_AcceptAll" xml:space="preserve"><value>すべて承認</value></data>
-  <data name="AiChartReview_AcceptAll_Tip" xml:space="preserve"><value>却下していないすべてのセクションを承認</value></data>
-  <data name="AiChartReview_Discard" xml:space="preserve"><value>破棄</value></data>
-  <data name="AiChartReview_Discard_Tip" xml:space="preserve"><value>何も書き込まずに確認を閉じます</value></data>
-  <data name="AiChartReview_RejectAll" xml:space="preserve"><value>すべて却下</value></data>
-  <data name="AiChartReview_RejectAll_Tip" xml:space="preserve"><value>承認していないすべてのセクションを却下</value></data>
-  <data name="AiChartReview_Accept_Tip" xml:space="preserve"><value>このセクションを承認（A）。もう一度クリックすると未決定に戻ります</value></data>
-  <data name="AiChartReview_Reject_Tip" xml:space="preserve"><value>このセクションを却下（R）。もう一度クリックすると未決定に戻ります</value></data>
-  <data name="AiChartReview_Keys" xml:space="preserve"><value>↑↓ でセクション間を移動 · A で承認 · R で却下 · Enter で適用</value></data>
-  <data name="AiChartReview_Info" xml:space="preserve"><value>確認の仕組み</value></data>
-  <data name="AiChat_History" xml:space="preserve"><value>以前のチャット</value></data>
-  <data name="AiChat_History_Tip" xml:space="preserve"><value>このチャートについての以前のチャットを開く</value></data>
-  <data name="AiChat_NewChat" xml:space="preserve"><value>新しいチャット</value></data>
-  <data name="AiChat_Current" xml:space="preserve"><value>表示中</value></data>
-  <data name="AiChat_TitleBox" xml:space="preserve"><value>チャットのタイトル</value></data>
-  <data name="AiChat_RenameApply" xml:space="preserve"><value>保存</value></data>
-  <data name="AiChat_RenameCancel" xml:space="preserve"><value>キャンセル</value></data>
-  <data name="AiChat_Rename" xml:space="preserve"><value>名前を変更</value></data>
-  <data name="AiChat_Delete" xml:space="preserve"><value>削除</value></data>
-  <data name="AiChat_Delete_Tip" xml:space="preserve"><value>このチャットを削除（チャートは変更されません）</value></data>
-  <data name="AiChat_OpenSettings" xml:space="preserve"><value>AI設定を開く</value></data>
-  <data name="AiChat_Scope" xml:space="preserve"><value>範囲</value></data>
-  <data name="AiChat_Scope_Tip" xml:space="preserve"><value>次のメッセージの対象：選択範囲、再生位置のセクション、またはアレンジメント全体</value></data>
-  <data name="AiChat_InputHint" xml:space="preserve"><value>AI へのメッセージ</value></data>
-  <data name="AiChat_Input_Tip" xml:space="preserve"><value>Enterで送信、Shift+Enterで改行</value></data>
-  <data name="AiChat_NoModel" xml:space="preserve"><value>モデルなし</value></data>
-  <data name="AiChat_Model" xml:space="preserve"><value>モデル</value></data>
-  <data name="AiChat_Send" xml:space="preserve"><value>送信</value></data>
-  <data name="AiChat_Send_Tip" xml:space="preserve"><value>メッセージを送信（Enter）</value></data>
-  <data name="AiChat_Stop" xml:space="preserve"><value>停止</value></data>
-  <data name="AiChat_Stop_Tip" xml:space="preserve"><value>返信を停止（メッセージはチャットに残ります）</value></data>
-  <data name="AiChat_HistorySearch" xml:space="preserve"><value>チャットを検索</value></data>
-  <data name="AiChat_DeleteConfirm" xml:space="preserve"><value>チャットを削除</value></data>
-  <data name="AiChat_DeleteKeep" xml:space="preserve"><value>残す</value></data>
-  <data name="AiChat_DeletePrompt" xml:space="preserve"><value>「{0}」を削除しますか？元に戻せません。</value></data>
-  <data name="AiChat_NoProvider" xml:space="preserve"><value>AI プロバイダーが設定されていません。設定 ▸ AI で選んでから、ここでモデルを選んでください。</value></data>
-  <data name="AiChat_EmptyNoChart" xml:space="preserve"><value>チャートを開くと、そのチャートについてチャットできます。</value></data>
-  <data name="AiChat_Empty_FingeringOnly" xml:space="preserve"><value>コードの運指をどうしたいか、言葉で伝えてください。ハンドポジションとノートはそのまま残ります。提案はレビューカードに届き、そこで承認するまでチャートは何も変わりません。</value></data>
-  <data name="AiChat_Empty_Fingering" xml:space="preserve"><value>ハンドポジションとコードの運指をどうしたいか伝えてください。ノートはそのまま残ります。提案はレビューカードに届き、そこで承認するまでチャートは何も変わりません。</value></data>
-  <data name="AiChat_Empty_Structure" xml:space="preserve"><value>セクションの位置とフレーズの区切り方を伝えてください（名前、小節、長さ）。ノートはそのまま残ります。提案はレビューカードに届き、そこで承認するまでチャートは何も変わりません。</value></data>
-  <data name="AiChat_Empty_Explain" xml:space="preserve"><value>このチャートについて質問してください。ハンドポジションや運指の理由、品質レポートの指摘、弾きにくい箇所など。回答は文章で届き、提案も変更も行われません。</value></data>
-  <data name="AiChat_Empty_Tones" xml:space="preserve"><value>配置されたトーン変更に欲しいサウンドを伝えてください（アンプ、ゲイン、エフェクト、明るさ）。AI が曲の音声とあなたの言葉から Rocksmith のトーンを提案します。提案はレビューカードに届き、そこで承認するまで何も変わりません。</value></data>
-  <data name="AiChat_Hint_FingeringOnly" xml:space="preserve"><value>例: パワーコードを 1·3·4 で運指</value></data>
-  <data name="AiChat_Hint_Fingering" xml:space="preserve"><value>例: ヴァースは5ポジションのまま弾く</value></data>
-  <data name="AiChat_Hint_Structure" xml:space="preserve"><value>例: イントロ、ヴァース、コーラス、ソロ。フレーズは4小節ずつ</value></data>
-  <data name="AiChat_Hint_Explain" xml:space="preserve"><value>例: 19小節目でハンドが5ポジションなのはなぜ？</value></data>
-  <data name="AiChat_Hint_Tones" xml:space="preserve"><value>例: リードトーンはハイゲインのアンプで、少しダークに</value></data>
-  <data name="AiChat_Retry" xml:space="preserve"><value>再試行</value></data>
-  <data name="AiChat_Retry_Tip" xml:space="preserve"><value>同じメッセージを、同じタスクと範囲でもう一度送信します</value></data>
-  <data name="AiChat_Working" xml:space="preserve"><value>処理中です。提案はレビューカードに届きます…</value></data>
-  <data name="AiChat_Stopped" xml:space="preserve"><value>中止しました。提案はなく、チャートは何も変わっていません。</value></data>
-  <data name="AiChat_Tokens" xml:space="preserve"><value>入力 {0}・出力 {1}</value></data>
-  <data name="AiChat_You" xml:space="preserve"><value>あなた</value></data>
-  <data name="AiChat_NotSaved" xml:space="preserve"><value>メッセージは保存されませんでした。{0}</value></data>
-  <data name="AiChat_Caption" xml:space="preserve"><value>{0} についてのチャット</value></data>
-  <data name="AiChat_CaptionNoChart" xml:space="preserve"><value>チャートが開かれていません</value></data>
-  <data name="AiChat_HistoryEmpty" xml:space="preserve"><value>このチャートについての過去のチャットはまだありません。</value></data>
-  <data name="AiChat_HistoryNoMatch" xml:space="preserve"><value>「{0}」に一致するチャットはありません。</value></data>
-  <data name="AiChat_Notice_Skipped" xml:space="preserve"><value>保存済みのチャット {0} 件は一覧に表示していません。{1}</value></data>
-  <data name="AiChat_Today" xml:space="preserve"><value>今日 {0}</value></data>
-  <data name="AiChat_Yesterday" xml:space="preserve"><value>昨日 {0}</value></data>
-  <data name="AiChat_Scope_Selection" xml:space="preserve"><value>選択範囲</value></data>
-  <data name="AiChat_Scope_Section" xml:space="preserve"><value>このセクション</value></data>
-  <data name="AiChat_Scope_Arrangement" xml:space="preserve"><value>アレンジメント全体</value></data>
-  <data name="AiChat_Summary_Selection" xml:space="preserve"><value>{0}を選択中</value></data>
-  <data name="AiChat_Count_Pair" xml:space="preserve"><value>{0}・{1}</value></data>
-  <data name="AiChat_Count_NotesOne" xml:space="preserve"><value>{0} ノート</value></data>
-  <data name="AiChat_Count_Notes" xml:space="preserve"><value>{0} ノート</value></data>
-  <data name="AiChat_Count_ChordsOne" xml:space="preserve"><value>{0} コード</value></data>
-  <data name="AiChat_Count_Chords" xml:space="preserve"><value>{0} コード</value></data>
-  <data name="AiChat_Summary_NothingSelected" xml:space="preserve"><value>タイムラインで何も選択されていません</value></data>
-  <data name="AiChat_Summary_Section" xml:space="preserve"><value>再生位置の {0}</value></data>
-  <data name="AiChat_Summary_NoSection" xml:space="preserve"><value>再生位置にセクションがありません</value></data>
-  <data name="AiChat_Summary_Arrangement" xml:space="preserve"><value>{0}: {1}</value></data>
-  <data name="AiChat_AllArrangements" xml:space="preserve"><value>すべてのアレンジメント</value></data>
-  <data name="AiChat_ArrangementsN" xml:space="preserve"><value>{0}個のアレンジメント</value></data>
-  <data name="AiChat_Arrangements_Tip" xml:space="preserve"><value>次のメッセージの対象アレンジメント：1つ、複数、またはすべて。順に実行されます。</value></data>
-  <data name="AiChat_Summary_ArrangementMany" xml:space="preserve"><value>{0}個のアレンジメント: {1}</value></data>
-  <data name="AiChat_Summary_SectionMany" xml:space="preserve"><value>{0}・{1}個のアレンジメント</value></data>
-  <data name="AiChat_Summary_SelectionOnly" xml:space="preserve"><value>{0}・{1}のみ</value></data>
-  <data name="AiChat_Summary_TonesMany" xml:space="preserve"><value>{0}個のアレンジメント: トーン変更 {1}</value></data>
-  <data name="AiChat_ArrangementHeader" xml:space="preserve"><value>{0}:</value></data>
-  <data name="AiChat_QueuedReviews" xml:space="preserve"><value>{0}件の提案はレビューカードに、アレンジメントごとに順に表示されます。</value></data>
-  <data name="AiChartReview_MoreWaiting" xml:space="preserve"><value>あと{0}件</value></data>
-  <data name="AiChat_Summary_NoArrangement" xml:space="preserve"><value>このチャートにはまだアレンジメントがありません</value></data>
-  <data name="AiChat_Status_NoChart" xml:space="preserve"><value>チャートが開かれていません。</value></data>
-  <data name="AiChat_Status_ChartNotSaved" xml:space="preserve"><value>先にチャートをプロジェクトとして保存してください。チャットはプロジェクトファイルの隣に保存されます。</value></data>
-  <data name="AiChat_Status_ChartMismatch" xml:space="preserve"><value>このチャットは別のチャートのものなので開きませんでした。ここにはこのチャートのチャットだけが表示されます。</value></data>
-  <data name="AiChat_Status_NotFound" xml:space="preserve"><value>そのチャットはもうありません。</value></data>
-  <data name="AiChat_Status_Corrupt" xml:space="preserve"><value>チャットのファイルが壊れているため、そのままにしました。</value></data>
-  <data name="AiChat_Status_UnsupportedFormat" xml:space="preserve"><value>そのチャットは新しいバージョンの DotCharter で書かれたため、このバージョンでは読めません。</value></data>
-  <data name="AiChat_Status_Unreadable" xml:space="preserve"><value>チャットのファイルを読み込めませんでした（別のプログラムで開かれている可能性があります）。そのままにしました。</value></data>
-  <data name="AiChat_Status_TooLarge" xml:space="preserve"><value>このチャットは長すぎて保存できません。新しいチャットを始めてください。</value></data>
-  <data name="AiChat_Status_LimitReached" xml:space="preserve"><value>このチャートには保存済みのチャットがすでに 200 件あります。新しく始めるには、いくつか削除してください。</value></data>
-  <data name="AiChat_Status_InvalidId" xml:space="preserve"><value>それはこのチャートのチャットではありません。</value></data>
-  <data name="AiChat_Status_WriteFailed" xml:space="preserve"><value>チャットのファイルを書き込めませんでした。</value></data>
-  <data name="Main_ToggleAiChat" xml:space="preserve"><value>AI チャット</value></data>
-  <data name="Toolbar_ToggleAiChat_Hint" xml:space="preserve"><value>AI チャット（{0}）。AI チャットパネルを表示／非表示にします。</value></data>
-  <data name="Keybind_ToggleAiChat" xml:space="preserve"><value>AI チャットのオン/オフ</value></data>
-  <data name="Menu_PanelAiChat" xml:space="preserve"><value>AI チャット</value></data>
-  <data name="Dock_Floating_AiChat" xml:space="preserve"><value>AI チャットは別ウィンドウで開いています。</value></data>
-  <data name="AiChat_Job" xml:space="preserve"><value>タスク</value></data>
-  <data name="AiChat_Job_Tip" xml:space="preserve"><value>AI が行う作業：コードの運指、ハンドポジション（運指あり・なし）、コード名、セクションとフレーズ、トーン、またはチャートに関する質問への回答のみ。ノートは変更されません。修正タスクは空のままでも送信できます。</value></data>
-  <data name="AiChat_Job_Fingering" xml:space="preserve"><value>ハンドポジションと運指</value></data>
-  <data name="AiChat_Job_Structure" xml:space="preserve"><value>セクションとフレーズ</value></data>
-  <data name="AiChat_Job_Explain" xml:space="preserve"><value>質問・説明</value></data>
-  <data name="AiChat_ExplainNoAnswer" xml:space="preserve"><value>AI から回答がありませんでした。もう一度質問するか、範囲を狭めてください。</value></data>
-  <data name="AiChartReview_JobStructure" xml:space="preserve"><value>セクションとフレーズ</value></data>
-  <data name="AiStructure_Section" xml:space="preserve"><value>セクション · {0}</value></data>
-  <data name="AiStructure_Phrase" xml:space="preserve"><value>フレーズ · {0}</value></data>
-  <data name="AiStructure_Add" xml:space="preserve"><value>新規</value></data>
-  <data name="AiStructure_EventLabel" xml:space="preserve"><value>イベントマーカー</value></data>
-  <data name="AiStructure_EventStatus" xml:space="preserve"><value>ステータス {0}</value></data>
-  <data name="AiStructure_EventSolo" xml:space="preserve"><value>ソロフレーズ</value></data>
-  <data name="AiStructure_EventNotSolo" xml:space="preserve"><value>ソロフレーズではない</value></data>
-  <data name="AiStructure_EventTone" xml:space="preserve"><value>トーン {0}</value></data>
-  <data name="AiStructure_EventCodes" xml:space="preserve"><value>イベント {0}</value></data>
-  <data name="AiStructure_EventNoCodes" xml:space="preserve"><value>Rocksmith イベントなし</value></data>
-  <data name="AiStructure_EventOn" xml:space="preserve"><value>対象: {0}</value></data>
-  <data name="AiStructure_EventClearSection" xml:space="preserve"><value>セクションを消去</value></data>
-  <data name="AiStructure_EventClearPhrase" xml:space="preserve"><value>フレーズを消去</value></data>
-  <data name="AiStructure_EventClearTone" xml:space="preserve"><value>トーンを消去</value></data>
-  <data name="AiStructure_Rename" xml:space="preserve"><value>「{0}」から名前を変更</value></data>
-  <data name="AiStructure_Move" xml:space="preserve"><value>{0} から移動</value></data>
-  <data name="AiStructure_Remove" xml:space="preserve"><value>削除</value></data>
-  <data name="AiStructure_AnchorAdded" xml:space="preserve"><value>+ ハンドポジション（{0} フレット）</value></data>
-  <data name="AiStructure_AnchorsAdded" xml:space="preserve"><value>+ ハンドポジション（{0} フレット）</value></data>
-  <data name="AiStructure_FailedOne" xml:space="preserve"><value>{0} 件の提案がチャートのチェックに通らず、除外されました。</value></data>
-  <data name="AiStructure_Failed" xml:space="preserve"><value>{0} 件の提案がチャートのチェックに通らず、除外されました。</value></data>
-  <data name="AiChat_StructureProposed_One" xml:space="preserve"><value>セクションまたはフレーズの変更を {0} 件提案します:</value></data>
-  <data name="AiChat_StructureProposed_Many" xml:space="preserve"><value>セクションとフレーズの変更を {0} 件提案します:</value></data>
-  <data name="AiStructure_RulesRefused" xml:space="preserve"><value>何も書き込まれていません: 承認した変更でチャートチェックの指摘が増えます ({0})。原因の変更を却下してから、もう一度適用してください。</value></data>
-  <data name="AiStructure_Done" xml:space="preserve"><value>AI パス: セクションとフレーズの変更 {0} 件を書き込みました · {1} 件は書き込まれていません。Ctrl+Z で元に戻せます。</value></data>
-  <data name="AiStructure_NoChange" xml:space="preserve"><value>AI はセクションやフレーズの変更を提案しませんでした (チェックで {0} 件却下)。</value></data>
-  <data name="AiStructure_Refused" xml:space="preserve"><value>AI の回答が却下されたため、何も変更されていません: {0}</value></data>
-  <data name="AiStructure_ReviewReady" xml:space="preserve"><value>AI の提案があります: 確認するセクションとフレーズの変更 {0} 件 (タイムラインとソングマップに表示、チェックで {1} 件却下)。適用するまで何も書き込まれません。</value></data>
   <data name="Inspector_Section_Task" xml:space="preserve"><value>次のタスク</value></data>
   <data name="Inspector_Section_Findings" xml:space="preserve"><value>検出事項</value></data>
   <data name="Inspector_Findings_FixAllAsk" xml:space="preserve"><value>{1} 個のサウンドにわたる {0} 件の指摘を修正しますか？</value></data>
@@ -6149,38 +5731,6 @@
   <data name="Inspector_Task_FixNext" xml:space="preserve"><value>最初の問題を表示</value></data>
   <data name="Inspector_Task_FixNextTip" xml:space="preserve"><value>サウンドキューをこのタスクで絞り込み、最初のサウンドを選択します</value></data>
   <data name="Inspector_Sections_None" xml:space="preserve"><value>このアレンジメントにはセクションがありません。</value></data>
-  <data name="AiChat_Job_Tones" xml:space="preserve"><value>トーン</value></data>
-  <data name="AiChat_Summary_Tones" xml:space="preserve"><value>トーン: {0}</value></data>
-  <data name="AiChat_Summary_NoToneSelected" xml:space="preserve"><value>タイムラインでトーン変更が選択されていません</value></data>
-  <data name="AiChat_Summary_NoToneAtPlayhead" xml:space="preserve"><value>再生位置またはそれより前にトーン変更がありません</value></data>
-  <data name="AiChat_Summary_NoTones" xml:space="preserve"><value>このアレンジメントには配置されたトーン変更がありません</value></data>
-  <data name="AiChat_ToneUnnamed" xml:space="preserve"><value>(名前なし)</value></data>
-  <data name="AiChat_TonesProposed_One" xml:space="preserve"><value>トーンを {0} 件提案します:</value></data>
-  <data name="AiChat_TonesProposed_Many" xml:space="preserve"><value>トーンを {0} 件提案します:</value></data>
-  <data name="AiChat_TonesReviewHint" xml:space="preserve"><value>レビューカードで現在のトーンと比べて試聴してください。適用するまで何も書き込まれません。</value></data>
-  <data name="AiTones_FailedOne" xml:space="preserve"><value>{0} 件のトーンが却下されました:</value></data>
-  <data name="AiTones_Failed" xml:space="preserve"><value>{0} 件のトーンが却下されました:</value></data>
-  <data name="AiTones_Unnamed" xml:space="preserve"><value>{0} のトーン変更にはトーン名がありません。先に名前を付けてください。</value></data>
-  <data name="AiTones_NotGenerated" xml:space="preserve"><value>「{0}」のトーンはありません: {1}</value></data>
-  <data name="AiTones_NoToneChanges" xml:space="preserve"><value>対象範囲に配置されたトーン変更がありません。</value></data>
-  <data name="AiTones_NoneHeld" xml:space="preserve"><value>トーンを提案できませんでした: {0}</value></data>
-  <data name="AiTones_ReviewReady" xml:space="preserve"><value>AI の提案があります: 確認するトーン {0} 件 ({1} 件却下)。適用するまで何も書き込まれません。</value></data>
-  <data name="AiTones_Done" xml:space="preserve"><value>AI パス: トーン定義 {0} 件を書き込みました · {1} 件は書き込まれていません。Ctrl+Z で元に戻せます。</value></data>
-  <data name="AiTones_NoChange" xml:space="preserve"><value>トーン定義は書き込まれませんでした ({0} 件は書き込まれていません)。</value></data>
-  <data name="AiTones_FromWordsOnly" xml:space="preserve"><value>あなたの言葉のみから: この曲の分離済みステムはキャッシュされていません</value></data>
-  <data name="AiTones_FromStem" xml:space="preserve"><value>{0} ステムで測定</value></data>
-  <data name="AiTones_FromStemRated" xml:space="preserve"><value>{0} ステムで測定 · 信頼度 {1} %</value></data>
-  <data name="Progress_StepNoStem" xml:space="preserve"><value>{0}: キャッシュ済みのステムがありません — あなたの言葉のみから…</value></data>
-  <data name="Stems_NotCachedNoSeparation" xml:space="preserve"><value>この曲の分離済みステムはキャッシュされておらず、AI チャットは分離を開始しません。曲を測定するには「ステム分離…」を一度実行してください。</value></data>
-  <data name="AiChartReview_JobTones" xml:space="preserve"><value>トーン</value></data>
-  <data name="AiChartReview_ToneProposed" xml:space="preserve"><value>提案</value></data>
-  <data name="AiChartReview_ToneCurrent" xml:space="preserve"><value>現在</value></data>
-  <data name="AiChartReview_ToneNone" xml:space="preserve"><value>トーンの中身はまだありません</value></data>
-  <data name="AiChartReview_Audition" xml:space="preserve"><value>試聴</value></data>
-  <data name="AiChartReview_Audition_Tip" xml:space="preserve"><value>このトーンの区間を提案トーンをリグに載せて一度再生します（P）。ギターは「トーンをプレビュー」経由で、チャートシンセがオンならそれも鳴ります。何も書き込まれません。</value></data>
-  <data name="AiChartReview_AuditionNeedsBody" xml:space="preserve"><value>このトーンにはプロジェクト内にまだ中身がないため、リグで再生できません。聴くには先に適用してください。</value></data>
-  <data name="AiChartReview_AuditionUnavailable" xml:space="preserve"><value>ここでは試聴できません: トーンリグに接続できません。</value></data>
-  <data name="AiChartReview_HintTones" xml:space="preserve"><value>提案された各トーンは現在のトーンと並べて表示されます。「試聴」でその区間をリグで再生します。適用するまで何も書き込まれません。</value></data>
   <data name="Ai_EffortLabel" xml:space="preserve"><value>推論の深さ</value></data>
   <data name="Ai_EffortDesc" xml:space="preserve"><value>回答の前にモデルが考える時間です。「既定」はプロバイダーに任せます。高いほど遅く、費用もかかります。</value></data>
   <data name="Ai_EffortDesc_OpenAi" xml:space="preserve"><value>回答の前にモデルが考える時間で、reasoning_effort として送ります。サーバーやモデルが受け付けない場合は、付けずにもう一度送ります。「既定」は何も送りません。</value></data>
@@ -6190,24 +5740,6 @@
   <data name="Ai_Effort_High" xml:space="preserve"><value>高</value></data>
   <data name="Ai_Effort_Unsupported_ClaudeModel" xml:space="preserve"><value>この Claude モデルは推論の深さを指定できません（Claude Opus 4.5 と Sonnet 4.6 から対応）。モデル自身の既定で動きます。</value></data>
   <data name="Ai_Effort_Unsupported_NoProvider" xml:space="preserve"><value>先にプロバイダーを選んでください。</value></data>
-  <data name="AiChat_Effort" xml:space="preserve"><value>推論: {0}</value></data>
-  <data name="AiChat_Effort_Tip" xml:space="preserve"><value>回答の前にモデルが考える時間です。設定 ▸ AI ▸ 推論の深さ で変更できます。</value></data>
-  <data name="AiChat_Job_FingeringOnly" xml:space="preserve"><value>運指（ハンドポジションは固定）</value></data>
-  <data name="AiChat_Job_FhpOnly" xml:space="preserve"><value>ハンドポジション（運指は追従）</value></data>
-  <data name="AiChat_Job_ChordNamesEof" xml:space="preserve"><value>コード名（EOF 方式）</value></data>
-  <data name="AiChat_Job_ChordNamesMusical" xml:space="preserve"><value>コード名（音楽的表記）</value></data>
-  <data name="AiChat_Empty_FhpOnly" xml:space="preserve"><value>手をどこに置くかを言葉で伝えるか、空のまま送信してください。モデルが変更するのはハンドポジションだけで、まだ提案のままのコード運指はそれに追従します。ノートはそのまま残ります。提案はレビューカードに届き、そこで承認するまでチャートは何も変わりません。</value></data>
-  <data name="AiChat_Empty_ChordNames" xml:space="preserve"><value>コード名をどうしたいか言葉で伝えるか、空のまま送信してすべてのコードに名前を付けてください。ノートはそのまま残ります。提案はレビューカードに届き、そこで承認するまでチャートは何も変わりません。</value></data>
-  <data name="AiChat_Hint_FhpOnly" xml:space="preserve"><value>例: バースでは 5 フレット付近にハンドを置く</value></data>
-  <data name="AiChat_Hint_ChordNames" xml:space="preserve"><value>例: パワーコードは 5 コードと呼ぶ</value></data>
-  <data name="AiChat_Default_FingeringOnly" xml:space="preserve"><value>コードの運指を修正してください。</value></data>
-  <data name="AiChat_Default_Fingering" xml:space="preserve"><value>ハンドポジションとコードの運指を修正してください。</value></data>
-  <data name="AiChat_Default_FhpOnly" xml:space="preserve"><value>ハンドポジションを修正してください。</value></data>
-  <data name="AiChat_Default_ChordNames" xml:space="preserve"><value>コード名を修正してください。</value></data>
-  <data name="AiChat_JobNote_Guitar" xml:space="preserve"><value>おすすめ：コードの運指は AI のほうが内蔵の方法よりはるかに優れており、手のポジションは内蔵の方法でも AI と同等のため、そのまま残します。</value></data>
-  <data name="AiChat_JobNote_GuitarFhp" xml:space="preserve"><value>ハンドポジションもモデルから: ギターでの測定では、アルゴリズムに対する明確な改善はありません（モデル 92.4〜96.6 % 対 95.7 %）。</value></data>
-  <data name="AiChat_JobNote_Bass" xml:space="preserve"><value>ベースでは、アルゴリズムのハンドポジションが測定したどのモデルよりも正確でした（79.5 % 対 65.3〜77.7 %）。そのまま残し、運指だけをモデルに任せます。</value></data>
-  <data name="AiChat_JobNote_BassFhp" xml:space="preserve"><value>ベースでモデルのハンドポジションを使います: 測定では、どのモデルもアルゴリズムより劣りました（65.3〜77.7 % 対 79.5 %）。</value></data>
   <data name="PlayMode_TuningMatch_Title" xml:space="preserve"><value>自分のチューニングで演奏</value></data>
   <data name="PlayMode_TuningMatch_ToggleOne" xml:space="preserve"><value>自分のチューニングで演奏（{0}半音）</value></data>
   <data name="PlayMode_TuningMatch_Toggle" xml:space="preserve"><value>自分のチューニングで演奏（{0}半音）</value></data>
@@ -6410,26 +5942,6 @@
   <data name="Settings_Tip_TappedHarmonicFretOffset" xml:space="preserve"><value>タップハーモニクスのショートカットがハンドシェイプを作るとき、タップする音より何フレット下を押さえるか。12 はオクターブです。</value></data>
   <data name="Inspector_GripPinned" xml:space="preserve"><value>手動で作ったシェイプ（固定）</value></data>
   <data name="Inspector_GripPinned_Tip" xml:space="preserve"><value>ロックされたコードシェイプは、自動運指、運指の最適化、フレットハンド位置の生成、ハンドシェイプのリサイズでは変更されません。保持ノート（ゴースト）を含むコードシェイプは常にロックされます。</value></data>
-  <data name="AiChat_Fix_Header" xml:space="preserve"><value>譜面のこれらの指摘を修正してください。タスクで許される箇所だけを変更し、新しい指摘を増やさないでください：</value></data>
-  <data name="AiChat_Explain_Question" xml:space="preserve"><value>{1} の指摘 {0} を説明してください：{2} 何が問題で、どんな選択肢がありますか？</value></data>
-  <data name="AiChat_Leftovers_One" xml:space="preserve"><value>この範囲にはまだ {0} 件の指摘が残っています：</value></data>
-  <data name="AiChat_Leftovers_Many" xml:space="preserve"><value>この範囲にはまだ {0} 件の指摘が残っています：</value></data>
-  <data name="AiChat_Leftovers_More" xml:space="preserve"><value>…ほか {0} 件</value></data>
-  <data name="AiChat_Leftovers_HeldHint" xml:space="preserve"><value>すべてのセクションを承認しても残ります。適用した後で修正を試みることができます。</value></data>
-  <data name="AiChat_Leftovers_None" xml:space="preserve"><value>適用しました。この範囲に手のポジションや運指の指摘は残っていません。</value></data>
-  <data name="AiChat_TypedTargets_One" xml:space="preserve"><value>この範囲の {0} 件の指摘を修正対象に加えました。AI はこれも修正します。</value></data>
-  <data name="AiChat_TypedTargets_Many" xml:space="preserve"><value>この範囲の {0} 件の指摘を修正対象に加えました。AI はこれらも修正します。</value></data>
-  <data name="AiChat_MenuPassApplied" xml:space="preserve"><value>メニューから実行した AI パスの適用後：</value></data>
-  <data name="AiChat_FixThese" xml:space="preserve"><value>AIにこれらを修正させる</value></data>
-  <data name="AiChat_FixThese_Tip" xml:space="preserve"><value>これらの指摘をプロンプトに含めて追加のパスを実行します。提案はレビューカードで待機し、指摘を残したり新しい指摘を増やしたりするセクションは却下されます。</value></data>
-  <data name="AiChat_Busy_Findings" xml:space="preserve"><value>チャットはまだ返信を作成中です。完了してからもう一度依頼してください。</value></data>
-  <data name="Inspector_IssueAi_Fix" xml:space="preserve"><value>AIで修正</value></data>
-  <data name="Inspector_IssueAi_FixTip" xml:space="preserve"><value>この指摘とそのルールをプロンプトに含め、指摘のあるフレーズに対するパスをAIチャットに依頼します。結果はレビューカードで待機し、指摘を取り除き新しい指摘を増やさないことが条件です。適用は1回の元に戻す操作です。</value></data>
-  <data name="Inspector_IssueAi_FixPhrase" xml:space="preserve"><value>このフレーズの {0} 件をAIで修正</value></data>
-  <data name="Inspector_IssueAi_FixPhraseTip" xml:space="preserve"><value>このレベルのこのフレーズにある、手のポジションと運指のすべての指摘に同じパスを実行します。</value></data>
-  <data name="Inspector_IssueAi_Explain" xml:space="preserve"><value>AIで説明</value></data>
-  <data name="Inspector_IssueAi_ExplainTip" xml:space="preserve"><value>ルールと周辺の譜面を添えて、何が問題でどんな選択肢があるかをAIチャットに尋ねます。何も書き込みません。</value></data>
-  <data name="Inspector_IssueAi_NoJob" xml:space="preserve"><value>{0} を修正できるAIジョブはありません。AIが変更できるのはフレットハンド位置とコードの運指だけです。「譜面のエラーを修正」を使うか手動で編集してください。「AIで説明」は利用できます。</value></data>
   <data name="Validation_NoBeatGridSoNoChecksRan" xml:space="preserve"><value>このアレンジにはビートグリッドがないため、チャートのチェックを一つも実行できませんでした。ここに何も表示されなくてもチャートが問題ないとは限りません。まずビートマップを生成またはインポートしてください。</value></data>
   <data name="Validation_ValidationRuleCrashed" xml:space="preserve"><value>チェック「{0}」を実行できませんでした（{1}）。このチェックの対象は未検査のままです。これは不具合です。報告してください。</value></data>
   <data name="Validation_AnchorInsideHandShapeAtPhraseBoundary" xml:space="preserve"><value>アンカーがハンドシェイプ内のフレーズ境界にあります。約1 ms ずらしてください。</value></data>
@@ -6450,7 +5962,7 @@
   <data name="Validation_ShowlightsMissingFog" xml:space="preserve"><value>ショーライトにフォグノートがないと、Rocksmith がクラッシュすることがあります。フォグノートを追加してください。</value></data>
   <data name="Validation_ShowlightsMissingBeam" xml:space="preserve"><value>ショーライトにビームノートがないと、Rocksmith がクラッシュすることがあります。ビームノートを追加してください。</value></data>
   <data name="Validation_ShowlightsClosingFog" xml:space="preserve"><value>最後のフォグの色が Rocksmith で正しく表示されないことがあります。曲の最後に別のフォグの色を追加してください。</value></data>
-  <data name="Validation_HandShapeGap" xml:space="preserve"><value>ハンドシェイプが次のノートまたはコードの直前まで続いています。公式チャートでは、同じコードが続く場合でも間隔を空けます。シェイプを少なくとも {0} 拍早く終わらせてください。</value></data>
+  <data name="Validation_HandShapeGap" xml:space="preserve"><value>ハンドシェイプが次のノートまたはコードの直前まで続いています。公式チャートでは、同じコードが続く場合でも間隔を空けます。シェイプを少なくとも {0} 早く終わらせてください（ノートの最小間隔の設定）。</value></data>
   <data name="Validation_LyricLineStartsLowercase" xml:space="preserve"><value>「{0}」で始まる歌詞の行が小文字で始まっています。各行は大文字で始めてください。</value></data>
   <data name="Validation_LyricStrayPunctuation" xml:space="preserve"><value>歌詞「{0}」に不要なピリオドまたはコンマがあります。削除してください。S.O.S. などの略語や三点リーダーはそのままで構いません。</value></data>
   <data name="Validation_LyricUnsplitSyllable" xml:space="preserve"><value>歌詞「{0}」は 1 つの音節に複数の単語を含んでいます。単語ごとに歌われるように分割してください。</value></data>
@@ -6476,6 +5988,7 @@
   <data name="Validation_SectionWithoutPhrase" xml:space="preserve"><value>セクション「{0}」の位置にフレーズがありません。Rocksmith はセクションをフレーズから始めるので、ここにもフレーズを置いてください。</value></data>
   <data name="Validation_NoGuitarSectionSplit" xml:space="preserve"><value>この無音の区間は複数の noguitar セクションに分かれています。1 つの noguitar セクションでまとめてください。</value></data>
   <data name="Validation_TempoLooksDoubled" xml:space="preserve"><value>チャートの平均テンポは {0:F1} BPM で、オーディオから読み取った {1:F1} BPM の約 2 倍です。ビートマップが 8 分音符をビートとして数えている可能性があります。テンポマップでテンポを半分にしてください。</value></data>
+  <data name="Validation_PhraseMaximaAllZero" xml:space="preserve"><value>すべてのフレーズで最高難易度レベルが 0 になっていますが、それより上のレベル（最高でレベル {0}）に独自の内容があります。エクスポートにはこれらのレベルも含まれるので、譜面に必要なものか確認してください。</value></data>
   <data name="Validation_TempoLooksHalved" xml:space="preserve"><value>チャートの平均テンポは {0:F1} BPM で、オーディオから読み取った {1:F1} BPM の約半分です。各ビート線が 2 拍分にまたがっている可能性があります。テンポマップでテンポを 2 倍にしてください。</value></data>
   <data name="Validation_TempoOutOfRange" xml:space="preserve"><value>このビートは {0:F1} BPM で、{1:F0}～{2:F0} BPM の範囲外です。ここのビート線を確認してください。ここまで外れたテンポは、たいていビートが 2 倍か半分になっています。</value></data>
   <data name="Validation_TempoSpike" xml:space="preserve"><value>このビートは {0:F1} BPM で、直前のビートは {1:F1} BPM、次のビートで元に戻っています。テンポ変更ではなくビート線のずれです。ビート上に戻してください。</value></data>
@@ -6486,7 +5999,7 @@
   <data name="Status_GpImport_Checklist" xml:space="preserve"><value>Guitar Pro のインポート後に確認してください：拍子（拍子の変更: {0}）、スライド（{1}）、Link-Next として残したタイ（{2}）。</value></data>
   <data name="Validation_HarmonicVibrato" xml:space="preserve"><value>このハーモニクスにはビブラートが付いています。ハーモニクスは澄んだ1つの音で鳴り、ビブラートは聞こえません。外してください。</value></data>
   <data name="Validation_UnpitchedSlideOneFret" xml:space="preserve"><value>この音程なしスライドは1フレット分しかありません(フレット{0}からフレット{1})。スライドとして聞こえるには短すぎます。長くするか、スライドを外してください。</value></data>
-  <data name="Validation_SustainTooCloseToNext" xml:space="preserve"><value>サステインが次のノートまたはコードの直前で終わっています。チャーターは次のノートの前に少なくとも 32 分音符の間隔を空けます。少なくとも {0} 拍早く終わらせてください。</value></data>
+  <data name="Validation_SustainTooCloseToNext" xml:space="preserve"><value>サステインが次のノートまたはコードの直前で終わっています。少なくとも {0} 早く終わらせてください（ノートの最小間隔の設定）。</value></data>
   <data name="Validation_SustainUnderFiveMs" xml:space="preserve"><value>このノートのサステインは 5 ms より短く、見ることも聞くこともできません。削除するか、実際のサステインにしてください。</value></data>
   <data name="Validation_ChordWithoutTemplate_One" xml:space="preserve"><value>コード{0}個がコードテンプレートを指定しておらず、このアレンジ内にも演奏ノートに一致するテンプレートがないため、コードフィンガリングのチェック（I44/I45、L06～L08）では判定できません。保存すると、推測したフィンガリングのテンプレートが作成されます。</value></data>
   <data name="Validation_ChordWithoutTemplate_Many" xml:space="preserve"><value>コード{0}個がコードテンプレートを指定しておらず、このアレンジ内にも演奏ノートに一致するテンプレートがないため、コードフィンガリングのチェック（I44/I45、L06～L08）では判定できません。保存すると、それぞれに推測したフィンガリングのテンプレートが作成されます。</value></data>
@@ -6514,6 +6027,9 @@
   <data name="Validation_FretOne" xml:space="preserve"><value>{0}フレット</value></data>
   <data name="Validation_FretPair" xml:space="preserve"><value>{0}または{1}フレット</value></data>
   <data name="Validation_FretRange" xml:space="preserve"><value>{0}～{1}フレット</value></data>
+  <data name="Validation_MinNoteDistanceMeasure" xml:space="preserve"><value>1/{0} 小節</value></data>
+  <data name="Validation_MinNoteDistanceBeat" xml:space="preserve"><value>1/{0} ビート</value></data>
+  <data name="Validation_MinNoteDistanceMilliseconds" xml:space="preserve"><value>{0:0.###} ms</value></data>
   <data name="Validation_HandShapeWithoutTemplate_One" xml:space="preserve"><value>ハンドシェイプ{0}個がコードテンプレートを指定していないため、それらがカバーするフィンガリングを示すものがありません。chordId -1 でエクスポートされ、ハンドシェイプのチェック（I46、E05）では判定できません。</value></data>
   <data name="Validation_HandShapeWithoutTemplate_Many" xml:space="preserve"><value>ハンドシェイプ{0}個がコードテンプレートを指定していないため、それらがカバーするフィンガリングを示すものがありません。chordId -1 でエクスポートされ、ハンドシェイプのチェック（I46、E05）では判定できません。</value></data>
   <data name="Validation_IndexFingerStated_Inferred" xml:space="preserve"><value>このコードには指1がありませんが、指{0}が{1}フレットにあるため、人差し指は{2}になります（推定）</value></data>
@@ -6537,7 +6053,7 @@
   <data name="Validation_NoteTechniqueNoteWithoutSustain" xml:space="preserve"><value>トレモロ／ビブラート／スライドのノートは、聞こえるようにサステインが必要です。</value></data>
   <data name="Validation_NoteUnpitchedSlideWithLinkNext" xml:space="preserve"><value>音程なしスライドのノートではLink-Nextは使えません。</value></data>
   <data name="Validation_PhraseChangeOnLinkNextNote" xml:space="preserve"><value>このLink-Nextのノートが鳴っている間に、ムーバー以外のフレーズ切り替えが発生します。</value></data>
-  <data name="Validation_HopoIntoSameNote" xml:space="preserve"><value>直前のノートと同じフレットのノートへのハンマリング／プルオフです。</value></data>
+  <data name="Validation_HopoIntoSameNote" xml:space="preserve"><value>弦はすでにこのフレットにあります（直前のノートのフレット、またはスライドの終点）。このハンマリング／プルオフは弾けず、ゲームでも正しく表示されません。</value></data>
   <data name="Validation_PositionShiftIntoPullOffNote" xml:space="preserve"><value>プルオフのノートがアンカーの変更と同時になっています。指のポジションを移動する必要があります。</value></data>
   <data name="Validation_FingerChangeDuringSlide" xml:space="preserve"><value>スライドで指の変更（{0} → {1}）が必要になります。アンカーの誤りの可能性があります。</value></data>
   <data name="Validation_OpenNoteWithBend_Capo" xml:space="preserve"><value>弦{0}は開放弦（{1}フレットのカポで押さえられている）として弾かれますが、ベンドが付いています。カポで押さえられた弦はベンドできず、Rocksmith では表示も採点もできません。</value></data>
@@ -6592,6 +6108,8 @@
   <data name="Inspector_IssueFix_TrimToBoundaryTip" xml:space="preserve"><value>サステインまたはハンドシェイプを短くし、フレーズ、セクション、または END の開始位置でちょうど終わるようにします。元に戻す操作 1 回分です。</value></data>
   <data name="Inspector_IssueFix_RemoveVibrato" xml:space="preserve"><value>ビブラートを外す</value></data>
   <data name="Inspector_IssueFix_RemoveVibratoTip" xml:space="preserve"><value>ハーモニクスのビブラートを外します。ハーモニクス自体は残ります。元に戻すのは1回です。</value></data>
+  <data name="Inspector_IssueFix_RemoveHopo" xml:space="preserve"><value>ハンマリング／プルオフを外す</value></data>
+  <data name="Inspector_IssueFix_RemoveHopoTip" xml:space="preserve"><value>このノートのハンマリングまたはプルオフを外します。ノート自体は残ります。元に戻すのは1回です。</value></data>
   <data name="Validation_NoteNearlyOnGrid" xml:space="preserve"><value>このノートはビートグリッドから {0:F1} ms ずれています（タイミングのずれ）。最も近いグリッド線にスナップしてください。</value></data>
   <data name="Validation_NoteOffGrid" xml:space="preserve"><value>このノートはビートグリッドから {0:F1} ms ずれています（通常の分割は 1 拍の 1/16 まで、3 連符は 1/24 まで）。グリッドに合わせるか、タイミングを確認してください。</value></data>
   <data name="Validation_LeadInShort" xml:space="preserve"><value>最初のノートは曲の開始から {0:F1} 秒で始まります。約 {1:F0} 秒のリードインがあるとプレイヤーが準備できます：テンポマップ ▸ 先頭に無音を追加。</value></data>
@@ -6599,8 +6117,8 @@
   <data name="Validation_NoCountMeasure" xml:space="preserve"><value>最初のノートの前に空の小節がありません。テンポマップ ▸ 先頭に小節を追加 でカウント小節を追加してください（元に戻す操作 1 回分）。ビートマップが自動で変更されることはありません。</value></data>
   <data name="Inspector_IssueFix_SnapToGrid" xml:space="preserve"><value>グリッドにスナップ</value></data>
   <data name="Inspector_IssueFix_SnapToGridTip" xml:space="preserve"><value>ノートまたはコードを、同じ位置で始まるハンドシェイプとアンカーとともに、最も近いビート分割へ移動します。元に戻す操作 1 回分です。</value></data>
-  <data name="Inspector_IssueFix_TrimToGap" xml:space="preserve"><value>次のノートの 32 分音符前で終わらせる</value></data>
-  <data name="Inspector_IssueFix_TrimToGapTip" xml:space="preserve"><value>サステインまたはハンドシェイプを短くし、次のノートまたはコードの 32 分音符前で終わるようにします。元に戻す操作 1 回分です。</value></data>
+  <data name="Inspector_IssueFix_TrimToGap" xml:space="preserve"><value>次のノートの {0} 前で終わらせる</value></data>
+  <data name="Inspector_IssueFix_TrimToGapTip" xml:space="preserve"><value>サステインまたはハンドシェイプを短くし、次のノートまたはコードの {0} 前で終わるようにします。元に戻す操作 1 回分です。</value></data>
   <data name="Inspector_IssueFix_ClearSustain" xml:space="preserve"><value>サステインを削除</value></data>
   <data name="Inspector_IssueFix_ClearSustainTip" xml:space="preserve"><value>サステインを 0 にし、ノートを単純なピッキングにします。元に戻す操作 1 回分です。</value></data>
   <data name="Validation_NeedsAudioCheck_One" xml:space="preserve"><value>インポートで、タブ譜に書かれていない箇所を 1 つ推定しました：{1}。音源と聴き比べてから確認済みにしてください。</value></data>
@@ -6896,15 +6414,6 @@
   <data name="Inspector_Grip_NoRebind" xml:space="preserve"><value>再割り当てはありません</value></data>
   <data name="Inspector_Grip_NoDestination" xml:space="preserve"><value>残りなし</value></data>
   <data name="Inspector_Grip_Unavailable" xml:space="preserve"><value>グリップを編集するにはコードかハンドシェイプを選択してください。</value></data>
-  <data name="Inspector_Song_Information" xml:space="preserve"><value>曲の情報</value></data>
-  <data name="Inspector_Song_Title" xml:space="preserve"><value>タイトル</value></data>
-  <data name="Inspector_Song_Artist" xml:space="preserve"><value>アーティスト</value></data>
-  <data name="Inspector_Song_Album" xml:space="preserve"><value>アルバム</value></data>
-  <data name="Inspector_Song_Year" xml:space="preserve"><value>年</value></data>
-  <data name="Inspector_Song_MoreDetails" xml:space="preserve"><value>詳細</value></data>
-  <data name="Inspector_Song_Apply" xml:space="preserve"><value>曲の情報を適用</value></data>
-  <data name="Inspector_Song_Revert" xml:space="preserve"><value>元に戻す</value></data>
-  <data name="Inspector_Song_Pending" xml:space="preserve"><value>曲の情報は未適用です</value></data>
   <data name="Notes_Filter" xml:space="preserve"><value>注釈の絞り込み</value></data>
   <data name="Notes_Filter_All" xml:space="preserve"><value>未解決と解決済み</value></data>
   <data name="Notes_Filter_Open" xml:space="preserve"><value>未解決</value></data>
@@ -7028,7 +6537,6 @@
   <data name="Inspector_Library_EditTemplateTip" xml:space="preserve"><value>選んだテンプレートで「フォームを編集」を開き、その名前と指を下に表示します。</value></data>
   <data name="Issues_Card_Fixes" xml:space="preserve"><value>修正</value></data>
   <data name="Issues_Card_Project" xml:space="preserve"><value>プロジェクト</value></data>
-  <data name="Issues_Card_Review" xml:space="preserve"><value>レビュー</value></data>
   <data name="Issues_Findings_Title" xml:space="preserve"><value>アレンジの指摘</value></data>
   <data name="Issues_Row_Fix" xml:space="preserve"><value>直す</value></data>
   <data name="Issues_Row_FixTip" xml:space="preserve"><value>この指摘へ移動して既定の修正を適用</value></data>
@@ -7129,4 +6637,197 @@
   <data name="Validation_BendNeedsPinky" xml:space="preserve"><value>フレット {0} のベンドが小指に当たります。ベンドは薬指で弾きます。フレットハンドポジションを 1 フレット上げてください。</value></data>
   <data name="Inspector_IssueFix_MoveAnchorToNextNote" xml:space="preserve"><value>次のノートに移動</value></data>
   <data name="Inspector_IssueFix_MoveAnchorToNextNoteTip" xml:space="preserve"><value>フレットハンドポジションを次のノートまたはコードに移動します。そこに既にある場合は削除します。元に戻す操作 1 回分です。</value></data>
+    <data name="Ribbon_Showlights" xml:space="preserve"><value>ショーライト</value></data>
+    <data name="Ribbon_ShowlightChip" xml:space="preserve"><value>{0}: {1}</value></data>
+    <data name="Showlight_Menu_Change" xml:space="preserve"><value>変更</value></data>
+    <data name="Showlight_Menu_Delete" xml:space="preserve"><value>ショーライトを削除</value></data>
+    <data name="Showlight_Menu_OpenEditor" xml:space="preserve"><value>ショーライトエディターを開く…</value></data>
+    <data name="Showlight_Menu_AddFog" xml:space="preserve"><value>フォグを追加</value></data>
+    <data name="Showlight_Menu_AddBeams" xml:space="preserve"><value>ビームを追加</value></data>
+    <data name="Showlight_Menu_AddLasers" xml:space="preserve"><value>レーザーを追加</value></data>
+    <data name="Settings_DisplayPage" xml:space="preserve"><value>表示</value></data>
+    <data name="Settings_DisplayPage_Desc" xml:space="preserve"><value>UIスケール、レンダリング、ハイウェイ効果、カメラ</value></data>
+    <data name="Settings_ColorsPage" xml:space="preserve"><value>配色</value></data>
+    <data name="Settings_ColorsPage_Desc" xml:space="preserve"><value>テーマの色と弦の色</value></data>
+    <data name="Settings_ImportExportPage" xml:space="preserve"><value>インポートとエクスポート</value></data>
+    <data name="Settings_ImportExportPage_Desc" xml:space="preserve"><value>Guitar Pro、PSARC、付属ファイル、DLC Builder</value></data>
+    <data name="Settings_LibraryPage" xml:space="preserve"><value>ライブラリとバックアップ</value></data>
+    <data name="Settings_LibraryPage_Desc" xml:space="preserve"><value>自動バックアップとデコード済み音声のキャッシュ</value></data>
+    <data name="Settings_OnlineAiPage" xml:space="preserve"><value>オンラインとAI</value></data>
+    <data name="Settings_OnlineAiPage_Desc" xml:space="preserve"><value>AIプロバイダー、ステム・歌詞モデル、TONE3000</value></data>
+    <data name="Settings_AdvancedPage" xml:space="preserve"><value>詳細設定</value></data>
+    <data name="Settings_AdvancedPage_Desc" xml:space="preserve"><value>ログ、プロセス優先度、別プロセスのプラグイン</value></data>
+    <data name="Settings_Section_FilesOnline" xml:space="preserve"><value>ファイルとオンライン</value></data>
+    <data name="Settings_Section_Controls" xml:space="preserve"><value>操作と詳細設定</value></data>
+    <data name="Settings_AudioProcess" xml:space="preserve"><value>オーディオプロセス</value></data>
+    <data name="Settings_AudioProcess_Subtitle" xml:space="preserve"><value>このPCでアプリとプラグインをどう動かすか。</value></data>
+    <data name="Settings_StringOrder_Editor" xml:space="preserve"><value>エディターの弦の並び</value></data>
+    <data name="Settings_StringOrder_Play" xml:space="preserve"><value>プレイモードの弦の並び</value></data>
+    <data name="Settings_PlaySound_Title" xml:space="preserve"><value>サウンド</value></data>
+    <data name="Settings_PlaySound_Subtitle" xml:space="preserve"><value>プレイモードの演奏中に聞こえる音。</value></data>
+    <data name="Settings_PlayJudging_Title" xml:space="preserve"><value>判定</value></data>
+    <data name="Settings_PlayJudging_Subtitle" xml:space="preserve"><value>演奏をどれだけ厳しく採点し、どう音を聞き取るか。</value></data>
+    <data name="Settings_PlayPractice_Title" xml:space="preserve"><value>練習</value></data>
+    <data name="Settings_PlayPractice_Subtitle" xml:space="preserve"><value>曲を覚えるための補助：一時停止後の巻き戻しと、正確に弾けるたびに上がる速度。</value></data>
+    <data name="Settings_PlayHud_Title" xml:space="preserve"><value>HUDとハイウェイ</value></data>
+    <data name="Settings_PlayHud_Subtitle" xml:space="preserve"><value>演奏中にハイウェイに表示するものと、ミスで終了するかどうか。</value></data>
+  <data name="AiApps_Kicker" xml:space="preserve">
+    <value>チャート作成</value>
+  </data>
+  <data name="AiApps_Title" xml:space="preserve">
+    <value>AIアプリ（MCP）</value>
+  </data>
+  <data name="AiApps_Subtitle" xml:space="preserve">
+    <value>Claude Code や Claude Desktop などの AI アプリが、開いているチャートを読み、編集を提案できるようにします。DotCharter で提案を承認するまで何も変わりません。</value>
+  </data>
+  <data name="AiApps_Enable" xml:space="preserve">
+    <value>AI アプリにチャートの読み取りと編集の提案を許可</value>
+  </data>
+  <data name="AiApps_EnableHint" xml:space="preserve">
+    <value>既定ではオフです。オフの間は AI アプリが接続できません。</value>
+  </data>
+  <data name="AiApps_Status_Off" xml:space="preserve">
+    <value>オフ。</value>
+  </data>
+  <data name="AiApps_Status_Waiting" xml:space="preserve">
+    <value>オン。AI アプリの接続を待っています。</value>
+  </data>
+  <data name="AiApps_Status_Connected" xml:space="preserve">
+    <value>接続中: {0}</value>
+  </data>
+  <data name="AiApps_Status_InUse" xml:space="preserve">
+    <value>別の DotCharter ウィンドウがすでに AI アプリを受け付けています。</value>
+  </data>
+  <data name="AiApps_Status_InUseHint" xml:space="preserve">
+    <value>もう一方のウィンドウで AI アプリをオフにしてから、ここでもう一度保存してください。</value>
+  </data>
+  <data name="AiApps_UnnamedClient" xml:space="preserve">
+    <value>AI アプリ</value>
+  </data>
+  <data name="AiApps_Setup" xml:space="preserve">
+    <value>AI アプリの設定</value>
+  </data>
+  <data name="AiApps_SetupHint" xml:space="preserve">
+    <value>AI アプリ用の設定をコピーして、そのアプリに貼り付けます。ここに表示されている DotCharter ブリッジが起動し、このウィンドウに接続します。</value>
+  </data>
+  <data name="AiApps_BridgePath" xml:space="preserve">
+    <value>DotCharter ブリッジ</value>
+  </data>
+  <data name="AiApps_CopyClaudeCode" xml:space="preserve">
+    <value>Claude Code 用にコピー</value>
+  </data>
+  <data name="AiApps_CopyClaudeDesktop" xml:space="preserve">
+    <value>Claude Desktop 用にコピー</value>
+  </data>
+  <data name="AiApps_CopiedClaudeCode" xml:space="preserve">
+    <value>コピーしました。ターミナルで実行してから Claude Code を起動してください。</value>
+  </data>
+  <data name="AiApps_CopiedClaudeDesktop" xml:space="preserve">
+    <value>コピーしました。claude_desktop_config.json に追加して Claude Desktop を再起動してください。</value>
+  </data>
+  <data name="AiApps_DisconnectAll" xml:space="preserve">
+    <value>すべて切断</value>
+  </data>
+  <data name="Proposals_Title" xml:space="preserve">
+    <value>AI の提案 ({0})</value>
+  </data>
+  <data name="Proposals_TitleTip" xml:space="preserve">
+    <value>AI アプリがこのチャートに提案した内容です。適用するまでチャートは変わりません。</value>
+  </data>
+  <data name="Proposals_RowTip" xml:space="preserve">
+    <value>その位置へ移動し、この提案で変わる箇所を表示します</value>
+  </data>
+  <data name="Proposals_Apply" xml:space="preserve">
+    <value>適用</value>
+  </data>
+  <data name="Proposals_ApplyTip" xml:space="preserve">
+    <value>この提案を 1 回の元に戻す操作としてチャートに書き込みます</value>
+  </data>
+  <data name="Proposals_Reject" xml:space="preserve">
+    <value>却下</value>
+  </data>
+  <data name="Proposals_RejectTip" xml:space="preserve">
+    <value>この提案を破棄します。チャートは変わりません</value>
+  </data>
+  <data name="Proposals_Kind_Anchors" xml:space="preserve">
+    <value>ハンドポジション</value>
+  </data>
+  <data name="Proposals_Kind_Fingering" xml:space="preserve">
+    <value>運指</value>
+  </data>
+  <data name="Proposals_Kind_ChordNames" xml:space="preserve">
+    <value>コード名</value>
+  </data>
+  <data name="Proposals_Kind_Structure" xml:space="preserve">
+    <value>セクションとフレーズ</value>
+  </data>
+  <data name="Proposals_Kind_Tone" xml:space="preserve">
+    <value>トーン</value>
+  </data>
+  <data name="Proposals_Kind_ToneSlots" xml:space="preserve">
+    <value>トーンスロット</value>
+  </data>
+  <data name="Proposals_Stale_ToneChanged" xml:space="preserve">
+    <value>古い提案です。その後トーンまたはその使用箇所が変更されました。</value>
+  </data>
+  <data name="Proposals_Stale_OtherProject" xml:space="preserve">
+    <value>古い提案です。別のプロジェクト用の提案です。</value>
+  </data>
+  <data name="Proposals_Status_ToneArrived" xml:space="preserve">
+    <value>{0} がトーン {2} の変更を提案しました</value>
+  </data>
+  <data name="Proposals_Status_ToneSlotsArrived" xml:space="preserve">
+    <value>{0} が {2} のトーンスロットを提案しました</value>
+  </data>
+  <data name="Proposals_Status_ToneDesignerOpen" xml:space="preserve">
+    <value>先にトーンデザイナーを閉じてください。提案はそのまま残ります。</value>
+  </data>
+  <data name="Proposals_Tone_New" xml:space="preserve">
+    <value>新しいトーン: {0}</value>
+  </data>
+  <data name="Proposals_Tone_Delete" xml:space="preserve">
+    <value>このトーンを削除します</value>
+  </data>
+  <data name="Proposals_Tone_UseOne" xml:space="preserve">
+    <value>使用箇所 {0} 件も更新します</value>
+  </data>
+  <data name="Proposals_Tone_Uses" xml:space="preserve">
+    <value>使用箇所 {0} 件も更新します</value>
+  </data>
+  <data name="Proposals_Tone_MoreOne" xml:space="preserve">
+    <value>ほか {0} 件の変更</value>
+  </data>
+  <data name="Proposals_Tone_More" xml:space="preserve">
+    <value>ほか {0} 件の変更</value>
+  </data>
+  <data name="Proposals_Span" xml:space="preserve">
+    <value>{0}–{1}小節</value>
+  </data>
+  <data name="Proposals_SpanOne" xml:space="preserve">
+    <value>{0}小節</value>
+  </data>
+  <data name="Proposals_Change" xml:space="preserve">
+    <value>{0} 件の変更</value>
+  </data>
+  <data name="Proposals_Changes" xml:space="preserve">
+    <value>{0} 件の変更</value>
+  </data>
+  <data name="Proposals_Stale_ChartChanged" xml:space="preserve">
+    <value>古い提案です。その後この部分を編集しました。</value>
+  </data>
+  <data name="Proposals_Stale_ArrangementGone" xml:space="preserve">
+    <value>古い提案です。対象のアレンジメントがありません。</value>
+  </data>
+  <data name="Proposals_Stale_NoChange" xml:space="preserve">
+    <value>古い提案です。適用しても何も変わりません。</value>
+  </data>
+  <data name="Proposals_Status_Arrived" xml:space="preserve">
+    <value>{0} が {2} の{1}を提案しました</value>
+  </data>
+  <data name="Proposals_Status_Applied" xml:space="preserve">
+    <value>AI の提案を適用しました。Ctrl+Z で元に戻せます。</value>
+  </data>
+  <data name="Proposals_Status_Stale" xml:space="preserve">
+    <value>チャートが変更されたため、何も適用されませんでした。</value>
+  </data>
 </root>

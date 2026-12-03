@@ -101,11 +101,6 @@
           "title": "Loop",
           "text": "Loops the marked region.",
           "name": "LoopToolbarToggle"
-        },
-        {
-          "title": "AI chat",
-          "text": "Shows the AI chat panel.",
-          "name": "ToolbarAiChatToggle"
         }
       ]
     },
@@ -276,12 +271,6 @@
           "text": "Prints the chart as notation and tab to a PDF.",
           "side": "right",
           "loc": "Menu_ExportSheetPdf"
-        },
-        {
-          "title": "Screenshot highway",
-          "text": "Saves a picture of the 3D highway (F12).",
-          "side": "right",
-          "loc": "Menu_Screenshot"
         }
       ]
     },
@@ -774,12 +763,6 @@
           "loc": "Menu_GroupFixChart"
         },
         {
-          "title": "AI chat",
-          "text": "Opens the AI chat panel. You can ask for fingering, hand positions, chord names, sections or tones, or ask a question about the chart. See below.",
-          "side": "right",
-          "loc": "Menu_PanelAiChat"
-        },
-        {
           "title": "Repeats",
           "text": "Keeps parts that come back the same. It copies a phrase to its repeats and links identical measures. See below.",
           "side": "right",
@@ -982,12 +965,6 @@
           "loc": "Menu_Pedalboard"
         },
         {
-          "title": "Generate tones with AI",
-          "text": "Asks your AI provider for one tone per tone change.",
-          "side": "right",
-          "loc": "Menu_GenerateRocksmithTones"
-        },
-        {
           "title": "Tuner",
           "text": "Tunes your instrument to the arrangement's tuning.",
           "side": "right",
@@ -1089,12 +1066,6 @@
           "text": "Notation and tab under the timeline.",
           "side": "right",
           "loc": "Menu_PanelSheetMusic"
-        },
-        {
-          "title": "AI chat",
-          "text": "Ask an AI assistant about fingering, hand positions and sections.",
-          "side": "right",
-          "loc": "Menu_PanelAiChat"
         },
         {
           "title": "Mixer",

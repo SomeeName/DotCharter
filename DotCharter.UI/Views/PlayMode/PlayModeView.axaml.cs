@@ -221,9 +221,7 @@ public partial class PlayModeView : UserControl, IPrewarmableSurfaces, IPrewarmC
     /// parent has to be realized before its gated children.</summary>
     internal static readonly string[] GameplaySettingsPaneNames =
     [
-        "GameSettingsAudioPane", "GameSettingsDevicesPane", "GameSettingsGameplayPane",
-        "GameSettingsGraphicsPane", "GameSettingsAppearancePane", "GameSettingsKeybindsPane",
-        "GameSettingsResultsPane"
+        "GameSettingsPlayPane", "GameSettingsDisplayPane", "GameSettingsAudioPane", "GameSettingsKeybindsPane"
     ];
 
     /// <summary>

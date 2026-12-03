@@ -156,7 +156,7 @@
                                                 </StackPanel>
                                                 <!-- The danger tier's caption colour, no chrome: "Discard all"
                                                      in the footer is the loud one (DialogDangerTierTests). -->
-                                                <Button Grid.Column="2" Theme="{DynamicResource SubtleButton}" Classes="Subtle Danger" MinWidth="90"
+                                                <Button Grid.Column="2" Theme="{DynamicResource DangerButton}" Classes="Danger Row" MinWidth="90"
                                                         HorizontalContentAlignment="Center"
                                                         VerticalAlignment="Center"
                                                         Content="{localization:Loc Recovery_Discard}"
@@ -189,7 +189,7 @@
                                        Text="{localization:Loc Recovery_Restoring}" />
                         </StackPanel>
                         <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="2" Classes="DlgActions">
-                            <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Recovery_AskLater}"
+                            <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Recovery_AskLater}"
                                     IsEnabled="{Binding !IsBusy}"
                                     Command="{Binding AskLaterCommand}" IsCancel="True" />
                             <Button Classes="DlgAction Primary" Content="{localization:Loc Recovery_RestoreSelected}"

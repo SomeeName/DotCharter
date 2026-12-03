@@ -108,7 +108,7 @@ internal static class NoteHeadRenderer
                      context.Snapshot.InvertStrings) * FretboardConstants.StringDistance +
                  NoteRenderMath.GetBendOffset(context, note.BendOffset, note.BendCount, note.Time, note.Time) *
                  NoteRenderMath.BendMultiplier;
-        var nc = FretboardConstants.StringColorFor(note.StringIndex, context.Snapshot.StringCount);
+        var nc = FretboardConstants.StringColorFor(note.StringIndex, context.Snapshot.StringColors);
         if (NoteRenderMath.IsDeadNote(context, note.Time)) nc = DeadNoteMath.Dim(nc);
         if (note.Fret <= context.Snapshot.Capo)
         {
@@ -133,7 +133,7 @@ internal static class NoteHeadRenderer
         // and skip the "get ready" cues (halo, anticipation flash) — they would
         // promise a hit that cannot happen.
         var dead = NoteRenderMath.IsDeadNote(context, note.Time);
-        var nc = FretboardConstants.StringColorFor(note.StringIndex, context.Snapshot.StringCount);
+        var nc = FretboardConstants.StringColorFor(note.StringIndex, context.Snapshot.StringColors);
         if (dead) nc = DeadNoteMath.Dim(nc);
         var isOpen = note.Fret <= context.Snapshot.Capo;
         var nX = NoteRenderMath.GetNoteX(context, note.Time, note.Fret);

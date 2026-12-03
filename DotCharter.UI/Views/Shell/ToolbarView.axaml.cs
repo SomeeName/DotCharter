@@ -212,10 +212,16 @@ public partial class ToolbarView : UserControl
 
     private void OpenHistoryPreview(Control anchor)
     {
-        if (DataContext is MainWindowViewModel vm) vm.ChartEditor.RefreshHistoryPreviews();
-
         if (!ReferenceEquals(_openHistoryAnchor, anchor)) CloseOpenHistoryFlyout();
         _openHistoryAnchor = anchor;
+        // Opening after closing the other list, so its Closed cannot switch the updates off again.
+        if (DataContext is MainWindowViewModel vm) vm.ChartEditor.OpenHistoryPreviews();
+        if (FlyoutBase.GetAttachedFlyout(anchor) is { } flyout)
+        {
+            flyout.Closed -= HistoryFlyout_Closed;
+            flyout.Closed += HistoryFlyout_Closed;
+        }
+
         // Re-showing an already-open flyout re-runs placement and can blink;
         // entering the anchor with its own flyout open just keeps it open.
         if (FlyoutBase.GetAttachedFlyout(anchor) is { IsOpen: true }) return;
@@ -231,6 +237,14 @@ public partial class ToolbarView : UserControl
         // entering the flyout content cancels the timer.
         _historyCloseTimer.Stop();
         _historyCloseTimer.Start();
+    }
+
+    /// <summary>A list closed (timer, light dismiss or the switch to the other list). Only the
+    /// list that is still the open one turns the updates off.</summary>
+    private void HistoryFlyout_Closed(object? sender, EventArgs e)
+    {
+        if (_openHistoryAnchor != null && !ReferenceEquals(FlyoutBase.GetAttachedFlyout(_openHistoryAnchor), sender)) return;
+        if (DataContext is MainWindowViewModel vm) vm.ChartEditor.CloseHistoryPreviews();
     }
 
     private void HistoryFlyout_PointerEntered(object? sender, PointerEventArgs e) => _historyCloseTimer.Stop();

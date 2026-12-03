@@ -109,8 +109,7 @@
   boundary is still dropped).
   **`Editing/FretAnchors/PhraseStartAnchors` is the one reading of E06 for code that
   ADDS such an anchor** (the phrase's first sound per level, "covered" anywhere from
-  its start to that sound, the anchor in force before it): the auto-fix and the AI
-  chat's sections & phrases job (#606, `AiStructureGate`) both go through it.
+  its start to that sound, the anchor in force before it): the auto-fix goes through it.
   `Needed` restates the anchor in force with the `capo + 1` floor; with none in force
   it takes the FHP generator's anchor at the phrase's first sound (the auto-fix keeps
   its own floor-fret fallback). It never moves or removes an anchor
@@ -334,9 +333,7 @@
   inferred index (the base grip's lowest finger shifted up the hand) lands on
   the anchor that caused the shift, so E04 does too.
   Tools ▸ Generate ▸ Fret hand positions puts the minted templates, the repoints and the anchors
-  in ONE undo node (`ChordFingeringFollowerTests`), and so does the AI chart
-  pass's FHP-only mode (`AiChartApplier`, over the chords the model's anchors
-  govern; `AiChartModeTests`). Generate FHP → save → reopen → delete the held
+  in ONE undo node (`ChordFingeringFollowerTests`, `TemplatePinReachabilityTests`). Generate FHP → save → reopen → delete the held
   line → Generate FHP puts the chord back on its base grip
   (`FollowedFingeringPersistenceTests`). Refret, Prepare for
   Rocksmith and Generate FHP for a SELECTION pass no resolver, so

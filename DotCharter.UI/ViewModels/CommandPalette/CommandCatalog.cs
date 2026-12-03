@@ -156,8 +156,6 @@ public static class CommandCatalog
         list.Add(FromCommand("view.togglePreview3D", "Keybind_TogglePreview3D", vw,
             vm.TogglePreviewCommand, () => k.TogglePreview3D));
         list.Add(FromCommand("view.toggleSheetMusic", "Menu_PanelSheetMusic", vw, vm.ToggleSheetMusicCommand));
-        list.Add(FromCommand("view.toggleAiChat", "Keybind_ToggleAiChat", vw,
-            vm.ToggleAiChatCommand, () => k.ToggleAiChat));
         list.Add(FromCommand("view.toggleStemMixer", "Menu_PanelStemMixer", vw, vm.ToggleStemMixerCommand));
         list.Add(FromCommand("view.toggleStackedTracks", "Menu_PanelStackedTracks", vw,
             vm.ToggleStackedTracksCommand));
@@ -283,18 +281,6 @@ public static class CommandCatalog
             vm.ShellDialogs.OpenLatencyWizardCommand));
         list.Add(FromCommand("tools.toneDesigner", "Menu_ToneDesigner", to, vm.ShellDialogs.OpenToneDesignerCommand));
         list.Add(FromCommand("tools.pedalboard", "Menu_Pedalboard", to, vm.ToneRig.OpenPedalboardCommand));
-        list.Add(FromCommand("tools.generateRocksmithTones", "Menu_GenerateRocksmithTones", to,
-            vm.ToneRig.GenerateRocksmithTonesCommand));
-        list.Add(FromCommand("tools.aiChat", "Menu_PanelAiChat", to, vm.ShowAiChatCommand));
-        if (vm.ShellDialogs.AiChart is { } ai)
-        {
-            list.Add(FromAction("tools.aiFixFhpFingering", "Menu_AiFixFhpFingering", to, () => _ = ai.FixFhpAndFingeringAsync()));
-            list.Add(FromAction("tools.aiFixFhpOnly", "Menu_AiFixFhpOnly", to, () => _ = ai.FixFhpOnlyAsync()));
-            list.Add(FromAction("tools.aiFixFingeringOnly", "Menu_AiFixFingeringOnly", to, () => _ = ai.FixFingeringOnlyAsync()));
-            list.Add(FromAction("tools.aiFixChordNames", "Menu_AiFixChordNames", to, () => _ = ai.FixChordNamesAsync()));
-            list.Add(FromAction("tools.aiFixChordNamesMusical", "Menu_AiFixChordNamesMusical", to, () => _ = ai.FixChordNamesMusicalAsync()));
-            list.Add(FromCommand("tools.aiSettings", "Menu_AiSettings", to, ai.OpenAiSettingsCommand));
-        }
         list.Add(FromCommand("tools.showlights", "Menu_ShowlightsEditor", to, vm.ShellDialogs.OpenShowlightsCommand));
         list.Add(FromCommand("tools.applyDlcBuilderFixes", "Timeline_Ctx_ApplyDlcBuilderFixes", to, vm.ApplyDlcBuilderFixesCommand));
         list.Add(FromCommand("tools.fixChart", "Menu_FixChart", to, vm.ShellDialogs.FixChartCommand, () => k.FixChart));
@@ -308,7 +294,6 @@ public static class CommandCatalog
         list.Add(FromCommand("tools.generateStructure", "Menu_GenerateStructure", to,
             vm.GenerateStructureCommand));
         list.Add(FromCommand("tools.propagatePhrase", "Menu_PropagatePhrase", to, vm.PropagatePhraseCommand));
-        list.Add(FromCommand("view.screenshot", "Menu_Screenshot", to, vm.Export.CaptureHighwayScreenshotCommand));
         list.Add(FromCommand("tools.refret", "Menu_Refret", to, vm.RefretCommand));
         list.Add(FromCommand("tools.chartDiff", "Menu_ChartDiff", to, vm.ShellDialogs.OpenChartDiffCommand));
         list.Add(FromCommand("tools.qualityReport", "Menu_QualityReport", to, vm.ShellDialogs.OpenQualityReportCommand));
@@ -569,6 +554,8 @@ public static class CommandCatalog
             ribbon => ribbon.ShowMeasureMetadata = !ribbon.ShowMeasureMetadata);
         AddRowToggle("view.toggleRowLinks", "Ribbon_Links",
             ribbon => ribbon.ShowLinks = !ribbon.ShowLinks);
+        AddRowToggle("view.toggleRowShowlights", "Ribbon_Showlights",
+            ribbon => ribbon.ShowShowlights = !ribbon.ShowShowlights);
         AddRowToggle("view.toggleLaneAutoHide", "TimelineLanes_AutoHide", ribbon => ribbon.AutoHideEmpty = !ribbon.AutoHideEmpty);
         AddRowToggle("view.toggleLaneCompact", "TimelineLanes_Compact", ribbon => ribbon.CompactRows = !ribbon.CompactRows);
     }

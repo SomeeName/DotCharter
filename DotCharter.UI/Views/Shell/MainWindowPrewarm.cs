@@ -659,10 +659,6 @@ internal sealed class MainWindowPrewarm(
         // never been arranged and re-measures on the real show.
         if (_window.FindControl<Border>("SheetMusicDock") is { IsVisible: false } sheet)
             yield return sheet;
-        // The AI chat column: its pane stays in the side dock while the column is
-        // hidden, so realizing the column here makes the toolbar toggle a flip, not a build.
-        if (_window.FindControl<Panel>("AiChatDockHost") is { IsVisible: false } chat)
-            yield return chat;
         // The editor chrome. Each rail is the ContentTemplate body of a
         // host that carries its gate, so these are the HOSTS: realizing one runs
         // the layout pass that builds its body, after first paint. The menu bar's
@@ -760,11 +756,6 @@ internal sealed class MainWindowPrewarm(
 
         if (_window.FindControl<DialogContainerView>("DialogContainer") is { } dialogs)
             yield return dialogs;
-
-        // The AI chart pass review card over the timeline: hidden until a pass
-        // holds proposals, then shown with no gesture of the user's to pay for it.
-        if (_window.FindControl<AiChartReviewView>("AiChartReviewOverlay") is { } aiReview)
-            yield return aiReview;
 
         // The in-place fret-hand position and section editors over the timeline: hidden until a
         // right-click or the Edit FHP key shows one, so their first show must cost no first layout.

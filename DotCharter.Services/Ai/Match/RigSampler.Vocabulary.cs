@@ -307,7 +307,7 @@ public sealed partial class RigSampler
         // pitch
         ["octaver"] = 2.0, ["harmonizer"] = 1.2, ["detune"] = 1.2, ["whammy"] = 0.8,
         ["subharmonic"] = 0.7, ["twelvestring"] = 0.5, ["pitchcorrect"] = 0.4,
-        ["basssynth"] = 0.4,
+        ["basssynth"] = 0.4, ["diatonicharm"] = 0.6,
         // utility
         ["gain"] = 2.0, ["volume"] = 1.2, ["swell"] = 0.8, ["midside"] = 0.6,
         ["bitcrusher"] = 0.5, ["tilt2"] = 0.0, ["tapestop"] = 0.2, ["filterseq"] = 0.3,

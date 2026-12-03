@@ -47,7 +47,7 @@ public sealed class RsXmlMoverPhrasesOptionTests : IDisposable
     {
         var config = new AppConfig
         {
-            RsXmlMoverPhrases = mover, ExportApplyDlcBuilderFixes = false, ExportGenerateDynamicDifficulty = false
+            RsXmlMoverPhrases = mover, ExportApplyDlcBuilderFixes = false, ExportXmlHardestLevelOnly = true
         };
 
         Service(config).SaveDlcBuilderXmlBundle(Path.Combine(_dir, "project.rscp"), MoverPhraseRoundTripTests.Project());

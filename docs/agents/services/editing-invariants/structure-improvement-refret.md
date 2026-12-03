@@ -81,6 +81,11 @@ node drops the chord templates the operation left with no user, composed with
 the snapshot by `ChartMaintenanceService.LevelOperationAction` (#520; the rule is
 in [chord-templates.md](chord-templates.md)).
 
+Where two neighbouring phrases come from different levels, the squash restates the second
+level's hand position and held hand shape at the border, and ends the first phrase's shape there
+when the second plays under it. The lead-in before the first phrase comes from level 0 unless
+the hardest level plays more there (`HardestLevelExportTests`, #1155).
+
 The source is `ChartLevels.Hardest`: greatest `DifficultyIndex`, first on a tie,
 regardless of import storage order. After the initial Generate levels apply,
 `ChartMaintenanceService` explicitly selects the generated hardest level: the

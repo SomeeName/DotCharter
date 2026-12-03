@@ -34,7 +34,6 @@ An optional plugin can extend the library.
   </tr>
   <tr>
     <td width="50%"><img src="docs/media/seven-string.webp" alt="A 7-string arrangement in the editor"><br><sub><b>7-string</b> charts, edited like any other.</sub></td>
-    <td width="50%"><img src="docs/media/ai-chat.webp" alt="The AI chat pane beside the chart"><br><sub><b>AI assistant</b> proposes fingerings for you to review. It never writes notes.</sub></td>
   </tr>
 </table>
 

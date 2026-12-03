@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             xmlns:inspector="using:DotCharter.UI.ViewModels.Editor.Inspector"
+             x:Class="DotCharter.UI.Views.Editor.Inspector.ChartProposalsView"
+             x:DataType="inspector:ChartProposalsViewModel">
+    <!-- The Issues tab's "AI proposals" block, full width above the cards. The frame hides while
+         nothing waits (IsVisible on HasRows, and the margin is the frame's), so an empty block takes no space. One row per proposal: the row
+         itself goes to the span and marks what it changes (a tone row, which has no span, spells its changes out); Apply writes it as one undo step; Reject throws it
+         away. A stale row says why and keeps Reject only. -->
+    <Border x:Name="ProposalsFrame" Theme="{StaticResource ColumnFlowFrame}" Classes="ColumnFlowFrame" Margin="8,6,8,0"
+            IsVisible="{Binding HasRows}">
+        <StackPanel Spacing="{StaticResource FireSpaceXs}">
+            <TextBlock x:Name="ProposalsHeadline" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowHeading"
+                       Text="{Binding Title}" ToolTip.Tip="{localization:Loc Proposals_TitleTip}" />
+            <ItemsControl x:Name="ProposalRows" ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="inspector:ChartProposalRow">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource FireSpaceXs}" Margin="0,0,0,2">
+                            <Button Grid.Column="0" x:Name="ProposalRow" Theme="{StaticResource ColumnFlowRow}" Classes="ColumnFlowRow"
+                                    AutomationProperties.Name="{Binding Summary}"
+                                    ToolTip.Tip="{Binding Tip}"
+                                    Command="{Binding Review}"
+                                    CommandParameter="{Binding}">
+                                <StackPanel Spacing="{StaticResource FireSpaceXxs}">
+                                    <TextBlock x:Name="ProposalSource" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowValue"
+                                               TextTrimming="CharacterEllipsis" Text="{Binding Source}" />
+                                    <TextBlock x:Name="ProposalSummary" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowBody"
+                                               TextWrapping="Wrap" MaxLines="2" Text="{Binding Summary}" />
+                                    <TextBlock x:Name="ProposalDetail" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowMuted"
+                                               TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis"
+                                               IsVisible="{Binding HasDetail}" Text="{Binding DetailText}" />
+                                    <TextBlock x:Name="ProposalStale" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowMuted"
+                                               TextWrapping="Wrap" IsVisible="{Binding IsStale}" Text="{Binding StaleText}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="1" x:Name="ProposalApply" Theme="{StaticResource ColumnFlowButton}"
+                                    Classes="ColumnFlowButton ColumnFlowPrimary" VerticalAlignment="Top"
+                                    Content="{localization:Loc Proposals_Apply}"
+                                    AutomationProperties.Name="{localization:Loc Proposals_Apply}"
+                                    ToolTip.Tip="{localization:Loc Proposals_ApplyTip}"
+                                    IsVisible="{Binding CanApply}"
+                                    Command="{Binding Apply}"
+                                    CommandParameter="{Binding}" />
+                            <Button Grid.Column="2" x:Name="ProposalReject" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
+                                    VerticalAlignment="Top"
+                                    Content="{localization:Loc Proposals_Reject}"
+                                    AutomationProperties.Name="{localization:Loc Proposals_Reject}"
+                                    ToolTip.Tip="{localization:Loc Proposals_RejectTip}"
+                                    Command="{Binding Reject}"
+                                    CommandParameter="{Binding}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Border>
+</UserControl>

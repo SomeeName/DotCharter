@@ -96,7 +96,6 @@ public sealed class InspectorCaptureUiPerfSmokeTests
         yield return ("lyrics", 3, _ => { });
         yield return ("issues", 4, _ => vm.IssuesSections.Open(IssuesSection.Findings));
         yield return ("issues-project", 4, _ => vm.IssuesSections.Open(IssuesSection.Project));
-        yield return ("issues-review", 4, _ => vm.IssuesSections.Open(IssuesSection.EditorOnFire));
         yield return ("annotations", 5, _ => { });
         yield return ("riffs", InspectorViewModel.RiffLibraryTabIndex, _ => { });
         yield return ("chord-shapes", InspectorViewModel.ChordShapesTabIndex, _ => { });

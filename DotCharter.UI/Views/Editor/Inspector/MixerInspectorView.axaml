@@ -87,42 +87,35 @@
                         <ItemsControl x:Name="StemRows" ItemsSource="{Binding StemMixer.Tracks}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="viewModels:StemTrackViewModel">
-                                    <Grid ColumnDefinitions="56,*,44,Auto" ColumnSpacing="{StaticResource FireSpaceXs}" Margin="0,0,0,3">
-                                        <!-- The name carries the stem's identity colour, as the fader fill does. -->
-                                        <TextBlock Grid.Column="0" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowBody"
-                                                   Text="{Binding DisplayName}" ToolTip.Tip="{Binding DisplayName}">
-                                            <TextBlock.Foreground>
-                                                <MultiBinding Converter="{x:Static converters:StemIdentityBrushConverter.Instance}">
-                                                    <Binding Path="Name" />
-                                                    <Binding Path="IsMasterMix" />
-                                                </MultiBinding>
-                                            </TextBlock.Foreground>
-                                        </TextBlock>
-                                        <!-- The pair (Name, IsMasterMix) keys the colour: the master's display name is localized. -->
-                                        <Slider Grid.Column="1" Classes="MixerSlider" Minimum="0" Maximum="2.0" AutomationProperties.Name="{Binding DisplayName}"
-                                                Value="{Binding VolumeLinear, Mode=TwoWay}"
-                                                ctl:ResetOnDoubleClick.DefaultValue="{Binding DefaultVolumeLinear}"
-                                                ToolTip.Tip="{localization:Loc Inspector_DoubleClickReset}"
-                                                TickFrequency="0.05" IsSnapToTickEnabled="True">
-                                            <Slider.Foreground>
-                                                <MultiBinding Converter="{x:Static converters:StemIdentityBrushConverter.Instance}">
-                                                    <Binding Path="Name" />
-                                                    <Binding Path="IsMasterMix" />
-                                                </MultiBinding>
-                                            </Slider.Foreground>
-                                        </Slider>
-                                        <TextBlock Grid.Column="2" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowValue" TextAlignment="Right"
-                                                   Text="{Binding VolumeDbLabel}" />
-                                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="{StaticResource FireSpaceXxs}" VerticalAlignment="Center">
-                                            <ToggleButton Content="M" Classes="MuteBtn"
-                                                          AutomationProperties.Name="{localization:Loc Inspector_Mute}"
-                                                          ToolTip.Tip="{localization:Loc Inspector_Mute}"
-                                                          IsChecked="{Binding IsMuted, Mode=TwoWay}" />
-                                            <ToggleButton Content="S" Classes="SoloBtn"
-                                                          AutomationProperties.Name="{localization:Loc Inspector_Solo}"
-                                                          ToolTip.Tip="{localization:Loc Inspector_Solo}"
-                                                          IsChecked="{Binding IsSolo, Mode=TwoWay}"
-                                                          IsEnabled="{Binding !IsMasterMix}" />
+                                    <!-- The shared level row, the same control the Mix popover's rows are:
+                                         name · fader · dB · M · S, then this row's reset. The name and the fader fill carry
+                                         the stem's identity colour; the pair (Name, IsMasterMix) keys it, as the master's display
+                                         name is localized. -->
+                                    <ctl:MixLevelRow x:Name="StemRow" LabelWidth="56" Margin="0,0,0,3"
+                                                     Label="{Binding DisplayName}"
+                                                     ToolTip.Tip="{localization:Loc Inspector_DoubleClickReset}"
+                                                     Minimum="0" Maximum="2.0" IsSnapToTickEnabled="True"
+                                                     Value="{Binding VolumeLinear, Mode=TwoWay}"
+                                                     ResetValue="{Binding DefaultVolumeLinear}"
+                                                     ValueText="{Binding VolumeDbLabel}"
+                                                     IsMuted="{Binding IsMuted, Mode=TwoWay}"
+                                                     MuteName="{localization:Loc Inspector_Mute}"
+                                                     IsSoloed="{Binding IsSolo, Mode=TwoWay}"
+                                                     SoloName="{localization:Loc Inspector_Solo}"
+                                                     CanSolo="{Binding !IsMasterMix}">
+                                        <ctl:MixLevelRow.LabelBrush>
+                                            <MultiBinding Converter="{x:Static converters:StemIdentityBrushConverter.Instance}">
+                                                <Binding Path="Name" />
+                                                <Binding Path="IsMasterMix" />
+                                            </MultiBinding>
+                                        </ctl:MixLevelRow.LabelBrush>
+                                        <ctl:MixLevelRow.FaderBrush>
+                                            <MultiBinding Converter="{x:Static converters:StemIdentityBrushConverter.Instance}">
+                                                <Binding Path="Name" />
+                                                <Binding Path="IsMasterMix" />
+                                            </MultiBinding>
+                                        </ctl:MixLevelRow.FaderBrush>
+                                        <ctl:MixLevelRow.Trailing>
                                             <Button x:Name="StemReset" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
                                                     Width="28" Padding="0"
                                                     AutomationProperties.Name="{localization:Loc Mixer_Stem_Reset}"
@@ -130,8 +123,8 @@
                                                     Command="{Binding ResetLevelCommand}">
                                                 <PathIcon Data="{DynamicResource IconUndo}" Width="11" Height="11" />
                                             </Button>
-                                        </StackPanel>
-                                    </Grid>
+                                        </ctl:MixLevelRow.Trailing>
+                                    </ctl:MixLevelRow>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

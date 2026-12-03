@@ -114,7 +114,8 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests : IDisposable
         bool seedPractice = true,
         Action<ProjectState>? seedProject = null,
         double width = WindowWidth,
-        double height = WindowHeight)
+        double height = WindowHeight,
+        Func<ProjectState, PlayModeSettingsViewModel>? settings = null)
     {
         await HeadlessSessionFixture.Dispatch(() =>
         {
@@ -130,7 +131,8 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests : IDisposable
             seedProject?.Invoke(state);
 
             var vm = TestRigBuilders.PlayMode(profiles, new GameplayStatsService(store),
-                new LeaderboardService(profiles), state, toneRig: HeadlessToneRig.FromSession(state), localization: LocalizationService.Instance);
+                new LeaderboardService(profiles), state, toneRig: HeadlessToneRig.FromSession(state), localization: LocalizationService.Instance,
+                settings: settings?.Invoke(state));
 
             var view = new PlayModeView { DataContext = vm };
             // Dark, as MainWindow — PlayModeView's only host — asks for. The app

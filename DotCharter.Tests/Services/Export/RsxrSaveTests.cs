@@ -25,7 +25,7 @@ public sealed class RsxrSaveTests : IDisposable
         var sentence = RsxrStringLayout.ExportRefusal(project.Arrangements[0])!;
         var config = new FakeConfigurationService
         {
-            AppConfig = new AppConfig { ExportGenerateDynamicDifficulty = false, ExportApplyDlcBuilderFixes = false }
+            AppConfig = new AppConfig { ExportXmlHardestLevelOnly = true, ExportApplyDlcBuilderFixes = false }
         };
         using var provider = new ServiceCollection().AddSingleton<IConfigurationService>(config)
             .AddKeyedSingleton<IChartSerializer, XmlChartSerializer>("xml").BuildServiceProvider();
@@ -61,7 +61,7 @@ public sealed class RsxrSaveTests : IDisposable
         {
             AppConfig = new AppConfig
             {
-                ExportGenerateDynamicDifficulty = false, ExportApplyDlcBuilderFixes = false
+                ExportXmlHardestLevelOnly = true, ExportApplyDlcBuilderFixes = false
             }
         };
         var services = new ServiceCollection();

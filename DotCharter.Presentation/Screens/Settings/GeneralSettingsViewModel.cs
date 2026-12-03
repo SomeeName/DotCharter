@@ -18,7 +18,7 @@ namespace DotCharter.Presentation.Screens.Settings;
 ///     and reloads the logger's filter; nothing here previews live.
 /// </summary>
 public sealed partial class GeneralSettingsViewModel : ObservableObject,
-    IGeneralSettingsScreen, ISettingsTab, ISettingsChangeSource
+    IGeneralSettingsScreen, ISettingsTab, ISettingsChangeSource, ISettingsPagedTab
 {
     private const string DefaultLogFilePath = "logs/dotcharter.log";
 
@@ -51,6 +51,9 @@ public sealed partial class GeneralSettingsViewModel : ObservableObject,
 
     /// <summary>Logging and Rocksmith export sit behind the Advanced disclosure.</summary>
     private const int FirstAdvancedGroup = 2;
+
+    private readonly SettingsPageGroups _page = new(Rows.GroupKey, Rows.Prefix + "advancedHeader");
+    private string _lastQuery = "";
 
     /// <summary>The persisted values the footer counts: every settable contract property but the disclosure.</summary>
     private static readonly string[] Tracked =
@@ -207,7 +210,9 @@ public sealed partial class GeneralSettingsViewModel : ObservableObject,
             If(LogInput, AppLogCategory.Input) | If(LogEvents, AppLogCategory.Events) |
             If(LogHistory, AppLogCategory.History) | If(LogSettings, AppLogCategory.Settings) |
             If(LogAudio, AppLogCategory.Audio) | If(LogErrors, AppLogCategory.Errors) |
-            If(LogExternal, AppLogCategory.External);
+            If(LogExternal, AppLogCategory.External) |
+            // The AI apps log has no toggle here; keep whatever the config says.
+            (config.EnabledLogCategories & AppLogCategory.Mcp);
 
         _config.SaveAppConfig(config);
         _localization.SetConfiguredCulture(config.LanguageCulture);
@@ -231,9 +236,28 @@ public sealed partial class GeneralSettingsViewModel : ObservableObject,
 
     public void ApplySearch(string query)
     {
-        HiddenKeys = Rows.Hidden(_localization, query, out var kept);
+        _lastQuery = query;
+        HiddenKeys = _page.Merge(Rows.Hidden(_localization, query, out var kept));
         OnPropertyChanged(nameof(HiddenKeys));
         if (query.Length > 0 && kept.Skip(FirstAdvancedGroup).Any(k => k)) IsAdvancedOpen = true;
+    }
+
+    public int GroupOf(string setting) => setting[Rows.Prefix.Length..] switch
+    {
+        nameof(ExportAutoVolumeTargetLufs) or nameof(ExportTestDefaultFolder) => 3,
+        nameof(SelectedLanguageIndex) or nameof(SelectedStartupScreenIndex) => 0,
+        nameof(CrashReportOptIn) => 1,
+        _ => FirstAdvancedGroup
+    };
+
+    public void ResetGroups(IReadOnlySet<int> groups) => SettingsPageGroups.ResetOnly(this, groups);
+
+    /// <summary>Hides the groups the page on screen does not show. A split tab has no disclosure: its page is the place.</summary>
+    public void ShowPageGroups(IReadOnlySet<int> offPage)
+    {
+        _page.Set(offPage);
+        if (_page.IsSplit) IsAdvancedOpen = true;
+        ApplySearch(_lastQuery);
     }
 
     private async Task BrowseTestExportDefaultFolderAsync()

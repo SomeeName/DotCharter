@@ -30,12 +30,12 @@ public static class LibraryLevelImport
     /// <summary>
     ///     Squashes one arrangement in place and drops the chord templates the squash left with
     /// no user — the editor's Squash levels (<c>ChartMaintenanceService.SquashLevels</c>)
-    ///     without its undo node, because an import has no history to step back into.
+    ///     without its undo node, because an import and an export's copy have no history to step back into.
     ///     <see cref="LevelTemplateOrphans.Apply" /> renumbers the survivors to their positions and
     ///     remaps every chord and hand shape; the package and RS XML readers number templates by
     ///     position, which its guard needs.
     /// </summary>
-    private static bool SquashToHardest(Arrangement arrangement)
+    internal static bool SquashToHardest(Arrangement arrangement)
     {
         var templates = LevelTemplateOrphans.Capture(arrangement);
         List<ChordTemplate> declared = [.. arrangement.ChordTemplates];

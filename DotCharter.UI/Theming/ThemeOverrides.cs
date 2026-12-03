@@ -17,10 +17,11 @@ namespace DotCharter.UI.Theming;
 ///         full reset: every colour the user had picked in the "Customize"
 ///         grid went back to the preset's value, and the Save that followed
 ///         diffed the now-identical colours and persisted an EMPTY override
-///         set, so the customization was gone for good. Play Mode's twin of the
-///         same row (<c>PlayModeSettingsViewModel.OnSelectedStringColorPresetChanged</c>)
-///         had always merged the persisted overrides first, which is why one of
-///         the two surfaces preserved the palette and the other destroyed it.
+///         set, so the customization was gone for good. Play Mode's own copy of
+///         the row had always merged the persisted overrides first, which is why
+///         one of the two surfaces preserved the palette and the other destroyed
+///         it. Play Mode's settings window now draws the Appearance tab itself,
+///         so there is one row and one answer.
 ///     </para>
 /// </summary>
 public static class ThemeOverrides
@@ -30,7 +31,7 @@ public static class ThemeOverrides
     /// <param name="current">The live colours (<c>IThemeService.CurrentColors</c>).</param>
     /// <param name="presetColors">The active preset's own table.</param>
     /// <param name="excludeStringTokens">
-    ///     Drop the seven <c>String*</c> tokens. They are governed by the
+    ///     Drop the <c>String*</c> tokens (the 8th included). They are governed by the
     ///     colour-blind string-colour preset rather than by the customize grid,
     ///     so baking the currently-applied ones into the free-form set would
     ///     freeze them: switching back to "Default (theme)" could then never
@@ -58,7 +59,7 @@ public static class ThemeOverrides
     /// <summary>
     ///     The override set to hand <c>ThemeService.ApplyPreset</c> when the user
     ///     picks a colour-blind string-colour preset: the customize grid's own
-    ///     colours, KEPT, with the preset's seven <c>String*</c> colours layered
+    ///     colours, KEPT, with the preset's <c>String*</c> colours layered
     ///     on top. An empty string preset ("Default (theme)") contributes
     ///     nothing, so the String* tokens fall back to the theme's own values.
     /// </summary>

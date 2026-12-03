@@ -20,6 +20,14 @@
          prewarm realizes it without binding to the shell's view model). It is the
          SAME object View > Timeline Rows and the command palette toggle, so the
          three can never disagree. -->
+    <!-- Off the spacing ladder, so they stay here rather than becoming app
+         tokens (#1097): the tick's 1.7 px stroke, and the 1 px rule with its
+         8,5 margin between the menu's three groups. -->
+    <UserControl.Resources>
+        <x:Double x:Key="LaneCheckStroke">1.7</x:Double>
+        <x:Double x:Key="LaneRuleHeight">1</x:Double>
+        <Thickness x:Key="LaneRuleMargin">8,5</Thickness>
+    </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector=":is(Button).LaneRow">
             <Setter Property="Background" Value="Transparent" />
@@ -27,16 +35,21 @@
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="FontFamily" Value="{StaticResource FireFontUi}" />
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="{StaticResource FireSizeSm}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border Name="RowBg" Background="{TemplateBinding Background}" CornerRadius="4"
-                            MinHeight="28" Padding="10,0,12,0">
-                        <Grid ColumnDefinitions="22,*,Auto" ColumnSpacing="6">
+                    <Border Name="RowBg" Background="{TemplateBinding Background}" CornerRadius="{StaticResource FireRadiusInner}"
+                            MinHeight="{StaticResource FireMenuCheckRowHeight}" Padding="{StaticResource FirePadMenuCheckRow}">
+                        <Grid ColumnSpacing="{StaticResource FireSpaceSm}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{StaticResource FireMenuCheckColumnWidth}" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
                             <Path Name="Check" Grid.Column="0" IsVisible="False"
                                   VerticalAlignment="Center" HorizontalAlignment="Left"
-                                  Data="{DynamicResource IconCheckStroke}" StrokeThickness="1.7"
+                                  Data="{DynamicResource IconCheckStroke}" StrokeThickness="{StaticResource LaneCheckStroke}"
                                   StrokeLineCap="Round" StrokeJoin="Round"
                                   Stroke="{DynamicResource FireTextBody}" />
                             <ContentPresenter Name="LaneLabel" Grid.Column="1"
@@ -45,7 +58,7 @@
                             <ContentPresenter Name="Hint" Grid.Column="2"
                                               Content="{TemplateBinding Tag}"
                                               VerticalAlignment="Center"
-                                              FontSize="11"
+                                              FontSize="{StaticResource FireSizeMicro}"
                                               Foreground="{DynamicResource FireTextFaint}" />
                         </Grid>
                     </Border>
@@ -66,8 +79,8 @@
             <Setter Property="Opacity" Value="0.55" />
         </Style>
         <Style Selector="Border.LaneRule">
-            <Setter Property="Height" Value="1" />
-            <Setter Property="Margin" Value="8,5" />
+            <Setter Property="Height" Value="{StaticResource LaneRuleHeight}" />
+            <Setter Property="Margin" Value="{StaticResource LaneRuleMargin}" />
             <Setter Property="Background" Value="{DynamicResource FireBorder}" />
         </Style>
     </UserControl.Styles>
@@ -75,7 +88,7 @@
     <Border x:Name="LaneMenuCard"
             Background="{DynamicResource FireSurfaceMenu}"
             BorderBrush="{DynamicResource FireBorder}"
-            BorderThickness="1" CornerRadius="6" Padding="4" MinWidth="296">
+            BorderThickness="{StaticResource FireBorderHairline}" CornerRadius="{StaticResource FireRadiusField}" Padding="{StaticResource FirePadMenuCard}" MinWidth="{StaticResource FireLaneMenuMinWidth}">
         <StackPanel>
             <ToggleButton x:Name="LaneTones" Classes="LaneRow"
                           Content="{localization:Loc Ribbon_Tones}"
@@ -89,6 +102,9 @@
             <ToggleButton x:Name="LaneLyrics" Classes="LaneRow"
                           Content="{localization:Loc Ribbon_Lyrics}"
                           IsChecked="{Binding ShowLyrics, Mode=TwoWay}" />
+            <ToggleButton x:Name="LaneShowlights" Classes="LaneRow"
+                          Content="{localization:Loc Ribbon_Showlights}"
+                          IsChecked="{Binding ShowShowlights, Mode=TwoWay}" />
             <ToggleButton x:Name="LaneLinks" Classes="LaneRow"
                           Content="{localization:Loc Ribbon_Links}"
                           IsChecked="{Binding ShowLinks, Mode=TwoWay}" />

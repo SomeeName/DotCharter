@@ -191,6 +191,9 @@
                         <Border Grid.Row="0" x:Name="SongSelectRedesignColumnHeader" Background="{DynamicResource FireSurfaceSunken}"
                                 BorderBrush="{DynamicResource FireBorderSeam}" BorderThickness="0,0,0,1" Padding="18,11"
                                 IsVisible="{Binding HasRows}">
+                            <Border.Styles>
+                                <StyleInclude Source="avares://DotCharter/Styles/SongListHeaderHoverStyles.axaml" />
+                            </Border.Styles>
                             <appControls:SongTablePanel Columns="{x:Static appControls:SongTableLayout.SongSelect}">
                                 <ContentControl appControls:SongTablePanel.Column="1" Content="{Binding SongColumn}" ContentTemplate="{StaticResource SongSelectColumnHeader}" />
                                 <ContentControl appControls:SongTablePanel.Column="2" Content="{Binding PathsColumn}" ContentTemplate="{StaticResource SongSelectColumnHeader}" />

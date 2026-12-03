@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text.Json;
-using DotCharter.Services.Ai.Chat;
 using DotCharter.Services.Session;
 using DotCharter.Services.Export;
 using DotCharter.Services.Export.DlcBuilder;
@@ -111,19 +110,23 @@ public sealed class ProjectFolderTidyTests : IDisposable
         Assert.Equal("foreign backup", File.ReadAllText(Path.Combine(_dir, "other.rscp.bak")));
     }
 
+    /// <summary>
+    ///     #1106: the AI chat is gone, and a project's old saved chats stay on disk as they are. The tidy pass
+    ///     neither moves nor recycles them, in the project folder or under <c>.dotcharter/</c>.
+    /// </summary>
     [Fact]
-    public void Only_valid_owned_chats_move_and_foreign_conversations_stay_in_place()
+    public void Saved_ai_chat_folders_are_left_untouched()
     {
         Write("project.dcproj", "project");
         var project = new ChartProject();
-        var chat = AiChatConversation.Start(project.ProjectId, "model", DateTimeOffset.UnixEpoch);
         var old = Directory.CreateDirectory(Path.Combine(_dir, "ai-chats", project.ProjectId)).FullName;
-        File.WriteAllBytes(Path.Combine(old, chat.Id + ".json"), AiChatJson.Serialize(chat));
-        File.WriteAllText(Path.Combine(old, "foreign.json"), "foreign");
-        Tidy(Path.Combine(_dir, "project.dcproj"), project, new FakeAppLogger(), _ => Assert.Fail("Foreign file recycled"));
-        Assert.True(File.Exists(Path.Combine(_dir, ".dotcharter", "ai-chats", project.ProjectId, chat.Id + ".json")));
-        Assert.Equal("foreign", File.ReadAllText(Path.Combine(old, "foreign.json")));
-        Assert.False(File.Exists(Path.Combine(old, chat.Id + ".json")));
+        File.WriteAllText(Path.Combine(old, "chat.json"), "old chat");
+        var meta = Directory.CreateDirectory(Path.Combine(_dir, ".dotcharter", "ai-chats", project.ProjectId)).FullName;
+        File.WriteAllText(Path.Combine(meta, "chat.json"), "saved chat");
+        Tidy(Path.Combine(_dir, "project.dcproj"), project, new FakeAppLogger(),
+            file => Assert.DoesNotContain("ai-chats", file, StringComparison.Ordinal));
+        Assert.Equal("old chat", File.ReadAllText(Path.Combine(old, "chat.json")));
+        Assert.Equal("saved chat", File.ReadAllText(Path.Combine(meta, "chat.json")));
     }
 
     private static void Tidy(string path, ChartProject project, FakeAppLogger logger, Action<string> recycle) =>

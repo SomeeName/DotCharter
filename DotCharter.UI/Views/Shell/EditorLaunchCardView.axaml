@@ -55,13 +55,13 @@
                        HorizontalAlignment="Center"
                        ItemSpacing="{StaticResource SpaceMd}"
                        LineSpacing="{StaticResource SpaceMd}">
-                <Button Theme="{StaticResource PrimaryButton}" Classes="Primary"
+                <Button Theme="{StaticResource FirePrimaryButton}" Classes="FirePrimary Wide"
                         Content="{localization:Loc Menu_NewProject}"
                         Command="{Binding Imports.OpenNewProjectCommand}" />
-                <Button Theme="{StaticResource SecondaryButton}" Classes="Secondary"
+                <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Wide"
                         Content="{localization:Loc Menu_OpenProject}"
                         Command="{Binding Project.OpenProjectCommand}" />
-                <Button Theme="{StaticResource SecondaryButton}" Classes="Secondary"
+                <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Wide"
                         Content="{localization:Loc Menu_AttachAudio}"
                         Command="{Binding Project.AttachAudioCommand}" />
             </WrapPanel>
@@ -76,7 +76,7 @@
                 <ItemsControl ItemsSource="{Binding Project.RecentProjects}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="viewModels:RecentProjectItem">
-                            <Button Theme="{StaticResource SubtleButton}" Classes="Subtle"
+                            <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                                     HorizontalAlignment="Stretch"
                                     HorizontalContentAlignment="Left"
                                     Content="{Binding DisplayName}"

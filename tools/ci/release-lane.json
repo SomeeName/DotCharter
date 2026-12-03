@@ -65,6 +65,10 @@
       "seconds": 29,
       "why": "Runs the public-to-dev sync guard and Import-PublicCommit.ps1 over fixture git repositories under pwsh. Only a change under tools/release can break it."
     },
+    "DotCharter.Tests.Infrastructure.ShardHangDiagnosticsTests+RealShard": {
+      "seconds": 262.0,
+      "why": "Runs a nested dotnet test shard whose probe case hangs on purpose and waits out the real hang dump and deadlock timeouts, to prove a hung shard names its test (#1127). Only a change under tools/ci can break it."
+    },
     "DotCharter.Tests.Services.Parsing.GuitarPro.GpAutoLinkCorpusTests": {
       "seconds": 62.5,
       "why": "Imports the local Guitar Pro corpus and measures the placements Link All creates with exact note and hand shape checks."

@@ -12,7 +12,7 @@ namespace DotCharter.Presentation.Screens.Dialogs;
 
 /// <summary>What the export dialog holds that a DLC Builder project is written from, read at the moment of the click.</summary>
 internal sealed record DlcBuilderProjectInput(ChartProject Snapshot, string AudioPath, string AlbumArtPath, string OutputPath,
-    bool FixLowBassTuning);
+    bool FixLowBassTuning, bool HardestLevelOnly);
 
 /// <summary>
 ///     The export dialog's "Export DLC Builder project": asks for a folder, writes the chart there as a DLC
@@ -54,7 +54,7 @@ internal sealed partial class RocksmithExportDlcBuilder : ObservableObject
         try
         {
             var sources = new DlcBuilderProjectSources(input.AudioPath.Trim(), input.AlbumArtPath.Trim(), _edit.State.TotalAudioLengthMs,
-                input.FixLowBassTuning);
+                input.FixLowBassTuning, input.HardestLevelOnly);
             var paths = await Task.Run(() => _writer.Write(folder, input.Snapshot, sources));
             Message = paths.ExtendedRangeProject is { } extended
                 ? loc.Format("Dialog_Export_DlcBuilderProjectsWritten", paths.Project, extended)

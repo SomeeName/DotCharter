@@ -21,7 +21,14 @@ public readonly record struct AudioDeviceProbe(
     bool DesiredDevicePresent,
     bool EngineAlive,
     bool EngineOnDesiredDevice,
-    bool TopologyChanged);
+    bool TopologyChanged)
+{
+    /// <summary>The device list gained at least one entry since the previous
+    /// scan: something was plugged in. An unplugged ASIO interface keeps its
+    /// name in the list, so its own WASAPI endpoints coming back is the only
+    /// sign of the replug.</summary>
+    public bool DeviceAdded { get; init; }
+}
 
 public enum AudioDeviceRecoveryState
 {
@@ -54,11 +61,13 @@ public enum AudioDeviceRecoveryAction
 /// world every few seconds and feeds the result into <see cref="Tick"/>.
 ///
 /// Key behaviors:
-///  - A fresh loss arms one immediate recovery attempt (after debounce).
-///  - Repeated unplug/replug cannot stack restarts: attempts require
-///    <see cref="AudioDeviceRecoveryState.ReappearDebounce"/> consecutive
-///    "present" probes and the machine parks in RecoveryPending until the
-///    caller reports the outcome.
+///  - A fresh loss arms one immediate recovery attempt.
+///  - The device coming back starts the attempt on that same probe (the
+///    default debounce is one probe, so no settle wait). If that attempt fails
+///    because the driver was not ready yet, one quick retry follows two probes
+///    later before the normal back-off applies.
+///  - Repeated unplug/replug cannot stack restarts: the machine parks in
+///    RecoveryPending until the caller reports the outcome.
 ///  - A topology change during the back-off after a failed attempt (the
 ///    interface coming back) starts the next attempt without waiting the
 ///    back-off out.
@@ -84,8 +93,25 @@ public sealed class AudioDeviceRecoveryStateMachine
     // Set on a fresh loss and on every topology change; cleared when an
     // attempt starts so a failed attempt can't loop without new evidence.
     private bool _armed;
+    // Whether the previous probe saw the configured device in the list.
+    private bool _lastPresent = true;
+    // A probe saw the device come back since the last attempt started.
+    private bool _sightingSinceAttempt;
+    // The attempt now running was started by the device coming back.
+    private bool _attemptFromSighting;
+    // The one quick retry after a failed "it is back" attempt was used up.
+    private bool _quickRetryUsed;
 
     public AudioDeviceRecoveryState State { get; private set; } = AudioDeviceRecoveryState.Healthy;
+
+    /// <summary>
+    /// True when the last <see cref="Tick"/> was the first probe to see the lost
+    /// (or not yet used) configured device again: it reappeared in the list, or
+    /// a new device showed up while its name never left the list (ASIO). The
+    /// service logs this moment so the gap from replug to rebuild can be read
+    /// off the log.
+    /// </summary>
+    public bool SawDeviceReturn { get; private set; }
 
     /// <param name="debounceTicks">Consecutive "device present" probes required
     /// before a recovery attempt is issued (≥ 1).</param>
@@ -93,7 +119,7 @@ public sealed class AudioDeviceRecoveryStateMachine
     /// attempt before the machine returns to watching (≥ 1).</param>
     /// <param name="deadRetryTicks">Consecutive dead-engine probes after which a
     /// missing device re-arms a recovery attempt without a topology change (≥ 1).</param>
-    public AudioDeviceRecoveryStateMachine(int debounceTicks = 2, int cooldownTicks = 5, int deadRetryTicks = 10)
+    public AudioDeviceRecoveryStateMachine(int debounceTicks = 1, int cooldownTicks = 5, int deadRetryTicks = 10)
     {
         _debounceTicks = Math.Max(1, debounceTicks);
         _cooldownTicks = Math.Max(1, cooldownTicks);
@@ -101,6 +127,16 @@ public sealed class AudioDeviceRecoveryStateMachine
     }
 
     public AudioDeviceRecoveryAction Tick(AudioDeviceProbe probe)
+    {
+        var returned = probe.DesiredDevicePresent && (!_lastPresent || probe.DeviceAdded);
+        _lastPresent = probe.DesiredDevicePresent;
+        SawDeviceReturn = returned
+            && (State != AudioDeviceRecoveryState.Healthy || (probe.EngineAlive && !probe.EngineOnDesiredDevice));
+        if (SawDeviceReturn) _sightingSinceAttempt = true;
+        return TickState(probe);
+    }
+
+    private AudioDeviceRecoveryAction TickState(AudioDeviceProbe probe)
     {
         switch (State)
         {
@@ -113,6 +149,8 @@ public sealed class AudioDeviceRecoveryStateMachine
                     State = AudioDeviceRecoveryState.DeviceMissing;
                     _armed = true;
                     _debounce = 0;
+                    _quickRetryUsed = false;
+                    _sightingSinceAttempt = false;
                     return AudioDeviceRecoveryAction.ReportLost;
                 }
                 if (!probe.EngineOnDesiredDevice
@@ -175,6 +213,8 @@ public sealed class AudioDeviceRecoveryStateMachine
         _cooldown = 0;
         _deadTicks = 0;
         _armed = false;
+        _quickRetryUsed = false;
+        _sightingSinceAttempt = false;
     }
 
     /// <summary>
@@ -186,6 +226,14 @@ public sealed class AudioDeviceRecoveryStateMachine
     {
         if (State != AudioDeviceRecoveryState.RecoveryPending) return;
         State = AudioDeviceRecoveryState.Cooldown;
+        // The attempt started on the very first probe that saw the device back,
+        // with no settle wait. If the driver was not ready yet, try once more
+        // two probes later instead of backing off for the full time.
+        if (_attemptFromSighting && !_quickRetryUsed)
+        {
+            _quickRetryUsed = true;
+            _armed = true;
+        }
         // A topology change seen while the attempt ran (the interface was
         // replugged during it) is the evidence the back-off waits for, so the
         // back-off shrinks to a single probe instead of losing that replug.
@@ -204,6 +252,8 @@ public sealed class AudioDeviceRecoveryStateMachine
         _cooldown = 0;
         _deadTicks = 0;
         _armed = false;
+        _quickRetryUsed = false;
+        _sightingSinceAttempt = false;
     }
 
     private AudioDeviceRecoveryAction TickCooldown(AudioDeviceProbe probe)
@@ -240,6 +290,8 @@ public sealed class AudioDeviceRecoveryStateMachine
     private AudioDeviceRecoveryAction StartAttempt()
     {
         State = AudioDeviceRecoveryState.RecoveryPending;
+        _attemptFromSighting = _sightingSinceAttempt;
+        _sightingSinceAttempt = false;
         _armed = false;
         _debounce = 0;
         _deadTicks = 0;

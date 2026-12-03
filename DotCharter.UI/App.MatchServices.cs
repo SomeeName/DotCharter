@@ -146,33 +146,6 @@ public partial class App
             options: null,
             artifacts: sp.GetRequiredService<IMatchResultStore>()));
 
-        // ---- generate lane (W6) ----------------------------------------------
-        // One Rocksmith in-game tone per placed tone change. The MODEL boundary is
-        // IRsToneMapper: features + context in, a catalogue-valid RsTone out. It
-        // resolves the tone-design provider PER CALL (AiProviderResolution) so a
-        // provider change in Settings takes effect without rebuilding the container,
-        // and so a machine with no provider configured fails with that sentence
-        // rather than at construction.
-        services.AddSingleton<DotCharter.Services.Ai.Generate.IRsToneMapper>(sp =>
-            new DotCharter.Services.Ai.Generate.LanguageModelRsToneMapper(
-                () => DotCharter.Tone.Ai.AiProviderResolution.Create(
-                    sp.GetRequiredService<DotCharter.Tone.Ai.IToneDesignModelFactory>(),
-                    () => sp.GetRequiredService<IConfigurationService>().LoadAppConfig(),
-                    out _),
-                DescribeToneProvider(sp)));
-
-        // The lane's entry point. The renderer + similarity are the MATCH lane's, so
-        // a generated tone's confidence is the same W5b scale a matched one reports
-        // and means the same thing.
-        services.AddSingleton<DotCharter.Services.Ai.Generate.IRsToneGenerator>(sp =>
-            new DotCharter.Services.Ai.Generate.RsToneGenerator(
-                sp.GetRequiredService<DotCharter.Services.Ai.Match.IStemIsolator>(),
-                sp.GetRequiredService<DotCharter.Services.Ai.Generate.IRsToneMapper>(),
-                sp.GetRequiredService<ILocalizationService>(),
-                evidence: null,
-                renderer: sp.GetRequiredService<DotCharter.Services.Ai.Match.IRigRenderer>(),
-                similarity: sp.GetRequiredService<DotCharter.Services.Ai.Match.IToneSimilarity>()));
-
         // ---- prior lane ------------------------------------------------------
         // Knowledge before measurement: the language model guesses the rig, the
         // matcher starts from that guess, the model explains the result.
@@ -225,23 +198,5 @@ public partial class App
             sp.GetRequiredService<DotCharter.Services.Ai.Match.IToneMatcher>(),
             sp.GetRequiredService<ILocalizationService>(),
             sp.GetService<DotCharter.Services.Ai.Match.IToneMatchPriorSource>()));
-    }
-
-    /// <summary>One line naming the configured provider and model, for a generated
-    /// tone's provenance and the run report. Resolved lazily and defensively: a
-    /// machine with nothing configured still gets a description rather than an
-    /// exception at container build.</summary>
-    private static string DescribeToneProvider(IServiceProvider sp)
-    {
-        try
-        {
-            var settings = DotCharter.Tone.Ai.AiProviderResolution.SettingsOf(
-                () => sp.GetRequiredService<IConfigurationService>().LoadAppConfig());
-            return $"{settings.Kind}:{settings.ModelId}";
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
-        {
-            return "ai:unconfigured";
-        }
     }
 }

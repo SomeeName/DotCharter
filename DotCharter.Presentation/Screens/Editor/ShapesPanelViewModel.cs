@@ -190,6 +190,7 @@ public sealed partial class ShapesPanelViewModel : ObservableObject, IShapePanel
         var previous = new Dictionary<ChordTemplate, ShapePanelRowViewModel>(ReferenceEqualityComparer.Instance);
         foreach (var row in _allRows) previous[row.Template] = row;
         var rows = new List<ShapePanelRowViewModel>(entries.Count);
+        var colors = StringColorLayout.Of(arrangement);
         foreach (var entry in entries)
         {
             var row = previous.TryGetValue(entry.Template, out var kept) ? kept : new ShapePanelRowViewModel(entry.Template, this, _localization);
@@ -198,7 +199,7 @@ public sealed partial class ShapesPanelViewModel : ObservableObject, IShapePanel
             var suggested = entry.Template.Name.Length == 0 && !entry.Template.Unnamed
                 ? NewChordNames.Suggest(arrangement, entry.Template.Frets, naming)
                 : "";
-            row.Update(entry, issue, keeper, arrangement.StringCount, suggested);
+            row.Update(entry, issue, keeper, arrangement.StringCount, colors, suggested);
             rows.Add(row);
         }
 

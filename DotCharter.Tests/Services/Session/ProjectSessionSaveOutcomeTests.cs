@@ -1,6 +1,5 @@
 ﻿using System.Collections.ObjectModel;
 using DotCharter.Core.Domain.Vocals;
-using DotCharter.Services.Ai.Chat;
 using DotCharter.Services.Diagnostics;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Export;
@@ -408,91 +407,6 @@ public sealed partial class ProjectSessionSaveOutcomeTests : IDisposable
         // A second Save As back onto a path that already holds them copies nothing twice.
         Assert.Equal(0, h.Checkpoints.CopyTo(projectPath, picked));
     }
-
-    /// <summary>
-    ///     #633: the AI chats live beside the project (<c>ai-chats/&lt;chart id&gt;/</c>) and Save As
-    ///     keeps the chart id, so a Save As into another folder opened with an empty chat history.
-    ///     They are COPIED: the chat history, now reading the new folder, lists both, and the old
-    ///     project's files are byte-for-byte what they were.
-    /// </summary>
-    [Fact]
-    public async Task SaveAs_IntoAnotherFolder_CarriesTheChartsAiChats_AndLeavesTheOriginals()
-    {
-        var h = CreateHarness(out var projectPath);
-        var chats = new AiChatHistory(new ProjectStateAiChatChartSource(h.State));
-        var first = await SaveChat(chats, "Mark the sections");
-        var second = await SaveChat(chats, "Finger the chorus");
-        var oldFolder = ChatFolder(h, projectPath);
-        var before = Directory.GetFiles(oldFolder).ToDictionary(f => Path.GetFileName(f), File.ReadAllBytes);
-        Assert.Equal(2, before.Count);
-        var picked = Path.Combine(_tempDir, "Somewhere Else", "copy.rscp");
-        Directory.CreateDirectory(Path.GetDirectoryName(picked)!);
-
-        Assert.True(await h.Session.Saver.SaveToPickedPathAsync(picked));
-
-        var listing = await chats.ListAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(AiChatStatus.Ok, listing.Status);
-        Assert.Empty(listing.Refused);
-        Assert.Equal(new[] { first.Id, second.Id }.Order(), listing.Conversations.Select(c => c.Id).Order());
-        foreach (var (name, bytes) in before) Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(oldFolder, name)));
-        Assert.Empty(Directory.GetFiles(ChatFolder(h, picked), "*.carrying"));
-    }
-
-    /// <summary>#633: a conversation already at the target is never replaced; the others still come over.</summary>
-    [Fact]
-    public async Task SaveAs_LeavesAChatAlreadyAtTheTargetAlone_AndCarriesTheRest()
-    {
-        var h = CreateHarness(out _);
-        var chats = new AiChatHistory(new ProjectStateAiChatChartSource(h.State));
-        var first = await SaveChat(chats, "Mark the sections");
-        var second = await SaveChat(chats, "Finger the chorus");
-        var picked = Path.Combine(_tempDir, "Somewhere Else", "copy.rscp");
-        var targetFolder = ChatFolder(h, picked);
-        Directory.CreateDirectory(targetFolder);
-        var theirs = AiChatJson.Serialize(first with { Title = "Already here" });
-        await File.WriteAllBytesAsync(Path.Combine(targetFolder, first.Id + ".json"), theirs, TestContext.Current.CancellationToken);
-
-        Assert.True(await h.Session.Saver.SaveToPickedPathAsync(picked));
-
-        Assert.Equal(theirs, File.ReadAllBytes(Path.Combine(targetFolder, first.Id + ".json")));
-        var listing = await chats.ListAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(["Already here", "Finger the chorus"], listing.Conversations.Select(c => c.Title).Order());
-        Assert.Contains(listing.Conversations, c => c.Id == second.Id);
-        Assert.Contains(h.Logger.Entries, e => e.Message.Contains("carried 1 AI chat(s)", StringComparison.Ordinal) &&
-                                               e.Message.Contains("1 already there", StringComparison.Ordinal));
-    }
-
-    /// <summary>#633: a copy that fails never fails the save, never loses a chat, and is logged.</summary>
-    [Fact]
-    public async Task SaveAs_WhoseChatCopyFails_StillSaves_KeepsTheOriginals_AndLogsIt()
-    {
-        var h = CreateHarness(out var projectPath);
-        var chats = new AiChatHistory(new ProjectStateAiChatChartSource(h.State));
-        await SaveChat(chats, "Mark the sections");
-        var oldFolder = ChatFolder(h, projectPath);
-        var before = Directory.GetFiles(oldFolder).ToDictionary(f => Path.GetFileName(f), File.ReadAllBytes);
-        var targetDir = Path.Combine(_tempDir, "Somewhere Else");
-        Directory.CreateDirectory(targetDir);
-        // A FILE where the chats' folder has to go: every copy under it throws.
-        await File.WriteAllTextAsync(Path.Combine(targetDir, ".dotcharter"), "not a folder", TestContext.Current.CancellationToken);
-
-        Assert.True(await h.Session.Saver.SaveToPickedPathAsync(Path.Combine(targetDir, "copy.rscp")));
-
-        foreach (var (name, bytes) in before) Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(oldFolder, name)));
-        Assert.Contains(h.Logger.Entries, e => e.Level == "WARN" &&
-                                               e.Message.Contains("could not carry an AI chat", StringComparison.Ordinal));
-    }
-
-    private static async Task<AiChatConversation> SaveChat(AiChatHistory chats, string text)
-    {
-        var conversation = chats.StartNew("claude-sonnet-5-5")!
-            .Append(new AiChatTurn(AiChatRole.User, text, DateTimeOffset.UtcNow));
-        Assert.Equal(AiChatStatus.Ok, (await chats.SaveAsync(conversation, TestContext.Current.CancellationToken)).Status);
-        return conversation;
-    }
-
-    private static string ChatFolder(Harness h, string projectPath) =>
-        Path.Combine(Path.GetDirectoryName(projectPath)!, ".dotcharter", "ai-chats", h.State.ActiveProject!.ProjectId);
 
     /// <summary>The untitled bucket is shared by every unsaved session, so a first save claims none of it.</summary>
     [Fact]

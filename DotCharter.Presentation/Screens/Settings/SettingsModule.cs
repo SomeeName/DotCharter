@@ -108,6 +108,14 @@ public static class SettingsModule
             sp.GetService<IToneDesignModelFactory>(),
             sp.GetService<IToneDesignService>(),
             sp.GetService<IAppLogger>()));
+        // AI apps (MCP): the switch, the status and the setup to copy.
+        RegisterTab<IAiAppsSettingsScreen, AiAppsSettingsViewModel>(services, sp => new AiAppsSettingsViewModel(
+            sp.GetRequiredService<IConfigurationService>(),
+            sp.GetRequiredService<ILocalizationService>(),
+            sp.GetRequiredService<IUiDispatcher>(),
+            sp.GetRequiredService<DotCharter.Services.Online.AiApps.IAiAppServer>(),
+            sp.GetRequiredService<ISystemClipboard>(),
+            sp.GetRequiredService<IAppLogger>()));
     }
 
     /// <summary>A tab is one instance per host scope, reachable as its contract, as a tab and as a change source.</summary>

@@ -20,7 +20,7 @@ public sealed class IssuesTabVerdictTests
 {
     // Design D splits the tab into its cards' views: read them all as one.
     private static string Markup() => string.Concat(
-        new[] { "IssuesInspectorView", "IssuesListView", "IssuesDetailView", "IssuesProjectView", "IssuesReviewView" }
+        new[] { "IssuesInspectorView", "IssuesListView", "IssuesDetailView", "IssuesProjectView" }
             .Select(view => UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "Views", "Editor",
                 "Inspector", view + ".axaml")))));
 

@@ -1,6 +1,4 @@
 using System.Collections.ObjectModel;
-using DotCharter.Services.Ai.Generate;
-using DotCharter.Services.Ai.Match;
 using DotCharter.Services.Audio.LivePlay;
 using DotCharter.Tone.Audio.Dsp.Tones;
 using DotCharter.Tone.Audio.Tuner;
@@ -144,15 +142,5 @@ public sealed class GuitarPathBassListeningTests
         Assert.False(ArrangementBassTones.IsBassPart(soloProject, solo));
         var (project, arrangement) = WithTones(Tone("b_std", "Amp_MarshallJCM800", ArrangementBassTones.BassDescriptor));
         Assert.False(ArrangementBassTones.IsBassPart(project, arrangement));
-    }
-
-    [Fact]
-    public void A_tone_is_measured_off_the_bass_stem_for_a_bass_part()
-    {
-        Assert.Equal(ToneStems.Bass, AiToneGenerationRun.StemFor(GuitarPathBassShapes.SixStringBassOnAltRhythm()));
-        Assert.Equal(ToneStems.Guitar, AiToneGenerationRun.StemFor(GuitarPathBassShapes.GuitarRhythm()));
-
-        var (project, arrangement) = WithTones(Tone("bass", "Bass_Amp_CH350B", ArrangementBassTones.BassDescriptor));
-        Assert.Equal(ToneStems.Bass, AiToneGenerationRun.StemFor(arrangement, project));
     }
 }

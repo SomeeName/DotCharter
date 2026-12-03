@@ -17,7 +17,6 @@ MARGIN = 28
 # output name: (raw shot, crop box in raw pixels or None for the whole window, output width, corner radius)
 SHOTS = {
     "hero": ("hero", None, 1600, 22),
-    "ai-chat": ("chat", None, 960, 14),
     "seven-string": ("seven", None, 960, 14),
     "library": ("library", None, 960, 14),
     "song-select": ("songselect", None, 960, 14),

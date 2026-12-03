@@ -168,11 +168,6 @@ public sealed class PluralStringTests
         ("Status_PowerChordBigCreatedOne", "Status_PowerChordBigCreated"),
         ("Settings_StemModels_CacheUsageOne", "Settings_StemModels_CacheUsage"),
         ("Settings_StemModels_CacheClearedOne", "Settings_StemModels_CacheCleared"),
-        ("Dialog_Tones_GenerateDoneOne", "Dialog_Tones_GenerateDone"),
-        ("Dialog_Tones_GenerateSkippedOne", "Dialog_Tones_GenerateSkipped"),
-        ("Dialog_Tones_GenerateSilentOne", "Dialog_Tones_GenerateSilent"),
-        ("Dialog_Tones_GenerateNoisyOne", "Dialog_Tones_GenerateNoisy"),
-        ("Dialog_Tones_GenerateTooShortOne", "Dialog_Tones_GenerateTooShort"),
         ("Dialog_Tones_ImportResultOne", "Dialog_Tones_ImportResult"),
         ("LibraryDoctor_HealthyOne", "LibraryDoctor_Healthy"),
         ("Status_PropagatePhraseAppliedOne", "Status_PropagatePhraseApplied"),
@@ -183,7 +178,6 @@ public sealed class PluralStringTests
         ("Diagnostics_ExportedOne", "Diagnostics_Exported"),
         ("Status_RefretAppliedOne", "Status_RefretApplied"),
         ("EofExport_DoneLossyOne", "EofExport_DoneLossy"),
-        ("ToneGenerate_DoneOne", "ToneGenerate_Done"),
         ("Status_MeasuresAddedAtStartOne", "Status_MeasuresAddedAtStart"),
         ("Status_MeasuresAddedAtEndOne", "Status_MeasuresAddedAtEnd"),
         ("Status_MeasuresAddedAtEndPastAudioOne", "Status_MeasuresAddedAtEndPastAudio"),
@@ -208,28 +202,10 @@ public sealed class PluralStringTests
         ("ChordTemplate_Reach_HandShapesOne", "ChordTemplate_Reach_HandShapes"),
         // #477: the chord-shape palette reshaping the selection ("Reshaped 3 selected sounds to G.").
         ("ChordShapes_Status_ReshapedOne", "ChordShapes_Status_Reshaped"),
-        // #506: the AI chart pass review card: a section row's changes and the checks' rejections.
-        ("AiChartReview_AnchorsOne", "AiChartReview_Anchors"),
-        ("AiChartReview_FingeringsOne", "AiChartReview_Fingerings"),
-        ("AiChartReview_NamesOne", "AiChartReview_Names"),
-        ("AiChartReview_FailedOne", "AiChartReview_Failed"),
-        // #560: the AI chat's reply to an instruction ("I propose changes in 2 sections:").
-        ("AiChat_Proposed_One", "AiChat_Proposed_Many"),
         // #232: the EOF import dialog's vocal track row ("PART VOCALS (42 lyrics)").
         ("Dialog_EofImport_VocalTrack_One", "Dialog_EofImport_VocalTrack_Many"),
         ("Dialog_EofImport_Track_One", "Dialog_EofImport_Track_Many"),
         ("Dialog_MidiImport_SummaryOne", "Dialog_MidiImport_Summary"),
-        ("AiChat_Count_NotesOne", "AiChat_Count_Notes"),
-        ("AiChat_Count_ChordsOne", "AiChat_Count_Chords"),
-        // #561: the chat's reply to a sections & phrases instruction, and the changes the checks refused.
-        ("AiChat_StructureProposed_One", "AiChat_StructureProposed_Many"),
-        ("AiStructure_FailedOne", "AiStructure_Failed"),
-        // #803: the findings a pass or an Accept left in its range.
-        ("AiChat_Leftovers_One", "AiChat_Leftovers_Many"),
-        ("AiChat_TypedTargets_One", "AiChat_TypedTargets_Many"),
-        // #614: the chat's reply to a Tones instruction, and the tones the gate refused.
-        ("AiChat_TonesProposed_One", "AiChat_TonesProposed_Many"),
-        ("AiTones_FailedOne", "AiTones_Failed"),
         // #314: the analysis monitor's per-string confidence tooltip ("over the last 5 judged notes").
         ("LivePlay_Monitor_StringConfidenceOne", "LivePlay_Monitor_StringConfidence"),
         // #618: the Issues tab's fix menu ("Re-finger 1-3, as 4 other chords play it").
@@ -239,7 +215,6 @@ public sealed class PluralStringTests
         // #646: a Play Mode setlist's song count on Song Select.
         ("PlayMode_Setlist_SongsOne", "PlayMode_Setlist_SongsFmt"),
         // The AI tone confirmation: how many tones the model proposes.
-        ("ToneGenerate_ConfirmOne", "ToneGenerate_Confirm"),
         // Linked measures: a group's length, the toast, the Inspector line, Link identical measures.
         ("LinkPanel_MeasuresOne", "LinkPanel_MeasuresFmt"),
         ("LinkToast_ChangedOne", "LinkToast_ChangedFmt"),
@@ -251,6 +226,9 @@ public sealed class PluralStringTests
         ("LinkGroups_MeasuresOne", "LinkGroups_Measures"),
         ("Status_LinkSuggestionsLinkedOne", "Status_LinkSuggestionsLinked"),
         // Clean up shapes: the dialog's summary, its Apply caption and the status after Apply.
+        ("Proposals_Change", "Proposals_Changes"),
+        ("Proposals_Tone_UseOne", "Proposals_Tone_Uses"),
+        ("Proposals_Tone_MoreOne", "Proposals_Tone_More"),
         ("ShapeCleanup_SummaryDuplicatesOne", "ShapeCleanup_SummaryDuplicates"),
         ("ShapeCleanup_ApplyOne", "ShapeCleanup_Apply"),
         ("ShapeCleanup_Status_AppliedOne", "ShapeCleanup_Status_Applied"),

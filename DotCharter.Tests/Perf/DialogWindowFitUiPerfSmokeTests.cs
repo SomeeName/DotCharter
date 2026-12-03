@@ -129,6 +129,102 @@ public sealed class DialogWindowFitUiPerfSmokeTests
     }
 
     /// <summary>
+    ///     #1097: every hosted dialog's footer actions and its other ghost buttons wear the Fire
+    ///     ghost theme (the footer's Primary gets <c>FirePrimaryButton</c> from its style). No
+    ///     button in a hosted dialog wears <c>SubtleButton</c>, <c>SecondaryButton</c> or
+    ///     <c>PrimaryButton</c> (part 3 moved the body rows), and every shown ghost lays out non-zero.
+    /// </summary>
+    [Fact]
+    public async Task EveryHostedDialog_DressesItsActionsInFireThemes() =>
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            var legacy = new[] { "SubtleButton", "SecondaryButton", "PrimaryButton" }
+                .Select(k => Application.Current!.TryGetResource(k, null, out var found) ? found : null).OfType<object>().ToList();
+            var ghost = Application.Current!.FindResource("FireGhostButton");
+            var offenders = new List<string>();
+            var actions = 0;
+            var hosted = from e in ScreenCatalog.Default.Entries
+                         where e.Kind == ScreenKind.Dialog && e.ViewType.Namespace == typeof(SetBpmDialogView).Namespace
+                         from v in FakeScreens.VariantsOf(e.Contract)
+                         select (e, v.Name);
+            foreach (var (entry, variant) in hosted)
+            {
+                WithDialogInWindow(entry, variant, 1280, 720, (view, _) =>
+                {
+                    foreach (var button in view.GetLogicalDescendants().OfType<Button>())
+                    {
+                        var where = $"{entry.ViewType.Name}/{variant}: {button.Name ?? button.Content?.ToString()}";
+                        if (legacy.Any(t => ReferenceEquals(t, button.Theme)))
+                            offenders.Add($"{where} wears a legacy theme");
+                        if (!button.Classes.Contains("FireGhost")) continue;
+                        actions++;
+                        if (!ReferenceEquals(button.Theme, ghost)) offenders.Add($"{where} is FireGhost without FireGhostButton");
+                        // A step that hides its form by collapsing a host (Cover's crop step) never arranges it.
+                        var shown = button.IsEffectivelyVisible && button.GetVisualAncestors().OfType<Control>()
+                            .TakeWhile(a => a != view).All(a => a.Bounds is { Width: > 1, Height: > 1 });
+                        if (shown && button.Bounds is not { Width: > 1, Height: > 1 })
+                            offenders.Add($"{where} laid out as {button.Bounds}");
+                    }
+                });
+            }
+
+            Assert.True(actions >= 60, $"only {actions} FireGhost dialog buttons were seen");
+            Assert.True(offenders.Count == 0, "Dialog buttons off the Fire themes:\n  " + string.Join("\n  ", offenders));
+        }, CancellationToken.None);
+
+    /// <summary>
+    ///     #1097: moving a footer action to another theme family must not move the footer. Every
+    ///     shown footer action (not a <c>DlgLink</c>) is exactly <c>FireActionHeight</c> tall, so
+    ///     Cancel matches the Primary beside it, and no action slot is taller than that row, so the
+    ///     footer keeps the height it had on the legacy themes.
+    /// </summary>
+    [Fact]
+    public async Task EveryHostedDialogFooter_KeepsOneButtonHeight_AndItsOldHeight() =>
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            var row = Assert.IsType<double>(Application.Current!.FindResource("FireActionHeight"));
+            var offenders = new List<string>();
+            var footers = 0;
+            var hosted = from e in ScreenCatalog.Default.Entries
+                         where e.Kind == ScreenKind.Dialog && e.ViewType.Namespace == typeof(SetBpmDialogView).Namespace
+                         from v in FakeScreens.VariantsOf(e.Contract)
+                         select (e, v.Name);
+            foreach (var (entry, variant) in hosted)
+            {
+                WithDialogInWindow(entry, variant, 1280, 720, (view, _) =>
+                {
+                    foreach (var footer in view.GetLogicalDescendants().OfType<Border>()
+                                 .Where(b => b.Classes.Contains("DialogFooter") && b.IsEffectivelyVisible && b.Bounds.Height > 0))
+                    {
+                        footers++;
+                        var where = $"{entry.ViewType.Name}/{variant}";
+                        var buttons = footer.GetLogicalDescendants().OfType<Button>()
+                            .Where(b => b.IsEffectivelyVisible && !b.Classes.Contains("DlgLink") && b.Parent is StackPanel p
+                                        && (p.Classes.Contains("DlgActions") || p.Classes.Contains("DlgActionsLeft")))
+                            .ToList();
+                        foreach (var b in buttons.Where(b => Math.Abs(b.Bounds.Height - row) > 0.5))
+                            offenders.Add($"{where}: {b.Name ?? b.Content?.ToString()} is {b.Bounds.Height:0.#} px, not {row}");
+                        // The action slots are what a theme change can grow; a footer's meta line or
+                        // status block keeps its own height. A slot taller than the row grows the footer.
+                        foreach (var slot in footer.GetLogicalDescendants().OfType<StackPanel>()
+                                     .Where(p => p.IsEffectivelyVisible && (p.Classes.Contains("DlgActions") || p.Classes.Contains("DlgActionsLeft")))
+                                     .Where(p => p.Bounds.Height > SlotLimit(p, row) + 0.5))
+                        {
+                            offenders.Add($"{where}: an action slot is {slot.Bounds.Height:0.#} px, taller than {row}");
+                        }
+                    }
+                });
+            }
+
+            Assert.True(footers >= 60, $"only {footers} dialog footers were measured");
+            Assert.True(offenders.Count == 0, "Dialog footers changed size:\n  " + string.Join("\n  ", offenders));
+        }, CancellationToken.None);
+
+    /// <summary>A slot may be as tall as the row or as its tallest block that is not a button (a status line).</summary>
+    private static double SlotLimit(Panel slot, double row) =>
+        Math.Max(row, slot.Children.Where(c => c.IsVisible && c is not Button).Select(c => c.Bounds.Height).DefaultIfEmpty(0).Max());
+
+    /// <summary>
     ///     The painted-bounds reading the dialogs are graded by, on a fixture where the answer is
     ///     known: a 100 px StackPanel holding 160 px of children paints to y 160 and is seen, and a
     ///     100 px Viewbox (not clipping) scaling a 1000 px child paints to y 100 and is not — though
@@ -342,5 +438,11 @@ public sealed class DialogWindowFitUiPerfSmokeTests
         Assert.NotNull(frame);
         frame.Save(Path.Combine(dir, Path.ChangeExtension(file, $"{HeadlessSessionFixture.SweptCulture}.png")),
             new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        // #1097: beside each capture, every shown button's laid-out size and type metrics, so a
+        // theme move can be compared before and after by number, not only by eye.
+        var metrics = root.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.IsEffectivelyVisible && b.Bounds is { Width: > 0, Height: > 0 })
+            .Select(b => $"{b.Name ?? b.Content?.ToString()}	{b.Bounds.Width:0.##}x{b.Bounds.Height:0.##}	{b.FontSize:0.##} {b.FontWeight}	{b.Padding}");
+        File.WriteAllLines(Path.Combine(dir, Path.ChangeExtension(file, $"{HeadlessSessionFixture.SweptCulture}.metrics.txt")), metrics);
     }
 }

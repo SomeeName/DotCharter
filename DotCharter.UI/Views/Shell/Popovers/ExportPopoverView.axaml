@@ -48,11 +48,6 @@
                     AutomationProperties.Name="{localization:Loc Menu_ExportSheetPdf}" Click="OnRowClick">
                 <TextBlock Classes="FirePopoverOptionName" Text="{localization:Loc Menu_ExportSheetPdf}" />
             </Button>
-            <Button Theme="{StaticResource FirePopoverOptionButton}" Classes="FirePopoverOption"
-                    Command="{Binding Export.CaptureHighwayScreenshotCommand}"
-                    AutomationProperties.Name="{localization:Loc Menu_Screenshot}" Click="OnRowClick">
-                <TextBlock Classes="FirePopoverOptionName" Text="{localization:Loc Menu_Screenshot}" />
-            </Button>
         </StackPanel>
     </controls:FirePopover>
 </UserControl>

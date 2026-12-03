@@ -53,7 +53,7 @@
                             <TextBox Grid.Column="0" Text="{Binding ComparedFileName, Mode=OneWay}" IsReadOnly="True"
                                      AutomationProperties.Name="{localization:Loc Dialog_Section_Source}"
                                      PlaceholderText="{localization:Loc Dialog_ChartDiff_FileWatermark}" />
-                            <Button Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle Compact"
+                            <Button Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact"
                                     Content="{localization:Loc Action_Browse}"
                                     Command="{Binding BrowseFileCommand}" />
                         </Grid>

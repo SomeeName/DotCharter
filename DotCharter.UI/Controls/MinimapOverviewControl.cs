@@ -907,6 +907,7 @@ public class MinimapOverviewControl : Control
         // 4-string bass in a project with a 6-string lead is the case that made
         // the project-level copy (now removed) wrong. See the note on ChartData.
         var stringCount = StringDigitTargeting.StringCountOf(editor.ActiveArrangement);
+        var colors = StringColorLayout.Of(editor.ActiveArrangement);
         var laneHeight = height / stringCount;
         var markHeight = Math.Max(2, laneHeight * 0.32);
         var stringBrushes = StringBrushes;
@@ -920,7 +921,7 @@ public class MinimapOverviewControl : Control
                 var sustainWidth = Math.Max(2,
                     ((chord.Position + chordNote.Sustain).GetPositionMs(editor.Beats) -
                      chord.Position.GetPositionMs(editor.Beats)) * scale);
-                var brush = stringBrushes[ChartTheme.StringSlot(chordNote.StringIndex, stringCount)];
+                var brush = stringBrushes[ChartTheme.StringSlot(chordNote.StringIndex, colors)];
                 context.DrawRectangle(brush, null, new Rect(x, y, sustainWidth, markHeight));
             }
         }
@@ -931,7 +932,7 @@ public class MinimapOverviewControl : Control
             var x = note.Position.GetPositionMs(editor.Beats) * scale;
             var sustainWidth = Math.Max(2,
                 (note.EndPosition.GetPositionMs(editor.Beats) - note.Position.GetPositionMs(editor.Beats)) * scale);
-            var brush = stringBrushes[ChartTheme.StringSlot(note.StringIndex, stringCount)];
+            var brush = stringBrushes[ChartTheme.StringSlot(note.StringIndex, colors)];
             context.DrawRectangle(brush, null, new Rect(x, y, sustainWidth, markHeight));
         }
     }
@@ -950,6 +951,7 @@ public class MinimapOverviewControl : Control
         // 4-string bass in a project with a 6-string lead is the case that made
         // the project-level copy (now removed) wrong. See the note on ChartData.
         var stringCount = StringDigitTargeting.StringCountOf(editor.ActiveArrangement);
+        var colors = StringColorLayout.Of(editor.ActiveArrangement);
         var laneHeight = body.Height / stringCount;
         var markHeight = Math.Max(3, laneHeight * 0.55);
         var halo = SelectionHaloBrush;
@@ -961,7 +963,7 @@ public class MinimapOverviewControl : Control
                 note.Position.GetPositionMs(editor.Beats) * scale,
                 Math.Max(3, (note.EndPosition.GetPositionMs(editor.Beats) -
                              note.Position.GetPositionMs(editor.Beats)) * scale),
-                stringCount, laneHeight, markHeight, flipStrings);
+                colors, laneHeight, markHeight, flipStrings);
         }
 
         foreach (var chord in editor.SelectedChords)
@@ -972,19 +974,20 @@ public class MinimapOverviewControl : Control
                 chord.Position.GetPositionMs(editor.Beats) * scale,
                 Math.Max(3, ((chord.Position + cn.Sustain).GetPositionMs(editor.Beats) -
                              chord.Position.GetPositionMs(editor.Beats)) * scale),
-                stringCount, laneHeight, markHeight, flipStrings);
+                colors, laneHeight, markHeight, flipStrings);
             }
         }
     }
 
     private static void DrawSelectedMarker(DrawingContext context, IBrush halo, IBrush[] stringBrushes,
-        int stringIndex, double x, double w, int stringCount, double laneHeight, double markHeight, bool flipStrings)
+        int stringIndex, double x, double w, StringColorLayout colors, double laneHeight, double markHeight, bool flipStrings)
     {
+        var stringCount = colors.StringCount;
         var y = MarkTop(stringIndex, stringCount, laneHeight * stringCount, markHeight, flipStrings);
         // White halo + opaque coloured core makes the selection unmistakable
         // even at minimap scale.
         context.DrawRectangle(halo, null, new Rect(x - 1.5, y - 1.5, w + 3, markHeight + 3));
-        var brush = stringBrushes[ChartTheme.StringSlot(stringIndex, stringCount)];
+        var brush = stringBrushes[ChartTheme.StringSlot(stringIndex, colors)];
         context.DrawRectangle(brush, null, new Rect(x, y, w, markHeight));
     }
 

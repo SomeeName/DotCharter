@@ -1,13 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
-using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using DotCharter.Presentation.Contracts.Settings;
 using DotCharter.UI;
 using DotCharter.UI.Views.Dialogs;
-using DotCharter.UI.Views.PlayMode.Screens;
 using DotCharter.UI.Views.Settings;
 using DotCharter.UI.Views.Shell;
 
@@ -17,8 +15,8 @@ namespace DotCharter.Tests.Perf;
 ///     A batch of layout and style faults the 2026-11-06 capture review found (#330, #331, #332, #333,
 ///     #334, #335), each pinned by what the user sees: the Tracks chip fits the rail, the search
 ///     placeholder stops before its badge, a radio's label and unchecked ring are readable on the dark
-///     surfaces, the onboarding role pair holds exactly one choice, and the Count-in segments sit inside
-///     their frame. Width-shaped, so this class is in the release's de-DE / ja-JP layout filter.
+///     surfaces, and the onboarding role pair holds exactly one choice. (The Count-in segments went
+///     with Play Mode's old settings panes; its window now draws Settings ▸ Play.) Width-shaped, so this class is in the release's de-DE / ja-JP layout filter.
 /// </summary>
 [Collection("HeadlessUI")]
 public sealed class LayoutShellBatchUiPerfSmokeTests
@@ -142,35 +140,6 @@ public sealed class LayoutShellBatchUiPerfSmokeTests
                 var stroke = Assert.IsType<SolidColorBrush>(ring.Stroke).Color;
                 Assert.Equal(Colour(app, "BorderDefaultColor"), stroke);
                 Assert.NotEqual(Colors.Black, stroke);
-            }
-            finally
-            {
-                window.Close();
-            }
-        }, CancellationToken.None);
-
-    [Fact]
-    public async Task TheCountInSegments_SitInsideTheirFrame_AndThePanel() =>
-        await HeadlessSessionFixture.Dispatch(() =>
-        {
-            const double panelWidth = 520;
-            var view = new GameSettingsAudioView();
-            var host = new Border { Width = panelWidth, Child = view };
-            var window = NarrowWidthLayout.NewWindow(panelWidth + 40, 900, host);
-            foreach (var grammar in new[] { "avares://DotCharter/Styles/SongListHeaderStyles.axaml", "avares://DotCharter/Views/PlayMode/PlayModeStyles.axaml" })
-                window.Styles.Add(new StyleInclude(new Uri("avares://DotCharter/")) { Source = new Uri(grammar) });
-            try
-            {
-                window.Show();
-                NarrowWidthLayout.Settle(window);
-                var frame = NarrowWidthLayout.Named<Border>(view, "GameSettingsCountIn");
-                var (frameLeft, frameRight) = NarrowWidthLayout.Span(frame, view);
-                var items = frame.GetVisualDescendants().OfType<RadioButton>().ToList();
-                Assert.Equal(4, items.Count);
-                var (_, lastRight) = NarrowWidthLayout.Span(items[^1], view);
-                NarrowWidthLayout.Report($"count-in: frame {frameLeft:0.#}..{frameRight:0.#}, last segment ends {lastRight:0.#}, panel {view.Bounds.Width:0.#}");
-                Assert.True(lastRight <= frameRight + 0.5, $"the last Count-in segment ends at {lastRight:0.#} px, outside its frame that ends at {frameRight:0.#} px (#335).");
-                Assert.True(frameRight <= view.Bounds.Width + 0.5, $"the Count-in frame ends at {frameRight:0.#} px, past the panel edge at {view.Bounds.Width:0.#} px (#335).");
             }
             finally
             {

@@ -1,3 +1,5 @@
+using DotCharter.Services.Export.Rocksmith;
+
 namespace DotCharter.Services.Audio.LivePlay;
 
 /// <summary>
@@ -75,33 +77,51 @@ public sealed class LiveExpectedTimeline
     /// <summary>
     ///     The arrangement's phrase iterations as consecutive time spans
     ///     (each ends where the next begins; the last one is open-ended).
-    ///     Empty when the chart carries no phrase iterations.
+    ///     Empty when the chart carries no phrase iterations. Compares the levels phrase by
+    ///     phrase, so call it when a run or a level change is built, never per frame.
     /// </summary>
     public static List<LivePhraseSpan> BuildPhraseSpans(Arrangement arrangement, IList<BeatMarker> beats)
     {
-        var iterations = new List<(double Ms, int PhraseId)>(arrangement.PhraseIterations.Count);
+        var iterations = new List<(double Ms, PhraseMarkers.PhraseMarker Marker)>(arrangement.PhraseIterations.Count);
         foreach (var pi in arrangement.PhraseIterations)
-            iterations.Add((pi.Position.GetPositionMs(beats), pi.PhraseId));
+        {
+            var name = pi.PhraseId >= 0 && pi.PhraseId < arrangement.Phrases.Count
+                ? arrangement.Phrases[pi.PhraseId]
+                : $"phrase{pi.PhraseId}";
+            iterations.Add((pi.Position.GetPositionMs(beats), new PhraseMarkers.PhraseMarker(pi.Position, name)));
+        }
+
         iterations.Sort(static (a, b) => a.Ms.CompareTo(b.Ms));
+        var maxima = RsLevelLadder.PlayedMaxima(arrangement, [.. iterations.Select(i => i.Marker)]);
 
         var spans = new List<LivePhraseSpan>(iterations.Count);
         for (var i = 0; i < iterations.Count; i++)
         {
-            var (ms, phraseId) = iterations[i];
+            var (ms, (_, name)) = iterations[i];
             var end = i + 1 < iterations.Count ? iterations[i + 1].Ms : double.PositiveInfinity;
-            var name = phraseId >= 0 && phraseId < arrangement.Phrases.Count
-                ? arrangement.Phrases[phraseId]
-                : $"phrase{phraseId}";
             // A phrase without explicit metadata is assumed fully leveled —
             // clamping it to the default MaxDifficulty of 0 would silently
             // drop every chart without PhraseInfos to level 0.
             var maxDifficulty = arrangement.PhraseInfos.TryGetValue(name, out var info)
-                ? info.MaxDifficulty
+                ? RaisedMaximum(arrangement, info.MaxDifficulty, maxima[i])
                 : arrangement.Levels.Count - 1;
             spans.Add(new LivePhraseSpan(i, name, ms, end, Math.Max(0, maxDifficulty)));
         }
 
         return spans;
+    }
+
+    /// <summary>The stored maximum, raised to the index of the level the phrase is really
+    /// played up to when the stored one is below it.</summary>
+    private static int RaisedMaximum(Arrangement arrangement, int stored, int raised)
+    {
+        if (raised <= stored) return stored;
+        for (var i = 0; i < arrangement.Levels.Count; i++)
+        {
+            if (arrangement.Levels[i].DifficultyIndex == raised) return Math.Max(stored, i);
+        }
+
+        return stored;
     }
 
     /// <summary>

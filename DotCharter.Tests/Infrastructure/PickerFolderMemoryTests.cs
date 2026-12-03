@@ -14,7 +14,7 @@ public sealed class PickerFolderMemoryTests : IDisposable
 {
     private static readonly string[] NewSettings =
     [
-        "LastToneFileDir", "LastPsarcToneDir", "LastNamCaptureDir", "LastIrDir", "LastPresetDir", "LastReampDiDir",
+        "LastToneFileDir", "LastNamCaptureDir", "LastIrDir", "LastPresetDir", "LastReampDiDir",
         "LastProfileDir", "LastProfilePictureDir", "LastDiagnosticsDir", "LastBackupDir", "LastLyricsDir",
         "LastChartDiffDir", "LastConversionOutputDir", "LastDcSongDir"
     ];

@@ -44,7 +44,6 @@ public sealed class AudioSettingsApplyReachTests
         vm.SaveCommand.Execute(null);
 
         Assert.Equal("Speakers (Realtek)", config.AppConfig.WasapiOutputDeviceName);
-        Assert.Equal(0, config.AppConfig.WasapiOutputDevice);
         Assert.True(engine.AppliedConfigs.Count > 0,
             "The persisted output device changed, so the engine must be re-applied onto it.");
     }
@@ -59,7 +58,6 @@ public sealed class AudioSettingsApplyReachTests
             var (vm, config, engine) = NewVm();
             PinDeviceRows(config);
             config.AppConfig.WasapiInputDeviceName = "Old interface";
-            config.AppConfig.StreamingMirrorDevice = 0;
             config.AppConfig.StreamingMirrorDeviceName = "Old cable";
 
             vm.Open();
@@ -178,11 +176,8 @@ public sealed class AudioSettingsApplyReachTests
     private static void PinDeviceRows(FakeConfigurationService config)
     {
         var c = config.AppConfig;
-        c.WasapiOutputDevice = 0;
-        c.AsioOutputDevice = 0;
         c.WasapiInputDevice = 0;
         c.AsioInputDevice = 0;
-        c.StreamingMirrorDevice = -1;
     }
 
     private static void SetLoaded(AudioSettingsViewModel vm)

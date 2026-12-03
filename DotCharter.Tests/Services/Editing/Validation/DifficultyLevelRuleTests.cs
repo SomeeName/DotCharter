@@ -128,7 +128,7 @@ public sealed class DifficultyLevelRuleTests
     [Fact]
     public void AHandShapeRemovedOnAHigherLevel_IsALevelOfItsOwn()
     {
-        var arrangement = CreateArrangement(3, ("riff", 1));
+        var arrangement = CreateArrangement(3, ("riff", 1), ("outro", 2));
         for (var j = 0; j < 2; j++)
         {
             arrangement.Levels[j].HandShapes.Add(new HandShape
@@ -196,11 +196,36 @@ public sealed class DifficultyLevelRuleTests
                      + "Give every repeat of a phrase the same number of levels.", finding.Message);
     }
 
+    [Fact]
+    public void EveryStoredMaximumAtZeroUnderHigherContent_WarnsOnceAtTheFirstSuchPhrase()
+    {
+        var arrangement = CreateArrangement(6, ("COUNT", 0), ("verse", 4), ("chorus", 6));
+        AddEnd(arrangement, 20);
+        foreach (var info in arrangement.PhraseInfos.Values) info.MaxDifficulty = 0;
+
+        var finding = Assert.Single(Findings(arrangement));
+        Assert.Equal("Validation_PhraseMaximaAllZero", finding.MessageKey);
+        Assert.Equal(4 * BeatMs, finding.TimeMs);
+        Assert.Equal(new object[] { 5 }, finding.MessageArgs);
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(null)]
+    public void OnePhraseWithARealMaximumOrNone_IsNotAnAllZeroChart(int? chorusMax)
+    {
+        var arrangement = CreateArrangement(6, ("verse", 4), ("chorus", 6));
+        arrangement.PhraseInfos["verse"].MaxDifficulty = 0;
+        if (chorusMax is null) arrangement.PhraseInfos.Remove("chorus");
+
+        Assert.Empty(Findings(arrangement));
+    }
+
     /// <summary>
     ///     A dense chart: each phrase starts on its own beat (four beats apart) and its note
     ///     changes fret up to level <c>levels - 1</c>; every level above holds a copy of that one.
-    ///     Zero levels means the phrase holds no notes. Every phrase is authored at max 0, as an
-    ///     imported ladder whose content decides each count.
+    ///     Zero levels means the phrase holds no notes. Every phrase is authored at the max of its
+    ///     shortest repeat, so the content decides the count of the longer ones.
     /// </summary>
     private static Arrangement CreateArrangement(int levelCount, params (string Name, int Levels)[] phrases)
     {
@@ -213,7 +238,9 @@ public sealed class DifficultyLevelRuleTests
             var (name, levels) = phrases[i];
             var position = new FractionalPosition(i * 4);
             arrangement.EventPoints.Add(new EventPoint { Phrase = name, Position = position });
-            arrangement.PhraseInfos[name] = new PhraseInfo(0, false);
+            var max = Math.Max(0, levels - 1);
+            if (arrangement.PhraseInfos.TryGetValue(name, out var earlier)) max = Math.Min(max, earlier.MaxDifficulty);
+            arrangement.PhraseInfos[name] = new PhraseInfo(max, false);
             if (levels == 0) continue;
             for (var j = 0; j < levelCount; j++)
             {

@@ -1,15 +1,11 @@
 ﻿// The chart editor's guitar-tone surfaces: the Amp & FX rig overlay (over the
 // DI-singleton chain Play Mode also drives), the "Preview tones" toggle that plays
-// the live guitar through the tone the playhead sits in, the Tools popover's tuner
-// readout, and Tools > Generate tones with AI.
+// the live guitar through the tone the playhead sits in, and the Tools
+// popover's tuner readout.
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DotCharter.Presentation.Contracts.Dialogs;
-using DotCharter.Presentation.Dialogs;
 using DotCharter.Presentation.Shared;
-using DotCharter.Services.Ai.Generate;
 using DotCharter.Services.Audio.Coordination;
-using DotCharter.Services.Editing.Maintenance;
 using DotCharter.Tone.Diagnostics;
 using DotCharter.Tone.Online.Tone3000;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
@@ -24,16 +20,15 @@ namespace DotCharter.UI.ViewModels.Shell;
 /// <summary>
 ///     The chart editor's guitar-tone surfaces, exposed as
 ///     <c>MainWindowViewModel.ToneRig</c>: the Amp &amp; FX rig overlay, the
-///     "Preview tones" toggle, the Tools popover's tuner readout and Tools ▸
-///     Generate tones with AI.
+///     "Preview tones" toggle and the Tools popover's tuner readout.
 ///     <para>
 ///         <b>Everything that reaches the tone rig is a factory, not an
 ///         instance.</b> This view model is a constructor dependency of the
 ///         shell, which is built before the window exists, and nothing on that
-///         path may construct the DSP chain, the tone coordinator or the AI
-///         lane. Each factory runs on first use: the overlay opening, the
-///         prewarm asking for the rig screen, the toolbar reading the preview
-///         toggle, or the menu verb running.
+///         path may construct the DSP chain or the tone coordinator.
+///         Each factory runs on first use: the overlay opening, the
+///         prewarm asking for the rig screen, or the toolbar reading the
+///         preview toggle.
 ///     </para>
 /// </summary>
 public sealed partial class ToneRigViewModel : ViewModelBase, IDisposable, IChartToneLiveEdit
@@ -52,26 +47,20 @@ public sealed partial class ToneRigViewModel : ViewModelBase, IDisposable, IChar
     private readonly Func<RsTonePlaybackCoordinator?> _tones;
     private readonly Func<DotCharter.Tone.Audio.Tonelab.ITonelabSession?> _tonelab;
     private readonly IUiDispatcher _ui;
-    private readonly AiToneGenerationRun _aiToneGeneration;
-    private readonly IDialogs _dialogs;
 
     public ToneRigViewModel(
         ProjectState projectState,
         TransportViewModel transport,
         LivePlayViewModel livePlay,
         StatusBarViewModel statusBar,
-        IStatusBarService? statusBarService,
-        IChartMaintenanceService chartMaintenance,
         IHistoryService history,
         IAppLogger logger,
         ILocalizationService localization,
-        IDialogs dialogs,
         Func<PedalboardViewModel?> pedalboard,
         Func<INamCaptureLibrary?> namCaptures,
         Func<LiveInputChannelViewModel?> inputChannel,
         Func<RigReampViewModel?> reamp,
         Func<RsTonePlaybackCoordinator?> tones,
-        Func<IRsToneGenerator?> toneGenerator,
         IUiDispatcher ui,
         TunerReadout? tunerReadout = null,
         Func<DotCharter.Tone.Audio.Tonelab.ITonelabSession?>? tonelab = null)
@@ -85,15 +74,11 @@ public sealed partial class ToneRigViewModel : ViewModelBase, IDisposable, IChar
         _history = history;
         _logger = logger;
         _localization = localization;
-        _dialogs = dialogs;
         _pedalboardFactory = pedalboard;
         _namCaptures = namCaptures;
         _inputChannel = inputChannel;
         _reamp = reamp;
         _tones = tones;
-        _aiToneGeneration = new AiToneGenerationRun(
-            projectState, chartMaintenance, statusBarService, localization, logger, toneGenerator,
-            (title, message) => dialogs.MessageAsync(title, message, isConfirmation: true));
         TunerReadout = tunerReadout;
 
         // The built-in chart synth always plays through the chart's own tones:
@@ -430,28 +415,6 @@ public sealed partial class ToneRigViewModel : ViewModelBase, IDisposable, IChar
         if (_pendingToneEdit is not { } edit) return;
         _pendingToneEdit = null;
         _tonePreview?.PreviewToneEdit(edit.Key, edit.Json);
-    }
-
-    // ── Generate tones with AI (W6) ────────────────────────────────────────
-    //
-    // One Rocksmith tone per placed tone change, from the AI lane in
-    // DotCharter.Services/Ai/Generate. The run owns the rail task, the progress, the
-    // outcome line and the one-undo-step write; this is the menu verb over it.
-
-    /// <summary>
-    ///     Tools ▸ Tone &amp; sound ▸ Generate tones with AI. An async command, so the
-    ///     menu item and the palette entry are disabled while a run is in flight; the
-    ///     run itself reports on the status rail (<see cref="AiToneGenerationRun" />).
-    ///     <para>
-    /// It first asks for the charter's own words (<see cref="IAiToneGenerateScreen" />);
-    ///         Cancel, or a dialog closed from outside, starts nothing.
-    ///     </para>
-    /// </summary>
-    [RelayCommand]
-    private async Task GenerateRocksmithTonesAsync()
-    {
-        if (await _dialogs.ShowAsync<IAiToneGenerateScreen, string?>() is not { } notes) return;
-        await _aiToneGeneration.RunAsync(notes);
     }
 
     /// <summary>Puts the charter's own rig back if the app is torn down

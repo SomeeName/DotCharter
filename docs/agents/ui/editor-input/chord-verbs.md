@@ -171,11 +171,6 @@ corner brackets on the 2D timeline and a mark per sound on the song map, with a
   (`PublishUseHighlight`, change-only, raises `UseHighlightChanged`);
   `ChartRenderer` hands its sets to `SnapshotUpdateContext.EditTargetChords` /
   `EditTargetHandShapes`; the song map draws `UseHighlight.On(PlacedChords)`.
-- **A second publisher, which wins while it is open:** the AI chart pass review
-  (#506) publishes through `ChartEditorViewModel.PublishReviewHighlight`
-  (`ChordUseHighlight.ForLevel`, with the anchors it replaces and adds);
-  `UseHighlight` is the review's set while it is non-empty, else the panel's. It
-  hands the marks back on apply or discard (`AiChartReviewViewModelTests`).
 - **Only while a panel is on screen:** each `SoundApplyBarView` (the Note footer's "Apply to" picker) reports its
   `EffectiveVisibilityWatcher` state (`ChordApplyPreview.SetHostShown`). The rung
   is sticky for the session, and marks for a hidden panel would be noise.

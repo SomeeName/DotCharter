@@ -44,6 +44,9 @@ internal sealed class AudioHealthMonitor
     private readonly AudioRenderRateTracker _renderRate = new();
     private readonly AutoResetEvent _healthStop = new(false);
     private Thread? _healthThread;
+    // Where the loop is, for the stop-timeout warning.
+    private readonly AudioHealthLoopProgress _progress = new();
+    private static readonly TimeSpan SlowStopThreshold = TimeSpan.FromMilliseconds(250);
 
     // Config context, logged only when it changes.
     private readonly IAppLogger? _logger;
@@ -54,12 +57,10 @@ internal sealed class AudioHealthMonitor
     private readonly AudioDeviceClosedDetector _closedDetector = new();
     private readonly Action<JuceAudioEngine> _onDeviceClosed;
 
+    private JuceAudioEngine? _healthLastEngine;
     private int _healthLastSampleRate;
     private int _healthLastBlockFrames;
     private int _healthLastLatencySamples = -1;
-
-    // Current dropout burst (max staleness across the polls it spans).
-    private double _burstWorstStalenessMs;
 
     // Since-start + since-last-heartbeat tallies.
     private long _healthTotalDropouts;
@@ -106,14 +107,35 @@ internal sealed class AudioHealthMonitor
 
     public void Stop()
     {
-        var joined = TryStopLoopThread(_healthStop, _healthThread, TimeSpan.FromSeconds(2));
+        StopLoop(_healthStop, _healthThread, TimeSpan.FromSeconds(2), _progress, SlowStopThreshold,
+            warning => _logger?.Warning(AppLogCategory.Audio, warning),
+            info => _logger?.Info(AppLogCategory.Audio, info));
         _healthThread = null;
+    }
+
+    /// <summary>
+    ///     <see cref="TryStopLoopThread" /> plus where the loop was: a join that
+    ///     times out warns with the step the loop was in (see
+    ///     <see cref="AudioHealthLoopProgress" />), and a stop that succeeded but
+    ///     took longer than <paramref name="slowStop" /> is logged at Info so near
+    ///     misses show up too. Static, so a test can drive it with a fake loop.
+    /// </summary>
+    internal static bool StopLoop(EventWaitHandle stop, Thread? thread, TimeSpan joinTimeout,
+        AudioHealthLoopProgress progress, TimeSpan slowStop, Action<string> warning, Action<string> info)
+    {
+        var startTicks = Stopwatch.GetTimestamp();
+        var joined = TryStopLoopThread(stop, thread, joinTimeout);
+        var nowTicks = Stopwatch.GetTimestamp();
         if (!joined)
         {
-            _logger?.Warning(AppLogCategory.Audio,
-                "Audio health monitor did not stop within 2 s; leaking its wait handle rather " +
-                "than disposing it under the still-running loop.");
+            warning(progress.DescribeTimedOutStop(joinTimeout, nowTicks));
+            return false;
         }
+
+        var took = Stopwatch.GetElapsedTime(startTicks, nowTicks);
+        if (took >= slowStop)
+            info($"Audio health monitor took {took.TotalMilliseconds:F0} ms to stop (limit {joinTimeout.TotalSeconds:0.##} s).");
+        return true;
     }
 
     /// <summary>
@@ -154,7 +176,7 @@ internal sealed class AudioHealthMonitor
     {
         _hbLastTicks = Stopwatch.GetTimestamp();
         RunPollLoop(_healthStop, HealthPollIntervalMs, HealthPoll,
-            ex => _logger?.Warning(AppLogCategory.Audio, "Audio health poll failed", ex));
+            ex => _logger?.Warning(AppLogCategory.Audio, "Audio health poll failed", ex), _progress);
     }
 
     /// <summary>
@@ -167,13 +189,14 @@ internal sealed class AudioHealthMonitor
     ///     injected, so the disposed-under-us case is testable without an engine.</para>
     /// </summary>
     internal static void RunPollLoop(WaitHandle stop, int intervalMs, Action poll,
-        Action<Exception> onPollError)
+        Action<Exception> onPollError, AudioHealthLoopProgress? progress = null)
     {
         try
         {
             // WaitOne returns true when stop is signalled, false on the poll timeout.
-            while (!stop.WaitOne(intervalMs))
+            while (!Wait(stop, intervalMs, progress))
             {
+                progress?.Enter(HealthLoopStep.Polling);
                 try { poll(); }
                 catch (Exception ex)
                 {
@@ -193,12 +216,25 @@ internal sealed class AudioHealthMonitor
             // is a process kill, and this thread exists only to write log lines.
             try { onPollError(ex); } catch { /* nothing left to try */ }
         }
+        finally
+        {
+            // Past this point only the OS thread exit is left.
+            progress?.Enter(HealthLoopStep.Exited);
+        }
+    }
+
+    private static bool Wait(WaitHandle stop, int intervalMs, AudioHealthLoopProgress? progress)
+    {
+        progress?.Enter(HealthLoopStep.Waiting);
+        return stop.WaitOne(intervalMs);
     }
 
     private void HealthPoll()
     {
         if (_isDisposing()) return;
+        _progress.Enter(HealthLoopStep.ClosedDeviceCheck);
         WatchForClosedDevice();
+        _progress.Enter(HealthLoopStep.Polling);
         // Feature switch = the Audio log category. Off ⇒ do nothing but sleep, and
         // forget any in-progress gap so re-enabling starts clean.
         if (_logger == null || !_logger.IsEnabled(AppLogCategory.Audio))
@@ -212,6 +248,13 @@ internal sealed class AudioHealthMonitor
         }
 
         var engine = _engine();
+        if (!ReferenceEquals(engine, _healthLastEngine))
+        {
+            // A rebuilt engine: a gap that began on the old one is not a dropout.
+            _dropoutDetector.Reset();
+            _healthLastEngine = engine;
+        }
+
         if (engine == null)
         {
             _dropoutDetector.Reset();
@@ -248,24 +291,15 @@ internal sealed class AudioHealthMonitor
 
         if (clockValid) LogConfigIfChanged(sampleRate, blockFrames, latencySamples);
 
-        if (poll.GapStarted)
-        {
-            _burstWorstStalenessMs = poll.StalenessMs;
-        }
-        else if (poll.InGap)
-        {
-            if (poll.StalenessMs > _burstWorstStalenessMs) _burstWorstStalenessMs = poll.StalenessMs;
-        }
-        else if (poll.GapEnded)
+        // Only a stall that ends with the callback running again counts. One cut
+        // short by a device stop or engine rebuild is not a dropout.
+        if (poll.Dropout is { } dropout)
         {
             _healthTotalDropouts++;
             _hbDropouts++;
-            if (_burstWorstStalenessMs > _healthWorstStalenessMs) _healthWorstStalenessMs = _burstWorstStalenessMs;
-            if (_burstWorstStalenessMs > _hbWorstStalenessMs) _hbWorstStalenessMs = _burstWorstStalenessMs;
-            _logger.Warning(AppLogCategory.Audio,
-                $"Audio dropout: the audio callback stalled ~{_burstWorstStalenessMs:F1} ms " +
-                $"(block period {poll.BlockPeriodMs:F2} ms at {sampleRate} Hz / {blockFrames} frames). " +
-                "Likely a buffer under-run — raise the buffer size or reduce CPU/DSP load if this repeats.");
+            if (dropout.WorstStalenessMs > _healthWorstStalenessMs) _healthWorstStalenessMs = dropout.WorstStalenessMs;
+            if (dropout.WorstStalenessMs > _hbWorstStalenessMs) _hbWorstStalenessMs = dropout.WorstStalenessMs;
+            _logger.Warning(AppLogCategory.Audio, AudioDropoutDetector.Describe(dropout));
         }
 
         MaybeHeartbeat(nowTicks, clockValid, sampleRate);
@@ -315,6 +349,7 @@ internal sealed class AudioHealthMonitor
     {
         var elapsedMs = (nowTicks - _hbLastTicks) * 1000.0 / Stopwatch.Frequency;
         if (elapsedMs < HealthHeartbeatMs) return;
+        _progress.Enter(HealthLoopStep.Heartbeat);
 
         // Effective render rate over the window catches a SUSTAINED under-run the
         // per-poll staleness check can miss: render frames advancing slower than
@@ -335,7 +370,9 @@ internal sealed class AudioHealthMonitor
 
         var reading = _renderRate.Observe(renderFrames, elapsedMs);
 
+        _progress.Enter(HealthLoopStep.XrunReport);
         ReportEngineXruns(sampleRate);
+        _progress.Enter(HealthLoopStep.Heartbeat);
 
         if (_hbDropouts > 0 || reading.HaveRate)
         {

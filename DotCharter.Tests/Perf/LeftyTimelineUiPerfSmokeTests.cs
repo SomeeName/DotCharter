@@ -66,7 +66,7 @@ public sealed class LeftyTimelineUiPerfSmokeTests
                 var ticks = group.Children.OfType<GeometryDrawing>()
                     .Where(d => d.Geometry?.Bounds is { Width: 3, Height: 18 }).ToList();
                 var low = Assert.Single(ticks, d => d.Brush is ISolidColorBrush brush &&
-                    brush.Color == ChartTheme.StringBrushFor(0, 6).Color);
+                    brush.Color == ChartTheme.StringBrushFor(0, StringColorLayout.Standard(6)).Color);
                 var expected = TimelineGutterLayout.For(gutter.Bounds.Height, renderer.TopRibbon, 6,
                     state.InvertStrings, renderer.BottomMargin);
                 Assert.Equal(expected.LaneCentreFor(0), low.Geometry!.Bounds.Center.Y, 3);
@@ -101,7 +101,7 @@ public sealed class LeftyTimelineUiPerfSmokeTests
                         .Invoke(minimap, [context, editor, 1.0, mapHeight, flip]);
                 }
                 var core = Assert.Single(GeometryDrawings(group), d =>
-                    d.Brush is ISolidColorBrush brush && brush.Color == ChartTheme.StringBrushFor(0, 6).Color);
+                    d.Brush is ISolidColorBrush brush && brush.Color == ChartTheme.StringBrushFor(0, StringColorLayout.Standard(6)).Color);
                 var expectedY = (invert ? 5.5 : 0.5) * bodyHeight / 6;
                 Assert.Equal(expectedY, core.Geometry!.Bounds.Center.Y, 3);
 

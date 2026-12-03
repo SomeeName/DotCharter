@@ -89,6 +89,29 @@ public sealed partial class ToneGearSlot : ObservableObject, IToneGearSlot
         }
     }
 
+    /// <summary>Exchanges gear and knob values with <paramref name="other" />, marking nothing dirty: the caller records the one edit.</summary>
+    internal void SwapWith(ToneGearSlot other)
+    {
+        var (mine, myValues) = (SelectedOption, BuildKnobValues());
+        Put(other.SelectedOption, other.BuildKnobValues());
+        other.Put(mine, myValues);
+    }
+
+    private void Put(ToneGearOption option, IReadOnlyDictionary<string, float> values)
+    {
+        _loading = true;
+        try
+        {
+            _rawValues = values;
+            SelectedOption = option;
+            RebuildKnobs(option.Gear, values);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
     /// <summary>The values to serialize: the knob rows (clamped) when the gear has catalogue knobs, else the raw values verbatim.</summary>
     internal IReadOnlyDictionary<string, float> BuildKnobValues()
     {

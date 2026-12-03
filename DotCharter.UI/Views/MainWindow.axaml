@@ -120,10 +120,7 @@
                      and prewarmed at Opacity 0 (see PrewarmTopLevelViews), so
                      switching to them later is still a cheap flip. -->
                 <Grid ClipToBounds="True">
-                    <!-- Columns: the editor, the AI chat splitter and the AI chat
-                         column (#559). Both side widths are 0 until the pane shows;
-                         MainWindowLayoutController writes them. -->
-                    <Grid x:Name="MainSplitGrid" ColumnDefinitions="*,0,0"
+                    <Grid x:Name="MainSplitGrid"
                           IsVisible="{Binding IsChartEditorVisible}">
                         <Grid.RowDefinitions>
                             <!-- Row 0 contains timeline + fixed-height minimap
@@ -399,16 +396,10 @@
                                 <TextBlock Text="{localization:Loc Pane_PoppedOut_Hint}"
                                            Foreground="{DynamicResource TextMuted}" FontSize="{StaticResource FontSizeSm}"
                                            HorizontalAlignment="Center" />
-                                <Button Theme="{StaticResource SubtleButton}" Classes="Subtle" HorizontalAlignment="Center"
+                                <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row" HorizontalAlignment="Center"
                                         Content="{localization:Loc Pane_BringBack}"
                                         Click="TimelineRestore_Click" />
                             </StackPanel>
-                            <!-- The AI chart pass review (#506): non-modal, over the timeline's
-                                 top-right corner, so the marks it publishes stay in view. -->
-                            <shellViews:AiChartReviewView x:Name="AiChartReviewOverlay"
-                                                          DataContext="{Binding ShellDialogs.AiChart.Review}"
-                                                          HorizontalAlignment="Right" VerticalAlignment="Top"
-                                                          Margin="{StaticResource PaddingCardSm}" />
                             <!-- The in-place fret-hand position and section editors (#498): cards
                                  on the timeline's own rows, hung at a song time through the view anchor. -->
                             <editorViews:InlineEditOverlayView x:Name="InlineEditOverlay"
@@ -438,7 +429,7 @@
                               MinHeight="0"
                               IsVisible="{Binding IsBottomDockVisible}">
                             <!-- The Inspector column never goes under the dock's MinWidth: a
-                                 narrower cell (a 1280 px window with the AI chat open) arranged
+                                 narrower cell (a narrow window) arranged
                                  the dock past its left edge. -->
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" MinWidth="320" />
@@ -528,42 +519,13 @@
                                                   HorizontalAlignment="Center" />
                                         <TextBlock Text="{localization:Loc Pane_PoppedOut_Hint}"
                                                    Foreground="{DynamicResource TextMuted}" FontSize="{StaticResource FontSizeSm}" />
-                                        <Button Theme="{StaticResource SubtleButton}" Classes="Subtle" HorizontalAlignment="Center"
+                                        <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row" HorizontalAlignment="Center"
                                                 Content="{localization:Loc Pane_BringBack}"
                                                 Click="Preview3DRestore_Click" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
                         </Grid>
-
-                        <!-- The AI chat pane (#559), the full height beside the timeline and
-                             the bottom dock. A dock of its own, so it floats and redocks like
-                             the other panes; the splitter is the same visible seam as theirs. -->
-                        <GridSplitter Grid.Column="1" Grid.RowSpan="3" x:Name="AiChatSplitter"
-                                      HorizontalAlignment="Stretch"
-                                      VerticalAlignment="Stretch"
-                                      Background="{DynamicResource BorderDefault}"
-                                      ResizeDirection="Columns"
-                                      ResizeBehavior="PreviousAndNext"
-                                      IsVisible="{Binding IsAiChatVisible}" />
-                        <Panel Grid.Column="2" Grid.RowSpan="3" x:Name="AiChatDockHost"
-                               IsVisible="{Binding IsAiChatVisible}">
-                            <dock:DockControl x:Name="SideDock" />
-                            <Border IsVisible="{Binding IsAiChatFloating}"
-                                    Classes="DockHomeCard"
-                                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                                    Padding="{StaticResource FirePadCard}"
-                                    CornerRadius="{StaticResource FireRadiusRow}"
-                                    Background="{DynamicResource FireSurfaceCard}"
-                                    BorderBrush="{DynamicResource FireBorderSeam}" BorderThickness="1">
-                                <StackPanel Spacing="{StaticResource FireSpaceRow}" HorizontalAlignment="Center">
-                                    <TextBlock Text="{localization:Loc Dock_Floating_AiChat}" HorizontalAlignment="Center"
-                                               Foreground="{DynamicResource FireTextDim}" />
-                                    <Button x:Name="DockAiChatHomeButton" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Compact" HorizontalAlignment="Center"
-                                            Content="{localization:Loc Dock_Floating_DockBack}" />
-                                </StackPanel>
-                            </Border>
-                        </Panel>
                     </Grid>
 
                     <!-- Hidden top-level views. The hosts are EMPTY here on

@@ -90,7 +90,7 @@
                             <TextBlock Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" Text="{localization:Loc Dialog_GpImport_OldFileNone}"
                                        IsVisible="{Binding OldFilePath, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                         </StackPanel>
-                        <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle" HorizontalContentAlignment="Center"
+                        <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row" HorizontalContentAlignment="Center"
                                 Content="{localization:Loc Dialog_GpImport_PickOldFile}"
                                 Command="{Binding PickOldFileCommand}" />
                     </Grid>
@@ -151,7 +151,7 @@
 
                 <Border Theme="{DynamicResource DialogFooterBorder}" Grid.Row="2" Classes="DialogFooter">
                     <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">
-                        <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Action_Cancel}"
+                        <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
                                 Command="{Binding CancelCommand}" IsCancel="True" />
                         <Button Classes="DlgAction Primary" Content="{localization:Loc Action_Import}"
                                 Command="{Binding ImportCommand}" IsDefault="True" />

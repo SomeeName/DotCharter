@@ -131,7 +131,6 @@ public sealed class ContractConformanceTests
         services.AddSingleton<IAppLogger>(new FakeAppLogger());
         services.AddSingleton(new DotCharter.Services.Editing.Quality.ChartQualityReporter(
             new ArrangementValidationService(new FakeAppLogger())));
-        services.AddSingleton(Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.Linting.IAudioChartLintService>().Proxy);
         services.AddSingleton(Dialogs.RecordingProxy.Create<DotCharter.Tone.Audio.Abstractions.IPlaybackTransport>().Proxy);
         services.AddSingleton(Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>().Proxy);
         services.AddSingleton<DotCharter.Services.Editing.Tempo.RecordingAlignment.IRecordingAlignmentService>(
@@ -140,8 +139,6 @@ public sealed class ContractConformanceTests
         services.AddSingleton<DotCharter.Services.Update.IAppUpdateService>(
             new Settings.StubUpdateService(DotCharter.Services.Update.UpdateCheckStatus.UpToDate));
         services.AddSingleton(Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IGlobalEditingCoordinator>().Proxy);
-        services.AddSingleton(Dialogs.RecordingProxy.Create<DotCharter.Services.Ai.Generate.IToneCreator>().Proxy);
-        services.AddSingleton(Dialogs.RecordingProxy.Create<DotCharter.Services.Ai.Generate.IRsToneFeedbackLoop>().Proxy);
         services.AddSingleton<DotCharter.Services.Editing.ChordShapes.IChordShapePlacementService>(
             Services.Editing.ChordShapes.ChordShapePlacementServiceTests.Build(chart.State, chart.Editor.Selection, chart.History));
         services.AddSingleton<DotCharter.Presentation.Contracts.Shell.IShortcutCatalog>(new OneShortcut());

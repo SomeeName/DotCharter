@@ -37,7 +37,6 @@ public sealed class ReadmeDemoContentTests : IDisposable
         Assert.Equal(3, project.ToneDefinitions.Count);
         Assert.True(new FileInfo(Path.Combine(root, ReadmeDemoContent.ProjectFolder, "song.wav")).Length > 5_000_000);
         Assert.True(new FileInfo(Path.Combine(root, ReadmeDemoContent.ProjectFolder, "cover.png")).Length > 10_000);
-        Assert.Single(Directory.GetFiles(Path.Combine(root, ReadmeDemoContent.ProjectFolder, "ai-chats", project.ProjectId), "*.json"));
         // One package per song when ffmpeg is there, none when it is not.
         Assert.True(packages.Count is 0 or 5, $"expected 0 or 5 packages, got {packages.Count}.");
     }

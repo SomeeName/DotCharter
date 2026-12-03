@@ -44,6 +44,7 @@ public partial class App : Application
         Platform.ToolTipHoverPolicy.Apply();
         Platform.SliderWheelPolicy.Apply();
         Platform.PopupBringIntoViewPolicy.Apply();
+        Platform.PopupWheelPolicy.Apply();
         // Warm appconfig.json / keybinds.json on a worker thread while the UI
         // thread parses App.axaml (~300 ms). The first LoadAppConfig call costs
         // ~90 ms (file read + System.Text.Json metadata build) and would
@@ -106,10 +107,10 @@ public partial class App : Application
         // portable install ConfigRoot IS the install dir, so this folder is on
         // PayloadReceiptFilter's excluded-dirs list (an update payload may never
         // carry it, so a community pack is never overwritten).
-        localization.LoadCommunityLanguages(
-            Path.Combine(
-                WritablePaths.ConfigRoot, "languages"));
+        localization.LoadCommunityLanguages(Path.Combine(WritablePaths.ConfigRoot, "languages"));
         localization.SetConfiguredCulture(appConfig.LanguageCulture);
+
+        StartAiAppsIfOn(appConfig);
 
         // The app has ONE theme (0.62). Community theme packs and the five
         // sibling presets are gone with the picker that selected them, so
@@ -234,7 +235,7 @@ public partial class App : Application
         // scope uses one block above.
         var editTargets = Services.GetRequiredService<DotCharter.Services.Editing.Targets.IEditTargetService>();
         var penService = Services.GetRequiredService<DotCharter.Services.Editing.Pen.IChartPenService>();
-        var transportVm = Services.GetRequiredService<TransportViewModel>();
+        var transportVm = _transport = Services.GetRequiredService<TransportViewModel>();
         editTargets.SetPenPositionProvider(() => penService.PenPosition(transportVm.GridDivisor));
 
         // Undo / redo refocuses the panel that owned the action so the user
@@ -502,6 +503,16 @@ public partial class App : Application
     }
 
     /// <summary>Install-level chores at every start, off the UI thread: the split-install cleanup and a tonelab RS_ASIO.ini a crash left swapped.</summary>
+    /// <summary>
+    ///     AI apps (MCP): the pipe opens only when Settings ▸ Online &amp; AI turned them on; while the
+    ///     setting is off no pipe exists. The settings tab turns it on and off after startup.
+    /// </summary>
+    private void StartAiAppsIfOn(AppConfig appConfig)
+    {
+        if (appConfig.McpEnabled && Services?.GetService<DotCharter.Services.Online.AiApps.IAiAppServer>() is { } aiApps)
+            aiApps.Start();
+    }
+
     private void StartSplitInstallCleanup()
     {
         var logger = Services?.GetService<IAppLogger>();

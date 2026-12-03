@@ -25,7 +25,7 @@ public sealed partial class EditorSettingsViewModel : ObservableObject,
     private static readonly SettingsTabRows Rows = new("editor.",
     [
         new("Settings_TimelineView_Title", "Settings_TimelineView_Subtitle",
-            new("stringOrder", "Settings_StringOrder", "Settings_Tip_StringOrder"),
+            new("stringOrder", "Settings_StringOrder_Editor", "Settings_Tip_StringOrder"),
             new("timeline2DPolish", "Settings_Graphics_Timeline2DPolish", "Settings_Graphics_Timeline2DPolish_Desc"),
             new("timeline2DLaneTint", "Settings_Graphics_Timeline2DLaneTint", "Settings_Graphics_Timeline2DLaneTint_Desc")),
         new("Settings_ChartEditing", "Settings_ChartEditingSubtitle",

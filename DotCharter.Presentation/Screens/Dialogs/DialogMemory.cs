@@ -10,17 +10,6 @@ public sealed class DialogMemory
 
     public bool PasteAtMouse { get; set; }
 
-    /// <summary>Generate tones with AI's text, for <see cref="AiToneNotesProject" /> only: a reopen keeps it, another project starts empty.</summary>
-    public string AiToneNotes { get; set; } = "";
-
-    public ChartProject? AiToneNotesProject
-    {
-        get => _aiToneNotesProject is not null && _aiToneNotesProject.TryGetTarget(out var p) ? p : null;
-        set => _aiToneNotesProject = value is null ? null : new WeakReference<ChartProject>(value);
-    }
-
-    private WeakReference<ChartProject>? _aiToneNotesProject;   // weak: a closed project is not kept alive
-
     public string LintFolderPath { get; set; } = "";
 
     /// <summary>Batch lint's auto-fix choice. Its overwrite opt-in is deliberately NOT kept: that one is chosen per open.</summary>
@@ -79,5 +68,8 @@ public sealed class ExportDraft
 
     /// <summary>The low bass tuning box; null follows <c>AppConfig.ExportFixLowBassTuning</c>.</summary>
     public bool? FixLowBassTuning { get; init; }
+
+    /// <summary>The DLC Builder project's "Hardest level only" box; null follows <c>AppConfig.ExportXmlHardestLevelOnly</c>.</summary>
+    public bool? DlcBuilderHardestLevelOnly { get; init; }
     public required IReadOnlyDictionary<string, bool> Ticks { get; init; }
 }

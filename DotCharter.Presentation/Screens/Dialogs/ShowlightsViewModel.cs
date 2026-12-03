@@ -116,6 +116,12 @@ public sealed class ShowlightsViewModel : DialogViewModel<bool>, IShowlightsScre
     private IReadOnlyList<Showlight> Showlights =>
         (IReadOnlyList<Showlight>?)_edit.State.ActiveProject?.Showlights ?? [];
 
+    public void StartAt(FractionalPosition position)
+    {
+        LoadPosition(position);
+        _edit.Logger.Info(AppLogCategory.Events, $"Showlights dialog moved to the cue at {Describe(position)}.");
+    }
+
     private void UsePlayhead() => LoadPosition(_edit.Editor.SnapToGrid(_edit.State.CurrentTimeMs));
 
     private void Save()

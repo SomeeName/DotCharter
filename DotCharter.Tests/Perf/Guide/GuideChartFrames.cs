@@ -55,6 +55,7 @@ internal static class GuideChartFrames
                 LaneHeight = layout.LaneHeight,
                 FhpY = layout.TopMargin + layout.LaneAreaHeight + ChartEditorConstants.RenderMetrics.FhpYOffset,
                 StringCount = stringCount,
+                ColorLayout = StringColorLayout.Of(editor.ActiveArrangement),
                 LeftyFlip = renderer.LeftyFlip,
                 InvertStrings = renderer.InvertStrings,
                 CurrentTimeMs = playheadMs,

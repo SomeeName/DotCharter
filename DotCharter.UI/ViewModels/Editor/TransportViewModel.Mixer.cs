@@ -299,31 +299,7 @@ public partial class TransportViewModel : IGuitarMonitorMixer
         ApplyInstrumentVolume(effMidi);
         // Keep the full request for the engine's post-rig boost and rebuild replay.
         if (ChartSynth is { } synth) synth.ChartSynthGain = (float)effMidi;
-
-        // The Mix popover's QUICK BALANCE lights whichever of the three the
-        // levels currently ARE. Announced from here because that is the one
-        // place every level change funnels through — and derived rather than
-        // remembered, because a "which chip did I press" flag survives the
-        // slider being dragged and then lights the wrong one.
-        OnPropertyChanged(nameof(IsMixSongOnly));
-        OnPropertyChanged(nameof(IsMixEven));
-        OnPropertyChanged(nameof(IsMixGuitarOnly));
     }
-
-    /// <summary>Half a percent, the same tolerance the speed presets use — below
-    /// what a chip could meaningfully claim and well above round-trip error.</summary>
-    private const double BalanceTolerance = 0.005;
-
-    private static bool Near(double a, double b) => Math.Abs(a - b) < BalanceTolerance;
-
-    /// <inheritdoc cref="SetMixBalance" />
-    public bool IsMixSongOnly => Near(_songVolume, 1.0) && Near(_inputVolume, 0.0);
-
-    /// <inheritdoc cref="SetMixBalance" />
-    public bool IsMixEven => Near(_songVolume, 1.0) && Near(_inputVolume, 1.0);
-
-    /// <inheritdoc cref="SetMixBalance" />
-    public bool IsMixGuitarOnly => Near(_songVolume, 0.0) && Near(_inputVolume, 1.0);
 
     partial void OnIsSongMutedChanged(bool value)
     {
@@ -470,41 +446,14 @@ public partial class TransportViewModel : IGuitarMonitorMixer
             case "TrackPanSlider": Pan = 0.0; break;
             case "SpeedSlider": PlaybackSpeed = 1.0; break;
             case "PitchShiftSlider": PitchShift = 0; break;
+            case "MetronomeVolumeSlider": ClickVolumes.MetronomeVolume = 100; break;
+            case "ClapVolumeSlider": ClickVolumes.ClapVolume = 100; break;
             case "HighPassSlider": HighPassFreq = 20; break;
             case "HighPassQSlider": HighPassQ = 0.707; break;
             case "LowPassSlider": LowPassFreq = 20000; break;
             case "LowPassQSlider": LowPassQ = 0.707; break;
             case "BandPassSlider": BandPassFreq = 20; break;
             case "BandPassQSlider": BandPassQ = 0.707; break;
-        }
-    }
-
-    /// <summary>
-    ///     The Mix popover's QUICK BALANCE row: the three mixes a charter
-    ///     actually switches between while checking a pass — the backing track
-    ///     alone, both together, or just what they are playing.
-    /// </summary>
-    /// <remarks>
-    ///     <para>
-    ///         These move <see cref="SongVolume" />, never <see cref="Volume" />.
-    ///         Master gain is applied LAST on the device bus in the engine, so it
-    ///         scales the monitored guitar along with everything else: driving
-    ///         these chips from master made "guitar only" set it to zero and
-    ///         silence the whole output — the one mix it was meant to isolate —
-    ///         while its chip lit up, because the indicator read the same field.
-    ///     </para>
-    ///     A STRING parameter, never a double: a <c>RelayCommand&lt;T&gt;</c> of a
-    ///     value type fed a literal <c>CommandParameter</c> throws during layout
-    ///     (DotCharter.UI/AGENTS.md), which is a clean build and a dead view.
-    /// </remarks>
-    [RelayCommand]
-    private void SetMixBalance(string? which)
-    {
-        switch (which)
-        {
-            case "song": SongVolume = 1.0; InputVolume = 0.0; break;
-            case "even": SongVolume = 1.0; InputVolume = 1.0; break;
-            case "guitar": SongVolume = 0.0; InputVolume = 1.0; break;
         }
     }
 

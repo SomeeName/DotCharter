@@ -121,6 +121,17 @@ public interface IPlaybackTransport
     /// <summary>Fires a clap NOW. Same caveat as <see cref="PlayMetronomeTick"/>.</summary>
     void PlayClap();
 
+    /// <summary>Sets the metronome and clap levels, each 0 (silent) to 1 (the
+    /// built-in level), for every click the engine makes: the editor's, the
+    /// gameplay ones and the count-ins. Kept by the service and set again on
+    /// every new engine.</summary>
+    void SetClickVolumes(double metronome, double clap);
+
+    /// <summary>Plays the clap at the built-in level, whatever the user's clap
+    /// level, until the handle is disposed; the user's level then comes back.
+    /// Latency calibration holds it while it listens for the clap's echo.</summary>
+    IDisposable HoldFullClapLevel();
+
     /// <summary>
     /// The RAW (uncompensated) transport position in chart ms: the song time the
     /// engine is currently WRITING INTO the output buffer. It therefore runs one

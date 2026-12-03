@@ -58,7 +58,7 @@ public sealed class LiveStringConfidenceViewModel
     public LiveStringConfidenceViewModel(ILocalizationService localization)
     {
         _localization = localization;
-        Apply([], LabelsFor(null));
+        Apply([], LabelsFor(null), StringColorLayout.Of(null));
     }
 
     public ObservableCollection<LiveStringConfidenceItem> Strings { get; } = [];
@@ -75,8 +75,9 @@ public sealed class LiveStringConfidenceViewModel
     }
 
     /// <summary>Shows <paramref name="readings" /> (indexed by string; a missing one is "nothing
-    /// judged") on one cell per label.</summary>
-    public void Apply(IReadOnlyList<LiveStringConfidenceReading> readings, IReadOnlyList<string> labels)
+    /// judged") on one cell per label, coloured as <paramref name="colors" /> lays the strings out.</summary>
+    public void Apply(IReadOnlyList<LiveStringConfidenceReading> readings, IReadOnlyList<string> labels,
+        StringColorLayout colors)
     {
         while (Strings.Count > labels.Count) Strings.RemoveAt(Strings.Count - 1);
         while (Strings.Count < labels.Count) Strings.Add(new LiveStringConfidenceItem(Strings.Count));
@@ -86,7 +87,7 @@ public sealed class LiveStringConfidenceViewModel
             var reading = i < readings.Count ? readings[i] : new LiveStringConfidenceReading(i, 0, 0f);
             var item = Strings[i];
             item.Label = labels[i];
-            item.ColorSlot = StringColorSlots.For(i, labels.Count);
+            item.ColorSlot = StringColorSlots.For(i, colors);
             item.Certainty = reading.Certainty;
             item.HasData = reading.HasData;
             item.IsUnsure = reading.IsUnsure;

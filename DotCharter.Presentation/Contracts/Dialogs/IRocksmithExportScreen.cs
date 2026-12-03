@@ -62,6 +62,9 @@ public interface IRocksmithExportScreen : IDialogScreen<bool>
     /// </summary>
     ICommand ExportDlcBuilderProjectCommand { get; }
 
+    /// <summary>The DLC Builder project gets one level with every note, so DLC Builder generates the levels. No package follows it.</summary>
+    bool DlcBuilderHardestLevelOnly { get; set; }
+
     /// <summary>Where the last DLC Builder project went; empty when none was written.</summary>
     string DlcBuilderProjectMessage { get; }
 

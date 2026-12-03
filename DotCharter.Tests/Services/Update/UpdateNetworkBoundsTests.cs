@@ -428,9 +428,11 @@ public sealed class UpdateNetworkBoundsTests : IDisposable
 
     // ── every exchange has a DEADLINE, headers and body ─────────────────────
 
-    private GitHubUpdateService ImpatientServiceOver(HttpMessageHandler handler) =>
+    private GitHubUpdateService ImpatientServiceOver(HttpMessageHandler handler) => ServiceOver(handler, TestBudget);
+
+    private GitHubUpdateService ServiceOver(HttpMessageHandler handler, TimeSpan budget) =>
         new(new Version(0, 1, 0), handler: new SignedReleaseDocument(handler), downloadDir: _dir.Path, installDir: _dir.Path,
-            apiTimeout: TestBudget, downloadTimeout: TestBudget, rangeTimeout: TestBudget,
+            apiTimeout: budget, downloadTimeout: budget, rangeTimeout: budget,
             releaseSigningKey: TestReleaseSigning.PublicKey);
 
     /// <summary>
@@ -508,16 +510,17 @@ public sealed class UpdateNetworkBoundsTests : IDisposable
             () => fetcher.FetchAsync("https://example.invalid/asset", 0, 1023, Ct));
     }
 
-    /// <summary>The control for all of the above: a healthy exchange is nowhere
-    /// near these budgets, so nothing here is "passing" by timing out on
-    /// everything.</summary>
+    /// <summary>The control for all of the above: the same stubbed exchange completes
+    /// when the body does arrive, so nothing here is "passing" by failing on
+    /// everything. Its budget is generous: a loaded machine can pause a healthy
+    /// download for longer than <see cref="TestBudget" />.</summary>
     [Fact]
     public async Task AHealthyExchange_IsNotAffectedByTheBudgets()
     {
         var asset = RealAssetZip();
         using var handler = new StubHandler((_, _) =>
             Task.FromResult(Streamed(new MemoryStream(asset), asset.Length)));
-        using var service = ImpatientServiceOver(handler);
+        using var service = ServiceOver(handler, TimeSpan.FromMinutes(1));
 
         var path = await service.DownloadUpdateAsync(UpdateFor(asset.Length), cancellationToken: Ct);
 

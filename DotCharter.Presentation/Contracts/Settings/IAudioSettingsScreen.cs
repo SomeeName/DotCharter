@@ -41,6 +41,9 @@ public interface IAudioSettingsScreen : INotifyPropertyChanged
 
     // ── the readout: what the rows below add up to, formatted ────────────
 
+    /// <summary>False on a page that shows none of the device rows (Advanced), so the readout does not sit over unrelated settings.</summary>
+    bool ShowsReadout { get; }
+
     /// <summary>The output device the selected driver plays through, or a "no device yet" line.</summary>
     string ReadoutDevice { get; }
 
@@ -191,6 +194,23 @@ public interface IAudioSettingsScreen : INotifyPropertyChanged
 
     /// <summary>Tee every run's dry capture to the profile's takes folder. Off by default: it writes audio to disk on every run.</summary>
     bool TakeRecorderEnabled { get; set; }
+
+    /// <summary>The longest take one run records, 1 to 60 minutes. Read when the next take starts.</summary>
+    int TakeMaxMinutes { get; set; }
+
+    /// <summary>How much disk the saved takes may use, in MB; the oldest go first. Read when the next take is saved.</summary>
+    int TakeCacheMaxMB { get; set; }
+
+    // ── output ───────────────────────────────────────────────────────────
+
+    /// <summary>The master-bus limiter. Save pushes it to the running engine at once; a rebuilt engine gets it again.</summary>
+    bool EnableMasterLimiter { get; set; }
+
+    /// <summary>The limiter's ceiling in dBFS, −24 to 0.</summary>
+    double MasterLimiterCeilingDb { get; set; }
+
+    /// <summary>Load the last tone when the app starts. Read once at startup.</summary>
+    bool RestoreToneOnStartup { get; set; }
 
     // ── engine ───────────────────────────────────────────────────────────
 

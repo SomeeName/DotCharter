@@ -69,7 +69,7 @@
 
                 <Border Theme="{DynamicResource DialogFooterBorder}" Grid.Row="2" Classes="DialogFooter">
                     <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">
-                        <Button x:Name="YoutubeCancelButton" Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle"
+                        <Button x:Name="YoutubeCancelButton" Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row"
                                 Content="{localization:Loc Action_Cancel}"
                                 AutomationProperties.Name="{localization:Loc Action_Cancel}"
                                 Command="{Binding CancelCommand}" IsCancel="True" />

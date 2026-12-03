@@ -39,11 +39,15 @@ public static class RsLevelLadder
     private const int MaxBucketCells = 1_000_000;
 
     /// <summary>
-    ///     Fills every level above a phrase's <see cref="PhraseInfo.MaxDifficulty" />
-    ///     with CLONES of that phrase's content at its max level (the highest
+    ///     Fills every level above the one a phrase is really played from
+    ///     (<see cref="PlayedMaxima" />: its
+    ///     <see cref="PhraseInfo.MaxDifficulty" />, or higher when that is falsely low)
+    ///     with CLONES of that phrase's content there (the highest
     ///     existing level at or below it) — what the game plays there. A level
-    ///     that already has content of a kind inside the phrase is left alone, so
-    ///     running this on a dense chart changes nothing. A phrase without a
+    ///     that already has a note or chord inside the phrase is left alone, so no level
+    ///     mixes two difficulties; so is any other kind it already has there, and
+    ///     running this on a dense chart changes nothing. The stored max is not changed.
+    ///     A phrase without a
     ///     <see cref="PhraseInfo" /> is treated as fully levelled (the
     ///     convention <c>LiveNoteMatcher</c> and <c>LevelSquashService</c> share).
     ///     Clones, never shared references: the editor mutates sounds in place.
@@ -58,18 +62,21 @@ public static class RsLevelLadder
         var ladder = Prepare(arrangement);
         if (ladder == null) return 0;
 
+        // Both are read before the first clone goes in: the clones would count as content.
+        var sounds = ladder.SoundCounts();
+        var sources = FillSources(ladder, sounds);
         var touched = new HashSet<ChartLevel>(ReferenceEqualityComparer.Instance);
         var budget = new CloneBudget(maxClonedEntities);
         var copied = 0;
-        copied += ladder.Fill(static l => l.Notes, static n => n.Position, static n => n.Clone(),
+        copied += ladder.Fill(sources, sounds, static l => l.Notes, static n => n.Position, static n => n.Clone(),
             static n => 1L + n.BendValues.Count, touched, budget);
-        copied += ladder.Fill(static l => l.Chords, static c => c.Position, static c => c.Clone(),
+        copied += ladder.Fill(sources, sounds, static l => l.Chords, static c => c.Position, static c => c.Clone(),
             static c => 1L + c.ChordNotes.Sum(n => 1L + n.BendValues.Count), touched, budget);
-        copied += ladder.Fill(static l => l.Anchors, static a => a.Position, static a => a.Clone(),
+        copied += ladder.Fill(sources, sounds, static l => l.Anchors, static a => a.Position, static a => a.Clone(),
             static _ => 1, touched, budget);
-        copied += ladder.Fill(static l => l.HandShapes, static h => h.Position, static h => h.Clone(),
+        copied += ladder.Fill(sources, sounds, static l => l.HandShapes, static h => h.Position, static h => h.Clone(),
             static _ => 1, touched, budget);
-        copied += ladder.Fill(static l => l.FretHandMutes, static m => m.Position,
+        copied += ladder.Fill(sources, sounds, static l => l.FretHandMutes, static m => m.Position,
             static m => new FretHandMute(m.Position), static _ => 1, touched, budget);
 
         foreach (var level in touched)
@@ -82,6 +89,19 @@ public static class RsLevelLadder
         }
 
         return copied;
+    }
+
+    /// <summary>Per span: the index of the level to fill from, -1 for none. A span that is silent
+    /// at its played level has only hand positions and the like, and those come from its stored level.</summary>
+    private static int[] FillSources(Ladder ladder, int[][] sounds)
+    {
+        var played = SpanPlayedMaxima(ladder, sounds);
+        return [.. ladder.AuthoredMax.Select((authored, span) =>
+        {
+            if (authored < 0) return -1;
+            var source = ladder.LevelAt(played[span]);
+            return source >= 0 && sounds[source][span] > 0 ? source : ladder.LevelAt(authored);
+        })];
     }
 
     private sealed class CloneBudget(int remaining)
@@ -129,16 +149,7 @@ public static class RsLevelLadder
         var ladder = Prepare(arrangement, spans);
         if (ladder == null) return new RsLevelLadderExport(arrangement.Levels.ToList(), new Dictionary<string, int>());
 
-        // Shipped max per phrase NAME: a phrase repeats, and one max covers every
-        // iteration of it, so the raise is the highest over all of them.
-        var spanMax = SpanMaxima(ladder);
-        var shipped = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (var span = 0; span < ladder.Names.Count; span++)
-        {
-            if (ladder.AuthoredMax[span] < 0) continue;
-            var name = ladder.Names[span];
-            shipped[name] = shipped.TryGetValue(name, out var earlier) ? Math.Max(earlier, spanMax[span]) : spanMax[span];
-        }
+        var shipped = NameMaxima(ladder, SpanMaxima(ladder));
 
         // Which spans each level must leave out: every span above its phrase's
         // shipped max.
@@ -153,6 +164,67 @@ public static class RsLevelLadder
     }
 
     /// <summary>
+    ///     The highest level each phrase iteration is really played from: what merging levels, live
+    ///     play and the EOF import read. It is the stored max raised by the content, as
+    ///     <see cref="ForExport(Arrangement)" /> does, and never lowered. One limit is added: a
+    ///     raised level with fewer notes and chords in the phrase than the stored level is a
+    ///     leftover, and the stored level stays. Repeats of a name share the highest of their
+    ///     maxima, unless a repeat would lose sounds there. The top level for a phrase stored at
+    ///     the top or without a <see cref="PhraseInfo" />.
+    /// </summary>
+    /// <param name="arrangement">The chart; only read.</param>
+    /// <param name="markers">The phrase starts to cut along, in order.</param>
+    internal static int[] PlayedMaxima(Arrangement arrangement, List<PhraseMarkers.PhraseMarker> markers)
+    {
+        ArgumentNullException.ThrowIfNull(arrangement);
+        var ladder = Prepare(arrangement, MarkerSpans(markers));
+        return ladder == null ? TopForAll(arrangement, markers.Count) : SpanPlayedMaxima(ladder, ladder.SoundCounts());
+    }
+
+    private static int[] SpanPlayedMaxima(Ladder ladder, int[][] sounds)
+    {
+        var own = SpanMaxima(ladder, soundsOnly: true);
+        for (var span = 0; span < own.Length; span++)
+        {
+            var authored = ladder.AuthoredMax[span];
+            if (authored >= 0 && Sounds(own[span], span) < Sounds(authored, span)) own[span] = authored;
+        }
+
+        var shared = NameMaxima(ladder, own);
+        return [.. own.Select((max, span) =>
+            ladder.AuthoredMax[span] >= 0 && shared[ladder.Names[span]] is var all && Sounds(all, span) >= Sounds(max, span)
+                ? all
+                : max)];
+
+        int Sounds(int difficulty, int span)
+        {
+            var level = ladder.LevelAt(difficulty);
+            return level < 0 ? 0 : sounds[level][span];
+        }
+    }
+
+    private static int[] TopForAll(Arrangement arrangement, int count)
+    {
+        var top = arrangement.Levels.Count == 0 ? 0 : arrangement.Levels.Max(l => l.DifficultyIndex);
+        return Enumerable.Repeat(top, count).ToArray();
+    }
+
+    /// <summary>One max per phrase NAME: a phrase repeats, and one max covers every
+    /// iteration of it, so the raise is the highest over all of them.</summary>
+    private static Dictionary<string, int> NameMaxima(Ladder ladder, int[] spanMax)
+    {
+        var maxima = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var span = 0; span < ladder.Names.Count; span++)
+        {
+            if (ladder.AuthoredMax[span] < 0) continue;
+            var name = ladder.Names[span];
+            maxima[name] = maxima.TryGetValue(name, out var earlier) ? Math.Max(earlier, spanMax[span]) : spanMax[span];
+        }
+
+        return maxima;
+    }
+
+    /// <summary>
     ///     The max difficulty of every span on its own, before the per-name fold
     ///     <see cref="ForExport(Arrangement)" /> ships: the authored max raised to the highest
     ///     level whose content inside the span is non-empty and differs from the level below,
@@ -163,15 +235,15 @@ public static class RsLevelLadder
     {
         ArgumentNullException.ThrowIfNull(arrangement);
         var ladder = Prepare(arrangement, spans);
-        if (ladder != null) return SpanMaxima(ladder);
-        var top = arrangement.Levels.Count == 0 ? 0 : arrangement.Levels.Max(l => l.DifficultyIndex);
-        return Enumerable.Repeat(top, spans.Names.Count).ToArray();
+        return ladder == null ? TopForAll(arrangement, spans.Names.Count) : SpanMaxima(ladder);
     }
 
     /// <summary>Per span: the authored max raised to the highest level holding edited
     /// content there (the whole span compared: notes, chords, anchors, hand shapes, mutes);
-    /// the top level for a fully levelled span.</summary>
-    private static int[] SpanMaxima(Ladder ladder)
+    /// the top level for a fully levelled span. With <paramref name="soundsOnly" /> a level
+    /// without a note or chord there cannot raise it: in a sparse ladder the next phrase's
+    /// hand position can start early.</summary>
+    private static int[] SpanMaxima(Ladder ladder, bool soundsOnly = false)
     {
         var notes = ladder.Buckets(static l => l.Notes, static n => n.Position);
         var chords = ladder.Buckets(static l => l.Chords, static c => c.Position);
@@ -192,8 +264,9 @@ public static class RsLevelLadder
             var max = authored;
             for (var j = ladder.Levels.Count - 1; j > 0 && ladder.Levels[j].DifficultyIndex > authored; j--)
             {
-                var empty = IsEmpty(notes[j][span]) && IsEmpty(chords[j][span]) && IsEmpty(anchors[j][span]) &&
-                            IsEmpty(handShapes[j][span]) && IsEmpty(mutes[j][span]);
+                var silent = IsEmpty(notes[j][span]) && IsEmpty(chords[j][span]);
+                var empty = silent && (soundsOnly || (IsEmpty(anchors[j][span]) &&
+                                                      IsEmpty(handShapes[j][span]) && IsEmpty(mutes[j][span])));
                 if (empty) continue;
 
                 var same = Same(notes[j][span], notes[j - 1][span], ChartActionStateComparer.GuitarNotesEqual) &&
@@ -329,6 +402,18 @@ public static class RsLevelLadder
 
         public int SpanOf(FractionalPosition position) => spans.SpanOf(position);
 
+        /// <summary>The index of the highest level at or below a difficulty, -1 for none.</summary>
+        public int LevelAt(int difficulty) => Levels.FindLastIndex(l => l.DifficultyIndex <= difficulty);
+
+        /// <summary>[level][span] → how many notes and chords that level has inside the span.</summary>
+        public int[][] SoundCounts()
+        {
+            var notes = Buckets(static l => l.Notes, static n => n.Position);
+            var chords = Buckets(static l => l.Chords, static c => c.Position);
+            return [.. notes.Select((level, j) =>
+                level.Select((items, span) => (items?.Count ?? 0) + (chords[j][span]?.Count ?? 0)).ToArray())];
+        }
+
         /// <summary>[level][span] → that level's elements inside the span, in
         /// collection order (null when there are none).</summary>
         public List<T>?[][] Buckets<T>(Func<ChartLevel, IList<T>> select, Func<T, FractionalPosition> position)
@@ -352,24 +437,21 @@ public static class RsLevelLadder
             return result;
         }
 
-        public int Fill<T>(Func<ChartLevel, IList<T>> select, Func<T, FractionalPosition> position,
+        /// <summary>Clones one kind of element from each span's source level into the levels above it
+        /// that have none of that kind and, by <paramref name="sounds" />, no note or chord there.</summary>
+        public int Fill<T>(int[] sources, int[][] sounds, Func<ChartLevel, IList<T>> select, Func<T, FractionalPosition> position,
             Func<T, T> clone, Func<T, long> entityCount, HashSet<ChartLevel> touched, CloneBudget budget)
         {
             var buckets = Buckets(select, position);
             var copied = 0;
             for (var span = 0; span < Names.Count; span++)
             {
-                var max = AuthoredMax[span];
-                if (max < 0) continue;
-
-                // The phrase's max level, or the highest existing one below it.
-                var source = -1;
-                for (var j = 0; j < Levels.Count && Levels[j].DifficultyIndex <= max; j++) source = j;
+                var source = sources[span];
                 if (source < 0 || buckets[source][span] is not { Count: > 0 } content) continue;
 
                 for (var j = source + 1; j < Levels.Count; j++)
                 {
-                    if (buckets[j][span] is { Count: > 0 }) continue;
+                    if (sounds[j][span] > 0 || buckets[j][span] is { Count: > 0 }) continue;
                     var target = select(Levels[j]);
                     foreach (var item in content)
                     {

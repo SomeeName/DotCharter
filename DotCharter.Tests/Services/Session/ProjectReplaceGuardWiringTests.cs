@@ -35,7 +35,7 @@ public sealed class ProjectReplaceGuardWiringTests
     ///     session untouched — nothing has been written at that point.
     /// </summary>
     private static readonly NewProjectDetails Battery =
-        new("Metallica", "Battery", "", "", "", "", "", "", null, null);
+        new("Metallica", "Battery", "", "", "", "", "", "", null, "battery.wav");
 
     [Fact]
     public async Task NewProject_Refused_NeverReachesTheFolderPicker()
@@ -265,10 +265,7 @@ public sealed class ProjectReplaceGuardWiringTests
         var exempt = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             // Startup only: there is no open project yet, so nothing can be lost.
-            ["InitializeDefaultProject"] = "startup — no project is open yet",
-            // Its ONLY caller is NewProjectCreator.CreateAsync, which asks once for
-            // both of its branches before either can run.
-            ["CreateEmptyProject"] = "guarded by its only caller, NewProjectCreator.CreateAsync"
+            ["InitializeDefaultProject"] = "startup — no project is open yet"
         };
 
         var offenders = new List<string>();
@@ -697,7 +694,11 @@ public sealed class ProjectReplaceGuardWiringTests
         public NewProjectCreator NewProjectCreator() => new(
             Editor, Transport, State, Session, Storage, Config, new FakeDocumentService(),
             new TempoService(_logger), new DotCharter.Tone.Infrastructure.Storage.ExportTargetWriter(), _logger,
-            (_, _, _, _) => throw new InvalidOperationException("no audio in these tests"),
+            static (_, dir, _, _) =>
+            {
+                File.WriteAllBytes(Path.Combine(dir, "song.wav"), [0]);
+                return new DotCharter.Services.Import.Audio.ImportAudioResult("song.wav", null, false);
+            },
             FakeLocalization.English());
 
         public SongBrowserViewModel SongBrowser() => new(

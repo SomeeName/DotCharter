@@ -55,20 +55,21 @@ public static class AppConfigBackupFilter
     internal static readonly string[] ValueKeys =
     [
         "StartupScreen", "StartInPlayMode", "OnboardingCompleted", "OnboardingCompletedVersion", "LastVerifiedTuning", "AlwaysAskTuning",
-        "LanguageCulture", "WasapiOutputDevice", "AsioOutputDevice", "InputDriver", "WasapiInputDevice",
+        "LanguageCulture", "InputDriver", "WasapiInputDevice",
         "AsioInputDevice", "LivePlayHitWindow", "LivePlayChordStrictness", "LivePlayStringAware",
         "LivePlayUseCqtVerifier", "LivePlayCqtDefaultMigrated", "LivePlayJudgeBends", "LivePlayJudgeSlides",
         "LivePlayJudgeVibrato", "LivePlayJudgeTechniqueContours", "LivePlayLatencyOffsetMs",
         "LivePlayAutoCalibrateTiming", "LivePlayLatencyOffsetsByDevice", "LivePlaySpeedLadderStartPercent",
         "LivePlaySpeedLadderStepPercent", "LivePlayCountInBeats", "LivePlaySpeedLadderEnabled",
         "LivePlayDynamicDifficulty", "GameplayCountInBeats", "GameplayMetronomeEnabled", "GameplayClapsEnabled",
+        "MetronomeVolumePercent", "ClapVolumePercent",
         "GameplayResumeRewindMs", "GameplayRockMeterEnabled", "GameplayMuteMyInstrument", "GameplayDynamicStemMix",
         "StemSeparationSecondsPerAudioSecond", "UseInGameTones", "ShowGameplayToneHud", "ShowMinimap",
         "SongTonePreferences", "DropTunerSongs", "LivePlayTakeRecorderEnabled", "LivePlayTakeMaxMinutes",
-        "LivePlayTakeCacheMaxMB", "StreamingMirrorDevice", "AutoFollowDeviceAudioSettings", "MidiOutputDeviceName",
+        "LivePlayTakeCacheMaxMB", "AutoFollowDeviceAudioSettings", "MidiOutputDeviceName",
         "ChartSynthPlaysOwnRig", "ChartSoundUsesInstrument", "InstrumentThroughRig", "ChartSoundSeatRoute", "UseFastChartingInput", "SyncHandShapeToChordTemplate", "TappedHarmonicFretOffset",
         "SyncAnchorToChordFingering", "InspectorApplyStep", "SuppressDoubleStopChordNames", "AutoNameNewChords", "KeepPowerChordNames", "NameOnlyFirstChordInHandShape", "ChordNamingStyle",
-        "AiFingeringJobGuitar", "AiFingeringJobBass", "LyricSpanWordGap", "LyricSpanPhraseGap", "MinNoteDistanceMode",
+        "LyricSpanWordGap", "LyricSpanPhraseGap", "MinNoteDistanceMode",
         "MinNoteDistanceMs", "MinNoteDistanceDivisor", "AutoBackupEnabled", "AutoBackupIntervalMinutes",
         "AutoBackupKeepCount", "RecoveryEnabled", "RecoveryAutosaveSeconds", "PadSilenceOnNewProject",
         "LeadingSilenceSeconds", "TrailingSilenceSeconds", "PasteReplacesExisting", "PasteIncludeNotes", "PasteIncludeChords",
@@ -82,17 +83,17 @@ public static class AppConfigBackupFilter
         "EnableStringShimmer", "EnableHitSparks", "EnableFilmicTonemap", "InvertStrings", "PlayModeInvertStrings", "StringOrderSplitMigrated",
         "Timeline2DPolishEnabled",
         "Timeline2DLaneTint", "RibbonShowTones", "RibbonShowSections", "RibbonShowPhrases", "RibbonShowLyrics",
-        "RibbonShowMeasureInfo", "RibbonShowLinks", "RibbonAutoHideEmpty", "RibbonCompactRows", "HtDemucsActiveModelId",
+        "RibbonShowMeasureInfo", "RibbonShowLinks", "RibbonShowShowlights", "RibbonAutoHideEmpty", "RibbonCompactRows", "HtDemucsActiveModelId",
         "StemDefaultUpgradeDeclinedId", "StemSeparationExecutionProvider", "StemSeparationGpuAdapter",
         "ThemeColorOverrides", "StringColorPresetId", "UiScale", "UiScaleAuto", "LayoutDockHeight",
-        "LayoutTimelineAreaHeight", "LayoutInspectorWidth", "LayoutAiChatVisible", "LayoutAiChatWidth",
+        "LayoutTimelineAreaHeight", "LayoutInspectorWidth",
         "LayoutSheetHeight", "SheetMusicZoom", "SheetMusicStaves", "SheetMusicPageMode", "DockLayout",
         "GpImportTruncateShortNotes", "GpImportTruncateShortChords", "GpImportPreserveShortRests",
         "OnlineLatinNameLookup", "GpImportBeatTextTechniques", "GpImportMarkersToSections",
         "GpImportSlideInFretDistance", "GpImportTimeSignatures", "GpImportDropMidBeatTempoChanges", "LastExportAppId",
         "ExportIncludeVocals", nameof(AppConfig.ExportFixLowBassTuning), nameof(AppConfig.ExportAutoVolumeTargetLufs), "SaveCompanionEof",
         "SaveCompanionEofAudio", "PsarcOpenHardestLevelOnly", "SaveCompanionPsarc", "SaveCompanionPsarcCodec",
-        "SaveCompanionRs2Dlc", "RsXmlSixStringProjection", "RsXmlMoverPhrases", "ExportGenerateDynamicDifficulty",
+        "SaveCompanionRs2Dlc", "RsXmlSixStringProjection", "RsXmlMoverPhrases", nameof(AppConfig.ExportXmlHardestLevelOnly), "ExportGenerateDynamicDifficulty",
         "ExportApplyDlcBuilderFixes", "ExportDdLevelCountMode", "RocksmithKeys", "DefaultCharterName",
         "MatchPatterns", "MatchPatternsSeeded", "ActiveTonePresetId", "WindowWidth", "WindowHeight",
         "WindowMaximized", "UpdateCheckOnStartup", "AudioDriver", "AsioOutputChannelLeft", "AsioOutputChannelRight",
@@ -119,7 +120,7 @@ public static class AppConfigBackupFilter
         "LastRsXmlDir", "LastMidiDir", "LastLintFolderDir", "LastProjectFolderDir", "LastExportDir",
         "LastAlbumArtDir", "LastProfileDir", "LastProfilePictureDir", "LastDiagnosticsDir", "LastBackupDir",
         "LastLyricsDir", "LastChartDiffDir", "LastConversionOutputDir", "LastDcSongDir",
-        "LastToneFileDir", "LastPsarcToneDir", "LastNamCaptureDir", "LastIrDir", "LastPresetDir", "LastReampDiDir"
+        "LastToneFileDir", "LastNamCaptureDir", "LastIrDir", "LastPresetDir", "LastReampDiDir"
     ];
 
     internal static readonly string[] ExistingProjectFileKeys = ["RecentProjects"];
@@ -138,6 +139,8 @@ public static class AppConfigBackupFilter
         "LastProjectPath", "LogFilePath",
         // The user's own consents and identity: a received file does not give them.
         "YoutubeRightsAccepted", "CrashReportOptIn", "Tone3000ClientId", "StemCheckpointPickleConsent",
+        // Letting AI apps read the chart is this machine's own consent too.
+        "McpEnabled",
         // Forward-compat bag of keys this build does not know.
         "UnknownSettings"
     ];

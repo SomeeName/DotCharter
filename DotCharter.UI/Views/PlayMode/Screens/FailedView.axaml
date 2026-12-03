@@ -56,15 +56,15 @@
                            TextWrapping="Wrap"
                            FontSize="{StaticResource FontSizeSm}"
                            Foreground="{DynamicResource TextMuted}" />
-                <Button Theme="{StaticResource PrimaryButton}" Classes="PlayMenu Primary" Margin="{StaticResource GapTopSm}"
+                <Button Theme="{StaticResource FirePrimaryButton}" Classes="PlayMenu FirePrimary Wide" Margin="{StaticResource GapTopSm}"
                         Command="{Binding RetryFromFailedSectionCommand}"
                         Content="{localization:Loc PlayMode_RockMeter_RetrySection}" />
                 <Grid ColumnDefinitions="*,8,*">
-                    <Button Grid.Column="0" Theme="{StaticResource SubtleButton}" Classes="Subtle" HorizontalAlignment="Stretch"
+                    <Button Grid.Column="0" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row" HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Command="{Binding RestartRunCommand}"
                             Content="{localization:Loc PlayMode_RockMeter_RestartSong}" />
-                    <Button Grid.Column="2" Theme="{StaticResource SubtleButton}" Classes="Subtle" HorizontalAlignment="Stretch"
+                    <Button Grid.Column="2" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row" HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Command="{Binding AbortToSongSelectCommand}"
                             Content="{localization:Loc PlayMode_RockMeter_Quit}" />

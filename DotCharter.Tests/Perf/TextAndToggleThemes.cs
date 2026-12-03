@@ -17,7 +17,8 @@ internal static class TextAndToggleThemes
     /// <summary>The ToggleButton themes that are not spelled <c>&lt;Class&gt;Toggle</c>.</summary>
     private static readonly Dictionary<string, string> ToggleKeys = new(StringComparer.Ordinal)
     {
-        ["FireRailItem"] = "FireRailToggle"
+        ["FireRailItem"] = "FireRailToggle",
+        ["Seg"] = "FireSegToggle"
     };
 
     /// <summary>Wears the theme of the TextBlock's first family class

@@ -27,8 +27,23 @@ $script:HalfMask = [int64]0xFF00
 
 # Pure decision. Mask 0 = leave the affinity as the caller set it (fewer than 16
 # logical processors: the half/all split does not exist). Shards: 4 on half, 8 on all.
+# DOTCHARTER_CPU_MASK (hex, with or without 0x) is an opt-in session limit and wins over
+# everything else, -AllCores and the processor count included: that mask, and
+# max(1, min(8, CPUs in the mask / 2)) shards. Unset or blank = the default below.
 function Get-DevCpuPlan {
     param([int]$Processors, [switch]$AllCores)
+    $raw = $env:DOTCHARTER_CPU_MASK
+    if (-not [string]::IsNullOrWhiteSpace($raw)) {
+        $hex = $raw.Trim() -replace '^0[xX]', ''
+        $mask = [int64]0
+        if ($hex -notmatch '^[0-9A-Fa-f]{1,15}$' -or -not [int64]::TryParse($hex, [Globalization.NumberStyles]::AllowHexSpecifier, [Globalization.CultureInfo]::InvariantCulture, [ref]$mask) -or $mask -le 0) {
+            throw "DOTCHARTER_CPU_MASK must be a non-zero hex CPU mask such as FF0000, got '$raw'."
+        }
+        $cpus = 0
+        for ($m = $mask; $m -ne 0; $m = $m -shr 1) { if ($m -band 1) { $cpus++ } }
+        $shards = [Math]::Max(1, [Math]::Min(8, [int][Math]::Floor($cpus / 2)))
+        return [pscustomobject]@{ Name = 'override'; Mask = $mask; Shards = $shards; Reason = "DOTCHARTER_CPU_MASK=$raw ($cpus CPUs)" }
+    }
     if ($Processors -lt 16) {
         return [pscustomobject]@{ Name = 'unchanged'; Mask = [int64]0; Shards = 4; Reason = "$Processors logical processors (< 16), affinity left as set" }
     }

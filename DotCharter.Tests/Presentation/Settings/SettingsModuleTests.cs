@@ -25,7 +25,7 @@ public sealed class SettingsModuleTests
         public string? DescribeBinding(KeyChord chord) => null;
     }
 
-    private static ServiceProvider Build()
+    internal static ServiceProvider Build()
     {
         var services = new ServiceCollection();
         services.AddSingleton<IConfigurationService>(new FakeConfigurationService());
@@ -65,6 +65,9 @@ public sealed class SettingsModuleTests
         services.AddSingleton(SplitTabStubs.Recorder<DotCharter.Services.Session.IProjectSessionService>());
         services.AddSingleton<DotCharter.Services.Plugins.IPackageFeatures>(DotCharter.Services.Plugins.PackageFeatures.All);
         services.AddSingleton<DotCharter.Services.Audio.Lyrics.ILyricModelDownloadService>(new FakeLyricModelService());
+        services.AddSingleton<IPlayModeLiveSettings>(new PlaySettingsViewModelTests.FakePlayModeLiveSettings());
+        services.AddSingleton<DotCharter.Services.Online.AiApps.IAiAppServer>(new AiAppsSettingsViewModelTests.FakeAiAppServer());
+        services.AddSingleton<DotCharter.Tone.Infrastructure.Shell.ISystemClipboard>(new StubClipboard());
         SettingsModule.Register(services);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
@@ -80,7 +83,7 @@ public sealed class SettingsModuleTests
         var sources = sp.GetServices<ISettingsChangeSource>().ToList();
 
         Assert.Equal(
-            [SettingsTabKeys.Ai, SettingsTabKeys.Appearance, SettingsTabKeys.Audio, SettingsTabKeys.Editor, SettingsTabKeys.Files, SettingsTabKeys.General,
+            [SettingsTabKeys.Ai, SettingsTabKeys.AiApps, SettingsTabKeys.Appearance, SettingsTabKeys.Audio, SettingsTabKeys.Editor, SettingsTabKeys.Files, SettingsTabKeys.General,
                 SettingsTabKeys.Graphics, SettingsTabKeys.Keybinds, SettingsTabKeys.LyricModels, SettingsTabKeys.Play, SettingsTabKeys.StemModels,
                 SettingsTabKeys.Tone3000, SettingsTabKeys.Updates],
             tabs.Select(t => t.Key).Order(StringComparer.Ordinal));
@@ -94,6 +97,7 @@ public sealed class SettingsModuleTests
         Assert.Same(sp.GetRequiredService<IUpdatesSettingsScreen>(), tabs.Single(t => t.Key == SettingsTabKeys.Updates));
         Assert.Same(sp.GetRequiredService<IAiSettingsScreen>(), tabs.Single(t => t.Key == SettingsTabKeys.Ai));
         Assert.Same(sp.GetRequiredService<ITone3000SettingsScreen>(), tabs.Single(t => t.Key == SettingsTabKeys.Tone3000));
+        Assert.Same(sp.GetRequiredService<IAiAppsSettingsScreen>(), tabs.Single(t => t.Key == SettingsTabKeys.AiApps));
         Assert.Same(sp.GetRequiredService<IStemModelsSettingsScreen>(), tabs.Single(t => t.Key == SettingsTabKeys.StemModels));
         Assert.Same(sp.GetRequiredService<ILyricModelsSettingsScreen>(), tabs.Single(t => t.Key == SettingsTabKeys.LyricModels));
         Assert.Equal(tabs.Cast<object>().OrderBy(t => t.GetHashCode()), sources.Cast<object>().OrderBy(s => s.GetHashCode()));
@@ -108,10 +112,9 @@ public sealed class SettingsModuleTests
         var shell = (SettingsShellViewModel)scope.ServiceProvider.GetRequiredService<ISettingsShellScreen>();
 
         Assert.Equal(
-            [typeof(IGeneralSettingsScreen), typeof(IEditorSettingsScreen), typeof(IPlaySettingsScreen),
+            [typeof(IGeneralSettingsScreen), typeof(IUpdatesSettingsScreen), typeof(IEditorSettingsScreen), typeof(IPlaySettingsScreen),
                 typeof(IAppearanceSettingsScreen), typeof(IGraphicsSettingsScreen), typeof(IAudioSettingsScreen), typeof(IFilesSettingsScreen),
-                typeof(IKeybindsSettingsScreen), typeof(ITone3000SettingsScreen),
-                typeof(IAiSettingsScreen), typeof(IUpdatesSettingsScreen)],
+                typeof(IAiSettingsScreen), typeof(IAiAppsSettingsScreen), typeof(ITone3000SettingsScreen), typeof(IKeybindsSettingsScreen)],
             shell.TabScreens);
         foreach (var tab in scope.ServiceProvider.GetServices<ISettingsTab>())
             Assert.NotNull(SettingsRail.Find(SettingsRail.PageOf(tab.Key)));
@@ -145,5 +148,108 @@ public sealed class SettingsModuleTests
         Assert.Same(shared, first.ServiceProvider.GetRequiredService<IAudioSettingsScreen>());
         Assert.Same(shared, second.ServiceProvider.GetRequiredService<IAudioSettingsScreen>());
         Assert.Contains(first.ServiceProvider.GetServices<ISettingsTab>(), t => ReferenceEquals(t, shared));
+    }
+
+    /// <summary>
+    ///     #1094: every setting row of every registered tab is shown on exactly one
+    ///     page of the rail. A split tab draws its view on several pages and hides
+    ///     the other pages' groups; a row that showed on two pages, or on none,
+    ///     fails here.
+    /// </summary>
+    [Fact]
+    public void EverySetting_IsShownOnExactlyOnePage()
+    {
+        Assert.Equal(["general", "editor", "play", "display", "colors", "audio", "importExport", "library", "onlineAi", "keybinds", "advanced"],
+            SettingsRail.Entries.Select(e => e.Key));
+
+        var (expected, shownOn) = ShownOn();
+        Assert.True(expected.Count > 150, $"only {expected.Count} rows declared");
+        var wrong = expected.Where(k => !shownOn.TryGetValue(k, out var p) || p.Count != 1)
+            .Select(k => k + " -> [" + string.Join(", ", shownOn.GetValueOrDefault(k) ?? []) + "]").ToList();
+        Assert.True(wrong.Count == 0, "rows not on exactly one page: " + string.Join("; ", wrong));
+    }
+
+    /// <summary>The most setting rows one page may show before it is split (#1094: Display had grown to 64).</summary>
+    private const int PageRowCap = 30;
+
+    /// <summary>
+    ///     Pages that are one long list of the same kind of row, not a page of settings: every shortcut (Keybinds) and
+    ///     every theme colour swatch with the string palette above them (Colours). Splitting a list would only hide half of it.
+    /// </summary>
+    private static readonly string[] ListPages = [SettingsPageKeys.Keybinds, SettingsPageKeys.Colors];
+
+    /// <summary>#1094: no settings page except a list page shows more than <see cref="PageRowCap" /> rows.</summary>
+    [Fact]
+    public void NoPage_ShowsMoreThanTheCap()
+    {
+        var (_, shownOn) = ShownOn();
+        var perPage = shownOn.SelectMany(kv => kv.Value).GroupBy(p => p, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        var counts = string.Join(", ", SettingsRail.Entries.Select(e => e.Key + "=" + perPage.GetValueOrDefault(e.Key)));
+
+        var over = SettingsRail.Entries.Select(e => e.Key).Where(p => !ListPages.Contains(p))
+            .Where(p => perPage.GetValueOrDefault(p) > PageRowCap).ToList();
+        Assert.True(over.Count == 0, $"pages over {PageRowCap} rows: {string.Join(", ", over)} ({counts})");
+        Assert.All(SettingsRail.Entries, e => Assert.True(perPage.GetValueOrDefault(e.Key) > 0, $"page {e.Key} shows no row ({counts})"));
+    }
+
+    /// <summary>Every declared row key, and the pages each one is shown on when the shell selects every page in turn.</summary>
+    private static (List<string> Declared, Dictionary<string, List<string>> ShownOn) ShownOn()
+    {
+        using var provider = Build();
+        using var scope = provider.CreateScope();
+        var sp = scope.ServiceProvider;
+        var tabs = sp.GetServices<ISettingsTab>().ToList();
+        using var shell = new SettingsShellViewModel(tabs, sp.GetServices<ISettingsChangeSource>(), new SettingsSession(),
+            LocalizationService.Instance, new TestUiDispatcher(), new DotCharter.Presentation.Dialogs.DialogsSlot());
+
+        var shownOn = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var entry in SettingsRail.Entries)
+        {
+            shell.Select(entry.Key);
+            Assert.Equal(entry.Key, shell.SelectedPage);
+            foreach (var tab in tabs.Where(t => entry.Tabs.Contains(SettingsRail.HostOf(t.Key))))
+            {
+                var hidden = (IReadOnlySet<string>?)tab.GetType().GetProperty("HiddenKeys")?.GetValue(tab) ?? new HashSet<string>();
+                var groups = tab.SearchGroups;
+                for (var i = 0; i < groups.Count; i++)
+                {
+                    foreach (var row in groups[i].Rows)
+                    {
+                        var prefix = row.Key[..(row.Key.IndexOf('.') + 1)];
+                        if (hidden.Contains(prefix + "group." + i) || hidden.Contains(row.Key)) continue;
+                        if (!shownOn.TryGetValue(row.Key, out var pages)) shownOn[row.Key] = pages = [];
+                        pages.Add(entry.Key);
+                    }
+                }
+            }
+        }
+
+        return (tabs.SelectMany(t => t.SearchGroups.SelectMany(g => g.Rows)).Select(r => r.Key).ToList(), shownOn);
+    }
+
+    /// <summary>#1094: the issue's sections hold what it lists, by row key.</summary>
+    [Theory]
+    [InlineData("general.language", "general")]
+    [InlineData("general.consoleLogging", "advanced")]
+    [InlineData("general.autoVolumeTarget", "importExport")]
+    [InlineData("audio.highPriority", "advanced")]
+    [InlineData("audio.vstSandbox", "advanced")]
+    [InlineData("audio.audioDelay", "audio")]
+    [InlineData("graphics.msaa", "display")]
+    [InlineData("graphics.cameraDistance", "display")]
+    [InlineData("appearance.uiScale", "display")]
+    [InlineData("appearance.stringPalette", "colors")]
+    [InlineData("files.gpShortNotes", "importExport")]
+    [InlineData("files.autoBackup", "library")]
+    [InlineData("play.hitWindow", "play")]
+    [InlineData("play.toneHud", "play")]
+    public void ARow_SitsOnItsSection(string rowKey, string page)
+    {
+        using var provider = Build();
+        using var scope = provider.CreateScope();
+        var tab = scope.ServiceProvider.GetServices<ISettingsTab>().Single(t => t.SearchGroups.Any(g => g.Rows.Any(r => r.Key == rowKey)));
+        var group = tab.SearchGroups.Select((g, i) => (g, i)).Single(x => x.g.Rows.Any(r => r.Key == rowKey)).i;
+        Assert.Equal(page, SettingsRail.PageOf(tab.Key, group));
     }
 }

@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using DotCharter.Core.Domain.Primitives;
 using DotCharter.Presentation.Dialogs;
 
 namespace DotCharter.Presentation.Contracts.Dialogs;
@@ -20,6 +21,12 @@ public interface IShowlightsScreen : IDialogScreen<bool>
 
     /// <summary>Moves the target to the playhead, snapped to the grid.</summary>
     ICommand UsePlayheadCommand { get; }
+
+    /// <summary>
+    ///     Moves the target to <paramref name="position" /> exactly, with no snapping: the timeline row opens
+    ///     the editor on a cue this way, so a cue off the grid is edited where it is.
+    /// </summary>
+    void StartAt(FractionalPosition position);
 
     /// <summary>"None" first, then every fog cue.</summary>
     IReadOnlyList<string> FogOptions { get; }

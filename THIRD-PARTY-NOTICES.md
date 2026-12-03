@@ -308,6 +308,8 @@ and build tools use are listed separately: they are never part of a release.
 | `Microsoft.Data.Sqlite` | MIT | <https://github.com/dotnet/efcore> |
 | `SQLitePCLRaw.bundle_e_sqlite3` (bundles `e_sqlite3.dll`, a build of **SQLite**, which is in the public domain: <https://sqlite.org/copyright.html>) | Apache-2.0 | <https://github.com/ericsink/SQLitePCL.raw> |
 | `Anthropic` (the Claude API client behind the AI assistant) | MIT | <https://github.com/anthropics/anthropic-sdk-csharp> |
+| `ModelContextProtocol.Core` (the MCP server that lets AI apps read the open chart and propose edits, `DotCharter.Mcp`; © Model Context Protocol a Series of LF Projects, LLC.) | Apache-2.0 | <https://github.com/modelcontextprotocol/csharp-sdk> |
+| `Microsoft.Extensions.AI.Abstractions` (pulled in by `ModelContextProtocol.Core` and `Anthropic`) | MIT | <https://github.com/dotnet/extensions> |
 | `Serilog`, `Serilog.Sinks.Async`, `Serilog.Sinks.Console`, `Serilog.Sinks.File` | Apache-2.0 | <https://github.com/serilog> |
 | `Microsoft.ML.OnnxRuntime.DirectML` (`onnxruntime.dll`) | MIT | <https://github.com/microsoft/onnxruntime> |
 | `Microsoft.AI.DirectML` (`DirectML.dll`) | Microsoft DirectML redistributable licence (proprietary, **not** MIT): redistributed unmodified beside the app, as that licence permits; combining DotCharter with it is covered by the GPLv3 §7 additional permission in §1 | <https://www.nuget.org/packages/Microsoft.AI.DirectML> |
@@ -323,6 +325,7 @@ alignment.
 |---|---|---|
 | `xunit.v3`, `xunit.runner.visualstudio` | Apache-2.0 | <https://github.com/xunit/xunit> |
 | `Microsoft.NET.Test.Sdk` | MIT | <https://github.com/microsoft/vstest> |
+| `Microsoft.Testing.Extensions.HangDump` | MIT | <https://github.com/microsoft/testfx> |
 | `coverlet.collector`, `coverlet.msbuild` | MIT | <https://github.com/coverlet-coverage/coverlet> |
 | `Avalonia.Headless`, `Avalonia.Skia` | MIT | <https://github.com/AvaloniaUI/Avalonia> |
 | `Microsoft.CodeAnalysis.CSharp`, `Microsoft.CodeAnalysis.BannedApiAnalyzers` | MIT | <https://github.com/dotnet/roslyn> |

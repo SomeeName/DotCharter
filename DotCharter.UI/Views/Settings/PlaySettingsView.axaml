@@ -9,8 +9,8 @@
              x:CompileBindings="True">
 
     <!--
-        Settings > Play: how a Play Mode run sounds and whether misses can end
-        it. Play Mode's own settings modal writes the same four values.
+        Settings > Play: every setting of a Play Mode run. Play Mode's own
+        settings window edits the same values (PlaySettingsViewModel).
     -->
 
     <UserControl.Styles>
@@ -25,8 +25,8 @@
                 <StackPanel>
                     <Grid Theme="{StaticResource GroupHeadGrid}" Classes="GroupHead" ColumnDefinitions="Auto,*">
                         <StackPanel Grid.Column="1">
-                            <TextBlock Theme="{StaticResource GroupTitleText}" Classes="GroupTitle" Text="{localization:Loc Settings_Gameplay}" />
-                            <TextBlock Theme="{StaticResource GroupSubtitleText}" Classes="GroupSubtitle" Text="{localization:Loc Settings_GameplaySubtitle}" />
+                            <TextBlock Theme="{StaticResource GroupTitleText}" Classes="GroupTitle" Text="{localization:Loc Settings_PlaySound_Title}" />
+                            <TextBlock Theme="{StaticResource GroupSubtitleText}" Classes="GroupSubtitle" Text="{localization:Loc Settings_PlaySound_Subtitle}" />
                         </StackPanel>
                     </Grid>
 
@@ -65,6 +65,153 @@
                                       IsChecked="{Binding GameplayClapsEnabled, Mode=TwoWay}" />
                     </Grid>
 
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.inGameTones}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc PlayMode_InGameTones_Use}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc PlayMode_InGameTones_Tip}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc PlayMode_InGameTones_Use}"
+                                      IsChecked="{Binding UseInGameTones, Mode=TwoWay}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.group.1}">
+                <StackPanel>
+                    <Grid Theme="{StaticResource GroupHeadGrid}" Classes="GroupHead" ColumnDefinitions="Auto,*">
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Theme="{StaticResource GroupTitleText}" Classes="GroupTitle" Text="{localization:Loc Settings_PlayJudging_Title}" />
+                            <TextBlock Theme="{StaticResource GroupSubtitleText}" Classes="GroupSubtitle" Text="{localization:Loc Settings_PlayJudging_Subtitle}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.hitWindow}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc PlayMode_HitWindow}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc PlayMode_GS_HitWindow_Desc}" />
+                        </StackPanel>
+                        <ComboBox VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc PlayMode_HitWindow}"
+                                  SelectedIndex="{Binding HitWindowIndex, Mode=TwoWay}">
+                            <ComboBoxItem Content="{localization:Loc LivePlay_HitWindow_Lenient}" />
+                            <ComboBoxItem Content="{localization:Loc LivePlay_HitWindow_Normal}" />
+                            <ComboBoxItem Content="{localization:Loc LivePlay_HitWindow_Strict}" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.chordStrictness}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc PlayMode_ChordStrictness}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc PlayMode_GS_ChordStrictness_Desc}" />
+                        </StackPanel>
+                        <ComboBox VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc PlayMode_ChordStrictness}"
+                                  SelectedIndex="{Binding ChordStrictnessIndex, Mode=TwoWay}">
+                            <ComboBoxItem Content="{localization:Loc LivePlay_HitWindow_Lenient}" />
+                            <ComboBoxItem Content="{localization:Loc PlayMode_Chord_Standard}" />
+                            <ComboBoxItem Content="{localization:Loc LivePlay_HitWindow_Strict}" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.cqtVerifier}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc PlayMode_GameSettings_CqtVerifier}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc PlayMode_GameSettings_CqtVerifier_Desc}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc PlayMode_GameSettings_CqtVerifier}"
+                                      IsChecked="{Binding UseCqtVerifier, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.judgeBends}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc PlayMode_GameSettings_JudgeBends}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc PlayMode_GameSettings_JudgeBends_Desc}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc PlayMode_GameSettings_JudgeBends}"
+                                      IsChecked="{Binding JudgeBends, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.judgeSlides}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc PlayMode_GameSettings_JudgeSlides}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc PlayMode_GameSettings_JudgeSlides_Desc}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc PlayMode_GameSettings_JudgeSlides}"
+                                      IsChecked="{Binding JudgeSlides, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.judgeVibrato}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc PlayMode_GameSettings_JudgeVibrato}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc PlayMode_GameSettings_JudgeVibrato_Desc}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc PlayMode_GameSettings_JudgeVibrato}"
+                                      IsChecked="{Binding JudgeVibrato, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.detectionMonitor}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc PlayMode_GameSettings_DetectionMonitor}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc PlayMode_GameSettings_DetectionMonitor_Desc}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc PlayMode_GameSettings_DetectionMonitor}"
+                                      IsChecked="{Binding ShowDetectionMonitor, Mode=TwoWay}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.group.2}">
+                <StackPanel>
+                    <Grid Theme="{StaticResource GroupHeadGrid}" Classes="GroupHead" ColumnDefinitions="Auto,*">
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Theme="{StaticResource GroupTitleText}" Classes="GroupTitle" Text="{localization:Loc Settings_PlayPractice_Title}" />
+                            <TextBlock Theme="{StaticResource GroupSubtitleText}" Classes="GroupSubtitle" Text="{localization:Loc Settings_PlayPractice_Subtitle}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.resumeRewind}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc PlayMode_GameSettings_ResumeRewind}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc PlayMode_GameSettings_ResumeRewind_Desc}" />
+                        </StackPanel>
+                        <ComboBox VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc PlayMode_GameSettings_ResumeRewind}"
+                                  SelectedIndex="{Binding ResumeRewindIndex, Mode=TwoWay}">
+                            <ComboBoxItem Content="{localization:Loc Settings_GameplayCountIn_Off}" />
+                            <ComboBoxItem Content="{localization:Loc PlayMode_GameSettings_ResumeRewind_1s}" />
+                            <ComboBoxItem Content="{localization:Loc PlayMode_GameSettings_ResumeRewind_15s}" />
+                            <ComboBoxItem Content="{localization:Loc PlayMode_GameSettings_ResumeRewind_2s}" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.speedLadder}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc LivePlay_SpeedLadder}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc LivePlay_SpeedLadder_Tip}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc LivePlay_SpeedLadder}"
+                                      IsChecked="{Binding IsSpeedLadderEnabled, Mode=TwoWay}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.group.3}">
+                <StackPanel>
+                    <Grid Theme="{StaticResource GroupHeadGrid}" Classes="GroupHead" ColumnDefinitions="Auto,*">
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Theme="{StaticResource GroupTitleText}" Classes="GroupTitle" Text="{localization:Loc Settings_PlayHud_Title}" />
+                            <TextBlock Theme="{StaticResource GroupSubtitleText}" Classes="GroupSubtitle" Text="{localization:Loc Settings_PlayHud_Subtitle}" />
+                        </StackPanel>
+                    </Grid>
+
                     <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.rockMeter}"
                           Classes="FormRow" ColumnDefinitions="*,300">
                         <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
@@ -75,14 +222,24 @@
                                       IsChecked="{Binding GameplayRockMeterEnabled, Mode=TwoWay}" />
                     </Grid>
 
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.toneHud}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc PlayMode_ToneHud_Show}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc PlayMode_ToneHud_Tip}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc PlayMode_ToneHud_Show}"
+                                      IsChecked="{Binding ShowGameplayToneHud, Mode=TwoWay}" />
+                    </Grid>
+
                     <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=play.stringOrder}"
                           Classes="FormRow" ColumnDefinitions="*,300">
                         <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_StringOrder}" />
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_StringOrder_Play}" />
                             <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_PlayStringOrder}" />
                         </StackPanel>
                         <!-- Named by both conventions: tab is not the "inverted" one to a tab reader. -->
-                        <ComboBox x:Name="PlayStringOrder" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_StringOrder}"
+                        <ComboBox x:Name="PlayStringOrder" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_StringOrder_Play}"
                                   SelectedIndex="{Binding StringOrderIndex, Mode=TwoWay}">
                             <ComboBoxItem Content="{localization:Loc Settings_StringOrder_Rocksmith}" />
                             <ComboBoxItem Content="{localization:Loc Settings_StringOrder_Tab}" />

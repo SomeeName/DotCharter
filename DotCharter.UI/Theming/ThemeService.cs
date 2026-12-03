@@ -59,8 +59,17 @@ public sealed class ThemeService : IThemeService
     {
         if (_current.TryGetValue(tokenKey, out var c)) return c;
         if (CurrentPreset.Colors.TryGetValue(tokenKey, out c)) return c;
+        if (tokenKey == ThemeTokens.StringEighth) return EighthStringColorFrom(GetColor(ThemeTokens.StringExtra));
         return Colors.Magenta;
     }
+
+    /// <summary>
+    ///     The 8th string's colour while the user has not picked one: the 7th's at 60 % brightness,
+    ///     so a theme or a colour-blind preset that re-colours the 7th moves both, and the 8th stays
+    ///     the darker of the two.
+    /// </summary>
+    public static Color EighthStringColorFrom(Color seventh)
+        => Color.FromArgb(seventh.A, (byte)(seventh.R * 0.6), (byte)(seventh.G * 0.6), (byte)(seventh.B * 0.6));
 
     private void PushAll()
     {
@@ -95,6 +104,10 @@ public sealed class ThemeService : IThemeService
 
     private static void Run(Action a)
     {
+        // Both callers only write into Application resources. With no Application there is nothing to
+        // write, and touching Dispatcher.UIThread would bind it to whichever thread asks first (a
+        // parallel test thread), so a later Post from another thread hit a null platform impl.
+        if (Application.Current == null) return;
         if (Dispatcher.UIThread.CheckAccess()) a();
         else Dispatcher.UIThread.Post(a);
     }

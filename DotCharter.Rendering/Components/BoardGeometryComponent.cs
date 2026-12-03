@@ -158,7 +158,7 @@ public class BoardGeometryComponent : IRenderable
             var y = FretboardConstants.BottomStringPosition +
                     FretboardConstants.StringLaneIndex(i, stringCount, context.Snapshot.InvertStrings) *
                     FretboardConstants.StringDistance;
-            var sc = FretboardConstants.StringColorFor(i, stringCount);
+            var sc = FretboardConstants.StringColorFor(i, context.Snapshot.StringColors);
             var g = i < MaxStrings ? stringGlow[i] : 0f;
 
             // Soft halo above/below the core: two flanking quads whose colour

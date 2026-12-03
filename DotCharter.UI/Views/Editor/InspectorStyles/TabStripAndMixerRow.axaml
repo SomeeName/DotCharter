@@ -80,60 +80,6 @@
          labels below still line up under the labels above.
          ═══════════════════════════════════════════════════════════════════ -->
 
-    <!-- The channel verbs. A lit M or S is a TINT plus a coloured edge and a
-         coloured letter, not a solid block — the layer's rule for a checked
-         control. 18 px is the mockup's square; the mono caption drops to the
-         nano step with it, or the glyph fills the box edge to edge. -->
-    <Style Selector="ToggleButton.MuteBtn, ToggleButton.SoloBtn">
-        <Setter Property="Width" Value="18" />
-        <Setter Property="Height" Value="18" />
-        <Setter Property="Padding" Value="{StaticResource FirePadNone}" />
-        <Setter Property="CornerRadius" Value="{StaticResource FireRadiusTag}" />
-        <Setter Property="Background" Value="{DynamicResource FireSurfaceField}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource FireBorder}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{DynamicResource FireTextDim}" />
-        <Setter Property="FontFamily" Value="{StaticResource FireFontMono}" />
-        <Setter Property="FontSize" Value="{StaticResource FireSizeNano}" />
-        <Setter Property="LetterSpacing" Value="{StaticResource FireTrackMicro}" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <!-- …and EVERY state is stated on the `/template/ ContentPresenter`, not on
-         the ToggleButton. Fluent's ToggleButton theme template-binds the
-         presenter's fill at REST (so a control-level setter appeared to work)
-         but writes the presenter's Background DIRECTLY on `:checked` and
-         `:pointerover` — a style setter on the deeper target, which beats a
-         TemplateBinding. A muted channel therefore lit up in Fluent's ACCENT
-         VIOLET, i.e. exactly the colour this layer reserves for selection,
-         while the danger tint the grammar declared never appeared. -->
-    <Style Selector="ToggleButton.MuteBtn /template/ ContentPresenter,
-                     ToggleButton.SoloBtn /template/ ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource FireSurfaceField}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource FireBorder}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource FireRadiusTag}" />
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextDim}" />
-    </Style>
-    <Style Selector="ToggleButton.MuteBtn:pointerover /template/ ContentPresenter,
-                     ToggleButton.SoloBtn:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource FireSurfaceHover}" />
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextBody}" />
-    </Style>
-    <Style Selector="ToggleButton.MuteBtn:checked /template/ ContentPresenter,
-                     ToggleButton.MuteBtn:checked:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource FireDangerTint}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource FireDangerBorder}" />
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource FireDanger}" />
-    </Style>
-    <Style Selector="ToggleButton.SoloBtn:checked /template/ ContentPresenter,
-                     ToggleButton.SoloBtn:checked:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource FireWarningTint}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource FireWarningBorder}" />
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource FireWarning}" />
-    </Style>
-
     <!-- The fader. It is NOT `Slider.FireSlider`: that class hard-wires the
          accent gradient into its decrease-track template, and this tab's whole
          point is that the FILL carries the channel's identity (violet for the

@@ -115,7 +115,7 @@
             <Border Grid.Column="0" Grid.ColumnSpan="3" x:Name="BackBarDragArea" Background="Transparent"
                     PointerPressed="TitleBar_PointerPressed"
                     DoubleTapped="TitleBar_DoubleTapped" />
-            <Button Grid.Column="0" x:Name="BackBarBack" Theme="{StaticResource SubtleButton}" Classes="Subtle"
+            <Button Grid.Column="0" x:Name="BackBarBack" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                     Command="{Binding GoBackCommand}" VerticalAlignment="Center"
                     Margin="{StaticResource FireGapLeftMd}"
                     AutomationProperties.Name="{localization:Loc Action_Back}">

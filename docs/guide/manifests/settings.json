@@ -72,9 +72,9 @@
       ],
       "callouts": [
         {
-          "title": "Gameplay",
-          "text": "Count-in, metronome, note claps and the rock meter in Play Mode.",
-          "loc": "Settings_Gameplay"
+          "title": "Sound",
+          "text": "Count-in, metronome and note claps for a Play Mode run.",
+          "loc": "Settings_PlaySound_Title"
         }
       ]
     },
@@ -207,6 +207,11 @@
           "name": "KeybindModeSwitch"
         },
         {
+          "title": "Preset",
+          "text": "Start from DotCharter's keys, Charter's or Editor on Fire's.",
+          "name": "KeybindPresetPicker"
+        },
+        {
           "title": "Bindings",
           "text": "Every command and its key. Click a field and press the new key.",
           "name": "KeybindGroups"
@@ -265,7 +270,7 @@
       "callouts": [
         {
           "title": "Provider",
-          "text": "Which AI answers tone, chart and chat requests, and which model it uses.",
+          "text": "Which AI answers tone requests, and which model it uses.",
           "name": "AiProviderGroup"
         },
         {

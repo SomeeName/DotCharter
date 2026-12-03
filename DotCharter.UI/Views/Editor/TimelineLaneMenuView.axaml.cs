@@ -90,6 +90,7 @@ public partial class TimelineLaneMenuView : UserControl
         Hint(LaneSections, RibbonLanes.Sections, content);
         Hint(LanePhrases, RibbonLanes.Phrases, content);
         Hint(LaneLyrics, RibbonLanes.Lyrics, content);
+        Hint(LaneShowlights, RibbonLanes.Showlights, content);
         Hint(LaneLinks, RibbonLanes.Links, content);
         Hint(LaneMeasures, RibbonLanes.MeasureMetadata, content);
     }

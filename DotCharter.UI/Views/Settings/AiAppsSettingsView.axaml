@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="clr-namespace:DotCharter.UI.Views.Settings;assembly=DotCharter"
+             xmlns:contracts="using:DotCharter.Presentation.Contracts.Settings"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Settings.AiAppsSettingsView"
+             x:DataType="contracts:IAiAppsSettingsScreen"
+             x:CompileBindings="True">
+
+    <!--
+        Settings > Online & AI > AI apps (MCP): the switch that lets an AI app
+        read the open chart and propose edits (off by default), what is
+        connected now, and the setup to copy into Claude Code or Claude
+        Desktop. Every row's IsVisible is the contract's, which is how the
+        cross-tab search filters this tab.
+    -->
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://DotCharter/Views/Settings/SettingsStyles.axaml" />
+    </UserControl.Styles>
+
+    <!-- One card, so a plain StackPanel rather than the SettingsFlow masonry. The scroll paddings and the
+         72 px foot match every other settings view: the tab host pulls the next view on the page 88 px up
+         into them, so without them this group ran under the Tone3000 heading. -->
+    <ScrollViewer Padding="0,8,14,8" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,0,72" settings:SettingsFirstGroup.IsEnabled="True">
+
+            <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup First" x:Name="AiAppsGroup"
+                    IsVisible="{Binding IsGroupVisible}">
+                <StackPanel>
+                    <Grid Theme="{StaticResource GroupHeadGrid}" Classes="GroupHead" ColumnDefinitions="Auto,*">
+                        <Border Theme="{StaticResource GroupIconBoxBorder}" Grid.Column="0" Classes="GroupIconBox">
+                            <PathIcon Classes="GroupIcon" Data="{DynamicResource IconSparkles}" />
+                        </Border>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Theme="{StaticResource GroupKickerText}" Classes="GroupKicker" Text="{localization:Loc AiApps_Kicker}" />
+                            <TextBlock Theme="{StaticResource GroupTitleText}" Classes="GroupTitle" Text="{localization:Loc AiApps_Title}" />
+                            <TextBlock Theme="{StaticResource GroupSubtitleText}" Classes="GroupSubtitle" Text="{localization:Loc AiApps_Subtitle}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- The switch, with what it means now underneath: off, waiting, or who is connected. -->
+                    <Grid Theme="{StaticResource FormRowGrid}" Classes="FormRow" ColumnDefinitions="*,300"
+                          IsVisible="{Binding IsEnabledRowVisible}">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc AiApps_Enable}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc AiApps_EnableHint}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" x:Name="AiAppsStatus"
+                                       Foreground="{DynamicResource FireTextBody}"
+                                       Text="{Binding StatusText}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" x:Name="AiAppsStatusError"
+                                       Foreground="{DynamicResource FireDanger}"
+                                       Text="{localization:Loc AiApps_Status_InUseHint}"
+                                       IsVisible="{Binding IsStatusError}" />
+                            <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Compact" x:Name="AiAppsDisconnectAll"
+                                    Margin="0,8,0,0" HorizontalAlignment="Left"
+                                    Content="{localization:Loc AiApps_DisconnectAll}"
+                                    AutomationProperties.Name="{localization:Loc AiApps_DisconnectAll}"
+                                    Command="{Binding DisconnectAllCommand}"
+                                    IsVisible="{Binding CanDisconnect}" />
+                        </StackPanel>
+                        <!-- A direct child of the row, so the settings grammar gives it the Fire switch. -->
+                        <ToggleSwitch x:Name="AiAppsEnabled" VerticalAlignment="Top" Grid.Column="1"
+                                      AutomationProperties.Name="{localization:Loc AiApps_Enable}"
+                                      IsChecked="{Binding Enabled}" />
+                    </Grid>
+
+                    <!-- The setup: the bridge an AI app starts, and the text to paste into each app. -->
+                    <Grid Theme="{StaticResource FormRowGrid}" Classes="FormRow" ColumnDefinitions="*,300"
+                          IsVisible="{Binding IsSetupRowVisible}">
+                        <!-- The path and the buttons span the row: in the 300 px value column they overflowed it. -->
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0" Grid.ColumnSpan="2">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc AiApps_Setup}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc AiApps_SetupHint}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" x:Name="AiAppsNote"
+                                       Foreground="{DynamicResource FireTextBody}"
+                                       Text="{Binding NoteText}"
+                                       IsVisible="{Binding HasNote}" />
+                            <StackPanel Margin="0,8,0,0" Spacing="8">
+                                <!-- Read-only, so it selects and copies whole. -->
+                                <TextBox x:Name="AiAppsBridgePath" IsReadOnly="True" TextWrapping="Wrap"
+                                         FontFamily="{StaticResource FireFontMono}"
+                                         AutomationProperties.Name="{localization:Loc AiApps_BridgePath}"
+                                         Text="{Binding BridgePath, Mode=OneWay}" />
+                                <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+                                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Compact" x:Name="AiAppsCopyClaudeCode"
+                                            Content="{localization:Loc AiApps_CopyClaudeCode}"
+                                            AutomationProperties.Name="{localization:Loc AiApps_CopyClaudeCode}"
+                                            Command="{Binding CopyClaudeCodeCommand}" />
+                                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Compact" x:Name="AiAppsCopyClaudeDesktop"
+                                            Content="{localization:Loc AiApps_CopyClaudeDesktop}"
+                                            AutomationProperties.Name="{localization:Loc AiApps_CopyClaudeDesktop}"
+                                            Command="{Binding CopyClaudeDesktopCommand}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

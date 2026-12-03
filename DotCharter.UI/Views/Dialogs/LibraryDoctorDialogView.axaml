@@ -107,7 +107,7 @@
                         <TextBlock Theme="{DynamicResource DlgHintText}" Grid.Column="1" Classes="DlgHint" Text="{Binding Summary}"
                                    VerticalAlignment="Center" />
                         <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="2" Classes="DlgActions">
-                            <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle"
+                            <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row"
                                     Content="{localization:Loc LibraryDoctor_Rescan}"
                                     Command="{Binding RunCommand}" IsEnabled="{Binding !IsRunning}" />
                             <Button Classes="DlgAction Primary" Content="{localization:Loc Action_Close}"

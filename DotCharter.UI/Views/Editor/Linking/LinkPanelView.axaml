@@ -9,20 +9,28 @@
     <!-- THE LINK PANEL (mockup C_inspector_and_panel): click a LINKS chip. The
          group's placements per arrangement, a checkbox each, and the three group
          edits. Each edit is one undo step. -->
+    <!-- Off the spacing ladder, so they stay here rather than becoming app
+         tokens (#1097): the action buttons' 3 px vertical inset, and the
+         suggestion rows' 34 px indent, which is the placement rows' checkbox
+         column plus its gap, so the two lists' ranges line up. -->
+    <UserControl.Resources>
+        <Thickness x:Key="LinkPanelActionPadding">8,3</Thickness>
+        <Thickness x:Key="LinkSuggestionIndent">34,0,0,0</Thickness>
+    </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="TextBlock.Faint">
             <Setter Property="Foreground" Value="{DynamicResource FireTextFaint}" />
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="{StaticResource FireSizeMicro}" />
         </Style>
         <Style Selector="Button.PanelAction">
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="FontSize" Value="{StaticResource FireSizeMicro}" />
+            <Setter Property="Padding" Value="{StaticResource LinkPanelActionPadding}" />
         </Style>
         <Style Selector="Button.GoTo">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource FireAccent}" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="FontSize" Value="{StaticResource FireSizeMicro}" />
+            <Setter Property="Padding" Value="{StaticResource FirePadTextButton}" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
     </UserControl.Styles>
@@ -30,12 +38,12 @@
     <Border x:Name="LinkPanelCard"
             Background="{DynamicResource FireSurfaceMenu}"
             BorderBrush="{DynamicResource FireBorder}"
-            BorderThickness="1" CornerRadius="6" Padding="14,12" Width="400">
-        <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                <Border Grid.Column="0" Width="12" Height="12" CornerRadius="2"
+            BorderThickness="{StaticResource FireBorderHairline}" CornerRadius="{StaticResource FireRadiusField}" Padding="{StaticResource FirePadFlyoutCard}" Width="{StaticResource FireLinkPanelWidth}">
+        <StackPanel Spacing="{StaticResource FireSpaceMd}">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource FireSpaceSmPlus}">
+                <Border Grid.Column="0" Width="{StaticResource FireSwatchSize}" Height="{StaticResource FireSwatchSize}" CornerRadius="{StaticResource FireRadiusHair}"
                         Background="{Binding GroupBrush}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" x:Name="LinkPanelTitle" Text="{Binding Title}" FontSize="14"
+                <TextBlock Grid.Column="1" x:Name="LinkPanelTitle" Text="{Binding Title}" FontSize="{StaticResource FireSizeBase}"
                            FontWeight="SemiBold" Foreground="{DynamicResource FireTextBody}"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="2" Classes="Faint" Text="{Binding Subtitle}" VerticalAlignment="Center" />
@@ -45,24 +53,30 @@
             <ItemsControl x:Name="LinkPanelSections" ItemsSource="{Binding Sections}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="linking:LinkPanelSection">
-                        <StackPanel Margin="0,4,0,2">
-                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+                        <StackPanel Margin="{StaticResource FireGapListGroup}">
+                            <Grid ColumnDefinitions="*,Auto" Margin="{StaticResource FireGapListGroupHead}">
                                 <TextBlock Classes="Faint" Text="{Binding Header}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Grid.Column="1" Classes="Faint" Text="{Binding Count}" />
                             </Grid>
                             <ItemsControl ItemsSource="{Binding Rows}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="linking:LinkPanelRow">
-                                        <Grid ColumnDefinitions="Auto,92,*,Auto" ColumnSpacing="6" MinHeight="26">
+                                        <Grid ColumnSpacing="{StaticResource FireSpaceSm}" MinHeight="{StaticResource FireCheckRowMinHeight}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="{StaticResource FireRangeColumnWidth}" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
                                             <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked}"
                                                       AutomationProperties.Name="{Binding Range}"
                                                       VerticalAlignment="Center" MinWidth="0" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Range}" FontSize="12"
+                                            <TextBlock Grid.Column="1" Text="{Binding Range}" FontSize="{StaticResource FireSizeXs}"
                                                        Foreground="{DynamicResource FireTextBody}"
                                                        VerticalAlignment="Center" />
-                                            <Grid Grid.Column="2" ColumnDefinitions="*,Auto" ColumnSpacing="8"
+                                            <Grid Grid.Column="2" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource FireSpaceSmPlus}"
                                                   VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Section}" FontSize="12"
+                                                <TextBlock Text="{Binding Section}" FontSize="{StaticResource FireSizeXs}"
                                                            Foreground="{DynamicResource FireTextBody}"
                                                            TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Grid.Column="1" Classes="Faint" IsVisible="{Binding IsHere}"
@@ -80,18 +94,25 @@
             </ItemsControl>
 
             <!-- Runs that play the same as the group again (not in any group): Link each back. -->
-            <StackPanel x:Name="LinkPanelSuggestions" Spacing="2" IsVisible="{Binding HasSuggestions}">
+            <StackPanel x:Name="LinkPanelSuggestions" Spacing="{StaticResource FireSpaceXxs}" IsVisible="{Binding HasSuggestions}">
                 <TextBlock Classes="Faint" Text="{localization:Loc LinkPanel_Suggestions}" />
                 <ItemsControl ItemsSource="{Binding Suggestions}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="linking:LinkPanelSuggestion">
                             <!-- Indented past the placement rows' checkbox, so the ranges line up. -->
-                            <Grid ColumnDefinitions="92,*,Auto,Auto" ColumnSpacing="6" MinHeight="26" Margin="34,0,0,0">
-                                <TextBlock Grid.Column="0" Text="{Binding Range}" FontSize="12"
+                            <Grid ColumnSpacing="{StaticResource FireSpaceSm}" MinHeight="{StaticResource FireCheckRowMinHeight}"
+                                  Margin="{StaticResource LinkSuggestionIndent}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource FireRangeColumnWidth}" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Range}" FontSize="{StaticResource FireSizeXs}"
                                            Foreground="{DynamicResource FireTextBody}" VerticalAlignment="Center" />
-                                <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8"
+                                <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource FireSpaceSmPlus}"
                                       VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Arrangement}" FontSize="12"
+                                    <TextBlock Text="{Binding Arrangement}" FontSize="{StaticResource FireSizeXs}"
                                                Foreground="{DynamicResource FireTextBody}"
                                                TextTrimming="CharacterEllipsis" />
                                     <TextBlock Grid.Column="1" Classes="Faint" Text="{Binding Section}" />
@@ -107,7 +128,7 @@
                 </ItemsControl>
             </StackPanel>
 
-            <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6">
+            <WrapPanel Orientation="Horizontal" ItemSpacing="{StaticResource FireSpaceSm}" LineSpacing="{StaticResource FireSpaceSm}">
                 <Button x:Name="LinkPanelUnlink" Classes="PanelAction" Command="{Binding UnlinkSelectedCommand}"
                         Content="{localization:Loc LinkPanel_Unlink}" />
                 <Button x:Name="LinkPanelNewGroup" Classes="PanelAction" Command="{Binding NewGroupFromSelectedCommand}"

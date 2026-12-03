@@ -53,7 +53,7 @@ public static class GearCuration
 
         // ── Pitch / vocal ──
         "whammy", "octaver", "subharmonic", "detune", "twelvestring", "harmonizer",
-        "pitchcorrect", "doubler", "basssynth", "mikustomp", "miku",
+        "diatonicharm", "pitchcorrect", "doubler", "basssynth", "mikustomp", "miku",
 
         // ── Routing (structural — near the end, before correction) ──
         "splitter", "merger", "widener", "midside",

@@ -45,7 +45,7 @@ public interface ITonelabSession
     bool IsRoutingAudio { get; }
 
     /// <summary>
-    ///     Takes the game's audio exchange for an OFFLINE render (the AI tone check, <see cref="TonelabOfflineRenderer" />):
+    ///     Takes the game's audio exchange for an OFFLINE render (<see cref="TonelabOfflineRenderer" />):
     ///     null while a preview is applying or holds a tone, because the game has one tone and one exchange. While the lease
     ///     is held a route claim is recorded, the insert stays closed until the lease ends, and the lease reads
     ///     <see cref="ITonelabAudioLease.Interrupted" />. Pending previews wait until the lease's final restore and disposal. One lease at a time.

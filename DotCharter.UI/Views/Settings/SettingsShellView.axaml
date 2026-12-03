@@ -42,7 +42,7 @@
         <!-- The column: a LeftColumnPanel gives each tab exactly min(pane, cap)
              from the left edge, and the tab stretches to it. The token grows
              at the wide breakpoint. -->
-        <Style Selector="Grid#TabContentGrid shell|ScreenTabHost > :is(UserControl)">
+        <Style Selector="Grid#TabContentGrid shell|ScreenTabHost > :is(UserControl), Grid#TabContentGrid StackPanel#StackedScreens > :is(UserControl)">
             <Setter Property="MaxWidth" Value="{DynamicResource FireColumnMaxWidthLg}" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
         </Style>
@@ -227,19 +227,19 @@
                 <Setter Property="BorderBrush" Value="{DynamicResource FireAccentBorder}" />
                 <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextBright}" />
             </Style>
-            <Style Selector="Grid.SettingsActions > Button.Primary /template/ ContentPresenter">
+            <Style Selector="Grid.SettingsActions > Button.Lit /template/ ContentPresenter">
                 <Setter Property="Background" Value="{DynamicResource FireAccent}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource FireAccent}" />
                 <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextOnAccent}" />
             </Style>
-            <Style Selector="Grid.SettingsActions > Button.Primary:pointerover /template/ ContentPresenter">
+            <Style Selector="Grid.SettingsActions > Button.Lit:pointerover /template/ ContentPresenter">
                 <Setter Property="Background" Value="{DynamicResource FireAccentBright}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource FireAccentBright}" />
                 <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextOnAccent}" />
             </Style>
             <!-- Clean: Save is a quiet field whose label steps back, so the two
                  buttons do not read as the same button. -->
-            <Style Selector="Grid.SettingsActions > Button.Save:not(.Primary) /template/ ContentPresenter">
+            <Style Selector="Grid.SettingsActions > Button.Save:not(.Lit) /template/ ContentPresenter">
                 <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextDim}" />
             </Style>
             <Style Selector="Grid.SettingsActions > Button:disabled /template/ ContentPresenter">
@@ -455,8 +455,8 @@
                                                    IsVisible="{Binding !HasUnsavedChanges}" />
                                     </Panel>
                                 </Button>
-                                <Button Grid.Row="0" Theme="{StaticResource PrimaryButton}" Classes="Save"
-                                        Classes.Primary="{Binding HasUnsavedChanges}"
+                                <Button Grid.Row="0" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Wide Save"
+                                        Classes.Lit="{Binding HasUnsavedChanges}"
                                         Content="{localization:Loc Action_SaveChanges}"
                                         Command="{Binding SaveCommand}" />
                             </Grid>
@@ -474,7 +474,8 @@
                 <ctl:LeftColumnPanel ColumnMaxWidth="{DynamicResource FireColumnMaxWidthLg}">
                     <shell:ScreenTabHost x:Name="TabHost"
                                          Screens="{Binding TabScreens}"
-                                         Current="{Binding CurrentScreen}" />
+                                         Current="{Binding CurrentScreen}"
+                                         Stack="{Binding CurrentScreens}" />
                 </ctl:LeftColumnPanel>
             </Grid>
         </Grid>

@@ -2,6 +2,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Guitar;
+using DotCharter.Core.Utilities;
 using DotCharter.Presentation.Contracts.Editor;
 using DotCharter.Services.Editing.ChordShapes;
 
@@ -12,7 +13,8 @@ internal sealed class ShapeCleanupMergeItem : ObservableObject, IShapeCleanupMer
 {
     private bool _isIncluded = true;
 
-    public ShapeCleanupMergeItem(ShapeCleanupMerge source, string title, string detail, int stringCount)
+    public ShapeCleanupMergeItem(ShapeCleanupMerge source, string title, string detail, int stringCount,
+        StringColorLayout colorLayout)
     {
         Source = source;
         Title = title;
@@ -20,6 +22,7 @@ internal sealed class ShapeCleanupMergeItem : ObservableObject, IShapeCleanupMer
         Diagram = source.Keeper.Clone();
         DiagramChord = ShapeEditViewModel.ChordOf(source.Keeper);
         StringCount = stringCount;
+        ColorLayout = colorLayout;
     }
 
     public ShapeCleanupMerge Source { get; }
@@ -34,6 +37,8 @@ internal sealed class ShapeCleanupMergeItem : ObservableObject, IShapeCleanupMer
 
     public int StringCount { get; }
 
+    public StringColorLayout ColorLayout { get; }
+
     public bool IsIncluded
     {
         get => _isIncluded;
@@ -46,13 +51,14 @@ internal sealed class ShapeCleanupRemovalItem : ObservableObject, IShapeCleanupR
 {
     private bool _isIncluded = true;
 
-    public ShapeCleanupRemovalItem(ChordTemplate source, string name, int stringCount)
+    public ShapeCleanupRemovalItem(ChordTemplate source, string name, int stringCount, StringColorLayout colorLayout)
     {
         Source = source;
         Name = name;
         Diagram = source.Clone();
         DiagramChord = ShapeEditViewModel.ChordOf(source);
         StringCount = stringCount;
+        ColorLayout = colorLayout;
     }
 
     public ChordTemplate Source { get; }
@@ -64,6 +70,8 @@ internal sealed class ShapeCleanupRemovalItem : ObservableObject, IShapeCleanupR
     public Chord DiagramChord { get; }
 
     public int StringCount { get; }
+
+    public StringColorLayout ColorLayout { get; }
 
     public bool IsIncluded
     {
@@ -79,7 +87,7 @@ internal sealed class ShapeCleanupNearItem : ObservableObject, IShapeNearDuplica
 
     public ShapeCleanupNearItem(
         ShapeCleanupNearDuplicate source, string difference, string firstLabel, string secondLabel,
-        IReadOnlyList<string> choiceLabels, int stringCount)
+        IReadOnlyList<string> choiceLabels, int stringCount, StringColorLayout colorLayout)
     {
         Source = source;
         DifferenceText = difference;
@@ -90,6 +98,7 @@ internal sealed class ShapeCleanupNearItem : ObservableObject, IShapeNearDuplica
         SecondDiagram = source.Second.Clone();
         SecondChord = ShapeEditViewModel.ChordOf(source.Second);
         StringCount = stringCount;
+        ColorLayout = colorLayout;
         _choices = [.. choiceLabels.Select((label, i) => new ShapeCleanupChoiceItem(label, () => Pick(i)))];
         _choices[0].IsSelected = true;
     }
@@ -114,6 +123,8 @@ internal sealed class ShapeCleanupNearItem : ObservableObject, IShapeNearDuplica
     public Chord SecondChord { get; }
 
     public int StringCount { get; }
+
+    public StringColorLayout ColorLayout { get; }
 
     public IReadOnlyList<IShapeCleanupChoice> Choices => _choices;
 

@@ -64,30 +64,25 @@ public sealed class UpsertToneDefinitionAction : IMergeableAction, ILinkPolicyAc
                     continue;
                 _removed = tones[i];
                 _removedIndex = i;
-                tones.RemoveAt(i);
                 break;
             }
         }
 
-        if (_newValue is { } value)
-        {
-            var index = _removedIndex >= 0 ? _removedIndex : tones.Count;
-            tones.Insert(index, value);
-        }
+        // A replace is ONE list change: a remove then an insert shows listeners (the tone playback
+        // converts on each) a project where the edited tone is missing.
+        if (_removed is not null && _newValue is { } replacement) tones[_removedIndex] = replacement;
+        else if (_removed is not null) tones.RemoveAt(_removedIndex);
+        else if (_newValue is { } value) tones.Add(value);
     }
 
     public void Undo()
     {
         var tones = _project.ToneDefinitions;
+        var index = _newValue is { } value ? tones.IndexOf(value) : -1;
 
-        if (_newValue is { } value)
-        {
-            var index = tones.IndexOf(value);
-            if (index >= 0) tones.RemoveAt(index);
-        }
-
-        if (_removed is { } removed)
-            tones.Insert(Math.Min(Math.Max(_removedIndex, 0), tones.Count), removed);
+        if (_removed is { } removed && index >= 0) tones[index] = removed;
+        else if (_removed is { } restored) tones.Insert(Math.Min(Math.Max(_removedIndex, 0), tones.Count), restored);
+        else if (index >= 0) tones.RemoveAt(index);
     }
 }
 

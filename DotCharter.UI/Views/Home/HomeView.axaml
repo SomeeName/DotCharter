@@ -79,11 +79,11 @@
 
     <ScrollViewer Padding="34,20,34,28" VerticalScrollBarVisibility="Auto"
                   Background="{DynamicResource FireGroundScreen}">
-        <Grid RowDefinitions="Auto,*" RowSpacing="18">
+        <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource FireSpaceXlPlus}">
 
             <!-- ── header ───────────────────────────────────────────── -->
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Spacing="2">
+                <StackPanel Grid.Column="0" Spacing="{StaticResource FireSpaceXxs}">
                     <TextBlock x:Name="HomeTitle" Text="DotCharter"
                                FontFamily="{StaticResource FireFontDisplay}"
                                FontSize="{StaticResource FireSizeScreenTitle}"
@@ -94,7 +94,7 @@
                                Foreground="{DynamicResource FireTextMuted}" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource FireSpaceSmPlus}"
                             VerticalAlignment="Center">
                     <Border Classes="HomeCard HomeChipRow" Padding="10,5"
                             CornerRadius="{StaticResource RadiusSm}">
@@ -116,11 +116,11 @@
                     <!-- Home is FULL-BLEED: no rail, no title bar. Settings and
                          the palette have to be reachable from the screen
                          itself or they are not reachable at all. -->
-                    <Button x:Name="HomeSettings" Theme="{StaticResource SubtleButton}" Classes="Subtle"
+                    <Button x:Name="HomeSettings" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Compact"
                             Content="{localization:Loc Nav_Settings}"
                             AutomationProperties.Name="{localization:Loc Nav_Settings}"
                             Command="{Binding OpenSettingsCommand}" />
-                    <Button x:Name="HomeCommandPalette" Theme="{StaticResource SubtleButton}" Classes="Subtle"
+                    <Button x:Name="HomeCommandPalette" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Compact"
                             Content="{localization:Loc Shell_GoToAnything}"
                             AutomationProperties.Name="{localization:Loc Shell_GoToAnything}"
                             Command="{Binding OpenCommandPaletteCommand}" />
@@ -128,7 +128,7 @@
             </Grid>
 
             <!-- ── hero + destinations ──────────────────────────────── -->
-            <Grid Grid.Row="1" ColumnDefinitions="*,404" ColumnSpacing="18">
+            <Grid Grid.Row="1" ColumnDefinitions="*,404" ColumnSpacing="{StaticResource FireSpaceXlPlus}">
 
                 <!-- THE HERO IS ONE PANEL, not art above a caption block: the
                      art fills it and the song sits ON the art, bottom-left,
@@ -155,14 +155,14 @@
                             <TextBlock Classes="HomeEyebrow" x:Name="HomeRecentWhen"
                                        Text="{Binding RecentWhen}" />
                             <TextBlock x:Name="HomeRecentTitle" Text="{Binding RecentTitle}"
-                                       Margin="0,6,0,0"
+                                       Margin="{StaticResource FireGapTopSm}"
                                        FontFamily="{StaticResource FireFontDisplay}"
                                        FontSize="{StaticResource FireSizeScreenTitle}"
                                        FontWeight="ExtraBold" TextWrapping="Wrap"
                                        Foreground="{DynamicResource FireTextBright}" />
                             <hero:StringRule HorizontalAlignment="Left" Margin="0,12,0,10" />
                             <TextBlock x:Name="HomeRecentMeta" Text="{Binding RecentMeta}"
-                                       Margin="0,0,0,12"
+                                       Margin="{StaticResource FireGapRowMd}"
                                        FontSize="{StaticResource FireSizeRow}"
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource FireTextMuted}" />
@@ -170,7 +170,7 @@
                             <ItemsControl ItemsSource="{Binding RecentArrangements}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                                        <WrapPanel ItemSpacing="{StaticResource FireSpaceSm}" LineSpacing="{StaticResource FireSpaceSm}" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
@@ -189,13 +189,13 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,18,0,0">
-                                <Button Theme="{StaticResource PrimaryButton}" Classes="Primary" x:Name="HomePlayRecent"
+                            <WrapPanel ItemSpacing="{StaticResource FireSpaceSmPlus}" LineSpacing="{StaticResource FireSpaceSmPlus}" Margin="{StaticResource FireGapTopLg}">
+                                <Button Theme="{StaticResource FirePrimaryButton}" Classes="FirePrimary" x:Name="HomePlayRecent"
                                         Content="{Binding PlayRecentCaption}"
                                         Command="{Binding PlayRecentCommand}" />
                                 <!-- Goes to the editor when it has THIS song open;
                                      absent otherwise, rather than opening another. -->
-                                <Button Theme="{StaticResource SubtleButton}" Classes="Subtle" x:Name="HomeOpenChart"
+                                <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost" x:Name="HomeOpenChart"
                                         Content="{localization:Loc Home_OpenChart}"
                                         AutomationProperties.Name="{localization:Loc Home_OpenChart}"
                                         Command="{Binding OpenRecentChartCommand}"
@@ -215,7 +215,7 @@
                                                       IsAnimated="{Binding AnimateHero}" />
                         <Border Background="{DynamicResource FireHeroScrim}" />
                         <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Left"
-                                    Margin="26,0,26,24" MaxWidth="460" Spacing="10">
+                                    Margin="26,0,26,24" MaxWidth="460" Spacing="{StaticResource FireSpaceMd}">
                             <TextBlock Text="{localization:Loc Home_Empty_Title}"
                                        FontFamily="{StaticResource FireFontDisplay}"
                                        FontSize="{StaticResource FireSizeScreenTitle}"
@@ -229,24 +229,24 @@
                     </Panel>
                 </Border>
 
-                <StackPanel Grid.Column="1" Spacing="10">
+                <StackPanel Grid.Column="1" Spacing="{StaticResource FireSpaceMd}">
                     <ItemsControl ItemsSource="{Binding Destinations}" x:Name="HomeDestinations">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="contracts:IDestinationCard">
                                 <Button Classes="Bare" HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Stretch"
-                                        Margin="0,0,0,10"
+                                        Margin="{StaticResource FireGapEyebrow}"
                                         Command="{Binding OpenCommand}"
                                         AutomationProperties.Name="{Binding Title}">
                                     <Border Classes="HomeCard"
                                             Classes.primary="{Binding IsPrimary}"
                                             Padding="16,14">
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource FireSpaceRow}">
                                             <PathIcon Grid.Column="0" Width="22" Height="22"
                                                       VerticalAlignment="Center"
                                                       Data="{Binding IconKey, Converter={StaticResource ResourceKey}}"
                                                       Foreground="{DynamicResource FireAccent}" />
-                                            <StackPanel Grid.Column="1" Spacing="2">
+                                            <StackPanel Grid.Column="1" Spacing="{StaticResource FireSpaceXxs}">
                                                 <TextBlock Text="{Binding Title}"
                                                            FontSize="{StaticResource FireSizeMd}"
                                                            FontWeight="SemiBold"
@@ -265,7 +265,7 @@
 
                     <Border Classes="HomeCard" Padding="14,12" x:Name="HomeJumpBackIn"
                             IsVisible="{Binding HasJumpBackIn}">
-                        <StackPanel Spacing="8">
+                        <StackPanel Spacing="{StaticResource FireSpaceSmPlus}">
                             <TextBlock Classes="HomeEyebrow" Text="{localization:Loc Home_JumpBackIn}" />
                             <ItemsControl ItemsSource="{Binding JumpBackIn}">
                                 <ItemsControl.ItemTemplate>

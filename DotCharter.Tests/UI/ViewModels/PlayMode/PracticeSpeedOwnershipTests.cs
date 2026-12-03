@@ -60,7 +60,7 @@ public sealed class PracticeSpeedOwnershipTests : IDisposable
 
         vm.Settings.OpenGameplaySettingsCommand.Execute(null);
         vm.PracticeSpeedPercent = 50;
-        vm.Settings.CloseGameplaySettingsCommand.Execute(null);
+        vm.Settings.IsGameplaySettingsOpen = false;
 
         Assert.Equal(0.5, transport.PlaybackSpeed, 3);
 
@@ -80,7 +80,7 @@ public sealed class PracticeSpeedOwnershipTests : IDisposable
 
         vm.Settings.OpenGameplaySettingsCommand.Execute(null);
         vm.PracticeSpeedPercent = 50;
-        vm.Settings.CloseGameplaySettingsCommand.Execute(null);
+        vm.Settings.IsGameplaySettingsOpen = false;
 
         Assert.Equal(0.75, transport.PlaybackSpeed, 3);
     }

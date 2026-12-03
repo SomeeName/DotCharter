@@ -1,4 +1,4 @@
-// The project-entry dialogs: the new-project audio-route chooser, Audio from YouTube, and the window-hosted (non-overlay) dialogs.
+// The project-entry dialogs: the new-project form and its Change audio, Audio from YouTube, and the window-hosted (non-overlay) dialogs.
 
 using Avalonia;
 using Avalonia.Controls;
@@ -14,47 +14,31 @@ namespace DotCharter.Tests.Perf;
 public sealed partial class DialogConstructionUiPerfSmokeTests
 {
     /// <summary>
-    ///     New Project's chooser stage: the audio route says WHY it is the
-    ///     recommended one, the second route is a real button beside it, and the
-    ///     footer names the formats the picker will accept.
-    ///     <para>
-    ///         The formats line is the part worth pinning: it is derived from
-    ///         <c>AudioFileTypes</c>, the single "is this song audio?" list the
-    ///         picker filter is also built from, so a hand-written "MP3 · WAV ·
-    ///         FLAC · OGG" cannot come back and start lying about what opens.
-    ///     </para>
+    ///     New Project has no in-dialog chooser: the audio is picked before the dialog
+    ///     opens, and the form's footer offers Change audio, which opens the OS picker
+    ///     directly. The old one-button chooser card (and its Back route) is gone.
     /// </summary>
     [Fact]
-    public async Task NewProject_Chooser_ExplainsTheAudioRoute_AndNamesTheFormatsItAccepts()
+    public async Task NewProject_Form_OffersChangeAudio_AndHasNoChooserCard()
     {
         await HeadlessSessionFixture.Dispatch(() =>
         {
             var entry = HostedDialogs.Single(e =>
                 e.Contract == typeof(DotCharter.Presentation.Contracts.Dialogs.INewProjectScreen));
-            WithHostedDialog(entry, "Chooser", (dialog, _) =>
+            WithHostedDialog(entry, FakeVariantNames.Default, (dialog, _) =>
             {
-                var choose = Descendants<Button>(dialog).First(b => b.Name == "ChooseAudio");
-                Assert.True(choose.IsEffectivelyVisible);
-                Assert.True(choose.Bounds.Height >= 60,
-                    $"the audio route laid out {choose.Bounds.Height:0} px tall — it is the hero of this stage");
-                var sub = Descendants<TextBlock>(choose).First(t => t.Name == "ChooseAudioSub");
-                Assert.False(string.IsNullOrWhiteSpace(sub.Text),
-                    "the audio route no longer says what it reads off the file");
-                Assert.True(sub.Bounds.Width > 1 && sub.Bounds.Height > 1,
-                    $"the audio route's second line laid out {sub.Bounds}");
+                var change = Descendants<Button>(dialog).Single(b => b.Name == "ChangeAudio");
+                Assert.True(change.IsEffectivelyVisible, "the form no longer offers Change audio");
+                Assert.True(change.Bounds.Width > 1 && change.Bounds.Height > 1,
+                    $"Change audio laid out {change.Bounds}");
+                Assert.False(string.IsNullOrWhiteSpace(change.Content as string), "Change audio has no label");
 
-                var empty = Descendants<Button>(dialog).First(b => b.Name == "StartWithoutAudio");
-                Assert.True(empty.Bounds.Height >= 40 && empty.Bounds.Width > 100,
-                    $"'start without audio' laid out {empty.Bounds} — it is a second route, not a link");
+                Assert.DoesNotContain(Descendants<Button>(dialog),
+                    b => b.Name is "ChooseAudio" or "StartWithoutAudio");
+                Assert.DoesNotContain(Descendants<TextBlock>(dialog),
+                    t => t.Name is "ChooseSubtitle" or "AcceptedFormats");
 
-                var formats = Descendants<TextBlock>(dialog).First(t => t.Name == "AcceptedFormats");
-                Assert.True(formats.IsEffectivelyVisible, "the chooser's format line is hidden");
-                Assert.True(formats.Bounds.Width > 1, $"the format line laid out {formats.Bounds}");
-                foreach (var extension in DotCharter.Services.Import.Audio.AudioFileTypes.Extensions)
-                {
-                    Assert.Contains(extension.TrimStart('.').ToUpperInvariant(), formats.Text!,
-                        StringComparison.Ordinal);
-                }
+                NarrowWidthLayout.Capture(Assert.IsType<Window>(TopLevel.GetTopLevel(dialog)), "newproject-change-audio");
             });
         }, CancellationToken.None);
     }

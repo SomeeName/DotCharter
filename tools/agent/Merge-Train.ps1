@@ -76,7 +76,8 @@
     CPUS (#171). On a box with 16 or more logical processors the train pins
     itself at below-normal priority before it starts anything: CPUs 8-15 by
     default (the owner games on CPUs 0-7), ALL cores only with -AllCores, passed
-    by hand when the owner is not gaming (it widens even a run started under a
+    by hand when the owner is not gaming (DOTCHARTER_CPU_MASK, a hex mask, overrides
+    both and reaches every child gate through the environment; it widens even a run started under a
     `/affinity FF00` wrapper, and doubles the default -Shards). Git, the build
     and every test host inherit it, the child gates get the same switch, and
     the summary line ends with `cpus half|all`.

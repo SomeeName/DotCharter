@@ -11,7 +11,8 @@
     <!-- A sortable column caption: a Button whose whole look IS the
          caption — chrome stripped (Fluent paints its hover on the
          template's presenter, hence the /template/ rule), hover brightens
-         the caption text instead. -->
+         the caption text instead: that rule is SongListHeaderHoverStyles,
+         included on each caption row, not here (#428). -->
     <Style Selector="Button.ColumnSort">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
@@ -26,9 +27,6 @@
     </Style>
     <Style Selector="Button.ColumnSort:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
-    </Style>
-    <Style Selector="Button.ColumnSort:pointerover TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource FireTextBright}" />
     </Style>
 
     <!-- The caption funnel that opens a column's facet popover. Same

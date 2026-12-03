@@ -116,6 +116,12 @@ public sealed class LevelTemplatePruningTests
 
         // The second phrase only ever reaches level 5, so the squash takes it from there.
         live.PhraseInfos["easy"].MaxDifficulty = 5;
+        foreach (var level in live.Levels.Where(l => l.DifficultyIndex > 5))
+        {
+            foreach (var chord in level.Chords.Where(c => c.Position >= new FractionalPosition(4)).ToList())
+                level.Chords.Remove(chord);
+        }
+
         h.History.Clear();
 
         h.Maintenance.SquashLevels();

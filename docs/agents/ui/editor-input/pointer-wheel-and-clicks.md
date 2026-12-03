@@ -163,6 +163,15 @@ access-key path and is ignored (keyboard bar activation is deliberately
 sacrificed; the app's keyboard surface is the keybind registry + palette).
 Pinned by `UI/MenuFlyoutPrewarmerTests.The_bar_ignores_an_open_*`.
 
+## The wheel over an open drop-down or pop-up
+
+A notch over an open pop-up never scrolls the page behind it (#1159). `Platform/PopupWheelPolicy`,
+installed in `App.Initialize` beside `SliderWheelPolicy`, stops it at the `Popup` on the bubble, so the
+pop-up's own list, nested scrollers and focused knobs get it first. It covers every `Popup` in the
+process, the tone rig's too. RigLab installs none of these policies. Tooltips are exempt. Avalonia's own
+tooltip and flyout pop-ups are in no visual tree, so their notches never reached the page anyway.
+Pinned by `Perf/PopupWheelUiPerfSmokeTests` and `Perf/ToneDesignerGearSearchUiPerfSmokeTests`.
+
 ## Right-click on the highway
 
 **A plain right-click is the INSTANT charting verb; Shift+right-click opens the

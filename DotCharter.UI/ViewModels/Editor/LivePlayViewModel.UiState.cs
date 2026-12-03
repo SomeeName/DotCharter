@@ -280,7 +280,11 @@ public partial class LivePlayViewModel
         }
 
         if (ui.StringConfidence is { } readings && ShowDetectionMonitor)
-            StringConfidence.Apply(readings, LiveStringConfidenceViewModel.LabelsFor(_projectState.ActiveArrangement));
+        {
+            var arrangement = _projectState.ActiveArrangement;
+            StringConfidence.Apply(readings, LiveStringConfidenceViewModel.LabelsFor(arrangement),
+                StringColorLayout.Of(arrangement));
+        }
 
         if (ui.SectionsChanged) OnPropertyChanged(nameof(Sections));
         if (ui.SpeedRequest is { } speed) RequestSpeed(speed);

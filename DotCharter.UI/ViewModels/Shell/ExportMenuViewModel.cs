@@ -11,10 +11,10 @@ using DotCharter.UI.ViewModels.Editor;
 namespace DotCharter.UI.ViewModels.Shell;
 
 /// <summary>
-///     File ▸ Export (Guitar Pro, Editor on Fire, sheet-music PDF) and View ▸
-///     Screenshot, exposed as <c>MainWindowViewModel.Export</c>. Each export
+///     File ▸ Export (Guitar Pro, Editor on Fire, sheet-music PDF), exposed as
+///     <c>MainWindowViewModel.Export</c>. Each export
 ///     snapshots the chart on the UI thread and serializes it on a worker; the
-///     save picker and the screenshot file go through the same two storage
+///     save picker and the written file go through the same two storage
 ///     services File ▸ Open Recent and Attach audio use
 ///     (<see cref="IFileStorageService" />, <see cref="IExportTargetWriter" />).
 /// </summary>
@@ -48,14 +48,6 @@ public sealed partial class ExportMenuViewModel : ViewModelBase
         _fileStorage = fileStorage;
         _exportFiles = exportFiles ?? new ExportTargetWriter();
     }
-
-    /// <summary>Set by the window: brings the Issues tab up, where the Editor on Fire round trip lists what the export lost.</summary>
-    public Action? ShowChartReport { get; set; }
-
-    /// <summary>Set by the window: PrintWindow capture of the 3D highway
-    /// slot (the pedalboard freeze-frame machinery — the only way to read
-    /// back the native swapchain). Null when the window isn't ready.</summary>
-    public Func<Avalonia.Media.Imaging.WriteableBitmap?>? HighwayScreenshotProvider { get; set; }
 
     /// <summary>
     /// Play-only content is never exported: refused before the save picker opens,
@@ -187,7 +179,7 @@ public sealed partial class ExportMenuViewModel : ViewModelBase
             var result = await Task.Run(
                 () => DotCharter.Services.Parsing.Eof.EofExporter.ExportToFile(snapshot, path));
             var losses = EofLossSummary.From(result.Report);
-            ReportEofExport(project, Path.GetFileName(path), losses);
+            ReportEofExport(Path.GetFileName(path), losses);
             _logger.Info(AppLogCategory.Project,
                 $"EOF export written. Path='{path}', approximated={losses.Approximated}, dropped={losses.Dropped}" +
                 (losses.IsLossless ? "." : $" ({losses.LogLine()})."));
@@ -206,14 +198,10 @@ public sealed partial class ExportMenuViewModel : ViewModelBase
 
     /// <summary>
     ///     Lossy is a Warning: the file landed, but not everything in it did. The rail says how
-    ///     many places, and its Show opens the Chart quality report on the Editor on Fire round
-    /// trip, which names each one. Counted in places, as that list counts them. Either
-    ///     way this charter uses Editor on Fire, so the report opens with that section expanded for
-    /// this project from now on.
+    ///     many places, counted as the export's report counts them; the log names each one.
     /// </summary>
-    internal void ReportEofExport(ChartProject project, string fileName, EofLossSummary losses)
+    internal void ReportEofExport(string fileName, EofLossSummary losses)
     {
-        _projectState.Document.EofRoundTripProject = project;
         if (losses.IsLossless)
         {
             _projectState.SetMessage(_localization.Format("EofExport_Done", fileName), StatusSeverity.Success);
@@ -222,15 +210,7 @@ public sealed partial class ExportMenuViewModel : ViewModelBase
 
         var message = _localization.PluralWith("EofExport_DoneLossyOne", "EofExport_DoneLossy",
             losses.Total, fileName, losses.Total);
-        if (ShowChartReport is not { } showReport)
-        {
-            _projectState.SetMessage(message, StatusSeverity.Warning);
-            return;
-        }
-
-        _projectState.SetMessage(message, StatusSeverity.Warning, new StatusMessageAction(
-            _localization["EofExport_ShowLosses"],
-            showReport));
+        _projectState.SetMessage(message, StatusSeverity.Warning);
     }
 
     /// <summary>Exports the active arrangement level as a printable sheet-music PDF (A4/Letter).</summary>
@@ -342,54 +322,4 @@ public sealed partial class ExportMenuViewModel : ViewModelBase
         }
     }
 
-    /// <summary>v0.32 one-key screenshot: captures the current highway view
-    /// to <c>ConfigRoot/screenshots/</c> and confirms via the OSD status
-    /// channel. Never throws — a failed capture only costs the screenshot.
-    /// <para>
-    /// Split across the dispatcher on purpose. The
-    /// <see cref="HighwayScreenshotProvider" /> call is a <c>PrintWindow</c>
-    /// read-back of the native swapchain and MUST stay on the UI thread; the
-    /// PNG encode + file write of a full-window bitmap must not — it was
-    /// hundreds of milliseconds of frozen window between the keypress and the
-    /// OSD confirmation, all of it deflate and fsync. Both
-    /// <c>SetMessage</c> calls stay on the dispatcher (the OSD channel is
-    /// UI-thread state), which is what the <c>await</c> in the middle buys.
-    /// The generated command is still <c>CaptureHighwayScreenshotCommand</c>:
-    /// the toolkit strips the <c>Async</c> suffix, and three call sites name it
-    /// (the keybind registrar, the command palette and the View menu).
-    /// </para></summary>
-    [RelayCommand]
-    private async Task CaptureHighwayScreenshotAsync()
-    {
-        try
-        {
-            // UI thread only: this reads back the native swapchain.
-            var shot = HighwayScreenshotProvider?.Invoke();
-            if (shot == null)
-            {
-                _projectState.SetMessage(_localization["Status_ScreenshotFailed"], StatusSeverity.Error);
-                return;
-            }
-
-            var dir = Path.Combine(
-                DotCharter.Tone.Infrastructure.Storage.WritablePaths.ConfigRoot, "screenshots");
-            var path = Path.Combine(dir, $"dotcharter-{DateTime.Now:yyyyMMdd-HHmmss}.png");
-
-            await Task.Run(() =>
-            {
-                using (shot)
-                using (var stream = _exportFiles.Create(path))
-                {
-                    shot.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
-                }
-            });
-
-            _projectState.SetMessage(_localization.Format("Status_ScreenshotSaved", Path.GetFileName(path)), StatusSeverity.Success);
-        }
-        catch (Exception ex)
-        {
-            _logger.Warning(AppLogCategory.Application, "Screenshot failed", ex);
-            _projectState.SetMessage(_localization["Status_ScreenshotFailed"], StatusSeverity.Error);
-        }
-    }
 }

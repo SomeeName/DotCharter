@@ -22,7 +22,7 @@ namespace DotCharter.Presentation.Screens.Settings;
 ///     status writes come back to it.
 /// </summary>
 public sealed partial class FilesSettingsViewModel : ObservableObject,
-    IFilesSettingsScreen, ISettingsTab, ISettingsChangeSource
+    IFilesSettingsScreen, ISettingsTab, ISettingsChangeSource, ISettingsPagedTab
 {
     private static readonly SettingsTabRows Rows = new("files.",
     [
@@ -47,16 +47,23 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
             new("rsXmlSixString", "Settings_RsXmlSixString_RowLabel", "Settings_Tip_RsXmlSixString"),
             new("rsXmlMoverPhrases", "Settings_RsXmlMoverPhrases_RowLabel", "Settings_Tip_RsXmlMoverPhrases"),
             new("dlcBuilderFixes", "Settings_ExportDlcBuilderFixes_RowLabel", "Settings_Tip_ExportDlcBuilderFixes"),
-            new("generateDd", "Settings_ExportGenerateDd_RowLabel", "Settings_Tip_ExportGenerateDd"),
+            new("xmlHardestOnly", "Settings_ExportXmlHardestOnly_RowLabel", "Settings_Tip_ExportXmlHardestOnly"),
             new("ddMlModel", "Settings_ExportDdMlModel_RowLabel", "Settings_Tip_ExportDdMlModel")),
         new("Settings_AutoBackups", "Settings_BackupDescription",
             new("autoBackup", "Settings_Backups", "Settings_Tip_Backups"),
             new("backupInterval", "Settings_Interval", "Settings_Tip_Interval"),
             new("backupKeep", "Settings_BackupKeep", "Settings_Tip_BackupKeep"),
+            new("recovery", "Settings_CrashRecovery", "Settings_Tip_CrashRecovery"),
+            new("recoveryInterval", "Settings_RecoveryInterval", "Settings_Tip_RecoveryInterval"),
             new("backupMigrate", "Settings_BackupMigrate_Title", "Settings_BackupMigrate_Subtitle")),
         new("Settings_PsarcAudioCache_Title", "Settings_PsarcAudioCache_Subtitle",
-            new SettingsRowSpec("psarcCache", "Settings_PsarcAudioCache_UsageLabel", "Settings_PsarcAudioCache_ClearTooltip"))
+            new SettingsRowSpec("psarcCache", "Settings_PsarcAudioCache_UsageLabel", "Settings_PsarcAudioCache_ClearTooltip")),
+        new("Settings_MediaTools_Title", "Settings_MediaTools_Subtitle",
+            new SettingsRowSpec("ytDlpPath", "Settings_YtDlpPath", "Settings_Tip_YtDlpPath"))
     ]);
+
+    /// <summary>The external programs group (yt-dlp), drawn on Import &amp; Export.</summary>
+    public const int MediaToolsGroup = 5;
 
     /// <summary>The groups that only concern reading game packages: ABSENT, not greyed,
     /// when <see cref="IPackageFeatures.ReadsGamePackages" /> is off — the decoded-audio cache
@@ -68,13 +75,19 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
     [
         nameof(SaveCompanionEof), nameof(SaveCompanionEofAudio), nameof(SaveCompanionPsarc),
         nameof(SaveCompanionPsarcCodecIndex), nameof(SaveCompanionRs2Dlc), nameof(RsXmlSixStringProjection), nameof(RsXmlMoverPhrases),
-        nameof(ExportGenerateDynamicDifficulty), nameof(ExportDdUseMlModel), nameof(ExportApplyDlcBuilderFixes),
+        nameof(ExportXmlHardestLevelOnly), nameof(ExportDdUseMlModel), nameof(ExportApplyDlcBuilderFixes),
         nameof(AutoBackupEnabled), nameof(AutoBackupIntervalMinutes),
         nameof(AutoBackupKeepCount), nameof(PsarcOpenHardestLevelOnly), nameof(GpImportTruncateShortNotes),
         nameof(GpImportTruncateShortChords), nameof(GpImportPreserveShortRests), nameof(OnlineLatinNameLookup),
         nameof(GpImportBeatTextTechniques), nameof(GpImportMarkersToSections), nameof(GpImportTimeSignatures),
-        nameof(GpImportDropMidBeatTempoChanges), nameof(GpImportSlideInFretDistance)
+        nameof(GpImportDropMidBeatTempoChanges), nameof(GpImportSlideInFretDistance),
+        nameof(RecoveryEnabled), nameof(RecoveryAutosaveSeconds), nameof(YtDlpPath)
     ];
+
+    /// <summary>The snapshot interval's range in seconds; the recovery service never snapshots more often than every 5.</summary>
+    public const int MinRecoverySeconds = 5;
+
+    public const int MaxRecoverySeconds = 3600;
 
     private readonly IConfigurationService _config;
     private readonly ILocalizationService _localization;
@@ -95,7 +108,7 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
     [ObservableProperty] private bool _saveCompanionRs2Dlc = true;
     [ObservableProperty] private bool _rsXmlSixStringProjection;
     [ObservableProperty] private bool _rsXmlMoverPhrases;
-    [ObservableProperty] private bool _exportGenerateDynamicDifficulty = true;
+    [ObservableProperty] private bool _exportXmlHardestLevelOnly;
     [ObservableProperty] private bool _exportDdUseMlModel;
     [ObservableProperty] private bool _exportApplyDlcBuilderFixes = true;
     [ObservableProperty] private bool _autoBackupEnabled = true;
@@ -111,6 +124,9 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
     [ObservableProperty] private bool _gpImportTimeSignatures = true;
     [ObservableProperty] private bool _gpImportDropMidBeatTempoChanges;
     [ObservableProperty] private int _gpImportSlideInFretDistance = 2;
+    [ObservableProperty] private bool _recoveryEnabled = true;
+    [ObservableProperty] private int _recoveryAutosaveSeconds = 60;
+    [ObservableProperty] private string _ytDlpPath = "";
 
     public FilesSettingsViewModel(
         IConfigurationService config,
@@ -166,6 +182,9 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
 
     public IReadOnlySet<string> HiddenKeys { get; private set; } = new HashSet<string>();
 
+    private readonly SettingsPageGroups _page = new(Rows.GroupKey, Rows.Prefix + "advancedHeader");
+    private string _lastQuery = "";
+
     public string Key => SettingsTabKeys.Files;
 
     public Type? Screen => typeof(IFilesSettingsScreen);
@@ -196,7 +215,7 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
         SaveCompanionRs2Dlc = config.SaveCompanionRs2Dlc;
         RsXmlSixStringProjection = config.RsXmlSixStringProjection;
         RsXmlMoverPhrases = config.RsXmlMoverPhrases;
-        ExportGenerateDynamicDifficulty = config.ExportGenerateDynamicDifficulty;
+        ExportXmlHardestLevelOnly = config.ExportXmlHardestLevelOnly;
         ExportDdUseMlModel = DlcBuilderSteps.ParseMode(config.ExportDdLevelCountMode) == DdLevelCountMode.MLModel;
         ExportApplyDlcBuilderFixes = config.ExportApplyDlcBuilderFixes;
         AutoBackupEnabled = config.AutoBackupEnabled;
@@ -212,6 +231,9 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
         GpImportTimeSignatures = config.GpImportTimeSignatures;
         GpImportDropMidBeatTempoChanges = config.GpImportDropMidBeatTempoChanges;
         GpImportSlideInFretDistance = config.GpImportSlideInFretDistance;
+        RecoveryEnabled = config.RecoveryEnabled;
+        RecoveryAutosaveSeconds = Math.Clamp(config.RecoveryAutosaveSeconds, MinRecoverySeconds, MaxRecoverySeconds);
+        YtDlpPath = config.YtDlpPath;
         Rebaseline();
         _ = RefreshLibraryAudioCacheAsync();
     }
@@ -226,7 +248,7 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
         config.SaveCompanionRs2Dlc = SaveCompanionRs2Dlc;
         config.RsXmlSixStringProjection = RsXmlSixStringProjection;
         config.RsXmlMoverPhrases = RsXmlMoverPhrases;
-        config.ExportGenerateDynamicDifficulty = ExportGenerateDynamicDifficulty;
+        config.ExportXmlHardestLevelOnly = ExportXmlHardestLevelOnly;
         config.ExportDdLevelCountMode = (ExportDdUseMlModel ? DdLevelCountMode.MLModel : DdLevelCountMode.Simple).ToString();
         config.ExportApplyDlcBuilderFixes = ExportApplyDlcBuilderFixes;
         config.AutoBackupEnabled = AutoBackupEnabled;
@@ -242,6 +264,10 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
         config.GpImportTimeSignatures = GpImportTimeSignatures;
         config.GpImportDropMidBeatTempoChanges = GpImportDropMidBeatTempoChanges;
         config.GpImportSlideInFretDistance = Math.Clamp(GpImportSlideInFretDistance, 1, 3);
+        config.RecoveryEnabled = RecoveryEnabled;
+        config.RecoveryAutosaveSeconds = Math.Clamp(RecoveryAutosaveSeconds, MinRecoverySeconds, MaxRecoverySeconds);
+        // Quotes from a pasted "Copy as path" would make the file look missing.
+        config.YtDlpPath = (YtDlpPath ?? "").Trim().Trim('"');
         _config.SaveAppConfig(config);
         _logger?.Info(AppLogCategory.Settings,
             $"Files settings saved. AutoBackup enabled={config.AutoBackupEnabled}, " +
@@ -261,8 +287,28 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
 
     public void ApplySearch(string query)
     {
-        HiddenKeys = HiddenFor(query);
+        _lastQuery = query;
+        HiddenKeys = _page.Merge(HiddenFor(query));
         OnPropertyChanged(nameof(HiddenKeys));
+    }
+
+    public int GroupOf(string setting) => setting[Rows.Prefix.Length..] switch
+    {
+        nameof(AutoBackupEnabled) or nameof(AutoBackupIntervalMinutes) or nameof(AutoBackupKeepCount)
+            or nameof(RecoveryEnabled) or nameof(RecoveryAutosaveSeconds) => 3,
+        nameof(YtDlpPath) => MediaToolsGroup,
+        nameof(PsarcOpenHardestLevelOnly) => 1,
+        var name when name.StartsWith("GpImport", StringComparison.Ordinal) || name == nameof(OnlineLatinNameLookup) => 0,
+        _ => 2
+    };
+
+    public void ResetGroups(IReadOnlySet<int> groups) => SettingsPageGroups.ResetOnly(this, groups);
+
+    /// <summary>Hides the groups the page on screen does not show.</summary>
+    public void ShowPageGroups(IReadOnlySet<int> offPage)
+    {
+        _page.Set(offPage);
+        ApplySearch(_lastQuery);
     }
 
     private HashSet<string> HiddenFor(string query)

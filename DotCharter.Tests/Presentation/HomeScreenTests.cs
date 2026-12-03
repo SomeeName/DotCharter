@@ -531,6 +531,8 @@ public sealed class HomeScreenTests
         public event EventHandler<AudioDeviceReconnectedEventArgs>? DeviceReconnected { add { } remove { } }
 
         public void ApplyAudioConfiguration(RigConfig config) { }
+
+        public void SetMasterLimiter(DotCharter.Tone.Audio.Engine.MasterLimiterSetting setting) { }
         public void EnsureAsioDevicesProbed(RigConfig config) { }
         public void EnsureWasapiDevicesProbed(RigConfig config) { }
 

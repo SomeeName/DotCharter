@@ -95,5 +95,5 @@ public sealed class ProjectFindingsListTests
     }
 
     private static QualityFinding Finding(Arrangement arrangement, ArrangementIssue rule, QualitySeverity severity) =>
-        new(QualityChecks.ChartRules, severity, rule.Code, arrangement, arrangement.Levels[0], rule.TimeMs, null, rule, null, null);
+        new(QualityChecks.ChartRules, severity, rule.Code, arrangement, arrangement.Levels[0], rule.TimeMs, null, rule, null);
 }

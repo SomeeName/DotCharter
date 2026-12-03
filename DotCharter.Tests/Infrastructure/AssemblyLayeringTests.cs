@@ -1,5 +1,5 @@
 ﻿using System.Reflection;
-using DotCharter.Analysis.AudioToChart;
+using DotCharter.Analysis.BeatMap;
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.PlayMode;
 using DotCharter.Presentation.Fakes;
@@ -55,8 +55,8 @@ public sealed class AssemblyLayeringTests
         // UI both depend on it. Those are two different claims, and the root
         // guide's "standalone leaf" wording used to conflate them.
         ("DotCharter.Localization", []),
-        // Core + JuceSharp.Dsp only. Services references Analysis (the audio-lint
-        // wrapper over ChartAudioLintAnalyzer), so the reverse edge is a cycle.
+        // Core + JuceSharp.Dsp only. Services references Analysis (tone, key and
+        // lyric analysis), so the reverse edge is a cycle.
         ("DotCharter.Analysis", ["DotCharter.Core"]),
         // Core only, and now referenced by the UI alone: the replay video
         // exporter was the one thing in Services that reached for
@@ -80,7 +80,14 @@ public sealed class AssemblyLayeringTests
             ["DotCharter.Core", "DotCharter.Localization", "DotCharter.Services", "DotCharter.Tone"]),
         // Fakes of those contracts may share pure catalogs; runtime services remain real-app concerns.
         ("DotCharter.Presentation.Fakes",
-            ["DotCharter.Presentation", "DotCharter.Core", "DotCharter.Localization", "DotCharter.Services", "DotCharter.Tone"])
+            ["DotCharter.Presentation", "DotCharter.Core", "DotCharter.Localization", "DotCharter.Services", "DotCharter.Tone"]),
+        // The MCP server for AI apps: the only project with the MCP SDK, so Services and its
+        // consumers never carry it. The UI references it, never the other way round.
+        ("DotCharter.Mcp",
+            ["DotCharter.Core", "DotCharter.Localization", "DotCharter.Services", "DotCharter.Tone"]),
+        // The stdio bridge an AI app starts: NativeAOT, it only copies bytes between stdio and
+        // the app's pipe, so it references nothing first-party and no MCP SDK.
+        ("DotCharter.McpBridge", [])
     ];
 
     public static TheoryData<string, string[]> Layers
@@ -97,12 +104,14 @@ public sealed class AssemblyLayeringTests
     {
         "DotCharter.Core" => typeof(Chord).Assembly,
         "DotCharter.Localization" => typeof(LocalizationService).Assembly,
-        "DotCharter.Analysis" => typeof(ChartAudioLintAnalyzer).Assembly,
+        "DotCharter.Analysis" => typeof(BeatMapAnalyzer).Assembly,
         "DotCharter.Rendering" => typeof(Fretboard3DEngine).Assembly,
         "DotCharter.Services" => typeof(ProjectState).Assembly,
         "DotCharter.Tone" => typeof(RigConfig).Assembly,
         "DotCharter.Presentation" => typeof(IStartScreen).Assembly,
         "DotCharter.Presentation.Fakes" => typeof(FakeVariantNames).Assembly,
+        "DotCharter.Mcp" => typeof(DotCharter.Mcp.DotCharterMcpServer).Assembly,
+        "DotCharter.McpBridge" => typeof(DotCharter.McpBridge.BridgeExitCode).Assembly,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "no anchor type for that assembly")
     };
 
@@ -282,6 +291,34 @@ public sealed class AssemblyLayeringTests
         Assert.True(offending.Length == 0,
             $"DotCharter.Tone references {string.Join(", ", offending)} — the standalone rig would ship it. " +
             "Keep the rig on Core + Localization + JuceSharp, and put the charting-side half in Services.");
+    }
+
+    /// <summary>
+    ///     The MCP SDK (<c>ModelContextProtocol*</c>) is referenced by <c>DotCharter.Mcp</c> alone (the
+    ///     tests get it through that project): in Services it would drag the AI abstractions into every
+    ///     Services consumer and into the plugin surface.
+    /// </summary>
+    [Fact]
+    public void Only_the_Mcp_project_references_the_MCP_SDK()
+    {
+        var root = TestPaths.RepoRoot();
+        var declaring = Directory.EnumerateDirectories(root, "DotCharter*")
+            .SelectMany(dir => Directory.EnumerateFiles(dir, "*.csproj", SearchOption.TopDirectoryOnly))
+            .Where(p => System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(p), "<PackageReference\\s+Include=\"ModelContextProtocol"))
+            .Select(p => Path.GetFileNameWithoutExtension(p))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(["DotCharter.Mcp"], declaring);
+
+        string[] others = ["DotCharter.Core", "DotCharter.Localization", "DotCharter.Services", "DotCharter.Tone", "DotCharter.Presentation", "DotCharter.McpBridge"];
+        foreach (var name in others)
+        {
+            var references = AssemblyNamed(name).GetReferencedAssemblies().Select(a => a.Name ?? string.Empty);
+            Assert.DoesNotContain(references, r => r.StartsWith("ModelContextProtocol", StringComparison.Ordinal));
+        }
+
+        // Non-vacuity: the Mcp assembly really does sit on the SDK.
+        Assert.Contains(AssemblyNamed("DotCharter.Mcp").GetReferencedAssemblies(), a => a.Name == "ModelContextProtocol.Core");
     }
 
     private static string[] ForbiddenReferencesOf(Assembly assembly) =>

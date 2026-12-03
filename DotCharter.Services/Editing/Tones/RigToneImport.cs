@@ -52,7 +52,7 @@ public static class RigToneImport
             return new AssignArrangementTonesAction(arrangement, before, after);
         }
 
-        ToneGenerationRun.DeclareInAFreeSlot(arrangement, key);
-        return ToneGenerationRun.BuildSlotAssignmentAction(arrangement, before);
+        ToneSlotDeclaration.DeclareInAFreeSlot(arrangement, key);
+        return ToneSlotDeclaration.BuildSlotAssignmentAction(arrangement, before);
     }
 }

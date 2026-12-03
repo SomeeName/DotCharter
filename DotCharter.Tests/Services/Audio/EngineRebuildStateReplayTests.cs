@@ -77,6 +77,10 @@ public sealed class EngineRebuildStateReplayTests
                 // called from AttachPerPlayerStateToEngine). Safe to list only
                 // because TheChartSynth_IsReplayedByThePerPlayerAttach pins that chain.
                 "private void PushTo(IChartSynthBackend engine, string reason, bool includeNotes)",
+                // ABI v53 click levels: the ONE write, shared by the live slider and
+                // the master-bus replay. Safe to list only because
+                // TheClickLevels_AreReplayedByTheMasterBusReplay pins that call.
+                "public void PushTo(JuceAudioEngine? engine)",
             }
             .SelectMany(sig => EngineStateWritesIn(Body(source, sig), surface))
             .ToHashSet(StringComparer.Ordinal);
@@ -148,6 +152,20 @@ public sealed class EngineRebuildStateReplayTests
         Assert.Contains(".SetInputInjection(", push, StringComparison.Ordinal);
         Assert.Contains(".SetInputInjectionPlaying(", push, StringComparison.Ordinal);
         Assert.Contains(".SeekInputInjection(", push, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     The metronome and clap levels (ABI v53) come back with a new
+    ///     engine: the master-bus replay pushes them, through the same write the
+    ///     sliders use.
+    /// </summary>
+    [Fact]
+    public void TheClickLevels_AreReplayedByTheMasterBusReplay()
+    {
+        var source = Regex.Replace(ServiceSource(), @"//[^\n]*", " ");
+        Assert.Contains("_clicks.PushTo(engine)",
+            Body(source, "private void ReapplyMasterBusStateLocked(JuceAudioEngine engine)"), StringComparison.Ordinal);
+        Assert.Contains(".SetClickGain(", Body(source, "public void PushTo(JuceAudioEngine? engine)"), StringComparison.Ordinal);
     }
 
     /// <summary>

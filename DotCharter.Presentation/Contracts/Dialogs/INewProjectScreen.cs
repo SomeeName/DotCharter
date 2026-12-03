@@ -5,22 +5,18 @@ using DotCharter.Services.Session;
 namespace DotCharter.Presentation.Contracts.Dialogs;
 
 /// <summary>
-///     File ▸ New project, audio first: pick the song's audio (its tags and cover art
-///     fill the form) or start without audio, confirm the details, Create.
+///     File ▸ New project, audio first: the song's audio is picked before the dialog opens
+///     (its tags and cover art fill the form), then confirm the details, Create. There is
+///     no project without audio: a chart is timed to its song.
 ///     <see cref="IDialogScreen{TResult}.Result" /> is the details to create from, or
 ///     null when cancelled; the folder is picked after the dialog closes.
 /// </summary>
 public interface INewProjectScreen : IDialogScreen<NewProjectDetails?>, ISongNamesFields
 {
-    bool IsChooserStage { get; }
-
     /// <summary>Reading tags and cover art off the picked file.</summary>
     bool IsExtracting { get; }
 
     bool IsFormStage { get; }
-
-    /// <summary>"MP3 · OGG · WAV …" — the formats the picker accepts.</summary>
-    string AcceptedAudioFormats { get; }
 
     string Artist { get; set; }
 
@@ -32,24 +28,22 @@ public interface INewProjectScreen : IDialogScreen<NewProjectDetails?>, ISongNam
 
     string Genre { get; set; }
 
-    /// <summary>The embedded cover as PNG bytes; null without one.</summary>
-    byte[]? CoverArtPng { get; }
-
-    bool HasCoverArt { get; }
+    /// <summary>The cover tile: click to pick, drop an image, crop, remove.</summary>
+    ICoverArtPart Cover { get; }
 
     /// <summary>MusicBrainz found official Latin-script names; never applied without the user.</summary>
     bool HasNameSuggestion { get; }
 
-    ICommand ChooseAudioCommand { get; }
+    /// <summary>Opens the OS audio picker straight from the form; a picked file re-reads the tags,
+    ///     a cancelled picker leaves the form as it was.</summary>
+    ICommand ChangeAudioCommand { get; }
 
-    ICommand StartWithoutAudioCommand { get; }
+    /// <summary>Opens the dialog on audio already picked before it: reads the tags and fills the form.</summary>
+    Task UseAudioAsync(string audioFilePath);
 
     ICommand ApplyNameSuggestionCommand { get; }
 
-    /// <summary>Back to the chooser.</summary>
-    ICommand BackCommand { get; }
-
-    /// <summary>Refused, with a status message, while the artist or the title is empty.</summary>
+    /// <summary>Refused, with a status message, while no audio is picked or the artist or the title is empty.</summary>
     ICommand CreateCommand { get; }
 
     ICommand CancelCommand { get; }

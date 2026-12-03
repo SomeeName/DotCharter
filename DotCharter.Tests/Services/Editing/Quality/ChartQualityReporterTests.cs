@@ -1,5 +1,3 @@
-using DotCharter.Analysis.AudioToChart;
-using DotCharter.Services.Editing.Linting;
 using DotCharter.Services.Editing.Quality;
 using DotCharter.Services.Export.Validation;
 using DotCharter.Services.Parsing.Eof;
@@ -48,18 +46,6 @@ public sealed class ChartQualityReporterTests
         level.Anchors.Clear();
         level.Anchors.Add(new FretAnchor(new FractionalPosition(12), 9, 3));
         return project;
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData(59)]
-    public void Audio_finding_messages_preserve_elapsed_hours(int? observedMidi)
-    {
-        var audio = new ChartAudioFinding(3_723_456, 60, 0.9f, observedMidi, 0.8f);
-        var finding = new QualityFinding(QualityChecks.AudioLint, QualitySeverity.Warning, "audio",
-            null, null, audio.TimeMs, null, null, null, audio);
-
-        Assert.Contains("1:02:03.4", QualityFindingText.Message(finding, FakeLocalization.English()), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -125,24 +111,6 @@ public sealed class ChartQualityReporterTests
         Assert.All(findings, f => Assert.Same(hard, f.Level));
     }
 
-    [Fact]
-    public void AudioFindings_AreReported_OnTheLevelTheLintVerifies()
-    {
-        var project = ShippableChart();
-        var arrangement = project.Arrangements[0];
-        var heard = new ChartAudioFinding(2_000, 52, 0.9f, 55, 0.8f);
-        var outcome = new AudioChartLintOutcome(true, null, 36, 35, [heard]);
-
-        var report = Reporter().Build(project, audio: new Dictionary<Arrangement, AudioChartLintOutcome> { [arrangement] = outcome });
-
-        var finding = Assert.Single(report.Findings, f => f.Checks == QualityChecks.AudioLint);
-        Assert.Same(heard, finding.Audio);
-        Assert.Same(arrangement.Levels[0], finding.Level);
-        Assert.Equal(ChartQualityReporter.AudioLintCode, finding.Code);
-        Assert.True(report.Arrangements.Single().AudioChecked);
-        Assert.True(report.IsReady, "an audio doubt is a warning, not an export blocker");
-    }
-
     /// <summary>An export finding names its arrangement by name; with two arrangements of that name
     /// it belongs to neither and merges with neither, rather than guessing.</summary>
     [Fact]
@@ -178,9 +146,8 @@ public sealed class ChartQualityReporterTests
     }
 
     /// <summary>
-    ///     #638: the Editor on Fire round trip, one row per place, named by what it is and where. It
-    ///     is its own call (#685: the report runs it lazily, off the UI thread) and it never touches
-    ///     the verdict or the findings.
+    ///     #638: what an Editor on Fire export loses, one row per place, named by what it is and where.
+    ///     Running the export never touches the report's verdict or findings.
     /// </summary>
     [Fact]
     public void TheEofRoundTrip_NamesACentOffsetAndAPartialTremoloChord_AndLeavesTheVerdictAlone()
@@ -194,10 +161,9 @@ public sealed class ChartQualityReporterTests
         lead.Levels[0].Chords.Add(chord);
 
         var before = Reporter().Build(project);
-        var check = ChartQualityReporter.CheckEofRoundTrip(project);
+        var roundTrip = EofLossSummary.From(EofExporter.Export(project).Report);
         var report = Reporter().Build(project);
 
-        var roundTrip = check.Summary!;
         var cents = Assert.Single(roundTrip.Groups, g => g.Loss == EofLoss.CentOffset);
         Assert.Equal(new EofLossPlace("Lead", null, "-15"), Assert.Single(cents.Places));
         var tremolo = Assert.Single(roundTrip.Groups, g => g.Loss == EofLoss.PartialChordTremolo);
@@ -205,6 +171,5 @@ public sealed class ChartQualityReporterTests
         Assert.All(roundTrip.Groups, g => Assert.Equal(EofConversionKind.Dropped, g.Kind));
         Assert.Equal(before.Findings.Count, report.Findings.Count);
         Assert.Equal(before.IsReady, report.IsReady);
-        Assert.Empty(check.Error);
     }
 }

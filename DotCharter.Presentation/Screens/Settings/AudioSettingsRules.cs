@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using DotCharter.Services.Infrastructure.Configuration;
 
@@ -14,6 +15,16 @@ public static class AudioSettingsRules
 
     /// <summary>Powers of two plus the 3× series (96/192/384/768) that Focusrite, RME and Steinberg drivers run natively.</summary>
     public static readonly int[] BufferSizeChoices = [32, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 2048];
+
+    /// <summary>The take length a run may record, in minutes (what <c>LiveTakeStore</c> clamps to).</summary>
+    public const int MinTakeMinutes = 1;
+
+    public const int MaxTakeMinutes = 60;
+
+    /// <summary>The takes folder's size cap in MB; below 16 the store uses 16 anyway.</summary>
+    public const int MinTakeCacheMB = 16;
+
+    public const int MaxTakeCacheMB = 100_000;
 
     public static int NormalizeSampleRate(int sampleRate) =>
         SampleRateChoices.Contains(sampleRate) ? sampleRate : 44100;
@@ -69,8 +80,6 @@ public static class AudioSettingsRules
     public static AppConfig CloneRoutingFields(AppConfig src) => new()
     {
         AudioDriver = src.AudioDriver,
-        WasapiOutputDevice = src.WasapiOutputDevice,
-        AsioOutputDevice = src.AsioOutputDevice,
         WasapiOutputDeviceName = src.WasapiOutputDeviceName,
         AsioOutputDeviceName = src.AsioOutputDeviceName,
         WasapiInputDeviceName = src.WasapiInputDeviceName,
@@ -91,7 +100,6 @@ public static class AudioSettingsRules
         AudioBufferFrames = src.AudioBufferFrames,
         AudioSampleRate = src.AudioSampleRate,
         EnableStreamingMirror = src.EnableStreamingMirror,
-        StreamingMirrorDevice = src.StreamingMirrorDevice,
         MidiOutputDevice = src.MidiOutputDevice,
         MidiOutputDeviceName = src.MidiOutputDeviceName,
         AutoFollowDeviceAudioSettings = src.AutoFollowDeviceAudioSettings
@@ -109,8 +117,6 @@ public static class AudioSettingsRules
     /// </summary>
     public static bool HasRoutingChanged(AppConfig oldCfg, AppConfig newCfg) =>
         oldCfg.AudioDriver != newCfg.AudioDriver
-        || oldCfg.WasapiOutputDevice != newCfg.WasapiOutputDevice
-        || oldCfg.AsioOutputDevice != newCfg.AsioOutputDevice
         || !DeviceNameEquals(oldCfg.WasapiOutputDeviceName, newCfg.WasapiOutputDeviceName)
         || !DeviceNameEquals(oldCfg.AsioOutputDeviceName, newCfg.AsioOutputDeviceName)
         || !DeviceNameEquals(oldCfg.WasapiInputDeviceName, newCfg.WasapiInputDeviceName)
@@ -132,10 +138,16 @@ public static class AudioSettingsRules
         || oldCfg.AudioBufferFrames != newCfg.AudioBufferFrames
         || oldCfg.AudioSampleRate != newCfg.AudioSampleRate
         || oldCfg.EnableStreamingMirror != newCfg.EnableStreamingMirror
-        || oldCfg.StreamingMirrorDevice != newCfg.StreamingMirrorDevice
         || oldCfg.AutoFollowDeviceAudioSettings != newCfg.AutoFollowDeviceAudioSettings;
 
     /// <summary>Ordinal, case-insensitive, with null and "" both "no device recorded" — how the engine matches.</summary>
     public static bool DeviceNameEquals(string? a, string? b) =>
         string.Equals(a ?? string.Empty, b ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Replaces a device list's rows in place, so a bound combo keeps its collection.</summary>
+    public static void Refill(ObservableCollection<string> target, IEnumerable<string> rows)
+    {
+        target.Clear();
+        foreach (var row in rows) target.Add(row);
+    }
 }

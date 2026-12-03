@@ -18,12 +18,20 @@ public sealed record DlcBuilderSteps(bool ApplyFixes, bool GenerateDynamicDiffic
     /// <summary>The export policy applied before DLC Builder rewrites the XML.</summary>
     public DoubleStopNameOptions ChordNameOptions { get; init; } = DoubleStopNameOptions.Default;
 
-    /// <summary>The steps the app's settings ask every Rocksmith export for.</summary>
+    /// <summary>
+    ///     The steps for a Rocksmith package. An arrangement with one level always gets generated
+    ///     levels: a <c>.psarc</c> is never written without dynamic difficulty, and no setting turns it off.
+    /// </summary>
     public static DlcBuilderSteps FromConfig(AppConfig config) => new(config.ExportApplyDlcBuilderFixes,
-        config.ExportGenerateDynamicDifficulty, ParseMode(config.ExportDdLevelCountMode))
+        true, ParseMode(config.ExportDdLevelCountMode))
     {
         ChordNameOptions = NewChordNames.OptionsFor(config)
     };
+
+    /// <summary>The steps for the DTRS XML folder: the package's, without generated levels when only
+    /// the hardest level goes out (<see cref="HardestLevelCopy" />).</summary>
+    public static DlcBuilderSteps ForXml(AppConfig config, bool hardestLevelOnly) =>
+        FromConfig(config) with { GenerateDynamicDifficulty = !hardestLevelOnly };
 
     public static DdLevelCountMode ParseMode(string? mode) =>
         string.Equals(mode, nameof(DdLevelCountMode.MLModel), StringComparison.OrdinalIgnoreCase)
@@ -79,6 +87,7 @@ public static class DlcBuilderBuildSteps
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(arrangement);
         ArgumentNullException.ThrowIfNull(steps);
+        if (ForcedFailure.Value?.Invoke(steps) == true) throw new InvalidOperationException("Forced failure of the DLC Builder steps.");
         var generate = steps.GenerateDynamicDifficulty && GeneratesLevels(arrangement);
         if (!steps.ApplyFixes && !generate) return null;
         if (arrangement.ArrangementType == ArrangementType.Vocal || project.Beats.Count < 2) return null;
@@ -128,9 +137,12 @@ public static class DlcBuilderBuildSteps
     ///     <see cref="Apply" /> for an export: the copy, or <paramref name="arrangement" /> itself
     ///     when nothing applies or a step fails. A failure ships the chart as it is, with a
     ///     warning, rather than failing the export. The log names every arrangement changed.
+    ///     With <c>requireLevels</c> (a package) an arrangement that needs generated levels never
+    ///     ships with one: the level generator is tried alone, and if that fails too
+    ///     <see cref="DynamicDifficultyUnavailableException" /> is thrown.
     /// </summary>
     public static Arrangement ApplyOrKeep(ChartProject project, Arrangement arrangement, double? songLengthMs,
-        DlcBuilderSteps steps, IAppLogger logger, ICollection<string>? warnings = null)
+        DlcBuilderSteps steps, IAppLogger logger, ICollection<string>? warnings = null, bool requireLevels = false)
     {
         if (!steps.Any) return arrangement;
         try
@@ -143,10 +155,10 @@ public static class DlcBuilderBuildSteps
                 $"DLC Builder steps on arrangement '{arrangement.Name}': fixes {(steps.ApplyFixes ? "applied" : "off")}, {levels}.");
             return built;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or ArgumentException
-                                       or IndexOutOfRangeException or KeyNotFoundException or FormatException
-                                       or NullReferenceException)
+        catch (Exception ex) when (IsStepFailure(ex))
         {
+            if (requireLevels && steps.GenerateDynamicDifficulty && GeneratesLevels(arrangement))
+                return LevelsOnly(project, arrangement, songLengthMs, steps, logger, warnings, ex);
             warnings?.Add($"Arrangement '{arrangement.Name}': DLC Builder's fixes and dynamic difficulty could not be applied " +
                           $"({ex.Message}); it ships as charted.");
             logger.Warning(AppLogCategory.Project,
@@ -154,6 +166,36 @@ public static class DlcBuilderBuildSteps
             return arrangement;
         }
     }
+
+    private static bool IsStepFailure(Exception ex) =>
+        ex is InvalidOperationException or InvalidDataException or ArgumentException
+            or IndexOutOfRangeException or KeyNotFoundException or FormatException or NullReferenceException;
+
+    /// <summary>The second try for a package: only the level generator, without the fixes.</summary>
+    private static Arrangement LevelsOnly(ChartProject project, Arrangement arrangement, double? songLengthMs,
+        DlcBuilderSteps steps, IAppLogger logger, ICollection<string>? warnings, Exception first)
+    {
+        warnings?.Add($"Arrangement '{arrangement.Name}': DLC Builder's fixes could not be applied ({first.Message}); " +
+                      "they were left out and only the difficulty levels were generated.");
+        logger.Warning(AppLogCategory.Project,
+            $"DLC Builder steps failed, retrying with the level generator only. Arrangement='{arrangement.Name}'.", first);
+        try
+        {
+            if (Apply(project, arrangement, songLengthMs, steps with { ApplyFixes = false }) is not { } built) return arrangement;
+            logger.Info(AppLogCategory.Project,
+                $"DLC Builder steps on arrangement '{arrangement.Name}': fixes off, generated dynamic difficulty ({built.Levels.Count} levels).");
+            return built;
+        }
+        catch (Exception ex) when (IsStepFailure(ex))
+        {
+            logger.Error(AppLogCategory.Project,
+                $"Difficulty levels could not be generated. Arrangement='{arrangement.Name}'.", ex);
+            throw new DynamicDifficultyUnavailableException(arrangement.Name, ex);
+        }
+    }
+
+    /// <summary>Test seam: when set and it returns true for the steps, <see cref="Apply" /> fails as a broken step would.</summary>
+    internal static readonly AsyncLocal<Func<DlcBuilderSteps, bool>?> ForcedFailure = new();
 
     /// <summary>
     ///     Moves every position of <paramref name="readBack" /> (read on the XML's own beats,

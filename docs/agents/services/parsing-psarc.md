@@ -384,23 +384,13 @@ its own copy of this guide for the reader's half.
   Lossy decisions never throw — they land on the `EofConversionReport`
   (Approximated/Dropped, same pattern as the RS tone conversion report).
   **Every `Report.Add` names WHAT was lost (#638):** an `EofLoss` member (one
-  per decision, its user-facing name the resx family `EofLoss_<member>`,
-  enumerated by `LocalizationSweepTests`), the time when it happened at one
+  per decision), the time when it happened at one
   place, and a `Detail` value (a phrase, a tone, a number — never a sentence).
   `EofLossSummary` groups the notes by kind, counts a place once across the
-  difficulty ladder and caps each list; the Chart quality report shows it as
-  its "Editor on Fire round trip" (`ChartQualityReporter.CheckEofRoundTrip`
-  runs the exporter in memory, so the places are never a stale export's), File
-  ▸ Export ▸ EOF's lossy status-rail message opens it with Show, and the save
-  companion logs `EofLossSummary.LogLine()`. **That section is LAZY (#685):**
-  the in-memory export costs ~105–145 ms on a chart with a 20-level ladder, so
-  `EofRoundTripSectionViewModel` runs it only while the Issues tab's Editor on Fire section is open, on a
-  `ChartProjectCloner` snapshot, off the UI thread, and drops a result that
-  lands after a recheck. It opens closed unless the project is
-  `ChartDocumentState.EofRoundTripProject` (an EOF export, or the user opened it;
-  the save companion's `.eof` is on by default and does not count) or the report
-  came from Show. A new
-  `Report.Add` site needs its own member and three resx strings;
+  difficulty ladder and caps each list; File ▸ Export ▸ EOF's status-rail message counts its places
+  and the save companion logs `EofLossSummary.LogLine()`. The Inspector's
+  Issues ▸ Review card that listed them was removed (#1104). A new
+  `Report.Add` site needs its own member;
   `EofLossSummaryTests` builds a chart that hits every member.
   **A beat's ANCHOR flag (`EofConstants.BeatFlagAnchor`) is part of the beat and
   goes through `EofImporter.BuildBeatMarkers` — the import dialog must never
@@ -1038,8 +1028,8 @@ its own copy of this guide for the reader's half.
     every imported song and stripped the ladder on re-export), and
     `RsXmlSongReader.ReadLevels` keeps every `<level>`; both
     then call `RsLevelLadder.FillInheritedPhrases`, which fills each level above
-    a phrase's max with CLONES of that phrase's max-level content (what the game
-    plays there). The fill slices by POSITION; on the base game it agrees with
+    the one a phrase is really played from (`PlayedMaxima`, below) with CLONES of
+    that phrase's content there (what the game plays there). The fill slices by POSITION; on the base game it agrees with
     the SNG's own iteration ids on every level the plugin's owner-only fidelity
     test reads.
     The level-by-phrase bucket product is bounded to 1,000,000 cells before allocation.
@@ -1052,7 +1042,8 @@ its own copy of this guide for the reader's half.
     browser's load squash every arrangement to one level
     (`Library/LibraryLevelImport.KeepHardestOnly` over `LevelSquashService`)
     before the spacing pass. No note is lost, because the hardest level is the
-    whole song, but a re-export then ships one level. The chord templates only
+    whole song, but a package built from it then
+    gets newly generated levels instead of the original ladder. The chord templates only
     the dropped levels played go with them (#634), by the editor squash's rule
     (`LevelTemplateOrphans` Capture/Apply, ids renumbered and users remapped; a
     named template survives). Pinned by
@@ -1068,6 +1059,17 @@ its own copy of this guide for the reader's half.
     with its max raised and every level up to it intact. A sparse chart (EOF
     import, older project) or an app-generated ladder (every max at the top)
     exports exactly as before. Pinned by `RsLevelLadderTests`.
+  - **One rule for the level a phrase is really played from** (#1157):
+    `RsLevelLadder.PlayedMaxima`, per iteration: the stored max raised by content as
+    in `ForExport`, never lowered, and never to a level with fewer notes and chords
+    there than the stored one (a package can hold the full chart on level 0 and a
+    leftover sparse ladder above it). `LevelSquashService` (so also the "Hardest
+    level only" XML export), `LiveExpectedTimeline.BuildPhraseSpans` and the EOF
+    import read it; none may trust the stored max alone. The import fill uses it
+    too: with a false 0, a thin level 0 and a ladder to 18, the empty levels above
+    get level 18. It leaves a level alone that already has a note or chord in the
+    phrase, so no level mixes two difficulties, and it keeps the stored max as
+    imported (`RsLevelLadderTests`).
   - **A max of 0 is a real value, and "no `PhraseInfo`" means FULLY levelled**
     (`LiveNoteMatcher`, `LevelSquashService`, the ladder). So the XML reader
     stores a `PhraseInfo` for EVERY `<phrase>` (it used to skip max 0) and the

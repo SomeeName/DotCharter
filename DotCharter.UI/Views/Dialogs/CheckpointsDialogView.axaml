@@ -43,7 +43,7 @@
                             <KeyBinding Gesture="Enter" Command="{Binding CreateCheckpointCommand}" />
                         </TextBox.KeyBindings>
                     </TextBox>
-                    <Button Grid.Column="1" Theme="{DynamicResource PrimaryButton}" Classes="Primary" MinWidth="128"
+                    <Button Grid.Column="1" Theme="{DynamicResource FirePrimaryButton}" Classes="FirePrimary Wide" MinWidth="128"
                             HorizontalContentAlignment="Center"
                             Content="{localization:Loc Checkpoints_Create}"
                             IsEnabled="{Binding !IsBusy}"
@@ -81,7 +81,7 @@
                                                                TextTrimming="CharacterEllipsis"
                                                                IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                 </StackPanel>
-                                                <Button Grid.Column="1" Theme="{DynamicResource SecondaryButton}" Classes="Secondary" MinWidth="104"
+                                                <Button Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide" MinWidth="104"
                                                         HorizontalContentAlignment="Center"
                                                         VerticalAlignment="Center"
                                                         Content="{localization:Loc Checkpoints_Restore}"
@@ -93,7 +93,7 @@
                                                      the second deletes. A checkpoint is the only copy
                                                      of its snapshot — Restore prompts; Delete used to
                                                      run on one click in the same row. -->
-                                                <Button Grid.Column="2" Theme="{DynamicResource SubtleButton}" Classes="Subtle Danger" MinWidth="90"
+                                                <Button Grid.Column="2" Theme="{DynamicResource DangerButton}" Classes="Danger Row" MinWidth="90"
                                                         HorizontalContentAlignment="Center"
                                                         VerticalAlignment="Center"
                                                         Content="{Binding DeleteCaption}"

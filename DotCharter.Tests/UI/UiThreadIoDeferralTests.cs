@@ -1,91 +1,20 @@
-using CommunityToolkit.Mvvm.Input;
-using DotCharter.UI.ViewModels.Shell;
-
 namespace DotCharter.Tests.UI;
 
 /// <summary>
-///     Two commands used to do their file I/O on the UI thread, and both froze a
-///     visible surface for as long as the disk took.
-///     <list type="bullet">
-///         <item>
-///             <c>ExportMenuViewModel.CaptureHighwayScreenshot</c> PNG-encoded a
-///             full-window bitmap and wrote it inline — deflate plus a file write
-///             between the keypress and the OSD confirmation.
-///         </item>
-///         <item>
-///             <c>PlayModeViewModel.AddReceivedSongToLibrary</c> <c>File.Copy</c>-d a
-///             LAN-received psarc into the user's library folder, which is
-///             routinely a NETWORK SHARE — tens of megabytes with the results
-///             screen and the lobby frozen behind it.
-///         </item>
-///     </list>
+///     Commands that used to do their file I/O on the UI thread froze a visible
+///     surface for as long as the disk took (the highway screenshot was the first;
+///     it left with #1111).
 ///     <para>
 ///         Source lints plus reflection, for the same reason as
-///         <c>StartupWorkDeferralTests</c>: both view models need the whole app
+///         <c>StartupWorkDeferralTests</c>: these view models need the whole app
 ///         booted, so their behavioural tests are <c>*UiPerfSmokeTests</c> outside
 ///         the default gate. Never a wall-clock assertion — these assert the
 ///         STRUCTURE that makes the freeze impossible (what is inside the
-///         <c>Task.Run</c> and what deliberately is not), and the reflection half
-///         catches the rename that would silently unbind the XAML.
+///         <c>Task.Run</c> and what deliberately is not).
 ///     </para>
 /// </summary>
 public sealed class UiThreadIoDeferralTests
 {
-    /// <summary>
-    ///     The split that makes the screenshot correct AND non-blocking: the
-    ///     <c>PrintWindow</c> read-back of the native swapchain must stay on the
-    ///     UI thread (it is the only way to read the swapchain and it is not
-    ///     thread-safe), while the encode + write must not. Both
-    ///     <c>SetMessage</c> calls stay outside the worker — the OSD channel is
-    ///     UI-thread state.
-    /// </summary>
-    [Fact]
-    public void TheScreenshotEncodesAndWritesOffTheUiThread_ButCapturesOnIt()
-    {
-        var method = MethodBody(
-            Source("DotCharter.UI", "ViewModels", "Shell", "ExportMenuViewModel.cs"),
-            "private async Task CaptureHighwayScreenshotAsync()");
-        Assert.NotNull(method);
-
-        var worker = InnermostTaskRunBody(method);
-        Assert.NotNull(worker);
-
-        // The capture is BEFORE the worker; the encode + write are inside it.
-        var captureIndex = method.IndexOf("HighwayScreenshotProvider?.Invoke()", StringComparison.Ordinal);
-        var taskRunIndex = method.IndexOf("Task.Run(", StringComparison.Ordinal);
-        Assert.True(captureIndex >= 0, "The PrintWindow capture must still happen.");
-        Assert.True(captureIndex < taskRunIndex,
-            "HighwayScreenshotProvider reads back the native swapchain; it must stay on the UI thread.");
-
-        Assert.Contains("shot.Save(", worker, StringComparison.Ordinal);
-        // The file is created through IExportTargetWriter (which also makes the
-        // screenshots folder), still inside the worker.
-        Assert.Contains("_exportFiles.Create(", worker, StringComparison.Ordinal);
-
-        // …and all three status reports (no capture, saved, failed) stay on the
-        // dispatcher.
-        Assert.DoesNotContain("SetMessage", worker, StringComparison.Ordinal);
-        Assert.Equal(3, Occurrences(method, "_projectState.SetMessage("));
-    }
-
-    /// <summary>
-    ///     Renaming a method to <c>…Async</c> renames the generated command
-    ///     unless the toolkit's suffix-stripping does its job — and a command
-    ///     bound by name from XAML fails SILENTLY, as a dead button. Three call
-    ///     sites name the screenshot command (the keybind registrar, the command
-    ///     palette, the View menu).
-    /// </summary>
-    [Theory]
-    [InlineData(typeof(ExportMenuViewModel), "CaptureHighwayScreenshotCommand")]
-    public void TheGeneratedCommandKeepsItsBoundName(Type viewModel, string commandName)
-    {
-        var property = viewModel.GetProperty(commandName);
-        Assert.True(property != null,
-            $"{viewModel.Name}.{commandName} is bound by name from XAML/C#; renaming it silently kills the button.");
-        Assert.True(typeof(IAsyncRelayCommand).IsAssignableFrom(property!.PropertyType),
-            $"{commandName} must be async now — a synchronous command cannot await the worker.");
-    }
-
     /// <summary>
     ///     The sheet PDF export was the straggler: both sibling exporters
     ///     (Guitar Pro, EOF) snapshot the chart and serialize it on a worker,
@@ -185,21 +114,22 @@ public sealed class UiThreadIoDeferralTests
     [Fact]
     public void TheSessionServicesUnverifiedMruReadDoesNoFileProbe()
     {
-        var source = Source("DotCharter.Services", "Session", "ProjectSessionService.cs");
+        // The session forwards the recent list to RecentProjectsTracker, which owns it.
+        var source = Source("DotCharter.Services", "Session", "RecentProjectsTracker.cs");
 
         // Expression-bodied, so slice to the terminating semicolon rather than
         // brace-matching.
         var unverified = ExpressionBody(source,
-            "public IReadOnlyList<RecentProjectEntry> GetRecentProjectsUnverified()");
+            "public IReadOnlyList<RecentProjectEntry> GetUnverified()");
         Assert.NotNull(unverified);
         Assert.DoesNotContain("Prune", unverified!, StringComparison.Ordinal);
 
         var async = MethodBody(source,
-            "public Task<IReadOnlyList<RecentProjectEntry>> GetRecentProjectsAsync()");
+            "public Task<IReadOnlyList<RecentProjectEntry>> GetAsync()");
         Assert.NotNull(async);
         // The prune — and therefore every File.Exists — goes to the worker over
         // a snapshot; taking the snapshot on the caller's thread is what keeps
-        // it from racing RecordRecentProject's write to the same list.
+        // it from racing Record's write to the same list.
         Assert.Contains("Task.Run<IReadOnlyList<RecentProjectEntry>>(() => RecentProjectsList.Prune(snapshot))",
             async!, StringComparison.Ordinal);
     }

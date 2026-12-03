@@ -83,7 +83,7 @@ public sealed class MenuGestureCoverageTests
         Assert.Contains("Transport.MetronomeEnabled", map.Targets("ToggleMetronome"));
         Assert.Contains("ShellDialogs.OpenPasteSpecialCommand", map.Targets("PasteSpecial"));
         Assert.Equal("BookmarkBase", map.Families["ToggleBookmarkCommand"]);
-        Assert.Equal("CaptureHighwayScreenshotCommand", map.Literals["F12"].Split('.')[^1]);
+        // No literal-key route left to spot-check: F12 (the highway screenshot) was its only command (#1111).
         Assert.True(map.ChordToTargets.Count > 30,
             $"only {map.ChordToTargets.Count} registrations resolved to a command or property — the parse no longer fits AppKeybindRegistrar");
     }

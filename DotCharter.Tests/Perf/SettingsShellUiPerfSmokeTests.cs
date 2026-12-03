@@ -94,7 +94,8 @@ public sealed class SettingsShellUiPerfSmokeTests
 
         /// <summary>Every tab body under the tab host that is on screen.</summary>
         public List<UserControl> VisibleBodies() =>
-            TabHost.Children.OfType<UserControl>()
+            TabHost.GetLogicalDescendants().OfType<UserControl>()
+                .Where(u => u.Parent == TabHost || u.Parent is StackPanel { Parent: ScrollViewer { Parent: ScreenTabHost } })
                 .Where(u => u.IsVisible && u.IsEffectivelyVisible && u.Bounds is { Width: > 1, Height: > 1 })
                 .ToList();
 
@@ -114,7 +115,7 @@ public sealed class SettingsShellUiPerfSmokeTests
         {
             using var s = new Surface();
 
-            Assert.Equal(SettingsRail.Entries.Select(e => e.Key), s.Rail.Cast<SettingsRailItemViewModel>().Select(i => i.Tab.Key));
+            Assert.Equal(SettingsRail.Entries.Select(e => e.Key), s.Rail.Cast<SettingsRailItemViewModel>().Select(i => i.Key));
 
             var buttons = s.ShellView.GetLogicalDescendants().OfType<ToggleButton>()
                 .Where(t => t.Classes.Contains("SideTabButton")).ToList();
@@ -137,7 +138,7 @@ public sealed class SettingsShellUiPerfSmokeTests
             // Section captions are quiet text in the reading face — not a
             // tracked mono eyebrow.
             var captions = s.ShellView.GetLogicalDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("RailSection")).ToList();
-            Assert.Equal(3, captions.Count);
+            Assert.Equal(4, captions.Count);
             Assert.All(captions, e => Assert.True(e.FontFamily.Name == "Atkinson Hyperlegible" && e.LetterSpacing == 0,
                 $"a rail caption renders in '{e.FontFamily.Name}' tracked {e.LetterSpacing} — not Graphite's quiet caption"));
 
@@ -150,8 +151,15 @@ public sealed class SettingsShellUiPerfSmokeTests
                 b.Content as string ?? b.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault(tb => tb.IsVisible)?.Text),
                 "a save-block action has no caption"));
             Assert.True(buttonsInBlock[^1].Classes.Contains("Save"), "the save block's last action is not Save");
-            Assert.Equal(s.Shell.HasUnsavedChanges, buttonsInBlock[^1].Classes.Contains("Primary"));
+            Assert.Equal(s.Shell.HasUnsavedChanges, buttonsInBlock[^1].Classes.Contains("Lit"));
             Assert.Null(buttonsInBlock[^1].GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "Cut"));
+            // #1097: Save wears the Fire ghost, and the block's own rule still sizes it, so it keeps
+            // Cancel's exact box, font size and weight with or without unsaved changes.
+            var (save, cancel) = (buttonsInBlock[^1], buttonsInBlock[0]);
+            Assert.Same(Application.Current!.FindResource("FireGhostButton"), save.Theme);
+            Assert.True(save.Bounds.Size == cancel.Bounds.Size && save.Bounds.Height >= 36,
+                $"Save is {save.Bounds.Size}, Cancel is {cancel.Bounds.Size}");
+            Assert.Equal((cancel.FontSize, cancel.FontWeight), (save.FontSize, save.FontWeight));
             Assert.Single(s.ShellView.GetLogicalDescendants().OfType<Button>(), b => b.Classes.Contains("ResetLink"));
         }, TestContext.Current.CancellationToken);
     }
@@ -171,17 +179,44 @@ public sealed class SettingsShellUiPerfSmokeTests
                 s.Settle();
                 worst = Math.Max(worst, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 
-                var body = Assert.Single(s.VisibleBodies());
-                var key = ((SettingsRailItemViewModel)item).Tab.Key;
-                // Graphite reads as ONE column from the rail's edge, not a
-                // centred card: capped, and left-aligned in its pane.
-                Assert.True(body.MaxWidth == 1040 && body.HorizontalAlignment == Avalonia.Layout.HorizontalAlignment.Stretch,
-                    $"{key}: the tab body is not capped at the column token and stretched ({body.GetType().Name})");
+                // A page draws each of its tabs' views, stacked in one scroll; a split tab's view shows only the
+                // page's groups.
+                var page = (SettingsRailItemViewModel)item;
+                var key = page.Key;
+                var bodies = s.VisibleBodies();
+                Assert.True(bodies.Count == page.Tabs.Count, $"{key}: {bodies.Count} bodies on screen for {page.Tabs.Count} tab(s)");
                 var pane = s.ShellView.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "TabContentGrid");
-                var left = body.TranslatePoint(new Point(0, 0), pane)!.Value.X;
-                Assert.True(Math.Abs(left) <= 1, $"{key}: the body starts {left:0} px into its pane, not at its edge");
-                Assert.True(body.GetLogicalDescendants().OfType<Border>().Any(b => b.Classes.Contains("SettingsGroup")),
-                    $"{key}: the body shows no Border.SettingsGroup");
+                foreach (var body in bodies)
+                {
+                    // Graphite reads as ONE column from the rail's edge, not a
+                    // centred card: capped, and left-aligned in its pane.
+                    Assert.True(body.MaxWidth == 1040 && body.HorizontalAlignment == Avalonia.Layout.HorizontalAlignment.Stretch,
+                        $"{key}: the tab body is not capped at the column token and stretched ({body.GetType().Name})");
+                    var left = body.TranslatePoint(new Point(0, 0), pane)!.Value.X;
+                    Assert.True(Math.Abs(left) <= 1, $"{key}: the body starts {left:0} px into its pane, not at its edge");
+                    Assert.True(body.GetLogicalDescendants().OfType<Border>()
+                            .Any(b => b.Classes.Contains("SettingsGroup") && b.IsEffectivelyVisible && b.Bounds is { Width: > 1, Height: > 1 }),
+                        $"{key}: {body.GetType().Name} shows no measured Border.SettingsGroup");
+                }
+
+                // The page opens on its first VISIBLE group with no rule above it, whichever group the markup marked
+                // first (Library and Colours start on a later group of a split tab); a view stacked under another
+                // keeps the rule over its first group.
+                var ordered = bodies.OrderBy(b => b.TranslatePoint(new Point(0, 0), pane)!.Value.Y).ToList();
+                for (var b = 0; b < ordered.Count; b++)
+                {
+                    var top = ordered[b].GetVisualDescendants().OfType<Border>()
+                        .First(g => g.Classes.Contains("SettingsGroup") && g.IsEffectivelyVisible);
+                    Assert.True(top.BorderThickness.Top == 0 == (b == 0),
+                        $"{key}: the top group of {ordered[b].GetType().Name} (view {b + 1} of {ordered.Count}) has a {top.BorderThickness.Top} px rule");
+                }
+
+                // The audio readout (device, rate, buffer) sits over the device rows, so only on Settings ▸ Audio.
+                // (Before the Audio page is first opened its view may not be built yet: no readout is a hidden one.)
+                var readoutShown = s.ShellView.GetVisualDescendants().OfType<Border>()
+                    .Any(r => r.Name == "AudioReadout" && r.IsEffectivelyVisible && r.Bounds.Height > 1);
+                Assert.True(readoutShown == (key == SettingsPageKeys.Audio),
+                    $"{key}: the audio readout is {(readoutShown ? "shown" : "hidden")}");
             }
 
             // Both migrated screens were realized by the switches above; the
@@ -210,6 +245,7 @@ public sealed class SettingsShellUiPerfSmokeTests
             using var s = new Surface();
             // Opened like the app opens it, so every tab has LOADED its values —
             // an unopened page shows empty choice lists no user ever sees.
+            SeedForReview(s.Services);
             s.Session.IsOpen = true;
             s.Settle();
             Directory.CreateDirectory(dir);
@@ -217,11 +253,14 @@ public sealed class SettingsShellUiPerfSmokeTests
             {
                 item.SelectCommand.Execute(null);
                 s.Settle();
-                var key = ((SettingsRailItemViewModel)item).Tab.Key;
-                // Top, middle and bottom of the tab's own scroll, so a long tab
-                // is reviewed whole rather than its first screen only.
-                var body = s.VisibleBodies().Single();
-                var scroller = body.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+                var key = ((SettingsRailItemViewModel)item).Key;
+                // Top, middle and bottom of the page's scroll, so a long page
+                // is reviewed whole rather than its first screen only. A page
+                // that draws several tabs scrolls them in the host's one stack.
+                var bodies = s.VisibleBodies();
+                var scroller = bodies.Count > 1
+                    ? s.TabHost.GetVisualChildren().OfType<ScrollViewer>().Single(v => v.IsVisible)
+                    : bodies.Single().GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
                 var steps = scroller is { Extent.Height: var h, Viewport.Height: var v } && h > v + 1 ? 3 : 1;
                 for (var step = 0; step < steps; step++)
                 {
@@ -252,14 +291,13 @@ public sealed class SettingsShellUiPerfSmokeTests
         await HeadlessSessionFixture.Dispatch(() =>
         {
             using var s = new Surface();
-            var keys = s.Rail.Cast<SettingsRailItemViewModel>().Select(i => i.Tab.Key).ToList();
+            var keys = s.Rail.Cast<SettingsRailItemViewModel>().SelectMany(i => i.Tabs).Select(t => t.Key).ToList();
             Assert.DoesNotContain(SettingsTabKeys.StemModels, keys);
             Assert.DoesNotContain(SettingsTabKeys.LyricModels, keys);
 
             s.Shell.Select(SettingsTabKeys.StemModels);
             s.Settle();
-            var page = Assert.Single(s.VisibleBodies());
-            Assert.IsType<AiSettingsView>(page);
+            var page = Assert.Single(s.VisibleBodies().OfType<AiSettingsView>());
 
             var stems = page.GetVisualDescendants().OfType<StemModelsSettingsView>().Single();
             var lyrics = page.GetVisualDescendants().OfType<LyricModelsSettingsView>().Single();
@@ -277,6 +315,48 @@ public sealed class SettingsShellUiPerfSmokeTests
         }, TestContext.Current.CancellationToken);
     }
 
+    /// <summary>
+    ///     Settings ▸ Online &amp; AI stacks three views (AI, AI apps, Tone3000). The host pulls each view 88 px up into
+    ///     the one above, so a view without the usual scroll paddings and 72 px foot ran its last group under the next
+    ///     view's group: the AI apps copy buttons sat over the Tone3000 heading. Run it under
+    ///     <c>DOTCHARTER_HEADLESS_CULTURE=de-DE</c> and <c>ja-JP</c> too.
+    /// </summary>
+    [Fact]
+    public async Task TheOnlineAiPage_GroupsDoNotOverlap_AndTheCopyButtonsStayInTheirGroup()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            using var s = new Surface();
+            s.Shell.Select(SettingsTabKeys.AiApps);
+            s.Settle();
+            var host = s.TabHost;
+            var groups = host.GetVisualDescendants().OfType<Border>()
+                .Where(b => b.Classes.Contains(SettingsFirstGroup.GroupClass) && b.IsEffectivelyVisible && b.Bounds.Height > 1)
+                .Select(b => (Group: b, Rect: new Rect(b.TranslatePoint(default, host)!.Value, b.Bounds.Size)))
+                .ToList();
+            Assert.Contains(groups, g => g.Group.Name == "AiAppsGroup");
+            Assert.Contains(s.VisibleBodies(), b => b is Tone3000SettingsView);
+
+            for (var i = 0; i < groups.Count; i++)
+            {
+                for (var j = i + 1; j < groups.Count; j++)
+                {
+                    var overlap = groups[i].Rect.Intersect(groups[j].Rect);
+                    Assert.True(overlap.Width < 0.5 || overlap.Height < 0.5,
+                        $"{groups[i].Group.Name} {groups[i].Rect} overlaps {groups[j].Group.Name} {groups[j].Rect}");
+                }
+            }
+
+            var aiApps = groups.Single(g => g.Group.Name == "AiAppsGroup").Rect;
+            foreach (var name in new[] { "AiAppsCopyClaudeCode", "AiAppsCopyClaudeDesktop" })
+            {
+                var button = host.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
+                var rect = new Rect(button.TranslatePoint(default, host)!.Value, button.Bounds.Size);
+                Assert.True(button.Bounds.Height > 1 && aiApps.Contains(rect), $"{name} at {rect} leaves the AI apps group {aiApps}");
+            }
+        }, TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task ThePrewarm_RealizesEveryHiddenTab_OldAndNew()
     {
@@ -290,12 +370,13 @@ public sealed class SettingsShellUiPerfSmokeTests
                 .Concat(s.Host.GetLogicalDescendants().OfType<IPrewarmableSurfaces>());
             var hidden = owners.SelectMany(o => o.HiddenSurfaces()).ToList();
 
-            // The eight tabs not on screen (six old, two new) plus the three
-            // Advanced bodies nested inside the old ones.
-            Assert.True(hidden.Count >= 11, $"the settings host lists {hidden.Count} hidden surfaces");
+            // The nine tabs not on the first page (General draws General and
+            // Updates) plus Audio's Advanced body nested inside its view.
+            Assert.True(hidden.Count >= 10, $"the settings host lists {hidden.Count} hidden surfaces: " +
+                string.Join(", ", hidden.Select(c => c.Name ?? c.GetType().Name)));
             Assert.Contains(hidden, c => c is KeybindsSettingsView);
-            Assert.Contains(hidden, c => c is UpdatesSettingsView);
-            Assert.Contains(hidden, c => c.Name == "GeneralAdvancedBody");
+            Assert.Contains(hidden, c => c is PlaySettingsView);
+            Assert.Contains(hidden, c => c is AudioSettingsView);
             Assert.All(hidden, c => Assert.False(c.IsVisible, $"{c.GetType().Name} is on screen and was listed as hidden"));
         }, TestContext.Current.CancellationToken);
     }
@@ -312,10 +393,11 @@ public sealed class SettingsShellUiPerfSmokeTests
 
             foreach (var item in s.Rail.Cast<SettingsRailItemViewModel>())
             {
-                var groups = item.Tab.SearchGroups;
+                // The page's own groups: a split tab's other groups land on their own pages.
+                var groups = item.Tabs.SelectMany(t => t.SearchGroups.Where((_, i) => SettingsRail.PageOf(t.Key, i) == item.Key)).ToList();
                 var probe = groups.SelectMany(g => g.Rows).Select(r => r.Label).FirstOrDefault(l => !string.IsNullOrWhiteSpace(l))
                             ?? groups.Select(g => g.Title).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
-                Assert.False(string.IsNullOrWhiteSpace(probe), $"{item.Tab.Key} declares no searchable row or group");
+                Assert.False(string.IsNullOrWhiteSpace(probe), $"{item.Key} declares no searchable row or group");
 
                 s.Shell.SearchQuery = probe!;
                 s.Shell.RunSearchNow();
@@ -523,6 +605,86 @@ public sealed class SettingsShellUiPerfSmokeTests
             Assert.DoesNotContain(rows, r => r.IsEffectivelyVisible);
             keybinds.ApplySearch("");
         }, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    ///     Realistic, long values for the review captures, so a page is judged with what a user's config holds rather
+    ///     than empty boxes: long paths and a long charter name. Writes only the headless session's throwaway root.
+    /// </summary>
+    private static void SeedForReview(IServiceProvider services)
+    {
+        var configs = services.GetRequiredService<DotCharter.Services.Infrastructure.Configuration.IConfigurationService>();
+        var config = configs.LoadAppConfig();
+        const string root = @"E:\Rocksmith\Custom songs and projects\Long folder names for layout review";
+        config.DefaultCharterName = "A charter with a rather long display name";
+        config.ExportTestDefaultFolder = root + @"\Test exports\Every arrangement, every tuning";
+        config.PsarcLibraryPath = root + @"\Downloaded packages from the community";
+        config.YtDlpPath = root + @"\Tools\yt-dlp\yt-dlp.exe";
+        config.FfmpegPath = root + @"\Tools\ffmpeg-7.1-full_build\bin\ffmpeg.exe";
+        config.StringColorPresetId = "IBM";
+        config.MasterLimiterCeilingDb = -1.5f;
+        config.RecoveryAutosaveSeconds = 90;
+        config.LivePlayTakeRecorderEnabled = true;
+        config.LivePlayTakeCacheMaxMB = 4096;
+        configs.SaveAppConfig(config);
+    }
+
+    /// <summary>
+    ///     The config values that had no control before #1096 each get a row on the page
+    ///     the regroup gives them, over the real graph: built, attached, laid out with a
+    ///     non-zero size, and showing what the config says.
+    /// </summary>
+    [Fact]
+    public async Task TheFormerlyHiddenValues_HaveMeasuredRows_OnTheirPages()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            using var s = new Surface();
+            var configs = s.Services.GetRequiredService<DotCharter.Services.Infrastructure.Configuration.IConfigurationService>();
+            var before = configs.LoadAppConfig();
+            var (ceilingWas, intervalWas, ytDlpWas) = (before.MasterLimiterCeilingDb, before.RecoveryAutosaveSeconds, before.YtDlpPath);
+            configs.Update(c =>
+            {
+                c.MasterLimiterCeilingDb = -1.5f;
+                c.RecoveryAutosaveSeconds = 90;
+                c.YtDlpPath = @"E:\Long folder names for layout review\Tools\yt-dlp\yt-dlp.exe";
+            });
+            try
+            {
+                s.Session.IsOpen = true;
+                s.Settle();
+                AssertRows(s);
+            }
+            finally
+            {
+                configs.Update(c =>
+                {
+                    c.MasterLimiterCeilingDb = ceilingWas;
+                    c.RecoveryAutosaveSeconds = intervalWas;
+                    c.YtDlpPath = ytDlpWas;
+                });
+            }
+        }, TestContext.Current.CancellationToken);
+    }
+
+    private static void AssertRows(Surface s)
+    {
+        Control Shown(string page, string name)
+        {
+            s.Rail.Single(i => ((SettingsRailItemViewModel)i).Key == page).SelectCommand.Execute(null);
+            s.Settle();
+            var control = s.TabHost.GetVisualDescendants().OfType<Control>()
+                .Single(c => c.Name == name && c.IsEffectivelyVisible);
+            Assert.True(control.Bounds is { Width: > 1, Height: > 1 }, $"{name} on {page} measured {control.Bounds}");
+            return control;
+        }
+
+        var ceiling = (NumericUpDown)Shown(SettingsPageKeys.Audio, "AudioLimiterCeiling");
+        Assert.Equal(-1.5m, ceiling.Value);
+        var interval = (NumericUpDown)Shown(SettingsPageKeys.Library, "FilesRecoveryInterval");
+        Assert.Equal(90m, interval.Value);
+        var ytDlp = (TextBox)Shown(SettingsPageKeys.ImportExport, "FilesYtDlpPath");
+        Assert.EndsWith(@"\Tools\yt-dlp\yt-dlp.exe", ytDlp.Text, StringComparison.Ordinal);
     }
 
     private static string? CancelCaption(Surface s)

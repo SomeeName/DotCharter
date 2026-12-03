@@ -325,6 +325,7 @@ internal static class RocksmithExportSupport
         screen.AppId = draft?.AppId ?? (string.IsNullOrWhiteSpace(config.LastExportAppId) ? "248750" : config.LastExportAppId);
         screen.IncludeVocals = draft?.IncludeVocals ?? config.ExportIncludeVocals;
         screen.FixLowBassTuning = draft?.FixLowBassTuning ?? config.ExportFixLowBassTuning;
+        screen.DlcBuilderHardestLevelOnly = draft?.DlcBuilderHardestLevelOnly ?? config.ExportXmlHardestLevelOnly;
 
         var targetLufs = config.ExportAutoVolumeTargetLufs;
         var audio = draft?.AudioAutoTargetLufs is null || draft.AudioAutoTargetLufs == targetLufs ? draft?.AudioVolume : null;
@@ -337,7 +338,8 @@ internal static class RocksmithExportSupport
     }
 
     /// <summary>Retains the dialog's fields and arrangement choices for the next open of this project.</summary>
-    public static void SaveDraft(RocksmithExportViewModel screen, ChartProject? project, DialogMemory memory, string defaultTestFolder)
+    public static void SaveDraft(RocksmithExportViewModel screen, ChartProject? project, DialogMemory memory, string defaultTestFolder,
+        bool settingHardestLevelOnly)
     {
         if (project is null) return;
         var testFolder = screen.TestFolder?.Trim() ?? "";
@@ -352,6 +354,7 @@ internal static class RocksmithExportSupport
             AudioAutoTargetLufs = screen.AudioAutoTargetLufs, PreviewAutoTargetLufs = screen.PreviewAutoTargetLufs,
             IncludeVocals = screen.IncludeVocals,
             FixLowBassTuning = screen.FixLowBassTuning,
+            DlcBuilderHardestLevelOnly = screen.DlcBuilderHardestLevelOnly == settingHardestLevelOnly ? null : screen.DlcBuilderHardestLevelOnly,
             Ticks = screen.Arrangements.GroupBy(a => a.Name).ToDictionary(g => g.Key, g => g.Last().IsSelected, StringComparer.Ordinal)
         };
     }

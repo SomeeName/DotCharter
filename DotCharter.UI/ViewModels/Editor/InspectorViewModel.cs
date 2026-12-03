@@ -97,6 +97,7 @@ public partial class InspectorViewModel : ViewModelBase, IDisposable
     // board's clicks; they stage and the footer's Apply writes them.
     [ObservableProperty] private Chord? _notePreviewChord;
     [ObservableProperty] private int _noteStringCount = 6;
+    [ObservableProperty] private StringColorLayout _noteColorLayout = StringColorLayout.Standard(StandardOpenStrings.DefaultStringCount);
     [ObservableProperty] private IReadOnlyList<string>? _noteTuningNames;
 
     // Read-only sustain (note length) readout for the placement card — sustain
@@ -217,9 +218,8 @@ public partial class InspectorViewModel : ViewModelBase, IDisposable
         ILocalizationService localization,
         IConfigurationService configuration,
         Shell.StemSeparationViewModel stemSeparation,
+        ChartProposalsViewModel proposals,
         DotCharter.Services.Editing.Phrases.IPhraseIterationPropagationService? phrasePropagation = null,
-        DotCharter.Services.Editing.Linting.IAudioChartLintService? audioLint = null,
-        IAudioPlaybackService? audioPlayback = null,
         PhraseCatalogViewModel? phraseCatalog = null,
         IShapePanelScreen? chordShapes = null,
         Linking.LinkedMeasuresViewModel? linkedMeasures = null)
@@ -253,6 +253,7 @@ public partial class InspectorViewModel : ViewModelBase, IDisposable
         // the Issues tab, driven from here (the debounce below, the tab
         // switch) and tied back through IInspectorIssuesHost — never a field.
         Issues = issues;
+        Proposals = proposals;
         Issues.AttachHost(this);
         HandShapeEditor = handShapeEditor;
         GripInspector = new GripInspectorViewModel(chartEditor, projectState, historyService, localization, Sections, chordTemplateEditor);
@@ -295,13 +296,6 @@ public partial class InspectorViewModel : ViewModelBase, IDisposable
         NextTask = new SoundNextTaskViewModel(Queue, localization);
         _tabActivation = new InspectorTabActivation(Lyrics, Issues, ExportReadiness, Queue, Phrases, RiffLibrary);
         Lyrics.Syllables.IsShown = SelectedTabIndex == LyricsTabIndex;
-        AudioLint = new AudioLintViewModel(
-            () => _chartEditor.ActiveArrangement,
-            () => _chartEditor.Beats,
-            () => audioPlayback?.CurrentAudioPath,
-            _chartEditor.ExecuteSeek,
-            audioLint,
-            localization);
 
         _issueRefreshTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
@@ -380,9 +374,6 @@ public partial class InspectorViewModel : ViewModelBase, IDisposable
     /// same reason as <see cref="RiffLibrary" />; the banner hides itself when it is absent.</summary>
     public Linking.LinkedMeasuresViewModel? LinkedMeasures { get; }
 
-    /// <summary>v0.29 audio-verified lint (FEHLER-tab block) — standalone sub-VM.</summary>
-    public AudioLintViewModel AudioLint { get; }
-
     /// <summary>v0.36 work queue (the Sound tab's header strip) — standalone sub-VM.</summary>
     public SoundQueueViewModel Queue { get; }
 
@@ -391,6 +382,9 @@ public partial class InspectorViewModel : ViewModelBase, IDisposable
 
     /// <summary>The Issues tab: validation, severity groups, jump / auto-fix and the fix menu — standalone sub-VM.</summary>
     public InspectorIssuesViewModel Issues { get; }
+
+    /// <summary>The Issues tab's "AI proposals" block: what AI apps proposed, waiting for Apply or Reject.</summary>
+    public ChartProposalsViewModel Proposals { get; }
     public LyricsInspectorViewModel Lyrics { get; }
     public StemMixerViewModel StemMixer { get; }
 
@@ -503,15 +497,8 @@ public partial class InspectorViewModel : ViewModelBase, IDisposable
             ExportReadiness.Reset();
         }
 
-        // The audio lint is per-ARRANGEMENT as well as per-project, and its
-        // findings are times into the song that was analysed — against any other
-        // chart they seek the new song to the old one's positions. Same contract
-        // as the export findings above: a switch invalidates the old result
-        // rather than leaving it standing. Reset also cancels a decode in
-        // flight, which is tens of seconds of work for a chart nobody is on.
         if (e.PropertyName is nameof(ProjectState.ActiveProject) or nameof(ProjectState.ActiveArrangement))
         {
-            AudioLint.Reset();
             // The mask readout and the string chips name strings by the arrangement's tuning.
             NotifyMaskScopeChanged();
             // The Song tab's phrase rows belong to one arrangement: an open tab follows the switch

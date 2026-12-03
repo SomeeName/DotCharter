@@ -161,8 +161,7 @@ and [inspector-mixer-and-fehler.md](inspector-mixer-and-fehler.md).
   (`Ctrl+Shift+5`/`8` included) and `Ctrl+Alt` is AltGr.
   The ONE **Phrases** panel is a card of the Song tab (#291), beside Sections and Tones
   (`SongPhrasesCard`, wearing the same row grammar as `MarkerGroupsView`: a `ListBox`, "places" wording,
-  the Song tab's single Refresh in the information card re-reads it too via
-  `SongOverviewViewModel.PhrasesPanel`; `Perf/SongPhrasesSectionUiPerfSmokeTests`): a
+  hosted through `SongOverviewViewModel.PhrasesPanel`; `Perf/SongPhrasesSectionUiPerfSmokeTests`): a
   STANDALONE `PhrasesInspectorViewModel` (injected seams, headless-tested) behind
   the catalog contract `IPhrasesScreen` (gallery fake `FakePhrasesScreen`), composed
   as `InspectorViewModel.Phrases`. Rows come from `PhraseMarkers.Iterations` (both
@@ -258,19 +257,13 @@ and [inspector-mixer-and-fehler.md](inspector-mixer-and-fehler.md).
   (`FireSurfaceFooter`, 28 px floor, never inside a `ScrollViewer`); a card body scrolls with a
   "More below" cue, a list card (`ColumnFlowFrame`) pins its own head and foot. Cards stay
   `IsVisible=true` and paged-away ones are measured off-stage, so they need no prewarm entry.
-  - **Song** (`SongCards`: information · sections · tones · phrases; footer `SongFooter`): Title,
-    Artist, Album and Year are a DRAFT (`SongOverviewViewModel.Details`, `SongDetailsDraft`):
-    Apply writes all four plus Key and Minor (staged too) as ONE `SetSongMetadataAction`, Revert /
-    Esc drops the edits, a re-read keeps edited fields and lets untouched ones follow the chart;
-    ANOTHER project drops the draft (`ReadNewProject`, after the prompt). It is a pending draft
-    like the inspector's staged pages (`IChartEditorSurface.AddPendingDraft`): Ctrl+S leaves it
-    staged, the one unsaved-changes prompt before a close or a replace counts it, and that prompt's
-    Save applies it (`SaveInitiator.Prompt`); Discard drops it, Cancel keeps it. Refresh tidies every marker list (time
-    order, exact duplicates gone) as ONE undo node (`SongMarkerTidy`) and re-reads. Sections and
+  - **Song** (`SongCards`, `AlwaysPaged`: ONE tab bar Sections | Tones | Phrases, the picked list full width at any pane size; no footer): the song's own details (title, artist,
+    album, year, key) are set on import and in File ▸ Song metadata…, not here (#1104), so the three
+    lists get the whole pane. Sections and
     Tones each carry an "All groups" filter (`MarkerGroupsViewModel.GroupFilterIndex`); Tones picks
     the active arrangement's starting tone (`StartingToneChoice`, one `SetStartingToneAction`).
-    "More details…" opens File ▸ Song metadata. `UI/SongDetailsDraftTests`,
-    `UI/SongOverviewKeySignatureTests`, `UI/ViewModels/Shell/ProjectMenuViewModelTests`.
+    `Perf/SmallMovesConstructionUiPerfSmokeTests.SongTab_ListsTakeTheWholePane`,
+    `UI/ViewModels/Shell/ProjectMenuViewModelTests`.
   - **Lyrics** (`LyricsCards`: review list · syllable · raw text · files; footer `LyricsFooter` =
     the tap status + Apply): the list is `LyricsInspectorViewModel.Syllables`
     (`LyricSyllableList`: every syllable or only the flagged ones; a picked row is the editor's

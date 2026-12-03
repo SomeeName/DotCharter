@@ -125,7 +125,13 @@ public sealed class CultureCollectionLintTests
             "loc",
             new Regex(@"new\s+RecordingLocalization\(\)", RegexOptions.Compiled),
             "The general settings view model writes the culture through the localization it is given, and the " +
-            "class gives it a RecordingLocalization that only records the call.")
+            "class gives it a RecordingLocalization that only records the call."),
+        (Path.Combine("DotCharter.Tests", "Presentation", "Settings", "SettingsShellViewModelTests.cs"),
+            new Regex(@"new\s+GeneralSettingsViewModel\(\s*config\s*,\s*loc\s*,", RegexOptions.Compiled),
+            "loc",
+            new Regex(@"new\s+RecordingLocalization\(\)", RegexOptions.Compiled),
+            "The shell test draws General's split pages over a general settings view model, given a " +
+            "RecordingLocalization that only records a culture write.")
     ];
 
     /// <summary>

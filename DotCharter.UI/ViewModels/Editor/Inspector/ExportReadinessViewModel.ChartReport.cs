@@ -2,9 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DotCharter.Presentation.Contracts.Dialogs;
-using DotCharter.Presentation.Dialogs;
-using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Services.Editing.Quality;
 using DotCharter.Tone.Diagnostics;
 
@@ -76,45 +73,21 @@ public sealed partial class ExportReadinessViewModel
     /// <summary>Design D's project-wide findings with the Arrangement choice, Jump and Fix.</summary>
     public ProjectFindingsList ProjectFindings { get; private set; } = null!;
 
-    /// <summary>The Editor on Fire round trip section; open, it runs off the UI thread.</summary>
-    public IEofRoundTripSection EofRoundTrip { get; private set; } = null!;
-
-    private EofRoundTripSectionViewModel _eofRoundTripModel = null!;
-
-    /// <summary>The concrete section, for a test to hand its off-thread runner to.</summary>
-    internal EofRoundTripSectionViewModel EofRoundTripModel => _eofRoundTripModel;
-
-    private void InitializeChartReport(IDialogs dialogs, IAppLogger logger, ChartQualityReporter reporter, IUiDispatcher ui)
+    private void InitializeChartReport(IAppLogger logger, ChartQualityReporter reporter, IUiDispatcher ui)
     {
         _reporter = reporter;
         _ui = ui;
         _logger = logger;
         ProjectFindings = new ProjectFindingsList(_localization, _projectState, () => _chartEditor.ActiveArrangement,
             arrangement => _chartEditor.ActiveArrangement = arrangement);
-        _eofRoundTripModel = new EofRoundTripSectionViewModel(_localization, dialogs, logger, JumpToSubject,
-            () => _projectState.ActiveProject is { } project ? ChartProjectCloner.Clone(project) : null);
-        EofRoundTrip = _eofRoundTripModel;
-        _eofRoundTripModel.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName != nameof(IEofRoundTripSection.IsExpanded)) return;
-            _projectState.Document.EofRoundTripProject = _eofRoundTripModel.IsExpanded ? _projectState.ActiveProject : null;
-        };
     }
 
     /// <summary>
     ///     Brings the report parts up to date for the chart now open: called when the Issues tab is
     ///     selected, on its Refresh, and after a project switch. The whole-project check is posted, not
-    ///     run here; the section opens by itself when an Editor on Fire export of this chart asked to
-    ///     show its losses.
+    ///     run here.
     /// </summary>
-    internal void RefreshChartReport()
-    {
-        StartProjectCheck();
-
-        // An open section may describe the chart as it was before the edits since: it runs again.
-        if (_eofRoundTripModel.IsExpanded) _eofRoundTripModel.Invalidate();
-        else if (_projectState.Document.EofRoundTripProject is { } wanted && ReferenceEquals(wanted, _projectState.ActiveProject)) _eofRoundTripModel.IsExpanded = true;
-    }
+    internal void RefreshChartReport() => StartProjectCheck();
 
     /// <summary>Set by the Issues tab's rail: a Whole project row was chosen, so the list of its findings is what to show.</summary>
     internal Action? ProjectArrangementSelected { get; set; }
@@ -123,9 +96,6 @@ public sealed partial class ExportReadinessViewModel
     {
         _reportGeneration++;
         ShowProjectReport(null, "");
-        _eofRoundTripModel.IsExpanded = false;
-        // The Review card may still be on screen (re-expanded at once): what it showed was the old project's round trip.
-        _eofRoundTripModel.Invalidate();
     }
 
     /// <summary>Makes the arrangement of a "Whole project" row the active one, so the tab lists its findings. The
@@ -182,7 +152,7 @@ public sealed partial class ExportReadinessViewModel
 
             var watch = Stopwatch.StartNew();
             _documentService.AssembleProject(project, _transport.Bpm, _projectState.CurrentAudioFileName, _chartEditor.LyricPhrases);
-            snapshot = QualityReportSnapshot.Take(project, null, _reportCopies);
+            snapshot = QualityReportSnapshot.Take(project, _reportCopies);
             var copied = watch.Elapsed;
             var audioLengthMs = _projectState.TotalAudioLengthMs;
             var taken = snapshot;

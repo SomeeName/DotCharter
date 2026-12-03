@@ -124,15 +124,15 @@
                                    Margin="{DynamicResource FireGapTopSm}"
                                    ItemSpacing="{DynamicResource FireSpaceSm}"
                                    LineSpacing="{DynamicResource FireSpaceSm}">
-                            <Button x:Name="RailAdd" Theme="{DynamicResource SubtleButton}" Classes="Subtle" MinWidth="0"
+                            <Button x:Name="RailAdd" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row" MinWidth="0"
                                     HorizontalContentAlignment="Center"
                                     Content="{localization:Loc Pattern_Add}"
                                     Command="{Binding AddPatternCommand}" />
-                            <Button x:Name="RailDuplicate" Theme="{DynamicResource SubtleButton}" Classes="Subtle" MinWidth="0"
+                            <Button x:Name="RailDuplicate" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row" MinWidth="0"
                                     HorizontalContentAlignment="Center"
                                     Content="{localization:Loc Pattern_Duplicate}"
                                     Command="{Binding DuplicatePatternCommand}" />
-                            <Button x:Name="RailDelete" Theme="{DynamicResource SubtleButton}" Classes="Subtle Danger" MinWidth="0"
+                            <Button x:Name="RailDelete" Theme="{DynamicResource DangerButton}" Classes="Danger Row" MinWidth="0"
                                     HorizontalContentAlignment="Center"
                                     Content="{localization:Loc Pattern_Delete}"
                                     Command="{Binding DeletePatternCommand}" />
@@ -166,17 +166,17 @@
                                 <StackPanel Grid.Column="1" Orientation="Horizontal"
                                             Spacing="{DynamicResource FireSpaceXs}"
                                             VerticalAlignment="Center">
-                                    <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle"
+                                    <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row"
                                             Content="{localization:Loc Pattern_Run_Previous}"
                                             ToolTip.Tip="{localization:Loc Pattern_Verb_Previous}"
                                             AutomationProperties.Name="{localization:Loc Pattern_Verb_Previous}"
                                             Command="{Binding RunPreviousCommand}" />
-                                    <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle"
+                                    <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row"
                                             Content="{localization:Loc Pattern_Run_Next}"
                                             ToolTip.Tip="{localization:Loc Pattern_Verb_Next}"
                                             AutomationProperties.Name="{localization:Loc Pattern_Verb_Next}"
                                             Command="{Binding RunNextCommand}" />
-                                    <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle"
+                                    <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row"
                                             Content="{localization:Loc Pattern_Run_Select}"
                                             ToolTip.Tip="{localization:Loc Pattern_Verb_Select}"
                                             AutomationProperties.Name="{localization:Loc Pattern_Verb_Select}"
@@ -555,7 +555,7 @@
                                         Command="{Binding RestoreBuiltInsCommand}" />
                             </StackPanel>
                             <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="1" Classes="DlgActions">
-                                <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle"
+                                <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row"
                                         Content="{localization:Loc Action_Cancel}"
                                         Command="{Binding CancelCommand}" IsCancel="True" />
                                 <Button Classes="DlgAction Primary"

@@ -17,7 +17,7 @@ public sealed partial class SaveCompanionServiceTests
         {
             AppConfig = new AppConfig
             {
-                SaveCompanionPsarc = true, ExportApplyDlcBuilderFixes = false, ExportGenerateDynamicDifficulty = false
+                SaveCompanionPsarc = true, ExportApplyDlcBuilderFixes = false, ExportXmlHardestLevelOnly = true
             }
         };
         var logger = new FakeAppLogger();
@@ -65,7 +65,7 @@ public sealed partial class SaveCompanionServiceTests
         var available = false;
         var service = Create(new AppConfig
         {
-            SaveCompanionPsarc = true, ExportApplyDlcBuilderFixes = false, ExportGenerateDynamicDifficulty = false
+            SaveCompanionPsarc = true, ExportApplyDlcBuilderFixes = false, ExportXmlHardestLevelOnly = true
         }, recycle: path =>
         {
             if (available) RecycleCompanion(path);

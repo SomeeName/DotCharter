@@ -168,6 +168,7 @@ public static class ThemePresets
         new ThemeTokenInfo(ThemeTokens.String5, "ThemeToken_String5", "ThemeTokenGroup_Strings"),
         new ThemeTokenInfo(ThemeTokens.String6, "ThemeToken_String6", "ThemeTokenGroup_Strings"),
         new ThemeTokenInfo(ThemeTokens.StringExtra, "ThemeToken_StringExtra", "ThemeTokenGroup_Strings"),
+        new ThemeTokenInfo(ThemeTokens.StringEighth, "ThemeToken_StringEighth", "ThemeTokenGroup_Strings"),
         new ThemeTokenInfo(ThemeTokens.Phrase, "ThemeToken_Phrase", "ThemeTokenGroup_Chart"),
         new ThemeTokenInfo(ThemeTokens.Section, "ThemeToken_Section", "ThemeTokenGroup_Chart"),
         new ThemeTokenInfo(ThemeTokens.PhraseEvent, "ThemeToken_PhraseEvent", "ThemeTokenGroup_Chart"),

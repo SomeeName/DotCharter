@@ -162,7 +162,7 @@ public sealed class RsxrFileHandlingTests : IDisposable
         using var keys = TestRocksmithKeys.UseNoKeys();
         var harness = Harness();
         harness.Config.AppConfig.ExportApplyDlcBuilderFixes = false;
-        harness.Config.AppConfig.ExportGenerateDynamicDifficulty = false;
+        harness.Config.AppConfig.ExportXmlHardestLevelOnly = true;
         using var vm = harness.Open();
         var typed = Path.Combine(_directory, "song");
         vm.OutputPath = typed;

@@ -6,22 +6,29 @@ using DotCharter.Presentation.Contracts.Settings;
 
 namespace DotCharter.Presentation.Screens.Settings;
 
-/// <summary>One rail row over one tab. The texts are read from the localization service on every get, so a language change only needs <see cref="Refresh" />.</summary>
+/// <summary>One rail row over one page and the tabs it draws. The texts are read from the localization service on every get, so a language change only needs <see cref="Refresh" />.</summary>
 public sealed class SettingsRailItemViewModel : ObservableObject, ISettingsRailItem
 {
     private readonly ILocalizationService _localization;
     private bool _isSelected;
 
-    public SettingsRailItemViewModel(ISettingsTab tab, SettingsRailEntry entry, ILocalizationService localization,
+    public SettingsRailItemViewModel(SettingsRailEntry entry, IReadOnlyList<ISettingsTab> tabs, ILocalizationService localization,
         Action<SettingsRailItemViewModel> select)
     {
-        Tab = tab;
+        Tabs = tabs;
         Entry = entry;
         _localization = localization;
         SelectCommand = new RelayCommand(() => select(this));
     }
 
-    public ISettingsTab Tab { get; }
+    /// <summary>The page key (<see cref="SettingsPageKeys" />).</summary>
+    public string Key => Entry.Key;
+
+    /// <summary>The tabs whose views the page draws, in order; hosted tabs ride inside their host's view.</summary>
+    public IReadOnlyList<ISettingsTab> Tabs { get; }
+
+    /// <summary>The page's first tab.</summary>
+    public ISettingsTab Tab => Tabs[0];
 
     public SettingsRailEntry Entry { get; }
 

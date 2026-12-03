@@ -813,10 +813,10 @@ public static class GpPostProcessor
 
     /// <summary>
     ///     The last hand-shape pass of a Guitar Pro import, once the beat grid is final:
-    ///     every shape ends the D15 gap (a 32nd note) before the next attack
+    ///     every shape ends the D15 gap (the default minimum note distance) before the next attack
     ///     (<see cref="HandShapeGap.TrimToGap" />, the D15 check's own gap), where the clamp left it
     ///     ending ON that attack, so a fresh import opens without a D15 finding per shape. Every
-    ///     sustain D90 would report ends a 32nd note before the next sound the same way
+    ///     sustain D90 would report ends that gap before the next sound the same way
     ///     (<see cref="ChartSpacingFix.TrimSustainsToGap" />, the D90 fix's own trim). Also
     ///     counts the shapes wider than <see cref="GpHandShapeBuilder.ReportedFretSpan" /> frets
     ///     into <see cref="GpImportResult.WideHandShapes" />.
@@ -831,7 +831,7 @@ public static class GpPostProcessor
             foreach (var level in arrangement.Levels)
             {
                 ClampHandShapes(level);
-                ChartSpacingFix.TrimSustainsToGap(level, beats);
+                ChartSpacingFix.TrimSustainsToGap(level, beats, SpacingGap.AppDefault);
                 var gaps = HandShapeGap.For(level, beats, SpacingGap.AppDefault);
                 foreach (var shape in level.HandShapes) gaps.TrimToGap(shape);
                 wide += GpHandShapeBuilder.CountWideShapes(level, arrangement);

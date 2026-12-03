@@ -73,10 +73,10 @@ Part of the Play Mode reference. Router: [../play-mode.md](../play-mode.md).
   once wrote it (the smart-practice drill and a LAN host's speed) and their
   `OverridePracticeSpeed` stash-and-restore were removed on 2026-09-19; restore
   from tag `pre-cut-2026-09`, and bring the stash back with any new override.
-  And the gameplay-settings overlay's Speed row applies to the run it was opened
-  over, through `PlayModeSettingsViewModel.ApplyGameplaySettingsToLiveRun` (it
+  And a Save in the settings window applies the practice speed to the run it was
+  opened over, through `PlayModeSettingsViewModel.ApplyGameplaySettingsToLiveRun` (it
   reads the speed back through `IPlayModeSettingsHost`) — the same seam the metronome
-  and claps rows use, and for the same reason: the overlay opens from the PAUSE
+  and claps use, and for the same reason: the window opens from the PAUSE
   menu so the song can be slowed where it is hard, and until 2026-09-05 only
   `BeginGameplay` reached the transport, so a mid-run change did nothing at all.
   (`UI/ViewModels/PlayMode/PracticeSpeedOwnershipTests`.)

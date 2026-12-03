@@ -61,11 +61,11 @@ public sealed class KeybindUsageLabelTests
     public void AFixedKeyRegistrationCarriesTheLabelItWasGiven()
     {
         var handler = new ChartKeybindHandler(() => false, new FakeAppLogger());
-        handler.Register(() => Key.F12, () => { }, "CaptureHighwayScreenshot");
+        handler.Register(() => Key.Add, () => { }, "SpeedUp");
         handler.Register(new KeyChord(Key.F6), () => { }, "Something");
         handler.RefreshBinds();
 
-        Assert.Equal(["CaptureHighwayScreenshot", "Something"], handler.KnownKeybindLabels.Order().ToList());
+        Assert.Equal(["Something", "SpeedUp"], handler.KnownKeybindLabels.Order().ToList());
     }
 
     /// <summary>

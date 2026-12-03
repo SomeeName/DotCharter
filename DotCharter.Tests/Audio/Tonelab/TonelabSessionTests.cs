@@ -3,10 +3,34 @@ using DotCharter.Tone.Audio.Tonelab;
 
 namespace DotCharter.Tests.Audio.Tonelab;
 
-/// <summary>The session over the mock: discovery, starting → ready, a dying game, and the audio insert's open/close.</summary>
-public sealed class TonelabSessionTests
+/// <summary>
+///     The session over the mock: discovery, starting → ready, a dying game, and the audio insert's open/close.
+///     <para>
+///         The session runs on a manual clock that never moves on its own, so its connect and reply timeouts
+///         never fire here. Every await therefore takes <see cref="Ct" />, which gives up after
+///         <see cref="CaseDeadline" />: a stalled pipe call fails its case instead of hanging the whole gate
+///         shard until the 60-minute deadlock detector kills it (#1127).
+///     </para>
+/// </summary>
+public sealed class TonelabSessionTests : IDisposable
 {
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private static readonly System.Text.RegularExpressions.Regex AwaitKeyword = new(@"(?<!"")\bawait\s");
+
+    internal static readonly TimeSpan CaseDeadline = TimeSpan.FromSeconds(90);
+
+    private readonly CancellationTokenSource _deadline = Bounded(CaseDeadline);
+
+    private CancellationToken Ct => _deadline.Token;
+
+    public void Dispose() => _deadline.Dispose();
+
+    /// <summary>The test's own token, cancelled after <paramref name="limit" /> at the latest.</summary>
+    internal static CancellationTokenSource Bounded(TimeSpan limit)
+    {
+        var source = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        source.CancelAfter(limit);
+        return source;
+    }
 
     internal static TimeProvider ReplyClock => new TonelabPipeClientTests.ManualTimeProvider();
 
@@ -297,7 +321,7 @@ public sealed class TonelabSessionTests
         session.StateChanged += (_, _) => changes.Add(session.State);
 
         Assert.Equal(TonelabSessionState.Starting, await session.ProbeAsync(Ct));
-        await session.ReadyPoll;
+        await session.ReadyPoll.WaitAsync(Ct);
 
         Assert.Equal(TonelabSessionState.Ready, session.State);
         Assert.Equal([TonelabSessionState.Starting, TonelabSessionState.Ready], changes);
@@ -318,7 +342,7 @@ public sealed class TonelabSessionTests
         };
 
         await session.ProbeAsync(Ct);
-        await session.ReadyPoll;
+        await session.ReadyPoll.WaitAsync(Ct);
 
         Assert.Equal(TonelabSessionState.Disconnected, session.State);
         Assert.Equal(GameToneLaunchFailure.StartTimedOut, session.LastLaunchFailure);
@@ -327,7 +351,7 @@ public sealed class TonelabSessionTests
 
         // A probe on the same game asks once and starts no second wait: the UI does not spin.
         Assert.Equal(TonelabSessionState.Disconnected, await session.ProbeAsync(Ct));
-        await session.ReadyPoll;
+        await session.ReadyPoll.WaitAsync(Ct);
         Assert.Equal(asked + 1, game.Commands().Count(c => c == "status"));
 
         // The user's Reconnect begins a new bounded wait and clears the reason.
@@ -372,7 +396,7 @@ public sealed class TonelabSessionTests
         };
 
         Assert.Equal(TonelabSessionState.Starting, await session.LaunchAsync(Ct));
-        await session.ReadyPoll;
+        await session.ReadyPoll.WaitAsync(Ct);
 
         Assert.Equal(TonelabSessionState.Ready, session.State);
         Assert.All(waits, w => Assert.Equal(TimeSpan.FromMilliseconds(250), w));
@@ -387,7 +411,7 @@ public sealed class TonelabSessionTests
         using var session = new TonelabSession(() => [], null, null, Quick, time: ReplyClock) { Launcher = launcher, Delay = (_, _) => Task.CompletedTask };
 
         await session.LaunchAsync(Ct);
-        await session.ReadyPoll;
+        await session.ReadyPoll.WaitAsync(Ct);
 
         Assert.Equal(GameToneLaunchFailure.StartTimedOut, session.LastLaunchFailure);
         Assert.False(launcher.Launch!.Ended);
@@ -538,7 +562,7 @@ public sealed class TonelabSessionTests
             Delay = async (_, _) =>
             {
                 entered.TrySetResult();
-                await release.Task;
+                await release.Task.WaitAsync(Ct);
             }
         };
         Assert.Equal(TonelabSessionState.Starting, await session.LaunchAsync(Ct));
@@ -578,6 +602,49 @@ public sealed class TonelabSessionTests
         Assert.True(session.GameHoldsAudioDevice);
         Assert.True((await session.SetFrameCapAsync(true, 5, Ct)).IsOk);
         Assert.Equal("perf hidden_fps 5", game.Commands()[^1]);
+    }
+
+    /// <summary>
+    ///     #1127: a game that accepts the call and never answers, on the manual clock whose reply timeout never
+    ///     fires. The bounded test token must end the call; without it the case (and its shard) would hang.
+    /// </summary>
+    [Fact]
+    public async Task AStalledPipeCall_EndsAtTheCaseDeadline_InsteadOfHangingTheShard()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var game = new TonelabGameMock
+        {
+            ReplyAsync = async (_, token) =>
+            {
+                entered.TrySetResult();
+                await Task.Delay(Timeout.Infinite, token);
+                return null;
+            }
+        };
+        using var session = new TonelabSession(() => [game.ProcessId], null, null, Quick, time: ReplyClock);
+        using var shortDeadline = Bounded(TimeSpan.FromSeconds(2));
+
+        var probing = session.ProbeAsync(shortDeadline.Token);
+        await entered.Task.WaitAsync(Ct);
+        var ended = await Record.ExceptionAsync(() => probing.WaitAsync(TimeSpan.FromSeconds(30), Ct));
+
+        Assert.IsAssignableFrom<OperationCanceledException>(ended);
+    }
+
+    /// <summary>Every await in this class is bounded by <see cref="Ct" /> or a timeout: an unbounded one is how a stalled call hangs a shard (#1127).</summary>
+    [Fact]
+    public void EveryAwaitInThisClass_IsBounded()
+    {
+        var source = File.ReadAllLines(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tests", "Audio", "Tonelab", "TonelabSessionTests.cs"));
+        var unbounded = source
+            .Select((line, index) => (Line: line, Number: index + 1))
+            .Where(l => AwaitKeyword.IsMatch(l.Line) && !l.Line.TrimStart().StartsWith("///", StringComparison.Ordinal))
+            .Where(l => !l.Line.Contains("Ct)", StringComparison.Ordinal) && !l.Line.Contains("token)", StringComparison.Ordinal)
+                && !l.Line.Contains("(ct)", StringComparison.Ordinal))
+            .Select(l => $"line {l.Number}: {l.Line.Trim()}")
+            .ToList();
+
+        Assert.True(unbounded.Count == 0, "unbounded awaits:" + Environment.NewLine + string.Join(Environment.NewLine, unbounded));
     }
 
     private sealed class FakeLauncher(int? pid) : IGameToneLauncher

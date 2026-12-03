@@ -16,11 +16,10 @@ using DotCharter.UI.Views.PlayMode.Screens;
 namespace DotCharter.Tests.Perf;
 
 /// <summary>
-///     The two views #645 touched, constructed, attached and laid out over a real
+///     The results view #645 touched, constructed, attached and laid out over a real
 ///     <see cref="PlayModeViewModel" />: the shipped results screen draws its technique line
-///     only when a run hit notes without their technique, and the Play Mode settings' Gameplay
-///     pane draws the "Judge bends, slides &amp; vibrato" row (a row whose styles failed still
-///     arranges — it just has no size, which is what is asserted).
+///     only when a run hit notes without their technique. The per-technique judge rows now
+///     live on Settings ▸ Play, which Play Mode's settings window draws as is (#1095).
 /// </summary>
 [Collection("HeadlessUI")]
 public sealed class TechniqueContourViewsUiPerfSmokeTests : IDisposable
@@ -54,29 +53,6 @@ public sealed class TechniqueContourViewsUiPerfSmokeTests : IDisposable
                 Assert.True(line.Bounds is { Width: > 1, Height: > 1 },
                     $"ResultsTechniqueLine laid out as {line.Bounds} — it rendered nothing");
                 Assert.Equal(vm.RunResults.ResultTechniqueLine, ((TextBlock)line).Text);
-            });
-        }, TestContext.Current.CancellationToken);
-    }
-
-    [Fact]
-    public async Task GameplaySettings_PerTechniqueRows_LayOut()
-    {
-        // #730: one switch per technique (bends, slides, vibrato).
-        string[] rows = ["GameSettingsJudgeBendsRow", "GameSettingsJudgeSlidesRow", "GameSettingsJudgeVibratoRow"];
-        await HeadlessSessionFixture.Dispatch(() =>
-        {
-            WithView(new GameSettingsGameplayView(), ViewModel(), "settings-gameplay", view =>
-            {
-                foreach (var name in rows)
-                {
-                    var row = Named(view, name);
-                    Assert.True(row.Bounds is { Width: > 1, Height: > 1 }, $"{name} laid out as {row.Bounds} — it rendered nothing");
-                    var toggle = row.GetVisualDescendants().OfType<ToggleSwitch>().Single();
-                    Assert.True(toggle.Bounds is { Width: > 1, Height: > 1 }, $"{name}'s switch laid out as {toggle.Bounds}");
-                    var texts = ((Grid)row).Children.OfType<StackPanel>().Single().Children.OfType<TextBlock>().ToList();
-                    Assert.Equal(2, texts.Count);
-                    Assert.All(texts, t => Assert.False(string.IsNullOrWhiteSpace(t.Text), $"{name} has an empty text"));
-                }
             });
         }, TestContext.Current.CancellationToken);
     }

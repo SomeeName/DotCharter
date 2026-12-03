@@ -86,13 +86,13 @@ public sealed class HandShapeGapRuleTests
         Assert.Equal(Short, Assert.Single(Run(arr)).MessageKey);
     }
 
-    /// <summary>The gap is a 32nd note, 1/8 beat in 4/4, larger than the app's default minimum
-    /// note distance (1/16 beat): a shape leaving only 1/16 beat warns, one leaving 1/8 passes.</summary>
+    /// <summary>The gap is the minimum note distance setting alone (1/64 measure by default, 1/16
+    /// beat in 4/4): a shape ending on the next chord warns, one leaving 1/16 beat passes.</summary>
     [Theory]
     [InlineData(32, true)]
-    [InlineData(31, true)]
+    [InlineData(31, false)]
     [InlineData(30, false)]
-    public void TheShortGap_IsA32ndNote(int endSixteenths, bool warns)
+    public void TheShortGap_IsTheMinimumNoteDistance(int endSixteenths, bool warns)
     {
         var (arr, _) = ChordThenChordAtBeat2(endSixteenths);
 
@@ -100,11 +100,11 @@ public sealed class HandShapeGapRuleTests
     }
 
     [Fact]
-    public void TheMessage_NamesA32ndNote()
+    public void TheMessage_NamesTheMinimumNoteDistanceSetting()
     {
         var (arr, _) = ChordThenChordAtBeat2(32);
 
-        Assert.Equal(["1/8"], Assert.Single(Run(arr)).MessageArgs);
+        Assert.Contains("at least 1/64 measure earlier (your minimum note distance setting)", Assert.Single(Run(arr)).Message);
     }
 
     private static List<ArrangementIssue> RunWith(Arrangement arr, AppConfig config)
@@ -115,8 +115,8 @@ public sealed class HandShapeGapRuleTests
         return issues;
     }
 
-    /// <summary>The check reads the setting the spacing clean-up reads when it is larger than a
-    /// 32nd note: 1/4 beat set, a 1/8 gap warns and the message names 1/4.</summary>
+    /// <summary>The check reads the setting the spacing clean-up reads: 1/4 beat set, a 1/8 gap
+    /// warns and the message names 1/4 beat.</summary>
     [Fact]
     public void ALargerMinimumNoteDistanceSetting_IsTheGap()
     {
@@ -125,25 +125,26 @@ public sealed class HandShapeGapRuleTests
 
         var finding = Assert.Single(RunWith(arr, config));
 
-        Assert.Equal(["1/4"], finding.MessageArgs);
+        Assert.Contains("at least 1/4 beat earlier", finding.Message);
     }
 
-    /// <summary>A zero minimum note distance still leaves the 32nd note to fall short of.</summary>
+    /// <summary>There is no built-in floor: with a zero minimum note distance only a shape ending
+    /// right on the next chord warns.</summary>
     [Fact]
-    public void WithNoMinimumNoteDistance_TheGapIsStillA32ndNote()
+    public void WithNoMinimumNoteDistance_OnlyAShapeEndingOnTheNextChordWarns()
     {
         var config = new AppConfig { MinNoteDistanceMode = MinNoteDistanceMode.Milliseconds, MinNoteDistanceMs = 0 };
 
         Assert.Single(RunWith(ChordThenChordAtBeat2(32).Arr, config));
-        Assert.Single(RunWith(ChordThenChordAtBeat2(31).Arr, config));
+        Assert.Empty(RunWith(ChordThenChordAtBeat2(31).Arr, config));
         Assert.Empty(RunWith(ChordThenChordAtBeat2(30).Arr, config));
     }
 
-    /// <summary>A chord held a beat or longer gets no larger gap: leaving a 32nd note (1/8 beat)
-    /// passes, anything shorter warns with the one message.</summary>
+    /// <summary>A chord held a beat or longer gets no larger gap: leaving the minimum note
+    /// distance (1/16 beat) passes, anything shorter warns with the one message.</summary>
     [Theory]
     [InlineData(32, true)]
-    [InlineData(31, true)]
+    [InlineData(31, false)]
     [InlineData(30, false)]
     public void AHeldChord_NeedsOnlyTheMinimumGap(int endSixteenths, bool warns)
     {
@@ -273,13 +274,13 @@ public sealed class HandShapeGapRuleTests
 
     /// <summary>
     ///     A chart at 160 BPM 4/4: a hand shape over a two-note chord, and the next note on the half
-    ///     beat. Ending 7/16 of a beat in leaves the spacing clean-up's 1/16 beat and warns; ending
-    ///     6/16 in leaves a 32nd note and does not touch the next note.
+    ///     beat. Ending on that note warns; ending 7/16 of a beat in leaves the minimum note
+    ///     distance (1/16 beat) and does not touch it.
     /// </summary>
     [Theory]
-    [InlineData(7, true)]
-    [InlineData(6, false)]
-    public void AShapeLeavingA32ndNote_DoesNotTouchTheNextNote(int endSixteenths, bool warns)
+    [InlineData(8, true)]
+    [InlineData(7, false)]
+    public void AShapeLeavingTheMinimumNoteDistance_DoesNotTouchTheNextNote(int endSixteenths, bool warns)
     {
         var arr = ChordHandShapePlannerTests.Arr();
         arr.Levels[0].Chords.Add(ChordHandShapePlannerTests.Chord(0, 0, (1, 5), (2, 7)));

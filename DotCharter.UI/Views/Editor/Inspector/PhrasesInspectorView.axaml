@@ -5,7 +5,8 @@
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
              x:Class="DotCharter.UI.Views.Editor.Inspector.PhrasesInspectorView"
              x:DataType="contracts:IPhrasesScreen"
-             x:CompileBindings="True">
+             x:CompileBindings="True"
+             x:Name="Root">
 
     <!--
         The Song tab's Phrases section, in the same shape as Sections and Tones
@@ -17,8 +18,8 @@
         step. Refresh is the Song tab's one button under the open section. A long list
         virtualizes inside its own bounded viewport exactly as the marker lists do (#141).
     -->
-    <StackPanel Spacing="{StaticResource SpaceXs}">
-        <Border x:Name="PhrasesStatusLine" Classes="FieldIssue Warn"
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <Border x:Name="PhrasesStatusLine" Grid.Row="0" Margin="0,0,0,4" Classes="FieldIssue Warn"
                 IsVisible="{Binding StatusLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource SpaceSm}">
                 <PathIcon Grid.Column="0" Data="{DynamicResource IconInfo}" />
@@ -26,7 +27,7 @@
             </Grid>
         </Border>
 
-        <StackPanel x:Name="PhrasesEmpty" Classes="InspectorEmpty" IsVisible="{Binding !HasPhrases}">
+        <StackPanel x:Name="PhrasesEmpty" Grid.Row="1" Classes="InspectorEmpty" IsVisible="{Binding !HasPhrases}">
             <PathIcon Data="{DynamicResource IconTechLinkNext}" />
             <TextBlock Text="{localization:Loc Inspector_Phrases_Empty}" />
             <Border Padding="{StaticResource GapChip}">
@@ -35,7 +36,7 @@
             </Border>
         </StackPanel>
 
-        <ListBox x:Name="PhraseGroups" ItemsSource="{Binding Phrases}" MaxHeight="360" IsVisible="{Binding HasPhrases}"
+        <ListBox x:Name="PhraseGroups" Grid.Row="2" ItemsSource="{Binding Phrases}" MaxHeight="{Binding #Root.ListMaxHeight}" IsVisible="{Binding HasPhrases}"
                  AutomationProperties.Name="{localization:Loc Inspector_Tab_Phrases}"
                  ItemsPanel="{Binding Phrases.Count, Converter={x:Static converters:ItemsPanelConverters.StackedWhenShort}}">
             <ListBox.Styles>
@@ -69,14 +70,14 @@
                                                 CommandParameter="{Binding}" />
                                 </TextBox.KeyBindings>
                             </TextBox>
-                            <Button x:Name="PhraseRenameApply" Grid.Column="2" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact"
+                            <Button x:Name="PhraseRenameApply" Grid.Column="2" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact"
                                     Content="{localization:Loc Action_Apply}" IsVisible="{Binding IsRenameDirty}"
                                     Command="{Binding $parent[UserControl].((contracts:IPhrasesScreen)DataContext).RenamePhraseCommand}"
                                     CommandParameter="{Binding}" />
                             <TextBlock Grid.Column="3" Text="{Binding CountLabel}" VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextMuted}"
                                        FontSize="{StaticResource FontSizeSm}" />
-                            <Button x:Name="PhraseDelete" Grid.Column="4" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact"
+                            <Button x:Name="PhraseDelete" Grid.Column="4" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact"
                                     Content="{localization:Loc Action_Delete}"
                                     ToolTip.Tip="{Binding DeleteTip}" AutomationProperties.Name="{Binding DeleteTip}"
                                     Command="{Binding $parent[UserControl].((contracts:IPhrasesScreen)DataContext).DeletePhraseCommand}"
@@ -86,14 +87,14 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="contracts:IPhraseIterationRow">
                                     <Grid ColumnDefinitions="*,6,Auto">
-                                        <Button x:Name="PhraseJump" Grid.Column="0" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact"
+                                        <Button x:Name="PhraseJump" Grid.Column="0" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact"
                                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                                                 Command="{Binding $parent[UserControl].((contracts:IPhrasesScreen)DataContext).JumpToCommand}"
                                                 CommandParameter="{Binding}">
                                             <!-- A TextBlock: string Content would read a phrase's "_" as an access key. -->
                                             <TextBlock Text="{Binding Label}" />
                                         </Button>
-                                        <Button AutomationProperties.Name="{localization:Loc Inspector_Phrases_Propagate}" Grid.Column="2" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact"
+                                        <Button AutomationProperties.Name="{localization:Loc Inspector_Phrases_Propagate}" Grid.Column="2" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact"
                                                 IsVisible="{Binding CanPropagate}"
                                                 Command="{Binding $parent[UserControl].((contracts:IPhrasesScreen)DataContext).PropagateCommand}"
                                                 CommandParameter="{Binding}">
@@ -117,8 +118,8 @@
         </ListBox>
 
         <!-- What an export adds that the arrangement does not carry. -->
-        <TextBlock x:Name="PhrasesExportNote" Theme="{StaticResource CaptionText}" Classes="Caption" TextWrapping="Wrap"
+        <TextBlock x:Name="PhrasesExportNote" Grid.Row="3" Margin="0,4,0,0" Theme="{StaticResource CaptionText}" Classes="Caption" TextWrapping="Wrap"
                    Text="{Binding ExportNote}"
                    IsVisible="{Binding ExportNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-    </StackPanel>
+    </Grid>
 </UserControl>

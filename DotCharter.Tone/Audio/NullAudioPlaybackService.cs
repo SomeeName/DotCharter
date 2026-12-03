@@ -73,6 +73,8 @@ public sealed class NullAudioPlaybackService : IAudioPlaybackService
     public Task InitializeAsync() => Task.CompletedTask;
     public Task ShutdownAsync() => Task.CompletedTask;
     public void ApplyAudioConfiguration(RigConfig config) { }
+
+    public void SetMasterLimiter(MasterLimiterSetting setting) { }
     public void EnsureAsioDevicesProbed(RigConfig config) { }
     public void EnsureWasapiDevicesProbed(RigConfig config) { }
     public bool TryOpenAsioControlPanel(IntPtr parentWindowHandle, out string? error)
@@ -112,6 +114,8 @@ public sealed class NullAudioPlaybackService : IAudioPlaybackService
     public bool RunIfOwned(string path, long generation, Action act) => false;
     public void PlayMetronomeTick(bool isMeasure) { }
     public void PlayClap() { }
+    public void SetClickVolumes(double metronome, double clap) { }
+    public IDisposable HoldFullClapLevel() => new NoHold();
     public double RawPlayheadMs => 0.0;
     public bool TryScheduleClick(int clickType, double transportMs) => false;
     public void ClearScheduledClicks() { }
@@ -132,4 +136,9 @@ public sealed class NullAudioPlaybackService : IAudioPlaybackService
     public void SetMasterMixMuted(bool muted) { }
 
     public void Dispose() { }
+
+    private sealed class NoHold : IDisposable
+    {
+        public void Dispose() { }
+    }
 }

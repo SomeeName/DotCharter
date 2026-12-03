@@ -16,13 +16,77 @@ internal sealed record GearNoMatchChoice() : IToneChoice
     public string DisplayName => LocalizationService.Instance["GearPicker_NoMatch"];
 }
 
+/// <summary>The closed gear picker: the chosen name and a chevron in a bordered field, drawn from the app's ComboBox brushes.</summary>
+internal sealed class GearPickerField : Border
+{
+    private readonly TextBlock _name = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly List<IDisposable> _state = [];
+
+    public GearPickerField()
+    {
+        MinHeight = 32;
+        BorderThickness = new Thickness(1);
+        Padding = new Thickness(10, 0);
+        Bind(CornerRadiusProperty, this.GetResourceObservable("ControlCornerRadius"));
+        _name.Bind(TextBlock.FontSizeProperty, _name.GetResourceObservable("ControlContentThemeFontSize"));
+        _name.Bind(TextBlock.ForegroundProperty, _name.GetResourceObservable("ComboBoxForeground"));
+        var chevron = new PathIcon { Width = 12, Height = 12, Margin = new Thickness(8, 0, 0, 0) };
+        chevron.Bind(PathIcon.DataProperty, chevron.GetResourceObservable("IconChevronDown"));
+        chevron.Bind(PathIcon.ForegroundProperty, chevron.GetResourceObservable("FireTextMuted"));
+        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        Grid.SetColumn(chevron, 1);
+        line.Children.Add(_name);
+        line.Children.Add(chevron);
+        Child = line;
+        Show(false, false);
+    }
+
+    public string? Text { get => _name.Text; set => _name.Text = value; }
+
+    public void Show(bool pointerOver, bool focused)
+    {
+        foreach (var binding in _state) binding.Dispose();
+        _state.Clear();
+        var border = focused ? "FireAccentBorder" : pointerOver ? "ComboBoxBorderBrushPointerOver" : "ComboBoxBorderBrush";
+        _state.Add(Bind(BackgroundProperty, this.GetResourceObservable(pointerOver ? "ComboBoxBackgroundPointerOver" : "ComboBoxBackground")));
+        _state.Add(Bind(BorderBrushProperty, this.GetResourceObservable(border)));
+    }
+}
+
 /// <summary>
-///     The look of <see cref="DeferredChoiceBox" />'s list in the Fire design system: the popup card aligned
-///     to the field and as wide as it, and the rows (group heading, current-value mark, matched text).
+///     The look of the Tone designer's open lists in the Fire design system: <see cref="DeferredChoiceBox" />'s card with the
+///     search box on top and its rows, and the popup of <see cref="DeferredAutoCompleteBox" />.
 /// </summary>
 internal static class GearPickerParts
 {
     private const double MaxListHeight = 340;
+
+    public static Border Card(TextBox search, ListBox list, Control field)
+    {
+        list.Classes.Add("GearPicker");
+        list.MaxHeight = MaxListHeight - 40;
+        list.Background = Brushes.Transparent;
+        list.BorderThickness = default;
+        ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
+        search.Margin = new Thickness(0, 0, 0, 4);
+        DockPanel.SetDock(search, Avalonia.Controls.Dock.Top);
+        var body = new DockPanel();
+        body.Children.Add(search);
+        body.Children.Add(list);
+        var card = new Border
+        {
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(6),
+            Child = body
+        };
+        card.Bind(Border.BackgroundProperty, card.GetResourceObservable("FireSurfaceMenu"));
+        card.Bind(Border.BorderBrushProperty, card.GetResourceObservable("FireBorderStrong"));
+        card.Bind(Border.BoxShadowProperty, card.GetResourceObservable("FireShadowScreen"));
+        Match(card, field);
+        field.SizeChanged += (_, _) => Match(card, field);
+        return card;
+    }
 
     /// <summary>Gives the box's popup the Fire card chrome and pins it under <paramref name="field" />, its width.</summary>
     public static void StylePopup(AutoCompleteBox box, Control field)
@@ -55,12 +119,13 @@ internal static class GearPickerParts
         if (field.Bounds.Width > 0) card.Width = field.Bounds.Width;
     }
 
-    /// <summary>One row: an optional group heading, the current-value mark, the name with the typed text highlighted.</summary>
+    /// <summary>One row: an optional group heading over the <c>GearPickerRow</c> border, which alone wears the highlight and
+    /// holds the current-value mark and the name with the typed text highlighted.</summary>
     public static Control Row(IToneChoice choice, string? search, bool isCurrent, string? heading)
     {
         if (choice is GearNoMatchChoice)
         {
-            var empty = new TextBlock { Text = choice.DisplayName, FontStyle = FontStyle.Italic, Margin = new Thickness(6, 4), IsHitTestVisible = false };
+            var empty = new TextBlock { Text = choice.DisplayName, FontStyle = FontStyle.Italic, Margin = new Thickness(14, 9), IsHitTestVisible = false };
             empty.Bind(TextBlock.ForegroundProperty, empty.GetResourceObservable("FireTextMuted"));
             return empty;
         }
@@ -76,13 +141,15 @@ internal static class GearPickerParts
         Grid.SetColumn(name, 1);
         line.Children.Add(name);
 
-        if (string.IsNullOrEmpty(heading)) return line;
+        var row = new Border { Child = line };
+        row.Classes.Add("GearPickerRow");
+        if (string.IsNullOrEmpty(heading)) return row;
 
-        var header = new TextBlock { Text = heading.ToUpperInvariant(), FontSize = 10, FontWeight = FontWeight.SemiBold, Margin = new Thickness(6, 6, 0, 4), Name = "GroupHeading" };
+        var header = new TextBlock { Text = heading.ToUpperInvariant(), FontSize = 10, FontWeight = FontWeight.SemiBold, Margin = new Thickness(14, 11, 8, 2), Name = "GroupHeading" };
         header.Bind(TextBlock.ForegroundProperty, header.GetResourceObservable("FireTextMuted"));
         var stack = new StackPanel();
         stack.Children.Add(header);
-        stack.Children.Add(line);
+        stack.Children.Add(row);
         return stack;
     }
 

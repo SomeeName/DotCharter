@@ -329,6 +329,7 @@ public class MultiTrackOverlayViewModel : ViewModelBase
             ctx.Ribbon.ShowLyrics = _appConfig.RibbonShowLyrics;
             ctx.Ribbon.ShowMeasureMetadata = _appConfig.RibbonShowMeasureInfo;
             ctx.Ribbon.ShowLinks = _appConfig.RibbonShowLinks;
+            ctx.Ribbon.ShowShowlights = _appConfig.RibbonShowShowlights;
             ctx.Ribbon.AutoHideEmpty = _appConfig.RibbonAutoHideEmpty;
             ctx.Ribbon.CompactRows = _appConfig.RibbonCompactRows;
         }
@@ -367,6 +368,7 @@ public class MultiTrackOverlayViewModel : ViewModelBase
         _appConfig.RibbonShowLyrics = ribbon.ShowLyrics;
         _appConfig.RibbonShowMeasureInfo = ribbon.ShowMeasureMetadata;
         _appConfig.RibbonShowLinks = ribbon.ShowLinks;
+        _appConfig.RibbonShowShowlights = ribbon.ShowShowlights;
         _appConfig.RibbonAutoHideEmpty = ribbon.AutoHideEmpty;
         _appConfig.RibbonCompactRows = ribbon.CompactRows;
         _configService.SaveAppConfig(_appConfig);

@@ -59,16 +59,6 @@ public sealed partial class NewProjectViewModel
             $"Moved the non-Latin names to the Japanese fields. originalArtist='{JapaneseArtist}', originalTitle='{JapaneseTitle}'.");
     }
 
-    /// <summary>Back to a blank form for a project without audio; the author stays the default charter.</summary>
-    private void ResetNames()
-    {
-        Artist = Title = Album = "";
-        JapaneseArtist = JapaneseTitle = "";
-        ArtistSort = TitleSort = AlbumSort = DlcKey = "";
-        Version = "1";
-        ShowJapaneseFields = ShowSortFields = false;
-    }
-
     /// <summary>The fields a derived value fills stay blank in the project while they equal it.</summary>
     private NewProjectDetails Details() => new(Artist, Title, Album, AlbumYear, _releaseDate, Genre, JapaneseArtist, JapaneseTitle,
         CoverArtPng, _audioFilePath,

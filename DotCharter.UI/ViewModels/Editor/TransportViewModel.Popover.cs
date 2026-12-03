@@ -6,24 +6,18 @@ namespace DotCharter.UI.ViewModels.Editor;
 
 /// <summary>
 ///     What the transport bar's Mix / Tempo / Tools popovers show that nothing
-///     else on this view model already carried — the INPUT LEVEL meter
-///     (<see cref="InputMeter" />), the PITCH note, and the Tools panel's
-///     plugin rescan and drag-to-reorder.
+///     else on this view model already carried: the INPUT LEVEL meter, the click
+///     levels, the PITCH note, and the Tools panel's plugin rescan and
+///     drag-to-reorder. Every member reads real engine state or runs a real verb;
+///     a drawn control that does nothing does not belong here.
 /// </summary>
-/// <remarks>
-///     <para>
-///         Every member here is wired to real engine state or a real verb. The
-///         first pass at these panels declared four of them "not built" and drew
-///         the rest; a drawn control that does nothing is the
-///         registered-but-dead shape the root guide exists to prevent, so the
-///         rule for this file is that a property either reads the engine or does
-///         not exist.
-///     </para>
-/// </remarks>
 public partial class TransportViewModel
 {
     /// <summary>The Mix popover's INPUT LEVEL meter (peak, readout, clip flag); the view's clock drives <c>Poll</c>.</summary>
     public TransportInputMeter InputMeter { get; }
+
+    /// <summary>The metronome and clap levels, in the Mix popover and the in-game audio settings.</summary>
+    public ClickVolumesViewModel ClickVolumes { get; }
 
     /// <summary>
     ///     Tools → "Rescan plugin folders". Re-runs the same scan the constructor

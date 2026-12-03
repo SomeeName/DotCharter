@@ -75,7 +75,8 @@ public sealed class HeadlessVulkanTimelineRenderer : IDisposable
 
         // Rebuild BEFORE batching — glyph metrics must exist when layers
         // measure/emit text quads (the app backend does the same in
-        // BeginFrame).
+        // BeginFrame). The app registers the SHOWLIGHTS row's labels each frame first; so does this.
+        rc.Editor?.ShowlightRow.RegisterGlyphs(_renderer.FontAtlas, rc.Editor.Localization);
         _renderer.FontAtlas.RebuildIfNeeded();
 
         _batcher.Reset();

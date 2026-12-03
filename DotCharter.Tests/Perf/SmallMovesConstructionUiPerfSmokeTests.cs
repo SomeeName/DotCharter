@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using CommunityToolkit.Mvvm.Input;
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Fakes.Dialogs;
@@ -110,35 +109,89 @@ public sealed class SmallMovesConstructionUiPerfSmokeTests
             }, $"bookmarks-dialog-{variant}");
         }, CancellationToken.None);
 
-    [Fact]
-    public Task SongTab_EditSongMetadataButton_MeasuresAndRunsTheWiredCommand() =>
+    private static void AssertListFillsCard(SongInspectorView tab, string card, string list, string box, int width, double below = 16)
+    {
+        var cardControl = Named(tab, card);
+        var listBox = Named(tab.FindControl<Control>(list)!, box);
+        var bottom = Avalonia.VisualExtensions.TranslatePoint(listBox, new Avalonia.Point(0, listBox.Bounds.Height), cardControl)!.Value.Y;
+        Assert.True(cardControl.Bounds.Height - bottom <= below,
+            $"{card} list ends at {bottom}, the card is {cardControl.Bounds.Height} high at {width}");
+    }
+
+    /// <summary>
+    ///     #1104: the Song tab is Sections, Tones and Phrases only. Seeded with real sections and tones,
+    ///     every card measures non-zero in a narrow and a wide pane, the song information card and its
+    ///     footer are gone, and the three lists are one tab bar whose selected list fills the whole width.
+    /// </summary>
+    [Theory]
+    [InlineData(420)]
+    [InlineData(1200)]
+    public Task SongTab_ListsTakeTheWholePane(int width) =>
         HeadlessSessionFixture.Dispatch(() =>
         {
             var logger = new FakeAppLogger();
             var state = new ProjectState();
-            var vm = new SongOverviewViewModel(state, new HistoryService(logger), logger, FakeLocalization.English(),
-                DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy);
-            var ran = 0;
-            vm.OpenSongMetadataCommand = new RelayCommand(() => ran++);
+            var history = new HistoryService(logger);
+            var project = new ChartProject();
+            for (var i = 0; i < 400; i++) project.Beats.Add(new BeatMarker { Time = i * 500.0, IsMeasure = i % 4 == 0 });
+            var arrangement = new Arrangement { Name = "Lead", StartingTone = "Clean" };
+            var sections = Enumerable.Range(0, 40).Select(i => i % 3 == 0 ? "verse" : "section " + i).ToArray();
+            for (var i = 0; i < sections.Length; i++)
+                arrangement.EventPoints.Add(new EventPoint { Position = new FractionalPosition(i * 8), Section = sections[i], Phrase = "p" + i });
+            foreach (var (bar, tone) in Enumerable.Range(0, 14).Select(i => (i * 8, "Tone " + i)))
+                arrangement.ToneChanges.Add(new ToneChange { Position = new FractionalPosition(bar), ToneName = tone });
+            project.Arrangements.Add(arrangement);
+            state.ActiveProject = project;
+            var phrases = new DotCharter.UI.ViewModels.Editor.PhrasesInspectorViewModel(() => arrangement, () => project.Beats, _ => { }, null,
+                FakeLocalization.English(), history);
+            phrases.Refresh();
+            var vm = new SongOverviewViewModel(state, history, logger, FakeLocalization.English(),
+                DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy)
+            {
+                PhrasesPanel = phrases
+            };
+            Assert.NotEmpty(vm.SectionsPanel.Groups);
+            Assert.NotEmpty(phrases.Phrases);
             var tab = new SongInspectorView { DataContext = vm };
             var scope = new UserControl { Content = tab };
             scope.Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://DotCharter/"))
             {
                 Source = new Uri("avares://DotCharter/Views/Editor/InspectorStyles.axaml")
             });
-            var window = new Window { Width = 420, Height = 720, Content = scope, RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark };
+            var window = new Window { Width = width, Height = 720, Content = scope, RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark };
             window.Show();
             try
             {
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
-                var button = (Button)Named(tab, "EditSongMetadataButton");
-                Assert.True(button.Bounds is { Width: > 1, Height: > 1 }, $"the button laid out as {button.Bounds}");
-                var caption = Assert.IsType<TextBlock>(button.Content).Text;
-                Assert.False(string.IsNullOrWhiteSpace(caption));
-                Assert.NotEqual("Inspector_Song_MoreDetails", caption);
-                button.Command!.Execute(null);
-                Assert.Equal(1, ran);
+                Assert.Null(tab.FindControl<Control>("SongInfoCard"));
+                Assert.Null(tab.FindControl<Control>("SongFooter"));
+                Assert.True(tab.Bounds is { Width: > 1, Height: > 1 }, $"the tab laid out as {tab.Bounds}");
+                var sectionsCard = Named(tab, "SongSectionsCard");
+                Assert.True(sectionsCard.Bounds is { Width: > 1, Height: > 1 }, $"the Sections card laid out as {sectionsCard.Bounds}");
+                Assert.True(sectionsCard.Bounds.Height > tab.Bounds.Height * 0.8,
+                    $"the Sections card is {sectionsCard.Bounds.Height} high in a {tab.Bounds.Height} pane");
+                // ONE tab bar (Sections | Tones | Phrases) at every width, and the selected list fills it.
+                var cards = tab.Cards;
+                Assert.Equal(3, cards.Pager.Buttons.Count);
+                var shown = Assert.Single(cards.ShownCards);
+                Assert.Equal("SongSectionsCard", shown.Name);
+                Assert.True(Math.Abs(shown.Bounds.Width - cards.Bounds.Width) <= 1,
+                    $"the selected list is {shown.Bounds.Width} wide in a {cards.Bounds.Width} pane at {width}");
+                AssertListFillsCard(tab, "SongSectionsCard", "SongSectionsList", "MarkerGroups", width);
+                NarrowWidthLayout.Capture(window, $"song-tab-sections-{width}");
+                tab.ShowCard("SongTonesCard");
+                window.UpdateLayout();
+                AssertListFillsCard(tab, "SongTonesCard", "SongTonesList", "MarkerGroups", width);
+                NarrowWidthLayout.Capture(window, $"song-tab-tones-{width}");
+                tab.ShowCard("SongPhrasesCard");
+                window.UpdateLayout();
+                shown = Assert.Single(cards.ShownCards);
+                Assert.Equal("SongPhrasesCard", shown.Name);
+                Assert.True(Math.Abs(shown.Bounds.Width - cards.Bounds.Width) <= 1,
+                    $"the Phrases list is {shown.Bounds.Width} wide in a {cards.Bounds.Width} pane at {width}");
+                AssertListFillsCard(tab, "SongPhrasesCard", "SongPhrasesList", "PhraseGroups", width, below: 48); // the export note sits under the list
+                NarrowWidthLayout.Capture(window, $"song-tab-phrases-{width}");
             }
             finally
             {

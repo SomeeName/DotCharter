@@ -10,10 +10,15 @@ namespace DotCharter.Presentation.Fakes.Settings;
 public sealed class FakeKeybindsSettingsScreen : ObservableObject, IKeybindsSettingsScreen
 {
     private bool _isMidiMode;
+    private int _selectedPreset;
 
     private FakeKeybindsSettingsScreen(IReadOnlyList<IKeybindGroup> groups, bool midi = false, bool live = false,
-        string? status = null)
+        string? status = null, int preset = 0, string presetStatus = "", string unboundNote = "")
     {
+        _selectedPreset = preset;
+        PresetStatus = presetStatus;
+        PresetUnboundNote = unboundNote;
+        Presets = [.. new[] { "DotCharter", "Charter", "Editor on Fire" }.Select((label, i) => new FakePreset(this, label, i))];
         Groups = groups;
         _isMidiMode = midi;
         IsMidiInputLive = live;
@@ -30,8 +35,14 @@ public sealed class FakeKeybindsSettingsScreen : ObservableObject, IKeybindsSett
         new(FakeVariantNames.LongText, LongText),
         new(FakeVariantNames.Full, Full),
         new("MidiLive", MidiLive),
-        new("MidiNoDevice", MidiNoDevice)
+        new("MidiNoDevice", MidiNoDevice),
+        new("PresetCustom", PresetCustom)
     ];
+
+    /// <summary>Charter picked, then a key edited: the "Custom (based on …)" line and the keyless actions.</summary>
+    public static FakeKeybindsSettingsScreen PresetCustom() => new(DefaultGroups(), preset: 1,
+        presetStatus: "Custom (based on Charter)",
+        unboundNote: "Charter uses the keys of these actions for something else, so they have no key: Toggle 3D preview, Nudge later, Toggle ghost gems");
 
     public static FakeKeybindsSettingsScreen Default() => new(DefaultGroups());
 
@@ -116,6 +127,16 @@ public sealed class FakeKeybindsSettingsScreen : ObservableObject, IKeybindsSett
 
     public IReadOnlyList<IKeybindGroup> Groups { get; }
 
+    public IReadOnlyList<IKeybindPresetOption> Presets { get; }
+
+    public bool IsPresetCustomized => PresetStatus.Length > 0;
+
+    public string PresetStatus { get; }
+
+    public bool HasPresetUnbound => PresetUnboundNote.Length > 0;
+
+    public string PresetUnboundNote { get; }
+
     public ICommand ResetToDefaultsCommand { get; }
 
     public ICommand ClearMidiBindingsCommand { get; }
@@ -140,6 +161,23 @@ public sealed class FakeKeybindsSettingsScreen : ObservableObject, IKeybindsSett
     public string MidiInputStatus { get; }
 
     public bool IsMidiInputLive { get; }
+
+    private sealed class FakePreset(FakeKeybindsSettingsScreen owner, string label, int index)
+        : ObservableObject, IKeybindPresetOption
+    {
+        public string Label { get; } = label;
+
+        public bool IsSelected
+        {
+            get => owner._selectedPreset == index;
+            set
+            {
+                if (!value || owner._selectedPreset == index) return;
+                owner._selectedPreset = index;
+                foreach (var preset in owner.Presets.OfType<FakePreset>()) preset.OnPropertyChanged(nameof(IsSelected));
+            }
+        }
+    }
 
     private sealed class FakeGroup(string title, string subtitle, string iconKey, IReadOnlyList<IKeybindRow> rows)
         : ObservableObject, IKeybindGroup

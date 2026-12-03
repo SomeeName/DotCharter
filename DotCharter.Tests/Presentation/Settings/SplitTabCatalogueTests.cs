@@ -26,10 +26,12 @@ public sealed class SplitTabCatalogueTests
 
         var declared = groups.SelectMany(g => g.Rows).Select(r => r.Key)
             .Concat(Enumerable.Range(0, groups.Count).Select(i => prefix + "group." + i))
+            .Append(prefix + "advancedHeader")
             .ToHashSet(StringComparer.Ordinal);
 
         Assert.True(declared.Count >= 5, $"{tab} declares only {declared.Count} keys; the walk went vacuous");
-        var unbound = declared.Except(inView).Order(StringComparer.Ordinal).ToList();
+        // The Advanced disclosure's key is hidden by the page split (SettingsPageGroups), not by a catalogue row; a tab without one need not bind it.
+        var unbound = declared.Except(inView).Where(k => k != prefix + "advancedHeader").Order(StringComparer.Ordinal).ToList();
         var undeclared = inView.Except(declared).Order(StringComparer.Ordinal).ToList();
         Assert.True(unbound.Count == 0, $"{tab}SettingsView never hides by: {string.Join(", ", unbound)}");
         Assert.True(undeclared.Count == 0, $"{tab}SettingsView hides by keys the catalogue never emits: {string.Join(", ", undeclared)}");

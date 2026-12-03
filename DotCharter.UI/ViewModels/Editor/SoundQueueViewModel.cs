@@ -70,7 +70,7 @@ public sealed partial class SoundQueueFilterOption : ObservableObject
 ///     swappable filter.
 ///     <para>
 ///         A STANDALONE view model with injected seams, exactly the shape of
-///         <c>PhrasesInspectorViewModel</c> and <c>AudioLintViewModel</c> — which
+///         <c>PhrasesInspectorViewModel</c> — which
 ///         is what keeps the inspector's VM exception small: the host only
 ///         composes it.
 ///     </para>

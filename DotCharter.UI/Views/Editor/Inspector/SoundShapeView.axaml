@@ -47,13 +47,13 @@
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceXxs}" VerticalAlignment="Center">
                 <TextBlock Classes="InspectorCardTitle" Text="{localization:Loc Inspector_Grip_Title}"
                            IsVisible="{Binding !ShowsBoard}" TextTrimming="CharacterEllipsis" />
-                <Button x:Name="SoundShapeLowerFrets" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact" Padding="4,0"
+                <Button x:Name="SoundShapeLowerFrets" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact" Padding="4,0"
                         IsVisible="{Binding ShowsBoard}" Click="OnLowerFrets"
                         ToolTip.Tip="{localization:Loc Inspector_Grip_LowerFrets}"
                         AutomationProperties.Name="{localization:Loc Inspector_Grip_LowerFrets}">
                     <PathIcon Data="{DynamicResource IconChevronLeft}" Width="9" Height="9" />
                 </Button>
-                <Button x:Name="SoundShapeWindow" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact" Padding="4,0"
+                <Button x:Name="SoundShapeWindow" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact" Padding="4,0"
                         IsVisible="{Binding ShowsBoard}" Click="OnShowShape"
                         ToolTip.Tip="{localization:Loc Inspector_Grip_ShowShape}"
                         AutomationProperties.Name="{localization:Loc Inspector_Grip_ShowShape}">
@@ -62,7 +62,7 @@
                         <Run Text="{Binding #SoundShapeBoard.WindowLabel}" />
                     </TextBlock>
                 </Button>
-                <Button x:Name="SoundShapeHigherFrets" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact" Padding="4,0"
+                <Button x:Name="SoundShapeHigherFrets" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact" Padding="4,0"
                         IsVisible="{Binding ShowsBoard}" Click="OnHigherFrets"
                         ToolTip.Tip="{localization:Loc Inspector_Grip_HigherFrets}"
                         AutomationProperties.Name="{localization:Loc Inspector_Grip_HigherFrets}">
@@ -90,7 +90,7 @@
                               IsChecked="{Binding IsDoubleStopPage, Mode=OneWay}" Command="{Binding ShowPageCommand}" CommandParameter="4"
                               Content="{localization:Loc Inspector_Grip_Page_DoubleStop}"
                               AutomationProperties.Name="{localization:Loc Inspector_Grip_Page_DoubleStop}" />
-                <ToggleButton x:Name="SoundShapeFullBoard" Theme="{StaticResource SegToggle}" Classes="Seg"
+                <ToggleButton x:Name="SoundShapeFullBoard" Theme="{StaticResource FireSegToggle}" Classes="Seg"
                               IsChecked="{Binding IsFullBoard}" Margin="{StaticResource GapLeftXs}" MinHeight="18" Padding="4,0"
                               Content="{localization:Loc Inspector_Grip_FullBoard}"
                               ToolTip.Tip="{localization:Loc Inspector_Grip_FullBoardTip}"
@@ -146,7 +146,7 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="inspector:GripFingerChoice">
-                                            <ToggleButton Theme="{StaticResource SegToggle}" Classes="Seg" Width="26" MinWidth="26" Height="24" Padding="0" Margin="1,0"
+                                            <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Width="26" MinWidth="26" Height="24" Padding="0" Margin="1,0"
                                                           IsChecked="{Binding IsSelected, Mode=OneWay}"
                                                           Command="{Binding ToggleCommand}"
                                                           IsEnabled="{Binding $parent[ItemsControl].((inspector:GripRow)DataContext).CanEditFinger}"
@@ -157,7 +157,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <Button Grid.Column="5" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact" Padding="0"
+                                <Button Grid.Column="5" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact" Padding="0"
                                         Command="{Binding #SoundShapeRoot.((viewModels:InspectorViewModel)DataContext).GripInspector.ToggleMaskCommand}"
                                         CommandParameter="{Binding StringIndex}"
                                         ToolTip.Tip="{localization:Loc Inspector_Grip_MaskTip}"
@@ -179,6 +179,7 @@
                                          Chord="{Binding BoardNotes}"
                                          Template="{Binding FretboardTemplate}"
                                          StringCount="{Binding StringCount}"
+                                         ColorLayout="{Binding ColorLayout}"
                                          Capo="{Binding Capo}"
                                          FlipStrings="{Binding InvertStrings}"
                                          Mask="{Binding Mask}"
@@ -221,7 +222,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="inspector:GripTemplateOption">
-                                    <Button Theme="{StaticResource SubtleButton}" Classes="Subtle Compact" HorizontalAlignment="Stretch"
+                                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact" HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left" IsEnabled="{Binding IsChoice}"
                                             Command="{Binding #SoundShapeRoot.((viewModels:InspectorViewModel)DataContext).GripInspector.UseTemplateCommand}"
                                             CommandParameter="{Binding}"
@@ -365,7 +366,7 @@
                     <ComboBox ItemsSource="{Binding PairOptions}" SelectedIndex="{Binding PairSecond}"
                               HorizontalAlignment="Stretch" AutomationProperties.Name="{localization:Loc Inspector_Grip_Second}" />
                     <WrapPanel>
-                        <Button Theme="{StaticResource PrimaryButton}" Classes="Primary Compact" Margin="{StaticResource GapRightXs}" Command="{Binding UseDoubleStopPairCommand}"
+                        <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact Lit" Margin="{StaticResource GapRightXs}" Command="{Binding UseDoubleStopPairCommand}"
                                 AutomationProperties.Name="{localization:Loc Inspector_Grip_UsePair}">
                             <TextBlock Text="{localization:Loc Inspector_Grip_UsePair}" TextWrapping="Wrap" />
                         </Button>

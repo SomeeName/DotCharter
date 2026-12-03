@@ -17,14 +17,16 @@ public static class RibbonVisibilityLayout
         | (visibility.ShowPhrases ? RibbonLanes.Phrases : RibbonLanes.None)
         | (visibility.ShowLyrics ? RibbonLanes.Lyrics : RibbonLanes.None)
         | (visibility.ShowMeasureMetadata ? RibbonLanes.MeasureMetadata : RibbonLanes.None)
-        | (visibility.ShowLinks ? RibbonLanes.Links : RibbonLanes.None);
+        | (visibility.ShowLinks ? RibbonLanes.Links : RibbonLanes.None)
+        | (visibility.ShowShowlights ? RibbonLanes.Showlights : RibbonLanes.None);
 
     /// <summary>The lanes whose toggle the user switched on this session: they keep a row while empty.</summary>
     public static RibbonLanes ForcedLanes(this RibbonVisibility visibility) =>
         (visibility.ForceTones ? RibbonLanes.Tones : RibbonLanes.None)
         | (visibility.ForceSections ? RibbonLanes.Sections : RibbonLanes.None)
         | (visibility.ForcePhrases ? RibbonLanes.Phrases : RibbonLanes.None)
-        | (visibility.ForceLyrics ? RibbonLanes.Lyrics : RibbonLanes.None);
+        | (visibility.ForceLyrics ? RibbonLanes.Lyrics : RibbonLanes.None)
+        | (visibility.ForceShowlights ? RibbonLanes.Showlights : RibbonLanes.None);
 
     /// <summary>The row height the user picked (Compact rows).</summary>
     public static RibbonDensity Density(this RibbonVisibility visibility) =>
@@ -50,6 +52,10 @@ public enum RibbonLanes
     /// <summary>Linked measures: a chip per placement. Not in <see cref="All" />: the row
     ///     exists only while the track has link groups (<c>RibbonLaneRules</c>).</summary>
     Links = 1 << 5,
+
+    /// <summary>The song's showlights: a block per cue. Song-wide like lyrics; not in
+    ///     <see cref="All" /> so a layout built for a stacked track never has it.</summary>
+    Showlights = 1 << 6,
 
     /// <summary>The content lanes every chart can have.</summary>
     All = Tones | Sections | Phrases | Lyrics | MeasureMetadata
@@ -166,7 +172,10 @@ public readonly struct RibbonLayout
     /// <summary>The event rows, top to bottom — the one place their ORDER lives.
     ///     A new lane is a flag and an entry here.</summary>
     private static readonly RibbonLanes[] EventRowOrder =
-        [RibbonLanes.Tones, RibbonLanes.Sections, RibbonLanes.Phrases, RibbonLanes.Lyrics, RibbonLanes.Links];
+        [
+            RibbonLanes.Tones, RibbonLanes.Sections, RibbonLanes.Phrases, RibbonLanes.Lyrics, RibbonLanes.Showlights,
+            RibbonLanes.Links
+        ];
 
     public RibbonLayout(RibbonLanes lanes, RibbonDensity density = RibbonDensity.Normal)
     {
@@ -183,6 +192,7 @@ public readonly struct RibbonLayout
         PhraseY = RowTopFor(lanes, RowPitch, RibbonLanes.Phrases);
         LyricY = RowTopFor(lanes, RowPitch, RibbonLanes.Lyrics);
         LinkY = RowTopFor(lanes, RowPitch, RibbonLanes.Links);
+        ShowlightY = RowTopFor(lanes, RowPitch, RibbonLanes.Showlights);
 
         var y = TopPadding;
         foreach (var lane in EventRowOrder)
@@ -221,6 +231,7 @@ public readonly struct RibbonLayout
     public bool ShowLyrics => (Lanes & RibbonLanes.Lyrics) != 0;
     public bool ShowMeasureMetadata => (Lanes & RibbonLanes.MeasureMetadata) != 0;
     public bool ShowLinks => (Lanes & RibbonLanes.Links) != 0;
+    public bool ShowShowlights => (Lanes & RibbonLanes.Showlights) != 0;
 
     /// <summary>This layout's row pitch: <see cref="RowHeight" />, or <see cref="CompactRowHeight" />.</summary>
     public float RowPitch { get; }
@@ -239,6 +250,7 @@ public readonly struct RibbonLayout
     public float PhraseY { get; }
     public float LyricY { get; }
     public float LinkY { get; }
+    public float ShowlightY { get; }
     public float MetadataY { get; }
     public float TotalHeight { get; }
 
@@ -264,10 +276,11 @@ public readonly struct RibbonLayout
         if (ShowSections && y >= SectionY && y < SectionY + RowPitch) return EventRow.Section;
         if (ShowPhrases && y >= PhraseY && y < PhraseY + RowPitch) return EventRow.Phrase;
         if (ShowLyrics && y >= LyricY && y < LyricY + RowPitch) return EventRow.Lyric;
+        if (ShowShowlights && y >= ShowlightY && y < ShowlightY + RowPitch) return EventRow.Showlight;
         if (ShowLinks && y >= LinkY && y < LinkY + RowPitch) return EventRow.Link;
         return EventRow.None;
     }
 }
 
-public enum EventRow { None, Tone, Section, Phrase, Lyric, Link }
+public enum EventRow { None, Tone, Section, Phrase, Lyric, Link, Showlight }
 

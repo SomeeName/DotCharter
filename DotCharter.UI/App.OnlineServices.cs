@@ -59,5 +59,33 @@ public partial class App
                 sp.GetRequiredService<DotCharter.Services.Update.IGitHubAuthService>(),
                 sp.GetService<IAppLogger>(),
                 appVersion: null));
+
+        // AI apps (MCP): the proposals AI apps send wait in ChartProposalHost for the
+        // charter; DotCharterMcpServer serves the tools; McpPipeHost opens the named pipe the
+        // bridge exe connects to. McpAppServer owns the host and is both IDisposable and
+        // IAsyncDisposable, so the container closes the pipe either way. Nothing opens the pipe until Settings ▸ Online & AI turns AI apps
+        // on (AppConfig.McpEnabled): IAiAppServer is started at startup when the setting is on,
+        // and on or off by the settings tab's Save.
+        services.AddSingleton<DotCharter.Services.Editing.Proposals.ChartProposalHost>();
+        // The Issues tab's "AI proposals" block drives the host: it lists, applies and rejects.
+        services.AddSingleton<ViewModels.Editor.Inspector.ChartProposalsViewModel>();
+        if (OperatingSystem.IsWindows()) AddAiAppServer(services);
+    }
+
+    /// <summary>The MCP server and its named pipe: Windows only, like the pipe's ACL.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void AddAiAppServer(IServiceCollection services)
+    {
+        services.AddSingleton<DotCharter.Services.Online.AiApps.IAiAppServer>(sp =>
+        {
+            var logger = sp.GetService<IAppLogger>();
+            var server = new DotCharter.Mcp.DotCharterMcpServer(
+                sp.GetRequiredService<DotCharter.Tone.Diagnostics.IUiDispatcher>(),
+                new DotCharter.Mcp.McpOpenChart(sp.GetRequiredService<DotCharter.Services.State.ProjectState>()),
+                sp.GetRequiredService<DotCharter.Services.Editing.Proposals.ChartProposalHost>(),
+                sp.GetRequiredService<DotCharter.Services.Editing.Quality.ChartQualityReporter>(),
+                logger);
+            return new DotCharter.Mcp.McpAppServer(new DotCharter.Mcp.McpPipeHost(server), logger, ownsHost: true);
+        });
     }
 }

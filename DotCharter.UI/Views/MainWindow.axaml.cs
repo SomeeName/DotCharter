@@ -157,9 +157,6 @@ public partial class MainWindow : Window
                 // Pause backdrop: the pause menu is another tab, so the window
                 // captures itself (PrintWindow sees the composed 3D surface).
                 vm.PlayMode.PauseBackdropProvider = _capture.CaptureSelfBitmap;
-                // v0.32 one-key screenshot: same PrintWindow machinery,
-                // scoped to the 3D highway slot.
-                vm.Export.HighwayScreenshotProvider = _capture.CaptureHighwaySlotBitmap;
             }
             _prewarm.PrewarmTopLevelViews();
             _diagnostics.ArmUiAutopilot();
@@ -315,11 +312,6 @@ public partial class MainWindow : Window
                             // Inspector's usable height while it shows.
                             _shellLayout.ApplyEditorRowFloors(vm);
                             break;
-                        case nameof(MainWindowViewModel.IsAiChatVisible):
-                            // The column first (its widths), then the pane's place in the dock.
-                            _layout.ApplyAiChatColumn(vm.IsAiChatVisible);
-                            SyncAiChatPane(vm);
-                            break;
                         case nameof(MainWindowViewModel.IsPreviewVisible):
                             // Toggling the 3D preview off closes its pop-out
                             // window too (the Closed handler re-docks the view).
@@ -329,7 +321,7 @@ public partial class MainWindow : Window
                             // The flags are back by now; put each pane back where
                             // it lived, floating ones included.
                             if (!vm.IsGameplayPresentation)
-                                _gameplayDock.AfterGameplay(_dockController, _topDockController, _sideDockController);
+                                _gameplayDock.AfterGameplay(_dockController, _topDockController);
                             break;
                     }
                 };
@@ -342,7 +334,7 @@ public partial class MainWindow : Window
                     if (pe.PropertyName == nameof(MainWindowViewModel.IsGameplayPresentation)
                         && !vm.IsGameplayPresentation)
                     {
-                        _gameplayDock.BeforeGameplay(_dockController, _topDockController, _sideDockController);
+                        _gameplayDock.BeforeGameplay(_dockController, _topDockController);
                     }
                 };
 

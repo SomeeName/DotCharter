@@ -7,7 +7,7 @@ namespace DotCharter.Tone.Audio;
 
 /// <summary>
 /// Audio-interface disconnect/reconnect auto-recovery. A periodic managed
-/// watchdog (no native callback, no ABI change) probes device liveness:
+/// watchdog probes device liveness:
 ///
 ///  - Device presence: the configured output device name (matched BY NAME,
 ///    same fields RigConfig persists) is looked up in the live JUCE
@@ -21,8 +21,10 @@ namespace DotCharter.Tone.Audio;
 ///    after the hardware vanished).
 ///
 /// When loss is detected we pause playback, raise <see cref="DeviceLost"/>
-/// and keep polling; once the configured device is stably back (debounced by
-/// <see cref="AudioDeviceRecoveryStateMachine"/>) the engine is rebuilt via
+/// and keep polling; on the first probe that sees the configured device back
+/// (<see cref="AudioDeviceRecoveryStateMachine"/>) the engine first reopens its
+/// own device in place (<see cref="DeviceRecoveryAttempt"/>), which keeps
+/// everything loaded. Only if that fails is it rebuilt via
 /// the normal ApplyAudioConfiguration path (forced full replace) — the
 /// loaded song, stems, VSTs and mixer state are restored by the existing
 /// ReplaceEngine rehydration logic (the stem half of that claim was FALSE
@@ -43,7 +45,10 @@ public sealed partial class JuceAudioPlaybackService
     private const double LostDeviceWatchdogIntervalMs = 1000;
 
     private readonly Timer _watchdogTimer;
-    private readonly AudioDeviceRecoveryStateMachine _recovery = new(debounceTicks: 2, cooldownTicks: 15, deadRetryTicks: 30);
+    // The default debounce of one probe means no settle wait: the rebuild starts
+    // on the first probe that sees the device back. If the driver is not ready
+    // that soon, the state machine retries once two probes later.
+    private readonly AudioDeviceRecoveryStateMachine _recovery = new(cooldownTicks: 15, deadRetryTicks: 30);
     private readonly AudioDeviceProbeBuilder _probe;
 
     // Last config handed to ApplyAudioConfiguration — the recovery target.
@@ -55,6 +60,10 @@ public sealed partial class JuceAudioPlaybackService
     // recovery attempt (full engine rebuild) can easily outlast one interval.
     private int _watchdogBusy;
     private volatile bool _deviceLost;
+    // When the loss was declared and when a probe first saw the device again
+    // (Environment.TickCount64). Only for the log lines that measure recovery.
+    private long _deviceLostAtMs;
+    private long _deviceSeenAgainAtMs;
 
     /// <summary>
     /// Bounded wait for an in-flight <see cref="WatchdogTick"/> to leave the
@@ -105,7 +114,9 @@ public sealed partial class JuceAudioPlaybackService
                 return;
             }
 
-            switch (_recovery.Tick(probe))
+            var action = _recovery.Tick(probe);
+            if (_recovery.SawDeviceReturn) LogDeviceSeenAgain(cfg);
+            switch (action)
             {
                 case AudioDeviceRecoveryAction.ReportLost:
                     DeclareDeviceLost(cfg);
@@ -208,6 +219,8 @@ public sealed partial class JuceAudioPlaybackService
     internal void DeclareDeviceLost(RigConfig cfg)
     {
         _deviceLost = true;
+        _deviceLostAtMs = Environment.TickCount64;
+        _deviceSeenAgainAtMs = 0;
         var (desired, driver) = DesiredOutputDevice(cfg);
         _logger?.Warning(AppLogCategory.Audio,
             $"Audio device lost (driver={driver}, output='{desired}'). " +
@@ -218,37 +231,58 @@ public sealed partial class JuceAudioPlaybackService
         {
             _logger?.Warning(AppLogCategory.Audio, "DeviceLost subscriber threw", ex);
         }
-        // Then the native sources and the hanging MIDI notes.
-        try { Pause(); } catch { /* ignored */ }
+        // Then the native sources and the hanging MIDI notes. All sources at
+        // once: one at a time they kept the watchdog busy for seconds.
+        var pauseStarted = Environment.TickCount64;
+        var sources = PauseSourcesAfterDeviceLoss();
+        _logger?.Info(AppLogCategory.Audio,
+            $"Audio device watchdog: paused {sources} source(s) in {Environment.TickCount64 - pauseStarted} ms.");
+    }
+
+    private int PauseSourcesAfterDeviceLoss()
+    {
+        var pauses = new List<Action>();
+        if (_source is { } master) pauses.Add(master.Pause);
+        foreach (var stem in SnapshotStems())
+            if (stem.Source is { } source) pauses.Add(source.Pause);
+        ParallelSourcePause.Run(pauses);
+        try { ClearScheduledClicks(); } catch { /* ignored */ }
+        try { FlushMidiActiveNotes(); } catch { /* ignored */ }
+        return pauses.Count;
+    }
+
+    private void LogDeviceSeenAgain(RigConfig cfg)
+    {
+        var (desired, driver) = DesiredOutputDevice(cfg);
+        _deviceSeenAgainAtMs = Environment.TickCount64;
+        var sinceLoss = _deviceLost ? $" {_deviceSeenAgainAtMs - _deviceLostAtMs} ms after the loss" : string.Empty;
+        _logger?.Info(AppLogCategory.Audio,
+            $"Audio device watchdog: first probe that sees '{desired}' ({driver}) again{sinceLoss}.");
     }
 
     private void AttemptDeviceRecovery(RigConfig cfg)
     {
         var (desired, driver) = DesiredOutputDevice(cfg);
+        var seenAgainAt = _deviceSeenAgainAtMs;
+        var sinceSeen = seenAgainAt > 0 ? $" ({Environment.TickCount64 - seenAgainAt} ms after it was seen again)" : string.Empty;
         _logger?.Info(AppLogCategory.Audio,
-            $"Audio device watchdog: '{desired}' ({driver}) is available again — restarting the engine with the saved configuration.");
+            $"Audio device watchdog: '{desired}' ({driver}) is available again{sinceSeen} — reopening the device.");
 
-        var recovered = false;
-        var started = Environment.TickCount64;
+        var path = DeviceRecoveryPath.Failed;
         try
         {
-            // Full replace on purpose: the in-place reconfigure path can
-            // no-op against a dead device (JUCE sees no setup delta). The
-            // channel counts come from the last healthy apply: rescanning
-            // every driver through a dead engine is slow and tells us nothing new.
-            ApplyAudioConfiguration(cfg, forceEngineReplace: true, reuseRememberedChannelCounts: true);
-            _logger?.Info(AppLogCategory.Audio,
-                $"Audio device watchdog: the engine rebuild took {Environment.TickCount64 - started} ms.");
-            var probe = BuildDeviceProbe(cfg);
-            // A fresh engine is never "stalled" on its first probe, so the
-            // probe alone would call a driver that opened but never calls back
-            // (hardware still unplugged) a recovery. Require the callback to run.
-            recovered = probe.EngineAlive && probe.EngineOnDesiredDevice && NewEngineCallsBack();
+            path = DeviceRecoveryAttempt.Run(
+                TryReopenDeviceInPlace,
+                () => EngineCallsBackOnDesiredDevice(cfg),
+                () => ReplaceEngineForRecovery(cfg),
+                ex => _logger?.Warning(AppLogCategory.Audio,
+                    "Audio device watchdog: the device did not come back in place; restarting the engine with the saved configuration.", ex));
         }
         catch (Exception ex)
         {
             _logger?.Error(AppLogCategory.Audio, "Audio device watchdog: engine restart threw.", ex);
         }
+        var recovered = path != DeviceRecoveryPath.Failed;
 
         if (recovered)
         {
@@ -260,7 +294,7 @@ public sealed partial class JuceAudioPlaybackService
             var name = _activeEngineConfig?.OutputDeviceId;
             if (string.IsNullOrEmpty(name)) name = desired;
             _logger?.Info(AppLogCategory.Audio,
-                $"Audio device recovered. output='{name}', sr={sr}, buf={buf}.");
+                $"Audio device recovered ({path}). output='{name}', sr={sr}, buf={buf}.");
             try { DeviceReconnected?.Invoke(this, new AudioDeviceReconnectedEventArgs(name ?? string.Empty, sr, buf)); }
             catch (Exception ex)
             {
@@ -273,5 +307,53 @@ public sealed partial class JuceAudioPlaybackService
             _logger?.Warning(AppLogCategory.Audio,
                 $"Audio device watchdog: engine restart did not land on '{desired}' ({driver}); backing off before the next attempt.");
         }
+    }
+
+    // The same engine closes and reopens its device; nothing is reloaded. Holds
+    // the config gate so a settings apply cannot run at the same time, and counts
+    // as an apply so the closed-device report the reopen causes is ignored.
+    private JuceDeviceReopenResult TryReopenDeviceInPlace()
+    {
+        var engine = _engine;
+        if (engine == null || IsDisposing) return JuceDeviceReopenResult.NotOpened;
+        var started = Environment.TickCount64;
+        Interlocked.Increment(ref _configApplyDepth);
+        var gateHeld = Monitor.TryEnter(_engineConfigGate, TimeSpan.FromSeconds(5));
+        try
+        {
+            if (!gateHeld || !ReferenceEquals(engine, _engine)) return JuceDeviceReopenResult.NotOpened;
+            // The engine logs which device opened when it was not the saved one.
+            var result = engine.ReopenDevice();
+            if (result != JuceDeviceReopenResult.Reopened) return result;
+            AfterDeviceChangedInPlace(engine);
+            _probe.ForgetDeviceClosed(engine);
+        }
+        finally
+        {
+            if (gateHeld) Monitor.Exit(_engineConfigGate);
+            Interlocked.Decrement(ref _configApplyDepth);
+        }
+        _logger?.Info(AppLogCategory.Audio,
+            $"Audio device watchdog: reopened the device in place in {Environment.TickCount64 - started} ms (sr={engine.SampleRate}, buf={engine.BufferFrames}).");
+        return JuceDeviceReopenResult.Reopened;
+    }
+
+    private void ReplaceEngineForRecovery(RigConfig cfg)
+    {
+        var started = Environment.TickCount64;
+        // The channel counts come from the last healthy apply: rescanning every
+        // driver through a dead engine is slow and tells us nothing new.
+        ApplyAudioConfiguration(cfg, forceEngineReplace: true, reuseRememberedChannelCounts: true);
+        _logger?.Info(AppLogCategory.Audio,
+            $"Audio device watchdog: the engine rebuild took {Environment.TickCount64 - started} ms.");
+    }
+
+    // A device that opened but never calls back (hardware still unplugged) is
+    // not a recovery, and a fresh probe cannot tell, so the callback is checked first.
+    private bool EngineCallsBackOnDesiredDevice(RigConfig cfg)
+    {
+        if (!NewEngineCallsBack()) return false;
+        var probe = BuildDeviceProbe(cfg);
+        return probe.EngineAlive && probe.EngineOnDesiredDevice;
     }
 }

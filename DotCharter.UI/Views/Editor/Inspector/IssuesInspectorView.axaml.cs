@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using DotCharter.Tone.UI.Controls;
 using DotCharter.UI.Controls;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Editor.Inspector;
@@ -9,27 +8,19 @@ using DotCharter.UI.ViewModels.Editor.Inspector;
 namespace DotCharter.UI.Views.Editor.Inspector;
 
 /// <summary>
-///     The Issues tab in inspector design D: four cards in a <see cref="ColumnFlowPanel" />. The code-behind keeps
+///     The Issues tab in inspector design D: three cards in a <see cref="ColumnFlowPanel" />. The code-behind keeps
 ///     the panel's pager and <see cref="IssuesSectionsViewModel" /> in step, both ways: a page pick opens its
-///     section, a section opened from outside shows its card, a finding clicked in the list shows the Fixes card,
-///     and the Review card on screen (a wide pane) keeps the Editor on Fire round trip computed.
+///     section, a section opened from outside shows its card, and a finding clicked in the list shows the Fixes card.
 /// </summary>
 public partial class IssuesInspectorView : UserControl
 {
     private InspectorViewModel? _vm;
-    private bool _visible;
 
     public IssuesInspectorView()
     {
         InitializeComponent();
         IssuesCards.Pager.PagePicked += OnPagePicked;
-        IssuesCards.ShownCardsChanged += OnShownCardsChanged;
         IssuesList.FindingOpened += OnFindingOpened;
-        _ = new EffectiveVisibilityWatcher(this, visible =>
-        {
-            _visible = visible;
-            OnShownCardsChanged();
-        });
     }
 
     /// <summary>
@@ -40,7 +31,6 @@ public partial class IssuesInspectorView : UserControl
     internal Control CardFor(IssuesSection section) => section switch
     {
         IssuesSection.Project => IssuesProjectCard,
-        IssuesSection.EditorOnFire => IssuesReviewCard,
         _ => IssuesFindingsCard
     };
 
@@ -71,7 +61,6 @@ public partial class IssuesInspectorView : UserControl
         if (vm is null) return;
         vm.IssuesSections.PropertyChanged += OnSectionsChanged;
         IssuesCards.ShowPage(CardFor(vm.IssuesSections.Section));
-        OnShownCardsChanged();
     }
 
     private void OnSectionsChanged(object? sender, PropertyChangedEventArgs e)
@@ -81,9 +70,7 @@ public partial class IssuesInspectorView : UserControl
 
     private void OnPagePicked(Control card)
     {
-        var section = ReferenceEquals(card, IssuesProjectCard) ? IssuesSection.Project
-            : ReferenceEquals(card, IssuesReviewCard) ? IssuesSection.EditorOnFire
-            : IssuesSection.Findings;
+        var section = ReferenceEquals(card, IssuesProjectCard) ? IssuesSection.Project : IssuesSection.Findings;
         _vm?.IssuesSections.ChooseCommand.Execute(section);
         IssuesCards.ShowPage(card);
     }
@@ -93,8 +80,4 @@ public partial class IssuesInspectorView : UserControl
         _vm?.IssuesSections.ChooseCommand.Execute(IssuesSection.Findings);
         IssuesCards.ShowPage(IssuesFixesCard);
     }
-
-    // The panel says when a card comes on screen or leaves it; never a handler on every layout pass of the window.
-    private void OnShownCardsChanged() =>
-        _vm?.IssuesSections.ShowEditorOnFire(_visible && IssuesCards.ShownCards.Contains(IssuesReviewCard));
 }

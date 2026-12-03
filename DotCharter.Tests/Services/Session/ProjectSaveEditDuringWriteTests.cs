@@ -190,58 +190,6 @@ public sealed partial class ProjectSaveEditDuringWriteTests : IDisposable
         Assert.Equal("lo", lyrics.SelectedLyricText);
     }
 
-    /// <summary>Unapplied Song details (#751 P7b) are a pending draft like the inspector's staged pages: Ctrl+S
-    ///     leaves them staged (and still unsaved work), the close or replace prompt's Save applies them as one undo
-    ///     node and the file holds them.</summary>
-    [Fact]
-    public async Task CtrlS_KeepsTheSongDraftStaged_ThePromptSaveAppliesIt()
-    {
-        var h = new Harness(_tempDir);
-        h.Documents.ReleaseWrite.SetResult();
-        var song = new SongOverviewViewModel(h.State, h.History, new FakeAppLogger(), FakeLocalization.English(), h.Editor);
-        var oldTitle = h.State.ActiveProject!.Chart.SongName;
-        song.Details.Title = "Typed title";
-
-        Assert.True(await h.Session.SaveProjectAsync(SaveInitiator.User));
-
-        Assert.Equal(oldTitle, h.State.ActiveProject!.Chart.SongName);
-        Assert.True(song.Details.IsDirty);
-        Assert.Empty(h.History.GetUndoSteps());
-        Assert.True(h.Session.HasUnsavedWork());
-
-        Assert.True(await h.Session.SaveProjectAsync(SaveInitiator.Prompt));
-
-        Assert.Equal("Typed title", h.State.ActiveProject!.Chart.SongName);
-        Assert.Single(h.History.GetUndoSteps());
-        Assert.False(song.Details.IsDirty);
-        Assert.False(h.Session.IsProjectDirty);
-        Assert.False(h.Session.HasUnsavedWork());
-    }
-
-    /// <summary>Replacing the project with only unapplied Song details asks the ONE unsaved-changes question (no
-    ///     separate song-details dialog); its Cancel abandons the replace and keeps the draft, unapplied.</summary>
-    [Fact]
-    public async Task ReplacingTheProject_CountsUnappliedSongDetails_InTheOnePrompt_AndCancelKeepsThem()
-    {
-        var h = new Harness(_tempDir);
-        var song = new SongOverviewViewModel(h.State, h.History, new FakeAppLogger(), FakeLocalization.English(), h.Editor);
-        var asked = 0;
-        h.Session.ConfirmDiscardAsync = () =>
-        {
-            asked++;
-            return Task.FromResult(false);
-        };
-        Assert.True(await h.Session.MayReplaceOpenProjectAsync());
-        Assert.Equal(0, asked);
-
-        song.Details.Title = "Typed title";
-
-        Assert.False(await h.Session.MayReplaceOpenProjectAsync());
-        Assert.Equal(1, asked);
-        Assert.True(song.Details.IsDirty);
-        Assert.Empty(h.History.GetUndoSteps());
-    }
-
     /// <summary>
     ///     A save nobody asked for at that moment (stems finished separating) writes the stored text
     ///     and leaves the draft in its text box: the user may be half-way through typing it.

@@ -66,6 +66,67 @@ public sealed class FilesSettingsViewModelTests : IDisposable
     }
 
     /// <summary>
+    ///     Crash recovery, its snapshot interval and the yt-dlp path (#1096): each
+    ///     loads into its row, counts as an unsaved change, and saves back.
+    /// </summary>
+    [Fact]
+    public void RecoveryAndYtDlp_LoadIntoTheirRows_AndSaveBack()
+    {
+        var rig = NewRig(c =>
+        {
+            c.RecoveryEnabled = false;
+            c.RecoveryAutosaveSeconds = 120;
+            c.YtDlpPath = @"C:\Tools\yt-dlp.exe";
+        });
+        var vm = rig.Vm;
+        Assert.False(vm.RecoveryEnabled);
+        Assert.Equal(120, vm.RecoveryAutosaveSeconds);
+        Assert.Equal(@"C:\Tools\yt-dlp.exe", vm.YtDlpPath);
+
+        vm.RecoveryEnabled = true;
+        vm.RecoveryAutosaveSeconds = 30;
+        vm.YtDlpPath = @"  ""D:\Media Tools\yt-dlp.exe""  ";
+        Assert.Equal(3, vm.UnsavedSettings.Count);
+        vm.Save();
+
+        var after = rig.Config.AppConfig;
+        Assert.True(after.RecoveryEnabled);
+        Assert.Equal(30, after.RecoveryAutosaveSeconds);
+        Assert.Equal(@"D:\Media Tools\yt-dlp.exe", after.YtDlpPath);
+        Assert.Empty(vm.UnsavedSettings);
+    }
+
+    [Fact]
+    public void TheRecoveryInterval_IsClampedToWhatTheServiceHonours()
+    {
+        var rig = NewRig(c => c.RecoveryAutosaveSeconds = 1);
+        Assert.Equal(FilesSettingsViewModel.MinRecoverySeconds, rig.Vm.RecoveryAutosaveSeconds);
+
+        rig.Vm.RecoveryAutosaveSeconds = 99_999;
+        rig.Vm.Save();
+
+        Assert.Equal(FilesSettingsViewModel.MaxRecoverySeconds, rig.Config.AppConfig.RecoveryAutosaveSeconds);
+    }
+
+    /// <summary>Recovery sits with the backups on Library &amp; Backups; yt-dlp in its own group on Import &amp; Export.</summary>
+    [Fact]
+    public void TheNewRows_SitInTheirGroups_OnTheirPages()
+    {
+        var vm = NewRig().Vm;
+
+        Assert.Equal(3, vm.GroupOf("files." + nameof(FilesSettingsViewModel.RecoveryEnabled)));
+        Assert.Equal(3, vm.GroupOf("files." + nameof(FilesSettingsViewModel.RecoveryAutosaveSeconds)));
+        Assert.Equal(FilesSettingsViewModel.MediaToolsGroup, vm.GroupOf("files." + nameof(FilesSettingsViewModel.YtDlpPath)));
+        Assert.Equal(SettingsPageKeys.Library, SettingsRail.PageOf(SettingsTabKeys.Files, 3));
+        Assert.Equal(SettingsPageKeys.ImportExport, SettingsRail.PageOf(SettingsTabKeys.Files, FilesSettingsViewModel.MediaToolsGroup));
+
+        var keys = vm.SearchGroups.SelectMany(g => g.Rows).Select(r => r.Key).ToList();
+        Assert.Contains("files.recovery", keys);
+        Assert.Contains("files.recoveryInterval", keys);
+        Assert.Contains("files.ytDlpPath", keys);
+    }
+
+    /// <summary>
     ///     Without the package reader (#887) the decoded-audio cache and the open options
     ///     are ABSENT — hidden before any search and never found by one — while the companion
     ///     <c>.psarc</c> rows (the writer) stay. The fake's off variant hides the same keys.
@@ -147,7 +208,7 @@ public sealed class FilesSettingsViewModelTests : IDisposable
         rig.Vm.SaveCompanionPsarcCodecIndex = 1;
         rig.Vm.SaveCompanionRs2Dlc = false;
         rig.Vm.RsXmlSixStringProjection = true;
-        rig.Vm.ExportGenerateDynamicDifficulty = false;
+        rig.Vm.ExportXmlHardestLevelOnly = true;
         rig.Vm.ExportDdUseMlModel = true;
         rig.Vm.ExportApplyDlcBuilderFixes = false;
         rig.Vm.AutoBackupEnabled = false;
@@ -159,7 +220,7 @@ public sealed class FilesSettingsViewModelTests : IDisposable
         Assert.Equal("Pcm", c.SaveCompanionPsarcCodec);
         Assert.False(c.SaveCompanionRs2Dlc);
         Assert.True(c.RsXmlSixStringProjection);
-        Assert.False(c.ExportGenerateDynamicDifficulty);
+        Assert.True(c.ExportXmlHardestLevelOnly);
         Assert.Equal("MLModel", c.ExportDdLevelCountMode);
         Assert.False(c.ExportApplyDlcBuilderFixes);
         Assert.False(c.AutoBackupEnabled);

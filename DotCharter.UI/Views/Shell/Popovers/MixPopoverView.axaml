@@ -5,18 +5,17 @@
              xmlns:converters="using:DotCharter.UI.Converters"
              xmlns:appControls="using:DotCharter.UI.Controls"
              xmlns:controls="using:DotCharter.Tone.UI.Controls"
-             xmlns:fire="clr-namespace:DotCharter.Tone.UI.Controls.Fire;assembly=DotCharter.Tone.UI"
              x:Class="DotCharter.UI.Views.Shell.Popovers.MixPopoverView"
              x:CompileBindings="True"
              x:DataType="viewModels:MainWindowViewModel">
-    <!-- MIX — `Play Menus.dc.html`, `mix()`. 344 px.
+    <!-- MIX — `Play Menus.dc.html`, `mix()`. 384 px: 40 more than the mockup, for the M and S on every level row.
 
          Its own view rather than markup nested in `ToolbarView` for the reason
          v0.43 learned on the pedalboard: markup inside another view is not a
          type anything else can name, so it cannot be hosted twice, cannot be
          constructed by a test, and cannot be rendered to a picture and compared
          against the drawing it came from. Every popover here is a view. -->
-    <controls:FirePopover Width="344"
+    <controls:FirePopover Width="384"
                           Title="{localization:Loc Toolbar_MixFlyout}"
                           Icon="{DynamicResource IconVolumeHigh}">
         <controls:FirePopover.Footer>
@@ -36,226 +35,110 @@
         </controls:FirePopover.Footer>
 
         <StackPanel>
-            <!-- Three levels, one grammar: LABEL (92) · TRACK (star) · VALUE
-                 (52, mono). The value column is FIXED because a proportional
-                 read-out re-flows the whole row on every drag frame. -->
+            <!-- Level rows, DAW-style: LABEL · FADER · VALUE · M · S, one
+                 appControls:MixLevelRow each, the same control the Mixer tab's stem
+                 rows use. Master has M only (it is the bus, there is nothing to
+                 solo it against); the guitar's live meter is the thin bar under
+                 its fader. The meter is REAL: `TransportInputMeter.Poll` reads the
+                 engine's multi-consumer capture tap, on this view's own clock
+                 (started on attach, stopped on detach). Pan keeps its row and has
+                 no mute or solo; its empty slots keep every fader the same length. -->
             <StackPanel Theme="{StaticResource FirePopoverBodyPanel}" Classes="FirePopoverBody">
-                <!-- MASTER: the bus everything feeds, last in the engine's chain.
-                     It lived only in the Mixer tab until that tab's Levels section went:
-                     one home per control. Its mute is in MUTE AND SOLO below. -->
-                <Grid Theme="{StaticResource FirePopoverRowGrid}" Classes="FirePopoverRow" ColumnDefinitions="92,*,52"
-                      ColumnSpacing="{StaticResource FirePopoverGapSlider}"
-                      ToolTip.Tip="{localization:Loc Toolbar_Master}">
-                    <TextBlock VerticalAlignment="Center" Grid.Column="0" Theme="{StaticResource FirePopoverLabelText}" Classes="FirePopoverLabel"
-                               Text="{localization:Loc Toolbar_Master}" />
-                    <Slider VerticalAlignment="Center" Grid.Column="1" Classes="FirePopoverSlider Song"
-                            Minimum="0.0" Maximum="1.0"
-                            AutomationProperties.Name="{localization:Loc Toolbar_Master}"
-                            Value="{Binding Transport.Volume}"
-                            appControls:ResetOnDoubleClick.Command="{Binding Transport.ResetMixerParameterCommand}"
-                            appControls:ResetOnDoubleClick.CommandParameter="MasterSlider"
-                            TickFrequency="0.05" IsSnapToTickEnabled="False" />
-                    <TextBlock VerticalAlignment="Center" Grid.Column="2" Theme="{StaticResource FirePopoverValueText}" Classes="FirePopoverValue"
-                               Text="{Binding Transport.Volume, StringFormat=\{0:P0\}}" />
-                </Grid>
-                <Grid Theme="{StaticResource FirePopoverRowGrid}" Classes="FirePopoverRow" ColumnDefinitions="92,*,52"
-                      ColumnSpacing="{StaticResource FirePopoverGapSlider}"
-                      ToolTip.Tip="{localization:Loc Toolbar_SongVolume}">
-                    <TextBlock VerticalAlignment="Center" Grid.Column="0" Theme="{StaticResource FirePopoverLabelText}" Classes="FirePopoverLabel"
-                               Text="{localization:Loc Toolbar_Mix_Song}" />
-                    <Slider VerticalAlignment="Center" Grid.Column="1" Classes="FirePopoverSlider Song"
-                            Minimum="0.0" Maximum="2.0"
-                            AutomationProperties.Name="{localization:Loc Toolbar_Mix_Song}"
-                            Value="{Binding Transport.SongVolume}"
-                            appControls:ResetOnDoubleClick.Command="{Binding Transport.ResetMixerParameterCommand}"
-                            appControls:ResetOnDoubleClick.CommandParameter="SongGainSlider"
-                            TickFrequency="0.05" IsSnapToTickEnabled="False" />
-                    <TextBlock VerticalAlignment="Center" Grid.Column="2" Theme="{StaticResource FirePopoverValueText}" Classes="FirePopoverValue"
-                               Text="{Binding Transport.SongVolume, StringFormat=\{0:P0\}}" />
-                </Grid>
-                <Grid Theme="{StaticResource FirePopoverRowGrid}" Classes="FirePopoverRow" ColumnDefinitions="92,*,52"
-                      ColumnSpacing="{StaticResource FirePopoverGapSlider}"
-                      ToolTip.Tip="{localization:Loc Toolbar_InputGain}">
-                    <TextBlock VerticalAlignment="Center" Grid.Column="0" Theme="{StaticResource FirePopoverLabelText}" Classes="FirePopoverLabel"
-                               Text="{localization:Loc Toolbar_Mix_GuitarIn}" />
-                    <Slider VerticalAlignment="Center" Grid.Column="1" Classes="FirePopoverSlider Guitar"
-                            Minimum="0.0" Maximum="2.0"
-                            AutomationProperties.Name="{localization:Loc Toolbar_Mix_GuitarIn}"
-                            Value="{Binding Transport.InputVolume}"
-                            appControls:ResetOnDoubleClick.Command="{Binding Transport.ResetMixerParameterCommand}"
-                            appControls:ResetOnDoubleClick.CommandParameter="InputGainSlider"
-                            TickFrequency="0.05" IsSnapToTickEnabled="False" />
-                    <TextBlock VerticalAlignment="Center" Grid.Column="2" Theme="{StaticResource FirePopoverValueText}" Classes="FirePopoverValue"
-                               Text="{Binding Transport.InputVolume, StringFormat=\{0:P0\}}" />
-                </Grid>
-                <Grid Theme="{StaticResource FirePopoverRowGrid}" Classes="FirePopoverRow" ColumnDefinitions="92,*,52"
-                      ColumnSpacing="{StaticResource FirePopoverGapSlider}"
-                      ToolTip.Tip="{localization:Loc Toolbar_MidiInstVolume_Tip}">
-                    <TextBlock VerticalAlignment="Center" Grid.Column="0" Theme="{StaticResource FirePopoverLabelText}" Classes="FirePopoverLabel"
-                               Text="{localization:Loc Toolbar_Mix_MidiInst}" />
-                    <Slider VerticalAlignment="Center" Grid.Column="1" Classes="FirePopoverSlider Midi"
-                            Minimum="0.0" Maximum="2.0"
-                            AutomationProperties.Name="{localization:Loc Toolbar_Mix_MidiInst}"
-                            Value="{Binding Transport.MidiVolume}"
-                            appControls:ResetOnDoubleClick.Command="{Binding Transport.ResetMixerParameterCommand}"
-                            appControls:ResetOnDoubleClick.CommandParameter="MidiInstSlider"
-                            TickFrequency="0.05" IsSnapToTickEnabled="False" />
-                    <TextBlock VerticalAlignment="Center" Grid.Column="2" Theme="{StaticResource FirePopoverValueText}" Classes="FirePopoverValue"
-                               Text="{Binding Transport.MidiVolume, StringFormat=\{0:P0\}}" />
-                </Grid>
-                <!-- TRACK PAN: the stereo position of the backing track; the amber
-                     fill is the mockup's "this one changes the sound, not the level". -->
-                <Grid Theme="{StaticResource FirePopoverRowGrid}" Classes="FirePopoverRow" ColumnDefinitions="92,*,52"
-                      ColumnSpacing="{StaticResource FirePopoverGapSlider}"
-                      ToolTip.Tip="{localization:Loc Inspector_TrackPan}">
-                    <TextBlock VerticalAlignment="Center" Grid.Column="0" Theme="{StaticResource FirePopoverLabelText}" Classes="FirePopoverLabel"
-                               Text="{localization:Loc Inspector_TrackPan}" />
-                    <Slider VerticalAlignment="Center" Grid.Column="1" Classes="FirePopoverSlider Pitch"
-                            Minimum="-1.0" Maximum="1.0"
-                            AutomationProperties.Name="{localization:Loc Inspector_TrackPan}"
-                            Value="{Binding Transport.Pan}"
-                            appControls:ResetOnDoubleClick.Command="{Binding Transport.ResetMixerParameterCommand}"
-                            appControls:ResetOnDoubleClick.CommandParameter="TrackPanSlider"
-                            TickFrequency="0.5" IsSnapToTickEnabled="True" />
-                    <TextBlock VerticalAlignment="Center" Grid.Column="2" Theme="{StaticResource FirePopoverValueText}" Classes="FirePopoverValue"
-                               Text="{Binding Transport.Pan, StringFormat=\{0:0.00\}}" />
-                </Grid>
+                <appControls:MixLevelRow x:Name="MasterRow"
+                                         ToolTip.Tip="{localization:Loc Toolbar_Master}"
+                                         Label="{localization:Loc Toolbar_Master}"
+                                         Minimum="0.0" Maximum="1.0"
+                                         Value="{Binding Transport.Volume}"
+                                         ValueText="{Binding Transport.Volume, StringFormat=\{0:P0\}}"
+                                         ResetCommand="{Binding Transport.ResetMixerParameterCommand}"
+                                         ResetCommandParameter="MasterSlider"
+                                         IsMuted="{Binding Transport.IsMasterMuted}"
+                                         MuteName="{localization:Loc Inspector_MuteMaster}"
+                                         HasSolo="False" />
+                <appControls:MixLevelRow x:Name="SongRow"
+                                         ToolTip.Tip="{localization:Loc Toolbar_SongVolume}"
+                                         Label="{localization:Loc Toolbar_Mix_Song}"
+                                         Minimum="0.0" Maximum="2.0"
+                                         Value="{Binding Transport.SongVolume}"
+                                         ValueText="{Binding Transport.SongVolume, StringFormat=\{0:P0\}}"
+                                         ResetCommand="{Binding Transport.ResetMixerParameterCommand}"
+                                         ResetCommandParameter="SongGainSlider"
+                                         IsMuted="{Binding Transport.IsSongMuted}"
+                                         MuteName="{localization:Loc Inspector_MuteSong}"
+                                         IsSoloed="{Binding Transport.IsSongSoloed}"
+                                         SoloName="{localization:Loc Inspector_SoloSong}" />
+                <appControls:MixLevelRow x:Name="GuitarRow"
+                                         ToolTip.Tip="{localization:Loc Toolbar_InputGain}"
+                                         Label="{localization:Loc Toolbar_Mix_GuitarIn}"
+                                         Accent="Guitar"
+                                         Minimum="0.0" Maximum="2.0"
+                                         Value="{Binding Transport.InputVolume}"
+                                         ValueText="{Binding Transport.InputVolume, StringFormat=\{0:P0\}}"
+                                         ResetCommand="{Binding Transport.ResetMixerParameterCommand}"
+                                         ResetCommandParameter="InputGainSlider"
+                                         IsMuted="{Binding Transport.IsInputMuted}"
+                                         MuteName="{localization:Loc Toolbar_Mix_MuteInput}"
+                                         IsSoloed="{Binding Transport.IsInputSoloed}"
+                                         SoloName="{localization:Loc Toolbar_Mix_SoloInput}"
+                                         ShowsMeter="True"
+                                         LevelDb="{Binding Transport.InputMeter.LevelDb}"
+                                         MeterTip="{Binding Transport.InputMeter.PeakLabel}" />
+                <appControls:MixLevelRow x:Name="ChartSoundRow"
+                                         ToolTip.Tip="{localization:Loc Toolbar_MidiInstVolume_Tip}"
+                                         Label="{localization:Loc Toolbar_Mix_MidiInst}"
+                                         Accent="Midi"
+                                         Minimum="0.0" Maximum="2.0"
+                                         Value="{Binding Transport.MidiVolume}"
+                                         ValueText="{Binding Transport.MidiVolume, StringFormat=\{0:P0\}}"
+                                         ResetCommand="{Binding Transport.ResetMixerParameterCommand}"
+                                         ResetCommandParameter="MidiInstSlider"
+                                         IsMuted="{Binding Transport.IsMidiMuted}"
+                                         MuteName="{localization:Loc Inspector_MuteMidi}"
+                                         IsSoloed="{Binding Transport.IsMidiSoloed}"
+                                         SoloName="{localization:Loc Inspector_SoloMidi}" />
+                <appControls:MixLevelRow x:Name="PanRow"
+                                         ToolTip.Tip="{localization:Loc Inspector_TrackPan}"
+                                         Label="{localization:Loc Inspector_TrackPan}"
+                                         Accent="Pitch"
+                                         Minimum="-1.0" Maximum="1.0"
+                                         TickFrequency="0.5" IsSnapToTickEnabled="True"
+                                         Value="{Binding Transport.Pan}"
+                                         ValueText="{Binding Transport.Pan, StringFormat=\{0:0.00\}}"
+                                         ResetCommand="{Binding Transport.ResetMixerParameterCommand}"
+                                         ResetCommandParameter="TrackPanSlider"
+                                         HasMute="False" HasSolo="False" />
             </StackPanel>
 
-            <!-- INPUT LEVEL. The meter is REAL: `TransportInputMeter.Poll`
-                 reads the engine's windowed capture tap (the multi-consumer one,
-                 so it cannot starve live note detection) and this view's own
-                 clock drives it — started on attach, stopped on detach, so a
-                 closed popover keeps no timer. `LIVE` is the state marker the
-                 mockup draws in the kicker's right slot. -->
-            <Border Theme="{StaticResource FirePopoverSectionBorder}" Classes="FirePopoverSection">
-                <StackPanel Spacing="{StaticResource FirePopoverGap}">
-                    <Grid Theme="{StaticResource FirePopoverKickerGrid}" Classes="FirePopoverKicker" ColumnDefinitions="*,Auto">
-                        <TextBlock Grid.Column="0" Theme="{StaticResource FirePopoverKickText}" Classes="FirePopoverKick"
-                                   Text="{localization:Loc Toolbar_Mix_InputLevel}" />
-                        <TextBlock Grid.Column="1" Theme="{StaticResource FirePopoverStateText}" Classes="FirePopoverState"
-                                   Text="{localization:Loc Toolbar_Popover_Live}" />
-                    </Grid>
-                    <Grid Theme="{StaticResource FirePopoverRowGrid}" Classes="FirePopoverRow" ColumnDefinitions="Auto,Auto,*"
-                          ColumnSpacing="{StaticResource FireSpaceLg}">
-                        <!-- 12 bars × 3 px, 2 px apart, heights cycling 4/6/8 —
-                             the mockup's `4 + (i % 3) * 2`. The COLOUR still
-                             comes from the dB each bar represents, never its
-                             index: a meter whose amber is positional lies the
-                             moment the scale moves. -->
-                        <fire:FireLevelMeter Grid.Column="0" x:Name="InputMeter"
-                                             SegmentCount="12" BarWidth="3" BarGap="2"
-                                             MinBarHeight="4" MaxBarHeight="8" HeightCycle="3"
-                                             VerticalAlignment="Center"
-                                             LevelDb="{Binding Transport.InputMeter.LevelDb}" />
-                        <TextBlock VerticalAlignment="Center" Grid.Column="1" Theme="{StaticResource FirePopoverPeakText}" Classes="FirePopoverPeak"
-                                   Text="{Binding Transport.InputMeter.PeakLabel}" />
-                        <StackPanel VerticalAlignment="Center" Grid.Column="2" Orientation="Horizontal"
-                                    HorizontalAlignment="Right"
-                                    Spacing="{StaticResource FirePopoverGapTight}">
-                            <ToggleButton Theme="{StaticResource FirePopoverChipToggle}" Classes="FirePopoverChip" MinWidth="30"
-                                          Content="{localization:Loc Toolbar_Mix_MuteShort}"
-                                          ToolTip.Tip="{localization:Loc Toolbar_Mix_MuteInput}"
-                                          AutomationProperties.Name="{localization:Loc Toolbar_Mix_MuteInput}"
-                                          IsChecked="{Binding Transport.IsInputMuted}" />
-                            <ToggleButton Theme="{StaticResource FirePopoverChipToggle}" Classes="FirePopoverChip" MinWidth="30"
-                                          Content="{localization:Loc Toolbar_Mix_SoloShort}"
-                                          ToolTip.Tip="{localization:Loc Toolbar_Mix_SoloInput}"
-                                          AutomationProperties.Name="{localization:Loc Toolbar_Mix_SoloInput}"
-                                          IsChecked="{Binding Transport.IsInputSoloed}" />
-                        </StackPanel>
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <!-- MUTE AND SOLO: the verbs the Mixer tab's Levels section carried
-                 (master mute; song and MIDI mute / solo). The guitar input's own pair
-                 sits in INPUT LEVEL above, beside its meter. -->
+            <!-- CLICKS: the metronome and clap levels, each on its own.
+                 The on/off switches stay on the toolbar; these set how loud each
+                 one is when it is on. The same level row as above, so every fader
+                 starts at the same x whatever the label length is per language. -->
             <Border Theme="{StaticResource FirePopoverSectionBorder}" Classes="FirePopoverSection">
                 <StackPanel Spacing="{StaticResource FirePopoverGap}">
                     <TextBlock Theme="{StaticResource FirePopoverKickText}" Classes="FirePopoverKick"
-                               Text="{localization:Loc Toolbar_Mix_MuteSolo}" />
-                    <Grid Theme="{StaticResource FirePopoverRowGrid}" Classes="FirePopoverRow" ColumnDefinitions="*,Auto">
-                        <TextBlock VerticalAlignment="Center" Grid.Column="0" Theme="{StaticResource FirePopoverLabelText}" Classes="FirePopoverLabel"
-                                   Text="{localization:Loc Toolbar_Master}" />
-                        <StackPanel VerticalAlignment="Center" Grid.Column="1" Orientation="Horizontal"
-                                    HorizontalAlignment="Right"
-                                    Spacing="{StaticResource FirePopoverGapTight}">
-                            <ToggleButton Theme="{StaticResource FirePopoverChipToggle}" Classes="FirePopoverChip" MinWidth="30"
-                                          Content="{localization:Loc Toolbar_Mix_MuteShort}"
-                                          ToolTip.Tip="{localization:Loc Inspector_MuteMaster}"
-                                          AutomationProperties.Name="{localization:Loc Inspector_MuteMaster}"
-                                          IsChecked="{Binding Transport.IsMasterMuted}" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid Theme="{StaticResource FirePopoverRowGrid}" Classes="FirePopoverRow" ColumnDefinitions="*,Auto">
-                        <TextBlock VerticalAlignment="Center" Grid.Column="0" Theme="{StaticResource FirePopoverLabelText}" Classes="FirePopoverLabel"
-                                   Text="{localization:Loc Toolbar_Mix_Song}" />
-                        <StackPanel VerticalAlignment="Center" Grid.Column="1" Orientation="Horizontal"
-                                    HorizontalAlignment="Right"
-                                    Spacing="{StaticResource FirePopoverGapTight}">
-                            <ToggleButton Theme="{StaticResource FirePopoverChipToggle}" Classes="FirePopoverChip" MinWidth="30"
-                                          Content="{localization:Loc Toolbar_Mix_MuteShort}"
-                                          ToolTip.Tip="{localization:Loc Inspector_MuteSong}"
-                                          AutomationProperties.Name="{localization:Loc Inspector_MuteSong}"
-                                          IsChecked="{Binding Transport.IsSongMuted}" />
-                            <ToggleButton Theme="{StaticResource FirePopoverChipToggle}" Classes="FirePopoverChip" MinWidth="30"
-                                          Content="{localization:Loc Toolbar_Mix_SoloShort}"
-                                          ToolTip.Tip="{localization:Loc Inspector_SoloSong}"
-                                          AutomationProperties.Name="{localization:Loc Inspector_SoloSong}"
-                                          IsChecked="{Binding Transport.IsSongSoloed}" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid Theme="{StaticResource FirePopoverRowGrid}" Classes="FirePopoverRow" ColumnDefinitions="*,Auto">
-                        <TextBlock VerticalAlignment="Center" Grid.Column="0" Theme="{StaticResource FirePopoverLabelText}" Classes="FirePopoverLabel"
-                                   Text="{localization:Loc Toolbar_Mix_MidiInst}" />
-                        <StackPanel VerticalAlignment="Center" Grid.Column="1" Orientation="Horizontal"
-                                    HorizontalAlignment="Right"
-                                    Spacing="{StaticResource FirePopoverGapTight}">
-                            <ToggleButton Theme="{StaticResource FirePopoverChipToggle}" Classes="FirePopoverChip" MinWidth="30"
-                                          Content="{localization:Loc Toolbar_Mix_MuteShort}"
-                                          ToolTip.Tip="{localization:Loc Inspector_MuteMidi}"
-                                          AutomationProperties.Name="{localization:Loc Inspector_MuteMidi}"
-                                          IsChecked="{Binding Transport.IsMidiMuted}" />
-                            <ToggleButton Theme="{StaticResource FirePopoverChipToggle}" Classes="FirePopoverChip" MinWidth="30"
-                                          Content="{localization:Loc Toolbar_Mix_SoloShort}"
-                                          ToolTip.Tip="{localization:Loc Inspector_SoloMidi}"
-                                          AutomationProperties.Name="{localization:Loc Inspector_SoloMidi}"
-                                          IsChecked="{Binding Transport.IsMidiSoloed}" />
-                        </StackPanel>
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <!-- QUICK BALANCE: the three mixes a charter switches between while
-                 checking a pass. A WrapPanel, never equal columns — those size
-                 to the narrowest label, and "Nur Gitarre" is twice "Gleich". -->
-            <Border Theme="{StaticResource FirePopoverSectionBorder}" Classes="FirePopoverSection">
-                <StackPanel Spacing="{StaticResource FirePopoverGap}">
-                    <TextBlock Theme="{StaticResource FirePopoverKickText}" Classes="FirePopoverKick"
-                               Text="{localization:Loc Toolbar_Mix_QuickBalance}" />
-                    <WrapPanel ItemSpacing="{StaticResource FireSpaceSm}"
-                               LineSpacing="{StaticResource FireSpaceSm}">
-                        <!-- `Classes.On` is DERIVED from the live levels, not
-                             held: the mockup lights the current balance, and a
-                             remembered "which chip did I press" goes stale the
-                             moment a slider moves. -->
-                        <Button Theme="{StaticResource FirePopoverChipButton}" Classes="FirePopoverChip"
-                                Classes.On="{Binding Transport.IsMixSongOnly}"
-                                Content="{localization:Loc Toolbar_Mix_SongOnly}"
-                                Command="{Binding Transport.SetMixBalanceCommand}"
-                                CommandParameter="song" />
-                        <Button Theme="{StaticResource FirePopoverChipButton}" Classes="FirePopoverChip"
-                                Classes.On="{Binding Transport.IsMixEven}"
-                                Content="{localization:Loc Toolbar_Mix_Even}"
-                                Command="{Binding Transport.SetMixBalanceCommand}"
-                                CommandParameter="even" />
-                        <Button Theme="{StaticResource FirePopoverChipButton}" Classes="FirePopoverChip"
-                                Classes.On="{Binding Transport.IsMixGuitarOnly}"
-                                Content="{localization:Loc Toolbar_Mix_GuitarOnly}"
-                                Command="{Binding Transport.SetMixBalanceCommand}"
-                                CommandParameter="guitar" />
-                    </WrapPanel>
+                               Text="{localization:Loc Toolbar_Mix_Clicks}" />
+                    <StackPanel x:Name="ClickVolumesGrid" Spacing="{StaticResource FirePopoverGapTight}">
+                        <appControls:MixLevelRow x:Name="MetronomeRow"
+                                                 Label="{localization:Loc Toolbar_Mix_MetronomeVolume}"
+                                                 ToolTip.Tip="{localization:Loc Toolbar_Mix_MetronomeVolume}"
+                                                 Minimum="0" Maximum="100"
+                                                 TickFrequency="1" IsSnapToTickEnabled="True"
+                                                 Value="{Binding Transport.ClickVolumes.MetronomeVolume}"
+                                                 ValueText="{Binding Transport.ClickVolumes.MetronomeVolume, Converter={x:Static converters:PercentOfHundredConverter.Instance}}"
+                                                 ResetCommand="{Binding Transport.ResetMixerParameterCommand}"
+                                                 ResetCommandParameter="MetronomeVolumeSlider"
+                                                 HasMute="False" HasSolo="False" />
+                        <appControls:MixLevelRow x:Name="ClapRow"
+                                                 Label="{localization:Loc Toolbar_Mix_ClapVolume}"
+                                                 ToolTip.Tip="{localization:Loc Toolbar_Mix_ClapVolume}"
+                                                 Minimum="0" Maximum="100"
+                                                 TickFrequency="1" IsSnapToTickEnabled="True"
+                                                 Value="{Binding Transport.ClickVolumes.ClapVolume}"
+                                                 ValueText="{Binding Transport.ClickVolumes.ClapVolume, Converter={x:Static converters:PercentOfHundredConverter.Instance}}"
+                                                 ResetCommand="{Binding Transport.ResetMixerParameterCommand}"
+                                                 ResetCommandParameter="ClapVolumeSlider"
+                                                 HasMute="False" HasSolo="False" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </StackPanel>

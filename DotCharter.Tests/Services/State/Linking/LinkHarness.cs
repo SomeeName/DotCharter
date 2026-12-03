@@ -21,8 +21,16 @@ internal sealed class LinkHarness
         State.ActiveProject = project;
         State.ActiveArrangement = project.Arrangements[0];
         State.ActiveLevel = Hardest(project.Arrangements[0]);
-        History = new HistoryService(new FakeAppLogger(), new EditingScope(State), maxNodes: maxNodes);
+        History = new HistoryService(new FakeAppLogger(), new EditingScope(State), maxNodes: maxNodes, clock: () => FrozenNowUtc);
     }
+
+    /// <summary>
+    ///     The history's clock. It stands still, so a gesture's ticks merge however slowly a busy
+    ///     test host runs them (#1117): on the wall clock, a tick that came more than
+    ///     <see cref="HistoryService.MergeWindow" /> after the last one opened a second undo step.
+    ///     Gestures still end where the app ends them: on another verb or on EndGesture.
+    /// </summary>
+    private static readonly DateTime FrozenNowUtc = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 
     public ProjectState State { get; } = new();
     public HistoryService History { get; }

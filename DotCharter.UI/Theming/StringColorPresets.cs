@@ -3,8 +3,9 @@ using Avalonia.Media;
 namespace DotCharter.UI.Theming;
 
 /// <summary>
-///     A named override for the seven chart string-colour tokens
-///     (String1..String6 + StringExtra). Applied on top of the active theme so
+///     A named override for the chart string-colour tokens
+///     (String1..String6, StringExtra and, optionally, StringEighth). A preset that
+///     leaves out the 8th string keeps it derived from the 7th. Applied on top of the active theme so
 ///     both the 2D timeline and the 3D fretboard (which read the same tokens via
 ///     <c>ChartTheme</c>) pick it up. The <see cref="StringColorPresets.DefaultId" /> preset carries
 ///     no overrides — the theme's own string colours are used.
@@ -48,7 +49,7 @@ public static class StringColorPresets
     [
         ThemeTokens.String1, ThemeTokens.String2, ThemeTokens.String3,
         ThemeTokens.String4, ThemeTokens.String5, ThemeTokens.String6,
-        ThemeTokens.StringExtra
+        ThemeTokens.StringExtra, ThemeTokens.StringEighth
     ];
 
     private static readonly Dictionary<string, StringColorPreset> ById;
@@ -78,7 +79,7 @@ public static class StringColorPresets
 
     public static StringColorPreset GetById(string? id) => !string.IsNullOrWhiteSpace(id) && ById.TryGetValue(id, out var p) ? p : ById[DefaultId];
 
-    /// <summary>True if <paramref name="tokenKey" /> is one of the seven string
+    /// <summary>True if <paramref name="tokenKey" /> is one of the string
     /// tokens a preset governs (so the settings save can leave those out of the
     /// free-form palette overrides).</summary>
     public static bool IsStringToken(string tokenKey) => Array.IndexOf(StringTokens, tokenKey) >= 0;

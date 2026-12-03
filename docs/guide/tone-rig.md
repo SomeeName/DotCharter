@@ -2,7 +2,7 @@
 
 The rig turns your dry instrument signal into a guitar or bass sound. It is a chain of pedals, amps,
 cabinets and effects, all running live with low latency. It is the same rig in the editor, in Play
-Mode and in RigLab. You can open it from the **Rig** row of the navigation rail, from **Tools ▸ Tones ▸
+Mode and in RigLab. You can open it from the **Rig** row of the navigation rail, from **Tools ▸ Tone & audio ▸
 Rig…** in the editor, or from **Rig…** on Play Mode's Get ready and pause screens.
 
 The rig needs a live instrument input (**Settings ▸ Audio ▸ Instrument input**).

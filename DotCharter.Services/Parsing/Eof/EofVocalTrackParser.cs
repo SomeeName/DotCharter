@@ -16,6 +16,13 @@ namespace DotCharter.Services.Parsing.Eof;
 ///         (<see cref="RsVocalPhraseBuilder" />: a <c>+</c> or a long silence).
 ///     </para>
 ///     <para>
+///         The other Rock Band symbols are read, never kept as text: a trailing
+///         <c>=</c> joins like <c>-</c> (Rocksmith cannot show the hyphen of a joined
+///         syllable, so none is kept); <c>#</c> and <c>^</c> (a spoken syllable) and <c>$</c> (a hidden one)
+///         are dropped; a lone <c>+</c> (a pitch slide) is no syllable of its own, so the
+///         syllable before it lasts until the slide ends and takes the slide's word join.
+///     </para>
+///     <para>
 ///         Each lyric set is its own track: set 0 is the lead vocal, any other set
 ///         (harmonies) becomes <c>Vocals (set N)</c>, so nothing in the file is
 ///         dropped on import.
@@ -34,7 +41,7 @@ internal static class EofVocalTrackParser
     /// <summary>A zero-length name (2), difficulty (1) and start, end, flags (12).</summary>
     private const int MinSectionBytes = 15;
 
-    private readonly record struct EofLyric(string Text, byte Set, byte Pitch, uint PosMs, uint LengthMs);
+    private readonly record struct EofLyric(string Text, byte Set, byte Pitch, uint PosMs, uint LengthMs, bool Joins = false);
 
     private readonly record struct EofLine(uint StartMs, uint EndMs);
 
@@ -105,11 +112,13 @@ internal static class EofVocalTrackParser
     {
         var track = new VocalTrack { Name = set == 0 ? "Vocals" : $"Vocals (set {set})" };
         FractionalPosition At(double ms) => TimelineMath.PositionFromImportedMs(ms, beats);
+        lyrics = ReadSymbols(lyrics);
 
         if (lines.Count == 0)
         {
+            // The RS rule reads a trailing "-" as the join, so the join goes back on as one.
             var syllables = lyrics.Select(l =>
-                new RsVocalSyllable(l.PosMs, (double)l.PosMs + l.LengthMs, l.Text, NoteOf(l.Pitch)));
+                new RsVocalSyllable(l.PosMs, (double)l.PosMs + l.LengthMs, l.Joins ? l.Text + "-" : l.Text, NoteOf(l.Pitch)));
             foreach (var phrase in RsVocalPhraseBuilder.Build(syllables, At, RsVocalLineBreaks.MarkersAndGaps)) track.Phrases.Add(phrase);
             return track;
         }
@@ -161,21 +170,62 @@ internal static class EofVocalTrackParser
         return track;
     }
 
-    private static LyricEvent ToLyric(EofLyric lyric, Func<double, FractionalPosition> at)
+    private static LyricEvent ToLyric(EofLyric lyric, Func<double, FractionalPosition> at) => new()
     {
-        // Only the word join is structure here: a line break is a section, and a bare
-        // "+" (a pitch slide onto the previous syllable) is a lyric of its own.
-        var text = lyric.Text;
-        var isWordPart = text.Length > 1 && text.EndsWith('-');
-        if (isWordPart) text = text[..^1];
-        return new LyricEvent
+        Position = at(lyric.PosMs),
+        EndPosition = at((double)lyric.PosMs + lyric.LengthMs),
+        Note = NoteOf(lyric.Pitch),
+        Text = lyric.Text,
+        IsWordPart = lyric.Joins
+    };
+
+    /// <summary>
+    ///     Reads the Rock Band symbols of one set's lyrics (in time order): each lyric's text
+    ///     loses its marks and its join goes to <see cref="EofLyric.Joins" />, and a lone
+    ///     <c>+</c> is folded into the lyric before it. A <c>+</c> with nothing before it has
+    ///     nothing to hold and is dropped.
+    /// </summary>
+    private static List<EofLyric> ReadSymbols(List<EofLyric> lyrics)
+    {
+        var read = new List<EofLyric>(lyrics.Count);
+        foreach (var lyric in lyrics)
         {
-            Position = at(lyric.PosMs),
-            EndPosition = at((double)lyric.PosMs + lyric.LengthMs),
-            Note = NoteOf(lyric.Pitch),
-            Text = text,
-            IsWordPart = isWordPart
-        };
+            var (text, joins) = ReadMarks(lyric.Text);
+            if (text != "+")
+            {
+                read.Add(lyric with { Text = text, Joins = joins });
+                continue;
+            }
+
+            if (read.Count == 0) continue;
+            var held = read[^1];
+            var endMs = Math.Max((long)held.PosMs + held.LengthMs, (long)lyric.PosMs + lyric.LengthMs);
+            read[^1] = held with { LengthMs = (uint)(endMs - held.PosMs), Joins = joins };
+        }
+
+        return read;
+    }
+
+    /// <summary>
+    ///     One lyric's text without its marks, and whether it joins the next syllable. A mark
+    ///     is only read when text is left around it, so a lone <c>-</c> or <c>#</c> stays text.
+    /// </summary>
+    private static (string Text, bool Joins) ReadMarks(string text)
+    {
+        var joins = false;
+        while (text.Length > 1 && text[^1] is '-' or '=' or '#' or '^')
+        {
+            if (text[^1] is '-' or '=')
+            {
+                if (joins) break;
+                joins = true;
+            }
+
+            text = text[..^1];
+        }
+
+        if (text.Length > 1 && text[0] == '$') text = text[1..];
+        return (text, joins);
     }
 
     private static int NoteOf(byte pitch) => pitch == EofUnpitched ? Unpitched : pitch;

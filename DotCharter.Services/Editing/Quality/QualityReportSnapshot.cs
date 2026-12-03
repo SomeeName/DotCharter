@@ -1,5 +1,3 @@
-using DotCharter.Services.Editing.Linting;
-
 namespace DotCharter.Services.Editing.Quality;
 
 /// <summary>
@@ -8,8 +6,7 @@ namespace DotCharter.Services.Editing.Quality;
 ///     <list type="bullet">
 ///         <item><see cref="Take" />, on the UI thread: copies the chart with
 ///         <see cref="ChartProjectCloner" />, or restores it into the spare copy a landed check gave back
-/// (<see cref="QualityReportCopies" />), and keys the audio outcomes by the copy's
-///         arrangements.</item>
+/// (<see cref="QualityReportCopies" />).</item>
 ///         <item><see cref="Check" />, on any thread: builds the report over the copy and notes where
 ///         each arrangement, level and element a finding names sits in it. It reads the copy and
 ///         nothing else: the rules and the export gate keep no state between calls.</item>
@@ -28,12 +25,10 @@ public sealed class QualityReportSnapshot
     private readonly QualityReportCopies? _copies;
     private bool _released;
 
-    private QualityReportSnapshot(ChartProject live, ChartProject copy,
-        IReadOnlyDictionary<Arrangement, AudioChartLintOutcome>? audio, QualityReportCopies? copies, bool reused)
+    private QualityReportSnapshot(ChartProject live, ChartProject copy, QualityReportCopies? copies, bool reused)
     {
         _live = live;
         Copy = copy;
-        Audio = audio;
         _copies = copies;
         Reused = reused;
     }
@@ -44,33 +39,19 @@ public sealed class QualityReportSnapshot
     /// <summary>True when the copy is the spare restored, false when it is a fresh clone.</summary>
     public bool Reused { get; }
 
-    /// <summary>The audio check's outcomes, keyed by the copy's arrangements.</summary>
-    public IReadOnlyDictionary<Arrangement, AudioChartLintOutcome>? Audio { get; }
-
-    public static QualityReportSnapshot Take(ChartProject live, IReadOnlyDictionary<Arrangement, AudioChartLintOutcome>? audio,
-        QualityReportCopies? copies = null)
+    public static QualityReportSnapshot Take(ChartProject live, QualityReportCopies? copies = null)
     {
         ArgumentNullException.ThrowIfNull(live);
         var reused = false;
         var copy = copies == null ? ChartProjectCloner.Clone(live) : copies.Copy(live, out reused);
-        Dictionary<Arrangement, AudioChartLintOutcome>? copied = null;
-        if (audio != null)
-        {
-            copied = new Dictionary<Arrangement, AudioChartLintOutcome>(ReferenceEqualityComparer.Instance);
-            for (var i = 0; i < live.Arrangements.Count; i++)
-            {
-                if (audio.TryGetValue(live.Arrangements[i], out var outcome)) copied[copy.Arrangements[i]] = outcome;
-            }
-        }
-
-        return new QualityReportSnapshot(live, copy, copied, copies, reused);
+        return new QualityReportSnapshot(live, copy, copies, reused);
     }
 
     public QualityReportCheck Check(ChartQualityReporter reporter, double? audioLengthMs)
     {
         ArgumentNullException.ThrowIfNull(reporter);
         ObjectDisposedException.ThrowIf(_released, this);
-        var report = reporter.Build(Copy, audioLengthMs, Audio);
+        var report = reporter.Build(Copy, audioLengthMs);
         return new QualityReportCheck(report, Locate(report));
     }
 

@@ -1,7 +1,7 @@
 ﻿# DotCharter.Analysis Agent Guide
 
 Offline **audio → chart** analysis ("Pillar A"): turns raw mono audio into an
-auto-detected beat map, lyric timings and a chart-vs-audio lint. Deterministic, streaming, and
+auto-detected beat map and lyric timings. Deterministic, streaming, and
 advisory — results are review candidates, never auto-committed.
 
 References `DotCharter.Core` + `JuceSharp.Dsp` only; no external NuGet packages.
@@ -56,18 +56,6 @@ update it in the same change.
   nearest-beat error, 2026-10-13): median 5.0 ms, p90 20.3 ms (#784: 9.9 / 168). Its
   nearest-beat metric cannot see a whole-beat slip, and on the one song whose tab beat
   is 1.5 reference beats it cannot go below ~58 ms median on a correct alignment.
-- `AudioToChart/ChartAudioLintAnalyzer` (v0.29) — offline chart-vs-audio lint:
-  whole-clip quarter-tone CQT (`JuceConstantQ.AnalyzeWhole`) + Binary-Match-Mask
-  verify per charted pitch; failed pitches probe ±4 semitones for the "audio
-  says B4" hint. CQT constants come from **`JuceSharp.Dsp.LiveCqtConfig`** — the
-  single source of truth Services' `LiveCqtVerifier` and the
-  `CqtStreamingEvalTests` harness also read (E1/144 bins/hop 256/kernel 4096).
-  Never re-type those numbers here: the hand-copied mirrors this replaced are
-  exactly what drifted. Two of them (`NoiseMargin`, and the veto's floor
-  precondition) were tuned on the STREAMING statistics and are inherited, not
-  measured, on this whole-clip path. Wrapped by `Services/Editing/Linting/
-  AudioChartLintService` (decode + chart projection) — the one place SERVICES
-  references this project; never reference Services back (cycle).
 - `Lyrics/` — **pasted lyrics → syllable onsets** (CTC forced alignment). Pure:
   no I/O; the aligner reads a frames × symbols log-probability matrix the
   Services layer hands it, and `VocalEnvelope` + `VocalEndRefiner` read a vocal
@@ -89,9 +77,8 @@ update it in the same change.
   authored whole semitones and offers only a residual move over 10 cents.
 - `Tone/` — **one span of audio → the measurements a tone is built from.**
   `ToneAudioAnalyzer.Analyze(ReadOnlySpan<float> mono, int sampleRate)` →
-  `ToneAudioProfile`. The owner's rule for the feature: the tone PLACEMENT is not
-  generated — the charter places a tone change and the tone is built from the
-  audio between that change and the next one — so nothing here knows about time,
+  `ToneAudioProfile`. Used by the audio eval's baseline only since the Tone designer's
+  estimate was removed (#1143); nothing here knows about time,
   charts or gear, and `ToneAudioAnalyzer.Slice` is the only concession to the
   caller's world. Hann-windowed 4096/1024 frames, one `JuceFft(8192)`; every
   per-frame feature is averaged weighted by that frame's ENERGY. Mapping the
@@ -109,7 +96,7 @@ update it in the same change.
   subject again), which is the one thing each analyzer's own
   `Analyze_IsDeterministic` cannot do: those call ONE analyzer twice in a row and
   are therefore blind to state shared BETWEEN analyzers. Proved by breaking it —
-  a static that `ChartAudioLintAnalyzer` writes and `BeatMapAnalyzer` reads leaves
+  a static one analyzer writes and `BeatMapAnalyzer` reads leaves
   `BeatMapAnalyzerTests.Analyze_IsDeterministic` green in isolation while the
   history test fails. **What it does NOT prove:** the fixtures are synthetic, so
   it is a repeatability guard and says nothing about accuracy on real
@@ -125,40 +112,6 @@ update it in the same change.
   yields one char yields one id), so it is order-independent by construction
   rather than by luck; if you ever make two symbols share an id, that stops
   being true.
-- **A pitch the CQT cannot ADDRESS is unknowable, not wrong, and is skipped
-  like a mute.** `JuceConstantQ` covers `LiveCqtConfig.MinMidi` (28, E1) up
-  `BinCount` quarter-tone bins, i.e. MIDI **28..99**; outside that
-  `JuceChartVerifier.Verify` returns before it touches the audio and
-  `ProbeObserved` (which only looks NEARBY) has nothing to name, so every such
-  pitch used to come back as a finding reading "silent". Not exotic input: a
-  5-string bass's low B is 23 and a bass dropped to D is 26, so those charts
-  filed one bogus finding PER NOTE of the low string and counted each as
-  CHECKED. `ChartAudioLintAnalyzer.IsVerifiable` /
-  `MinVerifiableMidi` / `MaxVerifiableMidi` are DERIVED from `LiveCqtConfig`,
-  never re-typed; a sound whose every pitch is unaddressable is not counted at
-  all, and a chord straddling the floor keeps the tones the CQT can hear. Pinned
-  by `ChartAudioLintAnalyzerTests.APitchOutsideTheVerifiableRange_*` plus two
-  edge cases (28, 99) that must stay CHECKED.
-- **The Services wrapper decides what is verifiable AT THE FRETTED PITCH, and
-  that is more than mutes and harmonics.** `AudioChartLintService
-  .ProjectExpectedSounds` also skips unpitched slides and **pre-bends** — a
-  pre-bent string is already bent when it is struck, so it sounds at
-  `fret + step` from its first frame and the verifier's t-40..t+140 ms window
-  never contains the fretted pitch. An ORDINARY bend starts at the fretted pitch
-  and stays checked, so the test is a bend point AT the sound's own position
-  (`RsTechniques.IsPreBend` spells the same rule; bend positions are absolute).
-  The chord arm rejected harmonics only until 2026-09-04 and now rejects all
-  three, because the verifier is asked per pitch and a chord cannot exclude one
-  tone.
-- **`ChartAudioLintResult.Findings` order is part of the OUTPUT, so the per-sound
-  dedup is an order-preserving `List`, never a set.** A charter reads the lint
-  report top to bottom and the determinism contract is byte-identical output —
-  `HashSet<T>`'s enumeration order is explicitly unspecified, so relying on it is
-  relying on the runtime build. Honest note: `HashSet<int>` with no removals does
-  in fact enumerate in insertion order today, so the switch changed nothing
-  observable; what it buys is that the property is now stated and pinned
-  (`AChordsFindings_ComeOutInTheChartedOrder_WithDuplicatesRemoved` fails against
-  a `SortedSet`, the plausible "cleanup").
 - **`BeatMapAnalyzer` has ONE product caller: Tempo map ▸ Estimate BPM (#488).**
   `Services/Editing/Tempo/Estimate/TempoEstimateService.EstimateSamples` decodes the
   mix, cuts the whole song or the marked part, runs the analyzer and takes the

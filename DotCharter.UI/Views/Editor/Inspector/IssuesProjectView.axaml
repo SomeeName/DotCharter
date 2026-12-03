@@ -6,8 +6,8 @@
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
              x:Class="DotCharter.UI.Views.Editor.Inspector.IssuesProjectView"
              x:DataType="viewModels:InspectorViewModel">
-    <!-- The Issues tab's "Whole project" card (design D): Refresh, the audio check and the export check as
-         its three verbs; the project's verdict and a row per arrangement (a click makes it the active one and
+    <!-- The Issues tab's "Whole project" card (design D): Refresh and the export check as
+         its two verbs; the project's verdict and a row per arrangement (a click makes it the active one and
          opens its findings); then what each on-demand check found, every finding a jump, an export finding with
          a fix carrying Fix BESIDE it (never inside the jump). The export verdict is the validator's own sentence
          in the colour of what it means: muted until the check has run, then success or danger. -->
@@ -19,13 +19,6 @@
                     AutomationProperties.Name="{localization:Loc Action_Refresh}"
                     ToolTip.Tip="{localization:Loc Inspector_Issues_RefreshTip}"
                     Command="{Binding Issues.RefreshIssuesCommand}" />
-            <Button x:Name="AudioLintRun" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
-                    Content="{localization:Loc Inspector_AudioLint_Run}"
-                    AutomationProperties.Name="{localization:Loc Inspector_AudioLint_Run}"
-                    ToolTip.Tip="{localization:Loc Inspector_AudioLint_RunTip}"
-                    Command="{Binding AudioLint.RunCommand}"
-                    IsEnabled="{Binding !AudioLint.IsRunning}"
-                    IsVisible="{Binding AudioLint.CanRun}" />
             <Button x:Name="ExportCheckRun" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
                     Content="{localization:Loc Inspector_Export_Check}"
                     AutomationProperties.Name="{localization:Loc Inspector_Export_Check}"
@@ -106,25 +99,6 @@
                                 <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowMuted"
                                            TextWrapping="Wrap" Text="{Binding Counts}" />
                             </Grid>
-                        </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </StackPanel>
-
-        <!-- the audio check -->
-        <StackPanel x:Name="AudioLintSection" Spacing="{StaticResource FireSpaceXxs}">
-            <TextBlock x:Name="AudioCheckTitle" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowHeading" Text="{localization:Loc Inspector_AudioLint_Title}" />
-            <TextBlock Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowMuted" TextWrapping="Wrap"
-                       Text="{Binding AudioLint.SummaryLine}" IsVisible="{Binding AudioLint.HasResult}" />
-            <ItemsControl x:Name="AudioLintFindings" ItemsSource="{Binding AudioLint.AudioFindings}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="viewModels:AudioLintFindingRow">
-                        <Button Theme="{StaticResource ColumnFlowRow}" Classes="ColumnFlowRow" Margin="0,0,0,2"
-                                AutomationProperties.Name="{Binding Description}"
-                                Command="{Binding $parent[UserControl].((viewModels:InspectorViewModel)DataContext).AudioLint.JumpToCommand}"
-                                CommandParameter="{Binding}">
-                            <TextBlock Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowBody" Text="{Binding Description}" />
                         </Button>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

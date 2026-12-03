@@ -463,6 +463,24 @@ function Publish-Launcher([string]$Destination, [string]$AppVersion) {
     return (Get-Item $exe).Length
 }
 
+# The MCP stdio bridge (DotCharter.McpBridge), published NativeAOT like the launcher
+# and copied into app/ beside the real app: an AI app starts it to reach the running
+# DotCharter over its named pipe. It adds no file at the top of the install.
+function Publish-McpBridge([string]$AppDir, [string]$AppVersion) {
+    $out = Join-Path $OutputDir 'staging-mcpbridge'
+    if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+    & dotnet publish (Join-Path $RepoRoot 'DotCharter.McpBridge/DotCharter.McpBridge.csproj') `
+        -c Release -r win-x64 -o $out "-p:Version=$AppVersion" -p:DotCharterPlugins=false -p:RestoreLockedMode=true | Out-Host   # never into the return value
+    if ($LASTEXITCODE -ne 0) { throw 'dotnet publish (MCP bridge, NativeAOT) failed.' }
+    $exe = Join-Path $out 'DotCharter.McpBridge.exe'
+    if (-not (Test-Path $exe)) { throw "The MCP bridge publish wrote no $exe." }
+    if (Test-Path (Join-Path $out 'DotCharter.McpBridge.dll')) {
+        throw 'The MCP bridge was published as a managed app (DotCharter.McpBridge.dll beside it), not NativeAOT.'
+    }
+    Copy-Item $exe (Join-Path $AppDir 'DotCharter.McpBridge.exe') -Force
+    return (Get-Item $exe).Length
+}
+
 # Lays the published app out as a split install: the app stays in app/, the
 # voice packs move to the top (the app points the native store there through
 # DOTCHARTER_VOICE_DIR), the readme is written.
@@ -1529,11 +1547,13 @@ $HeadlessUiFilter = @('--filter-class', '*UiPerfSmokeTests', '--filter-not-class
 # are '*<Class>' — the lint reads them by that shape.
 $HeadlessLayoutFilter = @(
     '--filter-class', '*InspectorProjectTabsUiPerfSmokeTests',
+    '--filter-class', '*CoverArtDialogsUiPerfSmokeTests',
     '--filter-class', '*NoteFingerPickStrumInspectorUiPerfSmokeTests',
     '--filter-class', '*RigFooterOneRowUiPerfSmokeTests',
     '--filter-class', '*UiSweepUiPerfSmokeTests',
     '--filter-class', '*AlignToRecordingDialogUiPerfSmokeTests',
     '--filter-class', '*SettingsConstructionUiPerfSmokeTests',
+    '--filter-class', '*SmallMovesConstructionUiPerfSmokeTests',
     '--filter-class', '*LinkedMeasuresConstructionUiPerfSmokeTests',
     '--filter-class', '*LinkDialogsUiPerfSmokeTests',
     '--filter-class', '*StatusRailNarrowWidthUiPerfSmokeTests',
@@ -1549,6 +1569,7 @@ $HeadlessLayoutFilter = @(
     '--filter-class', '*PlayModeSongListColumnsUiPerfSmokeTests',
     '--filter-class', '*PlaySetlistUiPerfSmokeTests',
     '--filter-class', '*DialogWindowFitUiPerfSmokeTests',
+    '--filter-class', '*FireButtonMigrationUiPerfSmokeTests',
     '--filter-class', '*RocksmithExportLayoutUiPerfSmokeTests',
     '--filter-class', '*SixStringDropFindingUiPerfSmokeTests',
     '--filter-class', '*OnboardingSystemCheckUiPerfSmokeTests',
@@ -1562,12 +1583,8 @@ $HeadlessLayoutFilter = @(
     '--filter-class', '*NoteShellUiPerfSmokeTests',
     '--filter-class', '*SoundShapeViewUiPerfSmokeTests',
     '--filter-class', '*NoteFooterUiPerfSmokeTests',
-    '--filter-class', '*AiChatPaneConstructionUiPerfSmokeTests',
-    '--filter-class', '*AiChatDockUiPerfSmokeTests',
+    '--filter-class', '*EditorSplitterSeamUiPerfSmokeTests',
     '--filter-class', '*InspectorTabStripUiPerfSmokeTests',
-    '--filter-class', '*AiChartReviewSizesUiPerfSmokeTests',
-    '--filter-class', '*AiChartReviewConstructionUiPerfSmokeTests',
-    '--filter-class', '*AiChartReviewTonesUiPerfSmokeTests',
     '--filter-class', '*LiveDetectionMonitorConstructionUiPerfSmokeTests',
     '--filter-class', '*GetReadyDropTunerUiPerfSmokeTests',
     '--filter-class', '*AlignBeatGridDialogUiPerfSmokeTests',
@@ -1592,6 +1609,7 @@ $HeadlessLayoutFilter = @(
     '--filter-class', '*InspectorConstructionUiPerfSmokeTests',
     '--filter-class', '*InterfaceScaleUiPerfSmokeTests',
     '--filter-class', '*KeybindsMidiUiPerfSmokeTests',
+    '--filter-class', '*KeybindsPresetUiPerfSmokeTests',
     '--filter-class', '*LaunchScreenCaptureUiPerfSmokeTests',
     '--filter-class', '*LibraryConstructionUiPerfSmokeTests',
     '--filter-class', '*PlayModeFlowRedesignUiPerfSmokeTests',
@@ -1634,8 +1652,10 @@ $HeadlessLayoutFilter = @(
     '--filter-class', '*InspectorGroupedTabsUiPerfSmokeTests',
     '--filter-class', '*InlineEditConstructionUiPerfSmokeTests',
     '--filter-class', '*IssuesTabCardsUiPerfSmokeTests',
+    '--filter-class', '*ChartProposalsBlockUiPerfSmokeTests',
     '--filter-class', '*MixerTabCardsUiPerfSmokeTests',
     '--filter-class', '*MixerStemsMidiCardsUiPerfSmokeTests',
+    '--filter-class', '*MixLevelRowsUiPerfSmokeTests',
     '--filter-class', '*MixerSoundRoutingUiPerfSmokeTests')
 $HeadlessSweepCultures = @('de-DE', 'ja-JP')
 
@@ -2332,6 +2352,7 @@ if (-not $SkipUi -or -not $SkipRigLab) {
     if (-not $SkipUi) {
         $publishRoots += Join-Path $RepoRoot 'DotCharter.UI/DotCharter.UI.csproj'
         $publishRoots += Join-Path $RepoRoot 'DotCharter.Launcher/DotCharter.Launcher.csproj'
+        $publishRoots += Join-Path $RepoRoot 'DotCharter.McpBridge/DotCharter.McpBridge.csproj'
     }
     if (-not $SkipRigLab) { $publishRoots += Join-Path $RepoRoot 'DotCharter.RigLab/DotCharter.RigLab.csproj' }
     Clear-ReleaseBuildOutputs $publishRoots
@@ -2355,6 +2376,8 @@ if (-not $SkipUi) {
     $launcherBytes = Publish-Launcher -Destination $publishDir -AppVersion $Version
     New-SplitInstallLayout -InstallDir $publishDir -AppDir $appDir
     Write-Ok ("launcher DotCharter.exe (NativeAOT, {0:N0} KB)" -f ($launcherBytes / 1KB))
+    $bridgeBytes = Publish-McpBridge -AppDir $appDir -AppVersion $Version
+    Write-Ok ("MCP bridge app\DotCharter.McpBridge.exe (NativeAOT, {0:N0} KB)" -f ($bridgeBytes / 1KB))
 
     # Bundle ffmpeg/yt-dlp into <publish>/tools before zipping so stem
     # Opus encoding + YouTube import work out of the box.

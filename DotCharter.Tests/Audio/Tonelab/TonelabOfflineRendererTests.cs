@@ -5,7 +5,7 @@ using DotCharter.Tone.Audio.Tonelab;
 namespace DotCharter.Tests.Audio.Tonelab;
 
 /// <summary>
-///     The AI tone check's real-game renderer: the DI pushed OFFLINE through tonelab's shared-memory exchange (the
+///     The offline renderer over the real game: the DI pushed OFFLINE through tonelab's shared-memory exchange (the
 ///     loopback mock renders input × gain, delayed), each tone applied first and the game's own tone restored after; and
 ///     the refusals — a live preview routing audio, a game on its own device, a session that is not ready, a route
 ///     claimed mid-batch — and the session's lease that keeps the native insert closed meanwhile.
@@ -26,7 +26,7 @@ public sealed class TonelabOfflineRendererTests
         var di = Enumerable.Range(0, 3000).Select(i => (float)Math.Sin(i * 0.03)).ToArray();
 
         var results = await new TonelabOfflineRenderer(session, null, ToneFiles)
-            .RenderAsync(di, [RsToneLoopFakes.MakeTone(RsToneLoopFakes.AmpA, 10), RsToneLoopFakes.MakeTone(RsToneLoopFakes.AmpB, 50)], Ct);
+            .RenderAsync(di, [GenerateFakes.MakeTone(GenerateFakes.AmpA, 10), GenerateFakes.MakeTone(GenerateFakes.AmpB, 50)], Ct);
 
         Assert.Equal(2, results.Count);
         var tail = (int)(TonelabOfflineRenderer.Tail.TotalSeconds * 48000);
@@ -51,7 +51,7 @@ public sealed class TonelabOfflineRendererTests
         var renderer = new TonelabOfflineRenderer(session, null, ToneFiles);
 
         Assert.Equal(GameRenderRefusals.LivePreview, renderer.Availability().Refusal);
-        var results = await renderer.RenderAsync([0f, 1f], [RsToneLoopFakes.MakeTone(RsToneLoopFakes.AmpA, 10)], Ct);
+        var results = await renderer.RenderAsync([0f, 1f], [GenerateFakes.MakeTone(GenerateFakes.AmpA, 10)], Ct);
 
         Assert.Equal(GameRenderRefusals.LivePreview, Assert.Single(results).Refusal);
         Assert.Empty(session.AppliedFiles);
@@ -74,7 +74,7 @@ public sealed class TonelabOfflineRendererTests
         using var audio = game.CreateAudio(128);
         var session = ReadyFor(game);
         session.Applied = () => session.RouteAudio(new object(), true);
-        var tones = new[] { RsToneLoopFakes.MakeTone(RsToneLoopFakes.AmpA, 10), RsToneLoopFakes.MakeTone(RsToneLoopFakes.AmpA, 20) };
+        var tones = new[] { GenerateFakes.MakeTone(GenerateFakes.AmpA, 10), GenerateFakes.MakeTone(GenerateFakes.AmpA, 20) };
 
         var results = await new TonelabOfflineRenderer(session, null, ToneFiles).RenderAsync(new float[512], tones, Ct);
 
@@ -90,7 +90,7 @@ public sealed class TonelabOfflineRendererTests
         var session = ReadyFor(game);
 
         var result = Assert.Single(await new TonelabOfflineRenderer(session, null, ToneFiles)
-            .RenderAsync([0f], [RsToneLoopFakes.MakeTone(RsToneLoopFakes.AmpA, 10)], Ct));
+            .RenderAsync([0f], [GenerateFakes.MakeTone(GenerateFakes.AmpA, 10)], Ct));
 
         Assert.Equal(GameRenderRefusals.NoAudioRing, result.Refusal);
         Assert.Contains("no shared memory", result.Detail, StringComparison.Ordinal);

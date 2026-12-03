@@ -86,9 +86,11 @@ public sealed partial class SongMetadataViewModel : DialogViewModel<bool>, ISong
         _history = history;
         _localization = localization;
         _logger = logger;
+        Cover = new CoverArtPart(sources.CoverImages, localization, logger);
 
         if (state.ActiveProject?.Chart is { } chart)
         {
+            Cover.Seed(sources.CoverImages?.ReadProjectCover(state.CurrentProjectPath, chart.CoverArtPath));
             _artist = chart.Artist.Trim();
             _songName = chart.SongName.Trim();
             _japaneseArtist = chart.JapaneseArtist.Trim();
@@ -129,6 +131,11 @@ public sealed partial class SongMetadataViewModel : DialogViewModel<bool>, ISong
     }
 
     public IReadOnlyList<string> GenreSuggestions { get; }
+
+    /// <summary>The cover tile; a new cover is written beside the project file on Save.</summary>
+    public CoverArtPart Cover { get; }
+
+    ICoverArtPart ISongMetadataScreen.Cover => Cover;
 
     public string ToolVersion => SongMetadataDefaults.ToolVersion;
 
@@ -292,6 +299,30 @@ public sealed partial class SongMetadataViewModel : DialogViewModel<bool>, ISong
         if (!string.IsNullOrWhiteSpace(genre)) Genre = genre.Trim();
     }
 
+    /// <summary>The cover path Save writes: unchanged unless the user set or removed the cover. A new
+    ///     cover that cannot be written keeps the old path.</summary>
+    private string SavedCoverPath(string current)
+    {
+        if (!Cover.IsUserChoice) return current;
+        if (Cover.Png is not { } png) return "";
+        try
+        {
+            return _sources.CoverImages.SaveProjectCover(_state.CurrentProjectPath, png) ?? Unsaved(current);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning(AppLogCategory.Project, "Writing the new cover failed; the old cover stays.", ex);
+            return current;
+        }
+    }
+
+    private string Unsaved(string current)
+    {
+        _logger.Warning(AppLogCategory.Project, "The new cover was not written: the project has no folder yet.");
+        _state.SetMessage(_localization["Status_CoverNeedsSavedProject"]);
+        return current;
+    }
+
     private void Save()
     {
         if (_state.ActiveProject?.Chart is not { } chart)
@@ -324,7 +355,8 @@ public sealed partial class SongMetadataViewModel : DialogViewModel<bool>, ISong
             Genre = Genre,
             KeyAccidentals = Math.Clamp(KeyAccidentals, -7, 7),
             KeyIsMinor = KeyIsMinor,
-            KeyLocked = KeyLocked
+            KeyLocked = KeyLocked,
+            CoverArtPath = SavedCoverPath(before.CoverArtPath)
         };
         var applied = _history.Do(new SetSongMetadataAction(chart, before, after));
         if (applied)

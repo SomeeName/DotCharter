@@ -256,8 +256,8 @@
       },
       "Microsoft.Extensions.AI.Abstractions": {
         "type": "Transitive",
-        "resolved": "10.5.1",
-        "contentHash": "nB0l3IlsVbNeUxsE7nZNb9GY8rP1OSeqpj0pseORPejt474HNKEauTWTLdSJPkSvPlRMxowZNMo6nyp7APAiSg=="
+        "resolved": "10.11.0",
+        "contentHash": "h4DX/TdJU4fk1GGaf19n6Kujkj6VXbGeL4UEOsQ8+ZJC5fVApPauokCtvBP684BYbczUYZQNfo1mbmyHG4WVSg=="
       },
       "Microsoft.Extensions.DependencyModel": {
         "type": "Transitive",
@@ -266,10 +266,10 @@
       },
       "Microsoft.Extensions.Logging.Abstractions": {
         "type": "Transitive",
-        "resolved": "10.0.12",
-        "contentHash": "+24lC4plfbEDNfLAdTV/SWKS7dW+16X4HdydO3R++134kSNTzcbYA4KpR1Hdh6uWisB8Za3AzwyOn+K+NxWIug==",
+        "resolved": "10.0.14",
+        "contentHash": "SwcbEBtkECq3D2oywvHkm46fyrX9Dd2JPWphDnHUc2+cUWR1Mdo41atAjh/9iZjgQxuvbKfZKXqostT/LZfefA==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.12"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.14"
         }
       },
       "Microsoft.ML.OnnxRuntime.DirectML": {
@@ -375,12 +375,13 @@
           "DotCharter.Analysis": "[1.0.0, )",
           "DotCharter.Core": "[1.0.0, )",
           "DotCharter.Localization": "[1.0.0, )",
+          "DotCharter.Mcp": "[1.0.0, )",
           "DotCharter.Presentation": "[1.0.0, )",
           "DotCharter.Rendering": "[1.0.0, )",
           "DotCharter.Services": "[1.0.0, )",
           "DotCharter.Tone": "[1.0.0, )",
           "DotCharter.Tone.UI": "[1.0.0, )",
-          "JuceSharp": "[1.4.3, )",
+          "JuceSharp": "[1.5.0, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.15, )",
           "Serilog": "[4.4.0, )",
           "Serilog.Sinks.Async": "[2.1.0, )",
@@ -396,7 +397,7 @@
         "type": "Project",
         "dependencies": {
           "DotCharter.Core": "[1.0.0, )",
-          "JuceSharp.Dsp": "[1.4.3, )"
+          "JuceSharp.Dsp": "[1.5.0, )"
         }
       },
       "dotcharter.core": {
@@ -404,6 +405,16 @@
       },
       "dotcharter.localization": {
         "type": "Project"
+      },
+      "dotcharter.mcp": {
+        "type": "Project",
+        "dependencies": {
+          "DotCharter.Core": "[1.0.0, )",
+          "DotCharter.Localization": "[1.0.0, )",
+          "DotCharter.Services": "[1.0.0, )",
+          "DotCharter.Tone": "[1.0.0, )",
+          "ModelContextProtocol.Core": "[2.4.0, )"
+        }
       },
       "dotcharter.presentation": {
         "type": "Project",
@@ -420,6 +431,7 @@
         "type": "Project",
         "dependencies": {
           "CommunityToolkit.Mvvm": "[8.4.2, )",
+          "DotCharter.Core": "[1.0.0, )",
           "DotCharter.Presentation": "[1.0.0, )",
           "DotCharter.Services": "[1.0.0, )"
         }
@@ -452,11 +464,11 @@
           "DotCharter.Core": "[1.0.0, )",
           "DotCharter.Localization": "[1.0.0, )",
           "DotCharter.Tone": "[1.0.0, )",
-          "JuceSharp": "[1.4.3, )",
-          "JuceSharp.AudioIo": "[1.4.3, )",
-          "JuceSharp.Dsp": "[1.4.3, )",
-          "JuceSharp.StemSeparation": "[1.4.3, )",
-          "JuceSharp.StemSeparation.Onnx": "[1.4.3, )",
+          "JuceSharp": "[1.5.0, )",
+          "JuceSharp.AudioIo": "[1.5.0, )",
+          "JuceSharp.Dsp": "[1.5.0, )",
+          "JuceSharp.StemSeparation": "[1.5.0, )",
+          "JuceSharp.StemSeparation.Onnx": "[1.5.0, )",
           "Microsoft.Data.Sqlite": "[10.0.15, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.15, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
@@ -475,9 +487,9 @@
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "DotCharter.Core": "[1.0.0, )",
           "DotCharter.Localization": "[1.0.0, )",
-          "JuceSharp": "[1.4.3, )",
-          "JuceSharp.AudioIo": "[1.4.3, )",
-          "JuceSharp.Dsp": "[1.4.3, )",
+          "JuceSharp": "[1.5.0, )",
+          "JuceSharp.AudioIo": "[1.5.0, )",
+          "JuceSharp.Dsp": "[1.5.0, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.15, )",
           "Serilog": "[4.4.0, )",
           "Serilog.Sinks.Async": "[2.1.0, )",
@@ -494,7 +506,7 @@
           "DotCharter.Core": "[1.0.0, )",
           "DotCharter.Localization": "[1.0.0, )",
           "DotCharter.Tone": "[1.0.0, )",
-          "JuceSharp": "[1.4.3, )",
+          "JuceSharp": "[1.5.0, )",
           "SkiaSharp": "[4.156.1, )"
         }
       },
@@ -507,7 +519,7 @@
       "jucesharp.audioio": {
         "type": "Project",
         "dependencies": {
-          "JuceSharp": "[1.4.3, )"
+          "JuceSharp": "[1.5.0, )"
         }
       },
       "jucesharp.dsp": {
@@ -516,17 +528,17 @@
       "jucesharp.stemseparation": {
         "type": "Project",
         "dependencies": {
-          "JuceSharp": "[1.4.3, )",
+          "JuceSharp": "[1.5.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.12, )"
         }
       },
       "jucesharp.stemseparation.onnx": {
         "type": "Project",
         "dependencies": {
-          "JuceSharp": "[1.4.3, )",
-          "JuceSharp.AudioIo": "[1.4.3, )",
-          "JuceSharp.Dsp": "[1.4.3, )",
-          "JuceSharp.StemSeparation": "[1.4.3, )",
+          "JuceSharp": "[1.5.0, )",
+          "JuceSharp.AudioIo": "[1.5.0, )",
+          "JuceSharp.Dsp": "[1.5.0, )",
+          "JuceSharp.StemSeparation": "[1.5.0, )",
           "Microsoft.AI.DirectML": "[1.15.4, )",
           "Microsoft.ML.OnnxRuntime.DirectML": "[1.24.4, )"
         }
@@ -636,6 +648,16 @@
         "requested": "[10.0.15, )",
         "resolved": "10.0.15",
         "contentHash": "KczR2nV7ooeimtZxAawPht/FJUHnX+uoWy7y4pba+iaRQBwUM2NwtiqZg+/FpZDHUf2RkkzveGkhMTWDNzmDUA=="
+      },
+      "ModelContextProtocol.Core": {
+        "type": "CentralTransitive",
+        "requested": "[2.4.0, )",
+        "resolved": "2.4.0",
+        "contentHash": "q98pZMlcxhsh0LpGXcT2ow7sGNveCPhDlJT3zJ7Cz5nNyPmPkm8P57dUIUpzv1w6qWbdSZcR/Z+RbZtNYjEmXQ==",
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "10.11.0",
+          "Microsoft.Extensions.Logging.Abstractions": "10.0.14"
+        }
       },
       "Serilog": {
         "type": "CentralTransitive",

@@ -19,8 +19,6 @@ Stem time-base consumers checked for #619:
 | Guitar roles | No | `Audio/StemSeparation/StemFolderProbe.cs` supplies the declared, resolved guitar path; `GuitarRoleStemService` derives from that file and keys its sidecar by its content. |
 | Tone match | No | `Ai/Match/StemIsolator.cs` signs the input song and checks its content-keyed cache, rather than looking for a sibling guitar file. |
 | Tone sections (proposal and matching) | No | `Ai/Match/Sections/ToneSectionProposer.cs` and `ToneSetMatcher.cs` use that same isolator for the requested song and time window. |
-| Tone generation from placed changes | No | `Editing/Tones/ToneGenerationRun.cs` captures declared project stem paths; no folder guess. |
-| AI tone generation, creator and feedback | No | `Ai/Generate/RsToneGenerator.cs`, `ToneCreator.cs` and `RsToneFeedbackLoop.cs` use the content-keyed isolator. |
 | Live note detection | No | `DotCharter.UI/ViewModels/Editor/LivePlayViewModel.Tick.cs` reads live input capture, never song stems (`LiveDetectionAudioSourceTests`). |
 
 - `Audio/Lyrics/` — **lyric auto-sync**: paste a song's lyrics, get every

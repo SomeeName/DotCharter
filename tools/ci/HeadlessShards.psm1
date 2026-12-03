@@ -87,12 +87,32 @@ function New-TestListingArgs([string[]]$DotnetTestArgs, [string[]]$Filter) {
 <#
     The argument list of one shard: the caller's prefix, the shard's filter,
     its TRX report and results folder; -ListTests appends `--list-tests` last
-    (New-TestListingArgs says why).
+    (New-TestListingArgs says why). A $HangDumpTimeout (MTP's format, `20m`)
+    adds the HangDump extension's flags to a run (never to a listing): a case
+    still running after that long gets the testhost dumped (a heap dump in the
+    results folder) and killed, and MTP prints the names of the tests that were
+    running into the shard's log (#1127).
 #>
-function New-TestShardArgs([string[]]$DotnetTestArgs, [string[]]$Filter, [string]$TrxName, [string]$ResultsDirectory, [switch]$ListTests) {
+function New-TestShardArgs([string[]]$DotnetTestArgs, [string[]]$Filter, [string]$TrxName, [string]$ResultsDirectory, [switch]$ListTests, [string]$HangDumpTimeout = '') {
     $argv = @($DotnetTestArgs) + @($Filter) + @('--report-xunit-trx', '--report-xunit-trx-filename', $TrxName, '--results-directory', $ResultsDirectory)
+    if ($HangDumpTimeout -and -not $ListTests) { $argv += @('--hangdump', '--hangdump-timeout', $HangDumpTimeout, '--hangdump-type', 'Heap') }
     if ($ListTests) { $argv += '--list-tests' }
     return [string[]]$argv
+}
+
+<#
+    Whether the test project named by `--project` in $DotnetTestArgs references
+    the MTP HangDump extension. A project without it rejects `--hangdump` as an
+    unknown option, so only a project that has it gets the flags.
+#>
+function Test-ShardHangDumpSupported([string[]]$DotnetTestArgs, [string]$WorkingDirectory) {
+    $argv = @($DotnetTestArgs)
+    $at = [Array]::IndexOf($argv, '--project')
+    if ($at -lt 0 -or $at + 1 -ge $argv.Count) { return $false }
+    $project = $argv[$at + 1]
+    if (-not [IO.Path]::IsPathRooted($project)) { $project = Join-Path $WorkingDirectory $project }
+    if (-not (Test-Path -LiteralPath $project -PathType Leaf)) { return $false }
+    return (Get-Content -LiteralPath $project -Raw).Contains('Microsoft.Testing.Extensions.HangDump')
 }
 
 <#
@@ -261,6 +281,11 @@ function Invoke-HeadlessShards {
     Starts one `dotnet test` per plan item and returns the runs, not waiting.
     A plan item names its classes (one exact --filter-class each) or, when it
     carries CommandArgs, gives its filter arguments itself (GateShards.psm1).
+    Each shard folder gets classes.txt (the plan's classes, one per line; a
+    remainder shard also runs every class its filter in args.txt leaves in) and
+    args.txt (the full `dotnet` command line), so a shard that hangs or dies
+    can be rebuilt and run alone (#1127). $HangDumpTimeout: see New-TestShardArgs;
+    it is applied only when the project has the HangDump extension.
 #>
 function Start-TestShards {
     param(
@@ -270,9 +295,11 @@ function Start-TestShards {
         [string]$Label,
         [string]$Culture = '',
         [string]$WorkingDirectory = (Get-Location).Path,
-        [switch]$ListTests
+        [switch]$ListTests,
+        [string]$HangDumpTimeout = '20m'
     )
     New-Item -ItemType Directory -Force -Path $ResultsDir | Out-Null
+    if ($HangDumpTimeout -and -not (Test-ShardHangDumpSupported $DotnetTestArgs $WorkingDirectory)) { $HangDumpTimeout = '' }
     $runs = @()
     $previousCulture = $env:DOTCHARTER_HEADLESS_CULTURE
     if ($Culture) { $env:DOTCHARTER_HEADLESS_CULTURE = $Culture }
@@ -285,8 +312,10 @@ function Start-TestShards {
             $filter = @()
             if ($shard.PSObject.Properties['CommandArgs'] -and $null -ne $shard.CommandArgs) { $filter = @($shard.CommandArgs) }
             else { foreach ($c in $shard.Classes) { $filter += @('--filter-class', $c) } }
-            $argv = New-TestShardArgs $DotnetTestArgs $filter $trxName $dir -ListTests:$ListTests
+            $argv = New-TestShardArgs $DotnetTestArgs $filter $trxName $dir -ListTests:$ListTests -HangDumpTimeout $HangDumpTimeout
             $line = ($argv | ForEach-Object { ConvertTo-CommandLineArgument $_ }) -join ' '
+            Set-Content -LiteralPath (Join-Path $dir 'classes.txt') -Value ([string[]]@($shard.Classes | Where-Object { $_ }))
+            Set-Content -LiteralPath (Join-Path $dir 'args.txt') -Value "dotnet $line"
             $out = Join-Path $dir 'stdout.log'; $err = Join-Path $dir 'stderr.log'
             $proc = Start-Process -FilePath 'dotnet' -ArgumentList $line -WorkingDirectory $WorkingDirectory `
                 -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow -PassThru
@@ -302,17 +331,100 @@ function Start-TestShards {
     return $runs
 }
 
+# The dotnet-stack global tool, or $null when it is not installed.
+function Get-ShardStackTool {
+    $command = Get-Command 'dotnet-stack' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($command) { return $command.Source }
+    $tool = Join-Path $env:USERPROFILE '.dotnet\tools\dotnet-stack.exe'
+    if (Test-Path -LiteralPath $tool) { return $tool }
+    return $null
+}
+
+<#
+    The DotCharter.Tests methods on the managed stacks in $StackText (dotnet-stack
+    report output), as Namespace.Class.Method, in first-seen order. An async
+    state machine frame (Class+<Method>d__7.MoveNext) is named by its method.
+    The suite's own entry point (TestEntryPoint) is left out.
+#>
+function Get-ShardStackTestFrames([string]$StackText) {
+    $names = New-Object 'System.Collections.Generic.List[string]'
+    $pattern = '!(?<type>DotCharter\.Tests\.[\w\.\+]+?)(?:\+<(?<async>\w+)>d__\d+\.MoveNext|\.(?<method>\w+))\('
+    foreach ($m in [regex]::Matches([string]$StackText, $pattern)) {
+        $method = if ($m.Groups['async'].Success) { $m.Groups['async'].Value } else { $m.Groups['method'].Value }
+        $name = $m.Groups['type'].Value + '.' + $method
+        if ($name.StartsWith('DotCharter.Tests.TestEntryPoint.')) { continue }
+        if (-not $names.Contains($name)) { $names.Add($name) }
+    }
+    return [string[]]$names.ToArray()
+}
+
+<#
+    Writes stacks.txt into a hung shard's folder before it is killed: every
+    process under the shard (the testhost and anything it started) reported by
+    dotnet-stack, each process bounded by $ToolSeconds and all of them together by
+    twice that (a process past the budget is listed, not sampled), so a loaded
+    box cannot hold the shard past its kill for minutes. On a loaded box
+    dotnet-stack can exit 0 without printing anything while a later call works
+    (#1162), so an empty report is asked for again until the process's bound is
+    spent. Without dotnet-stack the file says so and points at the MTP hang dump
+    the shard's --hangdump-timeout leaves in the same folder. Returns Path and
+    Tests (Get-ShardStackTestFrames).
+#>
+function Save-ShardHangStacks($Run, [string]$StackTool, [int]$ToolSeconds = 60) {
+    $dir = Split-Path -Parent $Run.StdOut
+    $path = Join-Path $dir 'stacks.txt'
+    $snapshot = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name -ErrorAction SilentlyContinue)
+    $ids = @(Get-ProcessTreeIds $Run.Process.Id $snapshot)
+    $text = New-Object 'System.Collections.Generic.List[string]'
+    $deadline = (Get-Date).AddSeconds(2 * $ToolSeconds)
+    if (-not $StackTool) {
+        $text.Add('dotnet-stack is not installed (dotnet tool install -g dotnet-stack), so no stacks were taken.')
+        $text.Add('The MTP hang dump (*.dmp) in this folder, written at the shard''s --hangdump-timeout, holds them instead.')
+    }
+    foreach ($id in $ids) {
+        if (-not $StackTool) { break }
+        $name = ($snapshot | Where-Object { [int]$_.ProcessId -eq $id } | Select-Object -First 1).Name
+        $out = Join-Path $dir "stack-$id.tmp"
+        $text.Add("=== process $id ($name) ===")
+        $left = [int]($deadline - (Get-Date)).TotalSeconds
+        if ($left -le 0) { $text.Add('Not sampled: the stack budget was spent.'); continue }
+        $until = (Get-Date).AddSeconds([Math]::Min($ToolSeconds, $left))
+        $calls = 0
+        try {
+            while ($true) {
+                $calls++
+                $p = Start-Process -FilePath $StackTool -ArgumentList "report -p $id" -RedirectStandardOutput $out `
+                    -RedirectStandardError "$out.err" -NoNewWindow -PassThru
+                $answered = $p.WaitForExit([Math]::Max(1, [int]($until - (Get-Date)).TotalMilliseconds))
+                if (-not $answered) { Stop-ProcessTree $p.Id; $text.Add("dotnet-stack gave no report in time (call $calls).") }
+                $report = @(foreach ($f in @($out, "$out.err")) { if (Test-Path -LiteralPath $f) { Get-Content -LiteralPath $f } })
+                foreach ($l in $report) { $text.Add([string]$l) }
+                if (-not $answered -or @($report | Where-Object { ([string]$_).Trim() }).Count -gt 0) { break }
+                Start-Sleep -Milliseconds 500
+                if ((Get-Date) -ge $until) { $text.Add("dotnet-stack printed nothing in $calls call(s)."); break }
+            }
+        }
+        catch { $text.Add("dotnet-stack failed: $($_.Exception.Message)") }
+        finally { Remove-Item -LiteralPath $out, "$out.err" -Force -ErrorAction SilentlyContinue }
+    }
+    Set-Content -LiteralPath $path -Value $text.ToArray()
+    return [pscustomobject]@{ Path = $path; Tests = [string[]]@(Get-ShardStackTestFrames ($text.ToArray() -join "`n")) }
+}
+
 <#
     Samples every run's process tree for its peak working set, waits for all
     of them, and fills in ExitCode, Elapsed, PeakBytes, LogPath and TrxPath
     ($null when the shard wrote none). PeakSumBytes, on every run, is the
-    peak of all of them together.
+    peak of all of them together. A shard that passes $ShardTimeout gets its
+    stacks saved (Save-ShardHangStacks, with $StackTool) before it is killed,
+    and the DotCharter.Tests methods on those stacks are printed and logged.
 #>
 function Wait-TestShards {
     param(
         [object[]]$Runs,
         [TimeSpan]$ShardTimeout = [TimeSpan]::FromMinutes(60),
-        [int]$SampleSeconds = 2
+        [int]$SampleSeconds = 2,
+        [string]$StackTool = (Get-ShardStackTool)
     )
     $runs = @($Runs)
     $peakSum = [long]0
@@ -330,8 +442,15 @@ function Wait-TestShards {
             }
             if ($bytes -gt $r.PeakBytes) { $r.PeakBytes = $bytes }
             $sum += $bytes
-            if (((Get-Date) - $r.Started) -gt $ShardTimeout) {
+            # Stacks once; a shard whose kill did not take is killed again on the next sample, never sampled again.
+            if ($r.TimedOut) { Stop-ProcessTree $r.Process.Id; try { $r.Process.Kill() } catch { } }
+            elseif (((Get-Date) - $r.Started) -gt $ShardTimeout) {
                 $r.TimedOut = $true
+                $hang = Save-ShardHangStacks $r $StackTool
+                $tests = if (@($hang.Tests).Count -gt 0) { @($hang.Tests) -join ', ' } else { '(none on a thread; see the hang dump)' }
+                $note = "[HeadlessShards] shard $($r.Index) hung. Test methods on its stacks: $tests. Stacks: $($hang.Path)"
+                Add-Member -InputObject $r -NotePropertyName HangNote -NotePropertyValue $note -Force
+                Write-Host $note
                 Stop-ProcessTree $r.Process.Id
             }
         }
@@ -352,6 +471,14 @@ function Wait-TestShards {
         $r.Elapsed = $r.Process.ExitTime - $r.Process.StartTime
         $text = @()
         foreach ($f in @($r.StdOut, $r.StdErr)) { if (Test-Path -LiteralPath $f) { $text += Get-Content -LiteralPath $f } }
+        if ($r.PSObject.Properties['HangNote']) { $text += $r.HangNote }
+        # The MTP hang dump lists the cases still running in <exe>_<pid>_hang.log, not on stdout.
+        foreach ($hangLog in @(Get-ChildItem -LiteralPath (Split-Path -Parent $r.StdOut) -Recurse -Filter '*_hang.log' -ErrorAction SilentlyContinue)) {
+            $running = @(Get-Content -LiteralPath $hangLog.FullName | Where-Object { $_ })
+            $note = "[HeadlessShards] shard $($r.Index) hang dump fired. Tests still running: $($running -join '; '). Dump and list: $($hangLog.DirectoryName)"
+            Write-Host $note
+            $text += $note
+        }
         if ($r.TimedOut) { $text += "[HeadlessShards] shard $($r.Index) passed the $($ShardTimeout.TotalMinutes)-minute deadlock detector and was KILLED." }
         Set-Content -LiteralPath $r.LogPath -Value $text
         if (-not (Test-Path -LiteralPath $r.TrxPath)) { $r.TrxPath = $null }
@@ -767,6 +894,7 @@ function Save-HeadlessFailureEvidence {
 Export-ModuleMember -Function Get-HeadlessClassName, Read-HeadlessTestListing, New-TestListingArgs, New-TestShardArgs, Get-HeadlessDiscovery, `
     Read-HeadlessShardWeights, New-HeadlessShardPlan, Invoke-HeadlessShards, Start-TestShards, Wait-TestShards, Merge-HeadlessTrx, `
     Write-HeadlessShardWeights, Stop-ProcessTree, ConvertTo-CommandLineArgument, `
+    Test-ShardHangDumpSupported, Get-ShardStackTool, Get-ShardStackTestFrames, Save-ShardHangStacks, `
     Get-HeadlessHarnessFaults, Test-HeadlessHarnessFault, Read-HeadlessTrxFailures, Get-HeadlessRaceRerunDecision, `
     New-HeadlessProcessStartInfo, Test-HeadlessExitAccepted, Read-HeadlessTrxCounts, Get-HeadlessIncompleteClasses, `
     New-HeadlessBlockingEntry, Resolve-HeadlessRetry, Get-HeadlessIsolationCandidates, Resolve-HeadlessIsolatedRun, `

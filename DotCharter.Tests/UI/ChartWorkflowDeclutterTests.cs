@@ -56,9 +56,9 @@ public sealed class ChartWorkflowDeclutterTests
     }
 
     [Theory]
-    [InlineData("Resources.resx", "Playback speed", "Practice tools")]
-    [InlineData("Resources.de-DE.resx", "Wiedergabetempo", "Übungswerkzeuge")]
-    [InlineData("Resources.ja-JP.resx", "再生速度", "練習ツール")]
+    [InlineData("Resources.resx", "Playback speed", "Practice setup")]
+    [InlineData("Resources.de-DE.resx", "Wiedergabetempo", "Übungs-Setup")]
+    [InlineData("Resources.ja-JP.resx", "再生速度", "練習セットアップ")]
     public void ToolbarFlyouts_NoLongerShareANameWithAMenu(string file, string speed, string practice)
     {
         var data = XDocument.Load(Path.Combine(Root, "DotCharter.Localization", file)).Root!.Elements("data")

@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:appControls="using:DotCharter.UI.Controls"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             xmlns:fire="clr-namespace:DotCharter.Tone.UI.Controls.Fire;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Controls.MixLevelRow"
+             ClipToBounds="False"
+             x:CompileBindings="True">
+    <!-- One mixer level row, the way a DAW channel reads: LABEL · FADER · VALUE · M · S.
+         The Mix popover and the Mixer tab's stem rows both use this, so the two read the same.
+         The value column is FIXED (a proportional read-out re-flows the row on every drag
+         frame), and a row without a mute or solo keeps the empty slot, so every fader in a
+         list starts and ends at the same x. The optional meter is a thin bar under the fader. No clip: the fader's thumb and its
+         shadow are taller than the row. -->
+    <Grid x:Name="RowGrid" Theme="{StaticResource FirePopoverRowGrid}" Classes="FirePopoverRow"
+          ColumnDefinitions="84,*,48,Auto,Auto" RowDefinitions="*,Auto"
+          ColumnSpacing="{StaticResource FirePopoverGapSlider}">
+        <TextBlock x:Name="RowLabel" Grid.Column="0" VerticalAlignment="Center"
+                   Theme="{StaticResource FirePopoverLabelText}" Classes="FirePopoverLabel"
+                   TextTrimming="CharacterEllipsis"
+                   Text="{Binding $parent[appControls:MixLevelRow].Label}" />
+        <Slider x:Name="RowSlider" Grid.Column="1" VerticalAlignment="Center"
+                Minimum="{Binding $parent[appControls:MixLevelRow].Minimum}"
+                Maximum="{Binding $parent[appControls:MixLevelRow].Maximum}"
+                TickFrequency="{Binding $parent[appControls:MixLevelRow].TickFrequency}"
+                IsSnapToTickEnabled="{Binding $parent[appControls:MixLevelRow].IsSnapToTickEnabled}"
+                AutomationProperties.Name="{Binding $parent[appControls:MixLevelRow].Label}"
+                Value="{Binding $parent[appControls:MixLevelRow].Value, Mode=TwoWay}"
+                appControls:ResetOnDoubleClick.DefaultValue="{Binding $parent[appControls:MixLevelRow].ResetValue}"
+                appControls:ResetOnDoubleClick.Command="{Binding $parent[appControls:MixLevelRow].ResetCommand}"
+                appControls:ResetOnDoubleClick.CommandParameter="{Binding $parent[appControls:MixLevelRow].ResetCommandParameter}" />
+        <fire:FireLevelMeter x:Name="RowMeter" Grid.Row="1" Grid.Column="1"
+                             SegmentCount="14" BarWidth="4" BarGap="2"
+                             MinBarHeight="3" MaxBarHeight="3" HeightCycle="1"
+                             HorizontalAlignment="Left" Margin="0,0,0,4"
+                             IsVisible="{Binding $parent[appControls:MixLevelRow].ShowsMeter}"
+                             ToolTip.Tip="{Binding $parent[appControls:MixLevelRow].MeterTip}"
+                             LevelDb="{Binding $parent[appControls:MixLevelRow].LevelDb}" />
+        <appControls:FixedDigitsTextBlock x:Name="RowValue" Grid.Column="2" VerticalAlignment="Center" Digits="1"
+                   Theme="{StaticResource FirePopoverValueText}" Classes="FirePopoverValue"
+                   Text="{Binding $parent[appControls:MixLevelRow].ValueText}" />
+        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
+                    Spacing="{StaticResource FirePopoverGapTight}">
+            <Panel Width="26">
+                <ToggleButton x:Name="MuteButton" Theme="{StaticResource FirePopoverChipToggle}" Classes="FirePopoverChip"
+                              Width="26" MinWidth="26" Padding="0"
+                              IsVisible="{Binding $parent[appControls:MixLevelRow].HasMute}"
+                              Content="{localization:Loc Toolbar_Mix_MuteShort}"
+                              ToolTip.Tip="{Binding $parent[appControls:MixLevelRow].MuteName}"
+                              AutomationProperties.Name="{Binding $parent[appControls:MixLevelRow].MuteName}"
+                              IsChecked="{Binding $parent[appControls:MixLevelRow].IsMuted, Mode=TwoWay}" />
+            </Panel>
+            <Panel Width="26">
+                <ToggleButton x:Name="SoloButton" Theme="{StaticResource FirePopoverChipToggle}" Classes="FirePopoverChip"
+                              Width="26" MinWidth="26" Padding="0"
+                              IsVisible="{Binding $parent[appControls:MixLevelRow].HasSolo}"
+                              IsEnabled="{Binding $parent[appControls:MixLevelRow].CanSolo}"
+                              Content="{localization:Loc Toolbar_Mix_SoloShort}"
+                              ToolTip.Tip="{Binding $parent[appControls:MixLevelRow].SoloName}"
+                              AutomationProperties.Name="{Binding $parent[appControls:MixLevelRow].SoloName}"
+                              IsChecked="{Binding $parent[appControls:MixLevelRow].IsSoloed, Mode=TwoWay}" />
+            </Panel>
+        </StackPanel>
+        <ContentControl x:Name="RowTrailing" Grid.Column="4" VerticalAlignment="Center"
+                        IsVisible="{Binding $parent[appControls:MixLevelRow].Trailing, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Content="{Binding $parent[appControls:MixLevelRow].Trailing}" />
+    </Grid>
+</UserControl>

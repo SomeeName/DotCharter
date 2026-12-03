@@ -531,7 +531,9 @@ Everything else is the list.
   shared `ResourceDictionary` (`Views/Panels/SongFacetTemplates.axaml`,
   `ResourceInclude`d by both views) and the `ColumnSort`/`FacetFunnel` button
   looks are ONE shared style file (`Styles/SongListHeaderStyles.axaml`,
-  `StyleInclude`d by both) — a second hand-written copy of either is the drift
+  `StyleInclude`d by both; the caption hover's descendant rule is
+  `Styles/SongListHeaderHoverStyles.axaml`, included on each CAPTION ROW's own `Border.Styles`,
+  because at view scope it attached to every TextBlock the view hosts, #428) — a second hand-written copy of either is the drift
   the unification exists to remove. Play Mode's RECORD keeps its ordinal
   ladder + `UpdatedOnly` toggle inside the RECORD caption's popover (the
   achievement exception: an unplayed song FAILS it). The search haystack on

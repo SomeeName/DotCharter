@@ -26,7 +26,8 @@ public sealed record SongMetadataFields(
     string AlbumSort = "",
     string DlcKey = "",
     double? PreviewStartMs = null,
-    bool KeyLocked = false)
+    bool KeyLocked = false,
+    string CoverArtPath = "")
 {
     public static SongMetadataFields From(ChartData chart)
     {
@@ -34,7 +35,7 @@ public sealed record SongMetadataFields(
             chart.JapaneseArtist, chart.JapaneseTitle, chart.AlbumName,
             chart.AlbumYear, chart.ReleaseDate, chart.Charter, chart.Genre,
             chart.KeyAccidentals, chart.KeyIsMinor, chart.Version,
-            chart.TitleSort, chart.AlbumSort, chart.DlcKey, chart.PreviewStartMs, chart.KeyLocked);
+            chart.TitleSort, chart.AlbumSort, chart.DlcKey, chart.PreviewStartMs, chart.KeyLocked, chart.CoverArtPath);
     }
 
     public void ApplyTo(ChartData chart)
@@ -57,6 +58,7 @@ public sealed record SongMetadataFields(
         chart.DlcKey = DlcKey;
         chart.PreviewStartMs = PreviewStartMs;
         chart.KeyLocked = KeyLocked;
+        chart.CoverArtPath = CoverArtPath;
     }
 }
 

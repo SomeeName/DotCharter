@@ -18,7 +18,7 @@ namespace DotCharter.Presentation.Screens.Settings;
 ///     which also puts back what is being drawn.
 /// </summary>
 public sealed partial class GraphicsSettingsViewModel : ObservableObject,
-    IGraphicsSettingsScreen, ISettingsTab, ISettingsChangeSource, IDisposable
+    IGraphicsSettingsScreen, ISettingsTab, ISettingsChangeSource, ISettingsPagedTab, ISettingsCuratedTab, IDisposable
 {
     private static readonly int[] FpsSteps = [30, 60, 120, 144, 240];
 

@@ -34,7 +34,6 @@ phrases tell the player how to play the part. Sections and phrases also split th
 9. **Arrangements.** The active arrangement and difficulty level, other arrangements as ghosts, and the vocal track.
 10. **Chart sound.** Plays the charted notes, to check them by ear.
 11. **Loop.** Loops the marked region.
-12. **AI chat.** Shows the AI chat panel.
 <!-- /guide:callouts -->
 
 ### The Inspector
@@ -91,8 +90,19 @@ preview**.
 
 ### 1. Import the audio
 
-1. Choose **File ▸ New project…** Pick the song's audio file and fill in title, artist and the
-   arrangement's tuning. DotCharter copies the audio into the project folder.
+1. Choose **File ▸ New project…** The audio file picker opens first: a chart is timed to its song,
+   so a new project always starts from the song's audio file. Cancel the picker and nothing is
+   created. After you pick a file, the New project dialog opens with title and artist read from it.
+   Check them and the arrangement's tuning, then choose **Create**. To use a different file, choose
+   **Change audioâ€¦**: the file picker opens again and the new file's tags fill the form. Cancel it
+   and the form stays as it was. DotCharter copies the audio into the project folder.
+   The cover at the top of the dialog is the one stored in the audio file. To use another picture,
+   click the cover (or the empty square) and pick an image, or drag a PNG, JPEG or WebP file onto it.
+   A crop step opens: drag the picture and zoom with the mouse wheel or the slider until the square
+   shows what you want, then choose **Use this crop**. The cover is saved as a 512 × 512 PNG in the
+   project folder. A picture smaller than that still works, but the dialog warns that it may look soft.
+   **Remove** leaves the project without a cover. You can change the cover later the same way under
+   **File ▸ Song metadata…**
 2. For an existing project without audio, use **File ▸ Audio ▸ Attach audio…**
 3. If you already have a chart in another format, use **File ▸ Import** instead. It reads Guitar Pro,
    Editor on Fire, arrangement XML or MIDI.
@@ -157,6 +167,10 @@ Everything snaps to beats, so the beat map comes first.
    unencrypted package with the RS7String 7-string mod. For a standard chart, press **Export DLC
    Builder project…** in that box. It writes the chart as a DLC Builder project (`.rs2dlc`) with
    its Rocksmith XML into a folder you pick. Open it in DLC Builder and build the package there.
+   Tick **Hardest level only** beside the button to write one level with every note, so DLC Builder
+   can generate the difficulty levels. The box starts from **Settings ▸ Import & export**, which also
+   covers the DTRS XML folder written on every save. Your chart keeps its levels, and a Rocksmith
+   package always has dynamic difficulty.
 
 ## Every menu
 
@@ -204,7 +218,6 @@ something is selected. Each row shows its shortcut on the right, if it has one.
 3. **Guitar Pro.** Writes the chart as a Guitar Pro file.
 4. **Editor on Fire.** Writes an Editor on Fire project.
 5. **Sheet music PDF.** Prints the chart as notation and tab to a PDF.
-6. **Screenshot highway.** Saves a picture of the 3D highway (F12).
 <!-- /guide:callouts -->
 
 ### Edit
@@ -340,12 +353,11 @@ Each row shows its shortcut and is enabled while something is selected. A row re
 <!-- guide:callouts menu-tools -->
 1. **Generate.** Lets the app write hand positions, hand shapes, the COUNT and END phrases and difficulty levels. See below.
 2. **Fix & clean up.** The quality report first, then the tools that repair and polish a chart. See below.
-3. **AI chat.** Opens the AI chat panel. You can ask for fingering, hand positions, chord names, sections or tones, or ask a question about the chart. See below.
-4. **Repeats.** Keeps parts that come back the same. It copies a phrase to its repeats and links identical measures. See below.
-5. **Tones.** Tone designer, rig and tuner.
-6. **Showlights editor.** Edits the stage lights that play with the song in the 3D view.
-7. **Compare with the saved version.** Shows what differs between the open chart and a saved one.
-8. **Check every chart in the library.** Checks every project in a folder and can fix them.
+3. **Repeats.** Keeps parts that come back the same. It copies a phrase to its repeats and links identical measures. See below.
+4. **Tones.** Tone designer, rig and tuner.
+5. **Showlights editor.** Edits the stage lights that play with the song in the 3D view.
+6. **Compare with the saved version.** Shows what differs between the open chart and a saved one.
+7. **Check every chart in the library.** Checks every project in a folder and can fix them.
 <!-- /guide:callouts -->
 
 #### Tools ▸ Generate
@@ -381,10 +393,6 @@ The first row is one command for both scopes. With notes or chords selected, it 
 
 **Apply DLC Builder fixes** replaces the arrangement's levels, chord templates and phrases with the ones DLC Builder builds, so DotCharter never runs it for you. It is also on a right-click of the empty highway.
 
-#### Tools ▸ AI chat
-
-The AI fix rows are tasks of the AI chat panel. They are fingering only, hand positions and fingering, hand positions only, and chord names in the EOF or the musical style. Pick one in the panel's task list and press Send. With an empty box it runs as the old row did, and typing words steers it. The command palette still lists each old row and starts its task in the panel. Every task needs a provider set up in **Settings ▸ AI**. The panel's own AI settings button opens it. The tasks work on the scope the panel names, which is the selection, a section or the whole arrangement. They hold their proposals in a review card for you to accept.
-
 #### Tools ▸ Repeats
 
 ![Tools ▸ Repeats](images/menu-tools-repeats.png)
@@ -395,15 +403,14 @@ The AI fix rows are tasks of the AI chat panel. They are fingering only, hand po
 3. **Linked measures.** Lists the song's link groups. You can rename one, unlink it or go to a placement.
 <!-- /guide:callouts -->
 
-#### Tools ▸ Tones
+#### Tools ▸ Tone & audio
 
-![Tools ▸ Tones](images/menu-tools-tone.png)
+![Tools ▸ Tone & audio](images/menu-tools-tone.png)
 
 <!-- guide:callouts menu-tools-tone -->
 1. **Tone designer.** Edits the tones the song switches between.
 2. **Rig.** Opens the tone rig.
-3. **Generate tones with AI.** Asks your AI provider for one tone per tone change.
-4. **Tuner.** Tunes your instrument to the arrangement's tuning.
+3. **Tuner.** Tunes your instrument to the arrangement's tuning.
 <!-- /guide:callouts -->
 
 ### View
@@ -430,10 +437,9 @@ The AI fix rows are tasks of the AI chat panel. They are fingering only, hand po
 1. **Inspector.** Properties of the selection.
 2. **3D preview.** The highway as a player sees it.
 3. **Sheet music.** Notation and tab under the timeline.
-4. **AI chat.** Ask an AI assistant about fingering, hand positions and sections.
-5. **Mixer.** Levels of the separated stems.
-6. **Other arrangements: show stacked.** The other arrangements, stacked under this one.
-7. **Riff library.** Saved riffs to drop back into a chart.
+4. **Mixer.** Levels of the separated stems.
+5. **Other arrangements: show stacked.** The other arrangements, stacked under this one.
+6. **Riff library.** Saved riffs to drop back into a chart.
 <!-- /guide:callouts -->
 
 #### View ▸ Rows

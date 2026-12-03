@@ -320,6 +320,38 @@ public sealed class RocksmithExportLayoutUiPerfSmokeTests(ITestOutputHelper outp
         }), CancellationToken.None);
     }
 
+    /// <summary>#1155: the box beside "Export DLC Builder project" is whole inside the amber box in every variant that shows it.</summary>
+    [Theory]
+    [MemberData(nameof(Sizes))]
+    public async Task TheHardestLevelBox_IsMeasured_InsideTheAmberBox(int width, int height)
+    {
+        var shown = 0;
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            foreach (var variant in FakeRocksmithExportScreen.Variants)
+            {
+                WithDialog(variant.Create(), width, height, (view, window) =>
+                {
+                    var box = view.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "DlcBuilderHardestLevelOnlyCheck");
+                    if (!box.IsEffectivelyVisible) return;
+                    shown++;
+                    box.BringIntoView();
+                    Dispatcher.UIThread.RunJobs();
+                    Capture(window, $"rocksmith-export-hardest-{variant.Name.ToLowerInvariant()}-{width}x{height}.png");
+                    var frame = RectIn(view.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PlainPackageWarning"), view);
+                    var button = RectIn(view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ExportDlcBuilderProjectButton"), view);
+                    var rect = RectIn(box, view);
+                    Assert.True(rect.Width > 40 && rect.Height > 10, $"the box measured {rect}");
+                    Assert.True(frame.Contains(rect), $"{variant.Name}: the box {rect} leaves the frame {frame}");
+                    Assert.False(rect.Intersects(button), $"{variant.Name}: the box {rect} covers the button {button}");
+                    var text = box.GetVisualDescendants().OfType<TextBlock>().First();
+                    Assert.True(text.DesiredSize.Width <= text.Bounds.Width + text.Margin.Left + text.Margin.Right + 0.5, "the label is cut");
+                });
+            }
+        }, CancellationToken.None);
+        Assert.True(shown > 0, "no variant shows the box");
+    }
+
     private static void Capture(Window window, string file)
     {
         var dir = Environment.GetEnvironmentVariable("DOTCHARTER_RIG_CAPTURE_DIR");

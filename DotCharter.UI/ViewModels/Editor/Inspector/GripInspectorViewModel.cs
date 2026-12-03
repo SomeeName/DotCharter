@@ -67,6 +67,9 @@ public sealed partial class GripInspectorViewModel : ViewModelBase, IDisposable
     public bool CanEditGrip => _targets.Shapes.Count > 0;
     public bool InvertStrings => _state.InvertStrings;
     public int StringCount => _arrangement?.StringCount ?? 6;
+
+    /// <summary>The arrangement's string colour layout for the board, rebuilt when the arrangement changes.</summary>
+    public StringColorLayout ColorLayout { get; private set; } = StringColorLayout.Standard(StandardOpenStrings.DefaultStringCount);
     public int Capo => _arrangement?.Capo ?? 0;
     public StringEditMask Mask => _state.StringEditMask;
     public IReadOnlyList<string> TuningNames { get; private set; } = [];
@@ -250,7 +253,8 @@ public sealed partial class GripInspectorViewModel : ViewModelBase, IDisposable
         ResolvePrimaryShape();
         OnPropertyChanged(nameof(IsAvailable));
         TuningNames = TuningDisplayNames.For(arrangement) ?? [];
-        Notify(nameof(TuningNames), nameof(StringCount), nameof(Capo));
+        ColorLayout = StringColorLayout.Of(arrangement);
+        Notify(nameof(TuningNames), nameof(StringCount), nameof(ColorLayout), nameof(Capo));
         ResolveTargets();
         RefreshProjection();
         RefreshRun();

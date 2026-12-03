@@ -7,7 +7,7 @@ namespace DotCharter.Tone.Audio.Equalizer;
 ///         Data, not markup. The picker, the "Custom" badge and the section all
 ///         read this one table, so a preset added here appears in the UI with no
 ///         second list to keep in step — the same rule
-///         <c>GameplaySettingsCatalog</c> and <c>GetReadyKeys</c> follow.
+///         <c>GetReadyKeys</c> follows.
 ///     </para>
 ///     <para>
 ///         The KEYS are stable identifiers (they are persisted in

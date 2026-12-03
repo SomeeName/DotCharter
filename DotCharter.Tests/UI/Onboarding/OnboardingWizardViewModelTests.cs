@@ -251,6 +251,32 @@ public sealed class OnboardingWizardViewModelTests
         Assert.True(rig.Vm.HasAudioTestStatus);
     }
 
+    /// <summary>The test sound plays at the built-in level with the user's clap at 0 %,
+    /// and leaving the page or closing the wizard gives the 0 % back.</summary>
+    [Fact]
+    public void Audio_TestClick_PlaysAtFullLevel_UntilThePageIsLeftOrTheWizardCloses()
+    {
+        var rig = new OnboardingWizardRig();
+        rig.Engine.SetClickVolumes(1.0, 0.0);
+        rig.Vm.Open();
+        rig.Advance(2);           // Library, then Audio
+
+        rig.Vm.TestAudioCommand.Execute(null);
+        rig.Vm.TestAudioCommand.Execute(null);
+        Assert.Equal(1, rig.Engine.FullClapHolds);
+        Assert.Equal(1.0, rig.Engine.ClapLevelSent);
+
+        rig.Advance();            // Input
+        Assert.Equal(0, rig.Engine.FullClapHolds);
+        Assert.Equal(0.0, rig.Engine.ClapLevelSent);
+
+        rig.Vm.BackCommand.Execute(null);
+        rig.Vm.TestAudioCommand.Execute(null);
+        Assert.Equal(1, rig.Engine.FullClapHolds);
+        rig.Vm.RequestClose();
+        Assert.Equal(0, rig.Engine.FullClapHolds);
+    }
+
     [Fact]
     public void Audio_Next_CommitsThroughTheSettingsPagesSave()
     {

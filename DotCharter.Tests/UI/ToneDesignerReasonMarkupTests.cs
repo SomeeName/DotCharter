@@ -68,13 +68,13 @@ public sealed class ToneDesignerReasonMarkupTests
     }
 
     /// <summary>
-    ///     The two label columns of the editor's rows share ONE literal — that
-    ///     shared column is what gives them one left edge — and it is wide
-    ///     enough for the German captions. `DlgLabel` WRAPS rather than trims,
-    ///     so a label a couple of pixels over becomes two lines beside a slider.
+    ///     The Volume row's label column is wide enough for the German caption.
+    ///     `DlgLabel` WRAPS rather than trims, so a label a couple of pixels over
+    ///     becomes two lines beside a slider. The descriptors' label stands above
+    ///     its boxes (#1151): beside it they were too narrow for their names.
     /// </summary>
     [Fact]
-    public void TheEditorsLabelColumn_IsOneLiteral_WideEnoughForGerman()
+    public void TheVolumeLabelColumn_IsWideEnoughForGerman()
     {
         var rows = Doc.Descendants(XName.Get("Grid", Ns))
             .Select(e => Attr(e, "ColumnDefinitions"))
@@ -82,8 +82,7 @@ public sealed class ToneDesignerReasonMarkupTests
                                       d.StartsWith("118,", StringComparison.Ordinal)))
             .ToList();
 
-        Assert.Equal(2, rows.Count);
-        Assert.All(rows, d => Assert.StartsWith("118,", d!, StringComparison.Ordinal));
+        Assert.StartsWith("118,", Assert.Single(rows)!, StringComparison.Ordinal);
     }
 
     // ---- helpers -----------------------------------------------------------

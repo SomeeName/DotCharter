@@ -118,10 +118,14 @@ public sealed class HandShapeImprovementEquivalenceTests
 
             if (i + 1 < orderedHandShapes.Count)
             {
+                // #1067 changed this step on purpose (the D15 gap, and never back onto a sound the
+                // shape covered); the reference takes it too.
                 var nextHandShape = orderedHandShapes[i + 1];
-                var minGap = OldGetBeatFraction(handShape.EndPosition, beats, 8);
-                var latestEnd = nextHandShape.Position - minGap;
-                if (latestEnd > handShape.Position && handShape.EndPosition > latestEnd)
+                var latestEnd = nextHandShape.Position - gaps.RequiredGap(handShape);
+                var floor = level.Notes.Select(n => n.Position).Concat(level.Chords.Select(c => c.Position))
+                    .Where(p => p >= handShape.Position && p < originalEnd)
+                    .DefaultIfEmpty(handShape.Position).Max();
+                if (latestEnd > floor && handShape.EndPosition > latestEnd)
                     handShape.EndPosition = latestEnd;
             }
 

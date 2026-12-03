@@ -50,13 +50,13 @@ public static class FretboardConstants
     ];
 
     /// <summary>
-    ///     String <paramref name="stringIndex" />'s colour on an instrument of
-    ///     <paramref name="stringCount" /> strings — THE lookup every 3D surface uses, so a
+    ///     String <paramref name="stringIndex" />'s colour on an instrument laid out as
+    ///     <paramref name="layout" /> — THE lookup every 3D surface uses, so a
     ///     7-string's low E stays red and its low B is grey. See
     ///     <see cref="StringColorSlots" />.
     /// </summary>
-    public static Color StringColorFor(int stringIndex, int stringCount)
-        => StringColors[StringColorSlots.For(stringIndex, stringCount)];
+    public static Color StringColorFor(int stringIndex, StringColorLayout layout)
+        => StringColors[StringColorSlots.For(stringIndex, layout)];
 
     /// <summary>
     ///     Maps a string index to its VERTICAL row in the highway string stack

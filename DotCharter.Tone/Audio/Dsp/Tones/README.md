@@ -15,6 +15,8 @@ deterministic, zero I/O beyond the embedded catalogue. This folder is Phase 0
 - `RsToneJsonParser.cs` — raw JSON string → `RsTone`. `TryParse` (false only on
   non-JSON / missing `GearList`), `Parse(PsarcToneDefinition)` (throw-free
   bridge), `ParseVolume` (ports Rocksmith2014.NET `volumeFromString`).
+- `RsToneXmlWriter.cs` — `RsTone` → the Toolkit's `Tone2014` DataContract XML, which
+  DLC Builder reads too (no skins).
 - `RsToneJsonWriter.cs` — the inverse: `RsTone` → manifest-compatible tone JSON
   body (Rocksmith2014.NET `ToneDto` shape: `Volume` as `"0.000"` STRING,
   `IsCustom:true`, `NameSeparator " - "`, sparse `Rack1..4`/`PrePedal1..4`/
@@ -49,16 +51,9 @@ when the mirror updates; keep this note and the count constants in
 
 ## Generating a tone from audio (`ToneFromAudioBuilder`)
 
-The owner's rule for the feature: **the tone PLACEMENT is not generated** — the
-charter places a tone change on the timeline and the app builds the tone from the
-audio in that span. `DotCharter.Analysis/Tone/ToneAudioProfile` is the contract
-between the two halves (span → measurements); this folder owns the second half
-(measurements → `RsTone`).
-
-`ToneFromAudioBuilder.Build(profile, catalog, key, name)` returns a
-`ToneSuggestion` (tone + `ToneArchetype` + a one-line English rationale) rather
-than a bare `RsTone`: the charter did not choose this gear, so the UI needs the
-archetype to branch on and something to show them about why.
+No command uses it any more: the Tone designer's estimate was removed (#1143). It stays as the
+rule-based baseline the audio eval (`Ai/AudioEval/AudioEvalTests`) scores new tone work against.
+`DotCharter.Analysis/Tone/ToneAudioProfile` holds the measurements; this half turns them into an `RsTone`.
 
 **It is a STARTING POINT, not a recovered rig.** The audio measured is already
 through somebody's amp, a room, a mix bus and usually a stem separator. Do not

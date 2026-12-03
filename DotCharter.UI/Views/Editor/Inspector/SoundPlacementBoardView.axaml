@@ -23,6 +23,7 @@
                                  Role="MoveNote"
                                  Chord="{Binding Staged.Placement.PreviewChord}"
                                  StringCount="{Binding NoteStringCount}"
+                                 ColorLayout="{Binding NoteColorLayout}"
                                  FlipStrings="{Binding ProjectState.FlipStrings}"
                                  TuningNames="{Binding NoteTuningNames}"
                                  Mask="{Binding ProjectState.StringEditMask}"

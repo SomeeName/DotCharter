@@ -103,6 +103,7 @@ public sealed class SliderWheelPolicyTests
         var app = UiSourceTree.ReadAllText(SourcePath("DotCharter.UI/App.axaml.cs"));
         Assert.Contains("SliderWheelPolicy.Apply()", app);
         Assert.Contains("PopupBringIntoViewPolicy.Apply()", app);
+        Assert.Contains("PopupWheelPolicy.Apply()", app);
     }
 
     private static string SourcePath(string relative) =>

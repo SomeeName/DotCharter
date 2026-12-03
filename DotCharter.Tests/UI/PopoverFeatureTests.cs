@@ -336,34 +336,6 @@ public sealed class PopoverFeatureTests
 
     // ── the chips that light from live state ────────────────────────────────
 
-    [Fact]
-    public void QuickBalance_lightsWhicheverMixIsActuallySet()
-    {
-        var h = new Harness();
-
-        h.Transport.SetMixBalanceCommand.Execute("even");
-        Assert.True(h.Transport.IsMixEven);
-        Assert.False(h.Transport.IsMixSongOnly);
-        Assert.False(h.Transport.IsMixGuitarOnly);
-
-        h.Transport.SetMixBalanceCommand.Execute("guitar");
-        Assert.True(h.Transport.IsMixGuitarOnly);
-        Assert.False(h.Transport.IsMixEven);
-
-        // …and dragging a slider off the preset un-lights it, which a
-        // remembered "which chip did I press" flag would not.
-        h.Transport.SongVolume = 0.4;
-        Assert.False(h.Transport.IsMixGuitarOnly);
-
-        // MASTER is deliberately not part of the balance: it scales the whole
-        // output bus, so it changes how loud the mix is, never which mix it is.
-        // Driving these from master is what made "guitar only" set the bus to
-        // zero and silence the guitar it was isolating.
-        h.Transport.SetMixBalanceCommand.Execute("guitar");
-        h.Transport.Volume = 0.4;
-        Assert.True(h.Transport.IsMixGuitarOnly);
-    }
-
     /// <summary>The speed presets light from the LIVE speed, through a converter
     /// that parses its parameter INVARIANTLY — "0.65" is 0.65 on a German
     /// locale, where the current culture would read it as 65.</summary>
@@ -388,7 +360,6 @@ public sealed class PopoverFeatureTests
     // ── the strings all of it needs ─────────────────────────────────────────
 
     [Theory]
-    [InlineData("Toolbar_Popover_Live")]
     [InlineData("Toolbar_Mix_NoInput")]
     [InlineData("Toolbar_FxChain_On")]
     [InlineData("Toolbar_FxChain_Add")]

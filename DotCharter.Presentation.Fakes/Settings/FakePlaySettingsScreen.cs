@@ -11,6 +11,17 @@ public sealed partial class FakePlaySettingsScreen : ObservableObject, IPlaySett
     [ObservableProperty] private bool _gameplayClapsEnabled;
     [ObservableProperty] private bool _gameplayRockMeterEnabled;
     [ObservableProperty] private int _stringOrderIndex;
+    [ObservableProperty] private bool _useInGameTones;
+    [ObservableProperty] private int _hitWindowIndex = 1;
+    [ObservableProperty] private int _chordStrictnessIndex = 1;
+    [ObservableProperty] private bool _useCqtVerifier = true;
+    [ObservableProperty] private bool _judgeBends = true;
+    [ObservableProperty] private bool _judgeSlides;
+    [ObservableProperty] private bool _judgeVibrato;
+    [ObservableProperty] private bool _showDetectionMonitor;
+    [ObservableProperty] private int _resumeRewindIndex;
+    [ObservableProperty] private bool _isSpeedLadderEnabled;
+    [ObservableProperty] private bool _showGameplayToneHud = true;
 
     private FakePlaySettingsScreen()
     {
@@ -39,7 +50,15 @@ public sealed partial class FakePlaySettingsScreen : ObservableObject, IPlaySett
         GameplayMetronomeEnabled = true,
         GameplayClapsEnabled = true,
         GameplayRockMeterEnabled = true,
-        StringOrderIndex = 1
+        StringOrderIndex = 1,
+        UseInGameTones = true,
+        HitWindowIndex = 2,
+        ChordStrictnessIndex = 2,
+        JudgeSlides = true,
+        JudgeVibrato = true,
+        ShowDetectionMonitor = true,
+        ResumeRewindIndex = 3,
+        IsSpeedLadderEnabled = true
     };
 
     public IReadOnlySet<string> HiddenKeys { get; } = new HashSet<string>();

@@ -199,8 +199,8 @@ public sealed class ButtonControlThemeTests
         }
 
         var shared = bySelector.Where(kv => kv.Value.Count > 1).ToList();
-        Assert.True(shared.Count >= 10, $"only {shared.Count} rules are shared between themes — expected the Compact, " +
-                                        "Danger and Primary copies; the walk is broken");
+        Assert.True(shared.Count >= 7, $"only {shared.Count} rules are shared between themes — expected the Compact, " +
+                                        "Danger and FirePrimary/FireCta copies; the walk is broken");
         var drifted = shared
             .Where(kv => kv.Value.Select(v => v.Body).Distinct(StringComparer.Ordinal).Count() > 1)
             .Select(kv => $"'{kv.Key}' differs between {string.Join(", ", kv.Value.Select(v => v.Theme))}")

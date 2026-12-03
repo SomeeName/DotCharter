@@ -28,11 +28,13 @@ public sealed class UnusedResxKeyTests
         // The event dialog's catalogue labels: Dialog_SectionName_<section> and Dialog_EventName_<code>, English where none.
         "Dialog_EventName_", "Dialog_Export_Stage_", "Dialog_SectionName_",
         // A rig knob or picker entry: DspParamText.KeyOf builds DspLabel_<letters and digits of the engine's name>.
-        "DspLabel_", "EofLoss_",
+        "DspLabel_",
         // Fix chart lists what each operation changed: FixChartChangeKey builds FixChart_Change_<label> from the operation's label.
         "FixChart_Change_", "History_",
         "Inspector_EqPreset_", "Inspector_EqTypeName_", "Inspector_EqTypeShort_",
         "Inspector_Queue_Filter_", "Inspector_RepeatReason_",
+        // A keybind preset's name: KeybindPresetOptionViewModel.LabelKey builds Keybind_Preset_<KeybindPreset>.
+        "Keybind_Preset_",
         // Link identical measures shows why it refused: LinkCreate_<LinkCreateRefusal>.
         "LinkCreate_",
         // A built-in match pattern's name: MatchPatternCatalog.DisplayName builds Pattern_Builtin_<id> from the pattern id.

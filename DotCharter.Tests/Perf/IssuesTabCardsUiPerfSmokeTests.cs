@@ -9,9 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using DotCharter.Localization;
-using DotCharter.Services.Editing.Quality;
 using DotCharter.Services.Editing.Selection;
-using DotCharter.Services.Parsing.Eof;
 using DotCharter.UI;
 using DotCharter.UI.Controls;
 using DotCharter.UI.ViewModels.Editor;
@@ -24,12 +22,12 @@ using Microsoft.Extensions.DependencyInjection;
 namespace DotCharter.Tests.Perf;
 
 /// <summary>
-///     Inspector design D: the Issues tab is four cards on one <see cref="ColumnFlowPanel" /> (Findings, Fixes,
-///     Whole project and Review, the Editor on Fire round trip), as many side by side as the pane is wide, the rest
+///     Inspector design D: the Issues tab is three cards on one <see cref="ColumnFlowPanel" /> (Findings, Fixes and
+///     Whole project), as many side by side as the pane is wide, the rest
 ///     behind the card pager that replaced #511's side rail.
 ///     <para>
 ///         The real <see cref="InspectorView" /> over the app's own view models, with REAL content (the sweep's
-///         arrangements, fourteen findings, a round trip with four groups), at 480x370 and 530x370 (paged) and
+///         arrangements, fourteen findings), at 480x370 and 530x370 (paged) and
 ///         1100x450 (every card): per section its card is on screen with a size, nothing on screen is arranged
 ///         outside the pane, smaller than it asked or over a sibling, and the findings list scrolls. Width-shaped,
 ///         so this class is in the release's de-DE / ja-JP layout filter, and it lays the paged sizes out in German
@@ -42,13 +40,10 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
     [Theory]
     [InlineData(480, 370, IssuesSection.Findings)]
     [InlineData(480, 370, IssuesSection.Project)]
-    [InlineData(480, 370, IssuesSection.EditorOnFire)]
     [InlineData(530, 370, IssuesSection.Findings)]
     [InlineData(530, 370, IssuesSection.Project)]
-    [InlineData(530, 370, IssuesSection.EditorOnFire)]
     [InlineData(1100, 450, IssuesSection.Findings)]
     [InlineData(1100, 450, IssuesSection.Project)]
-    [InlineData(1100, 450, IssuesSection.EditorOnFire)]
     public async Task EverySection_FitsThePane_WithRealContent(int width, int height, IssuesSection section) =>
         await HeadlessSessionFixture.Dispatch(() => WithPane(width, height, (window, vm, issues) =>
         {
@@ -143,22 +138,6 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             var rowGap = Top(window, rowTexts[1][0]) - Bottom(window, rowTexts[0][^1]);
             Console.WriteLine($"SPACING arrangement line gap={lineGap} row gap={rowGap}");
             Assert.True(rowGap > lineGap, $"arrangement rows ({rowGap}px apart) must sit further apart than a row's two lines ({lineGap}px)");
-
-            vm.IssuesSections.Open(IssuesSection.EditorOnFire);
-            NarrowWidthLayout.Settle(window);
-            var texts = Named<ItemsControl>(issues, "EofGroupList").GetVisualDescendants().OfType<TextBlock>()
-                .Where(t => t.IsEffectivelyVisible && t.Bounds.Height > 0).OrderBy(t => Top(window, t)).ToList();
-            var titles = texts.Where(t => t.Classes.Contains("EofGroupTitle")).ToList();
-            var subjects = texts.Where(t => t.Inlines?.Count > 0).ToList();
-            var details = texts.Where(t => t.Classes.Contains("ColumnFlowBody") && !t.Classes.Contains("EofGroupTitle")).ToList();
-            Assert.True(subjects.Count >= 2 && details.Count >= 2 && titles.Count >= 2, "the seed has four groups of several places");
-            var placeInner = Top(window, details[0]) - Bottom(window, subjects[0]);
-            var placeGap = Top(window, subjects[1]) - Bottom(window, details[0]);
-            var lastDetail = details.Last(d => Top(window, d) < Top(window, titles[1]));
-            var groupGap = Top(window, titles[1]) - Bottom(window, lastDetail);
-            Console.WriteLine($"SPACING place inner={placeInner} between places={placeGap} before group title={groupGap}");
-            Assert.True(placeGap > placeInner, $"places ({placeGap}px apart) must sit further apart than the lines of one place ({placeInner}px)");
-            Assert.True(groupGap > placeGap, $"a group title ({groupGap}px after the last place) must sit further off than places sit from each other ({placeGap}px)");
         }), CancellationToken.None);
 
     /// <summary>
@@ -217,10 +196,10 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             Assert.True(buttons.Count >= 2, $"a 480 px pane shows {buttons.Count} page buttons — every card fits, so this case proves nothing");
             Assert.All(buttons, b => Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(b)), "a page button has no accessible name"));
             Assert.Contains(buttons, b => AutomationProperties.GetName(b)!.EndsWith(" 14", StringComparison.Ordinal));
-            Assert.True(vm.IssuesSections.ProjectNeedsAttention && vm.IssuesSections.EditorOnFireDrops);
-            Assert.Equal(2, buttons.Count(b => AutomationProperties.GetName(b)!.EndsWith(" •", StringComparison.Ordinal)));
+            Assert.True(vm.IssuesSections.ProjectNeedsAttention);
+            Assert.Equal(1, buttons.Count(b => AutomationProperties.GetName(b)!.EndsWith(" •", StringComparison.Ordinal)));
 
-            foreach (var section in new[] { IssuesSection.Project, IssuesSection.EditorOnFire, IssuesSection.Findings })
+            foreach (var section in new[] { IssuesSection.Project, IssuesSection.Findings })
             {
                 var card = issues.CardFor(section);
                 var button = cards.Pager.Buttons.FirstOrDefault(b => AutomationProperties.GetName(b) == ColumnFlowPanel.GetTitle(card));
@@ -255,7 +234,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             NarrowWidthLayout.Settle(window);
 
-            Assert.Same(finding, vm.Issues.IssueAi.Issue);
+            Assert.Same(finding, vm.Issues.IssueDetail.Issue);
             Assert.Contains(Named<Control>(issues, "IssuesFixesCard"), Cards(issues).ShownCards);
             var message = Named<TextBlock>(issues, "IssueDetailMessage");
             Assert.True(message.IsEffectivelyVisible && message.Bounds is { Width: > 1, Height: > 1 }, $"the Fixes card's finding laid out as {message.Bounds}");
@@ -427,7 +406,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             var stampFont = issues.GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("ColumnFlowStamp")).FontFamily;
             vm.IssuesSections.Open(IssuesSection.Project);
             NarrowWidthLayout.Settle(window);
-            foreach (var name in new[] { "AudioCheckTitle", "ExportCheckTitle" })
+            foreach (var name in new[] { "ExportCheckTitle" })
                 Assert.NotEqual(stampFont, Named<TextBlock>(issues, name).FontFamily);
 
             var choice = Named<ComboBox>(issues, "ProjectArrangementFilter");
@@ -469,23 +448,6 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
         }
     }
 
-    /// <summary>
-    ///     A pane wide enough to show the Review card beside the findings computes the Editor on Fire round trip
-    ///     without its section being opened; a paged pane that hides it does not.
-    /// </summary>
-    [Theory]
-    [InlineData(1100, 450, true)]
-    [InlineData(480, 370, false)]
-    public async Task TheReviewCardOnScreen_ComputesTheRoundTrip(int width, int height, bool shown) =>
-        await HeadlessSessionFixture.Dispatch(() => WithPane(width, height, (window, vm, issues) =>
-        {
-            vm.IssuesSections.Open(IssuesSection.Findings);
-            NarrowWidthLayout.Settle(window);
-            Assert.Equal(shown, Cards(issues).ShownCards.Contains(issues.CardFor(IssuesSection.EditorOnFire)));
-            Assert.Equal(shown, vm.ExportReadiness.EofRoundTrip.IsExpanded);
-            Assert.Equal(IssuesSection.Findings, vm.IssuesSections.Section);
-        }), CancellationToken.None);
-
     [Fact]
     public async Task EveryDoor_OpensItsSection() =>
         await HeadlessSessionFixture.Dispatch(() =>
@@ -507,7 +469,6 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
                     ("status rail counters / Jump to issue", () => shell.StatusBar.OpenChartIssues!(), IssuesSection.Findings),
                     ("Tools > Chart quality report (and the palette entry)", () => shell.ShellDialogs.OpenQualityReportCommand.Execute(null), IssuesSection.Project),
                     ("the Rocksmith export's Show in Issues", () => shell.ShellDialogs.ShowChartIssues!(), IssuesSection.Project),
-                    ("the Editor on Fire export's Show", () => shell.Export.ShowChartReport!(), IssuesSection.EditorOnFire),
                     ("the Sound tab's selection findings", () => shell.Inspector.ShowSelectionIssuesCommand.Execute(null), IssuesSection.Findings),
                     ("the Sound tab's export verdict", () => shell.Inspector.ShowExportReadinessCommand.Execute(null), IssuesSection.Project),
                     ("a Whole project row", () => readiness.SelectProjectArrangementCommand.Execute(new ProjectArrangementRow(1, "Rhythm", "", "", false, false)), IssuesSection.Findings)
@@ -523,12 +484,6 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
                         Assert.Equal(InspectorViewModel.IssuesTabIndex, shell.Inspector.SelectedTabIndex);
                     }
                 }
-
-                // with no Review card on screen, the round trip runs while its section is open, and only then
-                sections.Open(IssuesSection.EditorOnFire);
-                Assert.True(readiness.EofRoundTrip.IsExpanded);
-                sections.Open(IssuesSection.Project);
-                Assert.False(readiness.EofRoundTrip.IsExpanded);
             }
             finally
             {
@@ -565,13 +520,9 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             case IssuesSection.Findings:
                 Assert.True(visible.OfType<Button>().Count(b => b.Name == "IssueRow") >= 3, $"{where}: the findings card shows fewer than three rows");
                 break;
-            case IssuesSection.Project:
+            default:
                 Assert.True(Named<ItemsControl>(issues, "ArrangementDifficultyList").GetVisualDescendants().OfType<Button>().Count(b => b.IsEffectivelyVisible) >= 3,
                     $"{where}: Whole project lists fewer than three arrangements");
-                break;
-            default:
-                Assert.True(Named<ItemsControl>(issues, "EofGroupList").GetVisualDescendants().OfType<ItemsControl>().Count(i => i.IsEffectivelyVisible) >= 3,
-                    $"{where}: Review lists fewer than three groups");
                 break;
         }
     }
@@ -719,7 +670,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
     private static bool ProjectCheckLanded(ExportReadinessViewModel readiness) =>
         readiness.ProjectReportPending.IsCompleted && !readiness.IsProjectChecking;
 
-    /// <summary>Several arrangements with findings in two, a failed check, and a round trip with four groups of several places.</summary>
+    /// <summary>Several arrangements with findings in two, and a failed check.</summary>
     private static void SeedContent(InspectorViewModel vm)
     {
         var warnings = Enumerable.Range(0, 9).Select(i =>
@@ -748,22 +699,5 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             new ProjectArrangementRow(ProjectArrangementRow.SongWideIndex, "Lyrics and song-wide checks", "", "2 warnings", false, false, 2,
                 "Show the findings no arrangement owns, such as the lyric checks")
         ];
-
-        var report = new EofConversionReport();
-        string[] subjects = ["Lead", "Rhythm", "Bass"];
-        foreach (var (loss, kind, count) in new[]
-                 {
-                     (EofLoss.UnusedTone, EofConversionKind.Dropped, 3),
-                     (EofLoss.BendRounded, EofConversionKind.Approximated, 7),
-                     (EofLoss.GraceNote, EofConversionKind.Approximated, 4),
-                     (EofLoss.FlatBend, EofConversionKind.Approximated, 3)
-                 })
-        {
-            for (var i = 0; i < count; i++) report.Add(kind, loss, subjects[i % subjects.Length], "note", 2000 + i * 3100 + (int)loss * 7, $"detail {i}");
-        }
-        var summary = EofLossSummary.From(report);
-        var model = readiness.EofRoundTripModel;
-        model.OffThread = _ => Task.FromResult(new EofRoundTripCheck(summary, ""));
-        model.Show(summary, "", []);
     }
 }

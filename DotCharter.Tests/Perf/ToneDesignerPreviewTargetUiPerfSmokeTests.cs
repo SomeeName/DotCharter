@@ -119,8 +119,6 @@ public sealed class ToneDesignerPreviewTargetUiPerfSmokeTests
         var services = new ChartEditDialogServices(RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy,
             history, new ProjectState { ActiveProject = project }, new FakeConfigurationService(), loc, logger);
         return new ToneDesignerViewModel(services, new FakeFileStorageService(), FakeTonelabSession.Targets(new TonePreviewSession(chain, new DcRigApplier(chain)), session),
-            new ToneDesignerTools(new DotCharter.Services.Editing.Tones.ToneGenerationRun(history, new DotCharter.Tone.Infrastructure.Storage.ExportTargetWriter(), logger),
-                new DotCharter.Presentation.Dialogs.DialogsSlot()),
             new DialogMemory(), DotCharter.Services.Plugins.PackageFeatures.All);
     }
 }

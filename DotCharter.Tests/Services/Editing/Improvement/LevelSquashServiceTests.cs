@@ -124,6 +124,56 @@ public sealed class LevelSquashServiceTests
         Assert.Equal([9, 11], squashed.Notes.OrderBy(n => n.Position).Select(n => n.Fret));
     }
 
+    [Fact]
+    public void TrySquash_TakesTheHardestContent_WhenEveryPhraseSaysItsMaximumIsZero()
+    {
+        var arrangement = ImportedTwoPhraseArrangement();
+        foreach (var info in arrangement.PhraseInfos.Values) info.MaxDifficulty = 0;
+
+        Assert.True(new LevelSquashService().TrySquash(arrangement));
+
+        Assert.Equal([9, 11], Assert.Single(arrangement.Levels).Notes.Select(n => n.Fret));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TrySquash_KeepsAPhraseAtLevelFive_WhenTheLevelsAboveHoldNothingNew(bool copiesAbove)
+    {
+        var arrangement = new Arrangement { Name = "Lead" };
+        for (var j = 0; j < 27; j++)
+        {
+            var level = new ChartLevel { DifficultyIndex = j };
+            if (j <= 5 || copiesAbove)
+                level.Notes.Add(new GuitarNote { Position = new FractionalPosition(0), Fret = Math.Min(j, 5) + 1 });
+            level.Notes.Add(new GuitarNote { Position = new FractionalPosition(4), Fret = j == 26 ? 20 : 1 });
+            arrangement.Levels.Add(level);
+        }
+
+        arrangement.EventPoints.Add(new EventPoint { Position = new FractionalPosition(0), Phrase = "verse" });
+        arrangement.EventPoints.Add(new EventPoint { Position = new FractionalPosition(4), Phrase = "solo" });
+        arrangement.PhraseInfos["verse"] = new PhraseInfo(5, false);
+        arrangement.PhraseInfos["solo"] = new PhraseInfo(26, true);
+
+        Assert.True(new LevelSquashService().TrySquash(arrangement));
+
+        Assert.Equal([6, 20], Assert.Single(arrangement.Levels).Notes.Select(n => n.Fret));
+    }
+
+    [Fact]
+    public void TrySquash_KeepsTheNotesOfARepeat_ThatStopsBelowTheOtherRepeatsLevel()
+    {
+        // A sparse ladder: the first repeat has notes on level 0 only, the second goes on to level 1.
+        var arrangement = ImportedTwoPhraseArrangement();
+        arrangement.PhraseIterations[1].PhraseId = 0;
+        arrangement.PhraseInfos["verse"].MaxDifficulty = 0;
+        arrangement.Levels[1].Notes.RemoveAt(0);
+
+        Assert.True(new LevelSquashService().TrySquash(arrangement));
+
+        Assert.Equal([3, 11], Assert.Single(arrangement.Levels).Notes.Select(n => n.Fret));
+    }
+
     /// <summary>Two levels, two phrases spelled the RS-XML/psarc way: the hard
     /// level plays frets 9 and 11, the easy one 3 and 5 at the same positions.
     /// A correct squash keeps 9 and 11.</summary>

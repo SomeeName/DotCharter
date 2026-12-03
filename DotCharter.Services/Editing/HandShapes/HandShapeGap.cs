@@ -8,13 +8,12 @@ namespace DotCharter.Services.Editing.HandShapes;
 ///     never produces a shape the check reports. Gaps are measured in grid beats; a minimum note
 ///     distance set in milliseconds is converted at the shape start, so it depends on tempo.
 ///     <para>
-///         A shape TOUCHES the next attack when it ends on it or closer to it than a 32nd note
-///         (<see cref="SpacingGap.ThirtySecondNote" />, 1/8 beat in 4/4), the gap community
-///         charters leave, or than the app's minimum note distance when that is set larger. The
-///         spacing clean-up (<c>ChartSpacingEnforcer</c>) keeps parking shapes at the minimum note
-///         distance alone (1/16 beat by default), which Rocksmith is fine with, so a shape it spaced
-///         can still be reported; the finding's fix and Tools ▸ Improve Chart trim to this gap, and
-///         the Guitar Pro import ends its shapes there. A held chord gets no larger gap.
+///         A shape TOUCHES the next attack when it ends on it or closer to it than the user's
+///         minimum note distance setting (<c>ChartSpacingEnforcer.SpacingGapOf</c>, 1/64 measure by
+///         default), the same gap the spacing clean-up (<c>ChartSpacingEnforcer</c>) parks shapes
+///         at, so a shape it spaced is never reported. The finding's fix and Tools ▸ Improve Chart
+///         trim to this gap, and the Guitar Pro import ends its shapes there. A held chord gets no
+///         larger gap.
 ///     </para>
 ///     <para>
 ///         An ATTACK is a note or chord the player strikes. A note that only continues a linked
@@ -26,14 +25,14 @@ namespace DotCharter.Services.Editing.HandShapes;
 public sealed class HandShapeGap
 {
     private readonly FractionalPosition[] _attacks;
-    private readonly FractionalPosition[] _chordPositions;
+    private readonly FractionalPosition[] _sounds;
     private readonly IList<BeatMarker> _beats;
     private readonly SpacingGap _spacing;
 
-    private HandShapeGap(FractionalPosition[] attacks, Chord[] chords, IList<BeatMarker> beats, SpacingGap spacing)
+    private HandShapeGap(FractionalPosition[] attacks, FractionalPosition[] sounds, IList<BeatMarker> beats, SpacingGap spacing)
     {
         _attacks = attacks;
-        _chordPositions = [.. chords.Select(c => c.Position)];
+        _sounds = sounds;
         _beats = beats;
         _spacing = spacing;
     }
@@ -56,7 +55,8 @@ public sealed class HandShapeGap
         }
 
         attacks.Sort();
-        return new HandShapeGap([.. attacks], [.. level.Chords.OrderBy(c => c.Position)], beats, spacing);
+        FractionalPosition[] sounds = [.. level.Notes.Select(n => n.Position).Concat(level.Chords.Select(c => c.Position)).Order()];
+        return new HandShapeGap([.. attacks], sounds, beats, spacing);
     }
 
     /// <summary>The first attack at or after <paramref name="position" />, or null.</summary>
@@ -67,38 +67,37 @@ public sealed class HandShapeGap
     }
 
     /// <summary>
-    ///     The gap <paramref name="shape" /> must leave before the next attack: a 32nd note, or the
-    ///     minimum note distance when larger, both at the shape's start (where
-    ///     <c>ChartSpacingEnforcer</c> measures it).
+    ///     The gap <paramref name="shape" /> must leave before the next attack: the minimum note
+    ///     distance, measured at the shape's start (where <c>ChartSpacingEnforcer</c> measures it).
     /// </summary>
-    public FractionalPosition RequiredGap(HandShape shape) => _spacing.AtLeastThirtySecondNote(shape.Position, _beats);
+    public FractionalPosition RequiredGap(HandShape shape) => _spacing.At(shape.Position, _beats);
 
     /// <summary>Whether the next attack at or after the shape's end comes on it or before the gap is over.</summary>
     public bool IsTooClose(HandShape shape) =>
         shape.EndPosition > shape.Position && NextAttackFrom(shape.EndPosition) is { } next &&
         (next == shape.EndPosition || next < shape.EndPosition + RequiredGap(shape));
 
+    /// <summary>The last note or chord position in <c>[start, end)</c>, or null when there is none.</summary>
+    public FractionalPosition? LastSoundIn(FractionalPosition start, FractionalPosition end)
+    {
+        var at = LowerBound(_sounds, end) - 1;
+        return at >= 0 && _sounds[at] >= start ? _sounds[at] : null;
+    }
+
     /// <summary>
-    ///     Shortens the shape until it leaves the gap, never past its last chord or its start (a
-    ///     shape that cannot leave the gap keeps its end). Repeats because a shorter shape can
-    ///     expose an attack it covered before. Returns whether the end moved.
+    ///     Shortens the shape until it leaves the gap before the first attack after it. It never
+    ///     moves the end onto or before a note or chord the shape covered when called, nor onto its
+    ///     start: a shape that cannot leave the gap keeps its end, so a trim never leaves a sound that
+    ///     was inside the shape outside it. Returns whether the end moved.
     /// </summary>
     public bool TrimToGap(HandShape shape)
     {
-        var moved = false;
-        while (IsTooClose(shape))
-        {
-            var latest = NextAttackFrom(shape.EndPosition)!.Value - RequiredGap(shape);
-            var lastChord = LowerBound(_chordPositions, shape.EndPosition) - 1;
-            var floor = lastChord >= 0 && _chordPositions[lastChord] >= shape.Position
-                ? _chordPositions[lastChord]
-                : shape.Position;
-            if (latest <= floor || latest >= shape.EndPosition) break;
-            shape.EndPosition = latest;
-            moved = true;
-        }
-
-        return moved;
+        if (!IsTooClose(shape)) return false;
+        var floor = LastSoundIn(shape.Position, shape.EndPosition) ?? shape.Position;
+        var latest = NextAttackFrom(shape.EndPosition)!.Value - RequiredGap(shape);
+        if (latest <= floor || latest >= shape.EndPosition) return false;
+        shape.EndPosition = latest;
+        return true;
     }
 
     /// <summary>Every note and chord note that only continues the linked event before it on its string.</summary>

@@ -68,13 +68,19 @@ public sealed class ShapesPanelInspectorTabTests
             new AnnotationsInspectorViewModel(_chart.State, _chart.History, _chart.Editor, english),
             readiness,
             new InspectorIssuesViewModel(_chart.State, _chart.Editor, new ArrangementValidationService(logger), maintenance,
-                readiness, _chart.History, english, () => null, ui, logger),
+                readiness, _chart.History, english, ui, logger),
             new HandShapeEditorViewModel(_chart.Editor, _chart.History, _chart.Transport, english),
             new StringMaskViewModel(_chart.State, english),
             english,
             config,
             new DotCharter.UI.ViewModels.Shell.StemSeparationViewModel(_chart.State, RecordingProxy.Create<DotCharter.Services.Session.IProjectSessionService>().Proxy, stemMixer,
                 RecordingProxy.Create<DotCharter.UI.ViewModels.Shell.IAppDialogService>().Proxy, ui, logger, english),
+            new ChartProposalsViewModel(
+                new DotCharter.Services.Editing.Proposals.ChartProposalHost(new FingeringGenerationService(),
+                    new DotCharter.Services.Editing.Quality.ChartQualityReporter(new ArrangementValidationService(logger)),
+                    new DotCharter.Services.Editing.FretAnchors.FretAnchorGenerationService()),
+                _chart.State, _chart.Editor, _chart.History, english, ui,
+                RecordingProxy.Create<DotCharter.Presentation.Dialogs.IDialogs>().Proxy),
             chordShapes: _shapes);
         _shapes.CurrentRow = _shapes.AllRows.Single(r => r.Template.Id == _f.AmAlt.Id);
         _inspector.SelectedTabIndex = InspectorViewModel.ChordShapesTabIndex;

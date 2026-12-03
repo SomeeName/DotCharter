@@ -134,11 +134,40 @@ public sealed partial class GraphicsSettingsViewModel
     /// <summary>The last three groups sit behind the Advanced disclosure.</summary>
     private const int FirstAdvancedGroup = 4;
 
+    private readonly SettingsPageGroups _page = new(GroupKey, Prefix + "advancedHeader");
+    private string _lastQuery = "";
+
     public void ApplySearch(string query)
     {
-        HiddenKeys = SettingsSearch.HiddenKeys(SearchGroups, query, GroupKey, out var kept);
+        _lastQuery = query;
+        HiddenKeys = _page.Merge(SettingsSearch.HiddenKeys(SearchGroups, query, GroupKey, out var kept));
         OnPropertyChanged(nameof(HiddenKeys));
         if (query.Length > 0 && kept.Skip(FirstAdvancedGroup).Any(k => k)) IsAdvancedOpen = true;
+    }
+
+    /// <summary>Renderer, frame rate, MSAA and render scale are group 0 (Performance); every other group is on Display.</summary>
+    public int GroupOf(string setting) => setting[Prefix.Length..] switch
+    {
+        nameof(RenderScalePercent) or nameof(SelectedMaxFps) or nameof(IdleFps) or nameof(SelectedPresentMode)
+            or nameof(SelectedMsaa) => 0,
+        _ => 1
+    };
+
+    public void ResetGroups(IReadOnlySet<int> groups) => SettingsPageGroups.ResetOnly(this, groups);
+
+    /// <summary>Hides the groups the page on screen does not show. A split tab has no disclosure: its page is the place.</summary>
+    public void ShowOnly(IReadOnlySet<string>? rows)
+    {
+        _page.ShowOnly(rows, SearchGroups);
+        if (_page.IsSplit) IsAdvancedOpen = true;
+        ApplySearch(_lastQuery);
+    }
+
+    public void ShowPageGroups(IReadOnlySet<int> offPage)
+    {
+        _page.Set(offPage);
+        if (_page.IsSplit) IsAdvancedOpen = true;
+        ApplySearch(_lastQuery);
     }
 
     /// <summary>The key a view binds a whole group's visibility to.</summary>

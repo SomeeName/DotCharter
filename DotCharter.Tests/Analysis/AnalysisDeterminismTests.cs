@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text;
-using DotCharter.Analysis.AudioToChart;
 using DotCharter.Analysis.BeatMap;
 using DotCharter.Analysis.Lyrics;
 using DotCharter.Analysis.Tone;
@@ -61,7 +60,6 @@ public sealed class AnalysisDeterminismTests
     private static Pipeline[] Pipelines() =>
     [
         new(nameof(BeatMapAnalyzer), RunBeatMap),
-        new(nameof(ChartAudioLintAnalyzer), RunChartAudioLint),
         new(nameof(CtcForcedAligner), RunCtcForcedAligner),
         new(nameof(LyricAligner), RunLyricAligner),
         new(nameof(RecordingAligner), RunRecordingAligner),
@@ -163,35 +161,6 @@ public sealed class AnalysisDeterminismTests
         {
             text.Append(CultureInfo.InvariantCulture,
                 $"{beat.TimeSeconds:R}|{beat.Bpm:R}|{beat.Confidence:R}|{beat.IsDownbeat}\n");
-        }
-
-        return text.ToString();
-    }
-
-    private static string RunChartAudioLint()
-    {
-        var buffer = new float[(int)(2.0 * Rate)];
-        AnalysisTestSignals.AddPluck(buffer, 0.75, 220.0, 1.0); // A3, midi 57
-
-        // One pitch that sounds and one that does not, so the result carries both
-        // a verification and a finding — a run that produced neither would compare
-        // two empty reports and prove nothing.
-        var result = ChartAudioLintAnalyzer.Analyze(buffer, Rate,
-        [
-            new LintExpectedSound(750, [57], IsChord: false),
-            new LintExpectedSound(750, [62], IsChord: false)
-        ]);
-
-        Assert.Equal(2, result.SoundsChecked);
-        Assert.NotEmpty(result.Findings);
-
-        var text = new StringBuilder();
-        text.Append(CultureInfo.InvariantCulture, $"{result.SoundsChecked}|{result.SoundsVerified}\n");
-        foreach (var finding in result.Findings)
-        {
-            text.Append(CultureInfo.InvariantCulture,
-                $"{finding.TimeMs:R}|{finding.ChartedMidi}|{finding.Confidence:R}|" +
-                $"{finding.ObservedMidi}|{finding.ObservedConfidence:R}\n");
         }
 
         return text.ToString();

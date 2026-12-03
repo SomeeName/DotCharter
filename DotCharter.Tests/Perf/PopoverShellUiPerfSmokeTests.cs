@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.VisualTree;
@@ -130,12 +130,12 @@ public sealed class PopoverShellUiPerfSmokeTests
         });
 
     /// <summary>
-    ///     The mockup's chip rows — Mix's three-way QUICK BALANCE and Tempo's
+    ///     The mockup's chip rows — Mix's per-row MUTE and SOLO and Tempo's
     ///     four SPEED PRESETS — exist, measure, and are laid out as chips.
     ///     <para>
     ///         Their COMMANDS are guaranteed by the compiler: <c>ToolbarView</c>
     ///         declares <c>x:CompileBindings="True"</c>, so a
-    ///         <c>{Binding Transport.SetMixBalanceCommand}</c> that names nothing
+    ///         <c>{Binding Transport.ResetMixLevelsCommand}</c> that names nothing
     ///         is an AVLN2000 build error rather than a dead button. What a
     ///         binding cannot catch is the CHIP — a class that stopped matching
     ///         leaves a full-size default button in a 34 px row, and every bounds
@@ -148,14 +148,14 @@ public sealed class PopoverShellUiPerfSmokeTests
         {
             var chips = popovers
                 .SelectMany(p => p.GetVisualDescendants().OfType<Button>()
-                    .Where(b => b.Classes.Contains("FirePopoverChip")))
+                    .Where(b => b.Classes.Contains("FirePopoverChip") && b.IsVisible))
                 .ToList();
 
-            // Mix: M · S · Song only · Even · Guitar only.
+            // Mix: an M on every level row and an S on Song, Your guitar and Chart sound.
             // Tempo: 50% · 65% · 80% · 100% · the disabled keep-pitch On.
             // Tools: Open.  Tracks: Solo · Mute · Settings….
             Assert.True(chips.Count >= 14,
-                $"only {chips.Count} popover chips were realized — Mix's quick balance, Tempo's " +
+                $"only {chips.Count} popover chips were realized — Mix's mute and solo, Tempo's " +
                 "speed presets or Tracks' Solo/Mute/Settings row is missing");
 
             foreach (var chip in chips)

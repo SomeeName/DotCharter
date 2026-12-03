@@ -14,6 +14,7 @@ public enum EventRowType
     Phrase,
     Lyric,
     Link,
+    Showlight,
     Other
 }
 
@@ -38,6 +39,7 @@ public class EventInteractionTool : IEditorTool
     private readonly LyricDragGesture _lyricDrag;
     private readonly EventPointDragGesture _eventPointDrag;
     private readonly ToneChangeDragGesture _toneDrag;
+    private readonly ShowlightRowInteraction _showlights;
 
     private BeatMarker? _lastClickedBeat;
     private long _lastBeatClickTicks;
@@ -60,6 +62,7 @@ public class EventInteractionTool : IEditorTool
         _lyricDrag = new LyricDragGesture(historyManager, configService, logger);
         _eventPointDrag = new EventPointDragGesture(eventEditingService, logger);
         _toneDrag = new ToneChangeDragGesture(historyManager, logger);
+        _showlights = new ShowlightRowInteraction(historyManager, logger, localization, ShowlightRowInteraction.FromWindow);
     }
 
     private IEventGesture? ActiveGesture
@@ -70,6 +73,7 @@ public class EventInteractionTool : IEditorTool
             if (_lyricDrag.IsActive) return _lyricDrag;
             if (_eventPointDrag.IsActive) return _eventPointDrag;
             if (_toneDrag.IsActive) return _toneDrag;
+            if (_showlights.Gesture.IsActive) return _showlights.Gesture;
             return null;
         }
     }
@@ -79,7 +83,12 @@ public class EventInteractionTool : IEditorTool
     internal static bool TryOpenPinnedBadge(PinnedLabelHitRegistry registry, object viewport, Point position,
         bool leftPressed, Arrangement? arrangement, Action<double, Arrangement?> openEvent)
     {
-        if (!leftPressed || !registry.TryHit(viewport, position, out var pinned)) return false;
+        if (!leftPressed || !registry.TryHit(viewport, position, out var pinned) ||
+            pinned.Kind == PinnedLabelHitRegistry.PinnedLabelKind.Showlight)
+        {
+            return false;
+        }
+
         openEvent(pinned.TimeMs, arrangement);
         return true;
     }
@@ -94,6 +103,14 @@ public class EventInteractionTool : IEditorTool
 
         selection.ClearPreviews();
         selection.ClearHovers();
+
+        // A pinned showlight block acts on its own cue (select, drag, double-click to edit).
+        if (ShowlightRowInteraction.PinnedCueAt(_pinnedRegistry, context) is { } pinnedCue)
+        {
+            _showlights.Press(e, context, pinnedCue);
+            context.Viewport.RequestNextFrameRendering();
+            return;
+        }
 
         if (TryOpenPinnedBadge(_pinnedRegistry, context.Viewport, context.Position,
                 context.Properties.IsLeftButtonPressed, track.Arrangement, vm.ShellDialogs.OpenEvent))
@@ -110,6 +127,13 @@ public class EventInteractionTool : IEditorTool
         if (rowType == EventRowType.Lyric)
         {
             HandleLyricPress(e, context);
+            context.Viewport.RequestNextFrameRendering();
+            return;
+        }
+
+        if (rowType == EventRowType.Showlight)
+        {
+            _showlights.Press(e, context);
             context.Viewport.RequestNextFrameRendering();
             return;
         }
@@ -442,6 +466,7 @@ public class EventInteractionTool : IEditorTool
                         ?? (active as LyricDragGesture)?.Track
                         ?? (active as EventPointDragGesture)?.Track
                         ?? (active as ToneChangeDragGesture)?.Track
+                        ?? (active as ShowlightDragGesture)?.Track
                         ?? track;
         dragTrack.Selection.ClearPreviews();
         if (!ReferenceEquals(dragTrack, track)) track.Selection.ClearPreviews();
@@ -462,6 +487,8 @@ public class EventInteractionTool : IEditorTool
             track.EventPoints, track.Beats, rowType, context.ExactTimeMs, context.ViewModel.ProjectState.PixelsPerMs);
         selection.HoveredTone = EventInteractionHitTester.HitTestTone(
             track.Tones, track.Beats, rowType, context.ExactTimeMs, context.ViewModel.ProjectState.PixelsPerMs);
+        ShowlightRowInteraction.Hover(context, rowType == EventRowType.Showlight,
+            ShowlightRowInteraction.PinnedCueAt(_pinnedRegistry, context));
         if (rowType == EventRowType.Lyric)
         {
             var (lyric, _) = EventInteractionHitTester.HitTestLyric(
@@ -475,7 +502,7 @@ public class EventInteractionTool : IEditorTool
         }
 
         if (selection.HoveredEventPoint == null && selection.HoveredTone == null &&
-            rowType is not (EventRowType.Other or EventRowType.Lyric or EventRowType.Link))
+            rowType is not (EventRowType.Other or EventRowType.Lyric or EventRowType.Link or EventRowType.Showlight))
         {
             selection.PreviewEventPoints.Add(new EventPoint
             {
@@ -515,6 +542,7 @@ public class EventInteractionTool : IEditorTool
         track.Selection.PreviewEventPoints.Clear();
         track.Selection.ClearHovers();
         context.ViewModel.ChartEditor.LinkHighlight.SetHovered(null);
+        context.ViewModel.ChartEditor.Selection.HoveredShowlight = null;
         context.Viewport.RequestNextFrameRendering();
     }
 
@@ -548,6 +576,7 @@ public class EventInteractionTool : IEditorTool
             EventRow.Phrase => EventRowType.Phrase,
             EventRow.Lyric => EventRowType.Lyric,
             EventRow.Link => EventRowType.Link,
+            EventRow.Showlight => EventRowType.Showlight,
             _ => EventRowType.Other
         };
     }

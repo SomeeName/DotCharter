@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows.Input;
 using DotCharter.Core.Domain.Guitar;
+using DotCharter.Core.Utilities;
 
 namespace DotCharter.Presentation.Contracts.Editor;
 
@@ -208,6 +209,9 @@ public interface IShapePanelRow : INotifyPropertyChanged
     Chord DiagramChord { get; }
 
     int StringCount { get; }
+
+    /// <summary>The arrangement's string colour layout, so a low-B bass draws its B grey and its E red.</summary>
+    StringColorLayout ColorLayout { get; }
 
     /// <summary>"14 chords · 3 hand shapes", or "Unused".</summary>
     string UsesText { get; }

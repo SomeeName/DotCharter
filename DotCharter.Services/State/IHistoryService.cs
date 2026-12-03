@@ -161,4 +161,11 @@ public interface IHistoryService
 }
 
 /// <summary>One step of the undo/redo chain, for display.</summary>
-public readonly record struct HistoryStepInfo(string Description, DateTime TimestampUtc);
+/// <param name="Description">The step's action name, before translation.</param>
+/// <param name="TimestampUtc">When the step was recorded.</param>
+/// <param name="JumpTargetId">
+///     The history node a click on this row goes to with <see cref="IHistoryService.NavigateTo" />:
+///     for an undo row the state just before the step, for a redo row the state just after it. It names
+///     a place in the history, not a number of steps, so it stays right whatever happened since.
+/// </param>
+public readonly record struct HistoryStepInfo(string Description, DateTime TimestampUtc, int JumpTargetId);

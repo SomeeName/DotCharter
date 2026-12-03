@@ -1,3 +1,5 @@
+using System.Windows.Input;
+
 namespace DotCharter.UI.ViewModels.Dialogs;
 
 /// <summary>One numbered row of the toolbar undo/redo hover preview.</summary>
@@ -11,4 +13,9 @@ namespace DotCharter.UI.ViewModels.Dialogs;
 ///     collection BY INDEX resolves against an empty list on every refresh
 ///     (the repo-wide rule pinned by <c>UI/IssueDotSeverityTests</c>).
 /// </param>
-public sealed record HistoryPreviewItem(int Step, string Description, string Time, bool IsCurrent = false);
+/// <param name="Jump">
+///     What a click on the row does: undo (or redo) every step from #1 through
+///     this one, as one jump. Without it the row is a button that does nothing.
+/// </param>
+public sealed record HistoryPreviewItem(int Step, string Description, string Time, bool IsCurrent,
+    ICommand Jump);

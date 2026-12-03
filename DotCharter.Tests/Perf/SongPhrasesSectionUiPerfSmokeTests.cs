@@ -16,8 +16,7 @@ namespace DotCharter.Tests.Perf;
 ///     #291: Phrases is a section of the Song tab, beside Sections and Tones, and has no tab of
 ///     its own. Built for real (the app's own <c>InspectorViewModel</c> over a seeded arrangement):
 ///     the strip holds no Phrases header and its tabs stay contiguous, the Song tab's pager shows
-///     the Phrases card from a named page button (design D), its rows lay out and the information
-///     card's one Refresh re-reads them.
+///     the Phrases card from a named page button (design D), and its rows lay out.
 /// </summary>
 [Collection("HeadlessUI")]
 public sealed class SongPhrasesSectionUiPerfSmokeTests
@@ -78,7 +77,8 @@ public sealed class SongPhrasesSectionUiPerfSmokeTests
                 Settle(window);
                 Assert.Contains(card, song.Cards.ShownCards);
                 Assert.True(card.Bounds is { Width: > 1, Height: > 1 }, $"the Phrases card laid out {card.Bounds}");
-                Assert.DoesNotContain(song.FindControl<Control>("SongSectionsCard")!, song.Cards.ShownCards);
+                // #1104: Sections | Tones | Phrases is one tab bar, so the picked card is the only one shown.
+                Assert.Same(card, Assert.Single(song.Cards.ShownCards));
                 var section = song.FindControl<PhrasesInspectorView>("SongPhrasesList")!;
                 var groups = section.FindControl<ListBox>("PhraseGroups")!;
                 Assert.Equal(4, groups.ItemCount); // intro, verse, chorus, outro
@@ -88,13 +88,6 @@ public sealed class SongPhrasesSectionUiPerfSmokeTests
                     Assert.True(control.IsEffectivelyVisible && control.Bounds is { Width: > 1, Height: > 1 }, $"{name} laid out {control.Bounds}");
                 }
 
-                // ONE Refresh, in the information card, re-reads the phrases too.
-                arrangement.EventPoints.Add(new EventPoint { Position = new FractionalPosition(76), Phrase = "coda" });
-                var refresh = song.FindControl<Button>("SongRefresh")!;
-                Assert.True(refresh.IsEffectivelyVisible && refresh.Bounds is { Width: > 1, Height: > 1 }, $"Refresh laid out {refresh.Bounds}");
-                ((SongOverviewViewModel)song.DataContext!).RefreshCommand.Execute(null);
-                Settle(window);
-                Assert.Equal(5, groups.ItemCount);
                 NarrowWidthLayout.Capture(window, "song-phrases-section");
 
                 // The other tabs kept their meaning after the renumbering.

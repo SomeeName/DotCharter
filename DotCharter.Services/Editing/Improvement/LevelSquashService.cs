@@ -1,9 +1,12 @@
-﻿namespace DotCharter.Services.Editing.Improvement;
+﻿using DotCharter.Services.Export.Rocksmith;
+
+namespace DotCharter.Services.Editing.Improvement;
 
 /// <summary>
 /// Phrase-aware level squashing compatible with rscharter's "Squash levels":
-/// every phrase segment is copied from the phrase's <see cref="PhraseInfo.MaxDifficulty"/>
-/// level into a single combined difficulty level.
+/// every phrase segment is copied from the phrase's highest level into a single combined
+/// difficulty level. That level is <see cref="PhraseInfo.MaxDifficulty"/>, raised when a higher
+/// level has content of its own and no fewer sounds (<see cref="RsLevelLadder.PlayedMaxima"/>).
 /// <para>
 ///     Two rules, both of which shipped inverted and each of which threw the
 ///     HARDEST level away — the one thing a squash may never do. Phrase markers
@@ -33,15 +36,19 @@ public sealed class LevelSquashService : ILevelSquashService
         // here silently dropped every un-annotated phrase to the easiest level.
         var hardest = arrangement.Levels.Max(level => level.DifficultyIndex);
 
+        var playedMaxima = RsLevelLadder.PlayedMaxima(arrangement, phraseMarkers);
+
+        ChartLevel? previousSource = null;
         for (var i = -1; i < phraseMarkers.Count; i++)
         {
             // i < 0 is the region BEFORE the first phrase marker — outside every
             // phrase, i.e. RS's COUNT lead-in, which is why it takes level 0.
             // With no markers at all that segment IS the whole song, so it has
-            // to come from the hardest level instead.
+            // to come from the hardest level instead, and so it does when the
+            // lead-in has sounds level 0 leaves out.
             var levelId = i < 0
-                ? phraseMarkers.Count == 0 ? hardest : 0
-                : ResolveSourceLevelId(arrangement, phraseMarkers[i].Name, hardest);
+                ? LeadInLevelId(arrangement, phraseMarkers.Count == 0 ? null : phraseMarkers[0].Position, hardest)
+                : ResolveSourceLevelId(arrangement, phraseMarkers[i].Name, hardest, playedMaxima[i]);
             var sourceLevel = arrangement.Levels
                 .OrderBy(level => level.DifficultyIndex)
                 .FirstOrDefault(level => level.DifficultyIndex == levelId)
@@ -49,6 +56,10 @@ public sealed class LevelSquashService : ILevelSquashService
 
             var from = i < 0 ? (FractionalPosition?)null : phraseMarkers[i].Position;
             var to = i + 1 < phraseMarkers.Count ? phraseMarkers[i + 1].Position : (FractionalPosition?)null;
+
+            if (from is { } border && previousSource != null && !ReferenceEquals(previousSource, sourceLevel))
+                JoinAtBorder(squished, sourceLevel, border, to);
+            previousSource = sourceLevel;
 
             AppendRange(squished.Notes, sourceLevel.Notes, from, to, static note => note.Position, static note => note.Clone());
             AppendRange(squished.Chords, sourceLevel.Chords, from, to, static chord => chord.Position, static chord => chord.Clone());
@@ -72,9 +83,62 @@ public sealed class LevelSquashService : ILevelSquashService
         return true;
     }
 
+    /// <summary>Level 0 for the lead-in before <paramref name="firstPhrase" />, unless the hardest level plays more there.</summary>
+    private static int LeadInLevelId(Arrangement arrangement, FractionalPosition? firstPhrase, int hardest)
+    {
+        if (firstPhrase is not { } end) return hardest;
+        var easiest = arrangement.Levels.MinBy(level => level.DifficultyIndex)!;
+        var top = arrangement.Levels.First(level => level.DifficultyIndex == hardest);
+        return SoundsIn(top, null, end).Count() > SoundsIn(easiest, null, end).Count() ? hardest : 0;
+    }
+
+    private static IEnumerable<FractionalPosition> SoundsIn(ChartLevel level, FractionalPosition? from, FractionalPosition? to) =>
+        level.Notes.Select(note => note.Position).Concat(level.Chords.Select(chord => chord.Position))
+            .Where(position => (from is null || position >= from.Value) && (to is null || position < to.Value));
+
+    /// <summary>
+    ///     Two neighbouring phrases that come from different levels: the hand position and the hand
+    ///     shape the second one is played in may have started before the border, in a part of its
+    ///     level that is not copied. Both are restated at the border, and a hand shape of the first
+    ///     phrase ends there when the second phrase plays something else under it.
+    /// </summary>
+    private static void JoinAtBorder(ChartLevel squished, ChartLevel source, FractionalPosition border, FractionalPosition? to)
+    {
+        var sounds = SoundsIn(source, border, to).Order().ToList();
+
+        var active = source.Anchors.Where(anchor => anchor.Position < border).MaxBy(anchor => anchor.Position);
+        var current = squished.Anchors.MaxBy(anchor => anchor.Position);
+        var sameHand = active?.Fret == current?.Fret && active?.Width == current?.Width;
+        if (active != null && !sameHand && sounds.Count > 0 &&
+            !source.Anchors.Any(anchor => anchor.Position >= border && anchor.Position <= sounds[0]))
+        {
+            squished.Anchors.Add(new FretAnchor(border, active.Fret, active.Width));
+        }
+
+        var held = source.HandShapes.FirstOrDefault(shape => shape.Position < border && sounds.Any(shape.Covers));
+        foreach (var shape in squished.HandShapes.Where(shape => shape.EndPosition > border))
+        {
+            if (held != null && shape.TemplateId == held.TemplateId)
+            {
+                shape.EndPosition = held.EndPosition;
+                held = null;
+            }
+            else if (held != null || sounds.Any(shape.Covers) ||
+                     source.HandShapes.Any(next => next.Position >= border && shape.Covers(next.Position)))
+            {
+                shape.EndPosition = border;
+            }
+        }
+
+        if (held == null) return;
+        var restated = held.Clone();
+        restated.Position = border;
+        squished.HandShapes.Add(restated);
+    }
+
     /// <summary>
     ///     Clears a Link-Next the squashed level has nothing to land on. Every
-    ///     phrase segment is copied from its OWN <see cref="PhraseInfo.MaxDifficulty" />
+    ///     phrase segment is copied from its OWN highest
     ///     level, so the single level this produces is a MIX — and a sustain
     ///     linked across a phrase boundary points into content that came from a
     ///     DIFFERENT level, where the note it named may have been thinned away or
@@ -130,13 +194,13 @@ public sealed class LevelSquashService : ILevelSquashService
     ///     to a name — is assumed fully levelled and reads the HARDEST level:
     ///     "no metadata" is not "difficulty 0", and answering 0 threw the
     ///     hardest level away, which is the one thing a squash must never do.
+    ///     For any other phrase it is <paramref name="playedMax" />, the stored max raised by the
+    ///     phrase's own content.
     /// </summary>
-    private static int ResolveSourceLevelId(Arrangement arrangement, string? phraseName, int hardest)
+    private static int ResolveSourceLevelId(Arrangement arrangement, string? phraseName, int hardest, int playedMax)
     {
         if (string.IsNullOrWhiteSpace(phraseName)) return hardest;
-        return arrangement.PhraseInfos.TryGetValue(phraseName, out var info)
-            ? Math.Max(0, info.MaxDifficulty)
-            : hardest;
+        return arrangement.PhraseInfos.ContainsKey(phraseName) ? playedMax : hardest;
     }
 
     private static void NormalizePhraseInfos(Arrangement arrangement)

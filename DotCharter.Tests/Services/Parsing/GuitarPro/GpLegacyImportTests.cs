@@ -1,3 +1,4 @@
+using DotCharter.Core.Linking;
 using DotCharter.Services.Parsing.GuitarPro;
 using DotCharter.Tone.Infrastructure.Storage;
 
@@ -85,8 +86,8 @@ public sealed class GpLegacyImportTests
         var notes = level.Notes.OrderBy(n => n.Position).ToList();
         Assert.Equal(2, notes.Count);
         Assert.Equal(5, notes[0].Fret);
-        // The merged note rings to the unrelated one, less the D90 gap (a 32nd note).
-        Assert.Equal(new FractionalPosition(2) - new FractionalPosition(0, new Fraction(1, 8)), notes[0].Position + notes[0].Sustain);
+        // The merged note rings to the unrelated one, less the default minimum note distance.
+        Assert.Equal(new FractionalPosition(2) - SpacingGap.AppDefault.At(notes[1].Position, []), notes[0].Position + notes[0].Sustain);
         Assert.False(notes[0].LinkNext);
         Assert.Equal(7, notes[1].Fret);
     }

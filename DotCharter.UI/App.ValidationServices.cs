@@ -55,11 +55,6 @@ internal static class AppValidationServices
                 sp.GetRequiredService<IArrangementValidationService>(),
                 sp.GetRequiredService<IArrangementAutoFixService>(),
                 sp.GetRequiredService<DotCharter.Services.Export.ISaveCompanionService>()));
-        // v0.29 audio-verified lint: offline CQT over the ORIGINAL MIX (never
-        // Opus stems — bright-line rule) vs. the chart's sounding pitches.
-        services.AddSingleton<DotCharter.Services.Editing.Linting.IAudioChartLintService>(sp =>
-            new DotCharter.Services.Editing.Linting.AudioChartLintService(
-                sp.GetService<IAppLogger>()));
         services.AddSingleton<DotCharter.Services.Editing.Quality.ChartQualityReporter>();
         // Song key from the mix's chroma, for File > Song metadata when there are no notes.
         services.AddSingleton<DotCharter.Services.Audio.Key.ISongKeyAudioEstimator,

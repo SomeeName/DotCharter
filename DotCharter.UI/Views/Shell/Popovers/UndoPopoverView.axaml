@@ -33,7 +33,7 @@
                 <Button Grid.Column="1" Theme="{StaticResource FirePopoverLinkButton}" Classes="FirePopoverLink"
                         HorizontalAlignment="Right"
                         IsVisible="{Binding ChartEditor.UndoPreview.Count}"
-                        Content="{localization:Loc Toolbar_History_Full}"
+                        Content="{localization:Loc History_Menu}"
                         Command="{Binding ShellDialogs.OpenHistoryCommand}" />
             </Grid>
         </controls:FirePopover.Footer>
@@ -51,7 +51,7 @@
                    Margin="{StaticResource FirePadPopoverSection}">
                 <Rectangle Classes="FirePopoverDash" />
                 <Border Theme="{StaticResource FirePopoverEmptyBorder}" Classes="FirePopoverEmpty">
-                    <StackPanel>
+                    <StackPanel Spacing="{StaticResource FirePopoverGapHair}">
                         <TextBlock Theme="{StaticResource FirePopoverEmptyTitleText}" Classes="FirePopoverEmptyTitle"
                                    Text="{localization:Loc Toolbar_UndoPreview_Empty}" />
                         <TextBlock Theme="{StaticResource FirePopoverNoteText}" Classes="FirePopoverNote"

@@ -56,18 +56,6 @@ public sealed class SmallMovesReachabilityTests
     }
 
     [Fact]
-    public void The_screenshot_row_is_in_FileExport_with_F12_and_not_in_Tools()
-    {
-        var row = Group(Menu("FileMenu.axaml"), "Menu_GroupExport").Elements(Ns + "MenuItem")
-            .Single(r => Key(r) == "Menu_Screenshot");
-
-        Assert.Equal("Export.CaptureHighwayScreenshotCommand", Command(row));
-        Assert.Equal("F12", (string?)row.Attribute("InputGesture"));
-        Assert.DoesNotContain(Menu("ToolsMenu.axaml").Descendants(Ns + "MenuItem"), r => Key(r) == "Menu_Screenshot");
-        AssertPaletteRow("view.screenshot", "CaptureHighwayScreenshotCommand");
-    }
-
-    [Fact]
     public void TempoMap_has_one_Start_and_end_row_and_the_five_palette_ids_still_open_it()
     {
         var rows = Rows(Menu("TempoMapMenu.axaml")).ToList();
@@ -122,41 +110,43 @@ public sealed class SmallMovesReachabilityTests
             TestPaths.RepoRoot(), "DotCharter.UI", "Input", "AppKeybindRegistrar.cs")));
     }
 
+    /// <summary>#1104: song details are edited in File ▸ Song metadata…, not on the Song tab.</summary>
     [Fact]
-    public void The_Song_tab_ends_with_an_Edit_song_metadata_button_that_runs_the_File_menu_verb()
+    public void Song_details_are_edited_from_the_File_menu_and_not_on_the_Song_tab()
     {
-        var view = XDocument.Load(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "Views", "Editor", "Inspector",
-            "SongInspectorView.axaml")).Root!;
-        var button = view.Descendants(Ns + "Button")
-            .Single(b => (string?)b.Attribute("{http://schemas.microsoft.com/winfx/2006/xaml}Name") == "EditSongMetadataButton");
+        var view = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "Views", "Editor", "Inspector",
+            "SongInspectorView.axaml"));
 
-        Assert.Equal("{Binding OpenSongMetadataCommand}", (string?)button.Attribute("Command"));
-        // design D's "More details": the caption is short, the name and the tooltip say what it opens.
-        Assert.Contains("Inspector_EditSongMetadata", (string?)button.Attribute("{https://github.com/avaloniaui}AutomationProperties.Name")
-            ?? (string?)button.Attribute("AutomationProperties.Name"));
+        Assert.DoesNotContain("SongInfoCard", view);
+        Assert.DoesNotContain("OpenSongMetadataCommand", view);
         Assert.Equal("ShellDialogs.OpenSongMetadataCommand",
             Command(Rows(Menu("FileMenu.axaml")).Single(r => Key(r) == "Menu_SongMetadata")));
-        Assert.Contains("Inspector.SongOverview.OpenSongMetadataCommand = shellDialogs.OpenSongMetadataCommand",
-            File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Shell",
-                "MainWindowViewModel.cs")));
     }
 
     /// <summary>
-    ///     <c>Preview3DView</c> hosts the Vulkan viewport and is never built headless (UiSweepCatalog.Exclusions),
-    ///     so the button is pinned by its markup; the command it binds is the one File ▸ Export runs and F12 drives,
-    ///     tested by <c>ExportMenuViewModelTests</c>.
+    ///     #1111: the highway screenshot command is gone from every place that offered it: File ▸ Export, the
+    ///     toolbar's Export pop-up, the 3D preview strip and the strings. <c>Preview3DView</c> is never built
+    ///     headless, so the markup is what is checked.
     /// </summary>
     [Fact]
-    public void The_3D_preview_strip_has_a_camera_button_on_the_screenshot_command_with_F12_in_its_tip()
+    public void The_highway_screenshot_command_is_gone_everywhere()
     {
-        var view = XDocument.Load(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "Views", "Editor", "Preview3DView.axaml")).Root!;
-        var button = view.Descendants(Ns + "Button")
-            .Single(b => (string?)b.Attribute("{http://schemas.microsoft.com/winfx/2006/xaml}Name") == "ScreenshotButton");
+        var ui = Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI");
+        foreach (var file in new[]
+                 {
+                     Path.Combine(ui, "Views", "Shell", "Menus", "FileMenu.axaml"),
+                     Path.Combine(ui, "Views", "Shell", "Menus", "ToolsMenu.axaml"),
+                     Path.Combine(ui, "Views", "Shell", "Popovers", "ExportPopoverView.axaml"),
+                     Path.Combine(ui, "Views", "Editor", "Preview3DView.axaml"),
+                     Path.Combine(ui, "ViewModels", "CommandPalette", "CommandCatalog.cs"),
+                     Path.Combine(ui, "Input", "AppKeybindRegistrar.cs"),
+                 })
+        {
+            Assert.DoesNotContain("Screenshot", File.ReadAllText(file), StringComparison.Ordinal);
+        }
 
-        Assert.Equal("Export.CaptureHighwayScreenshotCommand", Command(button));
-        Assert.Contains("Preview3D_Screenshot_Tip", (string?)button.Attribute("ToolTip.Tip"));
-        Assert.Contains("Menu_Screenshot", (string?)button.Attribute("AutomationProperties.Name"));
-        Assert.Matches(@"name=""Preview3D_Screenshot_Tip""[^>]*><value>[^<]*F12", File.ReadAllText(Path.Combine(
-            TestPaths.RepoRoot(), "DotCharter.Localization", "Resources.resx")));
+        var strings = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Localization", "Resources.resx"));
+        Assert.DoesNotContain("name=\"Menu_Screenshot", strings, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"Preview3D_Screenshot_Tip\"", strings, StringComparison.Ordinal);
     }
 }

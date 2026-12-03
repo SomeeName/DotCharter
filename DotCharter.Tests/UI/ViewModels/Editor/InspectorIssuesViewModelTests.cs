@@ -312,7 +312,7 @@ public sealed class InspectorIssuesViewModelTests
 
         vm.FixIssueCommand.Execute(finding);
 
-        Assert.Same(finding, vm.IssueAi.Issue);
+        Assert.Same(finding, vm.IssueDetail.Issue);
         Assert.Equal(new FractionalPosition(1, new Fraction(7, 8)), arrangement.ToneChanges[0].Position);
         vm.FixIssueCommand.Execute(null);
     }
@@ -434,7 +434,7 @@ public sealed class InspectorIssuesViewModelTests
                 new DotCharter.Presentation.Dialogs.DialogsSlot(), new FakeAppLogger(),
                 new DotCharter.Services.Editing.Quality.ChartQualityReporter(new DotCharter.Services.Editing.Validation.ArrangementValidationService(new FakeAppLogger())),
                 new DotCharter.Tests.Infrastructure.TestUiDispatcher()),
-            harness.History, localization ?? FakeLocalization.KeysOnly(), () => null, new GatedInlineDispatcher(), new FakeAppLogger())
+            harness.History, localization ?? FakeLocalization.KeysOnly(), new GatedInlineDispatcher(), new FakeAppLogger())
         {
             // inline: the pass runs and lands before RecomputeIssues returns
             OffThread = work => Task.FromResult(work())

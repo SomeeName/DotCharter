@@ -30,16 +30,35 @@ public sealed class AudioDropoutDetector
 
     private bool _inGap;
 
-    /// <summary>Outcome of one poll. <see cref="GapStarted" />/<see cref="GapEnded" />
-    /// are the edges the monitor logs; <see cref="StalenessMs" /> is how long since
-    /// the audio callback last published a block.</summary>
+    // What was running while the current gap lasted. A dropout is reported
+    // against these, not against whatever the poll that ended it read: by then
+    // the device may be gone and report 0 Hz / 0 frames.
+    private int _gapSampleRate;
+    private int _gapBlockFrames;
+    private double _gapWorstStalenessMs;
+
+    /// <summary>A finished dropout: how long the audio thread stalled at worst, and
+    /// the device config that was running while it did.</summary>
+    public readonly record struct Dropout(
+        double WorstStalenessMs,
+        int SampleRate,
+        int BlockFrames,
+        double BlockPeriodMs);
+
+    /// <summary>Outcome of one poll. <see cref="GapStarted" /> is the edge where a
+    /// stall begins; <see cref="Dropout" /> is set only on the poll where a stall
+    /// ends with the callback running again, which is the one case that is a real
+    /// dropout. A gap cut short because the device closed or its config changed
+    /// (an engine rebuild) is dropped and reports no dropout.
+    /// <see cref="StalenessMs" /> is how long since the audio callback last
+    /// published a block.</summary>
     public readonly record struct Poll(
         bool GapStarted,
-        bool GapEnded,
         bool InGap,
         double StalenessMs,
         double ThresholdMs,
-        double BlockPeriodMs);
+        double BlockPeriodMs,
+        Dropout? Dropout);
 
     /// <summary>
     ///     Feed one observation. <paramref name="hostTicks" /> is the QPC tick the
@@ -48,17 +67,21 @@ public sealed class AudioDropoutDetector
     ///     <paramref name="ticksPerSecond" /> its frequency
     ///     (<c>Stopwatch.Frequency</c>) — on Windows both are the same QPC, so the
     ///     difference is a real elapsed time. An invalid clock (device closed /
-    ///     between devices) clears any active gap and reports nothing.
+    ///     between devices) drops any active gap and reports nothing: the callback
+    ///     stopped because the device went away, not because it fell behind.
     /// </summary>
     public Poll Observe(bool clockValid, long hostTicks, long nowTicks, long ticksPerSecond,
         int sampleRate, int blockFrames)
     {
         if (!clockValid || ticksPerSecond <= 0 || sampleRate <= 0 || blockFrames <= 0)
         {
-            var wasInGap = _inGap;
-            _inGap = false;
-            return new Poll(false, wasInGap, false, 0, 0, 0);
+            Reset();
+            return new Poll(false, false, 0, 0, 0, null);
         }
+
+        // The device came back with a different config while we were in a gap:
+        // that was a device restart or engine rebuild, not a stall.
+        if (_inGap && (sampleRate != _gapSampleRate || blockFrames != _gapBlockFrames)) Reset();
 
         var blockPeriodMs = blockFrames * 1000.0 / sampleRate;
         var thresholdMs = Math.Max(GapFloorMs, blockPeriodMs * GapBlockPeriods);
@@ -67,11 +90,40 @@ public sealed class AudioDropoutDetector
 
         var stalling = stalenessMs > thresholdMs;
         var started = stalling && !_inGap;
-        var ended = !stalling && _inGap;
+        Dropout? dropout = null;
+        if (started)
+        {
+            _gapSampleRate = sampleRate;
+            _gapBlockFrames = blockFrames;
+            _gapWorstStalenessMs = stalenessMs;
+        }
+        else if (stalling)
+        {
+            _gapWorstStalenessMs = Math.Max(_gapWorstStalenessMs, stalenessMs);
+        }
+        else if (_inGap)
+        {
+            dropout = new Dropout(_gapWorstStalenessMs, _gapSampleRate, _gapBlockFrames,
+                _gapBlockFrames * 1000.0 / _gapSampleRate);
+        }
+
         _inGap = stalling;
-        return new Poll(started, ended, _inGap, stalenessMs, thresholdMs, blockPeriodMs);
+        return new Poll(started, _inGap, stalenessMs, thresholdMs, blockPeriodMs, dropout);
     }
 
-    /// <summary>Forget any in-progress gap (call when the device is (re)opened).</summary>
-    public void Reset() => _inGap = false;
+    /// <summary>The warning line for one dropout.</summary>
+    public static string Describe(Dropout dropout) =>
+        $"Audio dropout: the audio callback stalled ~{dropout.WorstStalenessMs:F1} ms " +
+        $"(block period {dropout.BlockPeriodMs:F2} ms at {dropout.SampleRate} Hz / {dropout.BlockFrames} frames). " +
+        "Likely a buffer under-run — raise the buffer size or reduce CPU/DSP load if this repeats.";
+
+    /// <summary>Forget any in-progress gap without reporting it (call when the
+    /// device is (re)opened, the engine changes, or logging is off).</summary>
+    public void Reset()
+    {
+        _inGap = false;
+        _gapSampleRate = 0;
+        _gapBlockFrames = 0;
+        _gapWorstStalenessMs = 0;
+    }
 }

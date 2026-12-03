@@ -35,7 +35,7 @@ public sealed class RsxrUiPathTests : IDisposable
         var project = DotCharter.Tests.UI.ViewModels.Dialogs.RocksmithExportDialogViewModelTests.CreateValidProject();
         var harness = new ExportHarness(project);
         harness.Config.AppConfig.ExportApplyDlcBuilderFixes = false;
-        harness.Config.AppConfig.ExportGenerateDynamicDifficulty = false;
+        harness.Config.AppConfig.ExportXmlHardestLevelOnly = true;
         using var vm = harness.Open();
         vm.IncludeVocals = false;
         vm.Target.SelectedPackageOption = vm.Target.PackageOptions.Single(p => !p.Plain);
@@ -78,7 +78,7 @@ public sealed class RsxrUiPathTests : IDisposable
         var sentence = RsxrStringLayout.ExportRefusal(refused)!;
         var harness = new ExportHarness(project);
         harness.Config.AppConfig.ExportApplyDlcBuilderFixes = false;
-        harness.Config.AppConfig.ExportGenerateDynamicDifficulty = false;
+        harness.Config.AppConfig.ExportXmlHardestLevelOnly = true;
         using var vm = harness.Open();
         vm.IncludeVocals = false;
         vm.Target.SelectedPlatformOption = vm.Target.PlatformOptions.Single(p => p.Value == ExportPlatform.Pc);
@@ -110,7 +110,7 @@ public sealed class RsxrUiPathTests : IDisposable
         using var keys = TestRocksmithKeys.UseNoKeys();
         var config = new FakeConfigurationService
         {
-            AppConfig = new AppConfig { ExportApplyDlcBuilderFixes = false, ExportGenerateDynamicDifficulty = false }
+            AppConfig = new AppConfig { ExportApplyDlcBuilderFixes = false, ExportXmlHardestLevelOnly = true }
         };
         using var provider = new ServiceCollection().AddSingleton<IConfigurationService>(config)
             .AddKeyedTransient<IChartSerializer, RscpChartSerializer>("rscp").BuildServiceProvider();
@@ -122,7 +122,7 @@ public sealed class RsxrUiPathTests : IDisposable
         harness.State.CurrentProjectPath = Path.Combine(_directory, "song.dcproj");
         harness.State.CurrentAudioFileName = "audio.wem";
         harness.Config.AppConfig.ExportApplyDlcBuilderFixes = false;
-        harness.Config.AppConfig.ExportGenerateDynamicDifficulty = false;
+        harness.Config.AppConfig.ExportXmlHardestLevelOnly = true;
         PlaceSounds(harness, 6, false);
 
         var settings = new ArrangementSettingsViewModel(harness.Edit, new DotCharter.Tests.Infrastructure.FakeReferencePitchService());
@@ -226,7 +226,7 @@ public sealed class RsxrUiPathTests : IDisposable
         chart.Arrangements[0].TuningPitches.Add(new TuningOffset(0));
         var harness = new ExportHarness(chart);
         harness.Config.AppConfig.ExportApplyDlcBuilderFixes = false;
-        harness.Config.AppConfig.ExportGenerateDynamicDifficulty = false;
+        harness.Config.AppConfig.ExportXmlHardestLevelOnly = true;
         using var vm = harness.Open();
         vm.Target.SelectedPlatformOption = vm.Target.PlatformOptions.Single(p => p.Value == ExportPlatform.Pc);
         var plainPath = ExtendedRangePackageName.Apply(vm.OutputPath, false);

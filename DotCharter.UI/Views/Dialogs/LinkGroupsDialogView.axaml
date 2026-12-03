@@ -37,7 +37,7 @@
                                              AutomationProperties.Name="{localization:Loc LinkGroups_Detecting}" />
                             </StackPanel>
                             <Button x:Name="LinkDetectionCancel" Grid.Column="1" VerticalAlignment="Center"
-                                    Theme="{DynamicResource SecondaryButton}" Classes="Secondary"
+                                    Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide"
                                     Content="{localization:Loc Action_Cancel}" Command="{Binding CancelDetectionCommand}" />
                         </Grid>
 
@@ -45,7 +45,7 @@
                             <TextBlock x:Name="LinkDetectionStatus" VerticalAlignment="Center" TextWrapping="Wrap"
                                        Text="{Binding DetectionStatus}" />
                             <Button x:Name="LinkDetectionRetry" Grid.Column="1" VerticalAlignment="Center"
-                                    Theme="{DynamicResource SecondaryButton}" Classes="Secondary"
+                                    Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide"
                                     Content="{localization:Loc LinkGroups_DetectionRetry}" Command="{Binding DetectCommand}" />
                         </Grid>
 
@@ -56,7 +56,7 @@
                                     <TextBlock Grid.Column="0" Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel"
                                                VerticalAlignment="Center"
                                                Text="{localization:Loc LinkGroups_SuggestionsHeader}" />
-                                    <Button x:Name="LinkSelectedButton" Grid.Column="1" Theme="{DynamicResource PrimaryButton}" Classes="Primary"
+                                    <Button x:Name="LinkSelectedButton" Grid.Column="1" Theme="{DynamicResource FirePrimaryButton}" Classes="FirePrimary Wide"
                                             MinWidth="128" HorizontalContentAlignment="Center"
                                             Content="{localization:Loc LinkGroups_LinkSelected}"
                                             Command="{Binding LinkSelectedCommand}" />
@@ -109,12 +109,12 @@
                                                          ToolTip.Tip="{Binding Name}"
                                                          PlaceholderText="{localization:Loc LinkGroups_NamePlaceholder}"
                                                          AutomationProperties.Name="{localization:Loc LinkGroups_NamePlaceholder}" />
-                                                <Button Grid.Column="2" Theme="{DynamicResource SecondaryButton}" Classes="Secondary"
+                                                <Button Grid.Column="2" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide"
                                                         VerticalAlignment="Center" HorizontalContentAlignment="Center" MinWidth="90"
                                                         Content="{localization:Loc LinkGroups_Rename}"
                                                         Command="{Binding $parent[ItemsControl].((contracts:ILinkGroupsScreen)DataContext).RenameCommand}"
                                                         CommandParameter="{Binding}" />
-                                                <Button Grid.Column="3" Theme="{DynamicResource SubtleButton}" Classes="Subtle Danger"
+                                                <Button Grid.Column="3" Theme="{DynamicResource DangerButton}" Classes="Danger Row"
                                                         VerticalAlignment="Center" HorizontalContentAlignment="Center" MinWidth="90"
                                                         Content="{localization:Loc LinkGroups_Delete}"
                                                         Command="{Binding $parent[ItemsControl].((contracts:ILinkGroupsScreen)DataContext).DeleteCommand}"
@@ -130,7 +130,7 @@
                                                 </ItemsControl.ItemsPanel>
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="contracts:ILinkPlacementRow">
-                                                        <Button Theme="{DynamicResource SubtleButton}" Classes="Subtle" Margin="0,0,6,4"
+                                                        <Button Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row" Margin="0,0,6,4"
                                                                 Content="{Binding Label}"
                                                                 ToolTip.Tip="{localization:Loc LinkGroups_GoTo}"
                                                                 AutomationProperties.Name="{Binding Label}"

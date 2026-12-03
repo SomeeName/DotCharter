@@ -270,8 +270,7 @@ examples, and they are the shape to copy:
   and is written on every save for the same reason: absence means "written
   before the id existed", and `RscpChartSerializer.Load` then DERIVES one from
   the file's bytes (stable until the next save writes it). A malformed value
-  reads as absent. The AI chat history keys conversations by it; see
-  [agents/services/ai-chat-history.md](agents/services/ai-chat-history.md).
+  reads as absent.
 
 `<handShape templateId>` is the inverse spelling of the rule — the untemplated
 sentinel is the ABSENT attribute, chosen because both readers already default a

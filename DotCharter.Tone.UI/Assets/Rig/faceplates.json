@@ -1407,6 +1407,121 @@
     "d": 0.1063
    }
   },
+  "diatonicharm": {
+   "file": "diatonic-harmonizer-face.webp",
+   "width": 920,
+   "height": 1412,
+   "controls": [
+    {
+     "param": "scale",
+     "kind": "rotary_selector",
+     "x": 0.2217,
+     "y": 0.1834,
+     "d": 0.0781,
+     "min": 0,
+     "max": 5,
+     "default": 0,
+     "angles": [
+      -142,
+      -66,
+      0,
+      66,
+      142,
+      180
+     ]
+    },
+    {
+     "param": "interval",
+     "kind": "knob_stepped",
+     "x": 0.4989,
+     "y": 0.1834,
+     "d": 0.0781,
+     "min": 0,
+     "max": 9,
+     "default": 5,
+     "angles": [
+      -143,
+      -121,
+      -99,
+      -76,
+      -54,
+      55,
+      77,
+      99,
+      120,
+      141
+     ]
+    },
+    {
+     "param": "interval2",
+     "kind": "knob_stepped",
+     "x": 0.7783,
+     "y": 0.1834,
+     "d": 0.0781,
+     "min": 0,
+     "max": 10,
+     "default": 0,
+     "angles": [
+      1,
+      -143,
+      -121,
+      -99,
+      -76,
+      -54,
+      55,
+      77,
+      99,
+      120,
+      141
+     ]
+    },
+    {
+     "param": "level",
+     "kind": "knob",
+     "x": 0.3543,
+     "y": 0.386,
+     "d": 0.0886,
+     "min": 0,
+     "max": 1,
+     "default": 1
+    },
+    {
+     "param": "level2",
+     "kind": "knob",
+     "x": 0.6739,
+     "y": 0.3874,
+     "d": 0.0886,
+     "min": 0,
+     "max": 1,
+     "default": 0.8
+    },
+    {
+     "param": "key",
+     "kind": "model_window",
+     "x": 0.34,
+     "y": 0.569,
+     "d": 0.104,
+     "min": 0,
+     "max": 11,
+     "default": 0
+    },
+    {
+     "param": "mix",
+     "kind": "knob",
+     "x": 0.6745,
+     "y": 0.5691,
+     "d": 0.0781,
+     "min": 0,
+     "max": 1,
+     "default": 0.5
+    }
+   ],
+   "footswitch": {
+    "x": 0.4973,
+    "y": 0.863,
+    "d": 0.1685
+   }
+  },
   "dimension": {
    "file": "dimension-chorus-face.webp",
    "width": 860,
@@ -6883,6 +6998,7 @@
   "convreverb": "PointerBar",
   "delay": "PointerBar",
   "detune": "ChipPointer",
+  "diatonicharm": "ChipPointer",
   "dimension": "Cream",
   "distortion": "Skirted",
   "doubler": "ChipPointer",

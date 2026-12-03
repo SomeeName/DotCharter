@@ -45,11 +45,20 @@
             <Setter Property="Background" Value="{DynamicResource FireSurfaceHover}" />
             <Setter Property="BorderBrush" Value="{DynamicResource FireTextDim}" />
         </Style>
+        <!-- Scroll room under the last group. A host that stacks this page over
+             another one (Play Mode's Display section, #1095) gives the view the
+             class Stacked, so the room does not open a gap between the two. -->
+        <Style Selector="StackPanel.PageBody">
+            <Setter Property="Margin" Value="0,0,0,72" />
+        </Style>
+        <Style Selector=":is(UserControl).Stacked StackPanel.PageBody">
+            <Setter Property="Margin" Value="0" />
+        </Style>
     </UserControl.Styles>
 
     <ScrollViewer Padding="0,8,14,8" VerticalScrollBarVisibility="Auto">
         <!-- A plain StackPanel, not the SettingsFlow masonry: the colour list is one wide control. -->
-        <StackPanel Margin="0,0,0,72">
+        <StackPanel Classes="PageBody" settings:SettingsFirstGroup.IsEnabled="True">
 
             <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup First" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=appearance.group.0}">
                 <StackPanel>
@@ -57,17 +66,6 @@
                         <StackPanel Grid.Column="1">
                             <TextBlock Theme="{StaticResource GroupTitleText}" Classes="GroupTitle" Text="{localization:Loc Settings_Appearance_InterfaceTitle}" />
                         </StackPanel>
-                    </Grid>
-
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=appearance.stringPalette}"
-                          Classes="FormRow" ColumnDefinitions="*,300">
-                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_Appearance_StringColorsTitle}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Appearance_StringColorsSubtitle}" />
-                        </StackPanel>
-                        <ComboBox VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_Appearance_StringColorsTitle}"
-                                  ItemsSource="{Binding StringPaletteChoices}"
-                                  SelectedIndex="{Binding SelectedStringPaletteIndex, Mode=TwoWay}" />
                     </Grid>
 
                     <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=appearance.uiScale}"
@@ -112,6 +110,17 @@
                         <Button Grid.Column="2" Classes="RowAction" VerticalAlignment="Top"
                                 Content="{localization:Loc Settings_Appearance_ResetToPreset}"
                                 Command="{Binding ResetColorsCommand}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=appearance.stringPalette}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_Appearance_StringColorsTitle}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Appearance_StringColorsSubtitle}" />
+                        </StackPanel>
+                        <ComboBox VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_Appearance_StringColorsTitle}"
+                                  ItemsSource="{Binding StringPaletteChoices}"
+                                  SelectedIndex="{Binding SelectedStringPaletteIndex, Mode=TwoWay}" />
                     </Grid>
 
                     <!-- Each heading flows its colours into as many 320 px columns

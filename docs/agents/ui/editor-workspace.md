@@ -151,8 +151,10 @@ this behavior. Regression evidence lives in `StringLaneOrderTests`,
     `DotCharter.Core/Utilities/StringColorSlots.For(index, count)` (via
     `ChartTheme.StringSlot`/`StringBrushFor`, `ChartRenderContext.StringColorFor`,
     `FretboardConstants.StringColorFor`): a 7-string's low E stays red and its low
-    B is the `StringExtra` grey (#C8C8C8); an 8-string's low F# is a darker grey
-    derived from it. `UI/Theming/StringColorIdentityTests` lints for a raw
+    B is the `StringExtra` grey (#C8C8C8); an 8-string's low F# has its own token,
+    `StringEighth` (#1087), which stays UNSET by default and then reads as a darker
+    grey derived from the 7th (`ThemeService.GetColor` answers it). Setting it moves
+    slot 7 of every surface at once (`ChartTheme.FillStringPalettes`). `UI/Theming/StringColorIdentityTests` lints for a raw
     `palette[i % palette.Length]`.
   - The five ribbon toggles left the track rail so the left column could label
     the lanes instead. They spent one release as a horizontal `ROWS` pill strip
@@ -200,8 +202,7 @@ this behavior. Regression evidence lives in `StringLaneOrderTests`,
     (white — what the Chord shapes list's "select uses" lights; the selection
     subscription covers `SelectedHandShapes` since #485) and the chord panel's
     bulk-edit preview, `ChartEditorViewModel.UseHighlight` on the level on screen
-    (the `EditTarget` colour plus a faint full-height line). The AI chart pass
-    review (#506) publishes into that same highlight; its hand positions are
+    (the `EditTarget` colour plus a faint full-height line). Its hand positions are
     ticks hanging from the TOP edge (`SongMapMarks.AppendAnchors`). Both changes repaint
     through the visibility-gated `RequestRepaint` funnel, like a selection change —
     never the throttled playhead path. A press, move or release within
@@ -274,6 +275,18 @@ this behavior. Regression evidence lives in `StringLaneOrderTests`,
       lane hides like PHRASES (switching a lane toggle off and on keeps its empty row until switched off); the first syllable comes from "insert vocal at playhead". The
       renderer's `TopRibbon`, its hit tester and the lane menu's "auto-hidden"
       hints all read these rules (`UI/TimelineLaneTests`).
+    - **The SHOWLIGHTS row** (#1065) sits under LYRICS. It is song-wide like
+      lyrics (never on a stacked track), hides when the song has no showlights,
+      and "Show all rows" keeps it even when empty, because it is the only place
+      on the timeline to add a first cue. `Controls/Layers/ShowlightLayer` draws
+      one block per cue in its stage colour; `Editing/Showlights/ShowlightRowLayout`
+      places the blocks (one position's cues side by side, labels shortened to
+      fit) and the pointer hit-tests the same rectangles
+      (`Input/Tools/ShowlightRowInteraction`). Every edit (add, delete, change
+      cue, drag) is one undo step from `Services/Editing/Showlights/ShowlightEdits`
+      on `ChartProject.Showlights`, the list the Showlights dialog edits.
+      Selection is `ISelectionService.SelectedShowlights`; Delete on the event
+      rows removes it.
     - **The lane menu** is a right-click on the gutter (`TimelineGutterHost`'s
       `ContextFlyout`, a `PrewarmableFlyout` the shell prewarms;
       `Views/Editor/TimelineLaneMenuView`). It edits the same `RibbonVisibility`

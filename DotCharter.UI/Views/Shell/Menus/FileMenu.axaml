@@ -122,14 +122,6 @@
                           Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
             </MenuItem.Icon>
         </MenuItem>
-        <MenuItem Header="{localization:Loc Menu_Screenshot}" Command="{Binding Export.CaptureHighwayScreenshotCommand}"
-                  InputGesture="F12"
-                  ToolTip.Tip="{localization:Loc Menu_Screenshot_Tip}">
-            <MenuItem.Icon>
-                <PathIcon Data="{DynamicResource IconCamera}"
-                          Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
-            </MenuItem.Icon>
-        </MenuItem>
     </MenuItem>
     <Separator />
     <!-- No Song Browser row (0.58): File was at the 14-entry cap and

@@ -65,7 +65,7 @@
                 <DockPanel IsVisible="{Binding IsIntro}">
                     <Border Theme="{DynamicResource DialogFooterBorder}" DockPanel.Dock="Bottom" Classes="DialogFooter">
                         <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">
-                            <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Action_Cancel}"
+                            <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
                                     Command="{Binding CancelCommand}" IsCancel="True" />
                             <Button Classes="DlgAction Primary"
                                     Content="{localization:Loc LatencyWizard_Intro_Start}"
@@ -84,7 +84,7 @@
                                         Command="{Binding CancelCommand}" />
                             </StackPanel>
                             <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="2" Classes="DlgActions">
-                                <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc LatencyWizard_Back}"
+                                <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc LatencyWizard_Back}"
                                         Command="{Binding BackCommand}" />
                                 <Button Classes="DlgAction Primary" Content="{localization:Loc LatencyWizard_Next}"
                                         Command="{Binding GoToVisualTapCommand}" />
@@ -109,7 +109,7 @@
                         </StackPanel>
                         <TextBlock Theme="{DynamicResource DlgBodyText}" Classes="DlgBody" TextWrapping="Wrap" Text="{Binding JudgingStatus}"
                                    IsVisible="{Binding JudgingStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        <Button Theme="{DynamicResource SecondaryButton}" Classes="Secondary" HorizontalAlignment="Left" MinWidth="140"
+                        <Button Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide" HorizontalAlignment="Left" MinWidth="140"
                                 HorizontalContentAlignment="Center"
                                 Content="{Binding JudgingButtonLabel}" Command="{Binding MeasureJudgingCommand}" />
                         <TextBlock Classes="WizardResult" TextWrapping="Wrap" IsVisible="{Binding JudgingMeasured}"
@@ -126,7 +126,7 @@
                                         Command="{Binding RedoTapsCommand}" />
                             </StackPanel>
                             <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="2" Classes="DlgActions">
-                                <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle"
+                                <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row"
                                         Content="{localization:Loc LatencyWizard_Back}"
                                         Command="{Binding BackCommand}" />
                                 <Button Classes="DlgAction Primary"
@@ -168,7 +168,7 @@
                         </Panel>
 
                         <!-- Outlined, so the footer's primary stays the one filled action. -->
-                        <Button Theme="{DynamicResource SecondaryButton}" Classes="Secondary Tap" Content="{localization:Loc LatencyWizard_Tap}"
+                        <Button Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide Tap" Content="{localization:Loc LatencyWizard_Tap}"
                                 Command="{Binding TapCommand}" />
                         <TextBlock Theme="{DynamicResource DlgBodyText}" Classes="DlgBody" HorizontalAlignment="Center" Text="{Binding TapReadout}" />
                     </StackPanel>
@@ -183,7 +183,7 @@
                                         Command="{Binding CancelCommand}" />
                             </StackPanel>
                             <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="2" Classes="DlgActions">
-                                <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc LatencyWizard_Redo}"
+                                <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc LatencyWizard_Redo}"
                                         Command="{Binding BackCommand}" />
                                 <Button Classes="DlgAction Primary" IsVisible="{Binding ResultsTrusted}"
                                         Content="{localization:Loc LatencyWizard_Results_Apply}"

@@ -40,7 +40,7 @@ public sealed partial class ChartMaintenanceService
         {
             // The same steps the export runs, whatever the export toggles say: this verb is asked for.
             var config = _configService.LoadAppConfig();
-            var steps = DlcBuilderSteps.FromConfig(config) with { ApplyFixes = true, GenerateDynamicDifficulty = true };
+            var steps = DlcBuilderSteps.FromConfig(config) with { ApplyFixes = true };
             var audioLength = _projectState.TotalAudioLengthMs > 0 ? _projectState.TotalAudioLengthMs : (double?)null;
             var changed = RunOnSnapshot(project, after =>
             {

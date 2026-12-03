@@ -30,8 +30,7 @@ tuning, naming).
   **`ChartProject.ProjectId` is the project's stable identity** (#562,
   `ProjectIdentity`: 32 lowercase hex digits, minted by the constructor, saved
   as `<dcProjectId>`, copied by `ChartProjectRestorer`). It is not chart
-  content; the AI chat history keys conversations by it
-  ([ai-chat-history.md](../services/ai-chat-history.md)).
+  content.
   **`ChartProject.UnknownRscpNodes` is NOT part of the model** in the usual
   sense: it is the `.rscp` forward-compatibility residue — top-level project
   nodes a NEWER build wrote, kept as opaque XML fragments so the next save puts

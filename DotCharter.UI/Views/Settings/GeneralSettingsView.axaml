@@ -20,7 +20,7 @@
     </UserControl.Styles>
 
     <ScrollViewer Padding="0,8,14,8" VerticalScrollBarVisibility="Auto">
-        <ctl:MasonryPanel Classes="SettingsFlow" Margin="0,0,0,72">
+        <ctl:MasonryPanel Classes="SettingsFlow" Margin="0,0,0,72" settings:SettingsFirstGroup.IsEnabled="True">
 
             <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup First" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=general.group.0}">
                 <StackPanel>
@@ -92,7 +92,7 @@
                 </StackPanel>
             </Border>
 
-            <ToggleButton Classes="AdvancedHeader" x:Name="GeneralAdvanced"
+            <ToggleButton Classes="AdvancedHeader" x:Name="GeneralAdvanced" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=general.advancedHeader}"
                           AutomationProperties.Name="{localization:Loc Settings_Advanced}"
                           IsChecked="{Binding IsAdvancedOpen, Mode=TwoWay}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">

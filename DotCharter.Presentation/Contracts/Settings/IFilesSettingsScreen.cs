@@ -31,8 +31,8 @@ public interface IFilesSettingsScreen : INotifyPropertyChanged
     /// <summary>Write a phrase that starts on a note between two beats as moveR&lt;N&gt; on the beat before it, in the saved <c>.xml</c> and the DTRS XML bundle.</summary>
     bool RsXmlMoverPhrases { get; set; }
 
-    /// <summary>Generate dynamic difficulty, on a copy, for every single-level arrangement a Rocksmith export writes.</summary>
-    bool ExportGenerateDynamicDifficulty { get; set; }
+    /// <summary>Write one level with every note to the DTRS XML folder and the DLC Builder project, so DLC Builder generates the levels.</summary>
+    bool ExportXmlHardestLevelOnly { get; set; }
 
     /// <summary>Count each phrase's levels with DLC Builder's trained model instead of its Simple count.</summary>
     bool ExportDdUseMlModel { get; set; }
@@ -66,6 +66,9 @@ public interface IFilesSettingsScreen : INotifyPropertyChanged
     /// <summary>Frets below or above the target a slide-in starts from, 1 to 3.</summary>
     int GpImportSlideInFretDistance { get; set; }
 
+    /// <summary>The yt-dlp program YouTube audio import runs; empty uses the bundled copy. Read on every import.</summary>
+    string YtDlpPath { get; set; }
+
     // ── backups ──────────────────────────────────────────────────────────
 
     bool AutoBackupEnabled { get; set; }
@@ -74,6 +77,12 @@ public interface IFilesSettingsScreen : INotifyPropertyChanged
 
     /// <summary>Auto-backups kept per project, newest first; 0 keeps every one.</summary>
     int AutoBackupKeepCount { get; set; }
+
+    /// <summary>Hidden snapshots of unsaved work for crash recovery. Read on every autosave tick, so it applies at once.</summary>
+    bool RecoveryEnabled { get; set; }
+
+    /// <summary>Seconds between recovery snapshots while there are unsaved changes, 5 to 3600.</summary>
+    int RecoveryAutosaveSeconds { get; set; }
 
     IBackupMigratePart Backup { get; }
 

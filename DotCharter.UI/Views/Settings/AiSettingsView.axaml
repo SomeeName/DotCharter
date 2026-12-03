@@ -94,23 +94,23 @@
                                 <WrapPanel x:Name="AiClaudePresets"
                                            ItemSpacing="6" LineSpacing="6" HorizontalAlignment="Right"
                                            IsVisible="{Binding AreClaudeModelPresetsVisible}">
-                                    <Button Theme="{StaticResource SubtleButton}" Classes="Subtle"
+                                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                                             Content="{localization:Loc Ai_Preset_ClaudeHaiku}"
                                             Command="{Binding UseClaudeHaikuCommand}" />
-                                    <Button Theme="{StaticResource SubtleButton}" Classes="Subtle"
+                                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                                             Content="{localization:Loc Ai_Preset_ClaudeOpus}"
                                             Command="{Binding UseClaudeOpusCommand}" />
-                                    <Button Theme="{StaticResource SubtleButton}" Classes="Subtle"
+                                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                                             Content="{localization:Loc Ai_Preset_ClaudeSonnet}"
                                             Command="{Binding UseClaudeSonnetCommand}" />
                                 </WrapPanel>
                                 <WrapPanel x:Name="AiCodexPresets"
                                            ItemSpacing="6" LineSpacing="6" HorizontalAlignment="Right"
                                            IsVisible="{Binding AreCodexModelPresetsVisible}">
-                                    <Button Theme="{StaticResource SubtleButton}" Classes="Subtle"
+                                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                                             Content="{localization:Loc Ai_Preset_CodexSol}"
                                             Command="{Binding UseCodexSolCommand}" />
-                                    <Button Theme="{StaticResource SubtleButton}" Classes="Subtle"
+                                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                                             Content="{localization:Loc Ai_Preset_CodexLuna}"
                                             Command="{Binding UseCodexLunaCommand}" />
                                 </WrapPanel>
@@ -172,10 +172,10 @@
                                          IsEnabled="{Binding IsAvailable}"
                                          AutomationProperties.Name="{localization:Loc Ai_BaseUrlLabel}" />
                                 <WrapPanel ItemSpacing="6" LineSpacing="6" HorizontalAlignment="Right">
-                                    <Button Theme="{StaticResource SubtleButton}" Classes="Subtle"
+                                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                                             Content="{localization:Loc Ai_Preset_LmStudio}"
                                             Command="{Binding UseLmStudioCommand}" />
-                                    <Button Theme="{StaticResource SubtleButton}" Classes="Subtle"
+                                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                                             Content="{localization:Loc Ai_Preset_Ollama}"
                                             Command="{Binding UseOllamaCommand}" />
                                 </WrapPanel>
@@ -202,7 +202,7 @@
                                     <TextBlock Theme="{StaticResource SettingsValueText}" Classes="ValueText" x:Name="AiKeyState"
                                                VerticalAlignment="Center"
                                                Text="{Binding KeyStateText}" />
-                                    <Button Theme="{StaticResource SubtleButton}" Classes="Subtle"
+                                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                                             Content="{localization:Loc Ai_ClearKey}"
                                             Command="{Binding ClearKeyCommand}"
                                             IsVisible="{Binding HasStoredKey}" />
@@ -244,7 +244,7 @@
                                 <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Ai_TestLabel}" />
                                 <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Ai_TestDesc}" />
                             </StackPanel>
-                            <Button VerticalAlignment="Top" Grid.Column="1" Theme="{StaticResource PrimaryButton}" Classes="Primary" x:Name="AiTestButton"
+                            <Button VerticalAlignment="Top" Grid.Column="1" Theme="{StaticResource FirePrimaryButton}" Classes="FirePrimary Wide" x:Name="AiTestButton"
                                     HorizontalAlignment="Right"
                                     Content="{localization:Loc Ai_TestConnection}"
                                     Command="{Binding TestConnectionCommand}" />

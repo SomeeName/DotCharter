@@ -553,8 +553,8 @@ public sealed partial class JuceAudioPlaybackService
             // and keeps the rule in one place.
             _latencyCache.Invalidate();
         });
-        // Restore mirror across device swaps so the user doesn't lose their
-        // stream feed every time the audio device changes.
+        Reapply("click levels", () => _clicks.PushTo(engine));
+        // Or every device change drops the stream feed.
         Reapply("streaming mirror", () =>
         {
             if (!string.IsNullOrEmpty(_mirrorDeviceName)) engine.SetMirrorDevice(_mirrorDeviceName);

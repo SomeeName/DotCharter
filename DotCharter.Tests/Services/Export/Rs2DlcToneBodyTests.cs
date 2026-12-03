@@ -205,31 +205,28 @@ public sealed class Rs2DlcToneBodyTests
         Assert.Equal("Lead", tone.GetProperty("Key").GetString());
     }
 
-    // ---- the generator's own output, read back --------------------------
+    // ---- several tones, read back ---------------------------------------
 
     /// <summary>
-    ///     The round trip the feature exists for: tones the generator wrote into the
-    ///     project reach the <c>.rs2dlc</c> as N tone objects, and every one of them
-    ///     parses back into an <see cref="RsTone" /> whose keys and knobs pass the
-    ///     Rocksmith catalogue gate.
+    ///     Tones in the project reach the <c>.rs2dlc</c> as N tone objects, and every one of them
+    ///     parses back into an <see cref="RsTone" /> whose keys and knobs pass the Rocksmith catalogue gate.
     /// </summary>
     [Fact]
-    public void Generated_tones_reach_the_rs2dlc_and_pass_the_catalogue_when_read_back()
+    public void Project_tones_reach_the_rs2dlc_and_pass_the_catalogue_when_read_back()
     {
         var catalog = RsGearCatalog.Shared;
         var project = EmptyProject();
         var arrangement = project.Arrangements[0];
 
-        var generated = new List<GeneratedTone>();
-        for (var i = 0; i < 3; i++)
+        string[] keys = ["Gen_0", "Gen_1", "Gen_2"];
+        foreach (var key in keys)
         {
-            var tone = ReferenceTone() with { Key = $"Gen_{i}", Name = $"Generated {i}" };
-            var window = new ToneWindow(i, tone.Key, 4000 + (i * 4000), 2000 + (i * 4000),
-                4000 + (i * 4000), 2000, 2000, ToneWindowClamp.None);
-            generated.Add(new GeneratedTone(window, tone, null, null));
+            var tone = ReferenceTone() with { Key = key, Name = key };
+            project.ToneDefinitions.Add(new ToneDefinition { Key = key, Name = key, Json = RsToneJsonWriter.Write(tone) });
+            arrangement.ToneNames.Add(key);
         }
 
-        RsToneProjectWriter.Write(project, arrangement, generated, catalog);
+        (arrangement.ToneBase, arrangement.ToneA, arrangement.ToneB) = (keys[0], keys[1], keys[2]);
         Assert.Equal(3, project.ToneDefinitions.Count);
 
         var tones = SerializedTones(project);

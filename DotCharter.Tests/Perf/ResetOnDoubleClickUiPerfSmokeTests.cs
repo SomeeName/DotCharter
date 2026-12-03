@@ -70,6 +70,26 @@ public sealed class ResetOnDoubleClickUiPerfSmokeTests
         }, CancellationToken.None);
 
     [Fact]
+    public Task ADoubleClick_OnAMixLevelRowsSlider_RunsItsDeclaredResetValueAndCommand() =>
+        HeadlessSessionFixture.Dispatch(() =>
+        {
+            var seen = new List<object?>();
+            var row = new MixLevelRow
+            {
+                Minimum = 0, Maximum = 2, Value = 0.3, ResetValue = 1.0, Width = 400, Height = 40,
+                ResetCommand = new RelayProbeCommand(seen.Add), ResetCommandParameter = "SongGainSlider"
+            };
+
+            WithStyledWindow(row, window =>
+            {
+                var slider = row.GetVisualDescendants().OfType<Slider>().Single();
+                DoubleClick(window, Centre(window, slider));
+                Assert.Equal(1.0, row.Value, 6);
+                Assert.Equal(["SongGainSlider"], seen);
+            });
+        }, CancellationToken.None);
+
+    [Fact]
     public Task ASingleClick_ResetsNothing() =>
         HeadlessSessionFixture.Dispatch(() =>
         {

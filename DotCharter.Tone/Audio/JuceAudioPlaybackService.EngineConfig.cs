@@ -193,12 +193,9 @@ public sealed partial class JuceAudioPlaybackService
         _mirrorDeviceName = ResolveMirrorDeviceName(config);
         ApplyMirrorDevice();
 
-        // …and the master-bus ceiling, for the same reason and in the same
-        // place: the engine ships the limiter OFF (ABI v35), so unless the app
-        // opts in here nothing bounds the sum of the song bus, every seat's
-        // monitor mix, the click bus and both instrument legs — and the mirror
-        // the line above just opened carries FLOAT, so samples past ±1.0 survive
-        // into OBS / Discord and wrap in their encoder.
+        // …and the master-bus ceiling: the engine ships the limiter OFF (ABI v35),
+        // so unless the app opts in here nothing bounds the summed output, and the
+        // FLOAT mirror above would carry samples past ±1.0 into OBS / Discord.
         _masterLimiter = Engine.MasterLimiterSetting.FromConfig(config);
         ApplyMasterLimiter();
 
@@ -275,6 +272,12 @@ public sealed partial class JuceAudioPlaybackService
     ///         drift nobody would trace back to here.
     ///     </para>
     /// </summary>
+    public void SetMasterLimiter(Engine.MasterLimiterSetting setting)
+    {
+        _masterLimiter = setting;
+        ApplyMasterLimiter();
+    }
+
     private void ApplyMasterLimiter()
     {
         var engine = _engine;
@@ -379,29 +382,7 @@ public sealed partial class JuceAudioPlaybackService
                 {
                     engine.Reconfigure(sr, buf, outDev, inDev);
                     _activeEngineConfig = cfg;
-                    // Same engine reference, new device: the cached output
-                    // latency is for the old one.
-                    _latencyCache.Invalidate();
-                    // …and the driver may not have honoured the requested block
-                    // size (Focusrite ASIO is pinned from its own control panel).
-                    // Tell the buffer row and the status bar what it actually
-                    // negotiated.
-                    ReportDeviceBufferFrames(engine);
-                    // An in-place reconfigure keeps the SAME native engine handle, but
-                    // re-assert the DSP-rig attachment defensively so the in-house tone
-                    // rig is guaranteed pointed at a live engine whenever one exists
-                    // (idempotent when the handle is unchanged). The per-player input
-                    // routing rides along: a Reconfigure re-opens the device, and the
-                    // seat channels are not part of the config it re-applies.
-                    try { AttachPerPlayerStateToEngine(engine); }
-                    catch (Exception ex) { _logger?.Warning(AppLogCategory.Audio, "DSP rig re-attach after reconfigure failed", ex); }
-                    // Re-query the VSTi's reported latency: many plugins
-                    // re-report after prepareToPlay with a new sample rate.
-                    if (_instrumentPlugin != null)
-                        _instrumentLatencyMs = ComputeInstrumentLatencyMs(engine, _instrumentPlugin);
-                    // Sandbox child (if any) must re-prepare its plugins for
-                    // the new sample rate / block size.
-                    NotifySandboxEngineReconfigured();
+                    AfterDeviceChangedInPlace(engine);
                     _logger?.Info(AppLogCategory.Audio,
                         $"JUCE engine reconfigured in-place. sr={engine.SampleRate}, buf={engine.BufferFrames}, output='{cfg.OutputDeviceId}', input='{cfg.InputDeviceId}'.");
                     return;
@@ -431,6 +412,29 @@ public sealed partial class JuceAudioPlaybackService
         }
         if (!allowReplaceFallback) return;
         ReplaceEngine(cfg);
+    }
+
+    // The same engine handle now runs a reopened device (a reconfigure, or the
+    // watchdog's reopen after a replug): refresh what followed the old one.
+    private void AfterDeviceChangedInPlace(JuceAudioEngine engine)
+    {
+        // The cached output latency is for the old device.
+        _latencyCache.Invalidate();
+        // The driver may not have honoured the requested block size (Focusrite
+        // ASIO is pinned from its own panel): report what it negotiated.
+        ReportDeviceBufferFrames(engine);
+        // Re-assert the rig attachment (idempotent for the same handle). The
+        // per-player input routing rides along: the seat channels are not part
+        // of the device setup the reopen re-applies.
+        try { AttachPerPlayerStateToEngine(engine); }
+        catch (Exception ex) { _logger?.Warning(AppLogCategory.Audio, "DSP rig re-attach after reconfigure failed", ex); }
+        // Re-query the VSTi's reported latency: many plugins
+        // re-report after prepareToPlay with a new sample rate.
+        if (_instrumentPlugin != null)
+            _instrumentLatencyMs = ComputeInstrumentLatencyMs(engine, _instrumentPlugin);
+        // Sandbox child (if any) must re-prepare its plugins for
+        // the new sample rate / block size.
+        NotifySandboxEngineReconfigured();
     }
 
     // ── 48 kHz-for-neural-amp policy ───────────────────────────────────────────

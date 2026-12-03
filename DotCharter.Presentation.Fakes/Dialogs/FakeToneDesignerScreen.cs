@@ -31,10 +31,9 @@ public sealed class FakeToneDesignerScreen : FakeDialog<bool>, IToneDesignerScre
         AddToneCommand = Idle();
         DuplicateToneCommand = HasSelectedTone ? Idle() : Disabled();
         DeleteToneCommand = HasSelectedTone ? Idle() : Disabled();
-        GenerateTonesFromAudioCommand = Idle();
-        ImportTonesFromPsarcCommand = Idle();
-        ImportToneFileCommand = Idle();
-        CreateWithAiCommand = Idle();
+        ImportCommand = Idle();
+        ExportToneCommand = HasSelectedTone ? Idle() : Disabled();
+        AddAllImportedCommand = Idle();
         ImportFromToneRigCommand = Idle();
         AddImportedToProjectCommand = new RelayCommand<IImportedTone>(_ => { });
         UndoCommand = Disabled();
@@ -72,11 +71,11 @@ public sealed class FakeToneDesignerScreen : FakeDialog<bool>, IToneDesignerScre
         status: "Imported 2 tone definitions.",
         undefinedSlot: "old_lead_dist");
 
-    /// <summary>A build that cannot read game packages: no "Import from PSARC" button.</summary>
+    /// <summary>A build that cannot read game packages: the import tip leaves packages out.</summary>
     public static FakeToneDesignerScreen PackageReaderOff()
     {
         var screen = Default();
-        screen.CanImportFromPackages = false;
+        screen.ImportTip = "Reads a tone file or a DLC Builder project.";
         return screen;
     }
 
@@ -123,12 +122,11 @@ public sealed class FakeToneDesignerScreen : FakeDialog<bool>, IToneDesignerScre
 
     public ICommand UndoCommand { get; }
     public ICommand RedoCommand { get; }
-    public ICommand GenerateTonesFromAudioCommand { get; }
-    public ICommand ImportTonesFromPsarcCommand { get; }
-    public ICommand ImportToneFileCommand { get; }
-    public ICommand CreateWithAiCommand { get; }
-    public bool CanImportFromPackages { get; private set; } = true;
+    public ICommand ImportCommand { get; }
+    public string ImportTip { get; private set; } = "Reads a package, a tone file or a DLC Builder project.";
+    public ICommand ExportToneCommand { get; }
     public ICommand AddImportedToProjectCommand { get; }
+    public ICommand AddAllImportedCommand { get; }
     public ICommand ImportFromToneRigCommand { get; }
     public IRigToneImportReview? RigImport { get; private set; }
     public ICommand CloseCommand { get; }
@@ -246,5 +244,10 @@ public sealed class FakeToneDesignerScreen : FakeDialog<bool>, IToneDesignerScre
         public IToneChoice Descriptor3 { get; set; }
         public IReadOnlyList<IToneGearSlot> GearSlots { get; }
         public IToneGearSlot? SelectedGearSlot { get; set; }
+        public string GearMoveNote => "";
+        public bool HasGearMoveNote => false;
+        public bool CanMoveGear(IToneGearSlot from, IToneGearSlot to) => false;
+        public bool MoveGear(IToneGearSlot from, IToneGearSlot to) => false;
+        public bool MoveGearBy(IToneGearSlot from, int direction) => false;
     }
 }

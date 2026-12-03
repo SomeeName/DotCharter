@@ -27,7 +27,7 @@ public sealed class IssueFixRowUiPerfSmokeTests
             var (arr, level, chord, anchor) = Fixture();
             var finding = new ArrangementIssue(ArrangementIssueType.IndexFingerNotOnAnchorFret, "E04", 0, Chord: chord, Anchor: anchor);
             vm.Issues.IssueFix.Offer(finding, arr, level);
-            vm.Issues.IssueAi.Offer(finding, arr, level, [finding]); // design D's Fixes card shows the jumped-to finding
+            vm.Issues.IssueDetail.Offer(finding); // design D's Fixes card shows the jumped-to finding
 
             var view = new IssuesInspectorView { DataContext = vm };
             var host = new UserControl { Content = view };
@@ -54,7 +54,7 @@ public sealed class IssueFixRowUiPerfSmokeTests
             finally
             {
                 vm.Issues.IssueFix.Offer(null, null, null);
-                vm.Issues.IssueAi.Offer(null, null, null, []);
+                vm.Issues.IssueDetail.Offer(null);
                 window.Close();
             }
         }, CancellationToken.None);
@@ -75,7 +75,7 @@ public sealed class IssueFixRowUiPerfSmokeTests
             arr.ToneChanges.Add(new ToneChange { Position = at, ToneName = "lead" });
             var finding = new ArrangementIssue(ArrangementIssueType.ToneChangeOnNote, "I30", at.GetPositionMs(beats), Note: note);
             vm.Issues.IssueFix.Offer(finding, arr, arr.Levels[0], beats);
-            vm.Issues.IssueAi.Offer(finding, arr, arr.Levels[0], [finding]); // design D's Fixes card shows the jumped-to finding
+            vm.Issues.IssueDetail.Offer(finding); // design D's Fixes card shows the jumped-to finding
 
             var view = new IssuesInspectorView { DataContext = vm };
             var host = new UserControl { Content = view };
@@ -102,7 +102,7 @@ public sealed class IssueFixRowUiPerfSmokeTests
             finally
             {
                 vm.Issues.IssueFix.Offer(null, null, null);
-                vm.Issues.IssueAi.Offer(null, null, null, []);
+                vm.Issues.IssueDetail.Offer(null);
                 window.Close();
             }
         }, CancellationToken.None);

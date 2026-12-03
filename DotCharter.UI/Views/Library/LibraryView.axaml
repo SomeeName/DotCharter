@@ -221,6 +221,9 @@
                          its values at every width. -->
                     <Border Grid.Row="0" x:Name="LibraryColumnHeader" Background="{DynamicResource FireSurfaceSunken}"
                             BorderBrush="{DynamicResource FireBorderSeam}" BorderThickness="0,0,0,1" Padding="18,11">
+                        <Border.Styles>
+                            <StyleInclude Source="avares://DotCharter/Styles/SongListHeaderHoverStyles.axaml" />
+                        </Border.Styles>
                         <appControls:SongTablePanel Columns="{x:Static appControls:SongTableLayout.Library}">
                             <!-- While the Status column has given way, its funnel stands in over the
                                  cover column, above the rows' status marks. -->

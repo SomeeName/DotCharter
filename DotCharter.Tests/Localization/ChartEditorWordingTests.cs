@@ -34,9 +34,6 @@ public sealed class ChartEditorWordingTests
         { "Resources.resx", "Dialog_Event_Subtitle", "Edit sections, phrases and Rocksmith events." },
         { "Resources.de-DE.resx", "Dialog_Event_Subtitle", "Abschnitte, Phrasen und Rocksmith-Ereignisse bearbeiten." },
         { "Resources.ja-JP.resx", "Dialog_Event_Subtitle", "セクション、フレーズ、Rocksmithイベントを編集します。" },
-        { "Resources.resx", "Inspector_AudioLint_NoArrangement", "Select an arrangement, then run the audio check." },
-        { "Resources.de-DE.resx", "Inspector_AudioLint_NoArrangement", "Ein Arrangement auswählen, dann die Audio-Prüfung starten." },
-        { "Resources.ja-JP.resx", "Inspector_AudioLint_NoArrangement", "アレンジメントを選択してから、オーディオチェックを実行してください。" },
         { "Resources.resx", "Inspector_Phrases_Propagate", "Copy to repeats" },
         { "Resources.de-DE.resx", "Inspector_Phrases_Propagate", "In Wiederholungen kopieren" },
         { "Resources.ja-JP.resx", "Inspector_Phrases_Propagate", "繰り返しにコピー" },
@@ -52,9 +49,9 @@ public sealed class ChartEditorWordingTests
         { "Resources.resx", "Keybind_OpenTracksPopover", "Open the Arrangements panel" },
         { "Resources.de-DE.resx", "Keybind_OpenTracksPopover", "Arrangements-Panel öffnen" },
         { "Resources.ja-JP.resx", "Keybind_OpenTracksPopover", "アレンジメントパネルを開く" },
-        { "Resources.resx", "Keybind_OpenToolsPopover", "Open Practice tools" },
-        { "Resources.de-DE.resx", "Keybind_OpenToolsPopover", "Übungswerkzeuge öffnen" },
-        { "Resources.ja-JP.resx", "Keybind_OpenToolsPopover", "練習ツールを開く" }
+        { "Resources.resx", "Keybind_OpenToolsPopover", "Open Practice setup" },
+        { "Resources.de-DE.resx", "Keybind_OpenToolsPopover", "Übungs-Setup öffnen" },
+        { "Resources.ja-JP.resx", "Keybind_OpenToolsPopover", "練習セットアップを開く" }
     };
 
     [Theory]

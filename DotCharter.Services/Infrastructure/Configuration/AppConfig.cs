@@ -2,7 +2,7 @@
 
 namespace DotCharter.Services.Infrastructure.Configuration;
 
-public class AppConfig : FolderConfig
+public class AppConfig : ClickConfig
 {
     public string LastProjectPath { get; set; } = string.Empty;
 
@@ -89,8 +89,11 @@ public class AppConfig : FolderConfig
     public string PsarcLibraryPath { get; set; } = string.Empty;
     public string LanguageCulture { get; set; } = "system";
 
-    public int WasapiOutputDevice { get; set; } = -1; // -1 is Default
-    public int AsioOutputDevice { get; set; }
+    // The output device is stored by NAME (RigConfig.WasapiOutputDeviceName /
+    // AsioOutputDeviceName). The old row indexes WasapiOutputDevice and
+    // AsioOutputDevice were written but never read and are gone; an
+    // old config file that still has them loads, and they ride along in
+    // UnknownSettings like any other member this build does not declare.
 
     public string InputDriver { get; set; } = "ASIO";
     public int WasapiInputDevice { get; set; } = -1;
@@ -189,23 +192,6 @@ public class AppConfig : FolderConfig
     /// 4 or 8 metronome clicks at the start tempo (scaled by practice speed);
     /// measure downbeats are accented. Reuses the native metronome click.</summary>
     public int GameplayCountInBeats { get; set; }
-
-    /// <summary>Tick the metronome on every beat during Play Mode gameplay
-    /// (measure downbeats accented). Driven off the existing playback tick path
-    /// (AudioPlaybackCoordinator beat-crossing) — no extra timer.</summary>
-    public bool GameplayMetronomeEnabled { get; set; }
-
-    /// <summary>
-    ///     Click on every CHARTED NOTE during a Play Mode run (the editor's "claps",
-    ///     armed for gameplay). Distinct from the metronome, which clicks every BEAT.
-    ///     <para>Scheduled sample-accurately on the RAW transport axis (ABI v26
-    ///     <c>dca_engine_schedule_click</c>), so a clap is written into the same output
-    ///     samples as its note's audio and the two arrive together. That is what makes
-    ///     it a valid reference for hearing whether you are playing early or late —
-    ///     a clap that is itself one output latency late would just teach you the
-    ///     wrong timing.</para>
-    /// </summary>
-    public bool GameplayClapsEnabled { get; set; }
 
     /// <summary>Default resume-rewind lead-in (ms).</summary>
     public const int DefaultGameplayResumeRewindMs = 1500;
@@ -313,7 +299,8 @@ public class AppConfig : FolderConfig
     /// deletes orphaned takes first, then the oldest ones over the cap.</summary>
     public int LivePlayTakeCacheMaxMB { get; set; } = 512;
 
-    public int StreamingMirrorDevice { get; set; } = -1; // -1 = system default WASAPI output
+    // StreamingMirrorDevice (a row index) is gone too: the mirror opens by
+    // RigConfig.StreamingMirrorDeviceName.
 
     // When true the app doesn't try to dictate sample rate / buffer size to the driver.
     // Instead it starts the engine with the last known values, reads back what the driver
@@ -454,18 +441,6 @@ public class AppConfig : FolderConfig
     ///     spells in the song's key with slash chords (<c>Bbm7</c>, <c>Cm7/Bb</c>).
     /// </summary>
     public ChordNamingStyle ChordNamingStyle { get; set; } = ChordNamingStyle.Eof;
-
-    /// <summary>
-    ///     The AI chat's hand-position/fingering task the charter last PICKED on a guitar
-    /// arrangement. Null until they pick one, which means the measured default
-    ///     (<see cref="Ai.Chart.AiFingeringDefaults" />: fingering only, FHP stays the
-    ///     algorithm's). An explicit pick always wins and is kept here.
-    /// </summary>
-    public Ai.Chart.AiChartJob? AiFingeringJobGuitar { get; set; }
-
-    /// <summary>The same on a bass arrangement, where the measured default keeps the
-    /// model's hand positions OFF (the algorithm beat every model).</summary>
-    public Ai.Chart.AiChartJob? AiFingeringJobBass { get; set; }
 
     /// <summary>
     ///     Auto-synced lyrics: span the last syllable of a WORD toward the next
@@ -700,6 +675,7 @@ public class AppConfig : FolderConfig
     public bool RibbonShowLyrics { get; set; } = true;
     public bool RibbonShowMeasureInfo { get; set; } = true;
     public bool RibbonShowLinks { get; set; } = true;
+    public bool RibbonShowShowlights { get; set; } = true;
     // Timeline lane menu: global, like the five row toggles above.
     public bool RibbonAutoHideEmpty { get; set; } = true;
     public bool RibbonCompactRows { get; set; }
@@ -785,11 +761,6 @@ public class AppConfig : FolderConfig
 
     // Inspector column width in pixels.
     public double? LayoutInspectorWidth { get; set; }
-
-    // The AI chat pane: whether its right-hand column shows, and its width in pixels.
-    public bool LayoutAiChatVisible { get; set; }
-
-    public double? LayoutAiChatWidth { get; set; }
 
     // Sheet-music strip: splitter-resizable height in pixels and the user's
     // zoom factor (1.0 = fit the strip height; >1 enlarges notation/tab text
@@ -987,14 +958,20 @@ public class AppConfig : FolderConfig
     public bool RsXmlMoverPhrases { get; set; }
 
     /// <summary>
-    ///     "Generate dynamic difficulty for single-level arrangements": every Rocksmith
-    ///     export (the <c>.psarc</c>, the save companions and the DTRS XML bundle the
-    ///     <c>.rs2dlc</c> names) runs DLC Builder's level generator on a COPY of each
-    ///     arrangement that has exactly one difficulty level, as DLC Builder itself does on
-    ///     every build (<c>Export/DynamicDifficulty/DynamicDifficultyExport</c>). The chart
-    ///     keeps its one level. On by default.
+    ///     "Hardest level only": the DTRS XML folder and the DLC Builder project get one level per
+    ///     arrangement with every note of the chart and no generated levels, so DLC Builder can
+    ///     generate them when it builds (<c>Export/HardestLevelCopy</c>). It runs on a copy, and it
+    ///     never reaches a <c>.psarc</c>, which always has dynamic difficulty. Off by default: a
+    ///     chart with levels exports them all, and one with a single level gets generated ones.
     /// </summary>
-    public bool ExportGenerateDynamicDifficulty { get; set; } = true;
+    public bool ExportXmlHardestLevelOnly { get; set; }
+
+    /// <summary>
+    ///     Retired; read once by the config migration. Off in a config of 1.5.0 or earlier becomes
+    ///     <see cref="ExportXmlHardestLevelOnly" />. Null afterwards, and a null is never written.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ExportGenerateDynamicDifficulty { get; set; }
 
     /// <summary>
     ///     "Apply DLC Builder's fixes": every Rocksmith export runs DLC Builder's arrangement
@@ -1090,4 +1067,12 @@ public class AppConfig : FolderConfig
     /// file paths), tokens and credential-ish strings before anything is written.
     /// </summary>
     public bool CrashReportOptIn { get; set; }
+
+    // ------ AI apps (MCP) -----------------------------------------------------
+    /// <summary>
+    /// Lets AI apps (Claude Code, Claude Desktop, any MCP client) read the open chart and propose
+    /// edits, through <c>DotCharter.McpBridge.exe</c> and a named pipe for this user only.
+    /// **Off by default**; while it is off no pipe exists. Settings ▸ Online &amp; AI ▸ AI apps.
+    /// </summary>
+    public bool McpEnabled { get; set; }
 }

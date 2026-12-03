@@ -15,7 +15,7 @@
         <Border Classes="FretboardWell">
             <ctl:ColumnFlowFretboard x:Name="SoundLibraryBoard" LanePitch="18" Role="ReadOnly"
                                      Chord="{Binding PreviewChord}" Template="{Binding DraftTemplate}"
-                                     StringCount="{Binding StringInputs.Count}" FlipStrings="{Binding FlipStrings}"
+                                     StringCount="{Binding StringInputs.Count}" ColorLayout="{Binding ColorLayout}" FlipStrings="{Binding FlipStrings}"
                                      Capo="{Binding Capo}" TuningNames="{Binding TuningNames}" MutedStrings="{Binding MutedStrings}"
                                      AutomationProperties.Name="{localization:Loc Inspector_Library_Grip}" />
         </Border>

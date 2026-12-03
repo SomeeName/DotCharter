@@ -2,6 +2,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Guitar;
+using DotCharter.Core.Utilities;
 using DotCharter.Presentation.Contracts.Editor;
 
 namespace DotCharter.Presentation.Fakes.Editor;
@@ -20,6 +21,8 @@ internal sealed class FakeShapeCleanupMerge(FakeShape shape, string title, strin
     public Chord DiagramChord { get; } = shape.ToChord();
 
     public int StringCount { get; } = shape.Frets.Length;
+
+    public StringColorLayout ColorLayout => StringColorLayout.Standard(StringCount);
 
     public bool IsIncluded
     {
@@ -40,6 +43,8 @@ internal sealed class FakeShapeCleanupRemoval(FakeShape shape) : ObservableObjec
     public Chord DiagramChord { get; } = shape.ToChord();
 
     public int StringCount { get; } = shape.Frets.Length;
+
+    public StringColorLayout ColorLayout => StringColorLayout.Standard(StringCount);
 
     public bool IsIncluded
     {
@@ -85,6 +90,8 @@ public sealed class FakeShapeNearDuplicate : ObservableObject, IShapeNearDuplica
     public Chord SecondChord { get; }
 
     public int StringCount { get; }
+
+    public StringColorLayout ColorLayout => StringColorLayout.Standard(StringCount);
 
     public IReadOnlyList<IShapeCleanupChoice> Choices { get; }
 

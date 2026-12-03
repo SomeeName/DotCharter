@@ -93,39 +93,33 @@ public sealed class AppConfigAiRoundTripTests : IDisposable
     ///     no pick, which is the behaviour every earlier build had.
     /// </summary>
     [Fact]
-    public void TheReasoningLevel_AndTheRememberedFingeringPicks_RoundTrip()
+    public void TheReasoningLevel_RoundTrips()
     {
         var writer = NewService();
         var config = writer.LoadAppConfig();
         config.Ai = new AiProviderSettings(AiProviderKind.CodexCli, "gpt-6-sol", null, Effort: AiReasoningEffort.High);
-        config.AiFingeringJobGuitar = DotCharter.Services.Ai.Chart.AiChartJob.FhpAndFingering;
-        config.AiFingeringJobBass = DotCharter.Services.Ai.Chart.AiChartJob.FingeringOnly;
         writer.SaveAppConfig(config);
         writer.Flush();
 
         using (var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(_tempDir, "appconfig.json"))))
         {
             Assert.Equal("High", document.RootElement.GetProperty("Ai").GetProperty("Effort").GetString());
-            Assert.Equal("FhpAndFingering", document.RootElement.GetProperty("AiFingeringJobGuitar").GetString());
         }
 
         var reloaded = NewService().LoadAppConfig();
         Assert.Equal(AiReasoningEffort.High, reloaded.Ai.Effort);
         Assert.Equal(config.Ai, reloaded.Ai);
-        Assert.Equal(DotCharter.Services.Ai.Chart.AiChartJob.FhpAndFingering, reloaded.AiFingeringJobGuitar);
-        Assert.Equal(DotCharter.Services.Ai.Chart.AiChartJob.FingeringOnly, reloaded.AiFingeringJobBass);
     }
 
     [Fact]
-    public void AnAiSectionWrittenBeforeTheReasoningLevel_LoadsAsDefault_WithNoFingeringPick()
+    public void AnAiSectionWrittenBeforeTheReasoningLevel_LoadsAsDefault_EvenWithAnOldFingeringPick()
     {
-        WriteConfig("""{ "Ai": { "Kind": "ClaudeCli", "ModelId": "claude-sonnet-5-5", "BaseUrl": null } }""");
+        // The AI chat's remembered fingering picks are gone; a file that still carries them loads.
+        WriteConfig("""{ "Ai": { "Kind": "ClaudeCli", "ModelId": "claude-sonnet-5-5", "BaseUrl": null }, "AiFingeringJobGuitar": "FhpAndFingering" }""");
 
         var config = NewService().LoadAppConfig();
 
         Assert.Equal(AiReasoningEffort.Default, config.Ai.Effort);
-        Assert.Null(config.AiFingeringJobGuitar);
-        Assert.Null(config.AiFingeringJobBass);
     }
 
     /// <summary>The shape of EVERY config file written before 0.55.</summary>

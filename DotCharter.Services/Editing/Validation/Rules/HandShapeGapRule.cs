@@ -1,4 +1,3 @@
-using System.Globalization;
 using DotCharter.Core.Linking;
 using DotCharter.Services.Editing.HandShapes;
 
@@ -15,10 +14,10 @@ namespace DotCharter.Services.Editing.Validation.Rules;
 ///         the file's level order, and the Issues tab hides easier levels by default).
 ///     </para>
 ///     <para>
-///         The gap is a 32nd note, or the app's minimum note distance setting when that is larger
-///         (read on every run); without a configuration service the setting is
-///         <see cref="SpacingGap.AppDefault" />. The finding's fix (<c>ChartSpacingFix</c>) trims the
-///         shape to it.
+///         The gap is the user's minimum note distance setting, nothing more (read on every run);
+///         without a configuration service it is <see cref="SpacingGap.AppDefault" />. The message
+///         names the setting (<see cref="MinNoteDistanceText" />), and the finding's fix
+///         (<c>ChartSpacingFix</c>) reads it back from there, so it trims to exactly this gap.
 ///     </para>
 /// </summary>
 public sealed class HandShapeGapRule : IArrangementRule
@@ -36,7 +35,7 @@ public sealed class HandShapeGapRule : IArrangementRule
     public void Validate(ArrangementValidationContext context, ICollection<ArrangementIssue> issues)
     {
         var spacing = _config == null ? SpacingGap.AppDefault : ChartSpacingEnforcer.SpacingGapOf(_config.LoadAppConfig());
-        SortedDictionary<FractionalPosition, (HandShape Shape, FractionalPosition Gap, int Difficulty)>? found = null;
+        SortedDictionary<FractionalPosition, (HandShape Shape, int Difficulty)>? found = null;
 
         foreach (var level in context.Arrangement.Levels)
         {
@@ -49,22 +48,17 @@ public sealed class HandShapeGapRule : IArrangementRule
                 found ??= [];
                 if (found.TryGetValue(shape.EndPosition, out var seen) && seen.Difficulty > level.DifficultyIndex)
                     continue;
-                found[shape.EndPosition] = (shape, gaps.RequiredGap(shape), level.DifficultyIndex);
+                found[shape.EndPosition] = (shape, level.DifficultyIndex);
             }
         }
 
         if (found == null) return;
 
-        foreach (var (end, (shape, gap, _)) in found)
+        var setting = MinNoteDistanceText.Of(spacing);
+        foreach (var (end, (shape, _)) in found)
         {
             issues.Add(ArrangementIssues.Make(ArrangementIssueType.HandShapeGap, ShortKey,
-                end.GetPositionMs(context.Beats), handShape: shape, args: [Beats(gap)]));
+                end.GetPositionMs(context.Beats), handShape: shape, args: [setting]));
         }
     }
-
-    /// <summary>A grid gap as the message spells it: <c>1/16</c>, or decimal beats for a
-    /// millisecond setting's odd fraction.</summary>
-    internal static string Beats(FractionalPosition gap) => gap.BeatId == 0 && gap.Fraction.Denominator <= 64
-        ? string.Create(CultureInfo.InvariantCulture, $"{gap.Fraction.Numerator}/{gap.Fraction.Denominator}")
-        : gap.DoubleValue.ToString("0.###", CultureInfo.CurrentCulture);
 }

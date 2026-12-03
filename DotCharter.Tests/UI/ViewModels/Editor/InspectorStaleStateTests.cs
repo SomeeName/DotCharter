@@ -12,10 +12,10 @@ public sealed class InspectorStaleStateTests
     {
         var mask = new StringMaskViewModel(new ProjectState(), FakeLocalization.English());
 
-        mask.SyncChips([0, 1], 6, ["E", "A", "D", "G", "B", "E"]);
+        mask.SyncChips([0, 1], 6, StringColorLayout.Standard(6), ["E", "A", "D", "G", "B", "E"]);
         Assert.Equal(["E (6)", "A (5)"], mask.Chips.Select(c => c.Name));
 
-        mask.SyncChips([0, 1], 6, ["D", "A", "D", "G", "B", "E"]);
+        mask.SyncChips([0, 1], 6, StringColorLayout.Standard(6), ["D", "A", "D", "G", "B", "E"]);
         Assert.Equal(["D (6)", "A (5)"], mask.Chips.Select(c => c.Name));
     }
 
@@ -25,10 +25,10 @@ public sealed class InspectorStaleStateTests
     {
         var mask = new StringMaskViewModel(new ProjectState(), FakeLocalization.English());
         string[] tuning = ["E", "A", "D", "G", "B", "E"];
-        mask.SyncChips([0, 1], 6, tuning);
+        mask.SyncChips([0, 1], 6, StringColorLayout.Standard(6), tuning);
         var first = mask.Chips[0];
 
-        mask.SyncChips([1, 0], 6, tuning);
+        mask.SyncChips([1, 0], 6, StringColorLayout.Standard(6), tuning);
 
         Assert.Same(first, mask.Chips[0]);
     }

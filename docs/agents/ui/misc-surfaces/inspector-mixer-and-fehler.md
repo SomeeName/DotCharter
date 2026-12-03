@@ -33,7 +33,7 @@ is what eight files and this document's own name call it.
     `UI/MixerLevelsInPopoversTests`, which also pins that the tab binds none of
     them again). The tab keeps the deep controls: stems, EQ, the chart-sound
     instrument and play style, plus a link button to the VST instrument picker,
-    which lives in Practice tools only.
+    which lives in Practice setup only.
   - **The fader is `Slider.MixerSlider`, NOT the shared `Slider.FireSlider`.**
     That class hard-wires the accent gradient into its decrease-track template,
     and this tab's whole point is that the FILL carries the channel's identity
@@ -167,11 +167,6 @@ is what eight files and this document's own name call it.
   element) is gone. An I30 (tone change on a note, #759) offers "a 16th note earlier"
   (`Editing/Tones/ToneChangeNudge`); when a guard blocks it the button is disabled and
   `IssueFixBlockedReason` prints why. Behaviour: `IssueFixViewModelTests`; layout:
-  `Perf/IssueFixRowUiPerfSmokeTests`. **Audio lint (v0.29)**
-  sits between the issue list and Export-readiness: an EXPLICIT-run block over
-  the standalone `AudioLintViewModel` (`InspectorViewModel.AudioLint`, seams
-  injected, ceiling-conform) → `IAudioChartLintService` (original-MIX decode
-  only — never Opus stems) → jump rows "charted C5 at 1:23.4 — audio says B4".
-  Findings live on the sub-VM and persist until the next run — deliberately
-  OUTSIDE `RecomputeIssues`, which rebuilds constantly and would wipe an
-  expensive analysis.
+  `Perf/IssueFixRowUiPerfSmokeTests`.
+  The Inspector's audio lint ("Verify against audio") was removed (#1104),
+  and the lint service, its analyzer and the report's `audio` input with it (#1106).

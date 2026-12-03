@@ -279,4 +279,28 @@ public sealed class IssueFixViewModelTests
         history.Undo();
         Assert.True(note.Vibrato);
     }
+
+    [Fact]
+    public void AHopoOntoTheSameFretFinding_OffersToRemoveTheHammerOn()
+    {
+        var arr = new Arrangement();
+        var level = new ChartLevel();
+        arr.Levels.Add(level);
+        var note = new GuitarNote { Fret = 5, Hopo = HopoType.HammerOn };
+        level.Notes.Add(note);
+        var issue = new ArrangementIssue(ArrangementIssueType.HopoIntoSameNote, "", 0, note, null, null, null, 0, null,
+            "Validation_HopoIntoSameNote", null);
+        var history = new HistoryService(new FakeAppLogger());
+        var vm = new IssueFixViewModel(history, FakeLocalization.KeysOnly());
+
+        Assert.True(IssueFixViewModel.CanOffer(issue, arr, level, null));
+        vm.Offer(issue, arr, level);
+        Assert.Equal("Inspector_IssueFix_RemoveHopo", vm.DefaultLabel);
+        Assert.Equal("Inspector_IssueFix_RemoveHopoTip", vm.DefaultTip);
+        vm.ApplyDefaultCommand.Execute(null);
+
+        Assert.Equal(HopoType.None, note.Hopo);
+        history.Undo();
+        Assert.Equal(HopoType.HammerOn, note.Hopo);
+    }
 }

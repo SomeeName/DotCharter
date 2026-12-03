@@ -39,7 +39,7 @@ a normal paste brings along. **New project** sets the default charter name and s
 ![Play](images/settings-play.png)
 
 <!-- guide:callouts settings-play -->
-1. **Gameplay.** Count-in, metronome, note claps and the rock meter in Play Mode.
+1. **Sound.** Count-in, metronome and note claps for a Play Mode run.
 <!-- /guide:callouts -->
 
 ## Appearance
@@ -104,8 +104,16 @@ the project, and backups.
 
 <!-- guide:callouts settings-keybinds -->
 1. **Keyboard or MIDI.** Bind commands to keys, or to a MIDI controller.
-2. **Bindings.** Every command and its key. Click a field and press the new key.
+2. **Preset.** Start from DotCharter's keys, Charter's or Editor on Fire's.
+3. **Bindings.** Every command and its key. Click a field and press the new key.
 <!-- /guide:callouts -->
+
+If you come from Charter or Editor on Fire, pick its preset and your keys work as you know them.
+A preset sets the keys for the commands the other editor also has. Every other command keeps
+DotCharter's key, unless the preset already uses that key for something else: then the command has
+no key, and the page lists those commands under the picker. Change any key after picking a preset
+and the page shows **Custom (based on …)**; **Reset to preset** puts the preset's keys back.
+Your choice is saved with your keybinds.
 
 ## AI & models: stem separation
 
@@ -138,9 +146,12 @@ tries the GPU again.
 ![AI & models](images/settings-ai.png)
 
 <!-- guide:callouts settings-ai -->
-1. **Provider.** Which AI answers tone, chart and chat requests, and which model it uses.
+1. **Provider.** Which AI answers tone requests, and which model it uses.
 2. **Match model.** A local model that guesses a starting rig from a recording.
 <!-- /guide:callouts -->
+
+**AI apps (MCP)**, on the same page, lets Claude Code, Claude Desktop or another AI app read the open
+chart and propose edits. Setup and review: [AI apps](ai-apps.md).
 
 ## Updates
 

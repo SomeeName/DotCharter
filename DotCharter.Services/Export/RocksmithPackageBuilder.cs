@@ -596,7 +596,7 @@ public sealed partial class RocksmithPackageBuilder
                 if (options.DlcBuilderSteps is { } steps)
                 {
                     arrangement = DlcBuilderBuildSteps.ApplyOrKeep(project, arrangement, songLengthMs > 0 ? songLengthMs : null,
-                        steps with { ChordNameOptions = options.ChordNameOptions }, _logger, warnings);
+                        steps with { ChordNameOptions = options.ChordNameOptions }, _logger, warnings, requireLevels: true);
                 }
 
                 arrangement = LowBassTuningFix.ForPackage(arrangement, options.FixLowBassTuning);

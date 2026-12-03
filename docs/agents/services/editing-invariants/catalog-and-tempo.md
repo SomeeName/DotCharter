@@ -81,10 +81,7 @@
 ## `Editing/Tempo/` — the beat grid
 
 Estimate BPM passes cancellation through `BeatMapAnalyzer`, including streaming
-input, flux frames, whitening, tempo search and beat tracking. Audio lint captures
-its detached expected sounds (pitches and beat-derived times) on the caller's owner
-thread before scheduling decode/analysis; its worker never reads live chart or beat
-collections (`AudioChartLintServiceTests`). Cancellation is checked immediately
+input, flux frames, whitening, tempo search and beat tracking. Cancellation is checked immediately
 after non-cancellable decode/CQT stages and during supported analysis loops.
 
 Timing invariants, all of them shipped broken and all of them now in the default

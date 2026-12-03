@@ -46,7 +46,8 @@ public sealed class AppConfigExtendedRangeTests : IDisposable
         Assert.Equal("de-DE", saved.GetProperty("LanguageCulture").GetString());
         Assert.Equal("123456", saved.GetProperty("LastExportAppId").GetString());
         Assert.False(saved.GetProperty("PasteReplacesExisting").GetBoolean());
-        Assert.False(saved.GetProperty("ExportGenerateDynamicDifficulty").GetBoolean());
+        Assert.False(saved.TryGetProperty("ExportGenerateDynamicDifficulty", out _));
+        Assert.True(saved.GetProperty("ExportXmlHardestLevelOnly").GetBoolean());
         Assert.Equal(17, saved.GetProperty("FutureSetting").GetProperty("Count").GetInt32());
         Assert.Equal("kept", saved.GetProperty("FutureSetting").GetProperty("Label").GetString());
         using var reader = new JsonConfigurationService(TimeSpan.Zero, null);
@@ -59,6 +60,7 @@ public sealed class AppConfigExtendedRangeTests : IDisposable
         Assert.Equal("de-DE", config.LanguageCulture);
         Assert.Equal("123456", config.LastExportAppId);
         Assert.False(config.PasteReplacesExisting);
-        Assert.False(config.ExportGenerateDynamicDifficulty);
+        Assert.Null(config.ExportGenerateDynamicDifficulty);
+        Assert.True(config.ExportXmlHardestLevelOnly);
     }
 }

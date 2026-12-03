@@ -151,7 +151,6 @@ public static class KeybindRowCatalog
             new("Keybind_OpenTracksPopover", nameof(KeybindConfig.OpenTracksPopover)),
             new("Keybind_ToggleInspector", nameof(KeybindConfig.ToggleInspector)),
             new("Keybind_TogglePreview3D", nameof(KeybindConfig.TogglePreview3D)),
-            new("Keybind_ToggleAiChat", nameof(KeybindConfig.ToggleAiChat)),
             new("Keybind_Toggle3DFingering", nameof(KeybindConfig.Toggle3DFingering)),
             new("Keybind_EditFhp", nameof(KeybindConfig.EditFhp)),
             new("Keybind_AnchorFretUp", nameof(KeybindConfig.AnchorFretUp)),

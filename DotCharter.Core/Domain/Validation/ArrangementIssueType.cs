@@ -262,8 +262,8 @@ public enum ArrangementIssueType
     DifficultyLevelCount,
 
     /// <summary>
-    ///     A hand shape ends closer to the next note or chord than the community charting guides
-    ///     allow, measured in beats.
+    ///     A hand shape ends closer to the next note or chord than the user's minimum note distance
+    ///     setting (<c>HandShapeGapRule</c>).
     /// </summary>
     HandShapeGap,
 
@@ -435,9 +435,8 @@ public enum ArrangementIssueType
     MeterChangeUnmarked,
 
     /// <summary>
-    ///     A note or chord sustain ends closer to the next note or chord than a 32nd note
-    ///     (<c>SustainSpacingRule</c>). The spacing clean-up only keeps the minimum note distance;
-    ///     community charters leave a 32nd note.
+    ///     A note or chord sustain ends closer to the next note or chord than the user's minimum note
+    ///     distance setting (<c>SustainSpacingRule</c>).
     /// </summary>
     SustainTooCloseToNext,
 

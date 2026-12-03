@@ -1,6 +1,4 @@
-using DotCharter.Analysis.AudioToChart;
 using DotCharter.Services.Export.Validation;
-using DotCharter.Services.Parsing.Eof;
 
 namespace DotCharter.Services.Editing.Quality;
 
@@ -14,10 +12,7 @@ public enum QualityChecks
     ChartRules = 1,
 
     /// <summary>The export gate (<see cref="ChartExportValidator" />).</summary>
-    ExportValidation = 2,
-
-    /// <summary>The audio-verified lint (<c>IAudioChartLintService</c>), when it was run.</summary>
-    AudioLint = 4
+    ExportValidation = 2
 }
 
 /// <summary>
@@ -34,10 +29,10 @@ public enum QualitySeverity
 /// <summary>
 /// One thing the report says about the chart, normalised across the checks so a
 ///     screen can sort, count and jump, while the check's own record stays attached
-///     (<see cref="Rule" />, <see cref="Export" />, <see cref="Audio" />) so its wording is the
+///     (<see cref="Rule" />, <see cref="Export" />) so its wording is the
 ///     check's, never a copy.
-///     <para><c>Code</c> is the rule code (<c>ArrangementIssue.Code</c>), the export message key or
-///     <c>ChartQualityReporter.AudioLintCode</c>; a merged finding keeps the rule's.
+///     <para><c>Code</c> is the rule code (<c>ArrangementIssue.Code</c>), the export message key;
+///     a merged finding keeps the rule's.
 ///     <c>Arrangement</c> is null for a project-level finding (no beat map, no arrangements).
 ///     <c>Element</c> is the note, chord, hand shape or anchor a rule named, and <c>Level</c> the
 ///     level holding it, for jump-to.</para>
@@ -51,8 +46,7 @@ public sealed record QualityFinding(
     double? TimeMs,
     object? Element,
     ArrangementIssue? Rule,
-    ExportValidationFinding? Export,
-    ChartAudioFinding? Audio)
+    ExportValidationFinding? Export)
 {
     public bool CanJump => TimeMs.HasValue;
 
@@ -68,8 +62,7 @@ public sealed record ArrangementQuality(
     double Difficulty,
     int Errors,
     int Important,
-    int Warnings,
-    bool AudioChecked);
+    int Warnings);
 
 /// <summary>"This chart is ready to ship, except these things".</summary>
 public sealed record ChartQualityReport(IReadOnlyList<QualityFinding> Findings, IReadOnlyList<ArrangementQuality> Arrangements)
@@ -81,11 +74,3 @@ public sealed record ChartQualityReport(IReadOnlyList<QualityFinding> Findings, 
     /// <summary>Nothing would stop the export. Important findings and warnings may remain.</summary>
     public bool IsReady => Errors == 0;
 }
-
-/// <summary>
-/// What an Editor on Fire export of a chart would approximate or drop, from
-///     <c>ChartQualityReporter.CheckEofRoundTrip</c>. Kept apart from the report's findings: a
-///     round trip to another editor neither stops the export nor counts against the verdict.
-///     <see cref="Summary" /> is null when the check failed, and <see cref="Error" /> says why.
-/// </summary>
-public sealed record EofRoundTripCheck(EofLossSummary? Summary, string Error);

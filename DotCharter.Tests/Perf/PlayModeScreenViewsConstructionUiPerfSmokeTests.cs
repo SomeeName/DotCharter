@@ -71,11 +71,6 @@ public sealed class PlayModeScreenViewsConstructionUiPerfSmokeTests : IDisposabl
         // The six section panes: each root is the pane's ScrollViewer (its host
         // carries the pane's name and gate), so the case asserts the first child.
         [nameof(GameSettingsAudioView)] = (() => new GameSettingsAudioView(), ""),
-        [nameof(GameSettingsDevicesView)] = (() => new GameSettingsDevicesView(), ""),
-        [nameof(GameSettingsGameplayView)] = (() => new GameSettingsGameplayView(), ""),
-        [nameof(GameSettingsGraphicsView)] = (() => new GameSettingsGraphicsView(), ""),
-        [nameof(GameSettingsAppearanceView)] = (() => new GameSettingsAppearanceView(), ""),
-        [nameof(GameSettingsKeybindsView)] = (() => new GameSettingsKeybindsView(), "")
     };
 
     public static TheoryData<string> ViewNames() => [.. Cases.Keys];

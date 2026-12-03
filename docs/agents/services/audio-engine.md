@@ -674,6 +674,41 @@ generic `cmake -G "Visual Studio 17 2022"` line does not work there.
   through the dead engine, and logs how long the rebuild took. In the owner's
   log the dead engine's own destroy and the new engine's create took about
   225 ms together, so the time before them is the part to watch.
+- **Replug starts the rebuild at once (#1055).** The loss path pauses all
+  native sources at the same time (`ParallelSourcePause`): one after another
+  they held the watchdog for about seven seconds, so it could not see the
+  replug. The state machine has no settle wait: the rebuild starts on the first
+  probe that sees the device back (`SawDeviceReturn`, logged as "first probe
+  that sees ... again"). For ASIO, whose name never leaves the list, "back"
+  means the device list gained an entry (`AudioDeviceProbe.DeviceAdded`). If
+  that first attempt fails because the driver was not ready, one quick retry
+  follows two probes later before the normal back-off.
+- **A replug reopens the device in place first (ABI v52).** Before any
+  rebuild, `DeviceRecoveryAttempt` asks the SAME engine to reopen its device
+  (`JuceAudioEngine.ReopenDevice` -> `dca_engine_reopen_device`): close the
+  device, rescan the driver type (an ASIO driver is loaded again), open the
+  setup the app last asked for with its channel masks. The engine keeps that
+  setup itself, because after a WASAPI unplug JUCE has already moved to the
+  default device, and it checks which device opened: another device comes back
+  as `OtherDeviceOpened` and goes straight to the full replace (the probe's
+  "on the desired device" reads the saved config, so it cannot catch this). Sources, stems, plug-ins and every bus and
+  seat setting stay, so nothing is decoded again. `dca_engine_reconfigure`
+  cannot do this: while JUCE holds the dead device object the setup looks
+  unchanged and it returns without reopening. The reopen only counts once the
+  render clock moves on the desired device (the same check as a rebuild); if
+  the open fails, or it opens but never calls back, the watchdog falls back to
+  the full replace above. The reopen takes the config gate, counts as an apply
+  (so its own close is not reported as a loss) and clears the probe's
+  closed-device mark for that engine (`ForgetDeviceClosed`), because the engine
+  object lives on. `AfterDeviceChangedInPlace` refreshes what followed the old
+  device (latency cache, buffer report, seat routing, VSTi latency, sandbox
+  re-prepare), shared with the settings reconfigure. Natively a different rate
+  after the replug goes through `prepareMasterBus` like a reconfigure, the
+  streaming mirror is reopened at the new rate, an offline render holding the
+  device lifecycle lock makes the call fail at once (no wait), and a failed open
+  leaves the device closed with the setup remembered for the next try.
+  `DeviceReopenRecoveryTests`, JuceSharp `AbiV52Tests`. Not tested on real
+  hardware.
 - **The live seat count follows the input configuration, and exactly one place
   writes it**: `LiveInputSeatLayout.FromInputConfig` (recorded from
   `ApplyAudioConfigurationCore`). A temporary override (the latency wizard's

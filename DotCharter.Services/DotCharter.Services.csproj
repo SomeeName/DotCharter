@@ -15,10 +15,9 @@
              Vst, Midi, TONE3000) live in DotCharter.Tone so the standalone rig
              can ship without this project. Same namespaces. -->
         <ProjectReference Include="..\DotCharter.Tone\DotCharter.Tone.csproj" />
-        <!-- v0.29 audio-verified lint: the offline chart-vs-audio analyzer
-             lives in Analysis (its charter); this service layer wraps it with
-             decode + chart projection. No cycle: Analysis references Core +
-             JuceSharp.Dsp only and must never reference Services back. -->
+        <!-- Tone, key and lyric analysis live in Analysis. No cycle: Analysis
+             references Core + JuceSharp.Dsp only and must never reference
+             Services back. -->
         <ProjectReference Include="..\DotCharter.Analysis\DotCharter.Analysis.csproj" />
         <ProjectReference Include="..\DotCharter.Localization\DotCharter.Localization.csproj" />
         <ProjectReference Include="..\JuceSharp\src\JuceSharp\JuceSharp.csproj" />

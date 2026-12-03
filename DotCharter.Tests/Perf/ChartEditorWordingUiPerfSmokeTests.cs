@@ -10,7 +10,6 @@ using DotCharter.Presentation.Fakes.Dialogs;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.UI;
 using DotCharter.UI.ViewModels.Editor;
-using DotCharter.UI.ViewModels.Editor.Inspector;
 using DotCharter.UI.ViewModels.Shell;
 using DotCharter.UI.Views.Dialogs;
 using DotCharter.UI.Views.Editor.Inspector;
@@ -31,7 +30,6 @@ public sealed class ChartEditorWordingUiPerfSmokeTests
     [InlineData("mixer-solo")]
     [InlineData("claps")]
     [InlineData("ignore")]
-    [InlineData("audio-check")]
     [InlineData("task")]
     [InlineData("phrases")]
     [InlineData("phrases-confirm")]
@@ -53,13 +51,6 @@ public sealed class ChartEditorWordingUiPerfSmokeTests
                 InspectorCapture.InspectorCaptureFixture.Seed(shell.ProjectState);
                 inspector.Queue.Refresh();
             }
-            if (surface == "audio-check")
-            {
-                shell.ProjectState.ActiveArrangement = null;
-                inspector.IssuesSections.Open(IssuesSection.Project);
-                inspector.AudioLint.RunCommand.Execute(null);
-                Assert.True(inspector.AudioLint.HasResult);
-            }
             if (surface == "ignore")
                 services.GetRequiredService<ISelectionService>().SelectedNotes.Add(shell.ProjectState.ActiveArrangement!.Levels[0].Notes[0]);
             var (view, width, height) = Build(surface, shell, inspector, screenScope.ServiceProvider);
@@ -73,7 +64,7 @@ public sealed class ChartEditorWordingUiPerfSmokeTests
                 content = container;
             }
             var host = new UserControl { Content = content };
-            if (surface is "task" or "phrases" or "phrases-confirm" or "ignore" or "audio-check")
+            if (surface is "task" or "phrases" or "phrases-confirm" or "ignore")
             {
                 host.Styles.Add(new StyleInclude(new Uri("avares://DotCharter/"))
                 {
@@ -136,7 +127,6 @@ public sealed class ChartEditorWordingUiPerfSmokeTests
             "mixer-mute" or "mixer-solo" => (new MixPopoverView { DataContext = shell }, 600, 1000),
             "claps" => (new ToolbarView { DataContext = shell }, 1600, 250),
             "ignore" => (new SoundNoteDetailView { DataContext = inspector }, 650, 900),
-            "audio-check" => (new IssuesInspectorView { DataContext = inspector }, 600, 900),
             "task" => (new SoundTaskView { DataContext = inspector }, 420, 800),
             "phrases" or "phrases-confirm" => (Phrases(inspector, surface), 420, 900),
             "event" => (new EventDialogView { DataContext = FakeEventScreen.Default() }, 900, 900),

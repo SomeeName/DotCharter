@@ -81,24 +81,20 @@ public static class ChartTheme
     ];
 
     /// <summary>
-    ///     Palette index of string <paramref name="stringIndex" /> on an instrument of
-    ///     <paramref name="stringCount" /> strings — every 2D surface indexes
+    ///     Palette index of string <paramref name="stringIndex" /> on an instrument laid out as
+    ///     <paramref name="layout" /> — every 2D surface indexes
     ///     <see cref="BaseStringColors" />, the lane tints and <see cref="StringBrushes" />
     /// through it, never with the raw string index (a 7-string's low E stays red,
     ///     its low B is grey). See <see cref="StringColorSlots" />.
     /// </summary>
-    public static int StringSlot(int stringIndex, int stringCount) => StringColorSlots.For(stringIndex, stringCount);
+    public static int StringSlot(int stringIndex, StringColorLayout layout) => StringColorSlots.For(stringIndex, layout);
 
-    /// <summary>String <paramref name="stringIndex" />'s brush on an instrument of <paramref name="stringCount" /> strings.</summary>
-    public static ISolidColorBrush StringBrushFor(int stringIndex, int stringCount)
-        => MutableStringBrushes[StringColorSlots.For(stringIndex, stringCount)];
+    /// <summary>String <paramref name="stringIndex" />'s brush on an instrument laid out as <paramref name="layout" />.</summary>
+    public static ISolidColorBrush StringBrushFor(int stringIndex, StringColorLayout layout)
+        => MutableStringBrushes[StringColorSlots.For(stringIndex, layout)];
 
-    /// <summary>
-    ///     The 8th string's grey, derived from the 7th's so a theme or a colour-blind preset
-    ///     that re-colours the extra string moves both, and the 8th stays the darker of the two.
-    /// </summary>
-    internal static Color EighthStringColorFrom(Color seventh)
-        => Color.FromArgb(seventh.A, (byte)(seventh.R * 0.6), (byte)(seventh.G * 0.6), (byte)(seventh.B * 0.6));
+    /// <summary>The 8th string's colour while the user has not set one (see <see cref="ThemeService.EighthStringColorFrom" />).</summary>
+    internal static Color EighthStringColorFrom(Color seventh) => ThemeService.EighthStringColorFrom(seventh);
 
     // Pre-baked alpha-80 variant of BaseStringColors used as the lane guide
     // tint. Building these once eliminates the per-frame `Color.FromArgb`
@@ -228,6 +224,26 @@ public static class ChartTheme
         themeService.ThemeChanged += () => Apply(themeService);
     }
 
+    /// <summary>
+    ///     Fills the 2D palette (<paramref name="palette2D" />, indexed by <see cref="StringColorSlots" />)
+    ///     from the theme's string tokens and copies it into the 3D renderer's palette
+    ///     (<paramref name="palette3D" />), so both views always show the same colours. The 8th slot
+    ///     reads its own token, which the theme service derives from the 7th while it is unset.
+    /// </summary>
+    internal static void FillStringPalettes(IThemeService svc, Color[] palette2D, Color[] palette3D)
+    {
+        palette2D[0] = svc.GetColor(ThemeTokens.String1);
+        palette2D[1] = svc.GetColor(ThemeTokens.String2);
+        palette2D[2] = svc.GetColor(ThemeTokens.String3);
+        palette2D[3] = svc.GetColor(ThemeTokens.String4);
+        palette2D[4] = svc.GetColor(ThemeTokens.String5);
+        palette2D[5] = svc.GetColor(ThemeTokens.String6);
+        palette2D[StringColorSlots.SeventhStringSlot] = svc.GetColor(ThemeTokens.StringExtra);
+        palette2D[StringColorSlots.EighthStringSlot] = svc.GetColor(ThemeTokens.StringEighth);
+        for (var i = 0; i < palette3D.Length; i++)
+            palette3D[i] = palette2D[i];
+    }
+
     private static void Apply(IThemeService svc)
     {
         // Chart-dedicated tokens
@@ -258,16 +274,7 @@ public static class ChartTheme
         GoldColor = svc.GetColor(ThemeTokens.Phrase);
         AnchorColor = GoldColor;
 
-        // String colors — shared between the 2D timeline and the 3D Vulkan view.
-        BaseStringColors[0] = svc.GetColor(ThemeTokens.String1);
-        BaseStringColors[1] = svc.GetColor(ThemeTokens.String2);
-        BaseStringColors[2] = svc.GetColor(ThemeTokens.String3);
-        BaseStringColors[3] = svc.GetColor(ThemeTokens.String4);
-        BaseStringColors[4] = svc.GetColor(ThemeTokens.String5);
-        BaseStringColors[5] = svc.GetColor(ThemeTokens.String6);
-        BaseStringColors[StringColorSlots.SeventhStringSlot] = svc.GetColor(ThemeTokens.StringExtra);
-        BaseStringColors[StringColorSlots.EighthStringSlot] =
-            EighthStringColorFrom(BaseStringColors[StringColorSlots.SeventhStringSlot]);
+        FillStringPalettes(svc, BaseStringColors, FretboardConstants.StringColors);
         for (var i = 0; i < MutableStringBrushes.Length; i++)
             MutableStringBrushes[i].Color = BaseStringColors[i];
 
@@ -280,10 +287,6 @@ public static class ChartTheme
             BaseStringLaneHoverColors[i] = Color.FromArgb(180, c.R, c.G, c.B);
             BaseStringLaneTintColors[i] = Color.FromArgb(10, c.R, c.G, c.B);
         }
-
-        // Push into the 3D renderer’s palette too.
-        for (var i = 0; i < FretboardConstants.StringColors.Length; i++)
-            FretboardConstants.StringColors[i] = BaseStringColors[i];
 
         // Push color changes into the shared brush instances.
         MutableGoldBrush.Color = GoldColor;

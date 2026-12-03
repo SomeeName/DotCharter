@@ -105,7 +105,7 @@ public partial class DialogContainerView : UserControl, IPrewarmableSurfaces, IP
     ///     on the first row click or the first Next.
     /// </summary>
     internal static readonly string[] NestedDialogBodyNames =
-        ["ToneEditor", "PatternEditorBody", "OnboardingAudioStep", "OnboardingInputStep", "ExportFindingsFrame"];
+        ["ToneEditor", "PatternEditorBody", "OnboardingAudioStep", "OnboardingInputStep", "ExportFindingsFrame", "SongMetadataBody"];
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {

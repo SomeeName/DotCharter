@@ -121,46 +121,33 @@ Part of the Play Mode reference. Router: [../play-mode.md](../play-mode.md).
   - **The pause menu is one primary + a 2x3 `Button.MenuTile` tool grid
     (`PauseToolGrid`) + a quiet leave rail**, not nine equal word buttons. The
     fail overlay stays deliberately short (three choices, no grid).
-- **Gameplay settings overlay (0.15.1; comprehensive redesign 0.16)**
-  (`Settings.IsGameplaySettingsOpen` — the modal is its own view model since
-  #658, `PlayModeSettingsViewModel`, exposed as `PlayModeViewModel.Settings`; its
-  views bind `{Binding Settings.…}`): a game-styled options screen opened from BOTH the
-  main menu and the pause menu so ALL gameplay-relevant settings adjust mid-song
-  WITHOUT leaving the paused run or dropping into the editor's tabbed Settings tab
-  (Esc closes it back to wherever it opened). A **left section rail**
-  (`ListBox.SettingsRail`, `GameplaySettingsSection` 0-3 → `IsGameSettings{Audio,
-  Gameplay,Graphics,Appearance}`) switches four scrollable panels; rows are a
-  `Grid.SettingRow` (label left / control right) scoped-styled on the overlay Grid;
-  spacing/type via `Space*`/`Gap*`/`FontSize*` tokens only. It's a front-end over
-  EXISTING state — **Audio**: master/backing/input/monitor volumes bind the shared
-  `Transport`, metronome + count-in on `Settings`; **Gameplay**: hit-window/chord
-  strictness/CQT verifier/detection monitor bind the shared `LivePlay`, speed
-  `PracticeSpeedPercent`, tones `UseInGameTones` (both stay on Play Mode); **Graphics**: fps cap
-  (`Preview3DPacing.MaxFps` via the pure `GameplayFpsIndexToValue`/`ValueToIndex`
-  maps) + render scale (`IVulkanRenderService.SetRenderScalePercent`, injected) +
-  camera distance (`ProjectState.Preview3DCameraFill`, inverted to a
-  distance slider — see `DotCharter.Rendering/AGENTS.md`) + all highway effect
-  toggles on the shared `ProjectState`; **Appearance**:
-  string-colour preset (`IThemeService`, injected — applied + persisted
-  immediately, preserving custom theme colours) + UI scale (`UiScaleController`).
-  Everything live-applies through the SAME statics/services Settings uses.
-  Overlay-owned values (metronome, count-in, rock meter, fps, render scale, UI scale, the
-  `ProjectState` toggles) are loaded from `AppConfig` on open (behind a
-  `_loadingGameplaySettings` guard so loads don't re-fire live-apply) and mirrored
-  to the SAME `AppConfig` fields Settings → General/Graphics/Appearance persist on
-  close. "Full settings…" still reaches the full editor tab: the modal raises
-  `OpenFullSettingsRequested` and Play Mode forwards it as `OpenSettingsRequested`. Disjoint from Amp/FX + Pedalboard.
-  **Persisting is not the same as APPLYING, and two of these values are armed
-  per RUN.** The gameplay metronome and the note claps are read from `AppConfig`
-  once, in `BeginGameplay`, onto `TransportViewModel.GameplayMetronomeActive` /
-  `GameplayClapsActive` — so while this overlay opens from the PAUSE menu
-  precisely so settings can be changed mid-song, a flip of either one used to do
-  nothing at all until the NEXT run. `ApplyGameplaySettingsToLiveRun` re-arms
-  them on close, gated on Play Mode's `_runSideEffectsApplied` (a run's side
-  effects are live), which the modal reads through `IPlayModeSettingsHost`
-  rather than keeping a copy — never outside a run, because `AudioPlaybackCoordinator` ORs these with
-  the EDITOR's own metronome toggle. Pinned by
-  `UI/ViewModels/PlayMode/PlayModeRunChainStateTests` in both directions.
+- **Gameplay settings window (0.15.1; redesign 0.16; Settings pages since #1095)**
+  (`Settings.IsGameplaySettingsOpen` — the window is its own view model since
+  #658, `PlayModeSettingsViewModel`, exposed as `PlayModeViewModel.Settings`):
+  opened from BOTH the main menu and the pause menu so the settings a run needs
+  change mid-song WITHOUT leaving the paused run (the run stays paused while it
+  is open). Its sections are Settings pages narrowed to curated rows
+  (`Presentation/Screens/Settings/CuratedSettingsSections.cs`): **Play** (every
+  row), **Display** (UI scale, frame-rate cap, render scale, camera distance,
+  anchor preview and sweep, highway effects, showlights, crowd), **Colours** (the
+  string palette), **Audio** (drivers, devices, live input, auto-follow, sample
+  rate, buffer) and **Keybinds** (the ten gameplay shortcuts). Each is drawn by
+  the Settings view itself over a tab from the window's own scope
+  (`PlayModeSettingsTabs`), driven by `CuratedSettingsViewModel`
+  (`Settings.Sections`). It saves like Settings: edits wait for Save; Cancel, the
+  close button, Esc and "Full settings…" put them back; Reset section asks first.
+  The mix levels and the input meter stay live in a strip above Audio
+  (`GameSettingsAudioView`), outside Save. "Full settings…" raises
+  `OpenFullSettingsRequested`, which Play Mode forwards as `OpenSettingsRequested`.
+  **Saving is not the same as APPLYING, and two of these values are armed per
+  RUN.** The gameplay metronome and the note claps are read from `AppConfig` once,
+  in `BeginGameplay`, onto `TransportViewModel.GameplayMetronomeActive` /
+  `GameplayClapsActive`. So `ApplyGameplaySettingsToLiveRun` re-arms them after
+  a Save, gated on Play Mode's `_runSideEffectsApplied` (read through
+  `IPlayModeSettingsHost`) — never outside a run, because
+  `AudioPlaybackCoordinator` ORs these with the EDITOR's own metronome toggle.
+  Pinned by `UI/ViewModels/PlayMode/PlayModeRunChainStateTests` (Save re-arms,
+  Esc/Cancel arm nothing, no run leaves the transport alone).
 
 ## The START screen's hero FILLS its viewport
 

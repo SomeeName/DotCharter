@@ -13,9 +13,8 @@ public enum EofConversionKind
 
 /// <summary>
 /// WHAT the EOF writer could not keep exactly: one member per decision it reports,
-///     so a screen can group the notes and name the item in the user's language
-///     (<see cref="EofLosses.ResourceKey" />) instead of printing a count. A new
-///     <c>Report.Add</c> site needs its own member and its three resx strings.
+///     so the summary can group the notes and count places, not
+///     notes. A new <c>Report.Add</c> site needs its own member.
 /// </summary>
 public enum EofLoss
 {
@@ -71,8 +70,6 @@ public static class EofLosses
     /// <summary>The <see cref="EofConversionNote.Subject" /> of a note about the vocal tracks.</summary>
     public const string VocalsSubject = "vocals";
 
-    /// <summary><c>EofLoss_{member}</c>: the item's name in the report, e.g. "Bend rounded to a quarter step".</summary>
-    public static string ResourceKey(EofLoss loss) => "EofLoss_" + loss;
 }
 
 /// <summary>

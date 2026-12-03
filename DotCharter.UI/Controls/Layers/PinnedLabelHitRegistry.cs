@@ -4,7 +4,7 @@ namespace DotCharter.UI.Controls.Layers;
 
 // Bridges the render and input layers for clickable sticky (pinned) events.
 //
-// EventLayer.DrawPinnedLabels populates this registry each frame with the
+// EventLayer.DrawPinnedLabels (and ShowlightLayer, for the showlight row) populates this registry each frame with the
 // exact screen rects it drew badges into. EventInteractionTool reads it
 // during pointer-pressed handling to route clicks on those rects to the
 // event dialog, without having to reproduce the layer's width measurements.
@@ -24,7 +24,8 @@ public sealed class PinnedLabelHitRegistry
     {
         Section,
         Phrase,
-        Tone
+        Tone,
+        Showlight
     }
 
     private readonly Dictionary<object, List<Entry>> _byOwner = [];
@@ -48,6 +49,18 @@ public sealed class PinnedLabelHitRegistry
     public void Clear(object owner)
     {
         if (_byOwner.TryGetValue(owner, out var entries)) entries.Clear();
+    }
+
+    /// <summary>Drops only <paramref name="owner" />'s entries of one <paramref name="kind" />: the
+    /// showlight row registers its pinned blocks from its own layer, which must not wipe the event
+    /// layer's badges (or depend on drawing after it).</summary>
+    public void Clear(object owner, PinnedLabelKind kind)
+    {
+        if (!_byOwner.TryGetValue(owner, out var entries)) return;
+        for (var i = entries.Count - 1; i >= 0; i--)
+        {
+            if (entries[i].Kind == kind) entries.RemoveAt(i);
+        }
     }
 
     public void Add(object owner, Entry e)
@@ -94,5 +107,7 @@ public sealed class PinnedLabelHitRegistry
         return false;
     }
 
-    public readonly record struct Entry(Rect Rect, double TimeMs, PinnedLabelKind Kind);
+    /// <summary>One pinned badge: its screen box, the time of what it names, and — for a showlight
+    /// block — the cue itself, since several cues can share one time.</summary>
+    public readonly record struct Entry(Rect Rect, double TimeMs, PinnedLabelKind Kind, Showlight? Showlight = null);
 }

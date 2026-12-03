@@ -24,9 +24,6 @@
                   InputGesture="{Binding ProjectState.Keybinds.TogglePreview3D, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}" />
         <MenuItem Header="{localization:Loc Menu_PanelSheetMusic}" ToggleType="CheckBox"
                   IsChecked="{Binding IsSheetMusicVisible, Mode=TwoWay}" />
-        <MenuItem Header="{localization:Loc Menu_PanelAiChat}" ToggleType="CheckBox"
-                  IsChecked="{Binding IsAiChatVisible, Mode=TwoWay}"
-                  InputGesture="{Binding ProjectState.Keybinds.ToggleAiChat, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}" />
     </MenuItem>
     <!-- The Inspector's tabs in the tab strip's order; `TabMenu` (an InspectorTabMenu)
          ticks the open Inspector's selected tab. Mixer and Riff library keep their

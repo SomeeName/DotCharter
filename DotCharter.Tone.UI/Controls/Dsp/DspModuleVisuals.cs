@@ -275,6 +275,7 @@ public static class DspModuleVisuals
         ["pitchcorrect"] = V(DspModuleCategory.Pitch, 0xDB2777), // corrected rose
         ["twelvestring"] = V(DspModuleCategory.Pitch, 0xFB7185), // twelve-string coral
         ["basssynth"] = V(DspModuleCategory.Pitch, 0x9D174D), // synth-bass wine
+        ["diatonicharm"] = V(DspModuleCategory.Pitch, 0xC4B5FD), // harmony lavender
         // DelayGear.cpp
         ["multitap"] = V(DspModuleCategory.Time, 0x1FA2A0), // multitap teal
         ["duckdelay"] = V(DspModuleCategory.Time, 0x0F766E), // ducking deep teal

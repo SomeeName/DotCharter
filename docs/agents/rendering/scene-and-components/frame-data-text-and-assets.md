@@ -137,10 +137,6 @@
     `SnapshotUpdateContext.EditTargetChords` / `EditTargetHandShapes` — the set
     the chord panel resolved through `ChordApplyScope.Preview` and published as
     `ChartEditorViewModel.UseHighlight`. Reference identity; never derived here.
-    The AI chart pass review (#506) rides the same path with anchors:
-    `RenderAnchor.IsEditTarget` from `EditTargetAnchors` (live anchors the review
-    replaces) and the separate `ProposedAnchors` array (the anchors it would add,
-    windowed in `UpdateProposedAnchors`, each spanning to the next proposal).
     Pinned by `EditTargetRenderDataTests`.
   - **Linked tails JOIN (#106):** a tail is drawn on its own
     (`SustainRenderer.Render`, one tail at a time), so after the active notes and chords are

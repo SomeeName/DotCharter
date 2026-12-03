@@ -87,7 +87,7 @@ public class EnhancedHitFeedbackRenderComponent : IRenderable
             halfW = 0.55f;
         }
 
-        var sc = FretboardConstants.StringColorFor(stringIndex, context.Snapshot.StringCount);
+        var sc = FretboardConstants.StringColorFor(stringIndex, context.Snapshot.StringColors);
 
         if (flashing)
         {

@@ -162,8 +162,10 @@ public class TimelineInteractionManager : IDisposable
         var overBadge = false;
         if (registry != null)
         {
-            overBadge = registry.TryHit(_renderer, position, out var badge);
-            if (registry.SetHover(_renderer, overBadge ? badge.Kind : null)) _renderer.RequestNextFrameRendering();
+            var hit = registry.TryHit(_renderer, position, out var badge);
+            if (registry.SetHover(_renderer, hit ? badge.Kind : null)) _renderer.RequestNextFrameRendering();
+            // A pinned showlight block is a cue on its row, not a badge that opens a dialog: keep the arrow.
+            overBadge = hit && badge.Kind != PinnedLabelHitRegistry.PinnedLabelKind.Showlight;
         }
 
         var type = TimelineCursorPolicy.For(

@@ -98,24 +98,6 @@ internal sealed class MainWindowCapture(MainWindow window)
         }
     }
 
-    /// <summary>PrintWindow capture of the 3D highway slot (v0.32 screenshot
-    /// key). Null when the window/slot isn't ready.</summary>
-    internal WriteableBitmap? CaptureHighwaySlotBitmap()
-    {
-        try
-        {
-            var hwnd = _window.TryGetPlatformHandle()?.Handle ?? 0;
-            if (hwnd == 0 || !GetWindowRect(hwnd, out var wr)) return null;
-            var slot = _window.Preview3DSlot;
-            var region = SlotRegion(slot.Bounds.Size, p => VisualExtensions.PointToScreen(slot, p), new PixelPoint(wr.Left, wr.Top));
-            return CaptureWindowRegion(region.X, region.Y, region.Width, region.Height);
-        }
-        catch
-        {
-            return null; // a missed capture only costs the screenshot
-        }
-    }
-
     /// <summary>
     ///     A slot's window-relative pixel rectangle from BOTH of its corners on
     ///     screen. Every transform between the slot and the screen (the interface

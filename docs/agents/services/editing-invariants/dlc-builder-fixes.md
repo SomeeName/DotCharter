@@ -11,7 +11,7 @@ puts that result into the PROJECT, for a charter who wants to keep editing it:
 `ChartMaintenanceService.ApplyDlcBuilderFixes` (`ChartMaintenanceService.Rocksmith.cs`)
 clones the live project, generates the COUNT/p0…/END structure when there is none
 (as the export does), runs `DlcBuilderBuildSteps.Apply` with the fixes AND dynamic
-difficulty on (whatever the export toggles say; the level-count mode is the
+difficulty on (whatever the export settings say; the level-count mode is the
 setting's), swaps the result into the clone and records the before/after pair as
 ONE `ProjectSnapshotAction`. One Ctrl+Z restores the chart exactly
 (`ApplyDlcBuilderFixesTests`).

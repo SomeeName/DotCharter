@@ -119,7 +119,8 @@ public sealed class PackageReaderOffUiPerfSmokeTests
             });
 
             using var dialogScope = services.CreateScope();
-            Assert.False(dialogScope.ServiceProvider.GetRequiredService<IToneDesignerScreen>().CanImportFromPackages);
+            Assert.Equal(DotCharter.Localization.LocalizationService.Instance["Dialog_Tones_ImportNoPackages_Tip"],
+                dialogScope.ServiceProvider.GetRequiredService<IToneDesignerScreen>().ImportTip);
         });
     }
 

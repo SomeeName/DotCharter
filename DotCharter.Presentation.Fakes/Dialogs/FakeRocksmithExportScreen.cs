@@ -179,6 +179,8 @@ public sealed class FakeRocksmithExportScreen : FakeDialog<bool>, IRocksmithExpo
     public string VolumeMessage => "";
     public bool HasVolumeMessage => false;
     public ICommand ExportDlcBuilderProjectCommand { get; }
+
+    public bool DlcBuilderHardestLevelOnly { get; set; }
     public string DlcBuilderProjectMessage { get; init; } = "";
     public bool HasDlcBuilderProjectMessage => DlcBuilderProjectMessage.Length > 0;
     public string DlcKey { get; set; }

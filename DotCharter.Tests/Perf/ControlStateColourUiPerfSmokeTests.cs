@@ -23,15 +23,17 @@ namespace DotCharter.Tests.Perf;
 public sealed class ControlStateColourUiPerfSmokeTests
 {
     [Theory]
-    [InlineData("Primary", ":pointerover", "TextOnAccent")]
-    [InlineData("Primary", ":pressed", "TextOnAccent")]
+    [InlineData("FireGhost Row", ":pointerover", "FireTextBright")]
+    [InlineData("FireGhost Row", ":pressed", "FireTextBody")]
     [InlineData("Danger", ":pointerover", "DangerColor")]
     [InlineData("Danger", ":pressed", "DangerColor")]
     public async Task AButtonsLabel_KeepsItsColour_OnHoverAndPress(string cls, string state, string token)
     {
         await HeadlessSessionFixture.Dispatch(() =>
         {
-            var button = new Button { Classes = { cls }, Content = "Save" }.Themed();
+            var button = new Button { Content = "Save" };
+            button.Classes.AddRange(cls.Split(' '));
+            button.Themed();
             WithLaidOut(button, () =>
             {
                 var presenter = PresenterOf(button);
@@ -82,8 +84,8 @@ public sealed class ControlStateColourUiPerfSmokeTests
 
     /// <summary>A disabled button is its resting self, dimmed — not Fluent's disabled fill.</summary>
     [Theory]
-    [InlineData("Secondary")]
-    [InlineData("Subtle")]
+    [InlineData("FireGhost Wide")]
+    [InlineData("FireGhost Row")]
     [InlineData("Danger")]
     [InlineData("Subtle Danger")]
     public async Task ADisabledButton_KeepsItsRestingColours(string cls)
@@ -109,7 +111,6 @@ public sealed class ControlStateColourUiPerfSmokeTests
     /// <summary>Graphite: an ON toggle is a tint with an accent label, never a solid accent block.</summary>
     [Theory]
     [InlineData("Chip")]
-    [InlineData("Seg")]
     [InlineData("RibbonChip")]
     public async Task ACheckedToggle_IsATint(string cls)
     {
@@ -125,10 +126,25 @@ public sealed class ControlStateColourUiPerfSmokeTests
         }, CancellationToken.None);
     }
 
-    /// <summary>The inspector restates Chip and Seg in its own grammar; its checked tint must reach the presenter too.</summary>
+    /// <summary>#1097: the inspector's enum picker wears the Fire layer's FireSegToggle; its checked tint reaches the presenter.</summary>
+    [Fact]
+    public async Task ACheckedFireSegment_WearsTheFireTint()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            var toggle = new ToggleButton { Classes = { "Seg" }, Content = "PM", IsChecked = true }.Themed();
+            WithLaidOut(toggle, () =>
+            {
+                var presenter = PresenterOf(toggle);
+                Assert.Equal(Token(toggle, "FireAccentTintStrong"), Colour(presenter.Background));
+                Assert.Equal(Token(toggle, "FireTextBright"), Colour(presenter.Foreground));
+            });
+        }, CancellationToken.None);
+    }
+
+    /// <summary>The inspector restates Chip in its own grammar; its checked tint must reach the presenter too.</summary>
     [Theory]
     [InlineData("Chip")]
-    [InlineData("Seg")]
     public async Task InTheInspector_ACheckedToggle_WearsTheInspectorsTint(string cls)
     {
         await HeadlessSessionFixture.Dispatch(() =>

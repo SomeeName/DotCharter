@@ -70,6 +70,7 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
     private readonly LibraryDeviceRateAudio? _deviceRateAudio;
     private readonly ProjectViewMemory? _viewMemory;
     private readonly DcSongProjectOpener _dcSongOpener;
+    private readonly RecentProjectsTracker _recentProjects;
 
     public ProjectSessionService(
         IAudioPlaybackService audioService,
@@ -104,6 +105,7 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
         _audioService = audioService;
         _configService = configService;
         _logger = logger;
+        _recentProjects = new RecentProjectsTracker(() => AppConfig, UpdateAppConfig, logger);
         _storageService = storageService;
         _documentService = documentService;
         _projectState = projectState;
@@ -203,54 +205,25 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
     public event Action? ProjectDirtyChanged;
 
     /// <inheritdoc />
-    public event Action? RecentProjectsChanged;
+    public event Action? RecentProjectsChanged
+    {
+        add => _recentProjects.Changed += value;
+        remove => _recentProjects.Changed -= value;
+    }
 
     public event Action? SongPackageOpened;
 
     /// <inheritdoc />
-    public IReadOnlyList<RecentProjectEntry> GetRecentProjects()
-        => RecentProjectsList.Prune(AppConfig.RecentProjects);
+    public IReadOnlyList<RecentProjectEntry> GetRecentProjects() => _recentProjects.Get();
 
     /// <inheritdoc />
-    public IReadOnlyList<RecentProjectEntry> GetRecentProjectsUnverified()
-        => AppConfig.RecentProjects.ToList();
+    public IReadOnlyList<RecentProjectEntry> GetRecentProjectsUnverified() => _recentProjects.GetUnverified();
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<RecentProjectEntry>> GetRecentProjectsAsync()
-    {
-        // Snapshot on the CALLER's thread — AppConfig.RecentProjects is mutated
-        // by RecordRecentProject through the config service, and handing the
-        // live list to a worker would race it.
-        var snapshot = AppConfig.RecentProjects.ToList();
-        return Task.Run<IReadOnlyList<RecentProjectEntry>>(() => RecentProjectsList.Prune(snapshot));
-    }
+    public Task<IReadOnlyList<RecentProjectEntry>> GetRecentProjectsAsync() => _recentProjects.GetAsync();
 
-    /// <summary>
-    ///     The ONE writer of the MRU list — called from the open funnel
-    ///     (<see cref="LoadFile" />) and the save funnel
-    ///     (<see cref="ProjectSaver.SaveProjectCoreAsync" />) after the project is safely
-    ///     applied/on disk. The path is user data, so it is deliberately not
-    ///     logged here.
-    /// </summary>
     private void RecordRecentProject(string projectPath, string? displayName)
-    {
-        try
-        {
-            // TouchLive, not Touch: a dead entry must not keep a Cap slot. Pruning
-            // on the READ alone left them in the config, so the menu shrank as
-            // projects were deleted and the trim then dropped a LIVE entry to make
-            // room for the new one.
-            UpdateAppConfig(c => RecentProjectsList.TouchLive(
-                c.RecentProjects, projectPath, displayName, DateTime.UtcNow));
-            RecentProjectsChanged?.Invoke();
-        }
-        catch (Exception ex)
-        {
-            // Cosmetic bookkeeping — never fail an open/save over it.
-            _logger.Warning(AppLogCategory.Settings,
-                "Could not record the recent-project entry", ex);
-        }
-    }
+        => _recentProjects.Record(projectPath, displayName);
 
     public void Initialize()
     {
@@ -327,6 +300,12 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
         _logger.ReloadSettings();
         _logger.Info(AppLogCategory.Settings,
             $"Application configuration loaded. Logging console={AppConfig.EnableConsoleLogging}, file={AppConfig.EnableFileLogging}, coalesce={AppConfig.CoalesceRepeatedLogs}, rotate={AppConfig.RotateLogFiles}, path='{AppConfig.LogFilePath}', categories={AppConfig.EnabledLogCategories}.");
+        // The recent list just changed under anyone who read it before the load. The
+        // File menu is built with the shell, before Initialize loads the config, so
+        // without this it showed the empty default list until something was opened or
+        // saved: a startup reload that failed (last project moved or renamed) left
+        // Open Recent greyed out for the whole run.
+        _recentProjects.RaiseChanged();
     }
 
     public void SaveAppConfig()

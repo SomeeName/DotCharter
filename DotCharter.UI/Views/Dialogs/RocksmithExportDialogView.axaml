@@ -235,13 +235,20 @@
                                     <TextBlock x:Name="PlainPackageWarningText" TextWrapping="Wrap"
                                                Foreground="{DynamicResource TextPrimary}" FontSize="{DynamicResource FontSizeSm}"
                                                Text="{localization:Loc Dialog_Export_PlainPackageWarning}" />
-                                    <Button x:Name="ExportDlcBuilderProjectButton" HorizontalAlignment="Left"
-                                            Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Compact"
-                                            Height="{DynamicResource FireFieldHeight}"
-                                            Content="{localization:Loc Dialog_Export_DlcBuilderProject}"
-                                            AutomationProperties.Name="{localization:Loc Dialog_Export_DlcBuilderProject}"
-                                            ToolTip.Tip="{localization:Loc Dialog_Export_DlcBuilderProjectTip}"
-                                            Command="{Binding ExportDlcBuilderProjectCommand}" />
+                                    <WrapPanel ItemSpacing="12" LineSpacing="4">
+                                        <Button x:Name="ExportDlcBuilderProjectButton" HorizontalAlignment="Left"
+                                                Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Compact"
+                                                Height="{DynamicResource FireFieldHeight}"
+                                                Content="{localization:Loc Dialog_Export_DlcBuilderProject}"
+                                                AutomationProperties.Name="{localization:Loc Dialog_Export_DlcBuilderProject}"
+                                                ToolTip.Tip="{localization:Loc Dialog_Export_DlcBuilderProjectTip}"
+                                                Command="{Binding ExportDlcBuilderProjectCommand}" />
+                                        <CheckBox x:Name="DlcBuilderHardestLevelOnlyCheck" VerticalAlignment="Center"
+                                                  IsChecked="{Binding DlcBuilderHardestLevelOnly, Mode=TwoWay}"
+                                                  Content="{localization:Loc Settings_ExportXmlHardestOnly_RowLabel}"
+                                                  AutomationProperties.Name="{localization:Loc Settings_ExportXmlHardestOnly_RowLabel}"
+                                                  ToolTip.Tip="{localization:Loc Dialog_Export_DlcBuilderHardestOnlyTip}" />
+                                    </WrapPanel>
                                     <TextBlock x:Name="DlcBuilderProjectMessageText" TextWrapping="Wrap"
                                                IsVisible="{Binding HasDlcBuilderProjectMessage}"
                                                Foreground="{DynamicResource TextMuted}" FontSize="{DynamicResource FontSizeSm}"
@@ -254,7 +261,7 @@
                             <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Grid.Column="0" Classes="DlgSectionLabel"
                                        VerticalAlignment="Center"
                                        Text="{localization:Loc Dialog_Export_Arrangements}" />
-                            <Button Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle Compact" VerticalAlignment="Center"
+                            <Button Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact" VerticalAlignment="Center"
                                     Content="{localization:Loc Dialog_Export_Tones}"
                                     ToolTip.Tip="{localization:Loc Dialog_Tones_Subtitle}"
                                     Command="{Binding OpenToneDesignerCommand}" />
@@ -311,7 +318,7 @@
                                          AutomationProperties.Name="{localization:Loc Dialog_Export_MainAudio}"
                                          ToolTip.Tip="{Binding MainAudioWatermark}"
                                          PlaceholderText="{Binding MainAudioWatermark}" />
-                                <Button Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle Compact"
+                                <Button Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact"
                                         Content="{localization:Loc Action_Browse}"
                                         Command="{Binding BrowseAudioCommand}" />
                             </Grid>
@@ -323,7 +330,7 @@
                                 <TextBox Grid.Column="0" Text="{Binding PreviewAudioPath, Mode=TwoWay}"
                                          AutomationProperties.Name="{localization:Loc Dialog_Export_PreviewAudio}"
                                          PlaceholderText="{localization:Loc Dialog_Export_PreviewFallback}" />
-                                <Button Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle Compact"
+                                <Button Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact"
                                         Content="{localization:Loc Action_Browse}"
                                         Command="{Binding BrowsePreviewAudioCommand}" />
                             </Grid>
@@ -346,7 +353,7 @@
                                 <NumericUpDown Grid.Column="0" Value="{Binding AudioVolume, Mode=TwoWay}" IsEnabled="{Binding !IsMeasuringVolume}"
                                                AutomationProperties.Name="{localization:Loc Dialog_Export_Volume}"
                                                Minimum="-45" Maximum="45" Increment="0.5" FormatString="+0.0;-0.0;0.0" />
-                                <Button x:Name="AutoVolumeButton" Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle Compact"
+                                <Button x:Name="AutoVolumeButton" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact"
                                         Content="{localization:Loc Dialog_Export_AutoVolume}"
                                         AutomationProperties.Name="{localization:Loc Dialog_Export_AutoVolume}"
                                         ToolTip.Tip="{localization:Loc Dialog_Export_AutoVolumeTip}"
@@ -360,7 +367,7 @@
                                 <NumericUpDown Grid.Column="0" Value="{Binding PreviewVolume, Mode=TwoWay}" IsEnabled="{Binding !IsMeasuringVolume}"
                                                AutomationProperties.Name="{localization:Loc Dialog_Export_PreviewVolume}"
                                                Minimum="-45" Maximum="45" Increment="0.5" FormatString="+0.0;-0.0;0.0" />
-                                <Button x:Name="AutoPreviewVolumeButton" Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle Compact"
+                                <Button x:Name="AutoPreviewVolumeButton" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact"
                                         Content="{localization:Loc Dialog_Export_AutoVolume}"
                                         AutomationProperties.Name="{localization:Loc Dialog_Export_AutoVolume}"
                                         ToolTip.Tip="{localization:Loc Dialog_Export_AutoVolumeTip}"
@@ -400,7 +407,7 @@
                                 <TextBox Grid.Column="0" Text="{Binding AlbumArtPath, Mode=TwoWay}"
                                          AutomationProperties.Name="{localization:Loc Dialog_Export_AlbumArt}"
                                          PlaceholderText="{localization:Loc Dialog_Export_AlbumArtHint}" />
-                                <Button Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle Compact"
+                                <Button Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact"
                                         Content="{localization:Loc Action_Browse}"
                                         Command="{Binding BrowseAlbumArtCommand}" />
                             </Grid>
@@ -415,7 +422,7 @@
                             <Grid VerticalAlignment="Center" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <TextBox Grid.Column="0" Text="{Binding OutputPath, Mode=TwoWay}"
                                          AutomationProperties.Name="{localization:Loc Dialog_Export_OutputFile}" />
-                                <Button Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle Compact"
+                                <Button Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact"
                                         Content="{localization:Loc Action_Browse}"
                                         Command="{Binding BrowseOutputCommand}" />
                             </Grid>
@@ -427,7 +434,7 @@
                                 <TextBox Grid.Column="0" Text="{Binding TestFolder, Mode=TwoWay}"
                                          AutomationProperties.Name="{localization:Loc Dialog_Export_TestFolder}"
                                          PlaceholderText="{Binding TestFolderWatermark}" />
-                                <Button Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle Compact"
+                                <Button Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact"
                                         Content="{localization:Loc Action_Browse}"
                                         Command="{Binding BrowseTestFolderCommand}" />
                             </Grid>
@@ -479,13 +486,13 @@
                                     IsVisible="{Binding HasResult}" />
                         </StackPanel>
                         <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="2" Classes="DlgActions">
-                            <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle"
+                            <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row"
                                     Content="{localization:Loc Dialog_Export_CancelExport}"
                                     Command="{Binding CancelBuildCommand}"
                                     IsVisible="{Binding IsBuilding}" />
-                            <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Action_Close}"
+                            <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Close}"
                                     Command="{Binding CloseCommand}" IsCancel="True" />
-                            <Button x:Name="TestExportButton" Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle"
+                            <Button x:Name="TestExportButton" Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row"
                                     Content="{localization:Loc Dialog_Export_TestExport}"
                                     Command="{Binding TestExportCommand}"
                                     ToolTip.Tip="{localization:Loc Dialog_Export_TestExportTip}"

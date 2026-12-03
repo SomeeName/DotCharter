@@ -256,5 +256,126 @@ public sealed class RsLevelLadderTests
         Assert.Equal(Element(first, "phrases"), Element(second, "phrases"));
     }
 
+    // 27 levels: the riff at beat 4 as each test lays it out, and a COUNT note at beat 1 on level 0.
+    private static ChartProject StoredMaxProject(int riffMax, Func<int, int> riffNotes, bool chordOnLevel0 = false)
+    {
+        var project = SparseProject();
+        var arr = project.Arrangements[0];
+        arr.Levels.Clear();
+        arr.PhraseInfos["riff"].MaxDifficulty = riffMax;
+        arr.PhraseInfos["outro"].MaxDifficulty = 0;
+        arr.PhraseIterations.RemoveAt(2);
+        for (var j = 0; j < 27; j++)
+        {
+            var level = new ChartLevel { DifficultyIndex = j };
+            if (j == 0) level.Notes.Add(Note(1, 1));
+            for (var i = 0; i < riffNotes(j); i++) level.Notes.Add(Note(4 + i, j + 1));
+            if (riffNotes(j) > 0) level.Anchors.Add(new FretAnchor(new FractionalPosition(4), j + 1));
+            if (j == 0 && chordOnLevel0)
+            {
+                level.Chords.Add(new Chord
+                {
+                    Position = new FractionalPosition(11),
+                    TemplateId = 0,
+                    ChordNotes = [new ChordNote { StringIndex = 3, Fret = 2 }, new ChordNote { StringIndex = 4, Fret = 0 }]
+                });
+            }
+
+            arr.Levels.Add(level);
+        }
+
+        return project;
+    }
+
+    private static List<int> RiffFrets(ChartLevel level) =>
+        [.. level.Notes.Where(n => n.Position >= new FractionalPosition(4)).Select(n => n.Fret)];
+
+    private static int RiffAnchor(ChartLevel level) =>
+        Assert.Single(level.Anchors, a => a.Position >= new FractionalPosition(4)).Fret;
+
+    // Level 0 thin, a real ladder to level 18, nothing above.
+    private static int LadderTo18(int level) => level > 18 ? 0 : 1 + level / 3;
+
+    [Fact]
+    public void Import_fills_from_the_level_really_played_when_the_stored_max_is_a_false_zero()
+    {
+        var arr = StoredMaxProject(0, LadderTo18).Arrangements[0];
+
+        RsLevelLadder.FillInheritedPhrases(arr);
+
+        foreach (var level in arr.Levels.Skip(18))
+        {
+            Assert.Equal(Enumerable.Repeat(19, 7), RiffFrets(level));
+            Assert.Equal(19, RiffAnchor(level));
+        }
+
+        Assert.Equal(0, arr.PhraseInfos["riff"].MaxDifficulty); // kept as imported
+        Assert.Equal(0, RsLevelLadder.FillInheritedPhrases(arr));
+        Assert.True(new LevelSquashService().TrySquash(arr));
+        Assert.Equal(Enumerable.Repeat(19, 7), RiffFrets(Assert.Single(arr.Levels)));
+    }
+
+    /// <summary>The thin levels have notes but no chord: filling only the chord from level 0
+    /// would give a level that mixes two difficulties and has the most sounds of all.</summary>
+    [Fact]
+    public void Import_keeps_a_full_level_0_under_a_thin_ladder_and_mixes_no_levels()
+    {
+        var arr = StoredMaxProject(0, static j => j == 0 ? 6 : j > 18 ? 0 : 1 + j / 3 % 6, chordOnLevel0: true).Arrangements[0];
+
+        RsLevelLadder.FillInheritedPhrases(arr);
+
+        Assert.All(arr.Levels.Skip(1).Take(18), level => Assert.Empty(level.Chords));
+        Assert.All(arr.Levels.Skip(19), level => Assert.Single(level.Chords));
+        Assert.Equal(0, RsLevelLadder.FillInheritedPhrases(arr));
+        Assert.True(new LevelSquashService().TrySquash(arr));
+        var merged = Assert.Single(arr.Levels);
+        Assert.Equal(Enumerable.Repeat(1, 6), RiffFrets(merged));
+        Assert.Single(merged.Chords);
+    }
+
+    [Fact]
+    public void Import_fills_a_phrase_that_really_stops_at_level_5_from_level_5()
+    {
+        var arr = StoredMaxProject(5, static j => j > 5 ? 0 : 1 + j).Arrangements[0];
+
+        // Levels 6 to 26 gain six notes and an anchor; levels 1 to 26 gain the COUNT note.
+        Assert.Equal(21 * 7 + 26, RsLevelLadder.FillInheritedPhrases(arr));
+
+        for (var j = 0; j < 27; j++)
+        {
+            var from = Math.Min(j, 5);
+            Assert.Equal(Enumerable.Repeat(from + 1, from + 1), RiffFrets(arr.Levels[j]));
+            Assert.Equal(from + 1, RiffAnchor(arr.Levels[j]));
+        }
+    }
+
+    [Fact]
+    public void Import_fills_a_silent_phrase_with_the_hand_position_of_its_stored_level()
+    {
+        var arr = StoredMaxProject(0, LadderTo18).Arrangements[0];
+        arr.PhraseIterations.Add(new PhraseIteration(new FractionalPosition(14), 1));
+        arr.Levels[0].Anchors.Add(new FretAnchor(new FractionalPosition(14), 7));
+
+        RsLevelLadder.FillInheritedPhrases(arr);
+
+        Assert.All(arr.Levels, level => Assert.Equal(7, level.Anchors[^1].Fret));
+    }
+
+    [Fact]
+    public void An_rs_xml_with_false_zero_maxima_keeps_its_hardest_level_through_read_and_write()
+    {
+        var writer = new RsXmlSongWriter();
+        var first = writer.Write(StoredMaxProject(0, LadderTo18));
+        var honest = Element(first, "phrases");
+        foreach (var phrase in first.Root!.Element("phrases")!.Elements()) phrase.SetAttributeValue("maxDifficulty", 0);
+
+        var imported = new RsXmlSongReader().ReadDocument(first, "ladder.xml");
+        var second = writer.Write(imported);
+
+        Assert.Equal(Enumerable.Repeat(19, 7), RiffFrets(ChartLevels.Hardest(imported.Arrangements[0])!));
+        Assert.Equal(Element(first, "levels"), Element(second, "levels"));
+        Assert.Equal(honest, Element(second, "phrases"));
+    }
+
     private static string Element(XDocument doc, string name) => doc.Root!.Element(name)!.ToString();
 }

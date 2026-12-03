@@ -54,6 +54,33 @@ public sealed class EofImportParityTests
         Assert.True(arrangement.PhraseInfos["solo_phrase"].Solo);
     }
 
+    /// <summary>EOF keeps no maximum per phrase, so a solo phrase gets the highest level that
+    ///     has content of its own, under its final name when it was a moveR phrase.</summary>
+    [Theory]
+    [InlineData("solo", 1, 2)]
+    [InlineData("solo moveR2", 1, 2)]
+    [InlineData("solo", 3, 0)]
+    public void ASoloPhrase_GetsTheHighestLevelWithItsOwnContent(string text, uint beat, int expected)
+    {
+        var arrangement = new Arrangement();
+        for (var j = 0; j < 4; j++)
+        {
+            var level = new ChartLevel { DifficultyIndex = j };
+            level.Notes.Add(new GuitarNote { Position = new FractionalPosition(1), Fret = 1 });
+            level.Notes.Add(new GuitarNote { Position = new FractionalPosition(2), Fret = 1 + Math.Min(j, 2) });
+            arrangement.Levels.Add(level);
+        }
+
+        var metadata = new EofImportMetadata();
+        metadata.TextEvents.Add(new EofTextEventInfo { Text = text, BeatPos = beat, Flags = 1 | 8, Track = 0 });
+        var beats = Enumerable.Range(0, 5).Select(i => new BeatMarker { Time = i * 500, Bpm = 120 }).ToList();
+
+        EofImporter.ApplyTextEventsToArrangement(arrangement, 1, metadata, beats);
+
+        var info = Assert.Single(arrangement.PhraseInfos);
+        Assert.Equal(("solo", expected, true), (info.Key, info.Value.MaxDifficulty, info.Value.Solo));
+    }
+
     /// <summary>EOF stores phrases as text events, which import as markers and no explicit
     ///     iterations; every per-iteration reader resolves them through
     ///     <see cref="PhraseMarkers.Iterations" />, so the Phrases inspector and the SNG see them.</summary>

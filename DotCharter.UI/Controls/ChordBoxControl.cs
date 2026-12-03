@@ -65,6 +65,14 @@ public class ChordBoxControl : Control
     public static readonly StyledProperty<int> StringCountProperty =
         AvaloniaProperty.Register<ChordBoxControl, int>(nameof(StringCount), 6);
 
+    /// <summary>
+    ///     The arrangement's string layout for colours (<see cref="StringColorLayout.Of" />), so a
+    ///     low-B bass colours its B grey and its E red. Unset, or set for another string count,
+    ///     the colours follow <see cref="StringCount" /> alone.
+    /// </summary>
+    public static readonly StyledProperty<StringColorLayout> ColorLayoutProperty =
+        AvaloniaProperty.Register<ChordBoxControl, StringColorLayout>(nameof(ColorLayout));
+
     public static readonly StyledProperty<int> CapoProperty =
         AvaloniaProperty.Register<ChordBoxControl, int>(nameof(Capo));
 
@@ -188,6 +196,17 @@ public class ChordBoxControl : Control
         set => SetValue(StringCountProperty, value);
     }
 
+    public StringColorLayout ColorLayout
+    {
+        get => GetValue(ColorLayoutProperty);
+        set => SetValue(ColorLayoutProperty, value);
+    }
+
+    /// <summary>The colour layout actually drawn: <see cref="ColorLayout" /> when it matches
+    /// <paramref name="strings" />, else the count-only layout.</summary>
+    private protected StringColorLayout ColorsFor(int strings)
+        => ColorLayout.StringCount == strings ? ColorLayout : StringColorLayout.Standard(strings);
+
     public bool FlipStrings
     {
         get => GetValue(FlipStringsProperty);
@@ -270,6 +289,7 @@ public class ChordBoxControl : Control
         if (change.Property == FlipStringsProperty) InvalidateVisual();
 
         if (change.Property == ChordProperty || change.Property == StringCountProperty ||
+            change.Property == ColorLayoutProperty ||
             change.Property == CapoProperty)
         {
             UpdateDisplayFrets();
@@ -512,7 +532,7 @@ public class ChordBoxControl : Control
         for (var i = 0; i < StringCount; i++)
         {
             var sy = g.StringY(i);
-            var sPen = StringPens[ChartTheme.StringSlot(i, StringCount)];
+            var sPen = StringPens[ChartTheme.StringSlot(i, ColorsFor(StringCount))];
             context.DrawLine(sPen, new Point(g.NutX, sy),
                 new Point(g.NutX + g.FretboardWidth, sy));
 
@@ -525,7 +545,7 @@ public class ChordBoxControl : Control
             if (TuningNames != null && i < TuningNames.Count && !string.IsNullOrEmpty(TuningNames[i]))
             {
                 var noteText = ChartTheme.GetCachedText(TuningNames[i], 10,
-                    stringBrushes[ChartTheme.StringSlot(i, StringCount)], true);
+                    stringBrushes[ChartTheme.StringSlot(i, ColorsFor(StringCount))], true);
                 context.DrawText(noteText,
                     TuningLabelPosition(g, sy, new Size(noteText.Width, noteText.Height)));
             }
@@ -578,12 +598,12 @@ public class ChordBoxControl : Control
                 if (cn.StringIndex < 0 || cn.StringIndex >= StringCount) continue;
 
                 var sy = g.StringY(cn.StringIndex);
-                var slot = ChartTheme.StringSlot(cn.StringIndex, StringCount);
+                var slot = ChartTheme.StringSlot(cn.StringIndex, ColorsFor(StringCount));
                 var noteBrush = stringBrushes[slot];
 
                 if (cn.Fret <= Capo)
                 {
-                    context.DrawEllipse(null, StringNotePens[ChartTheme.StringSlot(cn.StringIndex, StringCount)],
+                    context.DrawEllipse(null, StringNotePens[ChartTheme.StringSlot(cn.StringIndex, ColorsFor(StringCount))],
                         new Point(g.OpenMarkerX, sy), 6, 6);
                 }
                 else if (cn.Fret >= g.MinFret && cn.Fret <= g.MaxFret)

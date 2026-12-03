@@ -160,7 +160,7 @@
                                     <TextBlock Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" IsVisible="{Binding !HasLibraryPath}"
                                                Text="{localization:Loc Onboarding_Library_NoFolder}" />
                                 </StackPanel>
-                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource SecondaryButton}" Classes="Secondary" HorizontalAlignment="Stretch"
+                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide" HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
                                         Content="{localization:Loc Action_Browse}"
                                         Command="{Binding BrowseLibraryCommand}" />
@@ -169,7 +169,7 @@
                                 <StackPanel VerticalAlignment="Center" Grid.Column="0">
                                     <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" Text="{Binding LibraryStatus}" />
                                 </StackPanel>
-                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource SecondaryButton}" Classes="Secondary" HorizontalAlignment="Stretch"
+                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide" HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
                                         IsEnabled="{Binding !IsScanningLibrary}"
                                         Content="{localization:Loc Onboarding_Library_Rescan}"
@@ -232,7 +232,7 @@
                             <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow Last" ColumnDefinitions="*,260">
                                 <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgDescText}" Grid.Column="0" Classes="DlgDesc" TextWrapping="Wrap"
                                            Text="{localization:Loc Onboarding_Audio_TestDesc}" />
-                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource SecondaryButton}" Classes="Secondary" HorizontalAlignment="Stretch"
+                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide" HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
                                         Content="{localization:Loc Onboarding_Audio_Test}"
                                         Command="{Binding TestAudioCommand}" />
@@ -300,7 +300,7 @@
                                     <TextBlock Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" TextWrapping="Wrap" Text="{localization:Loc Onboarding_Input_FindDesc}" />
                                 </StackPanel>
                                 <Border Grid.Column="1" VerticalAlignment="Center" DataContext="{Binding InputFinder}">
-                                    <Button x:DataType="onboarding:GuitarJackFinder" Theme="{DynamicResource SecondaryButton}" Classes="Secondary" HorizontalAlignment="Stretch"
+                                    <Button x:DataType="onboarding:GuitarJackFinder" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide" HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center" x:Name="OnboardingFindGuitar"
                                             Content="{localization:Loc Onboarding_Input_Find}"
                                             Command="{Binding FindCommand}" />
@@ -333,7 +333,7 @@
                             <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,260">
                                 <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgDescText}" Grid.Column="0" Classes="DlgDesc" TextWrapping="Wrap"
                                            Text="{localization:Loc Onboarding_Input_ApplyDesc}" />
-                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource SecondaryButton}" Classes="Secondary" HorizontalAlignment="Stretch"
+                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide" HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
                                         Content="{localization:Loc Onboarding_Input_Apply}"
                                         Command="{Binding ApplyInputCommand}" />
@@ -388,7 +388,7 @@
                                     <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" Text="{localization:Loc Onboarding_Latency_Now}" />
                                     <TextBlock Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" Text="{Binding LatencySummary}" />
                                 </StackPanel>
-                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource SecondaryButton}" Classes="Secondary" HorizontalAlignment="Stretch"
+                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide" HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
                                         Content="{localization:Loc Onboarding_Latency_Calibrate}"
                                         Command="{Binding CalibrateLatencyCommand}" />
@@ -420,7 +420,7 @@
                                          AutomationProperties.Name="{localization:Loc Profile_Rename_Placeholder}"
                                          ToolTip.Tip="{localization:Loc Profile_Rename_Tip}"
                                          Text="{Binding ProfileName, Mode=TwoWay}" />
-                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource SecondaryButton}" Classes="Secondary" HorizontalAlignment="Stretch"
+                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide" HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
                                         Content="{localization:Loc Profile_Rename}"
                                         Command="{Binding RenameProfileCommand}" />
@@ -430,7 +430,7 @@
                                          PlaceholderText="{localization:Loc Onboarding_Profile_NewName}"
                                          AutomationProperties.Name="{localization:Loc Onboarding_Profile_NewName}"
                                          Text="{Binding NewProfileName, Mode=TwoWay}" />
-                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource SecondaryButton}" Classes="Secondary" HorizontalAlignment="Stretch"
+                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide" HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
                                         Content="{localization:Loc Onboarding_Profile_AddAnother}"
                                         Command="{Binding CreateProfileCommand}" />
@@ -461,9 +461,9 @@
                                     Command="{Binding CancelCommand}" IsCancel="True" />
                         </StackPanel>
                         <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="2" Classes="DlgActions">
-                            <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Action_Back}"
+                            <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Back}"
                                     IsVisible="{Binding CanGoBack}" Command="{Binding BackCommand}" />
-                            <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Onboarding_SkipStep}"
+                            <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Onboarding_SkipStep}"
                                     IsVisible="{Binding CanSkipStep}" Command="{Binding SkipCommand}" />
                             <!-- One primary: Next on every page, Finish on the last. Two
                                  buttons toggled by IsVisible would both show in the

@@ -80,14 +80,8 @@ try {
     Send-DemoMove 1000 700; Start-Sleep -Milliseconds 800
     [void](Get-DemoShot 'chords')
     Step 'back to the sound tab' { Send-DemoClick 117 538 }
-    # The toolbar's right-hand buttons move whenever one is added: press the chat toggle by name.
-    Step 'AI chat pane' { Invoke-DemoElement -Name 'Toggle AI chat panel' } 3
-    Step 'chat list' { Send-DemoClick 1700 124 } 2
-    Step 'open the saved chat' { Send-DemoClick 1700 230 } 3
-    [void](Get-DemoShot 'chat')
 
     # ---- Seven-string arrangement ---------------------------------------------------------
-    Step 'close chat' { Invoke-DemoElement -Name 'Toggle AI chat panel' } 2
     # The first click after the pane closed is often swallowed: retry until the popover is up.
     foreach ($try in 1..4) {
         Send-DemoMove 820 61; Start-Sleep -Milliseconds 400

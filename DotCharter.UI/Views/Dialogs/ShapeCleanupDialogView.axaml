@@ -48,7 +48,7 @@
                                                     <CheckBox Grid.Column="0" VerticalAlignment="Center" IsChecked="{Binding IsIncluded}"
                                                               AutomationProperties.Name="{Binding Title}" />
                                                     <ctl:ChordDiagramControl Grid.Column="1" Width="56" Height="52" Chord="{Binding DiagramChord}"
-                                                                             Template="{Binding Diagram}" StringCount="{Binding StringCount}" />
+                                                                             Template="{Binding Diagram}" StringCount="{Binding StringCount}" ColorLayout="{Binding ColorLayout}" />
                                                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                                         <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" Text="{Binding Title}"
                                                                    TextTrimming="CharacterEllipsis" />
@@ -78,11 +78,11 @@
                                                                TextWrapping="Wrap" />
                                                     <Grid ColumnDefinitions="Auto,Auto,24,Auto,Auto,*" ColumnSpacing="8">
                                                         <ctl:ChordDiagramControl Grid.Column="0" Width="56" Height="52" Chord="{Binding FirstChord}"
-                                                                                 Template="{Binding FirstDiagram}" StringCount="{Binding StringCount}" />
+                                                                                 Template="{Binding FirstDiagram}" StringCount="{Binding StringCount}" ColorLayout="{Binding ColorLayout}" />
                                                         <TextBlock Grid.Column="1" VerticalAlignment="Center" Theme="{DynamicResource DlgDescText}" Classes="DlgDesc"
                                                                    Text="{Binding FirstLabel}" />
                                                         <ctl:ChordDiagramControl Grid.Column="3" Width="56" Height="52" Chord="{Binding SecondChord}"
-                                                                                 Template="{Binding SecondDiagram}" StringCount="{Binding StringCount}" />
+                                                                                 Template="{Binding SecondDiagram}" StringCount="{Binding StringCount}" ColorLayout="{Binding ColorLayout}" />
                                                         <TextBlock Grid.Column="4" VerticalAlignment="Center" Theme="{DynamicResource DlgDescText}" Classes="DlgDesc"
                                                                    Text="{Binding SecondLabel}" />
                                                     </Grid>
@@ -129,7 +129,7 @@
                                                     <CheckBox Grid.Column="0" VerticalAlignment="Center" IsChecked="{Binding IsIncluded}"
                                                               AutomationProperties.Name="{Binding Name}" />
                                                     <ctl:ChordDiagramControl Grid.Column="1" Width="44" Height="42" Chord="{Binding DiagramChord}"
-                                                                             Template="{Binding Diagram}" StringCount="{Binding StringCount}" />
+                                                                             Template="{Binding Diagram}" StringCount="{Binding StringCount}" ColorLayout="{Binding ColorLayout}" />
                                                     <TextBlock Grid.Column="2" VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel"
                                                                Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                                 </Grid>
@@ -144,7 +144,7 @@
 
                 <Border Theme="{DynamicResource DialogFooterBorder}" Grid.Row="2" Classes="DialogFooter">
                     <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">
-                        <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Action_Cancel}"
+                        <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
                                 Command="{Binding CancelCommand}" IsCancel="True" />
                         <Button Classes="DlgAction Primary" Content="{Binding ApplyLabel}" IsEnabled="{Binding !IsTidy}"
                                 AutomationProperties.Name="{localization:Loc Action_Apply}"

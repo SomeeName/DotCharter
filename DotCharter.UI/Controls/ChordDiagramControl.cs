@@ -34,6 +34,14 @@ public sealed class ChordDiagramControl : Control
     public static readonly StyledProperty<int> StringCountProperty =
         AvaloniaProperty.Register<ChordDiagramControl, int>(nameof(StringCount), 6);
 
+    /// <summary>
+    ///     The arrangement's string layout for colours (<see cref="StringColorLayout.Of" />), so a
+    ///     low-B bass colours its B grey and its E red. Unset, or set for another string count,
+    ///     the colours follow <see cref="StringCount" /> alone.
+    /// </summary>
+    public static readonly StyledProperty<StringColorLayout> ColorLayoutProperty =
+        AvaloniaProperty.Register<ChordDiagramControl, StringColorLayout>(nameof(ColorLayout));
+
     private static readonly Pen NutPen = new(ChartTheme.LightGrayBrush, 3);
     private static readonly Pen FretPen = new(ChartTheme.GrayBrush, 1);
     private static readonly Pen[] StringPens = ChartTheme.StringBrushes.Select(b => new Pen(b, 1.5)).ToArray();
@@ -42,7 +50,8 @@ public sealed class ChordDiagramControl : Control
     private static readonly ISolidColorBrush FingerOnDark = new ImmutableSolidColorBrush(Colors.White);
     private static readonly ISolidColorBrush FingerOnLight = new ImmutableSolidColorBrush(Color.FromRgb(20, 20, 24));
 
-    static ChordDiagramControl() => AffectsRender<ChordDiagramControl>(ChordProperty, TemplateProperty, StringCountProperty);
+    static ChordDiagramControl() => AffectsRender<ChordDiagramControl>(ChordProperty, TemplateProperty, StringCountProperty,
+        ColorLayoutProperty);
 
     public Chord? Chord
     {
@@ -62,6 +71,17 @@ public sealed class ChordDiagramControl : Control
         set => SetValue(StringCountProperty, value);
     }
 
+    public StringColorLayout ColorLayout
+    {
+        get => GetValue(ColorLayoutProperty);
+        set => SetValue(ColorLayoutProperty, value);
+    }
+
+    /// <summary>The colour layout actually drawn: <see cref="ColorLayout" /> when it matches
+    /// <paramref name="strings" />, else the count-only layout.</summary>
+    private StringColorLayout ColorsFor(int strings)
+        => ColorLayout.StringCount == strings ? ColorLayout : StringColorLayout.Standard(strings);
+
     /// <summary>The layout at the control's current size — what <see cref="Render" /> draws, and what a test measures.</summary>
     internal ChordDiagramLayout CurrentLayout()
     {
@@ -78,6 +98,7 @@ public sealed class ChordDiagramControl : Control
 
         var layout = CurrentLayout();
         var strings = layout.StringCount;
+        var colors = ColorsFor(strings);
 
         for (var row = 0; row <= layout.FretRows; row++)
         {
@@ -89,7 +110,7 @@ public sealed class ChordDiagramControl : Control
         for (var s = 0; s < strings; s++)
         {
             var x = layout.StringX(s);
-            context.DrawLine(StringPens[ChartTheme.StringSlot(s, strings)], new Point(x, layout.GridTop), new Point(x, layout.GridBottom));
+            context.DrawLine(StringPens[ChartTheme.StringSlot(s, colors)], new Point(x, layout.GridTop), new Point(x, layout.GridBottom));
         }
 
         if (layout.StartFret > 1)
@@ -111,14 +132,14 @@ public sealed class ChordDiagramControl : Control
 
                 if (note.Fret <= 0)
                 {
-                    context.DrawEllipse(null, OpenPens[ChartTheme.StringSlot(note.StringIndex, strings)],
+                    context.DrawEllipse(null, OpenPens[ChartTheme.StringSlot(note.StringIndex, colors)],
                         new Point(x, layout.MarkerY), markerRadius, markerRadius);
                     continue;
                 }
 
                 if (!layout.Shows(note.Fret)) continue;
                 var y = layout.FretCenterY(note.Fret);
-                var dot = brushes[ChartTheme.StringSlot(note.StringIndex, strings)];
+                var dot = brushes[ChartTheme.StringSlot(note.StringIndex, colors)];
                 context.DrawEllipse(dot, null, new Point(x, y), layout.DotRadius, layout.DotRadius);
 
                 if (layout.ShowsFingerNumbers && Template?.Fingers.TryGetValue(note.StringIndex, out var finger) == true

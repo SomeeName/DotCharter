@@ -38,40 +38,41 @@ public sealed class StringColorIdentityTests
     public void The2DPalette_ColoursASevenStringByIdentity()
     {
         // Brushes are the theme's shared instances, so compare against the palette by slot.
-        Assert.Same(ChartTheme.StringBrushes[0], ChartTheme.StringBrushFor(1, 7));
-        Assert.Same(ChartTheme.StringBrushes[5], ChartTheme.StringBrushFor(6, 7));
-        Assert.Same(ChartTheme.StringBrushes[StringColorSlots.SeventhStringSlot], ChartTheme.StringBrushFor(0, 7));
-        Assert.Same(ChartTheme.StringBrushes[StringColorSlots.EighthStringSlot], ChartTheme.StringBrushFor(0, 8));
-        Assert.Same(ChartTheme.StringBrushes[0], ChartTheme.StringBrushFor(0, 6));
+        Assert.Same(ChartTheme.StringBrushes[0], ChartTheme.StringBrushFor(1, StringColorLayout.Standard(7)));
+        Assert.Same(ChartTheme.StringBrushes[5], ChartTheme.StringBrushFor(6, StringColorLayout.Standard(7)));
+        Assert.Same(ChartTheme.StringBrushes[StringColorSlots.SeventhStringSlot], ChartTheme.StringBrushFor(0, StringColorLayout.Standard(7)));
+        Assert.Same(ChartTheme.StringBrushes[StringColorSlots.EighthStringSlot], ChartTheme.StringBrushFor(0, StringColorLayout.Standard(8)));
+        Assert.Same(ChartTheme.StringBrushes[0], ChartTheme.StringBrushFor(0, StringColorLayout.Standard(6)));
 
-        var rc = new ChartRenderContext { StringCount = 7 };
+        var rc = new ChartRenderContext { StringCount = 7, ColorLayout = StringColorLayout.Standard(7) };
         Assert.Equal(ChartTheme.BaseStringColors[0], rc.StringColorFor(1));
         Assert.Equal(ChartTheme.BaseStringColors[StringColorSlots.SeventhStringSlot], rc.StringColorFor(0));
         rc.StringCount = 6;
+        rc.ColorLayout = StringColorLayout.Standard(6);
         Assert.Equal(ChartTheme.BaseStringColors[0], rc.StringColorFor(0));
     }
 
     [Fact]
     public void The3DPalette_ColoursASevenStringByIdentity()
     {
-        Assert.Equal(FretboardConstants.StringColors[0], FretboardConstants.StringColorFor(1, 7));
-        Assert.Equal(FretboardConstants.StringColors[5], FretboardConstants.StringColorFor(6, 7));
+        Assert.Equal(FretboardConstants.StringColors[0], FretboardConstants.StringColorFor(1, StringColorLayout.Standard(7)));
+        Assert.Equal(FretboardConstants.StringColors[5], FretboardConstants.StringColorFor(6, StringColorLayout.Standard(7)));
         Assert.Equal(FretboardConstants.StringColors[StringColorSlots.SeventhStringSlot],
-            FretboardConstants.StringColorFor(0, 7));
-        Assert.Equal(FretboardConstants.StringColors[3], FretboardConstants.StringColorFor(3, 6));
+            FretboardConstants.StringColorFor(0, StringColorLayout.Standard(7)));
+        Assert.Equal(FretboardConstants.StringColors[3], FretboardConstants.StringColorFor(3, StringColorLayout.Standard(6)));
     }
 
     [Fact]
     public void TheChips_CarryTheirStringsColourSlot()
     {
         var monitor = new LiveStringConfidenceViewModel(FakeLocalization.English());
-        monitor.Apply([], ["B", "E", "A", "D", "G", "B", "e"]);
+        monitor.Apply([], ["B", "E", "A", "D", "G", "B", "e"], StringColorLayout.Standard(7));
         Assert.Equal([6, 0, 1, 2, 3, 4, 5], monitor.Strings.Select(s => s.ColorSlot));
-        monitor.Apply([], LiveStringConfidenceViewModel.LabelsFor(null));
+        monitor.Apply([], LiveStringConfidenceViewModel.LabelsFor(null), StringColorLayout.Of(null));
         Assert.Equal([0, 1, 2, 3, 4, 5], monitor.Strings.Select(s => s.ColorSlot));
 
         var mask = new StringMaskViewModel(new ProjectState(), FakeLocalization.KeysOnly());
-        mask.SyncChips([0, 1, 6], 7, null);
+        mask.SyncChips([0, 1, 6], 7, StringColorLayout.Standard(7), null);
         Assert.Equal([StringColorSlots.SeventhStringSlot, 0, 5], mask.Chips.Select(c => c.ColorSlot));
     }
 

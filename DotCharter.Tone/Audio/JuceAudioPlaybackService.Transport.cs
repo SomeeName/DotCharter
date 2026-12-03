@@ -155,15 +155,13 @@ public sealed partial class JuceAudioPlaybackService
         PositionChanged?.Invoke(this, timeMs);
     }
 
-    public void PlayMetronomeTick(bool isMeasure)
-    {
-        try { _engine?.PlayClick(isMeasure ? JuceClickType.Downbeat : JuceClickType.Beat); } catch { /* ignored */ }
-    }
+    public void PlayMetronomeTick(bool isMeasure) => ClickLevels.Play(_engine, isMeasure ? JuceClickType.Downbeat : JuceClickType.Beat);
 
-    public void PlayClap()
-    {
-        try { _engine?.PlayClick(JuceClickType.Clap); } catch { /* ignored */ }
-    }
+    public void PlayClap() => ClickLevels.Play(_engine, JuceClickType.Clap);
+
+    public void SetClickVolumes(double metronome, double clap) => _clicks.Set(metronome, clap, _engine);
+
+    public IDisposable HoldFullClapLevel() => _clicks.HoldFullClap(() => _engine);
 
     // --- Sample-accurate click scheduling (ABI v26) -------------------------
     //
@@ -270,9 +268,8 @@ public sealed partial class JuceAudioPlaybackService
             // measurement are directly comparable.
             if (!engine.TryGetRenderClock(out var frames, out var hostTicks)) return false;
 
-            // Place the clap a small fixed lead ahead of that frame so it is still
-            // schedulable (not already rendered) and lands cleanly inside a future
-            // block. The clap voice is mixed into the click bus at that exact sample.
+            // A fixed lead ahead of that frame, so the clap is not already rendered;
+            // it is mixed into the click bus at that exact sample.
             const double leadMs = 40.0;
             var leadFrames = (long)Math.Round(leadMs / 1000.0 * sr);
             engine.ScheduleClick(JuceClickType.Clap, frames + leadFrames);

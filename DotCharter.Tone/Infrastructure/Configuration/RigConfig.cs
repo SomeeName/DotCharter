@@ -20,8 +20,11 @@ public enum AppLogCategory
     Performance = 1 << 11,
     Rendering = 1 << 12,
 
+    /// <summary>AI apps (MCP): connects and leaves, tool calls and proposal verdicts, never chart contents.</summary>
+    Mcp = 1 << 13,
+
     All = Application | Project | Import | Editing | Input | Events | History | Settings | Audio | Errors | External
-          | Performance | Rendering
+          | Performance | Rendering | Mcp
 }
 
 /// <summary>
@@ -302,7 +305,6 @@ public class RigConfig
     // pick of that kind; empty = none yet). Read through PickerFolders, which falls
     // back to the dialog's own default when the folder is missing.
     public string LastToneFileDir { get; set; } = string.Empty;
-    public string LastPsarcToneDir { get; set; } = string.Empty;
     public string LastNamCaptureDir { get; set; } = string.Empty;
     public string LastIrDir { get; set; } = string.Empty;
     public string LastPresetDir { get; set; } = string.Empty;

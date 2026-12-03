@@ -344,6 +344,37 @@
         <x:Double x:Key="FireScreenMinWidth">1320</x:Double> <!-- below this the app scrolls, never reflows -->
         <x:Double x:Key="FireHeroMinWidth">520</x:Double>    <!-- the hero column's own floor -->
 
+        <!-- ─── The editor's link surfaces and timeline lane menu (#1097) ──────
+             The Inspector's link banner, the timeline's link hover card and
+             toast, the link panel and the lane menu used to spell these as
+             literals. Each token keeps the literal's exact value, so nothing
+             moved on screen. Every value here is on the spacing ladder; the
+             few that are not stay as local resources in their own view. -->
+        <Thickness x:Key="FirePadInlineBanner">8,4</Thickness>        <!-- a one-line banner inside a pane -->
+        <Thickness x:Key="FirePadInlineAction">8,2</Thickness>        <!-- a small button inside that banner -->
+        <Thickness x:Key="FirePadTextButton">4,0</Thickness>          <!-- a text-only button: "Go to", "×" -->
+        <Thickness x:Key="FirePadHoverCard">10,8</Thickness>          <!-- a hover card over the timeline -->
+        <Thickness x:Key="FirePadToast">10,6</Thickness>              <!-- a toast over the timeline -->
+        <Thickness x:Key="FirePadFlyoutCard">14,12</Thickness>        <!-- a flyout card such as the link panel -->
+        <Thickness x:Key="FirePadMenuCard">4</Thickness>              <!-- a context menu's card -->
+        <Thickness x:Key="FirePadMenuCheckRow">10,0,12,0</Thickness>  <!-- one check row in a context menu -->
+        <Thickness x:Key="FireInsetBadgeText">4,0</Thickness>         <!-- the letter inside a group badge -->
+        <Thickness x:Key="FireGapListGroup">0,4,0,2</Thickness>       <!-- around one group of a grouped list -->
+        <Thickness x:Key="FireGapListGroupHead">0,0,0,2</Thickness>   <!-- under that group's header line -->
+        <Thickness x:Key="FireBorderAccentStart">2,0,0,0</Thickness>  <!-- a coloured left edge only -->
+        <Thickness x:Key="FireBorderAccentStartHairline">2,1,1,1</Thickness> <!-- a coloured left edge on a hairline box -->
+        <x:Double x:Key="FireInlineIconSize">12</x:Double>      <!-- an icon beside a line of 12 px text -->
+        <x:Double x:Key="FireSwatchSize">12</x:Double>          <!-- a group colour swatch beside a title -->
+        <x:Double x:Key="FireSwatchSizeSm">10</x:Double>        <!-- the same swatch in a hover card -->
+        <x:Double x:Key="FireLetterBadgeSize">18</x:Double>     <!-- a one-letter group badge -->
+        <x:Double x:Key="FireCheckRowMinHeight">26</x:Double>   <!-- one checkbox row in a card list -->
+        <x:Double x:Key="FireMenuCheckRowHeight">28</x:Double>  <!-- one check row in a context menu -->
+        <x:Double x:Key="FireHoverCardMaxWidth">320</x:Double>
+        <x:Double x:Key="FireLinkPanelWidth">400</x:Double>
+        <x:Double x:Key="FireLaneMenuMinWidth">296</x:Double>
+        <GridLength x:Key="FireRangeColumnWidth">92</GridLength>     <!-- the "bars 4-7" column of a placement list -->
+        <GridLength x:Key="FireMenuCheckColumnWidth">22</GridLength> <!-- the tick column of a check row -->
+
         <!-- ─── LANE F (2026-09-13): the four constants the shell chrome, the
              LAN surfaces and the command palette used to spell as literals.
              Every value here is TODAY'S value, so adopting them is a visual

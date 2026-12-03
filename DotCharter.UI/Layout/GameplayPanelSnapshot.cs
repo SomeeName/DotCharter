@@ -6,8 +6,7 @@ internal readonly record struct GameplayPanelSnapshot(
     bool PreviewVisible,
     bool StemMixerVisible,
     bool SheetMusicVisible,
-    bool PhraseCatalogVisible,
-    bool AiChatVisible)
+    bool PhraseCatalogVisible)
 {
     /// <summary>Reset shows Inspector and Preview while preserving the other pre-run choices.</summary>
     public GameplayPanelSnapshot Reset() => this with { InspectorVisible = true, PreviewVisible = true };

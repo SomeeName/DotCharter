@@ -101,11 +101,11 @@
          made for `Border.SettingsGroup`.
          ═══════════════════════════════════════════════════════════════════ -->
 
-    <!-- The workhorse action: 42 of the inspector's buttons are `Subtle
-         Compact`. This is the Fire GHOST tier — `white .04` on the layer's
+    <!-- The workhorse action: the inspector's row buttons are `FireGhost
+         Row Compact` (they were `Subtle Compact` until #1097; these rules kept their size). This is the Fire GHOST tier — `white .04` on the layer's
          hairline, violet on hover, never a lit fill (the inspector has no
          primary action of its own; its verbs all act on the selection). -->
-    <Style Selector="Button.Subtle, Button.Secondary">
+    <Style Selector="Button.FireGhost.Row">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="{StaticResource FireRadiusInner}" />
@@ -123,22 +123,19 @@
          on the control is painted straight over — the 0.49 dialog conversion
          shipped one build of that and every Cancel in the app rendered as bare
          text with no box. -->
-    <Style Selector="Button.Subtle /template/ ContentPresenter,
-                     Button.Secondary /template/ ContentPresenter">
+    <Style Selector="Button.FireGhost.Row /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource FireSurfaceField}" />
         <Setter Property="BorderBrush" Value="{DynamicResource FireBorder}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource FireRadiusInner}" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextBody}" />
     </Style>
-    <Style Selector="Button.Subtle:pointerover /template/ ContentPresenter,
-                     Button.Secondary:pointerover /template/ ContentPresenter">
+    <Style Selector="Button.FireGhost.Row:pointerover /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource FireAccentTintSoft}" />
         <Setter Property="BorderBrush" Value="{DynamicResource FireAccentBorderSoft}" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextBright}" />
     </Style>
-    <Style Selector="Button.Subtle:pressed /template/ ContentPresenter,
-                     Button.Secondary:pressed /template/ ContentPresenter">
+    <Style Selector="Button.FireGhost.Row:pressed /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource FireAccentTint}" />
         <Setter Property="BorderBrush" Value="{DynamicResource FireAccentBorder}" />
     </Style>
@@ -153,7 +150,7 @@
          Fire primary's chamfered `FirePrimaryButton` theme is deliberately NOT
          worn here: its 30 px inset and .22em tracking are sized for a
          full-width PLAY NOW and would be 300 px of button in a 380 px pane. -->
-    <Style Selector="Button.Primary">
+    <Style Selector="Button.Lit">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="{StaticResource FireRadiusInner}" />
@@ -164,7 +161,7 @@
         <Setter Property="FontSize" Value="{StaticResource FireSizeSm}" />
         <Setter Property="Cursor" Value="Hand" />
     </Style>
-    <Style Selector="Button.Primary /template/ ContentPresenter">
+    <Style Selector="Button.Lit /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource FireAccentTintStrong}" />
         <Setter Property="BorderBrush" Value="{DynamicResource FireAccentBorder}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -172,7 +169,7 @@
         <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextBright}" />
         <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
     </Style>
-    <Style Selector="Button.Primary:pointerover /template/ ContentPresenter">
+    <Style Selector="Button.Lit:pointerover /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource FireAccentDeep}" />
         <Setter Property="BorderBrush" Value="{DynamicResource FireAccentBorder}" />
     </Style>
@@ -218,53 +215,10 @@
         <Setter Property="BorderBrush" Value="{DynamicResource FireAccentBorderSoft}" />
     </Style>
 
-    <!-- The enum pickers (Mute / HOPO / Harmonic / Picking) — 26 of them.
-         They are the layer's SEGMENT, restated at inspector density rather
-         than reaching for `ToggleButton.FireSegmentItem`: that theme's 12,6
-         inset and mono captions are sized for a strip of four words, and these
-         sit four-to-a-row inside a card. Radius, active fill and hover come
-         from the same tokens the shared component uses, so the two cannot
-         disagree about what "selected" looks like. -->
-    <Style Selector="ToggleButton.Seg">
-        <Setter Property="Background" Value="{DynamicResource FireSurfaceField}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource FireBorder}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource FireRadiusInner}" />
-        <Setter Property="Padding" Value="{StaticResource FirePadTag}" />
-        <Setter Property="Margin" Value="0,0,2,0" />
-        <Setter Property="MinHeight" Value="24" />
-        <Setter Property="MinWidth" Value="28" />
-        <Setter Property="Foreground" Value="{DynamicResource FireTextMuted}" />
-        <Setter Property="FontFamily" Value="{StaticResource FireFontUi}" />
-        <Setter Property="FontSize" Value="{StaticResource FireSizeMicro}" />
-        <Setter Property="LetterSpacing" Value="0" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="ToggleButton.Seg:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource FireSurfaceHover}" />
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextBody}" />
-    </Style>
-    <Style Selector="ToggleButton.Seg:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource FireAccentTintSoft}" />
-    </Style>
-    <Style Selector="ToggleButton.Seg:checked /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource FireAccentTintStrong}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource FireAccentBorder}" />
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextBright}" />
-    </Style>
-    <Style Selector="ToggleButton.Seg:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource FireAccentTintStrong}" />
-    </Style>
-    <!-- `.Mixed`: this value is held by SOME of the targets (a grip row's finger
-         cells). The same claim as `Chip:indeterminate`: the WARNING edge
-         and tint, never the accent fill, so it cannot read as "selected". -->
-    <Style Selector="ToggleButton.Seg.Mixed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource FireWarningTint}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource FireWarningBorder}" />
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource FireWarning}" />
-    </Style>
+    <!-- The enum pickers (Mute / HOPO / Harmonic / Picking) wear the Fire
+         layer's `FireSegToggle` theme (`Styles/Fire.axaml`), which holds their
+         states and the `.Mixed` spelling. Only the PathIcon rules, which a
+         theme cannot hold, stay here. -->
     <!-- A segment may carry a `PathIcon` instead of a glyph; PathIcon does not
          inherit Foreground, so every state has to be driven explicitly. -->
     <Style Selector="ToggleButton.Seg PathIcon">

@@ -108,6 +108,7 @@ public partial class InspectorViewModel
         // The arrangement's strings, so the chord-bend picker names them the way
         // the Placement card and the lane gutter do.
         NoteStringCount = _chartEditor.ActiveArrangement?.Tuning.Length ?? 6;
+        NoteColorLayout = StringColorLayout.Of(_chartEditor.ActiveArrangement);
         NoteTuningNames = TuningDisplayNames.For(_chartEditor.ActiveArrangement);
         SyncChordRepeatVerdict(chords);
         FollowSelectionBends(SelectedChord.ChordNotes.Any(n => n.BendValues.Count > 0));

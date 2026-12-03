@@ -86,6 +86,8 @@ public sealed class ShapeEditViewModel : DialogViewModel<bool>, IShapeEditScreen
 
     public int StringCount => _strings.Count;
 
+    public StringColorLayout ColorLayout { get; private set; } = StringColorLayout.Standard(StandardOpenStrings.DefaultStringCount);
+
     public IReadOnlyList<IShapeEditString> Strings => _strings;
 
     public string NameDraft
@@ -158,6 +160,7 @@ public sealed class ShapeEditViewModel : DialogViewModel<bool>, IShapeEditScreen
         _keepInSync = config.SyncHandShapeToChordTemplate;
         _naming = ChordNamingOptions.For(config.ChordNamingStyle, arrangement, _edit.State.ActiveProject?.Chart);
         var count = Math.Max(1, arrangement.StringCount);
+        ColorLayout = StringColorLayout.Of(arrangement);
         BeforeDiagram = request.Shape.Clone();
         BeforeChord = ChordOf(request.Shape);
         ShapeTitle = Title(request.Shape, count);

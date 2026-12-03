@@ -2,7 +2,6 @@
 // update services and the yt-dlp downloader they drive, and the keybind handler that
 // fronts IKeybindRegistry.
 
-using DotCharter.Presentation.Dialogs;
 using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Services.Diagnostics;
 using DotCharter.Tone.Diagnostics;
@@ -37,9 +36,6 @@ public partial class App
         services.AddSingleton<ExportMenuViewModel>();
         services.AddSingleton<ProjectMenuViewModel>();
         FhpInputModule.Register(services);
-        services.AddSingleton<AiChartReviewViewModel>();
-        services.AddSingleton<AiChartViewModel>();
-        services.AddSingleton<ViewModels.Editor.AiChatDockViewModel>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<StatusBarViewModel>();
         services.AddSingleton<TransportViewModel>();
@@ -69,17 +65,7 @@ public partial class App
                 () => sp.GetService<DotCharter.Services.Ai.Match.IToneSectionProposer>(),
                 () => sp.GetService<DotCharter.Services.Ai.Match.IToneSetMatcher>(),
                 () => sp.GetService<DotCharter.Services.Ai.Match.IToneNarrator>()));
-        // The Play Mode settings modal: one per process, like Play Mode,
-        // which takes it as `Settings` and attaches itself as its host.
-        services.AddSingleton<ViewModels.PlayMode.PlayModeSettingsViewModel>();
-        // Play Mode setlists: Play Mode takes it as Setlists and attaches itself.
-        services.AddSingleton<ViewModels.PlayMode.PlaySetlistViewModel>();
-        services.AddSingleton<ViewModels.PlayMode.PlayModeViewModel>(sp =>
-        {
-            Func<DotCharter.Tone.Audio.Abstractions.ILatencyCalibrationPrompt?> latencyPrompt =
-                () => sp.GetService<DotCharter.Tone.Audio.Abstractions.ILatencyCalibrationPrompt>();
-            return ActivatorUtilities.CreateInstance<ViewModels.PlayMode.PlayModeViewModel>(sp, latencyPrompt);
-        });
+        AddPlayModeViewModels(services);
         // Tone-rig pedalboard overlay VM (built lazily by PlayModeToneRigViewModel).
         // The TONE3000 services light up the browser's "NAM Captures" section.
         services.AddSingleton<Tone.UI.ViewModels.PlayMode.PedalboardViewModel>(sp =>
@@ -165,25 +151,7 @@ public partial class App
         services.AddSingleton<SongBrowserViewModel>();
 
         // Dialogs are singleton overlay view models so shell bindings and keybind guards share the same instances.
-        // File > New project: the hosted dialog's tag + name sources, the silence bake
-        // (a delegate so tests fake it without the CLI tools), the creator that runs on
-        // the dialog's answer, and the launcher that chains the two.
-        services.AddSingleton<DotCharter.Services.Session.INewProjectSources, DotCharter.Services.Session.NewProjectSources>();
-        services.AddSingleton<DotCharter.Services.Import.Audio.PrepareImportAudio>(sp =>
-        {
-            var config = sp.GetRequiredService<IConfigurationService>();
-            var logger = sp.GetRequiredService<IAppLogger>();
-            return (src, dir, lead, trail) =>
-            {
-                var ffmpeg = config.LoadAppConfig().FfmpegPath;
-                return DotCharter.Services.Import.Audio.ImportAudioPreparer.Prepare(
-                    src, dir, lead, trail,
-                    string.IsNullOrWhiteSpace(ffmpeg) ? null : ffmpeg,
-                    logWarning: msg => logger.Warning(AppLogCategory.Project, msg));
-            };
-        });
-        services.AddSingleton<DotCharter.Services.Session.NewProjectCreator>();
-        services.AddSingleton<NewProjectLauncher>();
+        AddNewProjectServices(services);
         services.AddSingleton<StemMixerViewModel>();
         services.AddSingleton<PhraseCatalogViewModel>(sp => new PhraseCatalogViewModel(
             sp.GetRequiredService<DotCharter.Services.Editing.Catalog.IPhraseCatalogService>(),
@@ -233,6 +201,30 @@ public partial class App
     }
 
     /// <summary>The chart keybind handler, its registry and dispatch seams, and the MIDI controller binds.</summary>
+    // File > New project: the hosted dialog's tag + name sources, the silence bake
+    // (a delegate so tests fake it without the CLI tools), the creator that runs on
+    // the dialog's answer, and the launcher that chains the two.
+    private static void AddNewProjectServices(IServiceCollection services)
+    {
+        services.AddSingleton<DotCharter.Services.Session.CoverArt.ICoverImages, DotCharter.Services.Session.CoverArt.CoverImages>();
+        services.AddSingleton<DotCharter.Services.Session.INewProjectSources, DotCharter.Services.Session.NewProjectSources>();
+        services.AddSingleton<DotCharter.Services.Import.Audio.PrepareImportAudio>(sp =>
+        {
+            var config = sp.GetRequiredService<IConfigurationService>();
+            var logger = sp.GetRequiredService<IAppLogger>();
+            return (src, dir, lead, trail) =>
+            {
+                var ffmpeg = config.LoadAppConfig().FfmpegPath;
+                return DotCharter.Services.Import.Audio.ImportAudioPreparer.Prepare(
+                    src, dir, lead, trail,
+                    string.IsNullOrWhiteSpace(ffmpeg) ? null : ffmpeg,
+                    logWarning: msg => logger.Warning(AppLogCategory.Project, msg));
+            };
+        });
+        services.AddSingleton<DotCharter.Services.Session.NewProjectCreator>();
+        services.AddSingleton<NewProjectLauncher>();
+    }
+
     private static void AddKeybindServices(IServiceCollection services)
     {
         // Keybinds
@@ -262,6 +254,37 @@ public partial class App
             () => sp.GetRequiredService<MainWindowViewModel>() is { IsChartEditorVisible: true, CommandPalette.IsOpen: false }));
     }
 
+    /// <summary>Play Mode, its settings modal and setlists, and the live settings Settings ▸ Play shares with it.</summary>
+    private static void AddPlayModeViewModels(IServiceCollection services)
+    {
+        // The Play Mode settings modal: one per process, like Play Mode,
+        // which takes it as `Settings` and attaches itself as its host.
+        services.AddSingleton<ViewModels.PlayMode.PlayModeSettingsViewModel>();
+        // Its sections are Settings pages over their own tabs, held in one scope
+        // for the process; the window owns that scope and disposes it with itself.
+        services.AddSingleton(sp =>
+        {
+            var tabs = new ViewModels.PlayMode.PlayModeSettingsTabs(sp.GetRequiredService<IServiceScopeFactory>());
+            return new Presentation.Screens.Settings.CuratedSettingsViewModel(tabs.Tabs,
+                Presentation.Screens.Settings.PlayModeSettingsSections.All,
+                sp.GetRequiredService<ILocalizationService>(),
+                sp.GetRequiredService<Presentation.Dialogs.IDialogs>(), tabs);
+        });
+        // Settings ▸ Play reaches the view models Play Mode's window binds through this, lazily.
+        services.AddSingleton<Presentation.Screens.Settings.IPlayModeLiveSettings>(sp =>
+            new ViewModels.PlayMode.PlayModeLiveSettings(
+                sp.GetRequiredService<LivePlayViewModel>,
+                sp.GetRequiredService<ViewModels.PlayMode.PlayModeViewModel>));
+        // Play Mode setlists: Play Mode takes it as Setlists and attaches itself.
+        services.AddSingleton<ViewModels.PlayMode.PlaySetlistViewModel>();
+        services.AddSingleton<ViewModels.PlayMode.PlayModeViewModel>(sp =>
+        {
+            Func<DotCharter.Tone.Audio.Abstractions.ILatencyCalibrationPrompt?> latencyPrompt =
+                () => sp.GetService<DotCharter.Tone.Audio.Abstractions.ILatencyCalibrationPrompt>();
+            return ActivatorUtilities.CreateInstance<ViewModels.PlayMode.PlayModeViewModel>(sp, latencyPrompt);
+        });
+    }
+
     /// <summary>The chart editor's tone surfaces: the rig overlay, Preview tones (and its Rocksmith target), the tuner readout.</summary>
     private static void AddToneRigViewModel(IServiceCollection services) =>
         services.AddSingleton<ToneRigViewModel>(sp => new ToneRigViewModel(
@@ -269,18 +292,14 @@ public partial class App
             sp.GetRequiredService<TransportViewModel>(),
             sp.GetRequiredService<LivePlayViewModel>(),
             sp.GetRequiredService<StatusBarViewModel>(),
-            sp.GetService<IStatusBarService>(),
-            sp.GetRequiredService<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>(),
             sp.GetRequiredService<IHistoryService>(),
             sp.GetRequiredService<IAppLogger>(),
             sp.GetRequiredService<ILocalizationService>(),
-            sp.GetRequiredService<IDialogs>(),
             () => sp.GetService<Tone.UI.ViewModels.PlayMode.PedalboardViewModel>(),
             () => sp.GetService<INamCaptureLibrary>(),
             () => sp.GetService<LiveInputChannelViewModel>(),
             () => sp.GetService<Tone.UI.ViewModels.PlayMode.RigReampViewModel>(),
             () => sp.GetService<RsTonePlaybackCoordinator>(),
-            () => sp.GetService<DotCharter.Services.Ai.Generate.IRsToneGenerator>(),
             sp.GetRequiredService<IUiDispatcher>(),
             sp.GetService<DotCharter.Presentation.Shared.TunerReadout>(),
             () => sp.GetService<DotCharter.Tone.Audio.Tonelab.ITonelabSession>()));

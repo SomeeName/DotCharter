@@ -80,8 +80,16 @@ public sealed class RibbonEventContentLatchTests
         var end = src.IndexOf("public double TopMargin", start, StringComparison.Ordinal);
         var getter = src[start..end];
 
-        Assert.Contains("_ribbonEvents.Get(ctx.EventPoints, Editor.HistoryRevision, Environment.TickCount64)", getter);
+        Assert.Contains("RibbonTrackContent.Of(Editor, ctx, _ribbonEvents)", getter);
         Assert.DoesNotContain("for (", getter);
         Assert.DoesNotContain("foreach", getter);
+
+        // The content itself is read in RibbonTrackContent (#1065 moved it there), through the same latch.
+        var rules = SourceText.StripCommentLines(File.ReadAllText(
+            Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "Editing", "Tracks", "RibbonLaneRules.cs")));
+        var of = rules[rules.IndexOf("class RibbonTrackContent", StringComparison.Ordinal)..];
+        Assert.Contains("latch.Get(ctx.EventPoints, editor.HistoryRevision, Environment.TickCount64)", of);
+        Assert.DoesNotContain("for (", of);
+        Assert.DoesNotContain("foreach", of);
     }
 }

@@ -23,6 +23,13 @@ namespace DotCharter.Tests.Perf;
 public sealed class LayoutResetRestoreUiPerfSmokeTests
 {
     /// <summary>
+    ///     A window narrow enough that a 600 px Inspector cannot keep its width beside the
+    ///     preview's floor. 1000 px did that while the AI chat column still sat in the
+    ///     editor; without it (#1106) the editor is wider, so the shrink needs a narrower window.
+    /// </summary>
+    private const double NarrowWindowPx = 760;
+
+    /// <summary>
     ///     Row 1: the user dragged the dock tall, then closed the Inspector and the preview (the
     ///     hide remembers the tall row). Reset Layout turns both on again, which POSTS the dock
     ///     sizing; that callback wrote the remembered tall row over the reset's default.
@@ -47,9 +54,8 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         }), CancellationToken.None);
 
     /// <summary>
-    ///     Row 4: chat and Inspector widths saved on a wide monitor, restored into a 1000 px
-    ///     window, are narrowed so both splitters stay on screen and the editor and the preview
-    ///     keep their floors.
+    ///     Row 4: an Inspector width saved on a wide monitor, restored into a 1000 px
+    ///     window, is narrowed so its splitter stays on screen and the preview keeps its floor.
     /// </summary>
     [Fact]
     public Task WideSavedSideColumns_AreNarrowedToFitASmallWindow() =>
@@ -57,19 +63,9 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         {
             cfg.WindowWidth = 1000;
             cfg.WindowHeight = 700;
-            cfg.LayoutAiChatVisible = true;
-            cfg.LayoutAiChatWidth = 1400;
             cfg.LayoutInspectorWidth = 1500;
         }, (window, _) =>
         {
-            var split = NarrowWidthLayout.Named<Grid>(window, "MainSplitGrid");
-            var chat = split.ColumnDefinitions[2].Width;
-            Assert.True(chat.IsAbsolute, $"the chat column is {chat}");
-            Assert.True(chat.Value <= split.Bounds.Width - AiChatColumnPolicy.SplitterPx - AiChatColumnPolicy.MinEditorWidthPx + 0.5,
-                $"a saved {1400} px chat column stayed {chat.Value:0} px in a {split.Bounds.Width:0} px split: its splitter is off-screen");
-            Assert.True(split.ColumnDefinitions[0].ActualWidth >= AiChatColumnPolicy.MinEditorWidthPx - 1,
-                $"the editor kept only {split.ColumnDefinitions[0].ActualWidth:0} px");
-
             var insp = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
             var inspector = insp.ColumnDefinitions[0].Width;
             var max = Math.Max(MainWindowLayoutController.MinInspectorWidthPx,
@@ -88,57 +84,45 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         {
             cfg.WindowWidth = 1920;
             cfg.WindowHeight = 1080;
-            cfg.LayoutAiChatVisible = true;
-            cfg.LayoutAiChatWidth = 420;
             cfg.LayoutInspectorWidth = 480;
         }, (window, _) =>
         {
-            var split = NarrowWidthLayout.Named<Grid>(window, "MainSplitGrid");
             var insp = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
-            Assert.Equal(420, split.ColumnDefinitions[2].Width.Value);
             Assert.Equal(480, insp.ColumnDefinitions[0].Width.Value);
 
             // What the GridSplitter writes on a drag.
-            split.ColumnDefinitions[2].Width = new GridLength(560);
             insp.ColumnDefinitions[0].Width = new GridLength(600, GridUnitType.Pixel);
             NarrowWidthLayout.Settle(window);
             window.Width = 2400;
             NarrowWidthLayout.Settle(window);
 
-            Assert.Equal(560, split.ColumnDefinitions[2].Width.Value);
             Assert.Equal(600, insp.ColumnDefinitions[0].Width.Value);
         }), CancellationToken.None);
 
     /// <summary>
     ///     Row 4, a temporary shrink (half-screen snap, UI-scale change, smaller monitor): the
-    ///     columns narrow, the restored 560/600 px widths come back when the window grows, and a
-    ///     close saves 560/600, not the narrowed widths.
+    ///     column narrows, the restored 600 px width comes back when the window grows, and a
+    ///     close saves 600, not the narrowed width.
     /// </summary>
     [Fact]
     public Task SideColumns_KeepTheUsersWidthThroughATemporaryShrink() =>
         HeadlessSessionFixture.Dispatch(() => WithShell(WideRestore, (window, vm) =>
         {
-            var split = NarrowWidthLayout.Named<Grid>(window, "MainSplitGrid");
             var insp = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
-            Assert.Equal(560, split.ColumnDefinitions[2].Width.Value);
             Assert.Equal(600, insp.ColumnDefinitions[0].Width.Value);
 
-            window.Width = 1000;
+            window.Width = NarrowWindowPx;
             NarrowWidthLayout.Settle(window);
-            Assert.True(split.ColumnDefinitions[2].Width.Value < 560,
-                $"the chat column stayed {split.ColumnDefinitions[2].Width.Value:0} px in a {split.Bounds.Width:0} px split");
             Assert.True(insp.ColumnDefinitions[0].Width.Value < 600,
                 $"the Inspector stayed {insp.ColumnDefinitions[0].Width.Value:0} px in a {insp.Bounds.Width:0} px grid");
 
             window.Width = 1920;
             NarrowWidthLayout.Settle(window);
-            Assert.Equal(560, split.ColumnDefinitions[2].Width.Value);
             Assert.Equal(600, insp.ColumnDefinitions[0].Width.Value);
 
-            window.Width = 1000;
+            window.Width = NarrowWindowPx;
             NarrowWidthLayout.Settle(window);
             PersistOnClose(window);
-            Assert.Equal(560, vm.AppConfig.LayoutAiChatWidth);
             Assert.Equal(600, vm.AppConfig.LayoutInspectorWidth);
         }), CancellationToken.None);
 
@@ -147,25 +131,20 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
     public Task ADragDuringANarrowWindow_PersistsTheDraggedWidth() =>
         HeadlessSessionFixture.Dispatch(() => WithShell(WideRestore, (window, vm) =>
         {
-            var split = NarrowWidthLayout.Named<Grid>(window, "MainSplitGrid");
             var insp = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
-            window.Width = 1000;
+            window.Width = NarrowWindowPx;
             NarrowWidthLayout.Settle(window);
 
             // What the GridSplitter raises and writes on a drag.
-            Drag(window, "AiChatSplitter", () => split.ColumnDefinitions[2].Width = new GridLength(350));
-            NarrowWidthLayout.Settle(window);
             var inspectorPx = insp.ColumnDefinitions[0].Width.Value - 40;
             Drag(window, "InspectorPreviewSplitter",
                 () => insp.ColumnDefinitions[0].Width = new GridLength(inspectorPx, GridUnitType.Pixel));
 
             window.Width = 1920;
             NarrowWidthLayout.Settle(window);
-            Assert.Equal(350, split.ColumnDefinitions[2].Width.Value);
             Assert.Equal(inspectorPx, insp.ColumnDefinitions[0].Width.Value);
 
             PersistOnClose(window);
-            Assert.Equal(350, vm.AppConfig.LayoutAiChatWidth);
             Assert.Equal(inspectorPx, vm.AppConfig.LayoutInspectorWidth);
         }), CancellationToken.None);
 
@@ -227,7 +206,6 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
             vm.IsInspectorVisible = inspector;
             vm.IsPreviewVisible = preview;
             vm.IsSheetMusicVisible = true;
-            vm.IsAiChatVisible = true;
             vm.IsStemMixerVisible = inspector;
             vm.IsPhraseCatalogVisible = inspector;
             NarrowWidthLayout.Settle(window);
@@ -247,7 +225,6 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
             Assert.True(vm.IsInspectorVisible, "run end hid the reset Inspector");
             Assert.True(vm.IsPreviewVisible, "run end hid the reset Preview");
             Assert.True(vm.IsSheetMusicVisible);
-            Assert.True(vm.IsAiChatVisible);
             Assert.Equal(inspector, vm.IsStemMixerVisible);
             Assert.Equal(inspector, vm.IsPhraseCatalogVisible);
             var split = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
@@ -264,31 +241,23 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
             PersistOnClose(window);
             Assert.Equal("Docked", vm.AppConfig.DockLayout!.Panes["Inspector"].Mode);
             Assert.Equal("Docked", vm.AppConfig.DockLayout.Panes["SheetMusic"].Mode);
-            Assert.Equal("Docked", vm.AppConfig.DockLayout.Panes["AiChat"].Mode);
             Assert.Equal(split.ColumnDefinitions[0].ActualWidth, vm.AppConfig.LayoutInspectorWidth);
         }), CancellationToken.None);
 
     /// <summary>Each lifecycle interruption cancels an unfinished drag without saving its transient width.</summary>
     [Theory]
-    [InlineData("detach", false)]
-    [InlineData("detach", true)]
-    [InlineData("hide", false)]
-    [InlineData("hide", true)]
-    [InlineData("ancestor", false)]
-    [InlineData("ancestor", true)]
-    [InlineData("reset", false)]
-    [InlineData("reset", true)]
-    [InlineData("run", false)]
-    [InlineData("run", true)]
-    [InlineData("deactivate", false)]
-    [InlineData("deactivate", true)]
-    [InlineData("chat-close", true)]
-    public Task AnAbandonedDrag_RefitsWithoutAdoptingItsWidth(string abandon, bool chat) =>
+    [InlineData("detach")]
+    [InlineData("hide")]
+    [InlineData("ancestor")]
+    [InlineData("reset")]
+    [InlineData("run")]
+    [InlineData("deactivate")]
+    public Task AnAbandonedDrag_RefitsWithoutAdoptingItsWidth(string abandon) =>
         HeadlessSessionFixture.Dispatch(() => WithShell(WideRestore, (window, vm) =>
         {
-            var grid = NarrowWidthLayout.Named<Grid>(window, chat ? "MainSplitGrid" : "InspectorSplitGrid");
-            var column = grid.ColumnDefinitions[chat ? 2 : 0];
-            var splitter = NarrowWidthLayout.Named<GridSplitter>(window, chat ? "AiChatSplitter" : "InspectorPreviewSplitter");
+            var grid = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
+            var column = grid.ColumnDefinitions[0];
+            var splitter = NarrowWidthLayout.Named<GridSplitter>(window, "InspectorPreviewSplitter");
             splitter.RaiseEvent(new VectorEventArgs { RoutedEvent = Thumb.DragStartedEvent });
             column.Width = new GridLength(720);
             NarrowWidthLayout.Settle(window);
@@ -318,38 +287,32 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
                         ?? throw new InvalidOperationException("WindowBase.HandleDeactivated moved.");
                     method.Invoke(window, null);
                     break;
-                case "chat-close":
-                    vm.IsAiChatVisible = false;
-                    vm.IsAiChatVisible = true;
-                    break;
             }
 
-            window.Width = 1000;
+            window.Width = NarrowWindowPx;
             NarrowWidthLayout.Settle(window);
             Assert.True(column.ActualWidth is > 0 and < 720);
             var layout = typeof(MainWindow).GetField("_layout", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window)!;
             var width = (SideColumnWidth)typeof(MainWindowLayoutController)
-                .GetField(chat ? "_chatWidth" : "_inspectorWidth", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(layout)!;
+                .GetField("_inspectorWidth", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(layout)!;
             Assert.False(width.IsDragging);
-            Assert.Equal(abandon == "reset" && chat ? AiChatColumnPolicy.DefaultWidthPx : chat ? 560 : 600, width.PreferredPx);
+            Assert.Equal(600, width.PreferredPx);
             // A late completion must not turn cancellation into a committed drag.
             splitter.RaiseEvent(new VectorEventArgs { RoutedEvent = Thumb.DragCompletedEvent });
             window.Width = 1920;
             NarrowWidthLayout.Settle(window);
-            if (abandon == "reset" && !chat)
+            if (abandon == "reset")
                 Assert.Equal(new GridLength(1, GridUnitType.Star), column.Width);
             else
-                Assert.Equal(abandon == "reset" ? AiChatColumnPolicy.DefaultWidthPx : chat ? 560 : 600, column.Width.Value);
+                Assert.Equal(600, column.Width.Value);
             PersistOnClose(window);
-            if (abandon != "reset") Assert.Equal(chat ? 560 : 600, chat ? vm.AppConfig.LayoutAiChatWidth : vm.AppConfig.LayoutInspectorWidth);
+            if (abandon != "reset") Assert.Equal(600, vm.AppConfig.LayoutInspectorWidth);
         }), CancellationToken.None);
 
     private static void WideRestore(AppConfig cfg)
     {
         cfg.WindowWidth = 1920;
         cfg.WindowHeight = 1080;
-        cfg.LayoutAiChatVisible = true;
-        cfg.LayoutAiChatWidth = 560;
         cfg.LayoutInspectorWidth = 600;
     }
 
@@ -361,18 +324,15 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
     public Task ASplitterClickWithoutAMove_KeepsThePreferredWidth() =>
         HeadlessSessionFixture.Dispatch(() => WithShell(WideRestore, (window, _) =>
         {
-            var split = NarrowWidthLayout.Named<Grid>(window, "MainSplitGrid");
             var insp = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
-            window.Width = 1000;
+            window.Width = NarrowWindowPx;
             NarrowWidthLayout.Settle(window);
             Assert.True(insp.ColumnDefinitions[0].Width.Value < 600, "the window did not narrow the Inspector");
 
-            Drag(window, "AiChatSplitter", () => { });
             Drag(window, "InspectorPreviewSplitter", () => { });
             window.Width = 1920;
             NarrowWidthLayout.Settle(window);
 
-            Assert.Equal(560, split.ColumnDefinitions[2].Width.Value);
             Assert.Equal(600, insp.ColumnDefinitions[0].Width.Value);
         }), CancellationToken.None);
 
@@ -384,24 +344,18 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
     public Task ADragAwayAndBack_KeepsThePreferredWidth() =>
         HeadlessSessionFixture.Dispatch(() => WithShell(WideRestore, (window, _) =>
         {
-            var split = NarrowWidthLayout.Named<Grid>(window, "MainSplitGrid");
             var insp = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
-            window.Width = 1000;
+            window.Width = NarrowWindowPx;
             NarrowWidthLayout.Settle(window);
-            var chatPx = split.ColumnDefinitions[2].Width.Value;
             var inspectorPx = insp.ColumnDefinitions[0].Width.Value;
-            Assert.True(chatPx < 560 && inspectorPx < 600, $"the window did not narrow the columns ({chatPx:0}, {inspectorPx:0})");
+            Assert.True(inspectorPx < 600, $"the window did not narrow the column ({inspectorPx:0})");
 
-            Drag(window, "AiChatSplitter",
-                () => split.ColumnDefinitions[2].Width = new GridLength(chatPx - 20),
-                () => split.ColumnDefinitions[2].Width = new GridLength(chatPx));
             Drag(window, "InspectorPreviewSplitter",
                 () => insp.ColumnDefinitions[0].Width = new GridLength(inspectorPx - 20, GridUnitType.Pixel),
                 () => insp.ColumnDefinitions[0].Width = new GridLength(inspectorPx, GridUnitType.Pixel));
             window.Width = 1920;
             NarrowWidthLayout.Settle(window);
 
-            Assert.Equal(560, split.ColumnDefinitions[2].Width.Value);
             Assert.Equal(600, insp.ColumnDefinitions[0].Width.Value);
         }), CancellationToken.None);
 
@@ -463,7 +417,7 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
                 NarrowWidthLayout.Settle(window);
                 Assert.Equal(0, insp.ColumnDefinitions[0].Width.Value);
 
-                window.Width = 1000;
+                window.Width = NarrowWindowPx;
                 NarrowWidthLayout.Settle(window);
                 Assert.Equal(0, insp.ColumnDefinitions[0].Width.Value);
                 window.Width = 1920;
@@ -480,25 +434,22 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         }), CancellationToken.None);
 
     /// <summary>
-    ///     Reset Layout, then a temporary shrink: the reset widths (the default chat width, the
-    ///     Inspector's star share) come back when the window grows, not the restored ones.
+    ///     Reset Layout, then a temporary shrink: the reset widths (the Inspector's star share)
+    ///     come back when the window grows, not the restored ones.
     /// </summary>
     [Fact]
     public Task ResetLayout_ThenANarrowWindow_GivesTheResetWidthsBack() =>
         HeadlessSessionFixture.Dispatch(() => WithShell(WideRestore, (window, vm) =>
         {
-            var split = NarrowWidthLayout.Named<Grid>(window, "MainSplitGrid");
             var insp = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
             vm.ApplyLayoutReset();
             NarrowWidthLayout.Settle(window);
-            Assert.Equal(AiChatColumnPolicy.DefaultWidthPx, split.ColumnDefinitions[2].Width.Value);
 
-            window.Width = 1000;
+            window.Width = NarrowWindowPx;
             NarrowWidthLayout.Settle(window);
             window.Width = 1920;
             NarrowWidthLayout.Settle(window);
 
-            Assert.Equal(AiChatColumnPolicy.DefaultWidthPx, split.ColumnDefinitions[2].Width.Value);
             Assert.Equal(new GridLength(1, GridUnitType.Star), insp.ColumnDefinitions[0].Width);
             Assert.Equal(new GridLength(2, GridUnitType.Star), insp.ColumnDefinitions[2].Width);
         }), CancellationToken.None);
@@ -558,14 +509,13 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         }
 
         var cfg = vm.AppConfig;
-        var saved = (cfg.WindowMaximized, cfg.WindowWidth, cfg.WindowHeight, cfg.LayoutAiChatVisible, cfg.LayoutAiChatWidth,
-            cfg.LayoutInspectorWidth);
+        var saved = (cfg.WindowMaximized, cfg.WindowWidth, cfg.WindowHeight,
+            cfg.LayoutInspectorWidth, cfg.DockLayout);
         vm.IsGameplayPresentation = false;
         vm.SelectedMainTabIndex = 0;
         vm.IsInspectorVisible = true;
         vm.IsPreviewVisible = true;
         vm.IsSheetMusicVisible = false;
-        vm.IsAiChatVisible = false;
         var previous = (state.ActiveProject, state.ActiveArrangement);
         NarrowWidthLayout.SeedSong(state);
         configure(cfg);
@@ -581,9 +531,10 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         }
         finally
         {
-            (cfg.WindowMaximized, cfg.WindowWidth, cfg.WindowHeight, cfg.LayoutAiChatVisible, cfg.LayoutAiChatWidth,
-                cfg.LayoutInspectorWidth) = saved;
-            vm.IsAiChatVisible = false;
+            // DockLayout too: a case here persists a layout with the sheet strip docked, and every later shell in
+            // this process restored it on Loaded, squeezing the bottom dock (#1062).
+            (cfg.WindowMaximized, cfg.WindowWidth, cfg.WindowHeight,
+                cfg.LayoutInspectorWidth, cfg.DockLayout) = saved;
             state.ActiveProject = previous.ActiveProject;
             state.ActiveArrangement = previous.ActiveArrangement;
         }

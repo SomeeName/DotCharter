@@ -177,7 +177,9 @@ public sealed class ToolbarClusterUiPerfSmokeTests
                 Dispatch();
                 Assert.True(flyout.IsOpen);
                 var rows = Assert.IsType<ExportPopoverView>(flyout.Content).GetVisualDescendants().OfType<Button>().ToList();
-                Assert.Equal(6, rows.Count);
+                // Rocksmith, song package, Guitar Pro, EOF and the sheet PDF; the highway
+                // screenshot row left with #1111.
+                Assert.Equal(5, rows.Count);
                 Assert.Equal(LocalizationService.Instance["Menu_ExportRocksmith"], AutomationProperties.GetName(rows[0]));
                 Assert.Same(shell.ShellDialogs.OpenRocksmithExportCommand, rows[0].Command);
                 Assert.Same(shell.Export.ExportSheetPdfCommand, rows[4].Command);

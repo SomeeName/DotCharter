@@ -175,7 +175,7 @@ Part of the inspector / misc-surfaces reference. Router: [../misc-surfaces.md](.
 - **The work queue: `SoundQueueViewModel` (0.36).** EOF's `F` dialog,
   generalised, on the Sound tab's pinned navigation row (#601). A STANDALONE sub-VM with
   injected seams (`InspectorViewModel.Queue`) — the same shape as
-  `PhrasesInspectorViewModel`/`AudioLintViewModel`, which is what keeps the VM
+  `PhrasesInspectorViewModel`, which is what keeps the VM
   exception small. Seven filters with LIVE counts (any / missing fingering /
   unnamed / untemplated / no FHP coverage / has an issue / blocks export, the
   last two over `InspectorIssueFieldMap`); `‹‹`/`››` are `QueuePrevMatch` /
@@ -259,8 +259,8 @@ Part of the inspector / misc-surfaces reference. Router: [../misc-surfaces.md](.
     the rule the Chart quality report dialog used; a finding that stops the
     export always shows). Pinned by `InspectorEasierLevelIssuesTests`.
     The dialog is gone (#497): everything it showed lives on this tab. Since inspector design D (#751 P8) the tab
-    is four cards on one `ColumnFlowPanel` (`IssuesFindingsCard` = `IssuesListView`, `IssuesFixesCard` =
-    `IssuesDetailView`, `IssuesProjectCard` = `IssuesProjectView`, `IssuesReviewCard` = `IssuesReviewView`), as many
+    is three cards on one `ColumnFlowPanel` (`IssuesFindingsCard` = `IssuesListView`, `IssuesFixesCard` =
+    `IssuesDetailView`, `IssuesProjectCard` = `IssuesProjectView`), as many
     side by side as the pane is wide and the rest behind the card pager, whose captions keep the old rail's badges
     (`IssueRowConverters.PageTitle`: the findings count, a dot; the view follows the pager through
     `ColumnFlowPanel.ShownCardsChanged`, raised only when a card moves on or off stage, never per layout pass). `InspectorViewModel.IssuesSections`
@@ -270,7 +270,7 @@ Part of the inspector / misc-surfaces reference. Router: [../misc-surfaces.md](.
     `IssueFixViewModel.CanOffer` — the same check the fix menu's `Offer` makes — finds a fix: jump, then the default
     fix, one undo step), and a click on a finding brings the **Fixes** card on screen with that finding (jump, the
     "Export blocker / Needs review" status, the offline About flyout — message, code, status, the fix menu's remedy,
-    "Ask the assistant" — the fix menu, the AI row, or a disabled "No default fix"), its row marked by the accent
+    the fix menu or a disabled "No default fix"), its row marked by the accent
     spine (`IssueListRow.IsOnFixesCard`). The list is ONE flat list of row models (`Issues.Rows` =
     `InspectorIssueRows`, `IssueListRow`: no `$parent` lookups, message / stamp / Fix check computed on first read),
     with a Difficulty filter once the arrangement has levels (arrangement-wide findings always show). Identical
@@ -291,15 +291,12 @@ Part of the inspector / misc-surfaces reference. Router: [../misc-surfaces.md](.
     active and seeks; Fix only for the active arrangement, with the same `CanOffer` check), one row per arrangement (a row makes that arrangement
     active and opens Findings) and, when there are any, a song-wide row for the findings no arrangement owns (the
     D13 lyric checks, vocal export findings; it opens Findings and keeps the arrangement), so the rows add up to the
-    totals (`ProjectFindingCount`, `WholeProjectReportTests`), then Audio check and Export readiness; its dot says a finding sits in some
-    arrangement, the project is not ready or an export check found something. **Editor on Fire**: the round trip
-    (`ExportReadinessViewModel.ChartReport`), checked while its section is open OR its card is on screen beside
-    the others (`IssuesSectionsViewModel.ShowEditorOnFire`, `UI/ViewModels/Editor/IssuesSectionsEditorOnFireTests`;
-    `IEofRoundTripSection.IsExpanded` follows, and a project switch that closes it falls back to Findings — or, with the
-    card still on screen in a wide pane, computes the round trip again); a whole Review row seeks (`EofPlaceRow`); its dot shows once a computed round trip drops something. **Doors**: the status rail counters, Jump to
+    totals (`ProjectFindingCount`, `WholeProjectReportTests`), then Export readiness; its dot says a finding sits in some
+    arrangement, the project is not ready or an export check found something. The Audio check ("Verify against audio") and the Editor on Fire round trip (Review card) were
+    removed (#1104). **Doors**: the status rail counters, Jump to
     issue and the Sound tab's selection findings open Findings; Tools ▸ Chart quality report (palette entry too),
     the Rocksmith export's "Show in Issues tab" (`ChartIssuesDoor`) and the Sound tab's export verdict
-    (`ShowExportReadinessCommand`) open Whole project; the Editor on Fire export's "Show" opens Editor on Fire
+    (`ShowExportReadinessCommand`) open Whole project
     (`MainWindowViewModel.OpenChartIssues(section)`). The check runs `ChartQualityReporter` over a
     `QualityReportSnapshot` OFF the UI thread (the refresh only posts; a stale result is dropped), on Refresh and when
     the tab opens. "Check export" (`ExportReadiness.CheckExportReadinessCommand`) is bound by `IssuesInspectorView`

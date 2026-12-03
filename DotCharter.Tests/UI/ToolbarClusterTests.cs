@@ -40,7 +40,7 @@ public sealed class ToolbarClusterTests
             "ZoomOutCommand", "ZoomInCommand", "ProjectState.TimelineFollowsPlayhead", "x:Name=\"TracksFlyoutButton\"",
             "x:Name=\"ToolbarQuickGroup\"",
             "ToneRig.ToggleTonePreviewCommand", "ShellDialogs.OpenTunerCommand",
-            "IsInspectorVisible", "IsPreviewVisible", "IsSheetMusicVisible", "IsAiChatVisible",
+            "IsInspectorVisible", "IsPreviewVisible", "IsSheetMusicVisible",
             "x:Name=\"ExportFlyoutButton\""
         ];
         var last = -1;
@@ -61,7 +61,7 @@ public sealed class ToolbarClusterTests
         [
             "Transport.StopCommand", "Project.SaveProjectCommand", "x:Name=\"MixFlyoutButton\"", "x:Name=\"ToolsFlyoutButton\"",
             "x:Name=\"ToolbarOverflowButton\"", "Transport.MidiEnabled",
-            "ChartSynthToolbarToggle", "LoopToolbarToggle", "ToolbarAiChatToggle"
+            "ChartSynthToolbarToggle", "LoopToolbarToggle"
         ];
         foreach (var token in kept) Assert.Contains(token, markup);
     }

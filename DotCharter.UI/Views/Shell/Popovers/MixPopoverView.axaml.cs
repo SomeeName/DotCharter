@@ -1,11 +1,11 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Threading;
 using DotCharter.UI.ViewModels.Shell;
 
 namespace DotCharter.UI.Views.Shell.Popovers;
 
 /// <summary>
-///     The Mix popover, and the clock behind its INPUT LEVEL meter.
+///     The Mix popover, and the clock behind the live meter under its guitar row.
 /// </summary>
 /// <remarks>
 ///     <para>

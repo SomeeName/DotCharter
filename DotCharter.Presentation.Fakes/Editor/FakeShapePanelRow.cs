@@ -2,6 +2,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Guitar;
+using DotCharter.Core.Utilities;
 using DotCharter.Presentation.Contracts.Editor;
 
 namespace DotCharter.Presentation.Fakes.Editor;
@@ -133,6 +134,8 @@ public sealed class FakeShapePanelRow : ObservableObject, IShapePanelRow
     public Chord DiagramChord { get; }
 
     public int StringCount { get; }
+
+    public StringColorLayout ColorLayout => StringColorLayout.Standard(StringCount);
 
     public string UsesText { get; }
 

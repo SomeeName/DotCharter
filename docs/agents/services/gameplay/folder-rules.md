@@ -75,8 +75,7 @@ manifest registers no profile and creates no data directory.
   (`setlists.json` of every profile; `PlaySetlistViewModel` re-reads on
   `Rekeyed`), `AppConfig.SongTonePreferences` and `DropTunerSongs`: all moved.
   Checkpoints and tone edits are copied by the Save As tail the migration shares
-  (`CarryCheckpointsAsync`, `SongToneEditKeyFollow`); AI chats are keyed by
-  `ChartProject.ProjectId` and carried by `AiChatSaveAsCarry`. Replay and take
+  (`CarryCheckpointsAsync`, `SongToneEditKeyFollow`). Replay and take
   files are named from the session record, which moves with its entry. The stem
   and waveform caches of an own chart key on the audio CONTENT signature
   (`StemCacheIdentity`), never on the project path. A NEW store keyed by a project path joins `ProjectPathRekey`

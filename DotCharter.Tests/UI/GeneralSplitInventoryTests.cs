@@ -49,11 +49,16 @@ public sealed class GeneralSplitInventoryTests
         "LibraryAudioCacheUsage", "PsarcOpenHardestLevelOnly", "RefreshLibraryAudioCacheCommand", "RotateLogFiles", "RunSetupAgainCommand",
         "SaveCompanionEof",
         "SaveCompanionEofAudio", "SaveCompanionPsarc", "SaveCompanionPsarcCodecIndex", "SaveCompanionRs2Dlc", "RsXmlSixStringProjection", "RsXmlMoverPhrases",
-        "ExportGenerateDynamicDifficulty", "ExportDdUseMlModel", "ExportApplyDlcBuilderFixes", "ExportAutoVolumeTargetLufs",
+        "ExportXmlHardestLevelOnly", "ExportDdUseMlModel", "ExportApplyDlcBuilderFixes", "ExportAutoVolumeTargetLufs",
         "ExportTestDefaultFolder", "BrowseTestExportDefaultFolderCommand", "ClearTestExportDefaultFolderCommand",
         "SelectedLanguageIndex", "SelectedStartupScreenIndex", "SuppressDoubleStopChordNames",
         "StringOrderIndex", "SyncAnchorToChordFingering", "InspectorApplyStep", "Timeline2DLaneTint", "Timeline2DPolish", "SyncHandShapeToChordTemplate", "TappedHarmonicFretOffset", "TrailingSilenceSeconds",
-        "UseFastChartingInput"
+        "UseFastChartingInput",
+        // Play Mode's own judging, practice and HUD switches, shown on Settings ▸ Play since #1094.
+        "ChordStrictnessIndex", "HitWindowIndex", "IsSpeedLadderEnabled", "JudgeBends", "JudgeSlides", "JudgeVibrato",
+        "ResumeRewindIndex", "ShowDetectionMonitor", "ShowGameplayToneHud", "UseCqtVerifier", "UseInGameTones",
+        // Crash recovery and the yt-dlp path, config-file-only until #1096.
+        "RecoveryAutosaveSeconds", "RecoveryEnabled", "YtDlpPath"
     ];
 
     /// <summary>The old tab's sections, now spread over four views, and the groups added since. A regroup may move them; dropping one is red.</summary>
@@ -61,9 +66,9 @@ public sealed class GeneralSplitInventoryTests
     [
         "Settings_LanguageRegion_Title", "Settings_Diagnostics", "Settings_Logging", "Settings_RocksmithExport_Title",
         "Settings_ChartEditing", "Settings_CopyPaste_Title", "Settings_NewProject", "Settings_Import_Title",
-        "Settings_Gameplay",
+        "Settings_PlaySound_Title", "Settings_PlayJudging_Title", "Settings_PlayPractice_Title", "Settings_PlayHud_Title",
         "Settings_SaveCompanions", "Settings_AutoBackups", "Settings_PsarcAudioCache_Title", "Settings_PsarcOpen_Title",
-        "Settings_TimelineView_Title"
+        "Settings_TimelineView_Title", "Settings_MediaTools_Title"
     ];
 
     /// <summary>
@@ -76,14 +81,16 @@ public sealed class GeneralSplitInventoryTests
     ///     rows, moved over from Graphics, make 67. Guitar Pro import moved from
     ///     Editor to Files without changing the total. The Rocksmith export defaults add two rows. Editor's
     ///     "Inspector edits wait for Apply" (#805) makes Editor 23, and "Name only the first
-    ///     chord of a hand shape" makes it 24.
+    ///     chord of a hand shape" makes it 24. Play's 5 became 16 when Play Mode's judging, practice and
+    ///     HUD switches joined it (#1094). Files' crash recovery, snapshot interval and yt-dlp
+    ///     rows (#1096) make it 28.
     /// </summary>
     private static readonly Dictionary<string, int> ExpectedRows = new(StringComparer.Ordinal)
     {
         ["GeneralSettingsView.axaml"] = 19,
         ["EditorSettingsView.axaml"] = 24,
-        ["PlaySettingsView.axaml"] = 5,
-        ["FilesSettingsView.axaml"] = 25
+        ["PlaySettingsView.axaml"] = 16,
+        ["FilesSettingsView.axaml"] = 28
     };
 
     [Fact]

@@ -80,6 +80,8 @@ public sealed class FakeSettingsShellScreen : ObservableObject, ISettingsShellSc
 
     public Type? CurrentScreen => _selected?.Screen;
 
+    public IReadOnlyList<Type> CurrentScreens => _selected?.Screen is { } screen ? [screen] : [];
+
     public string SearchQuery
     {
         get => _searchQuery;
@@ -127,6 +129,7 @@ public sealed class FakeSettingsShellScreen : ObservableObject, ISettingsShellSc
         _selected = item;
         item.IsSelected = true;
         OnPropertyChanged(nameof(CurrentScreen));
+        OnPropertyChanged(nameof(CurrentScreens));
     }
 
     private void Highlight(int index)
@@ -143,20 +146,27 @@ public sealed class FakeSettingsShellScreen : ObservableObject, ISettingsShellSc
     [
         new FakeRailSection("Workspace",
         [
-            new FakeRailItem("general", "General", "Language, editing rules, import", "IconCog", selected == "general"),
-            new FakeRailItem("appearance", "Appearance", "Theme, string colours, interface scale", "IconPalette", selected == "appearance")
+            new FakeRailItem("general", "General", "Language, startup, updates and crash reports", "IconCog", selected == "general"),
+            new FakeRailItem("editor", "Editor", "Charting, chords, lyrics, paste", "IconPencil", selected == "editor"),
+            new FakeRailItem("play", "Play", "Count-in, judging, practice and the HUD", "IconPlay", selected == "play")
         ]),
-        new FakeRailSection("System",
+        new FakeRailSection("Look and sound",
         [
-            new FakeRailItem("graphics", "Graphics", "Effects, frame cap, render scale", "IconMonitor", selected == "graphics"),
+            new FakeRailItem("display", "Display", "Interface scale, rendering, highway effects and camera", "IconMonitor", selected == "display"),
+            new FakeRailItem("colors", "Colors", "Theme colors and string colors", "IconPalette", selected == "colors"),
             new FakeRailItem("audio", "Audio", "Devices, latency, monitoring", "IconVolumeHigh", selected == "audio")
         ]),
-        new FakeRailSection("Configuration",
+        new FakeRailSection("Files and online",
+        [
+            new FakeRailItem("importExport", "Import & Export", "Guitar Pro, PSARC, companion files and DLC Builder", "IconFolder", selected == "importExport"),
+            new FakeRailItem("library", "Library & Backups", "Automatic backups and the decoded audio cache", "IconUpdate", selected == "library"),
+            new FakeRailItem("onlineAi", "Online & AI", "AI provider, stem and lyric models, TONE3000", "IconSparkles", selected == "onlineAi",
+                typeof(IUpdatesSettingsScreen))
+        ]),
+        new FakeRailSection("Controls and advanced",
         [
             new FakeRailItem("keybinds", "Keybinds", "Every editor shortcut", "IconKeyboard", selected == "keybinds", typeof(IKeybindsSettingsScreen)),
-            new FakeRailItem("tone3000", "TONE3000", "Sign in to browse captures", "IconAmp", selected == "tone3000"),
-            new FakeRailItem("ai", "AI & models", "Tone design, stem separation and lyric sync models", "IconSparkles", selected == "ai"),
-            new FakeRailItem("updates", "Updates", "Version checks and GitHub sign-in", "IconUpdate", selected == "updates", typeof(IUpdatesSettingsScreen))
+            new FakeRailItem("advanced", "Advanced", "Logging, process priority and out-of-process plug-ins", "IconAmp", selected == "advanced")
         ])
     ];
 
@@ -164,18 +174,18 @@ public sealed class FakeSettingsShellScreen : ObservableObject, ISettingsShellSc
     [
         new FakeRailSection("ARBEITSBEREICH",
         [
-            new FakeRailItem("general", "Allgemein", "Sprache, Bearbeitungsregeln, Import-Voreinstellungen und Sicherungen", "IconCog", true),
-            new FakeRailItem("appearance", "Erscheinungsbild", "Farbschema, Saitenfarben, Oberflächenskalierung", "IconPalette", false)
+            new FakeRailItem("general", "Allgemein", "Sprache, Start, Updates und Absturzberichte", "IconCog", true),
+            new FakeRailItem("play", "Spielen", "Einzähler, Bewertung, Üben und HUD", "IconPlay", false)
         ]),
-        new FakeRailSection("System",
+        new FakeRailSection("Aussehen und Klang",
         [
-            new FakeRailItem("graphics", "Grafik", "Effekte, Bildratenbegrenzung, Renderskalierung", "IconMonitor", false),
-            new FakeRailItem("audio", "Audio", "Geräte, Latenz, Abhören des Instruments", "IconVolumeHigh", false)
+            new FakeRailItem("display", "Anzeige", "Oberflächenskalierung, Rendering, Highway-Effekte und Kamera", "IconMonitor", false),
+            new FakeRailItem("colors", "Farben", "Theme-Farben und Saitenfarben", "IconPalette", false)
         ]),
-        new FakeRailSection("設定",
+        new FakeRailSection("操作と詳細設定",
         [
             new FakeRailItem("keybinds", "Tastenbelegung", "Jedes Tastenkürzel des Editors", "IconKeyboard", false, typeof(IKeybindsSettingsScreen)),
-            new FakeRailItem("updates", "アップデート", "バージョン確認とGitHubサインイン", "IconUpdate", false, typeof(IUpdatesSettingsScreen))
+            new FakeRailItem("advanced", "詳細設定", "ログ、プロセス優先度、別プロセスのプラグイン", "IconAmp", false, typeof(IUpdatesSettingsScreen))
         ])
     ];
 

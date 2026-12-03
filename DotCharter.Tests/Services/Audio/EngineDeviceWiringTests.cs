@@ -250,8 +250,16 @@ public sealed class EngineDeviceWiringTests
             src.Split('\n').Select(l => l.Trim()),
             l => l.StartsWith("#pragma warning disable CS0067", StringComparison.Ordinal));
 
+        // A reconfigure and the watchdog's reopen after a replug both keep the
+        // same engine and share one helper that reports the new buffer size.
         Assert.Contains("ReportDeviceBufferFrames(engine);",
+            MethodBody("private void AfterDeviceChangedInPlace(JuceAudioEngine engine)"),
+            StringComparison.Ordinal);
+        Assert.Contains("AfterDeviceChangedInPlace(engine);",
             MethodBody("private void ApplyEngineConfigGated(JuceEngineConfig cfg, bool allowReplaceFallback)"),
+            StringComparison.Ordinal);
+        Assert.Contains("AfterDeviceChangedInPlace(engine);",
+            MethodBody("private JuceDeviceReopenResult TryReopenDeviceInPlace()"),
             StringComparison.Ordinal);
         Assert.Contains("ReportDeviceBufferFrames(engine);",
             MethodBody("private void ReplaceEngineGated(JuceEngineConfig cfg)"),

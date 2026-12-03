@@ -91,6 +91,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
     [ObservableProperty] private string _dlcKeyWatermark = "";
     [ObservableProperty][NotifyPropertyChangedFor(nameof(PlatformNote))][NotifyPropertyChangedFor(nameof(HasPlatformNote))] private bool _writeStandardPackage = true;
     [ObservableProperty][NotifyPropertyChangedFor(nameof(LowBassTuningWarning))][NotifyPropertyChangedFor(nameof(HasLowBassTuningWarning))] private bool _fixLowBassTuning = true;
+    [ObservableProperty] private bool _dlcBuilderHardestLevelOnly;
 
     public RocksmithExportViewModel(ChartEditDialogServices edit, RocksmithExportServices io, IDialogs dialogs, DialogMemory memory,
         IChartMaintenanceService maintenance, IDlcBuilderProjectWriter dlcBuilderWriter, ChartIssuesDoor issuesDoor)
@@ -197,7 +198,8 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
     {
         if (_project is not { } project) return null;
         Assemble(project);
-        return new DlcBuilderProjectInput(ChartProjectCloner.Clone(project), AudioPath, AlbumArtPath, OutputPath, FixLowBassTuning);
+        return new DlcBuilderProjectInput(ChartProjectCloner.Clone(project), AudioPath, AlbumArtPath, OutputPath, FixLowBassTuning,
+            DlcBuilderHardestLevelOnly);
     }
 
     /// <summary>Why Mac is unavailable for accepted content: missing encryption.</summary>
@@ -287,19 +289,9 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
     private void Assemble(ChartProject project) =>
         _io.Documents.AssembleProject(project, _io.Transport.Bpm, _edit.State.CurrentAudioFileName, _edit.Editor.LyricPhrases);
 
-    /// <summary>One row per instrumental arrangement; <paramref name="ticks" /> keeps the user's choices, by name (names are not unique).</summary>
     private void RefreshArrangements(ChartProject project, IReadOnlyDictionary<string, bool>? ticks)
     {
-        foreach (var row in Arrangements) row.PropertyChanged -= OnRowChanged;
-        Arrangements.Clear();
-        foreach (var a in project.Arrangements.Where(a => a.ArrangementType != ArrangementType.Vocal))
-        {
-            var row = RocksmithExportSupport.ArrangementRow(a, ticks);
-            row.PropertyChanged += OnRowChanged;
-            Arrangements.Add(row);
-        }
-
-        HasVocals = project.VocalTracks.Any(t => t.Phrases.Any(p => p.Lyrics.Count > 0));
+        HasVocals = RocksmithExportRows.Refresh(Arrangements, project, ticks, OnRowChanged);
         OnGateChanged();
     }
 
@@ -314,18 +306,14 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
 
         var (keepAudio, keepPreview) = RocksmithExportSupport.RestoreDraft(this, project.Chart, config, draft);
         _names.Advance(project, Version);
-        // A remembered name derived from the title and artist of that day follows today's; a typed one stays.
-        OutputPath = !string.IsNullOrWhiteSpace(draft?.OutputPath)
-            ? RocksmithReleaseName.Retarget(draft.OutputPath, draft.DerivedPackageName, _names.PackageName) ?? draft.OutputPath
-            : Path.Combine(ExportPathDefaults.ExportDirectory(config, projectPath, _io.Files),
-                ExportPathDefaults.PackageFileName(project));
-        AudioPath = !string.IsNullOrWhiteSpace(draft?.AudioPath) ? draft.AudioPath
-            : ExportPathDefaults.ProjectAudio(project, _edit.State.CurrentAudioFileName, projectPath, _io.Files) ?? "";
-        if (string.IsNullOrWhiteSpace(AlbumArtPath)) AlbumArtPath = ExportPathDefaults.CoverArt(project, projectPath, _io.Files);
+        OutputPath = RocksmithExportPrefillPaths.Output(draft, _names.PackageName, config, projectPath, project, _io.Files);
+        AudioPath = RocksmithExportPrefillPaths.Audio(draft, project, _edit.State.CurrentAudioFileName, projectPath, _io.Files);
+        AlbumArtPath = RocksmithExportPrefillPaths.Cover(AlbumArtPath, project, projectPath, _io.Files);
         _volumeMeasurement = EnsureProjectVolumesAsync(project, keepAudio, keepPreview);
     }
 
-    private void SaveDraft() => RocksmithExportSupport.SaveDraft(this, _project, _memory, _defaultTestFolder);
+    private void SaveDraft() => RocksmithExportSupport.SaveDraft(this, _project, _memory, _defaultTestFolder,
+        _edit.Config.LoadAppConfig().ExportXmlHardestLevelOnly);
 
     public string MainAudioWatermark => _edit.Localization.Format("Dialog_Export_MainAudioRequired", ExportAudioFormats.DisplayText);
 

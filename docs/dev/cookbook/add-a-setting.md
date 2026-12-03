@@ -26,8 +26,10 @@ tab, follow "How to add a Settings tab" in `docs/agents/ui/settings.md`.
    is a dead feature.
 7. **Strings.** The label and description go into all three resx files
    ([add-a-localized-string.md](add-a-localized-string.md)).
-8. **Play Mode has its own list.** A setting shown in Play Mode's settings window
-   is also registered in `DotCharter.UI/ViewModels/PlayMode/GameplaySettingsCatalog.cs`.
+8. **Play Mode shows a curated subset.** Play Mode's settings window draws the
+   Settings views themselves, narrowed to the rows listed in
+   `DotCharter.Presentation/Screens/Settings/CuratedSettingsSections.cs`. Add the
+   row key there if a player needs the setting mid-run.
 
 ## Tests to add
 

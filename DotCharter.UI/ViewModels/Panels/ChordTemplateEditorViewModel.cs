@@ -255,6 +255,9 @@ public partial class ChordTemplateEditorViewModel : ViewModelBase, IChordFingerS
     public int Capo => _editor.ActiveArrangement?.Capo ?? 0;
     public IReadOnlyList<string>? TuningNames => TuningDisplayNames.For(_editor.ActiveArrangement);
 
+    /// <summary>The arrangement's string colour layout for the grip board, rebuilt with the string names.</summary>
+    public StringColorLayout ColorLayout { get; private set; } = StringColorLayout.Standard(StandardOpenStrings.DefaultStringCount);
+
     /// <summary>The "Apply to" ladder, read off the scope the edit itself is
     /// resolved on (<see cref="ChordTemplateEditPlanner.ResolveReach" />).</summary>
     public ChordApplyLadder Ladder { get; }
@@ -481,6 +484,8 @@ public partial class ChordTemplateEditorViewModel : ViewModelBase, IChordFingerS
         var arr = _editor.ActiveArrangement;
         var tuning = TuningDisplayNames.For(arr);
         OnPropertyChanged(nameof(TuningNames));
+        ColorLayout = StringColorLayout.Of(arr);
+        OnPropertyChanged(nameof(ColorLayout));
         for (var i = 0; i < StringInputs.Count; i++)
         {
             StringInputs[i].StringName = tuning != null && i < tuning.Length ? tuning[i] : "";

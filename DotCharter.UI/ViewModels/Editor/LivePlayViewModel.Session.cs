@@ -74,6 +74,7 @@ public partial class LivePlayViewModel
     {
         _pump.Stop(); // after this returns, no tick is running or will run
         _analyzer = null;
+        _calibrationClap.End();
         _captureMonitor = null;
         if (IsInputStarved) IsInputStarved = false;
         // …and its sibling banner. IsInputSilent must be cleared here too, or

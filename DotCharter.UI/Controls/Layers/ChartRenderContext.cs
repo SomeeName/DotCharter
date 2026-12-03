@@ -34,6 +34,10 @@ public class ChartRenderContext
     public float FhpY { get; set; }
     public int StringCount { get; set; }
 
+    /// <summary>Which strings sit below the low E, for the colour lookup (<see cref="StringColorLayout" />).
+    /// Set once per frame from the arrangement, never per note.</summary>
+    public StringColorLayout ColorLayout { get; set; } = StringColorLayout.Standard(6);
+
     /// <summary>Profile handedness, retained as frame metadata. It mirrors only
     /// the 3D fret axis and does not affect any 2D string rows.</summary>
     public bool LeftyFlip { get; set; }
@@ -129,7 +133,7 @@ public class ChartRenderContext
 
     /// <summary>String <paramref name="stringIndex" />'s colour on this chart's string count —
     /// by the string's identity, not its lane (<see cref="ChartTheme.StringSlot" />).</summary>
-    public Color StringColorFor(int stringIndex) => ChartTheme.BaseStringColors[ChartTheme.StringSlot(stringIndex, StringCount)];
+    public Color StringColorFor(int stringIndex) => ChartTheme.BaseStringColors[ChartTheme.StringSlot(stringIndex, ColorLayout)];
 }
 
 /// <summary>

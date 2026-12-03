@@ -161,7 +161,7 @@ public sealed class InspectorIssuesOffThreadTests
                 new DotCharter.Presentation.Dialogs.DialogsSlot(), new FakeAppLogger(),
                 new DotCharter.Services.Editing.Quality.ChartQualityReporter(new DotCharter.Services.Editing.Validation.ArrangementValidationService(new FakeAppLogger())),
                 new DotCharter.Tests.Infrastructure.TestUiDispatcher()),
-            harness.History, FakeLocalization.KeysOnly(), () => null, ui, new FakeAppLogger())
+            harness.History, FakeLocalization.KeysOnly(), ui, new FakeAppLogger())
         {
             OffThread = offThread
         };

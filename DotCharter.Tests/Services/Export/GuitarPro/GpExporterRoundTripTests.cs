@@ -1,4 +1,5 @@
-﻿using DotCharter.Services.Export.GuitarPro;
+﻿using DotCharter.Core.Linking;
+using DotCharter.Services.Export.GuitarPro;
 using DotCharter.Services.Parsing.GuitarPro;
 
 namespace DotCharter.Tests.Services.Export.GuitarPro;
@@ -145,7 +146,8 @@ public sealed class GpExporterRoundTripTests
 
         Assert.Equal((0, 3), (notes[0].StringIndex, notes[0].Fret));
         Assert.Equal(Pos(0.0), notes[0].Position);
-        Assert.Equal(new FractionalPosition(0, new Fraction(7, 8)), notes[0].Sustain); // quarter-note rhythm kept, less the D90 gap (a 32nd note)
+        // Quarter-note rhythm kept, less the default minimum note distance (1/64 of a measure).
+        Assert.Equal(new FractionalPosition(1) - SpacingGap.AppDefault.At(notes[1].Position, []), notes[0].Sustain);
 
         Assert.Equal((1, 5), (notes[1].StringIndex, notes[1].Fret));
         Assert.Equal(Pos(1.0), notes[1].Position);

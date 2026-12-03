@@ -263,7 +263,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             vm.Settings.OpenGameplaySettingsCommand.Execute(null);
             view.UpdateLayout();
             AssertLaidOut(view, "GameplaySettingsOverlayCard");
-            vm.Settings.CloseGameplaySettingsCommand.Execute(null);
+            vm.Settings.IsGameplaySettingsOpen = false;
         });
     }
 }

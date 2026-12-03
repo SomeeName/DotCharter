@@ -24,7 +24,7 @@ namespace DotCharter.Presentation.Screens.Settings;
 ///     </para>
 /// </summary>
 public sealed partial class AppearanceSettingsViewModel : ObservableObject,
-    IAppearanceSettingsScreen, ISettingsTab, ISettingsChangeSource, IDisposable
+    IAppearanceSettingsScreen, ISettingsTab, ISettingsChangeSource, ISettingsPagedTab, ISettingsCuratedTab, IDisposable
 {
     private const string Prefix = "appearance.";
     private const string ColorKeyPrefix = Prefix + "color.";
@@ -43,6 +43,8 @@ public sealed partial class AppearanceSettingsViewModel : ObservableObject,
     private readonly IAppLogger? _logger;
     private readonly SettingsChangeSet _changes = new();
     private readonly List<AppearanceColorGroupViewModel> _groups = [];
+    private readonly SettingsPageGroups _page = new(GroupKey, Prefix + "advancedHeader");
+    private string _lastQuery = "";
     private string _uiScaleReadout = "";
     private bool _suppressPreview;
     private bool _previewDirty;
@@ -104,21 +106,22 @@ public sealed partial class AppearanceSettingsViewModel : ObservableObject,
     /// <summary>True while the applied theme may differ from the persisted one.</summary>
     public bool IsPreviewDirty => _previewDirty;
 
-    /// <summary>The key a view binds a whole group's visibility to: 0 is Interface, 1 the colour list.</summary>
+    /// <summary>The key a view binds a whole group's visibility to: 0 is Interface (Settings ▸ Display), 1 the string
+    /// palette and the colour list (Settings ▸ Colours).</summary>
     public static string GroupKey(int index) => Prefix + "group." + index;
 
     public IReadOnlyList<SettingsSearchGroup> SearchGroups =>
     [
         new(_localization["Settings_Appearance_InterfaceTitle"], null,
         [
-            new(Prefix + "stringPalette", _localization["Settings_Appearance_StringColorsTitle"],
-                _localization["Settings_Appearance_StringColorsSubtitle"]),
             new(Prefix + "uiScale", _localization["Settings_UiScale"], _localization["Settings_UiScaleSubtitle"]),
             new(Prefix + "animatedHomeHero", _localization["Settings_Graphics_AnimatedHomeHero"],
                 _localization["Settings_Graphics_AnimatedHomeHero_Desc"])
         ]),
         new(_localization["Settings_Appearance_CustomizeTitle"], _localization["Settings_Appearance_CustomizeSubtitle"],
         [
+            new(Prefix + "stringPalette", _localization["Settings_Appearance_StringColorsTitle"],
+                _localization["Settings_Appearance_StringColorsSubtitle"]),
             .. _groups.SelectMany(g => g.Rows.Select(r =>
                 new SettingsSearchRow(r.SearchKey, _localization[TokenOf(r).NameKey], _localization[g.TitleKey])))
         ])
@@ -185,7 +188,8 @@ public sealed partial class AppearanceSettingsViewModel : ObservableObject,
 
     public void ApplySearch(string query)
     {
-        var hidden = SettingsSearch.HiddenKeys(SearchGroups, query, GroupKey, out _);
+        _lastQuery = query;
+        var hidden = _page.Merge(SettingsSearch.HiddenKeys(SearchGroups, query, GroupKey, out _));
         foreach (var group in _groups)
         {
             foreach (var row in group.Rows) row.IsVisible = !hidden.Contains(row.SearchKey);
@@ -194,6 +198,47 @@ public sealed partial class AppearanceSettingsViewModel : ObservableObject,
 
         HiddenKeys = hidden;
         OnPropertyChanged(nameof(HiddenKeys));
+    }
+
+    /// <summary>Hides the group the page on screen does not show: Display draws the interface group, Colours the colours.</summary>
+    public void ShowOnly(IReadOnlySet<string>? rows)
+    {
+        _page.ShowOnly(rows, SearchGroups);
+        ApplySearch(_lastQuery);
+    }
+
+    public void ShowPageGroups(IReadOnlySet<int> offPage)
+    {
+        _page.Set(offPage);
+        ApplySearch(_lastQuery);
+    }
+
+    /// <summary>Scale and the home hero are group 0; the string palette and the colour overrides are group 1.</summary>
+    public int GroupOf(string setting) => setting[Prefix.Length..] switch
+    {
+        nameof(UiScaleChoiceIndex) or nameof(AnimatedHomeHero) => 0,
+        _ => 1
+    };
+
+    /// <summary>
+    ///     Resetting the colours puts the persisted theme back (a full <see cref="Revert" />) and keeps the scale and
+    ///     home-hero edits; resetting the interface group only reloads those two, so a colour preview survives.
+    /// </summary>
+    public void ResetGroups(IReadOnlySet<int> groups)
+    {
+        var keepScale = UiScaleChoiceIndex;
+        var keepHero = AnimatedHomeHero;
+        if (groups.Contains(1)) Revert();
+        if (groups.Contains(0))
+        {
+            var config = _config.LoadAppConfig();
+            UiScaleChoiceIndex = _scale.IndexFor(config.UiScaleAuto, _scale.Clamp(config.UiScale));
+            AnimatedHomeHero = config.AnimatedHomeHero;
+            return;
+        }
+
+        UiScaleChoiceIndex = keepScale;
+        AnimatedHomeHero = keepHero;
     }
 
     public void Dispose() => _session.PropertyChanged -= OnSessionChanged;
@@ -271,8 +316,8 @@ public sealed partial class AppearanceSettingsViewModel : ObservableObject,
     {
         _previewDirty = true;
         _theme.SetHex(tokenKey, hex);
-        var row = _groups.SelectMany(g => g.Rows).First(r => r.TokenKey == tokenKey);
-        row.Refresh(row.Name, _theme.GetHex(tokenKey));
+        // Every row, not just the edited one: an unset 8th string follows the 7th.
+        foreach (var row in _groups.SelectMany(g => g.Rows)) row.Refresh(row.Name, _theme.GetHex(row.TokenKey));
         OnPropertyChanged(nameof(UnsavedSettings));
     }
 

@@ -17,10 +17,10 @@ public sealed partial class ToneDesignerViewModelTests
     }
 
     private static Task ImportFile(ToneDesignerViewModel vm) =>
-        ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)vm.ImportToneFileCommand).ExecuteAsync(null);
+        ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)vm.ImportCommand).ExecuteAsync(null);
 
     [Fact]
-    public async Task ImportingAProjectFile_AddsItsTonesAsOneUndoStep_AndSkipsKeysTheProjectHas()
+    public async Task AProjectFileWithSeveralTones_IsListed_AndAddAllIsOneUndoStep_NamingTheKeysTheProjectHas()
     {
         var project = CreateProject();
         project.ToneDefinitions.Add(AuthoredTone("guitar", "Mine"));
@@ -31,6 +31,11 @@ public sealed partial class ToneDesignerViewModelTests
         var undoDepth = harness.History.GetUndoSteps().Count;
 
         await ImportFile(vm);
+        Assert.Equal(["GUITAR", "bass", "lead"], vm.ImportedTones.Select(t => t.Key));
+        Assert.Equal(["guitar"], project.ToneDefinitions.Select(t => t.Key));
+        Assert.Equal(undoDepth, harness.History.GetUndoSteps().Count);
+
+        vm.AddAllImportedCommand.Execute(null);
 
         Assert.Equal(["guitar", "bass", "lead"], project.ToneDefinitions.Select(t => t.Key));
         Assert.Equal("Mine", project.ToneDefinitions[0].Name);

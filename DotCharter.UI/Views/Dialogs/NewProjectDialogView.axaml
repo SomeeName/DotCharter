@@ -23,50 +23,20 @@
                     </Border>
                     <StackPanel Grid.Column="1">
                         <TextBlock Theme="{DynamicResource DialogTitleText}" Classes="DialogTitle" Text="{localization:Loc Dialog_NewProject_Title}" />
-                        <TextBlock Theme="{DynamicResource DialogSubtitleText}" Classes="DialogSubtitle" IsVisible="{Binding IsChooserStage}"
-                                   Text="{localization:Loc Dialog_NewProject_ChooseSubtitle}" />
                         <TextBlock Theme="{DynamicResource DialogSubtitleText}" Classes="DialogSubtitle" IsVisible="{Binding IsFormStage}"
                                    Text="{localization:Loc Dialog_NewProject_FormSubtitle}" />
                     </StackPanel>
                 </Grid>
 
-                <ScrollViewer Grid.Row="1" Classes="DialogBody">
-                    <StackPanel>
-                        <!-- Stage 1: pick audio, or start empty. The audio route is
-                             the recommended one and says WHY on its own face — the
-                             tags it reads are the reason to take it, and as a
-                             one-line button that reason was nowhere on the screen.
-                             "Start without audio" is a real second choice, so it is
-                             a button and not a link. -->
-                        <StackPanel Spacing="{DynamicResource FireSpaceLg}" IsVisible="{Binding IsChooserStage}">
-                            <Button AutomationProperties.Name="{localization:Loc Dialog_NewProject_ChooseAudio}" x:Name="ChooseAudio" Theme="{DynamicResource PrimaryButton}" Classes="Primary"
-                                    Command="{Binding ChooseAudioCommand}"
-                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                    MinHeight="84" Padding="18,12">
-                                <StackPanel Spacing="{DynamicResource FireSpaceXxs}">
-                                    <TextBlock Text="{localization:Loc Dialog_NewProject_ChooseAudio}"
-                                               FontFamily="{DynamicResource FireFontDisplay}"
-                                               FontSize="{DynamicResource FireSizeCardTitle}"
-                                               FontWeight="{DynamicResource FireWeightDisplay}"
-                                               HorizontalAlignment="Center" />
-                                    <!-- Opacity, not a colour: the button's own
-                                         foreground is whatever the primary look
-                                         gives it, and a second literal would be a
-                                         hard-coded colour on a lit surface. -->
-                                    <TextBlock x:Name="ChooseAudioSub" Opacity="0.78"
-                                               Text="{localization:Loc Dialog_NewProject_ChooseAudio_Sub}"
-                                               FontSize="{DynamicResource FireSizeMeta}"
-                                               TextWrapping="Wrap" TextAlignment="Center"
-                                               HorizontalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="StartWithoutAudio" Theme="{DynamicResource SubtleButton}" Classes="Subtle"
-                                    Command="{Binding StartWithoutAudioCommand}"
-                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                    MinHeight="44"
-                                    Content="{localization:Loc Dialog_NewProject_StartWithoutAudio}" />
-                        </StackPanel>
+                <!-- The crop step takes the body's place, outside the scrolling
+                     pane, so the wheel zooms the picture instead of scrolling. -->
+                <Border Grid.Row="1" Padding="{DynamicResource FirePadCard}"
+                        IsVisible="{Binding Cover.IsCropping}">
+                    <views:CoverCropView x:Name="NewProjectCoverCrop" DataContext="{Binding Cover.Crop}" />
+                </Border>
 
+                <ScrollViewer Grid.Row="1" Classes="DialogBody" IsVisible="{Binding !Cover.IsCropping}">
+                    <StackPanel>
                         <!-- Reading tags + cover art off-thread. -->
                         <StackPanel Theme="{DynamicResource DlgBusyPanel}" Classes="DlgBusy" IsVisible="{Binding IsExtracting}">
                             <ProgressBar />
@@ -74,16 +44,11 @@
                                        Text="{localization:Loc Dialog_NewProject_ReadingTags}" />
                         </StackPanel>
 
-                        <!-- Stage 2: editable metadata form. -->
+                        <!-- The editable metadata form, filled from the picked file. -->
                         <StackPanel IsVisible="{Binding IsFormStage}">
-                            <Border IsVisible="{Binding HasCoverArt}" HorizontalAlignment="Center"
-                                    Width="96" Height="96" ClipToBounds="True"
-                                    CornerRadius="{DynamicResource FireRadiusCard}"
-                                    BorderBrush="{DynamicResource FireBorder}" BorderThickness="1"
-                                    Margin="{DynamicResource FireGapRowLg}">
-                                <Image AutomationProperties.AccessibilityView="Raw" Source="{Binding CoverArtPng, Converter={x:Static converters:PngBytesToBitmapConverter.Instance}}"
-                                       Stretch="UniformToFill" />
-                            </Border>
+                            <!-- The audio's own cover, or the drop hint: click to pick,
+                                 drop an image, Remove. -->
+                            <views:CoverArtTile x:Name="NewProjectCover" DataContext="{Binding Cover}" />
 
                             <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,240">
                                 <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
@@ -108,7 +73,7 @@
                                 <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
                                            TextWrapping="Wrap"
                                            Text="{localization:Loc Dialog_NameSuggestion}" />
-                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource SecondaryButton}" Classes="Secondary"
+                                <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide"
                                         HorizontalAlignment="Stretch"
                                         Command="{Binding ApplyNameSuggestionCommand}"
                                         Content="{localization:Loc Dialog_ApplyNameSuggestion}" />
@@ -143,26 +108,29 @@
 
                 <Border Theme="{DynamicResource DialogFooterBorder}" Grid.Row="2" Classes="DialogFooter">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                        <StackPanel Theme="{DynamicResource DlgActionsLeftPanel}" Grid.Column="0" Classes="DlgActionsLeft">
-                            <!-- Stage 1 has no Back, so the slot says what the
-                                 chooser will open instead — read off the same
-                                 AudioFileTypes list the picker filters on. -->
-                            <TextBlock x:Name="AcceptedFormats" IsVisible="{Binding IsChooserStage}"
-                                       Text="{Binding AcceptedAudioFormats}"
-                                       FontFamily="{DynamicResource FireFontMono}"
-                                       FontSize="{DynamicResource FireSizeMicro}"
-                                       LetterSpacing="{DynamicResource FireTrackMicro}"
-                                       Foreground="{DynamicResource FireTextFaint}"
-                                       VerticalAlignment="Center" />
-                            <Button Classes="DlgLink" Content="{localization:Loc Action_Back}"
-                                    Command="{Binding BackCommand}" IsVisible="{Binding IsFormStage}" />
+                        <StackPanel Theme="{DynamicResource DlgActionsLeftPanel}" Grid.Column="0" Classes="DlgActionsLeft"
+                                    IsVisible="{Binding !Cover.IsCropping}">
+                            <!-- The audio is picked before the dialog opens; this
+                                 opens the OS picker again straight from the form. A
+                                 picked file re-reads the tags, a cancelled one
+                                 changes nothing. -->
+                            <Button x:Name="ChangeAudio" Classes="DlgLink" Content="{localization:Loc Dialog_NewProject_ChangeAudio}"
+                                    Command="{Binding ChangeAudioCommand}" IsVisible="{Binding IsFormStage}" />
                         </StackPanel>
-                        <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="2" Classes="DlgActions">
-                            <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Action_Cancel}"
+                        <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="2" Classes="DlgActions" IsVisible="{Binding !Cover.IsCropping}">
+                            <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
                                     Command="{Binding CancelCommand}" IsCancel="True" />
                             <Button Classes="DlgAction Primary" Content="{localization:Loc Action_Create}"
-                                    Command="{Binding CreateCommand}" IsVisible="{Binding IsFormStage}"
-                                    IsDefault="True" />
+                                    Command="{Binding CreateCommand}"
+                                    IsDefault="True" IsVisible="{Binding IsFormStage}" />
+                        </StackPanel>
+                        <!-- While the crop step is open the footer keeps its place and offers
+                             the step's own actions: one Cancel (back to the form) and Use this crop. -->
+                        <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="2" Classes="DlgActions" IsVisible="{Binding Cover.IsCropping}">
+                            <Button x:Name="CropCancel" Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
+                                    Command="{Binding Cover.Crop.CancelCommand}" />
+                            <Button x:Name="CropApply" Classes="DlgAction Primary" Content="{localization:Loc Dialog_Cover_Use}"
+                                    Command="{Binding Cover.Crop.ApplyCommand}" />
                         </StackPanel>
                     </Grid>
                 </Border>

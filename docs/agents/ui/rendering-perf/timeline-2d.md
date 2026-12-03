@@ -105,10 +105,7 @@ Part of the rendering/perf reference. Router: [../rendering-perf-detail.md](../r
   `ChordFlags.EditTarget` (at every density — at Marks LOD there is no panel) and a
   bar with `RenderHandShape.IsEditTarget` get four `EditTarget`-coloured corner
   brackets just outside them (`NoteLayer.DrawCornerBrackets`, shared by
-  `HandShapeLayer`); a preview bar never does. **The AI chart pass review (#506)**
-  marks anchors too: `FretAnchorLayer` draws a live anchor the review replaces at
-  `FretAnchorLayer.ReplacedAlpha` and the proposed anchors LAST, in the
-  `EditTarget` colour, so a proposal on a live anchor reads "this becomes that".
+  `HandShapeLayer`); a preview bar never does.
   Pinned by `EditTargetLayerTests`.
 - **A repeat chord draws as the chord it repeats, DIMMED (#487, #564):**
   `ChordFlags.Repeat` (the export's decision, see

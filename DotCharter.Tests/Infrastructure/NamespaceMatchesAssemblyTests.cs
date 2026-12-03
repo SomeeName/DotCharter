@@ -1,6 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using DotCharter.Analysis.AudioToChart;
+using DotCharter.Analysis.BeatMap;
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.PlayMode;
 using DotCharter.Presentation.Fakes;
@@ -48,7 +48,7 @@ public sealed class NamespaceMatchesAssemblyTests
     {
         "DotCharter.Core" => typeof(Chord).Assembly,
         "DotCharter.Localization" => typeof(LocalizationService).Assembly,
-        "DotCharter.Analysis" => typeof(ChartAudioLintAnalyzer).Assembly,
+        "DotCharter.Analysis" => typeof(BeatMapAnalyzer).Assembly,
         "DotCharter.Rendering" => typeof(Fretboard3DEngine).Assembly,
         "DotCharter.Tone" => typeof(RigConfig).Assembly,
         "DotCharter.Services" => typeof(ProjectState).Assembly,

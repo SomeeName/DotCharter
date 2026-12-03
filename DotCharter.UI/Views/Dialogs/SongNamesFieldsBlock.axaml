@@ -18,7 +18,7 @@
               IsVisible="{Binding HasOriginalScriptOffer}">
             <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgDescText}" Grid.Column="0" Classes="DlgDesc"
                        TextWrapping="Wrap" Text="{localization:Loc Dialog_OriginalScriptOffer}" />
-            <Button VerticalAlignment="Center" Grid.Column="1" Width="{Binding FieldWidth, ElementName=Root}" Theme="{DynamicResource SecondaryButton}" Classes="Secondary"
+            <Button VerticalAlignment="Center" Grid.Column="1" Width="{Binding FieldWidth, ElementName=Root}" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Wide"
                     HorizontalAlignment="Stretch" Command="{Binding MoveToOriginalScriptCommand}"
                     Content="{localization:Loc Dialog_OriginalScriptMove}" />
         </Grid>

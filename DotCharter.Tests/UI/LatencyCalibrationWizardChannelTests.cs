@@ -72,8 +72,11 @@ public sealed class LatencyCalibrationWizardChannelTests
             return true;
         }
 
+        public bool ThrowOnOverride { get; set; }
+
         public void SetLiveInputOverride(LiveInputSeatLayout layout)
         {
+            if (ThrowOnOverride) throw new InvalidOperationException("the routing write failed");
             Overrides.Add(layout);
             RoutedChannel = layout.Channels[0];
         }
@@ -240,5 +243,49 @@ public sealed class LatencyCalibrationWizardChannelTests
         Assert.Single(engine.Overrides);
         vm.CancelCommand.Execute(null);
         Assert.Equal(1, engine.Restores);
+    }
+
+    // ---- the clap volume (#1064): calibration hears the clap at the built-in level ----
+
+    [Fact]
+    public void AMeasurement_ClapsAtFullLevel_WithTheUserClapAt0_AndGivesTheLevelBack()
+    {
+        var (vm, engine, _) = Build(clickOnChannel: 1);
+        engine.SetClickVolumes(1.0, 0.0);
+
+        RunToCompletion(vm, engine);
+
+        Assert.True(vm.JudgingMeasured, $"not measured: {vm.JudgingStatus}");
+        Assert.NotEmpty(engine.CalibrationClapLevels);
+        Assert.All(engine.CalibrationClapLevels, level => Assert.Equal(1.0, level));
+        Assert.Equal(0, engine.FullClapHolds);
+        Assert.Equal(0.0, engine.ClapLevelSent);
+    }
+
+    [Fact]
+    public void Cancel_MidRun_GivesTheUserClapLevelBack()
+    {
+        var (vm, engine, _) = Build(clickOnChannel: 1);
+        engine.SetClickVolumes(1.0, 0.1);
+        vm.MeasureJudgingCommand.Execute(null);
+        Assert.Equal(1.0, engine.ClapLevelSent);
+
+        vm.CancelCommand.Execute(null);
+
+        Assert.Equal(0, engine.FullClapHolds);
+        Assert.Equal(0.1, engine.ClapLevelSent);
+    }
+
+    [Fact]
+    public void AFailedStart_GivesTheUserClapLevelBack()
+    {
+        var (vm, engine, _) = Build(clickOnChannel: 1);
+        engine.SetClickVolumes(1.0, 0.0);
+        engine.ThrowOnOverride = true;
+
+        Assert.ThrowsAny<Exception>(() => vm.MeasureJudgingCommand.Execute(null));
+
+        Assert.Equal(0, engine.FullClapHolds);
+        Assert.False(vm.IsMeasuringJudging);
     }
 }

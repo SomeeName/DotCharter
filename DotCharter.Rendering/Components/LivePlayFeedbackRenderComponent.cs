@@ -158,7 +158,7 @@ public class LivePlayFeedbackRenderComponent : IRenderable
         else if (ev.IsChord || ev.StringIndex < 0)
             tint = Color.FromArgb(255, 240, 248, 255);
         else
-            tint = FretboardConstants.StringColorFor(ev.StringIndex, context.Snapshot.StringCount);
+            tint = FretboardConstants.StringColorFor(ev.StringIndex, context.Snapshot.StringColors);
 
         return new Marker
         {

@@ -136,9 +136,9 @@
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
                             Spacing="{DynamicResource FireSpaceLg}">
-                    <Button Theme="{DynamicResource SubtleButton}" Classes="Subtle" Content="{localization:Loc Diagnostics_Refresh}"
+                    <Button Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row" Content="{localization:Loc Diagnostics_Refresh}"
                             Command="{Binding RefreshCommand}" />
-                    <Button Theme="{DynamicResource PrimaryButton}" Classes="Primary" Content="{localization:Loc Diagnostics_ExportBundle}"
+                    <Button Theme="{DynamicResource FirePrimaryButton}" Classes="FirePrimary Wide" Content="{localization:Loc Diagnostics_ExportBundle}"
                             Command="{Binding ExportBundleCommand}" />
                 </StackPanel>
             </Grid>

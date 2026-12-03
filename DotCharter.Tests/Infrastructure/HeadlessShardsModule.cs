@@ -35,7 +35,8 @@ internal static class HeadlessShardsModule
             info.ArgumentList.Add(argument);
 
         // #608: both pipes drain concurrently under one cap (a deadlock detector for a hung child, never a budget).
-        var result = BoundedProcess.TryRun(info, TimeSpan.FromMinutes(2), "powershell (HeadlessShards)");
+        // Ten minutes: the slowest real-shard probe waits out a 300 s deadlock detector plus its kill (#1127).
+        var result = BoundedProcess.TryRun(info, TimeSpan.FromMinutes(10), "powershell (HeadlessShards)");
         if (result is null)
         {
             Assert.Skip("Windows PowerShell is not available, so the shard module cannot be executed here.");

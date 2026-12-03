@@ -34,6 +34,9 @@ public partial class App
         // Dispose never runs here, so clear recovery evidence before flushing logs.
         try { (Services?.GetService<ICrashRecoveryService>())?.NotifyCleanShutdown(); }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Shutdown] Recovery clear failed: {ex.Message}"); }
+        // A click level saves once its slider rests; hand a waiting one to the
+        // config now, before the config flush below writes it out.
+        SaveWaitingClickLevels(_transport, Services?.GetService<IAppLogger>());
         // Config saves are COALESCED (JsonConfigurationService arms a debounced
         // background write instead of paying fsync on the UI thread), and this
         // path TerminateProcess-es — so without this line every setting changed
@@ -89,6 +92,19 @@ public partial class App
             logger?.Warning(AppLogCategory.Audio, "Shutdown: flushing the chart synth instrument saves failed.", ex);
         }
     }
+    /// <summary>The transport view model once startup has built it, so the exit
+    /// paths can save a click level still waiting on its slider.</summary>
+    private static ViewModels.Editor.TransportViewModel? _transport;
+
+    /// <summary>Disposes the transport's click levels, which saves a waiting level to
+    /// the config; the caller flushes the config right after. The container is never
+    /// disposed on the hard exit, so this cannot wait for it.</summary>
+    private static void SaveWaitingClickLevels(ViewModels.Editor.TransportViewModel? transport, IAppLogger? logger)
+    {
+        try { transport?.ClickVolumes.Dispose(); }
+        catch (Exception ex) { logger?.Warning(AppLogCategory.Audio, "Shutdown: saving the click levels failed.", ex); }
+    }
+
     private static int _cleanShutdown;
 
     /// <summary>
@@ -133,9 +149,11 @@ public partial class App
             var logger = Services?.GetService<IAppLogger>();
             var config = Services?.GetService<IConfigurationService>();
             var instruments = _chartSynthInstruments;
+            var transport = _transport;
             RunCleanShutdown(
                 () =>
                 {
+                    SaveWaitingClickLevels(transport, logger);
                     config?.Flush();
                     FlushChartSynthInstruments(instruments, logger);
                 },

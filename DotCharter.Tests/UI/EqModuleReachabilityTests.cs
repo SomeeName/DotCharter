@@ -190,13 +190,13 @@ public sealed class EqModuleReachabilityTests
         // Each `<Slider` element up to its own closing bracket — `\b(?!\.)`
         // excludes the property-element form (`<Slider.Foreground>`), which is a
         // setter on the slider above it and not a slider of its own.
-        var sliders = Regex.Matches(markup, @"<Slider\b(?!\.)[^>]*>", RegexOptions.Singleline)
+        var sliders = Regex.Matches(markup, @"<(?:Slider|\w+:MixLevelRow)\b(?!\.)[^>]*>", RegexOptions.Singleline)
             .Select(m => m.Value)
             .ToList();
 
         Assert.NotEmpty(sliders);
         Assert.All(sliders, slider =>
-            Assert.True(slider.Contains("ResetOnDoubleClick.", StringComparison.Ordinal),
+            Assert.True(slider.Contains("ResetOnDoubleClick.", StringComparison.Ordinal) || slider.Contains("ResetCommand=", StringComparison.Ordinal) || slider.Contains("ResetValue=", StringComparison.Ordinal),
                 $"{file} has a slider with no reset declaration:\n{slider}"));
     }
 }

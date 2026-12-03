@@ -69,7 +69,7 @@ public sealed class SevenStringGutterColourUiPerfSmokeTests
                     var centre = layout.LaneCentreFor(i);
                     var tick = Assert.Single(ticks, d => Math.Abs(d.Geometry!.Bounds.Center.Y - centre) < 0.5);
                     got.Add(Hex(((ISolidColorBrush)tick.Brush!).Color));
-                    want.Add(Hex(ChartTheme.StringBrushFor(i, stringCount).Color));
+                    want.Add(Hex(ChartTheme.StringBrushFor(i, StringColorLayout.Standard(stringCount)).Color));
                 }
 
                 Assert.Equal(want, got);
@@ -81,6 +81,56 @@ public sealed class SevenStringGutterColourUiPerfSmokeTests
                     Assert.Equal(Hex(ChartTheme.BaseStringColors[StringColorSlots.SeventhStringSlot]), got[stringCount - 7]);
                 if (stringCount > 7)
                     Assert.Equal(Hex(ChartTheme.BaseStringColors[StringColorSlots.EighthStringSlot]), got[0]);
+            }
+            finally
+            {
+                window.Content = null;
+                window.Close();
+            }
+        }, CancellationToken.None);
+    }
+
+    /// <summary>
+    ///     #1088: a B-E-A-D-G bass colours its low B with the 7th-string grey and keeps E red, A
+    ///     yellow, D blue and G orange, read off the gutter's own string ticks.
+    /// </summary>
+    [Fact]
+    public async Task LowBFiveStringBass_LowBIsGrey_AndELaneIsRed()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            var bass = new Arrangement
+            {
+                Name = "Bass", ArrangementType = ArrangementType.Bass, StringCount = 5,
+                Tuning = ["B", "E", "A", "D", "G"]
+            };
+            foreach (var step in new[] { -5, -5, -5, -5, -4 }) bass.TuningPitches.Add(new TuningOffset(step));
+            var editor = CreateEditor(bass);
+            var renderer = new ChartRenderer();
+            var gutter = new TimelineGutterControl { Renderer = renderer, Editor = editor };
+            var window = new Window { Width = Width, Height = Height, Content = gutter };
+            window.Show();
+            try
+            {
+                for (var pass = 0; pass < 3; pass++) window.UpdateLayout();
+                Assert.True(gutter.Bounds is { Width: > 1, Height: > 1 }, $"the gutter laid out as {gutter.Bounds}");
+                SaveCapture(gutter, "gutter-low-b-bass.png");
+
+                var layout = TimelineGutterLayout.For(gutter.Bounds.Height, renderer.TopRibbon, 5,
+                    renderer.InvertStrings, renderer.BottomMargin);
+                var group = new DrawingGroup();
+                using (var ctx = group.Open()) gutter.Render(ctx);
+                var ticks = group.Children.OfType<GeometryDrawing>()
+                    .Where(d => d.Geometry?.Bounds is { Width: 3, Height: 18 } && d.Brush is ISolidColorBrush)
+                    .ToList();
+                var got = Enumerable.Range(0, 5).Select(i =>
+                {
+                    var centre = layout.LaneCentreFor(i);
+                    var tick = Assert.Single(ticks, d => Math.Abs(d.Geometry!.Bounds.Center.Y - centre) < 0.5);
+                    return Hex(((ISolidColorBrush)tick.Brush!).Color);
+                }).ToList();
+                int[] slots = [StringColorSlots.SeventhStringSlot, 0, 1, 2, 3];
+                Assert.Equal(slots.Select(slot => Hex(ChartTheme.BaseStringColors[slot])), got);
             }
             finally
             {
@@ -115,18 +165,19 @@ public sealed class SevenStringGutterColourUiPerfSmokeTests
         _ => ["E", "A", "D", "G", "B", "e"]
     };
 
-    private static ChartEditorViewModel CreateEditor(int stringCount)
+    private static ChartEditorViewModel CreateEditor(int stringCount) => CreateEditor(new Arrangement
+    {
+        Name = "Lead", ArrangementType = ArrangementType.Lead, StringCount = stringCount,
+        Tuning = TuningFor(stringCount)
+    });
+
+    private static ChartEditorViewModel CreateEditor(Arrangement arrangement)
     {
         var logger = new FakeAppLogger();
         var state = App.Services?.GetService<ProjectState>() ?? new ProjectState();
         var selection = new SelectionService();
         var config = new FakeConfigurationService();
         var project = new ChartProject();
-        var arrangement = new Arrangement
-        {
-            Name = "Lead", ArrangementType = ArrangementType.Lead, StringCount = stringCount,
-            Tuning = TuningFor(stringCount)
-        };
         arrangement.Levels.Add(new ChartLevel());
         project.Arrangements.Add(arrangement);
         state.ActiveProject = project;

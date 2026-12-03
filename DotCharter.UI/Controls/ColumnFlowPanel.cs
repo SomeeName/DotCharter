@@ -37,6 +37,10 @@ public sealed class ColumnFlowPanel : Panel
     public static readonly StyledProperty<double> SpacingProperty =
         AvaloniaProperty.Register<ColumnFlowPanel, double>(nameof(Spacing), 6);
 
+    /// <summary>Always one card at a time under the page buttons, at any width (a plain tab bar over a full-width list).</summary>
+    public static readonly StyledProperty<bool> AlwaysPagedProperty =
+        AvaloniaProperty.Register<ColumnFlowPanel, bool>(nameof(AlwaysPaged));
+
     /// <summary>The height of the page buttons' row (px), the design's 28 px target.</summary>
     public const double PagerHeight = 28;
 
@@ -54,7 +58,7 @@ public sealed class ColumnFlowPanel : Panel
     private ColumnFlowCard? _cueCard;
     private bool _cueFits;
 
-    static ColumnFlowPanel() => AffectsMeasure<ColumnFlowPanel>(SpacingProperty);
+    static ColumnFlowPanel() => AffectsMeasure<ColumnFlowPanel>(SpacingProperty, AlwaysPagedProperty);
 
     public ColumnFlowPanel()
     {
@@ -71,6 +75,12 @@ public sealed class ColumnFlowPanel : Panel
     }
 
     /// <summary>The tier and plan of the last measure — the test hook.</summary>
+    public bool AlwaysPaged
+    {
+        get => GetValue(AlwaysPagedProperty);
+        set => SetValue(AlwaysPagedProperty, value);
+    }
+
     internal ColumnFlowTier Tier { get; private set; } = ColumnFlowTier.Small;
 
     internal ColumnFlowPlan Plan => _plan;
@@ -129,7 +139,7 @@ public sealed class ColumnFlowPanel : Panel
     {
         _cards.Clear();
         _cards.AddRange(Children.Where(c => c.IsVisible && !IsChrome(c)));
-        Tier = ColumnFlowTiers.ForWidth(availableSize.Width);
+        Tier = AlwaysPaged ? ColumnFlowTier.Tiny : ColumnFlowTiers.ForWidth(availableSize.Width);
         _plan = ColumnFlowPages.Plan(Tier, ColumnFlowTiers.IsShort(availableSize.Height), _cards.Count, _current is null ? -1 : _cards.IndexOf(_current));
 
         var paged = _plan.Pages.Select(i => _cards[i]).ToList();

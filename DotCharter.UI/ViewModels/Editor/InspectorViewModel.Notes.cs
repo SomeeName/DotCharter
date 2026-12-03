@@ -68,6 +68,7 @@ public partial class InspectorViewModel
         // The strings BEFORE the string index: the String picker's items are
         // built from them and its SelectedIndex is the index.
         NoteStringCount = _chartEditor.ActiveArrangement?.Tuning.Length ?? 6;
+        NoteColorLayout = StringColorLayout.Of(_chartEditor.ActiveArrangement);
         NoteTuningNames = TuningDisplayNames.For(_chartEditor.ActiveArrangement);
         NoteStringIndex = SelectedNote.StringIndex;
         NoteFret = SelectedNote.Fret;

@@ -55,6 +55,11 @@ public sealed class TimelineLaneMenuUiPerfSmokeTests
             var ribbon = renderer.CurrentRibbon!;
             ribbon.ShowAllLanes();
             ribbon.ForceLyrics = false; // the toggles were not touched by the user: only auto-hide decides
+            var showlights = renderer.Editor.Showlights;
+            var savedShowlights = showlights.ToList();
+            showlights.Clear();
+            Assert.True(renderer.TopRibbon.ShowShowlights, "Show all rows did not keep the empty SHOWLIGHTS row");
+            ribbon.ForceShowlights = false;
             ribbon.AutoHideEmpty = true;
             ribbon.CompactRows = false;
             Assert.False(renderer.TopRibbon.ShowTones, "one tone did not auto-hide the TONES lane");
@@ -68,7 +73,7 @@ public sealed class TimelineLaneMenuUiPerfSmokeTests
                 Assert.True(menu.Bounds is { Width: > 200, Height: > 0 }, $"the lane menu measured {menu.Bounds}");
 
                 var rows = menu.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("LaneRow")).ToList();
-                Assert.Equal(9, rows.Count);
+                Assert.Equal(10, rows.Count);
                 Assert.All(rows, r => Assert.True(r.Bounds.Height >= 24, $"lane row {r.Name} is {r.Bounds.Height:0.#} px tall"));
 
                 var tones = NarrowWidthLayout.Named<ToggleButton>(menu, "LaneTones");
@@ -80,6 +85,18 @@ public sealed class TimelineLaneMenuUiPerfSmokeTests
                 var lyrics = NarrowWidthLayout.Named<ToggleButton>(menu, "LaneLyrics");
                 Assert.Equal(LocalizationService.Instance["TimelineLanes_HiddenEmpty"], lyrics.Tag);
                 Assert.Contains("AutoHidden", lyrics.Classes);
+
+                // No showlights: SHOWLIGHTS auto-hides with the same reason, and its first cue brings it back.
+                var lights = NarrowWidthLayout.Named<ToggleButton>(menu, "LaneShowlights");
+                Assert.True(lights.Bounds.Height >= 24, "the SHOWLIGHTS lane row did not measure");
+                Assert.False(renderer.TopRibbon.ShowShowlights, "an empty SHOWLIGHTS row did not auto-hide");
+                Assert.Equal(LocalizationService.Instance["TimelineLanes_HiddenEmpty"], lights.Tag);
+                showlights.Add(new Showlight { Type = "FOG_GREEN", Note = 24 });
+                Assert.True(renderer.TopRibbon.ShowShowlights, "a showlight did not bring the SHOWLIGHTS row back");
+                ribbon.CompactRows = true;
+                Assert.Equal(RibbonLayout.CompactRowHeight, renderer.TopRibbon.RowPitch);
+                ribbon.CompactRows = false;
+                showlights.Clear();
 
                 // Compact rows from the menu: the ribbon gets shorter, the note lanes taller.
                 var before = renderer.TopRibbon.TotalHeight;
@@ -99,6 +116,8 @@ public sealed class TimelineLaneMenuUiPerfSmokeTests
             {
                 target.Flyout.Hide();
                 ribbon.CompactRows = false;
+                showlights.Clear();
+                foreach (var light in savedShowlights) showlights.Add(light);
                 NarrowWidthLayout.Settle(window);
             }
 
@@ -119,7 +138,7 @@ public sealed class TimelineLaneMenuUiPerfSmokeTests
             Assert.True(compact.TotalHeight < normal.TotalHeight);
 
             var mono = new Typeface(new FontFamily("avares://DotCharter.Tone.UI/Assets/Fonts#JetBrains Mono"));
-            foreach (var key in new[] { "Ribbon_Tones", "Ribbon_Sections", "Ribbon_Phrases", "Ribbon_Lyrics", "Timeline_Gutter_Measures" })
+            foreach (var key in new[] { "Ribbon_Tones", "Ribbon_Sections", "Ribbon_Phrases", "Ribbon_Lyrics", "Ribbon_Showlights", "Timeline_Gutter_Measures" })
             {
                 var text = new FormattedText(LocalizationService.Instance[key].ToUpperInvariant(), CultureInfo.InvariantCulture,
                     FlowDirection.LeftToRight, mono, TimelineGutterControl.CaptionSize, Brushes.White);

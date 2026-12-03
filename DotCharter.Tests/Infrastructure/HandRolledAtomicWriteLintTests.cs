@@ -27,7 +27,6 @@ public sealed class HandRolledAtomicWriteLintTests
 
     private static readonly (string File, int Count, string Reason)[] Allowed =
     [
-        ("DotCharter.Services/Ai/Chat/AiChatSaveAsCarry.cs", 1, "overwrite:false carry to a Save-As name; a clash must fail, not replace"),
         ("DotCharter.Services/Audio/LivePlay/PracticeProfileService.cs", 1, "one-time legacy-file migration, overwrite:false"),
         ("DotCharter.Services/Audio/StemSeparation/Cache/LegacyLibraryRekey.cs", 1, "overwrite:false re-key; never clobbers an existing archive"),
         ("DotCharter.Services/Audio/StemSeparation/Cache/StemCacheStore.cs", 2, "relocates an archive between cache keys, overwrite:false"),

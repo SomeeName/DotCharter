@@ -42,9 +42,25 @@ it back with `RsXmlSongReader` and grafts the levels, templates, phrases and eve
 points onto a clone, at the chart's own beat grid. The package builder
 (`RocksmithBuildOptions.DlcBuilderSteps`), the companion psarc and the DTRS XML bundle
 (so the `.rs2dlc` names XML that already has them) all run it; the project is never
-touched. Settings ▸ Files: `AppConfig.ExportApplyDlcBuilderFixes`,
-`ExportGenerateDynamicDifficulty` (both on), `ExportDdLevelCountMode` (Simple; MLModel
-selectable). A step that throws ships the arrangement as charted, with a warning.
+touched. Settings ▸ Files: `AppConfig.ExportApplyDlcBuilderFixes` (on),
+`ExportDdLevelCountMode` (Simple; MLModel selectable), `ExportXmlHardestLevelOnly` (off). A step that throws ships the arrangement as charted, with a warning, in the XML bundle; a package never does (below).
+
+**A `.psarc` always has dynamic difficulty; "Hardest level only" is for the XML (#1155).**
+`DlcBuilderSteps.FromConfig` (every package caller) always generates levels for a single-level
+arrangement. `DlcBuilderSteps.ForXml` (the DTRS XML bundle only) skips that when
+`AppConfig.ExportXmlHardestLevelOnly`, or the export dialog's box beside "Export DLC Builder
+project", asks for the hardest level only. Then `Export/HardestLevelCopy` merges the copy's levels with the
+editor's own squash before the fixes run, and clears a link whose note the merge left out. The
+box is remembered in `ExportDraft` when it differs from the setting; it never writes the setting.
+NOT covered, because they keep the document whole: `XmlChartSerializer` (saving a `.xml`
+document), `.rscp`, `.dcproj` and `.eof`. The retired `ExportGenerateDynamicDifficulty` is read once by
+`JsonConfigurationService`: off becomes the new option. Pinned by `HardestLevelExportTests` and
+`ExportXmlHardestLevelConfigTests`.
+In a package, if the steps throw for an arrangement that needs generated levels, `ApplyOrKeep(requireLevels: true)`
+tries the level generator alone (no fixes, with a warning); if that throws too, `DynamicDifficultyUnavailableException`
+stops the whole build (the per-arrangement catch does not take it), so nothing is written or replaced. The export
+dialog, the test export and the save companion show or log the exception's message. A multi-level arrangement, a vocal track and an
+arrangement without notes are not affected. Pinned by `DynamicDifficultyRequiredTests`.
 
 **The DLC Builder project export mirrors the packages (#1036).** The DTRS XML bundle and
 the `.rs2dlc` apply `LowBassTuningFix.ForPackage` like the `.psarc` (the dialog's box, or

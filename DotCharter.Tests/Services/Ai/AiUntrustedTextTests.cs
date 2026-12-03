@@ -1,7 +1,4 @@
-using DotCharter.Services.Ai.Generate;
-using DotCharter.Tests.Ai.Generate;
 using DotCharter.Tone.Ai;
-using DotCharter.Tone.Audio.Dsp.Tones;
 
 namespace DotCharter.Tests.Services.Ai;
 
@@ -72,25 +69,6 @@ public sealed class AiUntrustedTextTests
         Assert.DoesNotContain('\n', result.Preset.Name);
         Assert.DoesNotContain('\u0007', result.Preset.Description);
         Assert.DoesNotContain('\n', result.Preset.Description);
-    }
-
-    [Fact]
-    public void A_generated_rocksmith_tone_name_and_rationale_are_capped_and_have_no_control_characters()
-    {
-        var (amp, cab) = GenerateFakes.RealGuitarGear();
-        var json = $$$"""
-            {"name": "{{{new string('N', 5000)}}}\nFAKE LOG LINE", "descriptors": [], "volumeDb": -12,
-             "rationale": "{{{new string('r', 9000)}}}\u0007\nmore",
-             "amp": {"key": "{{{amp}}}"}, "cabinet": {"key": "{{{cab}}}"}}
-            """;
-
-        var tone = RsToneReplyReader.Read(json, "Tone_A", "Tone A", RsGearCatalog.Shared, out var rationale);
-
-        Assert.Equal(AiUntrustedText.MaxNameLength, tone.Name.Length);
-        Assert.Equal(AiUntrustedText.MaxRationaleLength, rationale.Length);
-        Assert.DoesNotContain('\n', tone.Name);
-        Assert.DoesNotContain('\n', rationale);
-        Assert.DoesNotContain('\u0007', rationale);
     }
 
     private static int Count(string text, string needle) => text.Split(needle).Length - 1;

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows.Input;
 using DotCharter.Core.Domain.Guitar;
+using DotCharter.Core.Utilities;
 using DotCharter.Presentation.Dialogs;
 
 namespace DotCharter.Presentation.Contracts.Editor;
@@ -69,6 +70,9 @@ public interface IShapeCleanupMerge : INotifyPropertyChanged
 
     int StringCount { get; }
 
+    /// <summary>The arrangement's string colour layout, so a low-B bass draws its B grey and its E red.</summary>
+    StringColorLayout ColorLayout { get; }
+
     bool IsIncluded { get; set; }
 }
 
@@ -83,6 +87,9 @@ public interface IShapeCleanupRemoval : INotifyPropertyChanged
     Chord DiagramChord { get; }
 
     int StringCount { get; }
+
+    /// <summary>The arrangement's string colour layout, so a low-B bass draws its B grey and its E red.</summary>
+    StringColorLayout ColorLayout { get; }
 
     bool IsIncluded { get; set; }
 }
@@ -108,6 +115,9 @@ public interface IShapeNearDuplicate : INotifyPropertyChanged
     Chord SecondChord { get; }
 
     int StringCount { get; }
+
+    /// <summary>The arrangement's string colour layout, so a low-B bass draws its B grey and its E red.</summary>
+    StringColorLayout ColorLayout { get; }
 
     /// <summary>Keep both, keep the first, keep the second; exactly one is selected, Keep both at first.</summary>
     IReadOnlyList<IShapeCleanupChoice> Choices { get; }

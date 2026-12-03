@@ -5,7 +5,7 @@ namespace DotCharter.Tests.UI;
 
 /// <summary>
 ///     The Song pane re-reads the whole project on EVERY committed edit, and it
-///     may not republish three bound collections when the answer did not move.
+///     may not republish its bound collections when the answer did not move.
 ///
 ///     <para>
 ///         <c>SongOverviewViewModel.Refresh</c> is subscribed to
@@ -14,9 +14,7 @@ namespace DotCharter.Tests.UI;
 ///         and Phrases collections and re-<c>Add</c> a fresh
 ///         <c>RenameableItem</c> per distinct name — one <c>CollectionChanged</c>
 ///         per item into three bound <c>ItemsControl</c>s, each of which drops
-///         and re-realizes every container for a <c>Reset</c> — plus fifteen
-///         <c>Replace</c> notifications into the key <c>ComboBox</c>'s
-///         <c>KeyOptions</c>. A note edit changes no tone, section or phrase NAME
+///         and re-realizes every container for a <c>Reset</c>. A note edit changes no tone, section or phrase NAME
 ///         and no count, so every one of those rebuilds published the identical
 ///         list.
 ///     </para>
@@ -38,7 +36,7 @@ public sealed class SongOverviewRefreshCostTests
 
     /// <summary>
     ///     An edit that changes nothing the pane shows raises nothing on any of
-    ///     its three bound collections.
+    ///     its bound collections.
     /// </summary>
     [Fact]
     public void AnEditThatChangesNothingThePaneShows_RepublishesNothing()
@@ -123,34 +121,14 @@ public sealed class SongOverviewRefreshCostTests
         Assert.Equal("Intr", vm.SectionsPanel.Groups[0].EditName);
     }
 
-    /// <summary>
-    ///     Flipping major↔minor still rewrites the key list — the two name
-    ///     tables differ, and the guard compares contents rather than assuming
-    ///     the list is constant.
-    /// </summary>
-    [Fact]
-    public void FlippingToMinor_StillRewritesTheKeyOptions()
-    {
-        var (vm, _, state) = NewPane();
-        state.ActiveProject = ProjectWith("Clean", "Intro", "riff1");
-        vm.Refresh();
-        var major = vm.KeyOptions.ToList();
-
-        vm.KeyIsMinor = true;
-
-        Assert.NotEqual(major, vm.KeyOptions.ToList());
-        Assert.Equal(major.Count, vm.KeyOptions.Count);
-    }
-
     // ---- fixture -------------------------------------------------------------
 
-    /// <summary>Counts every notification on all three bound collections.</summary>
+    /// <summary>Counts every notification on the bound collections.</summary>
     private static Func<int> CountEventsOn(SongOverviewViewModel vm)
     {
         var count = 0;
         ((INotifyCollectionChanged)vm.TonesPanel.Groups).CollectionChanged += (_, _) => count++;
         ((INotifyCollectionChanged)vm.SectionsPanel.Groups).CollectionChanged += (_, _) => count++;
-        ((INotifyCollectionChanged)vm.KeyOptions).CollectionChanged += (_, _) => count++;
         return () => count;
     }
 

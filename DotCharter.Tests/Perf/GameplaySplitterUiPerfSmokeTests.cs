@@ -128,7 +128,6 @@ public sealed class GameplaySplitterUiPerfSmokeTests
         vm.IsInspectorVisible = true;
         vm.IsPreviewVisible = true;
         vm.IsSheetMusicVisible = false;
-        vm.IsAiChatVisible = false;
         var previous = (state.ActiveProject, state.ActiveArrangement);
         NarrowWidthLayout.SeedSong(state);
         selection.ClearSelections();

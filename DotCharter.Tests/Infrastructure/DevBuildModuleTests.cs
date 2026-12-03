@@ -59,12 +59,39 @@ public sealed class DevBuildModuleTests : IDisposable
     [InlineData("-Processors 8 -AllCores", "unchanged|0|4|8 logical")]
     public void CpuPlan_DefaultsToHalfAndGoesWideOnlyOnRequest(string args, string expected)
     {
-        var plan = Run($"$p = Get-DevCpuPlan {args}\n'{{0}}|{{1:X}}|{{2}}|{{3}}' -f $p.Name, $p.Mask, $p.Shards, $p.Reason");
+        var plan = Run($"$env:DOTCHARTER_CPU_MASK = $null\n$p = Get-DevCpuPlan {args}\n'{{0}}|{{1:X}}|{{2}}|{{3}}' -f $p.Name, $p.Mask, $p.Shards, $p.Reason");
         var (name, mask, shards, reason) = (expected.Split('|')[0], expected.Split('|')[1], expected.Split('|')[2], expected.Split('|')[3]);
         var got = plan.Split('|');
         Assert.Equal([name, mask, shards], got[..3]);
         Assert.Contains(reason, got[3]);
     }
+
+    [Theory]
+    [InlineData("FF0000", "override|FF0000|4")]
+    [InlineData("0xFF0000", "override|FF0000|4")]
+    [InlineData("F00000", "override|F00000|2")]
+    [InlineData("100000", "override|100000|1")]
+    [InlineData("FFFFFF", "override|FFFFFF|8")]
+    public void CpuPlan_HonoursTheMaskOverrideWithAShardCountThatFitsIt(string mask, string expected)
+    {
+        var plan = Run($"$env:DOTCHARTER_CPU_MASK = '{mask}'\n$p = Get-DevCpuPlan -Processors 24 -AllCores\n'{{0}}|{{1:X}}|{{2}}|{{3}}' -f $p.Name, $p.Mask, $p.Shards, $p.Reason");
+        var got = plan.Split('|');
+        Assert.Equal(expected.Split('|'), got[..3]);
+        Assert.Contains("DOTCHARTER_CPU_MASK", got[3]);
+    }
+
+    [Theory]
+    [InlineData("xyz")]
+    [InlineData("0")]
+    [InlineData("0x")]
+    [InlineData("FF00 FF")]
+    public void CpuPlan_RejectsAnInvalidMaskOverrideWithAClearError(string mask) =>
+        Assert.Contains("DOTCHARTER_CPU_MASK must be a non-zero hex CPU mask", Run(
+            $"$env:DOTCHARTER_CPU_MASK = '{mask}'\ntry {{ $null = Get-DevCpuPlan -Processors 24; 'no error' }} catch {{ $_.Exception.Message }}"));
+
+    [Fact]
+    public void CpuPlan_BlankMaskOverrideMeansTheDefault() =>
+        Assert.Equal("half|FF00|4", Run("$env:DOTCHARTER_CPU_MASK = '  '\n$p = Get-DevCpuPlan -Processors 16\n'{0}|{1:X}|{2}' -f $p.Name, $p.Mask, $p.Shards"));
 
     [Theory]
     [InlineData("Idle")]

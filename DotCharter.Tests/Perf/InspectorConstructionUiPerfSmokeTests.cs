@@ -164,15 +164,15 @@ public sealed class InspectorConstructionUiPerfSmokeTests
             AttachAndLayoutStrip(view, () =>
             {
                 // The Song tab is design D's cards: at this 420 px (Tiny) pane every
-                // card is a page, the information first, each page button named by its
+                // card is a page, the sections first, each page button named by its
                 // card's title and one of them lit.
                 var song = view.GetVisualDescendants().OfType<SongInspectorView>().Single();
                 song.IsVisible = true;
                 view.UpdateLayout();
-                Assert.Equal(4, song.Cards.Children.OfType<ColumnFlowCard>().Count()); // information, sections, tones, phrases
-                Assert.Equal("SongInfoCard", Assert.Single(song.Cards.ShownCards).Name);
+                Assert.Equal(3, song.Cards.Children.OfType<ColumnFlowCard>().Count()); // sections, tones, phrases
+                Assert.Equal("SongSectionsCard", Assert.Single(song.Cards.ShownCards).Name);
                 var pages = song.Cards.Pager.Buttons;
-                Assert.Equal(4, pages.Count);
+                Assert.Equal(3, pages.Count);
                 Assert.All(pages, p => Assert.True(p.Bounds is { Width: > 8, Height: >= 27.5 }, $"a page button laid out as {p.Bounds}"));
                 Assert.All(pages, p => Assert.False(string.IsNullOrWhiteSpace(Avalonia.Automation.AutomationProperties.GetName(p))));
                 Assert.Single(pages, p => p.IsChecked == true);
@@ -324,11 +324,11 @@ public sealed class InspectorConstructionUiPerfSmokeTests
     }
 
     /// <summary>Song takes the full pass — construction, attach, layout, and the
-    /// assertion that its key row (in the information card, always on screen) measured non-zero.</summary>
+    /// assertion that its Sections card (the first card, always on screen) measured non-zero.</summary>
     [Fact]
     public async Task SongInspectorView_builds_and_attaches()
     {
-        await HeadlessSessionFixture.Dispatch(() => AttachAndLayoutMeasuredSection(new SongInspectorView(), "SongKeyBody"),
+        await HeadlessSessionFixture.Dispatch(() => AttachAndLayoutMeasuredSection(new SongInspectorView(), "SongSectionsCard"),
             CancellationToken.None);
     }
 
@@ -412,20 +412,21 @@ public sealed class InspectorConstructionUiPerfSmokeTests
     }
 
     /// <summary>
-    ///     "Fix with AI" and "Explain with AI" ran together with no gap. The Issues tab's sections (their
-    ///     layout with real content) are <c>IssuesTabCardsUiPerfSmokeTests</c>; the tab builds without a
-    ///     view model, every section hidden, so the row is read off the logical tree.
+    ///     The Issues tab no longer offers AI fix or explain buttons. The tab builds without a view
+    ///     model, so the controls are looked up in the logical tree.
     /// </summary>
     [Fact]
-    public async Task IssuesInspectorView_theAiButtonsHaveAGap() =>
+    public async Task IssuesInspectorView_hasNoAiButtons() =>
         await HeadlessSessionFixture.Dispatch(() =>
         {
             var host = new InspectorView();
             AttachAndLayoutStrip(host, () =>
             {
                 var issues = host.GetVisualDescendants().OfType<IssuesInspectorView>().Single();
-                var aiRow = issues.GetLogicalDescendants().OfType<StackPanel>().Single(p => p.Name == "IssueAiRow");
-                Assert.True(aiRow.GetLogicalDescendants().OfType<Grid>().First().ColumnSpacing > 0, "the AI buttons have no gap");
+                var names = issues.GetLogicalDescendants().OfType<Control>().Select(c => c.Name).ToList();
+                Assert.DoesNotContain("IssueAiRow", names);
+                Assert.DoesNotContain("IssueAiFixButton", names);
+                Assert.DoesNotContain("IssueAiExplainButton", names);
             });
         }, CancellationToken.None);
 
@@ -449,9 +450,9 @@ public sealed class InspectorConstructionUiPerfSmokeTests
                 Assert.True(issues.Bounds is { Width: > 1, Height: > 1 },
                     $"the FEHLER tab laid out as {issues.Bounds} — it rendered nothing");
 
-                // Design D: four cards (Findings, Fixes, Whole project, Review) on one ColumnFlowPanel; the
+                // Design D: three cards (Findings, Fixes, Whole project) on one ColumnFlowPanel; the
                 // cards a narrow pane pages away are still measured, so every one has a size.
-                foreach (var name in new[] { "IssuesFindingsCard", "IssuesFixesCard", "IssuesProjectCard", "IssuesReviewCard" })
+                foreach (var name in new[] { "IssuesFindingsCard", "IssuesFixesCard", "IssuesProjectCard" })
                 {
                     var card = issues.GetLogicalDescendants().OfType<Control>().Single(c => c.Name == name);
                     Assert.True(card.Bounds is { Width: > 1, Height: > 1 }, $"{name} laid out as {card.Bounds}");

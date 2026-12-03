@@ -38,10 +38,10 @@ public sealed partial class ToneDesignerViewModelTests : IDisposable
         arrangement.StartingTone = "clean";
 
         var before = ToneSlotAssignment.Capture(arrangement);
-        ToneGenerationRun.DeclareInAFreeSlot(arrangement, "Clean Verse");
-        ToneGenerationRun.DeclareInAFreeSlot(arrangement, "Lead Solo");
+        ToneSlotDeclaration.DeclareInAFreeSlot(arrangement, "Clean Verse");
+        ToneSlotDeclaration.DeclareInAFreeSlot(arrangement, "Lead Solo");
 
-        var action = ToneGenerationRun.BuildSlotAssignmentAction(arrangement, before);
+        var action = ToneSlotDeclaration.BuildSlotAssignmentAction(arrangement, before);
         Assert.NotNull(action);
         Assert.Equal("", arrangement.ToneB);   // rewound: nothing applies until Do
 
@@ -64,15 +64,15 @@ public sealed partial class ToneDesignerViewModelTests : IDisposable
         var arrangement = new Arrangement { Name = "Lead", ToneA = "clean" };
         arrangement.ToneNames.Add("clean");
         var before = ToneSlotAssignment.Capture(arrangement);
-        ToneGenerationRun.DeclareInAFreeSlot(arrangement, "clean");
-        Assert.Null(ToneGenerationRun.BuildSlotAssignmentAction(arrangement, before));
+        ToneSlotDeclaration.DeclareInAFreeSlot(arrangement, "clean");
+        Assert.Null(ToneSlotDeclaration.BuildSlotAssignmentAction(arrangement, before));
     }
 
     [Fact]
     public void PastFourSlots_TheDeclarationStops_WithoutOverwriting()
     {
         var arrangement = new Arrangement { Name = "Lead", ToneA = "a", ToneB = "b", ToneC = "c", ToneD = "d" };
-        ToneGenerationRun.DeclareInAFreeSlot(arrangement, "fifth");
+        ToneSlotDeclaration.DeclareInAFreeSlot(arrangement, "fifth");
         Assert.Equal(["a", "b", "c", "d"], [arrangement.ToneA, arrangement.ToneB, arrangement.ToneC, arrangement.ToneD]);
     }
 
@@ -581,64 +581,78 @@ public sealed partial class ToneDesignerViewModelTests : IDisposable
 
     // ------------------------------------------------------------------ import
 
+    /// <summary>The package reader is an optional plugin (#889): its importer stands in here, given whatever is binary.</summary>
     [Fact]
-    public async Task Import_reads_tone_definitions_from_a_package_and_adds_to_project()
+    public async Task Import_OnePackageTone_IsAddedAtOnce_AndSeveralAreListed()
     {
-        const string toneJson =
-            """{"GearList":{},"IsCustom":true,"Volume":"-12.000","Key":"dc_clean","Name":"DC Clean","SortOrder":0.0}""";
+        const string body = """{"GearList":{},"IsCustom":true,"Volume":"-12.000","Key":"dc_clean","Name":"DC Clean","SortOrder":0.0}""";
         var project = CreateProjectWithChart();
-        // The package reader is an optional plugin (#889): its importer stands in here, and the
-        // plugin's own tests read real packages.
-        var psarc = Path.Combine(_tempDir, "tones_p.psarc");
+        // The name says nothing: the content does.
+        var one = WriteToneFile("one.json", "one ");
+        var two = WriteToneFile("two.psarc", "two ");
+        var clean = new PsarcToneDefinition("dc_clean", "DC Clean", body);
         using var importer = PackageTones.UseForTesting(new FakeToneImporter(path =>
-            path == psarc ? [new PsarcToneDefinition("dc_clean", "DC Clean", toneJson)] : []));
-
+            path == one ? [clean] : [clean, new PsarcToneDefinition("dc_lead", "DC Lead", body)]));
         var harness = new Harness(project);
         var vm = harness.Open();
-        harness.Storage.NextOpenFile = psarc;
-        await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)vm.ImportTonesFromPsarcCommand).ExecuteAsync(null);
 
-        var imported = Assert.Single(vm.ImportedTones);
-        Assert.Equal(("dc_clean", "DC Clean"), (imported.Key, imported.Name));
-        Assert.Contains("1", vm.ImportStatus);
-        var body = harness.Memory.ImportedToneBodiesFor(project)["dc_clean"];
-        using (var storedDoc = System.Text.Json.JsonDocument.Parse(body))
-            Assert.Equal("-12.000", storedDoc.RootElement.GetProperty("Volume").GetString());
-
-        await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)vm.ImportTonesFromPsarcCommand).ExecuteAsync(null);
-        Assert.Single(vm.ImportedTones);
-
-        vm.AddImportedToProjectCommand.Execute(imported);
-        var def = Assert.Single(project.ToneDefinitions);
-        Assert.Equal(("dc_clean", body), (def.Key, def.Json));
-        Assert.Equal("dc_clean", vm.SelectedTone?.Key);
-        vm.AddImportedToProjectCommand.Execute(imported);
-        Assert.Single(project.ToneDefinitions);
+        harness.Storage.NextOpenFile = one;
+        await ImportFile(vm);
+        var added = Assert.Single(project.ToneDefinitions);
+        Assert.Equal(("dc_clean", body), (added.Key, added.Json));
+        Assert.Empty(vm.ImportedTones);
         harness.History.Undo();
         Assert.Empty(project.ToneDefinitions);
+
+        harness.Storage.NextOpenFile = two;
+        await ImportFile(vm);
+        Assert.Equal(["dc_clean", "dc_lead"], vm.ImportedTones.Select(t => t.Key));
+        Assert.True(vm.HasImportedTones);
+        Assert.Contains("2", vm.ImportStatus);
+        Assert.Empty(project.ToneDefinitions);
+        Assert.Equal(body, harness.Memory.ImportedToneBodiesFor(project)["dc_clean"]);
+
+        // Again: no doubles, and the status line names what it replaced.
+        await ImportFile(vm);
+        Assert.Equal(2, vm.ImportedTones.Count);
+        Assert.Contains("dc_clean, dc_lead", vm.ImportStatus, StringComparison.Ordinal);
+
+        vm.AddImportedToProjectCommand.Execute(vm.ImportedTones[0]);
+        Assert.Equal("dc_clean", vm.SelectedTone?.Key);
+        vm.AddImportedToProjectCommand.Execute(vm.ImportedTones[0]);
+        Assert.Single(project.ToneDefinitions);
+        Assert.Contains("skipped: dc_clean", vm.ImportStatus, StringComparison.Ordinal);
     }
 
-    /// <summary>#832: the tone-file and package-tone pickers each open in their own remembered folder and move it.</summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task The_tone_pickers_open_in_their_own_remembered_folder_and_move_it(bool package)
+    [Fact]
+    public async Task Import_APackageWithoutTheReader_SaysSo_AndTheTipLeavesPackagesOut()
+    {
+        var harness = new Harness(CreateProject()) { Features = DotCharter.Services.Plugins.PackageFeatures.None };
+        var vm = harness.Open();
+        harness.Storage.NextOpenFile = WriteToneFile("p.psarc", " ");
+
+        await ImportFile(vm);
+
+        Assert.StartsWith("This build cannot read game packages", vm.ImportStatus, StringComparison.Ordinal);
+        Assert.DoesNotContain(".psarc", vm.ImportTip, StringComparison.Ordinal);
+        Assert.Empty(vm.ImportedTones);
+    }
+
+    /// <summary>#832: the tone picker opens in its own remembered folder and moves it.</summary>
+    [Fact]
+    public async Task The_tone_picker_opens_in_its_own_remembered_folder_and_moves_it()
     {
         var first = Directory.CreateDirectory(Path.Combine(_tempDir, "first")).FullName;
         var second = Directory.CreateDirectory(Path.Combine(_tempDir, "second")).FullName;
-        using var importer = PackageTones.UseForTesting(new FakeToneImporter(_ => []));
         var harness = new Harness(CreateProjectWithChart());
-        if (package) harness.Config.AppConfig.LastPsarcToneDir = first;
-        else harness.Config.AppConfig.LastToneFileDir = first;
+        harness.Config.AppConfig.LastToneFileDir = first;
         var vm = harness.Open();
-        harness.Storage.NextOpenFile = Path.Combine(second, package ? "t.psarc" : "t.json");
+        harness.Storage.NextOpenFile = Path.Combine(second, "t.json");
 
-        var command = package ? vm.ImportTonesFromPsarcCommand : vm.ImportToneFileCommand;
-        await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)command).ExecuteAsync(null);
+        await ImportFile(vm);
 
         Assert.Equal(first, harness.Storage.RequestedStartDirectories.Single());
-        Assert.Equal(second, package ? harness.Config.AppConfig.LastPsarcToneDir : harness.Config.AppConfig.LastToneFileDir);
-        Assert.Equal(string.Empty, package ? harness.Config.AppConfig.LastToneFileDir : harness.Config.AppConfig.LastPsarcToneDir);
+        Assert.Equal(second, harness.Config.AppConfig.LastToneFileDir);
     }
 
     /// <summary>The imported list belongs to the project it was imported for: a reopen keeps it, another project clears it.</summary>
@@ -753,8 +767,7 @@ public sealed partial class ToneDesignerViewModelTests : IDisposable
         public HistoryService History { get; }
         public DialogMemory Memory { get; } = new();
 
-        /// <summary>What the designer opens over itself (the AI tone creator); nothing opens by default.</summary>
-        public DotCharter.Presentation.Dialogs.IDialogs Dialogs { get; set; } = new DotCharter.Presentation.Dialogs.DialogsSlot();
+        public DotCharter.Services.Plugins.IPackageFeatures Features { get; init; } = DotCharter.Services.Plugins.PackageFeatures.All;
 
         /// <summary>#139: where the designer's live edits go; null = not wired.</summary>
         public RecordingLiveEdit? LiveEdit { get; set; }
@@ -766,9 +779,7 @@ public sealed partial class ToneDesignerViewModelTests : IDisposable
             var services = new ChartEditDialogServices(RecordingProxy.Create<IChartEditorSurface>().Proxy, History, State, Config,
                 FakeLocalization.English(), logger);
             _vm = new ToneDesignerViewModel(services, Storage, FakeTonelabSession.Targets(new TonePreviewSession(_chain, new DcRigApplier(_chain))),
-                new ToneDesignerTools(new ToneGenerationRun(History, new DotCharter.Tone.Infrastructure.Storage.ExportTargetWriter(), logger), Dialogs),
-                Memory,
-                DotCharter.Services.Plugins.PackageFeatures.All, LiveEdit);
+                Memory, Features, LiveEdit);
             _vm.Preview.OffThreadRunner = action =>
             {
                 action();

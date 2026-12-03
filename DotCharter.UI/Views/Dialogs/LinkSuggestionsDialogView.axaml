@@ -39,10 +39,10 @@
 
                 <Border Theme="{DynamicResource DialogFooterBorder}" Grid.Row="2" Classes="DialogFooter">
                     <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">
-                        <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle"
+                        <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row"
                                 Content="{localization:Loc LinkSuggest_Skip}"
                                 Command="{Binding SkipCommand}" IsCancel="True" />
-                        <Button Theme="{DynamicResource SecondaryButton}" Classes="DlgAction Secondary"
+                        <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Wide"
                                 Content="{localization:Loc LinkSuggest_Review}"
                                 Command="{Binding ReviewCommand}" />
                         <Button Classes="DlgAction Primary" Content="{localization:Loc LinkSuggest_LinkAll}"

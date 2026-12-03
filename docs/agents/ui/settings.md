@@ -40,6 +40,20 @@ the bullets describe the 0.49 card grammar, which Graphite replaced.
   `Views/Shell/ScreenSlot`, which unwraps the hosted view's own `ScrollViewer`
   so the page scrolls as one
   (`SettingsShellUiPerfSmokeTests.TheAiPage_HostsTheStemAndLyricSections`).
+- **Pages and tabs:** a tab is the unit of load, save and search; a PAGE (a rail row,
+  `SettingsRail.Entries`) is what the user sees. A page draws one or more tabs, stacked
+  in `ScreenTabHost`'s one scroll, and a split tab (`SettingsRail.MovedGroups`,
+  `ISettingsPagedTab`) shows on each page only that page's groups: Appearance's
+  interface group on Display and its colours on Colours, Graphics wholly on Display,
+  General over General, Import & Export and Advanced, Files over Import & Export and
+  Library, Audio's process group on Advanced. Every row shows on exactly one page, and
+  no page except a list page (Keybinds, Colours) holds more than 30 rows
+  (`SettingsModuleTests.EverySetting_IsShownOnExactlyOnePage`, `NoPage_ShowsMoreThanTheCap`).
+  A split view's root panel sets `settings:SettingsFirstGroup.IsEnabled="True"`, which
+  gives `First` (no rule, short top gap) to its first VISIBLE group, also inside an
+  Advanced body, and to none in a view stacked under another one; the Audio readout
+  shows only with the device rows (`IAudioSettingsScreen.ShowsReadout`). Guarded by
+  `SettingsShellUiPerfSmokeTests.SelectingEachTab_ShowsExactlyItsBody_CappedAndLeftAligned_WithinTheBudget`.
 - **Save block:** `ISettingsTab.HasSaveError` keeps Settings open and selects the
   failed tab. Pending API-key input counts as `ai.ApiKeyEntry` (never its value),
   survives rebaselining and is cleared only after the secret store accepts it.
@@ -103,7 +117,7 @@ the bullets describe the 0.49 card grammar, which Graphite replaced.
   `Views/Settings/SettingsShellView.axaml` over
   `Presentation/Screens/Settings/SettingsShellViewModel`, hosted by a
   `ScreenHost` in `MainWindow`'s `SettingsHost` — `Views/Settings/SettingsSurface.cs`
-  is the seam that builds it. **All twelve tabs are screens of their own** —
+  is the seam that builds it. **All thirteen tabs are screens of their own** —
   `Views/Settings/GeneralSettingsView.axaml`,
   `Views/Settings/EditorSettingsView.axaml`,
   `Views/Settings/PlaySettingsView.axaml`,
@@ -114,7 +128,9 @@ the bullets describe the 0.49 card grammar, which Graphite replaced.
   `Views/Settings/KeybindsSettingsView.axaml`,
   `Views/Settings/StemModelsSettingsView.axaml`,
   `Views/Settings/Tone3000SettingsView.axaml`,
-  `Views/Settings/AiSettingsView.axaml` and
+  `Views/Settings/AiSettingsView.axaml`,
+  `Views/Settings/AiAppsSettingsView.axaml` (AI apps (MCP), drawn on Online & AI between AI and
+  TONE3000; [mcp.md](../services/mcp.md)) and
   `Views/Settings/UpdatesSettingsView.axaml` over view models in
   `Presentation/Screens/Settings/`, shown by the shell's `Views/Shell/ScreenTabHost.cs`.
   **Appearance was the last** (2026-09-22): the old page (`SettingsViewModel`),
@@ -294,11 +310,10 @@ the bullets describe the 0.49 card grammar, which Graphite replaced.
       went on resolving against the discarded object — showing the chords the
       user had just reverted away from, and writing any later rebind into an
       orphan the next Save would throw away. `KeybindsSettingsViewModel` follows
-      `ProjectState.PropertyChanged` and re-announces every row's `Chord`; Play
-      Mode's `GameplayKeybinds` twin (`PlayModeSettingsViewModel`) re-announces in
-      `WatchKeybinds(true)`, which
-      runs when its modal opens. `Presentation/Settings/KeybindsSettingsViewModelTests`
-      covers both, and pins the negative (editing a chord announces only that row).
+      `ProjectState.PropertyChanged` and re-announces every row's `Chord` (Play
+      Mode's settings window draws this same tab since #1095, so there is no
+      second copy). `Presentation/Settings/KeybindsSettingsViewModelTests`
+      covers it, and pins the negative (editing a chord announces only that row).
     - **The same rows bind a MIDI controller (#310).** The tab's
       Keyboard | MIDI controller segment (`IsKeyboardMode` / `IsMidiMode`, a view
       state, never saved) flips every row from its chord pill to a MIDI pill

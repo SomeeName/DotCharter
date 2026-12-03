@@ -36,6 +36,9 @@ public interface ICalibrationAudio
 
     /// <summary>The key a learned judging offset is stored under for the device running now.</summary>
     string DeviceKey(AppConfig config);
+
+    /// <summary>Plays the clap at the built-in level until disposed, so the user's clap volume cannot hide the echo.</summary>
+    IDisposable HoldFullClapLevel();
 }
 
 /// <summary><see cref="ICalibrationAudio" /> over the playback engine.</summary>
@@ -50,6 +53,8 @@ public sealed class CalibrationAudio(IAudioPlaybackService audio) : ICalibration
     public bool TryScheduleClap(out long audibleTicks) => audio.TryScheduleCalibrationClap(out audibleTicks);
 
     public void PlayClapNow() => audio.PlayClap();
+
+    public IDisposable HoldFullClapLevel() => audio.HoldFullClapLevel();
 
     public int ReadInputCapture(float[] buffer, out ulong streamSamplePosition) =>
         audio.ReadInputCapture(buffer, out streamSamplePosition);

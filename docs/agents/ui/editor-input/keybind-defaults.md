@@ -16,7 +16,7 @@ Keybinds tab's rows are data) or it cannot be rebound. `KeybindDefaultsTests` en
   is silently dead. The check expands the three digit families
   (`BookmarkBase` +0..9, `SetFretBase` +0..9, `StringMaskBase` and
   `PenToggleStringBase` +1..`StringEditMask.MaxStrings`) and includes the fixed
-  `F12`/numpad registrations and the three chords the window tunnel claims
+  numpad registrations and the three chords the window tunnel claims
   (`Ctrl+Shift+P`, `F11`, `Alt+Enter`). **The two string families are sized from
   `MaxStrings`, never a literal 9** — hard-coding it would let a bump go
   unnoticed in the one file whose job is to notice;

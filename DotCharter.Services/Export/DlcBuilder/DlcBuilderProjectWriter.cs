@@ -5,9 +5,11 @@ namespace DotCharter.Services.Export.DlcBuilder;
 
 /// <summary>
 ///     What a DLC Builder project references that is not in the chart: the audio, the cover art and the audio's
-///     length; and the export dialog's low bass tuning box, which the bundle's XML and the project both follow.
+///     length; the export dialog's low bass tuning box, which the bundle's XML and the project both follow; and its
+///     "Hardest level only" box, which the XML follows.
 /// </summary>
-public sealed record DlcBuilderProjectSources(string AudioPath, string CoverArtPath, double? AudioLengthMs, bool FixLowBassTuning);
+public sealed record DlcBuilderProjectSources(string AudioPath, string CoverArtPath, double? AudioLengthMs, bool FixLowBassTuning,
+    bool HardestLevelOnly);
 
 /// <summary>
 ///     The project files an export wrote: the one a stock DLC Builder builds, and the RS Extended Range one
@@ -49,7 +51,8 @@ public sealed class DlcBuilderProjectWriter(IProjectDocumentService documents, I
         var path = DlcBuilderProjectFile.PathIn(folder, snapshot);
         // The bundle writer names its folder after the project file it is given.
         var bundle = Path.Combine(folder, DlcBuilderBundle.DirectoryName);
-        documents.SaveDlcBuilderXmlBundleToDirectory(bundle, snapshot, sources.AudioLengthMs, sources.FixLowBassTuning);
+        documents.SaveDlcBuilderXmlBundleToDirectory(bundle, snapshot, sources.AudioLengthMs, sources.FixLowBassTuning,
+            sources.HardestLevelOnly);
         if (!Directory.Exists(bundle))
             throw new IOException($"The '{DlcBuilderBundle.DirectoryName}' folder was not written in '{folder}'.");
 

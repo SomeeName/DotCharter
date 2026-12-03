@@ -8,6 +8,7 @@ using DotCharter.Services.Editing.Tracks;
 using DotCharter.Tests.Services.State.Linking;
 using DotCharter.Tests.UI.Linking;
 using DotCharter.UI.Editing.Tracks;
+using DotCharter.UI.Views.Editor;
 using DotCharter.UI.Views.Editor.Linking;
 using static DotCharter.Tests.Core.Linking.LinkFixture;
 
@@ -88,6 +89,14 @@ public sealed class LinkedMeasuresCaptureUiPerfSmokeTests
                 Settle(suggesting);
                 Assert.True(suggesting.FindControl<StackPanel>("LinkPanelSuggestions")!.Bounds.Height > 1);
             }, 440, 420);
+
+            // 5. The timeline lane menu (right-click a lane header), with one lane auto-hidden.
+            var lanes = new TimelineLaneMenuView { DataContext = new RibbonVisibility() };
+            Capture(new Border { Padding = new Thickness(10), Child = lanes }, "lane_menu.png", () =>
+            {
+                Settle(lanes);
+                Assert.True(lanes.FindControl<Border>("LaneMenuCard")!.Bounds is { Width: > 1, Height: > 1 });
+            }, 340, 380);
         }, CancellationToken.None);
 
     private static (double X, double Y) Chip(LinkHarness h, int measure)

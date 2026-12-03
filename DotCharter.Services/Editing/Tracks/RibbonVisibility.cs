@@ -36,6 +36,10 @@ public partial class RibbonVisibility : ObservableObject
     /// track has link groups.</summary>
     [ObservableProperty] private bool _showLinks = true;
 
+    /// <summary>The SHOWLIGHTS row: the song's stage-light cues (fog, beams, lasers).
+    /// Song-wide like lyrics, so a stacked track never draws it.</summary>
+    [ObservableProperty] private bool _showShowlights = true;
+
     /// <summary>
     /// "Hide empty lanes automatically" (on by default): a lane whose
     /// toggle is on still gives its height back while the track has nothing
@@ -62,13 +66,19 @@ public partial class RibbonVisibility : ObservableObject
     [property: JsonIgnore]
     [ObservableProperty]
     private bool _forceLyrics;
+    [property: JsonIgnore]
+    [ObservableProperty]
+    private bool _forceShowlights;
 
     partial void OnShowTonesChanged(bool value) => ForceTones = value;
     partial void OnShowSectionsChanged(bool value) => ForceSections = value;
     partial void OnShowPhrasesChanged(bool value) => ForcePhrases = value;
     partial void OnShowLyricsChanged(bool value) => ForceLyrics = value;
+    partial void OnShowShowlightsChanged(bool value) => ForceShowlights = value;
 
-    /// <summary>"Show all lanes": every lane toggle back on.</summary>
+    /// <summary>"Show all lanes": every lane toggle back on. The SHOWLIGHTS row is kept
+    /// even while empty, because on the timeline that row is the only place a first
+    /// showlight can be added.</summary>
     public void ShowAllLanes()
     {
         ShowTones = true;
@@ -77,5 +87,7 @@ public partial class RibbonVisibility : ObservableObject
         ShowLyrics = true;
         ShowMeasureMetadata = true;
         ShowLinks = true;
+        ShowShowlights = true;
+        ForceShowlights = true;
     }
 }

@@ -29,7 +29,7 @@ public sealed class LiveStringConfidenceViewModelTests
         var vm = new LiveStringConfidenceViewModel(FakeLocalization.English());
 
         vm.Apply(Readings((5, 0.9f), (3, 0.25f), (1, 0.5f), (0, 0f), (0, 0f), (0, 0f)),
-            LiveStringConfidenceViewModel.LabelsFor(null));
+            LiveStringConfidenceViewModel.LabelsFor(null), StringColorLayout.Standard(6));
 
         var low = vm.Strings[0];
         Assert.True(low.HasData);
@@ -59,7 +59,7 @@ public sealed class LiveStringConfidenceViewModelTests
     {
         var vm = new LiveStringConfidenceViewModel(FakeLocalization.KeysOnly());
 
-        vm.Apply(Readings((2, 0.1f), (1, 0.8f)), ["E", "A"]);
+        vm.Apply(Readings((2, 0.1f), (1, 0.8f)), ["E", "A"], StringColorLayout.Standard(6));
 
         Assert.StartsWith("LivePlay_Monitor_StringConfidence(2, E, 0.1)", vm.Strings[0].ToolTip, StringComparison.Ordinal);
         Assert.EndsWith("LivePlay_Monitor_StringConfidenceUnsure", vm.Strings[0].ToolTip, StringComparison.Ordinal);
@@ -72,11 +72,11 @@ public sealed class LiveStringConfidenceViewModelTests
         var vm = new LiveStringConfidenceViewModel(FakeLocalization.English());
         var bass = new Arrangement { StringCount = 4, Tuning = ["E", "A", "D", "G"] };
 
-        vm.Apply(Readings((1, 1f)), LiveStringConfidenceViewModel.LabelsFor(bass));
+        vm.Apply(Readings((1, 1f)), LiveStringConfidenceViewModel.LabelsFor(bass), StringColorLayout.Standard(4));
         Assert.Equal(["E", "A", "D", "G"], vm.Strings.Select(s => s.Label));
 
         var sevenString = new Arrangement { StringCount = 7 };
-        vm.Apply([], LiveStringConfidenceViewModel.LabelsFor(sevenString));
+        vm.Apply([], LiveStringConfidenceViewModel.LabelsFor(sevenString), StringColorLayout.Standard(7));
         Assert.Equal(7, vm.Strings.Count);
         Assert.Equal(Enumerable.Range(0, 7), vm.Strings.Select(s => s.StringIndex));
     }
@@ -94,11 +94,11 @@ public sealed class LiveStringConfidenceViewModelTests
     {
         var vm = new LiveStringConfidenceViewModel(FakeLocalization.English());
         var readings = Readings((4, 0.7f));
-        vm.Apply(readings, ["E"]);
+        vm.Apply(readings, ["E"], StringColorLayout.Standard(6));
         var changes = 0;
         vm.Strings[0].PropertyChanged += (_, _) => changes++;
 
-        vm.Apply(readings, ["E"]);
+        vm.Apply(readings, ["E"], StringColorLayout.Standard(6));
 
         Assert.Equal(0, changes);
     }

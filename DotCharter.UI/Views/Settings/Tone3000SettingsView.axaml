@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="clr-namespace:DotCharter.UI.Views.Settings;assembly=DotCharter"
              xmlns:contracts="using:DotCharter.Presentation.Contracts.Settings"
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
              x:Class="DotCharter.UI.Views.Settings.Tone3000SettingsView"
@@ -30,7 +31,7 @@
         <!-- A plain StackPanel, not the SettingsFlow masonry the multi-group
              tabs use: this screen is ONE card, and two columns of one card is
              a column and an empty gutter (settings.md). -->
-        <StackPanel Margin="0,0,0,72">
+        <StackPanel Margin="0,0,0,72" settings:SettingsFirstGroup.IsEnabled="True">
 
             <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup First" x:Name="Tone3000Group"
                     IsVisible="{Binding IsGroupVisible}">
@@ -92,7 +93,7 @@
                         </StackPanel>
                         <StackPanel VerticalAlignment="Top" Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                             <!-- Sign in is this screen's one primary action. -->
-                            <Button Theme="{StaticResource PrimaryButton}" Classes="Primary" x:Name="Tone3000SignIn"
+                            <Button Theme="{StaticResource FirePrimaryButton}" Classes="FirePrimary Wide" x:Name="Tone3000SignIn"
                                     Content="{localization:Loc Tone3000_SignIn}"
                                     Command="{Binding SignInCommand}"
                                     IsEnabled="{Binding CanSignIn}"

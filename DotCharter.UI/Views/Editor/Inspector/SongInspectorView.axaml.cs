@@ -4,7 +4,7 @@ using DotCharter.UI.Views.Shell;
 
 namespace DotCharter.UI.Views.Editor.Inspector;
 
-/// <summary>The Song tab: the song's information, sections, tones and phrases as design D's cards.</summary>
+/// <summary>The Song tab: the song's sections, tones and phrases as design D's cards.</summary>
 public partial class SongInspectorView : UserControl
 {
     public SongInspectorView()

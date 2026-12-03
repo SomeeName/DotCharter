@@ -17,7 +17,7 @@
     `PlayPauseLabel` / `PlayPauseTip`), Stop, loop, metronome, claps, the
     chart-sound toggle, the speed chip (`TempoFlyoutButton`, its `TempoLabel`
     prints `Transport.PlaybackSpeed`, opens the Playback speed popover), then
-    Mix and Practice tools. EDIT: grid snap, undo, redo, save. VIEW: zoom,
+    Mix and Practice setup. EDIT: grid snap, undo, redo, save. VIEW: zoom,
     follow playhead, Tracks (arrangement name + level badge). The right-pinned
     `ToolbarQuickGroup`: the overflow button, the tone preview as ONE split
     button (`TonePreviewButton` toggles with the last-used target and wears the
@@ -239,8 +239,7 @@
     in the log chip. `StatusSeverityTests.RoutineNews_LeavesTheRail_ButAProblemStays`.
   - **A message may carry ONE verb** (#638): `SetMessage(text, severity,
     new StatusMessageAction(label, run))` puts `StatusMessageActionButton` right
-    after the text ("Show" on a lossy Editor on Fire export opens the Chart
-    quality report on its round trip). The verb belongs to that message: every
+    after the text (the reference-pitch and align-to-recording offers). The verb belongs to that message: every
     later write, with or without a verb of its own, replaces it
     (`ProjectState.MainDisplayAction`). The text and the verb sit in a
     LEFT-aligned `*,Auto` grid, so the verb follows short text and a long
@@ -292,7 +291,7 @@ across the switch.
 Everything lives in `Views/Shell/ShellChromeStyles.axaml` (the file the three
 views include) except the window chrome (`Views/Shell/WindowChromeView`: title bar, back bar,
 window caption), which includes no grammar and is dressed by the themes its
-controls wear (`FireMenuBarBorder`, `FireGoToAnythingButton`, `SubtleButton`,
+controls wear (`FireMenuBarBorder`, `FireGoToAnythingButton`, `FireGhostButton`,
 `WindowBtn`). `MainWindow.axaml` has NO `Window.Styles` (#412): that scope also
 covers Play Mode, the song browser, Settings and every prewarmed dialog, so any
 rule there is attached to every control of its type in all of them

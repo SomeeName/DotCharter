@@ -25,7 +25,7 @@
   metadata folder, so removing `export/` loses no source data. Charter companions
   carry their chart internally, without external XML or stem references.
 - `.dotcharter/` has the Windows Hidden attribute. It holds `companions.json`,
-  `ai-chats/`, `test-packages/` and `cache/`. `ManagedAudioCache` gives each source one WEM slot;
+  `test-packages/` and `cache/`. `ManagedAudioCache` gives each source one WEM slot;
   codec detection and content/decode-policy receipts decide reuse. Every preview
   WAV is here too. `backups/` and `stems/` remain visible and unchanged.
 - `Session/ProjectFolderTidy` runs on open, without a prompt. It imports legacy

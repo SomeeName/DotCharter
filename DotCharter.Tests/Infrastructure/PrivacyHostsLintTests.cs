@@ -18,7 +18,9 @@ public sealed partial class PrivacyHostsLintTests
         ["docs.avaloniaui.net"] = "documentation link in an attribute, never opened by the app",
         ["emergent.net"] = "XML-style namespace in an exported graph file",
         ["local.imported"] = "placeholder URL for a model imported from disk",
-        ["schemas.microsoft.com"] = "XML namespace"
+        ["schemas.datacontract.org"] = "XML namespace in an exported tone file",
+        ["schemas.microsoft.com"] = "XML namespace",
+        ["www.w3.org"] = "XML namespace in an exported tone file"
     };
 
     private static readonly string[] SkippedDirectories =

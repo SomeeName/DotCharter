@@ -290,7 +290,7 @@ public sealed class RsxrPickedOutputTests : IDisposable
         var harness = new ExportHarness(project);
         harness.Config.AppConfig.LastExportDir = _directory;
         harness.Config.AppConfig.ExportApplyDlcBuilderFixes = false;
-        harness.Config.AppConfig.ExportGenerateDynamicDifficulty = false;
+        harness.Config.AppConfig.ExportXmlHardestLevelOnly = true;
         return harness;
     }
 

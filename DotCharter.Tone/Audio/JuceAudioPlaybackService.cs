@@ -52,6 +52,7 @@ public sealed partial class JuceAudioPlaybackService : IAudioPlaybackService, Ab
     private volatile bool _routingAssertedOnce;
 
     private readonly object _gate = new();
+    private readonly ClickLevels _clicks = new();
 
     // Serializes the MASTER media-OPEN work that deliberately runs OUTSIDE _gate
     // (SwapMasterSource, the rebuild's song re-open). Only background load paths

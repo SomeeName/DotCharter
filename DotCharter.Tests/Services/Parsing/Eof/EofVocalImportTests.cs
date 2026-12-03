@@ -123,7 +123,7 @@ public sealed class EofVocalImportTests
 
     // ── a hand-written vocal body: what EOF writes that our exporter does not ──
 
-    private static List<VocalTrack> Parse(
+    internal static List<VocalTrack> Parse(
         IEnumerable<(string Text, byte Set, byte Pitch, uint Pos, uint Len)> lyrics,
         IEnumerable<(uint Start, uint End)> lines)
     {
@@ -203,16 +203,21 @@ public sealed class EofVocalImportTests
         Assert.Equal("far", Assert.Single(track.Phrases[2].Lyrics).Text);
     }
 
-    /// <summary>Inside a line only "-" is structure: a bare "+" is a pitch slide and stays a lyric.</summary>
+    /// <summary>
+    ///     A bare "+" is a pitch slide held from the syllable before it: no lyric of
+    ///     its own, the held syllable lasts until the slide ends and takes its word join.
+    /// </summary>
     [Fact]
-    public void A_bare_plus_inside_a_line_stays_a_lyric()
+    public void A_bare_plus_inside_a_line_holds_the_syllable_before_it()
     {
         var phrase = Assert.Single(Assert.Single(Parse(
             [("ooh-", 0, 60, 1000, 400), ("+", 0, 62, 1400, 400)],
             [(1000, 2000)])).Phrases);
 
-        Assert.Equal(["ooh", "+"], phrase.Lyrics.Select(l => l.Text));
-        Assert.Equal([true, false], phrase.Lyrics.Select(l => l.IsWordPart));
+        var ooh = Assert.Single(phrase.Lyrics);
+        Assert.Equal("ooh", ooh.Text);
+        Assert.False(ooh.IsWordPart);
+        Assert.Equal(1800, Ms(ooh.EndPosition, Beats), 1);
     }
 
     /// <summary>A second lyric set (a harmony) is its own track, not mixed into the lead.</summary>

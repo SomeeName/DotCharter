@@ -49,13 +49,13 @@ public sealed class MainMenuLabelsTests
 
     /// <summary>An item that opens something to fill in says so with "…" (the desktop rule the
     /// rest of the menu follows). "Showlights editor" opened a dialog without one. Commands that
-    /// go to a SCREEN, PANEL or TAB (Play mode, Settings, the AI chat panel, the Inspector's Issues tab) are places, not dialogs, and take none.</summary>
+    /// go to a SCREEN, PANEL or TAB (Play mode, Settings, the Inspector's Issues tab) are places, not dialogs, and take none.</summary>
     [Fact]
     public void EveryDialogOpener_EndsInAnEllipsis()
     {
         var menu = MainMenuSource.ReadAllText();
         var resx = UiSourceTree.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Localization", "Resources.resx"));
-        string[] screens = ["OpenPlayModeCommand", "OpenSettingsCommand", "ShowAiChatCommand"];
+        string[] screens = ["OpenPlayModeCommand", "OpenSettingsCommand"];
         string[] tabs = ["OpenQualityReportCommand"]; // opens the Inspector's Issues tab
         var openers = Regex.Matches(menu, @"<MenuItem\s+Header=""\{localization:Loc (?<key>\w+)\}""\s+Command=""\{Binding (?:\w+\.)?(?<cmd>Open\w+|Show\w+)\}""")
             .Select(m => (Key: m.Groups["key"].Value, Command: m.Groups["cmd"].Value))

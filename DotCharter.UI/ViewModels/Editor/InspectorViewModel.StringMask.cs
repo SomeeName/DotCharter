@@ -117,7 +117,7 @@ public partial class InspectorViewModel
         OnPropertyChanged(nameof(ChordStringScopeLabel));
         OnPropertyChanged(nameof(NoteStringIsOutsideMask));
         StringMask.SyncChips(SelectedChords.SelectMany(c => c.ChordNotes).Select(n => n.StringIndex), NoteStringCount,
-            NoteTuningNames);
+            StringColorLayout.Of(_chartEditor.ActiveArrangement), NoteTuningNames);
         StringMask.NotifyMaskChanged();
     }
 }

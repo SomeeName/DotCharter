@@ -313,6 +313,9 @@
                     BorderBrush="{DynamicResource FireBorderSeam}"
                     BorderThickness="0,0,0,1"
                     Padding="{StaticResource FirePadListRow}">
+                <Border.Styles>
+                    <StyleInclude Source="avares://DotCharter/Styles/SongListHeaderHoverStyles.axaml" />
+                </Border.Styles>
                 <appControls:SongTablePanel Columns="{x:Static appControls:SongTableLayout.PlayModeSongList}">
                     <!-- `.Lead` opts the text columns out of FireColumnHead's
                          right alignment (it captions a value column). -->

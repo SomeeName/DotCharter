@@ -98,7 +98,7 @@ What is absent without `ReadsGamePackages` (`ReadsGameInstall` for the last row)
 | `.psarc` in the Library and Play Mode's Song Select | no plugin registers a `.psarc` `ILibraryPackageSource`, so no `.psarc` row exists; Library Doctor's package probe goes with it |
 | Onboarding's Library page (it asks for a folder of `.psarc` files) | `OnboardingStepMachine(includeLibrary: false)`; the summary drops its line |
 | Settings ▸ Files: the decoded-audio cache group and "Opening Rocksmith songs" | `FilesSettingsViewModel.PackageReaderGroups` (empty search groups, so hidden and never found) |
-| Tone Designer: "Import tones from PSARC…" and the IMPORTED TONES section | `IToneDesignerScreen.CanImportFromPackages`; the import reads through `PackageTones` (`Plugins/IPackageToneImporter.cs`), which also feeds Play Mode's package tones and is empty without the plugin |
+| Tone Designer: packages in the one "Import…" button (tone files and DLC Builder projects stay) | `ToneDesignerViewModel.CanImportFromPackages`, which picks the file filter and `ImportTip`; the import reads through `PackageTones` (`Plugins/IPackageToneImporter.cs`), which also feeds Play Mode's package tones and is empty without the plugin |
 | File ▸ Import ▸ Convert PSARC to DotCharter song and its palette entry | the row is `ContestedMenu.Prune`d and the palette id filtered; no converter is registered |
 | A dropped or opened `.psarc` | `DroppedFileRouter.Route(path, readsGamePackages)`: an unsupported type |
 | The AI designer's library tone anchors | `IToneAnchorLibrary` not registered (the designer asks `GetService`) |

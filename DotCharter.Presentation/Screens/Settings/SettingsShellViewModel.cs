@@ -66,6 +66,7 @@ public sealed partial class SettingsShellViewModel : ObservableObject, ISettings
 
         BuildRail();
         TabScreens = [.. _tabs.Where(t => t.Screen is not null && !SettingsRail.Hosted.ContainsKey(t.Key)).Select(t => t.Screen!)];
+        CurrentScreens = [];
 
         _resetSection = new AsyncRelayCommand(ResetSectionAsync, () => SelectedTabUnsavedCount > 0);
         _save = new RelayCommand(Save, () => HasUnsavedChanges);
@@ -89,10 +90,15 @@ public sealed partial class SettingsShellViewModel : ObservableObject, ISettings
 
     public IReadOnlyList<Type> TabScreens { get; }
 
-    public Type? CurrentScreen => _selected?.Tab.Screen;
+    public Type? CurrentScreen => CurrentScreens.Count > 0 ? CurrentScreens[0] : null;
 
-    /// <summary>The selected tab, for the tests and the host.</summary>
+    public IReadOnlyList<Type> CurrentScreens { get; private set; }
+
+    /// <summary>The selected page's first tab, for the tests and the host.</summary>
     public ISettingsTab? SelectedTab => _selected?.Tab;
+
+    /// <summary>The selected page's key (<see cref="SettingsPageKeys" />).</summary>
+    public string? SelectedPage => _selected?.Key;
 
     public string UnsavedChangesText => _unsavedCount == 0
         ? _localization["Settings_NothingUnsaved"]
@@ -107,17 +113,31 @@ public sealed partial class SettingsShellViewModel : ObservableObject, ISettings
     public ICommand SaveCommand => _save;
 
     private int SelectedTabUnsavedCount =>
-        _selected is null ? 0 : PageTabs(_selected).Sum(t => (t as ISettingsChangeSource)?.UnsavedSettings.Count ?? 0);
+        _selected is null ? 0 : PageTabs(_selected).Sum(t => PageUnsaved(t, _selected).Count());
 
+    /// <summary>A tab's unsaved settings that the page shows: all of them, or for a split tab those in the page's groups.</summary>
+    private static IEnumerable<string> PageUnsaved(ISettingsTab tab, SettingsRailItemViewModel item) =>
+        (tab as ISettingsChangeSource)?.UnsavedSettings
+        .Where(k => tab is not ISettingsPagedTab paged || SettingsRail.PageOf(tab.Key, paged.GroupOf(k)) == item.Key) ?? [];
+
+    /// <summary>The group indices of <paramref name="tab" /> that the page shows.</summary>
+    private static HashSet<int> PageGroupIndices(ISettingsTab tab, SettingsRailItemViewModel item) =>
+        [.. Enumerable.Range(0, tab.SearchGroups.Count).Where(i => SettingsRail.PageOf(tab.Key, i) == item.Key)];
+
+    /// <summary>Opens a page by its key, or a tab's home page by the tab's key.</summary>
     public void Select(string key)
     {
         var page = SettingsRail.PageOf(key);
-        if (_items.FirstOrDefault(i => i.Tab.Key == page) is { } item) Select(item);
+        if (_items.FirstOrDefault(i => i.Key == page) is { } item) Select(item);
     }
 
-    /// <summary>The tabs one rail row shows: its own, then the ones it hosts (<see cref="SettingsRail.Hosted" />).</summary>
+    /// <summary>The tabs one page shows: its own, then the ones they host (<see cref="SettingsRail.Hosted" />).</summary>
     private IEnumerable<ISettingsTab> PageTabs(SettingsRailItemViewModel item) =>
-        _tabs.Where(t => SettingsRail.PageOf(t.Key) == item.Tab.Key);
+        _tabs.Where(t => item.Tabs.Any(p => p.Key == SettingsRail.HostOf(t.Key)));
+
+    /// <summary>The groups of one page's tabs that the page shows, for the search.</summary>
+    private IEnumerable<SettingsSearchGroup> PageGroups(SettingsRailItemViewModel item) =>
+        PageTabs(item).SelectMany(t => t.SearchGroups.Where((_, i) => SettingsRail.PageOf(t.Key, i) == item.Key));
 
     /// <summary>Re-reads every tab and takes the unsaved baseline — the page and the disk agree.</summary>
     public void LoadAll()
@@ -156,9 +176,10 @@ public sealed partial class SettingsShellViewModel : ObservableObject, ISettings
     private void BuildRail()
     {
         var byKey = _tabs.ToDictionary(t => t.Key, StringComparer.Ordinal);
-        foreach (var run in SettingsRail.Entries.Where(e => byKey.ContainsKey(e.Key)).GroupBy(e => e.Section))
+        List<ISettingsTab> TabsOf(SettingsRailEntry e) => [.. e.Tabs.Where(byKey.ContainsKey).Select(k => byKey[k])];
+        foreach (var run in SettingsRail.Entries.Where(e => TabsOf(e).Count > 0).GroupBy(e => e.Section))
         {
-            var items = run.Select(e => new SettingsRailItemViewModel(byKey[e.Key], e, _localization, Select)).ToList();
+            var items = run.Select(e => new SettingsRailItemViewModel(e, TabsOf(e), _localization, Select)).ToList();
             _items.AddRange(items);
             _sections.Add(new SettingsRailSectionViewModel(SettingsRail.SectionTitleKey(run.Key), items, _localization));
         }
@@ -174,9 +195,25 @@ public sealed partial class SettingsShellViewModel : ObservableObject, ISettings
 
         _selected = item;
         item.IsSelected = true;
+        ShowPageGroups(item);
+        CurrentScreens = [.. item.Tabs.Where(t => t.Screen is not null).Select(t => t.Screen!)];
         foreach (var tab in PageTabs(item)) (tab as IScreenLifecycle)?.OnShown();
+        OnPropertyChanged(nameof(CurrentScreens));
         OnPropertyChanged(nameof(CurrentScreen));
         _resetSection.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Tells every split tab which of its groups the page does not show.</summary>
+    private void ShowPageGroups(SettingsRailItemViewModel item)
+    {
+        foreach (var tab in _tabs)
+        {
+            if (tab is not ISettingsPagedTab paged) continue;
+            var off = new HashSet<int>();
+            for (var i = 0; i < tab.SearchGroups.Count; i++)
+                if (SettingsRail.PageOf(tab.Key, i) != item.Key) off.Add(i);
+            paged.ShowPageGroups(off);
+        }
     }
 
     private void Save()
@@ -213,7 +250,13 @@ public sealed partial class SettingsShellViewModel : ObservableObject, ISettings
             isConfirmation: true);
         if (!confirmed || !ReferenceEquals(item, _selected)) return;
 
-        foreach (var tab in PageTabs(item)) tab.Reset();
+        foreach (var tab in PageTabs(item))
+        {
+            var shown = PageGroupIndices(tab, item);
+            if (tab is ISettingsPagedTab paged && shown.Count < tab.SearchGroups.Count) paged.ResetGroups(shown);
+            else tab.Reset();
+        }
+
         Recount();
     }
 

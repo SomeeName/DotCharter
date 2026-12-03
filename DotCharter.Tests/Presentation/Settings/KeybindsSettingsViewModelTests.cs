@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Text.RegularExpressions;
 using Avalonia.Input;
 using DotCharter.Presentation.Contracts.Settings;
 using DotCharter.Presentation.Screens.Settings;
@@ -236,33 +235,50 @@ public sealed class KeybindsSettingsViewModelTests
         Assert.Equal(0, announced);
     }
 
-    /// <summary>Play Mode's gameplay-settings overlay carries the identical
-    /// shape (<c>GameplayKeybinds =&gt; _projectState.Keybinds</c> on
-    /// <c>PlayModeSettingsViewModel</c>, bound by ten capture boxes in
-    /// `GameSettingsKeybindsView`). It re-announces at the moment the
-    /// section opens, which is the only time the overlay reads it.</summary>
     [Fact]
-    public void ThePlayModeTwin_ReAnnouncesItsTableWhenTheSectionOpens()
+    public void PickingAPreset_AppliesIt_AndEditingAKey_ShowsCustomBasedOnIt_UntilResetToPreset()
     {
-        var source = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(),
-            "DotCharter.UI", "ViewModels", "PlayMode", "PlayModeSettingsViewModel.cs")));
-        var body = MethodBody(source, "private void WatchKeybinds(bool watch)");
+        var (vm, state, _, dispatch) = Build();
+        Assert.True(vm.Presets[0].IsSelected);
+        Assert.False(vm.IsPresetCustomized);
+        Assert.Equal("", vm.PresetStatus);
 
-        Assert.Matches(new Regex(@"OnPropertyChanged\(nameof\(GameplayKeybinds\)\)"), body);
+        vm.Presets[1].IsSelected = true; // Charter
+
+        Assert.Equal(KeybindPreset.Charter, state.Keybinds.Preset);
+        Assert.True(vm.Presets[1].IsSelected);
+        Assert.False(vm.Presets[0].IsSelected);
+        Assert.Equal(new KeyChord(Key.F4), Row(vm, nameof(KeybindConfig.ToggleMetronome)).Chord);
+        Assert.Equal(1, dispatch.Refreshes);
+        Assert.False(vm.IsPresetCustomized);
+        Assert.True(vm.HasPresetUnbound);
+        Assert.Contains(Row(vm, nameof(KeybindConfig.TogglePreview3D)).Label, vm.PresetUnboundNote);
+        Assert.Contains("keybinds.preset", vm.UnsavedSettings);
+
+        Row(vm, nameof(KeybindConfig.PlayPause)).Chord = new KeyChord(Key.F12, KeyModifiers.Shift);
+
+        Assert.True(vm.IsPresetCustomized);
+        Assert.Equal("Custom (based on Charter)", vm.PresetStatus);
+
+        vm.ResetToDefaultsCommand.Execute(null);
+
+        Assert.False(vm.IsPresetCustomized);
+        Assert.Equal(new KeyChord(Key.Space), Row(vm, nameof(KeybindConfig.PlayPause)).Chord);
+        Assert.Equal(KeybindPreset.Charter, state.Keybinds.Preset);
     }
 
-    private static string MethodBody(string source, string signature)
+    [Fact]
+    public void BackToTheDotCharterPreset_RestoresTheDefaults_AndSavePersistsTheChoice()
     {
-        var at = source.IndexOf(signature, StringComparison.Ordinal);
-        Assert.True(at >= 0, $"`{signature}` no longer exists — repoint this test.");
-        var open = source.IndexOf('{', at + signature.Length);
-        var depth = 0;
-        for (var i = open; i < source.Length; i++)
-        {
-            if (source[i] == '{') depth++;
-            else if (source[i] == '}' && --depth == 0) return source[(open + 1)..i];
-        }
+        var (vm, state, cfg, _) = Build();
+        vm.Presets[2].IsSelected = true; // Editor on Fire
+        vm.Save();
+        Assert.Equal(KeybindPreset.EditorOnFire, cfg.Keybinds.Preset);
 
-        throw new InvalidOperationException($"Unbalanced braces after `{signature}`.");
+        vm.Presets[0].IsSelected = true;
+
+        Assert.True(KeybindPresets.Matches(state.Keybinds, KeybindPreset.DotCharter));
+        Assert.True(KeybindPresets.Matches(new KeybindConfig(), state.Keybinds.Preset));
+        Assert.False(vm.HasPresetUnbound);
     }
 }

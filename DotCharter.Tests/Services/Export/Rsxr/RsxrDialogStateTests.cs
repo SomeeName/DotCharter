@@ -27,7 +27,7 @@ public sealed class RsxrDialogStateTests : IDisposable
         project.Arrangements.Add(extended);
         var harness = new RocksmithExportDialogViewModelTests.Harness(project);
         harness.Config.AppConfig.ExportApplyDlcBuilderFixes = false;
-        harness.Config.AppConfig.ExportGenerateDynamicDifficulty = false;
+        harness.Config.AppConfig.ExportXmlHardestLevelOnly = true;
         using var vm = harness.Open();
         var row = vm.Arrangements.Single(a => a.Name == extended.Name);
         Assert.True(row.IsExtendedString);

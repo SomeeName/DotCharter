@@ -18,27 +18,26 @@ namespace DotCharter.Presentation.Screens.Dialogs;
 ///     The Tone designer, one instance per open, over the active project: its tone definitions (edited through
 ///     <see cref="ToneEditorViewModel" />) and each arrangement's tone slots, every edit recorded in the history as made
 ///     (<see cref="ToneDesignerCommits" />), and tones imported from another package (kept in <see cref="DialogMemory" />).
-///     Import and generate live in <c>ToneDesignerViewModel.Import.cs</c>.
+///     Import and export live in <c>ToneDesignerViewModel.Import.cs</c>.
 /// </summary>
 public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, IToneDesignerScreen, ICancelableDialog, IDisposable
 {
     private readonly ChartEditDialogServices _edit;
     private readonly IFileStorageService _storage;
     private readonly TonePreviewTargets _preview;
-    private readonly ToneDesignerTools _tools;
     private readonly DialogMemory _memory;
     private readonly ChartProject? _project;
     private readonly IChartToneLiveEdit? _liveEdit;
     private readonly RelayCommand _duplicate;
     private readonly RelayCommand _delete;
+    private readonly AsyncRelayCommand _export;
     private ProjectToneItem? _selectedTone;
     private bool _isPreviewOn;
     private bool _recording;
     private string _importStatus = "";
 
     public ToneDesignerViewModel(ChartEditDialogServices edit, IFileStorageService storage, TonePreviewTargets preview,
-        ToneDesignerTools tools, DialogMemory memory, IPackageFeatures features,
-        IChartToneLiveEdit? liveEdit = null)
+        DialogMemory memory, IPackageFeatures features, IChartToneLiveEdit? liveEdit = null)
     {
         CanImportFromPackages = features.ReadsGamePackages;
         _edit = edit;
@@ -46,7 +45,6 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
         _storage = storage;
         _preview = preview;
         preview.TargetChanged += (_, _) => OnSelectionChanged();
-        _tools = tools;
         _memory = memory;
         Editor = new ToneEditorViewModel(edit.Localization, () => ProjectTones);
         Editor.Changed += (_, _) =>
@@ -59,9 +57,10 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
         AddToneCommand = new RelayCommand(AddTone);
         _duplicate = new RelayCommand(DuplicateTone, () => HasSelectedTone);
         _delete = new RelayCommand(DeleteSelectedTone, () => HasSelectedTone);
-        GenerateTonesFromAudioCommand = new AsyncRelayCommand(GenerateTonesFromAudioAsync);
-        ImportTonesFromPsarcCommand = new AsyncRelayCommand(ImportTonesFromPsarcAsync);
+        _export = new AsyncRelayCommand(ExportToneAsync, () => HasSelectedTone);
+        ImportCommand = new AsyncRelayCommand(ImportAsync);
         AddImportedToProjectCommand = new RelayCommand<IImportedTone>(AddImportedToProject);
+        AddAllImportedCommand = new RelayCommand(AddAllImported);
         UndoCommand = new RelayCommand(() => StepHistory(redo: false));
         RedoCommand = new RelayCommand(() => StepHistory(redo: true));
         CloseCommand = new RelayCommand(() => Finish(true));
@@ -156,9 +155,10 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
     public ICommand DeleteToneCommand => _delete;
     public ICommand UndoCommand { get; }
     public ICommand RedoCommand { get; }
-    public ICommand GenerateTonesFromAudioCommand { get; }
-    public ICommand ImportTonesFromPsarcCommand { get; }
+    public ICommand ImportCommand { get; }
+    public ICommand ExportToneCommand => _export;
     public ICommand AddImportedToProjectCommand { get; }
+    public ICommand AddAllImportedCommand { get; }
     public ICommand CloseCommand { get; }
 
     internal TonePreviewSession Preview => _preview.Clone;
@@ -380,6 +380,7 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
         OnPropertyChanged(nameof(HasToneActionUnavailableReason));
         _duplicate.NotifyCanExecuteChanged();
         _delete.NotifyCanExecuteChanged();
+        _export.NotifyCanExecuteChanged();
         if (!CanPreviewNow && _isPreviewOn) IsPreviewOn = false;
     }
 

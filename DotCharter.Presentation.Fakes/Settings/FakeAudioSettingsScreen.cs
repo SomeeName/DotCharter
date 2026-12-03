@@ -32,6 +32,11 @@ public sealed partial class FakeAudioSettingsScreen : ObservableObject, IAudioSe
     [ObservableProperty] private double _measuredAudioDelayMs = 11.6;
     [ObservableProperty] private bool _autoCalibrateTiming;
     [ObservableProperty] private bool _takeRecorderEnabled;
+    [ObservableProperty] private int _takeMaxMinutes = 12;
+    [ObservableProperty] private int _takeCacheMaxMB = 512;
+    [ObservableProperty] private bool _enableMasterLimiter = true;
+    [ObservableProperty] private double _masterLimiterCeilingDb = -0.3;
+    [ObservableProperty] private bool _restoreToneOnStartup = true;
     [ObservableProperty] private bool _enableHighProcessPriority = true;
     [ObservableProperty] private bool _outOfProcessVst;
     [ObservableProperty] private int _selectedDropTunerEngineIndex = 1;
@@ -66,6 +71,8 @@ public sealed partial class FakeAudioSettingsScreen : ObservableObject, IAudioSe
     public IReadOnlyList<string> DropTunerEngineOptions { get; } = ["Tight", "Balanced", "Smooth"];
     public IReadOnlyList<string> StreamingMirrorDevices { get; private set; } = [];
     public IReadOnlyList<string> MidiOutputDevices { get; private set; } = [];
+
+    public bool ShowsReadout => true;
 
     public string ReadoutDevice { get; private set; } = "Speakers (Realtek(R) Audio)";
     public string ReadoutRate { get; private set; } = "48 kHz";

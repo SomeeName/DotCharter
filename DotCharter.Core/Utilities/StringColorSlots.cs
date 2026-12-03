@@ -16,10 +16,10 @@ namespace DotCharter.Core.Utilities;
 ///         <see cref="StandardOpenStrings" />, so on a 7-string string index 0 is the low B.
 ///     </para>
 ///     <para>
-///         The arrangement type does not enter: up to six strings the standard table is
-///         the same for bass and guitar (a 4-string bass is E A D G, a 5-/6-string reads
-///         on upward to B and C), so a bass's strings keep the slots they had. Only a
-///         count past six adds low strings.
+///         A bass with an extra LOW string (B-E-A-D-G, B-E-A-D-G-C) colours like a 7-string
+///         guitar: the low B takes the 7th-string grey and E stays red. An E-A-D-G-B
+///         bass and every 4-string keep slot = string index. Which strings sit below the low E
+///         is decided once, in <see cref="StringColorLayout.FromTuning" />.
 ///     </para>
 /// </summary>
 public static class StringColorSlots
@@ -33,19 +33,16 @@ public static class StringColorSlots
     /// <summary>The 8th string's slot (low F# of an 8-string).</summary>
     public const int EighthStringSlot = 7;
 
-    private const int StandardStrings = 6;
-
     /// <summary>
     ///     The palette slot of string <paramref name="stringIndex" /> (0 = the lowest) on an
-    ///     instrument of <paramref name="stringCount" /> strings. A count of zero or less reads
-    ///     as six. Always in <c>[0, SlotCount)</c>.
+    ///     instrument laid out as <paramref name="layout" />. Always in <c>[0, SlotCount)</c>.
     /// </summary>
-    public static int For(int stringIndex, int stringCount)
+    public static int For(int stringIndex, StringColorLayout layout)
     {
         if (stringIndex < 0) return 0;
-        if (stringCount <= 0) stringCount = StandardOpenStrings.DefaultStringCount;
 
-        var extra = Math.Max(0, stringCount - StandardStrings);
+        // The default layout (no instrument known) has no strings below the low E.
+        var extra = layout.StringsBelowLowE;
         if (stringIndex < extra)
         {
             // The string just below the low E is the 7th; the ones below that the 8th (and 9th).

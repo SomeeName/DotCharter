@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:contracts="using:DotCharter.Presentation.Contracts.Dialogs"
+             xmlns:converters="using:DotCharter.UI.Converters"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Dialogs.CoverArtTile"
+             x:DataType="contracts:ICoverArtPart"
+             x:CompileBindings="True">
+
+    <!-- The cover tile New project and Song metadata share. The tile IS the
+         control: a click opens the picker, an image file dropped on it opens the
+         crop step (anything else is ignored), Remove goes back to none. -->
+    <StackPanel HorizontalAlignment="Center" Margin="{DynamicResource FireGapRowLg}">
+        <Button x:Name="CoverTileButton" Theme="{DynamicResource FireQuietButton}" Classes="FireQuiet"
+                Width="112" Height="112" Padding="0" HorizontalAlignment="Center" Cursor="Hand"
+                Command="{Binding PickCommand}" DragDrop.AllowDrop="True"
+                ToolTip.Tip="{localization:Loc Dialog_Cover_ClickOrDrop}"
+                AutomationProperties.Name="{localization:Loc Dialog_Cover_ClickOrDrop}">
+            <Border x:Name="CoverTileFrame" Width="112" Height="112" ClipToBounds="True"
+                    CornerRadius="{DynamicResource FireRadiusCard}"
+                    BorderBrush="{DynamicResource FireBorder}" BorderThickness="1">
+                <Panel>
+                    <Image AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding HasCover}" Stretch="UniformToFill"
+                           Source="{Binding Png, Converter={x:Static converters:PngBytesToBitmapConverter.Instance}}" />
+                    <StackPanel IsVisible="{Binding !HasCover}" VerticalAlignment="Center" Margin="{DynamicResource FirePadCard}">
+                        <PathIcon Data="{DynamicResource IconPlus}" Width="22" Height="22" HorizontalAlignment="Center" />
+                        <TextBlock Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" TextWrapping="Wrap" TextAlignment="Center"
+                                   Text="{localization:Loc Dialog_Cover_DropHint}" />
+                    </StackPanel>
+                    <Border x:Name="DropCue" IsVisible="False" BorderBrush="{DynamicResource FireAccent}" BorderThickness="2" CornerRadius="{DynamicResource FireRadiusCard}" />
+                </Panel>
+            </Border>
+        </Button>
+        <Button x:Name="CoverRemoveButton" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Compact"
+                HorizontalAlignment="Center" IsVisible="{Binding HasCover}"
+                Content="{localization:Loc Dialog_Cover_Remove}" Command="{Binding RemoveCommand}" />
+    </StackPanel>
+</UserControl>

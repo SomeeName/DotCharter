@@ -141,7 +141,8 @@ public static class AiGearNotes
         // ---- pitch ---------------------------------------------------------
         new("octaver", "Octaver", "pitch", "Adds an octave below and/or above; monophonic and tight."),
         new("subharmonic", "Subharmonic", "pitch", "Synthesised sub-octave weight under the note; earth-moving lows."),
-        new("harmonizer", "Harmonizer", "pitch", "Adds a diatonic harmony voice in a chosen key and interval."),
+        new("harmonizer", "Harmonizer", "pitch", "Adds a voice a fixed number of semitones away; some notes leave the key."),
+        new("diatonicharm", "Diatonic Harmonizer", "pitch", "Adds a harmony voice that stays in a chosen key and scale; twin-guitar leads."),
         new("whammy", "Whammy", "pitch", "Big pedal-swept pitch shift; dive bombs and octave-up leads."),
         new("detune", "Detune", "pitch", "Slightly detuned copies; thickens without an audible chorus rate."),
         new("pitchcorrect", "Pitch Correct", "pitch", "Snaps pitch to a scale; robotic or gentle intonation fixing."),

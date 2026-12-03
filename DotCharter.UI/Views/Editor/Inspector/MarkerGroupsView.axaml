@@ -5,7 +5,8 @@
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
              x:Class="DotCharter.UI.Views.Editor.Inspector.MarkerGroupsView"
              x:DataType="contracts:IMarkerGroupsScreen"
-             x:CompileBindings="True">
+             x:CompileBindings="True"
+             x:Name="Root">
 
     <!--
         The Song tab's Sections and Tones, in the Phrases panel's shape: one row per name with
@@ -17,8 +18,8 @@
         list VIRTUALIZES inside its own bounded viewport once it is long (#141). Short lists
         stack, so the hidden tab's prewarm builds every row (ItemsPanelConverters says why).
     -->
-    <StackPanel Spacing="{StaticResource SpaceXs}">
-        <Border x:Name="MarkerStatusLine" Classes="FieldIssue Warn"
+    <Grid RowDefinitions="Auto,Auto,*">
+        <Border x:Name="MarkerStatusLine" Grid.Row="0" Margin="0,0,0,4" Classes="FieldIssue Warn"
                 IsVisible="{Binding StatusLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource SpaceSm}">
                 <PathIcon Grid.Column="0" Data="{DynamicResource IconInfo}" />
@@ -27,12 +28,12 @@
         </Border>
 
         <!-- The Phrases panel's empty state: an icon and why the list is empty. -->
-        <StackPanel x:Name="MarkerEmpty" Classes="InspectorEmpty" IsVisible="{Binding !HasGroups}">
+        <StackPanel x:Name="MarkerEmpty" Grid.Row="1" Classes="InspectorEmpty" IsVisible="{Binding !HasGroups}">
             <PathIcon Data="{DynamicResource IconTechLinkNext}" />
             <TextBlock Text="{Binding EmptyText}" />
         </StackPanel>
 
-        <ListBox x:Name="MarkerGroups" ItemsSource="{Binding Groups}" MaxHeight="360" IsVisible="{Binding HasGroups}"
+        <ListBox x:Name="MarkerGroups" Grid.Row="2" ItemsSource="{Binding Groups}" MaxHeight="{Binding #Root.ListMaxHeight}" IsVisible="{Binding HasGroups}"
                  AutomationProperties.Name="{Binding Title}"
                  ItemsPanel="{Binding Groups.Count, Converter={x:Static converters:ItemsPanelConverters.StackedWhenShort}}">
             <ListBox.Styles>
@@ -67,14 +68,14 @@
                                                 CommandParameter="{Binding}" />
                                 </TextBox.KeyBindings>
                             </TextBox>
-                            <Button x:Name="MarkerRenameApply" Grid.Column="2" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact"
+                            <Button x:Name="MarkerRenameApply" Grid.Column="2" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact"
                                     Content="{localization:Loc Action_Apply}" IsVisible="{Binding IsRenameDirty}"
                                     Command="{Binding $parent[UserControl].((contracts:IMarkerGroupsScreen)DataContext).RenameCommand}"
                                     CommandParameter="{Binding}" />
                             <TextBlock Grid.Column="3" Text="{Binding CountLabel}" VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextMuted}"
                                        FontSize="{StaticResource FontSizeSm}" />
-                            <Button x:Name="MarkerDelete" Grid.Column="4" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact"
+                            <Button x:Name="MarkerDelete" Grid.Column="4" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact"
                                     Content="{localization:Loc Action_Delete}"
                                     ToolTip.Tip="{Binding DeleteTip}" AutomationProperties.Name="{Binding DeleteTip}"
                                     Command="{Binding $parent[UserControl].((contracts:IMarkerGroupsScreen)DataContext).DeleteCommand}"
@@ -100,7 +101,7 @@
                         <ItemsControl ItemsSource="{Binding Occurrences}" IsVisible="{Binding IsExpanded}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="contracts:IMarkerOccurrenceRow">
-                                    <Button x:Name="MarkerJump" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact"
+                                    <Button x:Name="MarkerJump" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact"
                                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                                             Command="{Binding $parent[UserControl].((contracts:IMarkerGroupsScreen)DataContext).JumpToCommand}"
                                             CommandParameter="{Binding}">
@@ -115,5 +116,5 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
-    </StackPanel>
+    </Grid>
 </UserControl>

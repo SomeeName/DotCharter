@@ -49,7 +49,7 @@
                     <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow Last" ColumnDefinitions="*,220">
                         <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgHintText}" Grid.Column="0" Classes="DlgHint" TextWrapping="Wrap"
                                    Text="{Binding Preview}" />
-                        <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle Compact"
+                        <Button VerticalAlignment="Center" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact"
                                 HorizontalAlignment="Stretch"
                                 Content="{localization:Loc ArrangementSync_Swap}"
                                 Command="{Binding SwapCommand}" />
@@ -58,7 +58,7 @@
 
                 <Border Theme="{DynamicResource DialogFooterBorder}" Grid.Row="2" Classes="DialogFooter">
                     <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">
-                        <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Action_Cancel}"
+                        <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
                                 Command="{Binding CancelCommand}" IsCancel="True" />
                         <Button Classes="DlgAction Primary" Content="{localization:Loc Action_Apply}"
                                 Command="{Binding ApplyCommand}" IsEnabled="{Binding CanApply}"

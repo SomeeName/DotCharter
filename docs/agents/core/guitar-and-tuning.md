@@ -488,8 +488,8 @@ take bounded work and retain the correct pitch class.
   already "mixed" and fixed),
   `ChordFingeringFollower.FreeGripResolver` (Generate FHP, the AI pass) and its
   bar repointing, `HandShapeAutoTemplate.Rebuild` + `TimelineWheelAdjuster`, the
-  chord panel's Generate fingerings (`ChordTemplateFingeringBackfill`) and
-  `AiChartApplier`. `Services/Editing/TemplatePinReachabilityTests` holds the
+  chord panel's Generate fingerings (`ChordTemplateFingeringBackfill`).
+  `Services/Editing/TemplatePinReachabilityTests` holds the
   registry (file + behaviour test per flow, each test with an unpinned control in
   `TemplatePinTests`) and lints every product file that calls an automatic
   fingering/grip verb: it asks `IsPinned` or is listed with why it never rewrites
@@ -502,7 +502,7 @@ take bounded work and retain the correct pitch class.
   while Settings ▸ Editor "Name new chords automatically" (`AppConfig.AutoNameNewChords`)
   is off. A name a source carries is the caller's and never asks. `ChordTemplate.Unnamed`
   (the chord panel's `NoNameToggle`, `.dcproj` attribute `unnamed`) marks an empty name
-  as chosen: Generate fingerings (`NewChordNames.MayFill`), `AiChartApplier` and
+  as chosen: Generate fingerings (`NewChordNames.MayFill`) and
   arrangement sync keep it empty, and any non-empty name clears it
   (`SetTemplateNameAction`). The switch is process-wide, wired once by `AppStatics.Wire`;
   `UI/ViewModels/Panels/ChordAutoNamingTests` (serialized collection) and
@@ -585,8 +585,10 @@ take bounded work and retain the correct pitch class.
   noguitar, END) are exempt. Once per export phrase it flags fewer than 2
   levels, more than 30 (levels 0 to 29), and the first repeat whose count
   differs from the most common count (a tie goes to the higher count); the
-  count-neutral message names both counts. Every finding jumps to the phrase
-  start.
+  count-neutral message names both counts. Once per arrangement it also flags
+  a chart whose phrases all store the maximum 0 (COUNT, END and noguitar aside)
+  while higher levels have content of their own (#1157). Every finding jumps to
+  the phrase start.
   `D15` (`HandShapeGap`, `HandShapeGapRule`) warns when a hand shape ends on
   the next ATTACKED note or chord on its level or closer to it than the
   minimum note distance setting (`SpacingGap`, default 1/64 measure = 1/16
@@ -594,7 +596,12 @@ take bounded work and retain the correct pitch class.
   spaced shape is never reported, #808). A held chord gets no larger gap
   (#817). The rule reads the setting
   through `IConfigurationService` on every run (`SpacingGap.AppDefault`
-  without one); Improve Chart passes its `AppConfig`'s. The attack test (a
+  without one); Improve Chart passes its `AppConfig`'s. There is no 32nd-note
+  floor: D15 and D90 (`SustainSpacingRule`) use the setting alone. Both
+  messages name the setting (`MinNoteDistanceText`), and the Findings fix
+  (`ChartSpacingFix`) reads it back from the finding, so it trims to exactly
+  the gap the warning used; a trimmed sustain that would be under 5 ms becomes
+  zero instead, so no D91 follows. The attack test (a
   note that only continues a linked note on its string is held, not struck; a
   chord striking any new string is an attack) and the trim live in
   `Editing/HandShapes/HandShapeGap`, which Tools ▸ Improve Chart's hand-shape

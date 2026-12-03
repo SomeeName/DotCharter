@@ -44,19 +44,6 @@ public sealed class KeyboardEntryLintTests
             "Dialogs with an editable input and no FocusOnOpen.IsTarget:\n  " + string.Join("\n  ", offenders));
     }
 
-    /// <summary>The chat-title rename box commits on Enter and cancels on Escape; it sits in an item template, so it is checked in the markup.</summary>
-    [Fact]
-    public void AiChatTitleBox_CommitsOnEnterAndCancelsOnEscape()
-    {
-        var path = UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "Views", "Editor", "AiChatPaneView.axaml"));
-        var markup = UiSourceTree.ReadAllText(path);
-        var box = Regex.Match(markup, @"<TextBox\b[^>]*Text=""\{Binding TitleDraft\}""[^>]*>.*?</TextBox>", RegexOptions.Singleline);
-
-        Assert.True(box.Success, "the TitleDraft box (with KeyBindings as a child) is gone");
-        Assert.Matches(@"Gesture=""Enter""\s+Command=""\{Binding CommitRenameCommand\}""", box.Value);
-        Assert.Matches(@"Gesture=""Escape""\s+Command=""\{Binding CancelRenameCommand\}""", box.Value);
-    }
-
     /// <summary>The setlist name box (LostFocus-bound) is marked to commit on Enter.</summary>
     [Fact]
     public void SetlistNameBox_CommitsOnEnter()

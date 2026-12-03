@@ -220,7 +220,9 @@ public sealed partial class PlayModeViewModel : ObservableObject, IPlayModeSetti
         ToneRig.SongContextSource = () => (FlowSongTitle, FlowSongArtist);
         ToneRig.OpenSettingsRequested += () => OpenSettingsRequested?.Invoke();
         ToneRig.Closed += () => SongToneEdit?.End();
-        Settings = settings ?? new PlayModeSettingsViewModel(projectState, localization, configService, transport, audio);
+        Settings = settings ?? new PlayModeSettingsViewModel(projectState, localization,
+            new Presentation.Screens.Settings.CuratedSettingsViewModel([], [], localization, new Presentation.Dialogs.DialogsSlot(), null),
+            configService, transport, audio);
         Settings.AttachHost(this);
         Settings.OpenFullSettingsRequested += () => OpenSettingsRequested?.Invoke();
         Setlists = setlists ?? new PlaySetlistViewModel(localization);

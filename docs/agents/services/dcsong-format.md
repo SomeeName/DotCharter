@@ -250,7 +250,7 @@ routes it the same way (`DroppedFileRouter`: `.dcsong` → `Project`). Both end 
    - Cover → `cover.png|jpg` and `ChartData.CoverArtPath` (a bare name, as New Project
      writes it); banner → `banner.png|jpg` (no project field reads it; it is kept for
      the next export). `ChartProject.ProjectId` is kept, so a re-export is the same
-     song (the AI chat history keys on the id AND the folder, so it does not mix).
+     song.
    - **A failure part-way removes what the call wrote**, and the folder when the call
      made it (a pre-existing empty folder is left standing). A tampered member is
      refused at its read (`ChecksumMismatch`) and leaves nothing behind.

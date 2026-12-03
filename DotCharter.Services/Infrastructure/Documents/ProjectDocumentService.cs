@@ -150,20 +150,21 @@ public class ProjectDocumentService : IProjectDocumentService
 
     /// <inheritdoc />
     public void SaveDlcBuilderXmlBundle(string projectPath, ChartProject project, double? audioLengthMs = null) =>
-        WriteDlcBuilderXmlBundle(GetDlcBuilderXmlDirectory(projectPath), project, audioLengthMs, null);
+        WriteDlcBuilderXmlBundle(GetDlcBuilderXmlDirectory(projectPath), project, audioLengthMs, null, null);
 
     /// <inheritdoc />
     public void SaveDlcBuilderXmlBundleToDirectory(string exportDirectory, ChartProject project, double? audioLengthMs,
-        bool fixLowBassTuning) =>
-        WriteDlcBuilderXmlBundle(exportDirectory, project, audioLengthMs, fixLowBassTuning);
+        bool fixLowBassTuning, bool hardestLevelOnly) =>
+        WriteDlcBuilderXmlBundle(exportDirectory, project, audioLengthMs, fixLowBassTuning, hardestLevelOnly);
 
     /// <summary>
-    ///     The bundle: every arrangement with the package export's fixes and levels and the low bass tuning fix
+    ///     The bundle: every arrangement with the package export's fixes and levels, or its hardest level only
+    ///     (<paramref name="hardestLevelOnly" />, else <c>AppConfig.ExportXmlHardestLevelOnly</c>), and the low bass tuning fix
     ///     (<paramref name="fixLowBassTuning" />, else <c>AppConfig.ExportFixLowBassTuning</c>), plus the other form
     ///     of a 7-/8-string guitar a standard or RS Extended Range project reads (<see cref="Rs2DlcEditions" />).
     /// </summary>
     private void WriteDlcBuilderXmlBundle(string exportDirectory, ChartProject project, double? audioLengthMs,
-        bool? fixLowBassTuning)
+        bool? fixLowBassTuning, bool? hardestLevelOnly)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(exportDirectory);
         ArgumentNullException.ThrowIfNull(project);
@@ -207,8 +208,10 @@ public class ProjectDocumentService : IProjectDocumentService
         long cloneTicks = 0, stepsTicks = 0, writeTicks = 0;
         var timer = Stopwatch.StartNew();
         // The bundle is what DLC Builder builds from, and the .rs2dlc names it: each
-        // arrangement goes in with the fixes and levels the package export gives it.
-        var steps = DlcBuilderSteps.FromConfig(config);
+        // arrangement goes in with the fixes and levels the package export gives it, unless
+        // DLC Builder is to generate the levels itself.
+        var hardestOnly = hardestLevelOnly ?? config.ExportXmlHardestLevelOnly;
+        var steps = DlcBuilderSteps.ForXml(config, hardestOnly);
         try
         {
             var songLengthMs = project.Beats.Count > 0 ? project.Beats[^1].Time : 0;
@@ -230,6 +233,7 @@ public class ProjectDocumentService : IProjectDocumentService
                     _logger.Warning(AppLogCategory.Project, refusal);
                     if (otherForms.Count == 0) continue;
                 }
+                if (hardestOnly) HardestLevelCopy.Reduce(project.Arrangements[i], arrangement);
                 PhraseSectionGenerator.GenerateIfAbsent(arrangement, project.Beats, songLengthMs);
                 cloneTicks += timer.ElapsedTicks - stage;
                 stage = timer.ElapsedTicks;

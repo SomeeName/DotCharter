@@ -101,7 +101,7 @@
                             <Grid VerticalAlignment="Center" x:Name="CoverField" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <TextBox Grid.Column="0" Text="{Binding CoverPath, Mode=TwoWay}"
                                          AutomationProperties.Name="{localization:Loc Dialog_DcSong_Cover}" />
-                                <Button Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle Compact"
+                                <Button Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact"
                                         Content="{localization:Loc Action_Browse}"
                                         Command="{Binding BrowseCoverCommand}" />
                             </Grid>
@@ -114,7 +114,7 @@
                             <Grid VerticalAlignment="Center" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <TextBox Grid.Column="0" Text="{Binding BannerPath, Mode=TwoWay}"
                                          AutomationProperties.Name="{localization:Loc Dialog_DcSong_Banner}" />
-                                <Button Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle Compact"
+                                <Button Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact"
                                         Content="{localization:Loc Action_Browse}"
                                         Command="{Binding BrowseBannerCommand}" />
                             </Grid>
@@ -131,7 +131,7 @@
                             <Grid VerticalAlignment="Center" x:Name="OutputField" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <TextBox Grid.Column="0" Text="{Binding OutputPath, Mode=TwoWay}"
                                          AutomationProperties.Name="{localization:Loc Dialog_DcSong_OutputFile}" />
-                                <Button Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle Compact"
+                                <Button Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact"
                                         Content="{localization:Loc Action_Browse}"
                                         Command="{Binding BrowseOutputCommand}" />
                             </Grid>
@@ -185,10 +185,10 @@
                                     Command="{Binding OpenOutputFolderCommand}" IsVisible="{Binding HasResult}" />
                         </StackPanel>
                         <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="2" Classes="DlgActions">
-                            <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle"
+                            <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row"
                                     Content="{localization:Loc Dialog_Export_CancelExport}"
                                     Command="{Binding CancelWriteCommand}" IsVisible="{Binding IsWriting}" />
-                            <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Action_Close}"
+                            <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Close}"
                                     Command="{Binding CloseCommand}" IsCancel="True" />
                             <Button x:Name="ExportButton" Classes="DlgAction Primary"
                                     Content="{localization:Loc Dialog_Export_Export}"

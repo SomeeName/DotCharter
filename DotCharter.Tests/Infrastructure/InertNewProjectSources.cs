@@ -13,4 +13,6 @@ internal sealed class InertNewProjectSources : INewProjectSources
     public Task<OnlineResult<LatinNameSuggestion>> FindLatinNamesAsync(string artist, string title, string album,
         Action<LatinNameSuggestion> onArtist) =>
         Task.FromResult(OnlineResult<LatinNameSuggestion>.Fail(OnlineError.NotConfigured, "offline in tests"));
+
+    public DotCharter.Services.Session.CoverArt.ICoverImages CoverImages { get; } = new DotCharter.Tests.Infrastructure.FakeCoverImages();
 }

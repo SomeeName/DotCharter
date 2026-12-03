@@ -33,16 +33,6 @@ public partial class MainWindowViewModel
     /// <summary>The sheet music is in its own window; its dock spot shows the way back.</summary>
     [ObservableProperty] private bool _isSheetMusicFloating;
 
-    /// <summary>
-    /// The AI chat pane shows in the editor's right-hand column. Off at first: the
-    ///     toolbar toggle, its keybind, the palette and the View menu turn it on, and the
-    ///     shell persists it with the column's width.
-    /// </summary>
-    [ObservableProperty] private bool _isAiChatVisible;
-
-    /// <summary>The AI chat is in its own window; its column shows the way back.</summary>
-    [ObservableProperty] private bool _isAiChatFloating;
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBottomDockVisible))]
     [NotifyPropertyChangedFor(nameof(AreBothBottomPanelsVisible))]
@@ -235,9 +225,8 @@ public partial class MainWindowViewModel
         if (value)
         {
             _preGamePanels = new GameplayPanelSnapshot(IsInspectorVisible, IsPreviewVisible, IsStemMixerVisible,
-                IsSheetMusicVisible, IsPhraseCatalogVisible, IsAiChatVisible);
+                IsSheetMusicVisible, IsPhraseCatalogVisible);
             IsInspectorVisible = false;
-            IsAiChatVisible = false;
             IsStemMixerVisible = false;
             IsSheetMusicVisible = false;
             IsPhraseCatalogVisible = false;
@@ -250,7 +239,6 @@ public partial class MainWindowViewModel
             IsStemMixerVisible = _preGamePanels.StemMixerVisible;
             IsSheetMusicVisible = _preGamePanels.SheetMusicVisible;
             IsPhraseCatalogVisible = _preGamePanels.PhraseCatalogVisible;
-            IsAiChatVisible = _preGamePanels.AiChatVisible;
         }
     }
 
@@ -540,10 +528,4 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private void ToggleSheetMusic() => IsSheetMusicVisible = !IsSheetMusicVisible;
 
-    [RelayCommand]
-    private void ToggleAiChat() => IsAiChatVisible = !IsAiChatVisible;
-
-    /// <summary>Tools ▸ AI chat: shows the panel and leaves it showing (the View menu row and its key toggle it).</summary>
-    [RelayCommand]
-    private void ShowAiChat() => IsAiChatVisible = true;
 }

@@ -20,19 +20,24 @@ namespace DotCharter.Presentation.Screens.Settings;
 ///     press from <see cref="IMidiTriggerInput" /> into the same table.
 /// </summary>
 public sealed class KeybindsSettingsViewModel : ObservableObject,
-    IKeybindsSettingsScreen, ISettingsTab, ISettingsChangeSource, IKeybindMidiHost, IDisposable
+    IKeybindsSettingsScreen, ISettingsTab, ISettingsChangeSource, IKeybindMidiHost, ISettingsCuratedTab, IDisposable
 {
+    private IReadOnlySet<string>? _shownOnly;
+    private string _lastQuery = "";
+
     private readonly IConfigurationService _config;
     private readonly ProjectState _state;
     private readonly IKeybindDispatch _dispatch;
     private readonly ILocalizationService _localization;
     private readonly IMidiTriggerInput _midi;
     private readonly List<KeybindGroupViewModel> _groups;
+    private readonly List<KeybindPresetOptionViewModel> _presets;
     private readonly Dictionary<string, KeybindRowViewModel> _rowsByProperty;
     private readonly SettingsChangeSet _changes = new();
     private KeybindConfig? _watched;
     private KeybindRowViewModel? _learning;
     private bool _isMidiMode;
+    private bool _applyingPreset;
 
     public KeybindsSettingsViewModel(
         IConfigurationService config,
@@ -49,6 +54,8 @@ public sealed class KeybindsSettingsViewModel : ObservableObject,
 
         _groups = [.. KeybindRowCatalog.Groups.Select(g => new KeybindGroupViewModel(g, localization, () => _state.Keybinds, this))];
         _rowsByProperty = _groups.SelectMany(g => g.RowModels).ToDictionary(r => r.Property, StringComparer.Ordinal);
+        _presets = [.. KeybindPresets.All.Select(p => new KeybindPresetOptionViewModel(p, localization, () => _state.Keybinds.Preset, ApplyPreset))];
+        _changes.Track("keybinds.preset", () => _state.Keybinds.Preset);
         foreach (var row in _rowsByProperty.Values)
         {
             _changes.Track(row.Key, () => row.Chord);
@@ -67,6 +74,27 @@ public sealed class KeybindsSettingsViewModel : ObservableObject,
     }
 
     public IReadOnlyList<IKeybindGroup> Groups => _groups;
+
+    public IReadOnlyList<IKeybindPresetOption> Presets => _presets;
+
+    public bool IsPresetCustomized => !KeybindPresets.Matches(_state.Keybinds, _state.Keybinds.Preset);
+
+    public string PresetStatus => IsPresetCustomized
+        ? _localization.Format("Keybind_Preset_Custom", PresetLabel(_state.Keybinds.Preset))
+        : "";
+
+    public bool HasPresetUnbound => PresetUnbound().Count > 0;
+
+    public string PresetUnboundNote
+    {
+        get
+        {
+            var unbound = PresetUnbound();
+            return unbound.Count == 0
+                ? ""
+                : _localization.Format("Keybind_Preset_Unbound", PresetLabel(_state.Keybinds.Preset), string.Join(", ", unbound));
+        }
+    }
 
     public ICommand ResetToDefaultsCommand { get; }
 
@@ -154,8 +182,15 @@ public sealed class KeybindsSettingsViewModel : ObservableObject,
         OnPropertyChanged(nameof(UnsavedSettings));
     }
 
+    public void ShowOnly(IReadOnlySet<string>? rows)
+    {
+        _shownOnly = rows;
+        ApplySearch(_lastQuery);
+    }
+
     public void ApplySearch(string query)
     {
+        _lastQuery = query;
         var hasQuery = query.Length > 0;
         // A hit on "MIDI controller" lands here meaning every row, not none of them.
         var modeMatches = hasQuery && SettingsSearch.Matches(_localization["Keybind_Mode_Midi"], query);
@@ -165,12 +200,13 @@ public sealed class KeybindsSettingsViewModel : ObservableObject,
             var anyVisible = false;
             foreach (var row in group.RowModels)
             {
-                var visible = !hasQuery || groupMatches || SettingsSearch.Matches(row.Label, query);
+                var visible = (!hasQuery || groupMatches || SettingsSearch.Matches(row.Label, query))
+                              && (_shownOnly is null || _shownOnly.Contains(row.Key));
                 row.IsVisible = visible;
                 anyVisible |= visible;
             }
 
-            group.IsVisible = !hasQuery || anyVisible;
+            group.IsVisible = (!hasQuery && _shownOnly is null) || anyVisible;
         }
     }
 
@@ -206,10 +242,43 @@ public sealed class KeybindsSettingsViewModel : ObservableObject,
         _learning = null;
     }
 
-    private void ResetToDefaults()
+    private void ResetToDefaults() => ApplyPreset(_state.Keybinds.Preset);
+
+    /// <summary>Sets every chord from the preset in one go, then announces once rather than per chord.</summary>
+    private void ApplyPreset(KeybindPreset preset)
     {
-        _state.Keybinds.ResetToDefault();
+        StopLearning();
+        _applyingPreset = true;
+        try
+        {
+            KeybindPresets.Apply(_state.Keybinds, preset);
+        }
+        finally
+        {
+            _applyingPreset = false;
+        }
+
         _dispatch.RefreshBinds();
+        AnnounceChords();
+    }
+
+    private string PresetLabel(KeybindPreset preset) => _localization[KeybindPresetOptionViewModel.LabelKey(preset)];
+
+    /// <summary>The picked preset's keyless actions that are still keyless, by their row labels.</summary>
+    private List<string> PresetUnbound() =>
+    [
+        .. KeybindPresets.Table(_state.Keybinds.Preset).Unbound
+            .Where(name => _rowsByProperty.ContainsKey(name) && !_rowsByProperty[name].Chord.IsBound)
+            .Select(name => _rowsByProperty[name].Label)
+    ];
+
+    private void AnnouncePreset()
+    {
+        foreach (var option in _presets) option.Announce();
+        OnPropertyChanged(nameof(IsPresetCustomized));
+        OnPropertyChanged(nameof(PresetStatus));
+        OnPropertyChanged(nameof(HasPresetUnbound));
+        OnPropertyChanged(nameof(PresetUnboundNote));
     }
 
     private void Watch(KeybindConfig? table)
@@ -229,6 +298,7 @@ public sealed class KeybindsSettingsViewModel : ObservableObject,
 
     private void OnTableChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (_applyingPreset) return;
         if (string.IsNullOrEmpty(e.PropertyName))
         {
             AnnounceChords();
@@ -238,12 +308,14 @@ public sealed class KeybindsSettingsViewModel : ObservableObject,
 
         if (e.PropertyName == nameof(KeybindConfig.MidiBindings)) AnnounceMidi();
         else if (_rowsByProperty.TryGetValue(e.PropertyName, out var row)) row.AnnounceChord();
+        AnnouncePreset();
         OnPropertyChanged(nameof(UnsavedSettings));
     }
 
     private void AnnounceChords()
     {
         foreach (var row in _rowsByProperty.Values) row.AnnounceChord();
+        AnnouncePreset();
         OnPropertyChanged(nameof(UnsavedSettings));
     }
 
@@ -264,6 +336,8 @@ public sealed class KeybindsSettingsViewModel : ObservableObject,
     private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)
     {
         foreach (var group in _groups) group.AnnounceText();
+        foreach (var option in _presets) option.AnnounceText();
+        AnnouncePreset();
         OnPropertyChanged(nameof(SearchGroups));
         AnnounceMidiStatus();
     }

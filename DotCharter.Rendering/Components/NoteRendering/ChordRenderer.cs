@@ -271,7 +271,7 @@ internal static class ChordRenderer
                                  context.Snapshot.InvertStrings) *
                              FretboardConstants.StringDistance + bendYOffset * NoteRenderMath.BendMultiplier;
                     var nc = FretboardConstants.StringColorFor(
-                        cn.StringIndex, context.Snapshot.StringCount);
+                        cn.StringIndex, context.Snapshot.StringColors);
                     if (dead) nc = DeadNoteMath.Dim(nc);
                     var nX = NoteRenderMath.GetNoteX(context, chord.Time, actualFret);
                     var hw = FretboardConstants.NoteHalfWidth;

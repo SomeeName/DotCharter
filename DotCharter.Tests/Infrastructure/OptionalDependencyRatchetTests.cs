@@ -30,7 +30,7 @@ public sealed partial class OptionalDependencyRatchetTests
         ["DotCharter.Tone"] = 44,
         ["DotCharter.Tone.UI"] = 20,
         ["DotCharter.Presentation"] = 34,
-        ["DotCharter.UI"] = 56,
+        ["DotCharter.UI"] = 51,
     };
 
     private static readonly HashSet<string> ConstructorModifiers = new(StringComparer.Ordinal)

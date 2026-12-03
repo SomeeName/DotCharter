@@ -24,6 +24,8 @@ public sealed class SongMetadataDialogFieldsTests
             Task.FromResult(artist.Length == 0 && title.Length == 0
                 ? OnlineResult<LatinNameSuggestion>.Fail(OnlineError.NotConfigured, "offline")
                 : OnlineResult<LatinNameSuggestion>.Success(new LatinNameSuggestion(artist, title, "")));
+
+        public DotCharter.Services.Session.CoverArt.ICoverImages CoverImages { get; } = new DotCharter.Tests.Infrastructure.FakeCoverImages();
     }
 
     private static (SongMetadataViewModel Vm, ChartData Chart, HistoryService History) Rig(ChartData chart, INewProjectSources? sources = null)

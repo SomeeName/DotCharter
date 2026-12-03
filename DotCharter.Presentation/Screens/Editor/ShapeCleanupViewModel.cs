@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Project;
+using DotCharter.Core.Utilities;
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Editor;
 using DotCharter.Presentation.Dialogs;
@@ -32,9 +33,10 @@ public sealed class ShapeCleanupViewModel : DialogViewModel<bool>, IShapeCleanup
         _arrangement = edit.Editor.ActiveArrangement;
         var found = _arrangement is null ? ShapeCleanupFindings.None : ShapeCleanupFinder.Find(_arrangement);
         var strings = Math.Max(1, _arrangement?.StringCount ?? 6);
-        _merges = [.. found.Merges.Select(m => new ShapeCleanupMergeItem(m, MergeTitle(m, strings), MergeDetail(m), strings))];
-        _unused = [.. found.Unused.Select(t => new ShapeCleanupRemovalItem(t, ChordShapeNames.DisplayName(t, strings), strings))];
-        _near = [.. found.NearDuplicates.Select(p => NearItem(p, strings))];
+        var colors = StringColorLayout.Of(_arrangement);
+        _merges = [.. found.Merges.Select(m => new ShapeCleanupMergeItem(m, MergeTitle(m, strings), MergeDetail(m), strings, colors))];
+        _unused = [.. found.Unused.Select(t => new ShapeCleanupRemovalItem(t, ChordShapeNames.DisplayName(t, strings), strings, colors))];
+        _near = [.. found.NearDuplicates.Select(p => NearItem(p, strings, colors))];
         _apply = new RelayCommand(Apply, () => ChangeCount > 0);
         foreach (var item in _merges) item.PropertyChanged += (_, _) => Recount();
         foreach (var item in _unused) item.PropertyChanged += (_, _) => Recount();
@@ -129,12 +131,12 @@ public sealed class ShapeCleanupViewModel : DialogViewModel<bool>, IShapeCleanup
             : _text.Format("ShapeCleanup_MergeNamed", merge.Keeper.Name, moved);
     }
 
-    private ShapeCleanupNearItem NearItem(ShapeCleanupNearDuplicate pair, int strings) => new(
+    private ShapeCleanupNearItem NearItem(ShapeCleanupNearDuplicate pair, int strings, StringColorLayout colors) => new(
         pair, DifferenceText(pair),
         _text.Format("ShapeCleanup_NearLabel", ChordShapeNames.DisplayName(pair.First, strings), UseCount(pair.FirstUses)),
         _text.Format("ShapeCleanup_NearLabel", ChordShapeNames.DisplayName(pair.Second, strings), UseCount(pair.SecondUses)),
         [_text["ShapeCleanup_Choice_Both"], _text["ShapeCleanup_Choice_Left"], _text["ShapeCleanup_Choice_Right"]],
-        strings);
+        strings, colors);
 
     private string UseCount(int uses) => _text.Plural("ChordShapes_UseCountOne", "ChordShapes_UseCount", uses);
 

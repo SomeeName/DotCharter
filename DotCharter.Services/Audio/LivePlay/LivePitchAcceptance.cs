@@ -88,10 +88,8 @@ public static class LivePitchAcceptance
 
     /// <summary>
     ///     Sounding MIDI note for a chart position (capo raises open strings).
-    ///     The derivation live judging uses — the v0.29 audio lint
-    ///     (`AudioChartLintService`)
-    ///     calls it too, so nothing that LISTENS to real audio can disagree
-    ///     with live judging about what a charted note sounds like.
+    ///     The derivation live judging uses, so nothing that LISTENS to real
+    ///     audio can disagree with live judging about what a charted note sounds like.
     ///     <para>
     ///     <b>A bass sounds an OCTAVE below where it is charted</b>, exactly as
     ///     <see cref="SoundingPitch.MidiFor" /> and the SNG mapper have always

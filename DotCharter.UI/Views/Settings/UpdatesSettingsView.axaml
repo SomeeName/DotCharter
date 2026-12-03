@@ -3,6 +3,7 @@
              xmlns:contracts="using:DotCharter.Presentation.Contracts.Settings"
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
              xmlns:ctl="using:DotCharter.Tone.UI.Controls"
+             xmlns:settings="clr-namespace:DotCharter.UI.Views.Settings;assembly=DotCharter"
              x:Class="DotCharter.UI.Views.Settings.UpdatesSettingsView"
              x:DataType="contracts:IUpdatesSettingsScreen"
              x:CompileBindings="True">
@@ -20,7 +21,7 @@
     </UserControl.Styles>
 
     <ScrollViewer Padding="0,8,14,8" VerticalScrollBarVisibility="Auto">
-        <ctl:MasonryPanel Classes="SettingsFlow" Margin="0,0,0,72">
+        <ctl:MasonryPanel Classes="SettingsFlow" Margin="0,0,0,72" settings:SettingsFirstGroup.IsEnabled="True">
 
             <Border Theme="{StaticResource NoticeStripBorder}" Classes="NoticeStrip" IsVisible="{Binding HasInterruptedUpdate}">
                 <StackPanel Spacing="6">
@@ -33,7 +34,7 @@
                                          TextWrapping="Wrap"
                                          IsVisible="{Binding HasInterruptedUpdateDetail}" />
                     <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
-                        <Button Theme="{StaticResource PrimaryButton}" Classes="Primary" MinWidth="0"
+                        <Button Theme="{StaticResource FirePrimaryButton}" Classes="FirePrimary Wide" MinWidth="0"
                                 Content="{localization:Loc Update_InterruptedFinish}"
                                 Command="{Binding FinishInterruptedUpdateCommand}"
                                 IsEnabled="{Binding CanFinishInterruptedUpdate}" />
@@ -87,7 +88,7 @@
                                     IsEnabled="{Binding !IsChecking}" />
                             <!-- A downloaded update is the one thing here worth
                                  the accent: it is waiting on the user. -->
-                            <Button Theme="{StaticResource PrimaryButton}" Classes="Primary" MinWidth="0"
+                            <Button Theme="{StaticResource FirePrimaryButton}" Classes="FirePrimary Wide" MinWidth="0"
                                     Content="{localization:Loc Update_ShowPending}"
                                     Command="{Binding ShowPendingUpdateCommand}"
                                     IsVisible="{Binding HasPendingUpdate}" />

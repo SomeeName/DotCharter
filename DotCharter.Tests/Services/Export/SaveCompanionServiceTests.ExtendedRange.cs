@@ -22,7 +22,7 @@ public sealed partial class SaveCompanionServiceTests
         var service = Create(new AppConfig
         {
             SaveCompanionPsarc = true,
-            ExportGenerateDynamicDifficulty = false, ExportApplyDlcBuilderFixes = false
+            ExportXmlHardestLevelOnly = true, ExportApplyDlcBuilderFixes = false
         }, logger);
 
         var path = await service.BuildPsarcAsync(Path.Combine(_dir, "song.dcproj"), project, null,
@@ -47,7 +47,7 @@ public sealed partial class SaveCompanionServiceTests
         var service = Create(new AppConfig
         {
             SaveCompanionPsarc = true, SaveCompanionPsarcCodec = "Vorbis",
-            ExportGenerateDynamicDifficulty = false, ExportApplyDlcBuilderFixes = false
+            ExportXmlHardestLevelOnly = true, ExportApplyDlcBuilderFixes = false
         });
         var project = CreateProject();
         var arrangement = project.Arrangements[0];

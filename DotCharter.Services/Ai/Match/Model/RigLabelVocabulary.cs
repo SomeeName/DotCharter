@@ -79,6 +79,7 @@ public static class RigLabelVocabulary
         ["convreverb"] = "reverb",
         ["delay"] = "delay",
         ["detune"] = "pitch",
+        ["diatonicharm"] = "pitch",
         ["dimension"] = "modulation",
         ["distortion"] = "drive",
         ["doubler"] = "modulation",

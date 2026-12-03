@@ -65,11 +65,11 @@
                         <TextBlock x:Name="ProblemNote" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap"
                                    Foreground="{DynamicResource WarningColor}" FontSize="{DynamicResource FontSizeSm}"
                                    IsVisible="{Binding StatusIsProblem}" Text="{Binding StatusText}" />
-                        <Button x:Name="EstimateButton" Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle"
+                        <Button x:Name="EstimateButton" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row"
                                 dlgv:FocusOnOpen.IsTarget="True"
                                 Content="{localization:Loc Dialog_EstimateBpm_Estimate}"
                                 Command="{Binding EstimateCommand}" IsVisible="{Binding !IsBusy}" />
-                        <Button Grid.Column="1" Theme="{DynamicResource SubtleButton}" Classes="Subtle"
+                        <Button Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row"
                                 Content="{localization:Loc Action_Cancel}"
                                 Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}" />
                     </Grid>
@@ -111,7 +111,7 @@
 
                 <Border Theme="{DynamicResource DialogFooterBorder}" Grid.Row="3" Classes="DialogFooter">
                     <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">
-                        <Button Theme="{DynamicResource SubtleButton}" Classes="DlgAction Subtle" Content="{localization:Loc Action_Cancel}"
+                        <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
                                 Command="{Binding CancelCommand}" IsCancel="True" />
                         <Button x:Name="ApplyButton" Classes="DlgAction Primary" Content="{localization:Loc Action_Apply}"
                                 Command="{Binding ApplyCommand}" IsDefault="True" />

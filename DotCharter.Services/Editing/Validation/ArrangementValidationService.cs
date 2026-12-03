@@ -71,7 +71,7 @@ public sealed class ArrangementValidationService : IArrangementValidationService
         // No estimate store is shared here, so the audio comparisons stay silent on this path.
         new TempoMapRule(new AudioTempoEstimateStore()),
         new PhraseStructureRule(),
-        new SustainSpacingRule(),
+        config == null ? new SustainSpacingRule() : new SustainSpacingRule(config),
         new AudioCheckRule(),
     };
 

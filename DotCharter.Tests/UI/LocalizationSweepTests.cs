@@ -700,11 +700,6 @@ public sealed class LocalizationSweepTests
         // per undoable action type, one per merge verb, one per labelled composite.
         expected.AddRange(HistoryLabelKeys.All());
 
-        // The Editor on Fire round trip's kinds of loss (#638), via EofLosses.ResourceKey: one
-        // name per thing the EOF writer can approximate or drop.
-        expected.AddRange(Enum.GetValues<DotCharter.Services.Parsing.Eof.EofLoss>()
-            .Select(DotCharter.Services.Parsing.Eof.EofLosses.ResourceKey));
-
         // The .dcsong package (#706): the writer's stages, its refusals and warnings,
         // and the reader's refusals, each named through a ResourceKey/KeyFor.
         expected.AddRange(Enum.GetValues<DotCharter.Services.Package.DcSong.DcSongWriteStage>()

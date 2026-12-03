@@ -79,18 +79,6 @@ public sealed class StemIsolator : IStemIsolator
         _clips = clips ?? new AudioClipLoader();
     }
 
-    /// <summary>
-    ///     False makes this isolator CACHE-ONLY: a song with no cached stems throws
-    ///     <see cref="StemsNotCachedException" /> instead of starting a separation. The AI chat's
-    /// Tones task reads stems this way — a chat message never starts minutes of GPU.
-    /// </summary>
-    public bool SeparateOnMiss { get; init; } = true;
-
-    /// <summary>A cache-only twin of this isolator (<see cref="SeparateOnMiss" /> false) over the
-    /// SAME store, so the one-separation-per-song rule still has one owner.</summary>
-    public StemIsolator CacheOnly() =>
-        new(_separation, _store, _localization, _logger, _clips) { SeparateOnMiss = false };
-
     /// <inheritdoc />
     public async Task<MonoAudio> IsolateGuitarAsync(
         string songAudioPath, TimeSpan from, TimeSpan to, IProgress<string>? status, CancellationToken ct)
@@ -166,9 +154,6 @@ public sealed class StemIsolator : IStemIsolator
         var stems = await _coordinator
             .TryLoadCachedAsync(identity, songAudioPath, playbackDirectory, ct)
             .ConfigureAwait(false);
-
-        if ((stems is null || stems.Count == 0) && !SeparateOnMiss)
-            throw new StemsNotCachedException(_localization["Stems_NotCachedNoSeparation"]);
 
         if (stems is null || stems.Count == 0)
         {
@@ -284,8 +269,3 @@ public sealed class StemIsolator : IStemIsolator
         DotCharter.Services.Infrastructure.AppVersionInfo.Current;
 }
 
-/// <summary>
-///     A cache-only <see cref="StemIsolator" /> (<see cref="StemIsolator.SeparateOnMiss" /> false)
-///     found no separated stems for the song. The message is the user's: it says how to get them.
-/// </summary>
-public sealed class StemsNotCachedException(string message) : InvalidOperationException(message);

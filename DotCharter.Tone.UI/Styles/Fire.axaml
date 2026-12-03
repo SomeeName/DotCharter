@@ -695,6 +695,20 @@
                 <Setter Property="LetterSpacing" Value="0" />
                 <Setter Property="Padding" Value="20,0" />
             </Style>
+            <!-- #1097: the old PrimaryButton's size and type (min 36 px, SemiBold 13 in the UI
+                 face, no tracking), so a body primary such as "Create checkpoint" or Diagnostics'
+                 "Export bundle" keeps its exact box when it moves to this theme. The padding is
+                 the old 20,10 plus the 1 px border Fluent's template drew round it, which this
+                 template does not have. -->
+            <Style Selector="^.FirePrimary.Wide">
+                <Setter Property="Height" Value="NaN" />
+                <Setter Property="MinHeight" Value="36" />
+                <Setter Property="Padding" Value="21,11" />
+                <Setter Property="FontFamily" Value="{StaticResource FireFontUi}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="FontSize" Value="{StaticResource FontSizeMd}" />
+                <Setter Property="LetterSpacing" Value="0" />
+            </Style>
         </ControlTheme>
 
         <!-- ─── Segmented control — BUILT ONCE ───────────────────────────────
@@ -795,6 +809,58 @@
                  indistinguishable from a typo. -->
             <Style Selector="^.FireSegmentItem.Dense">
                 <Setter Property="Padding" Value="{StaticResource FirePadSegmentItemDense}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- The inspector's enum pickers (Mute / HOPO / Harmonic / Picking, the grip
+             cells): the layer's SEGMENT at inspector density. `FireSegmentItemToggle`
+             is drawn for a strip of a few words inside a `FireSegmentBorder`; these
+             sit four to a row inside a card, each with its own field and hairline.
+             Radius, active fill and hover use the same tokens as that component, so
+             the two agree about what "selected" looks like. Worn as
+             `Theme="{StaticResource FireSegToggle}" Classes="Seg"`; `.Mixed` marks a
+             value only some of the targets hold. -->
+        <ControlTheme x:Key="FireSegToggle" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Style Selector="^.Seg">
+                <Setter Property="Background" Value="{DynamicResource FireSurfaceField}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource FireBorder}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{StaticResource FireRadiusInner}" />
+                <Setter Property="Padding" Value="{StaticResource FirePadTag}" />
+                <Setter Property="Margin" Value="0,0,2,0" />
+                <Setter Property="MinHeight" Value="24" />
+                <Setter Property="MinWidth" Value="28" />
+                <Setter Property="Foreground" Value="{DynamicResource FireTextMuted}" />
+                <Setter Property="FontFamily" Value="{StaticResource FireFontUi}" />
+                <Setter Property="FontSize" Value="{StaticResource FireSizeMicro}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="LetterSpacing" Value="0" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Cursor" Value="Hand" />
+            </Style>
+            <Style Selector="^.Seg:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource FireSurfaceHover}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource FireBorder}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextBody}" />
+            </Style>
+            <Style Selector="^.Seg:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource FireAccentTintSoft}" />
+            </Style>
+            <Style Selector="^.Seg:checked /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource FireAccentTintStrong}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource FireAccentBorder}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource FireTextBright}" />
+            </Style>
+            <Style Selector="^.Seg:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource FireAccentTintStrong}" />
+            </Style>
+            <!-- The warning edge and tint, never the accent fill, so a value some
+                 targets hold cannot read as "selected". -->
+            <Style Selector="^.Seg.Mixed /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource FireWarningTint}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource FireWarningBorder}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource FireWarning}" />
             </Style>
         </ControlTheme>
     </Styles.Resources>

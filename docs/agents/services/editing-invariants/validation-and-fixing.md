@@ -297,7 +297,7 @@ sources and the finding's chord/hand-shape backreference.
   report depends on it (#690).** (The report DIALOG was removed in #497: its
   verdict, counts, per-arrangement counts and difficulties and the Editor on Fire round trip moved to the Issues
   tab, `ExportReadinessViewModel.ChartReport`, which runs the reporter over a snapshot off the UI thread; the
-  reporter, the snapshot and the copies below stay for it, the AI chat and their own tests. The dialog-bound names in this
+  reporter, the snapshot and the copies below stay for it and their own tests. The dialog-bound names in this
   entry, `QualityReportChecks` and `ChartQualityReport*Tests`, no longer exist.)
   The dialog ran `ChartQualityReporter.Build` OFF the UI thread on a `QualityReportSnapshot`
   copy while the Inspector validates the live chart on the UI thread with the

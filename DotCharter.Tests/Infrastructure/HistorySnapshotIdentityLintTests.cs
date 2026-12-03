@@ -19,11 +19,6 @@ public sealed class HistorySnapshotIdentityLintTests(ITestOutputHelper output)
         ["DotCharter.Presentation/Screens/Dialogs/RocksmithExportViewModel.Build.cs::RunExportAsync::Clone"] = "The export worker transforms a disposable build graph, not an undo snapshot.",
         ["DotCharter.Services/Session/ProjectSaver.cs::SaveProjectCoreAsync::Clone"] = "A save worker serializes this isolated graph; undo never consumes it.",
         ["DotCharter.Services/Session/ProjectAutoBackup.cs::CreateBackupAsync::Clone"] = "Backup serialization needs a detached graph and does not restore editor history.",
-        ["DotCharter.Services/Ai/Chart/AiStructureGate.cs::.ctor::Clone"] = "The structure validator mutates private scratch data; proposals become separate actions.",
-        ["DotCharter.Services/Ai/Chart/AiChartRuleGate.cs::.ctor::CloneArrangement"] = "The rule gate owns disposable scratch levels and never installs them on the live chart.",
-        ["DotCharter.Services/Ai/Chart/AiChartPassRun.cs::RunCoreAsync::CloneArrangement"] = "AI reads a worker snapshot; accepted proposals are translated into live-target actions.",
-        ["DotCharter.Services/Ai/Chart/AiChartPassRun.cs::RunStructureAsync::Clone"] = "AI structure requests read a copy; acceptance builds actions against the current owners.",
-        ["DotCharter.Services/Ai/Chart/AiChartPassRun.cs::RunExplainAsync::Clone"] = "Explanation reads a copy and never proposes or applies chart mutations.",
         ["DotCharter.Services/Export/Rocksmith/Rs7Projection.cs::.ctor::CloneArrangement"] = "RS7 projection transforms an output graph without restoring it into the editor.",
         ["DotCharter.Services/Package/DcSong/DcSongChart.cs::ForPackage::Clone"] = "Song packaging serializes a disposable graph and never replays it as history.",
         ["DotCharter.Services/Parsing/Rscp/RscpWriter.cs::RegeneratedArrangements::CloneArrangement"] = "Writer-side regeneration affects output only, never the editor graph.",
@@ -36,8 +31,12 @@ public sealed class HistorySnapshotIdentityLintTests(ITestOutputHelper output)
         ["DotCharter.UI/ViewModels/Shell/ExportMenuViewModel.cs::ExportSheetPdf::Clone"] = "PDF rendering reads an immutable worker graph and never commits it to history.",
         ["DotCharter.UI/ViewModels/Shell/ExportMenuViewModel.cs::SnapshotForExport::CloneArrangement"] = "Selected-arrangement export reads an independent output graph only.",
         ["DotCharter.UI/ViewModels/Shell/ExportMenuViewModel.cs::SnapshotForExport::CloneLevel"] = "An orphan selected level is copied for output only and is never restored to history.",
+        ["DotCharter.Services/Editing/Proposals/ChartProposalRuleGate.cs::.ctor::CloneArrangement"] = "Scratch copy only runs the inspector rules; findings are counted by type and time, and it is never written back or used as history.",
+        ["DotCharter.Services/Editing/Proposals/ChartStructureGate.cs::.ctor::Clone"] = "Scratch copy only reads the quality findings of a proposal; findings are keyed by type and time, and it is never written back or used as history.",
+        ["DotCharter.Mcp/Tools/McpFindingsTool.cs::ReadAsync::Clone"] = "Scratch copy only computes findings for the reply; findings are matched inside the copy and keyed by code and time, and it is never written back or used as history.",
+        ["DotCharter.Mcp/Tools/McpProposalTools.cs::Prepare::Clone"] = "Scratch copy only lets the host rules check a proposal off the UI thread; it is never written back or used as history.",
+        ["DotCharter.Mcp/Tools/McpProposalTools.cs::ProposeToneAsync::Clone"] = "Scratch copy only lets the tone checks run off the UI thread; Apply plans again on the live project, and the copy is never written back or used as history.",
         ["DotCharter.UI/Views/Shell/MainWindowDiagnostics.cs::RunEditGcProbe::Clone"] = "The explicit diagnostic measures a disposable copy and never records it as history.",
-        ["DotCharter.UI/ViewModels/Editor/Inspector/ExportReadinessViewModel.ChartReport.cs::InitializeChartReport::Clone"] = "The readiness report receives a read-only snapshot; chart fixes create live-target actions.",
     };
 
     [Fact]

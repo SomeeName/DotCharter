@@ -40,13 +40,13 @@ public class AudioDropoutDetectorTests
         var start = d.Observe(true, host, host + Ms(40), Tps, SampleRate, Block);
         Assert.True(start.GapStarted);
         Assert.True(start.InGap);
-        Assert.False(start.GapEnded);
+        Assert.Null(start.Dropout);
         Assert.Equal(40.0, start.StalenessMs, 2);
 
         // A fresh publish resolves it.
         var newHost = host + Ms(45);
         var end = d.Observe(true, newHost, newHost + Ms(1), Tps, SampleRate, Block);
-        Assert.True(end.GapEnded);
+        Assert.NotNull(end.Dropout);
         Assert.False(end.InGap);
         Assert.False(end.GapStarted);
     }
@@ -78,7 +78,7 @@ public class AudioDropoutDetectorTests
     }
 
     [Fact]
-    public void InvalidClock_ClearsAnActiveGap_AndReportsNothing()
+    public void InvalidClock_DropsAnActiveGap_AndReportsNothing()
     {
         var d = new AudioDropoutDetector();
         var host = Ms(1000);
@@ -87,7 +87,7 @@ public class AudioDropoutDetectorTests
 
         // Device closed between devices: clock invalid.
         var closed = d.Observe(false, 0, 0, Tps, SampleRate, Block);
-        Assert.True(closed.GapEnded);
+        Assert.Null(closed.Dropout);
         Assert.False(closed.InGap);
         Assert.Equal(0, closed.StalenessMs);
     }
@@ -111,5 +111,73 @@ public class AudioDropoutDetectorTests
         var poll = d.Observe(true, host, host + Ms(5), Tps, SampleRate, blockFrames: 64);
         Assert.Equal(AudioDropoutDetector.GapFloorMs, poll.ThresholdMs, 3);
         Assert.False(poll.InGap); // 5 ms < 12 ms floor
+    }
+
+    // A device stop used to show up as "Audio dropout ... at 0 Hz / 0 frames".
+    [Fact]
+    public void RunningClock_ThenStoppedDevice_ReportsNoDropout()
+    {
+        var d = new AudioDropoutDetector();
+        var host = Ms(1000);
+        var dropouts = 0;
+
+        // Healthy, then the callback goes quiet as the device shuts downâ€¦
+        Count(d.Observe(true, host, host + Ms(2), Tps, SampleRate, Block));
+        Count(d.Observe(true, host, host + Ms(40), Tps, SampleRate, Block));
+        Count(d.Observe(true, host, host + Ms(400), Tps, SampleRate, Block));
+        // â€¦and the device is gone: no clock, no rate, no block size.
+        Count(d.Observe(false, 0, 0, Tps, 0, 0));
+        Count(d.Observe(false, 0, 0, Tps, 0, 0));
+
+        Assert.Equal(0, dropouts);
+        return;
+
+        void Count(AudioDropoutDetector.Poll poll)
+        {
+            if (poll.Dropout is not null) dropouts++;
+        }
+    }
+
+    [Fact]
+    public void RunningClock_ThenEngineRebuiltAtANewConfig_ReportsNoDropout()
+    {
+        var d = new AudioDropoutDetector();
+        var host = Ms(1000);
+        d.Observe(true, host, host + Ms(40), Tps, SampleRate, Block);
+
+        // The rebuilt engine runs at 44.1 kHz / 512 and publishes fresh blocks.
+        var newHost = host + Ms(300);
+        var poll = d.Observe(true, newHost, newHost + Ms(1), Tps, 44_100, 512);
+
+        Assert.Null(poll.Dropout);
+        Assert.False(poll.InGap);
+    }
+
+    [Fact]
+    public void RealStall_ThenClockResumes_ReportsOneDropoutAtTheRunningConfig()
+    {
+        var d = new AudioDropoutDetector();
+        var host = Ms(1000);
+        var dropouts = new List<AudioDropoutDetector.Dropout>();
+
+        Collect(d.Observe(true, host, host + Ms(2), Tps, SampleRate, Block));
+        Collect(d.Observe(true, host, host + Ms(30), Tps, SampleRate, Block));
+        Collect(d.Observe(true, host, host + Ms(55), Tps, SampleRate, Block));
+        var newHost = host + Ms(60);
+        Collect(d.Observe(true, newHost, newHost + Ms(1), Tps, SampleRate, Block));
+        Collect(d.Observe(true, newHost + Ms(5), newHost + Ms(6), Tps, SampleRate, Block));
+
+        var dropout = Assert.Single(dropouts);
+        Assert.Equal(SampleRate, dropout.SampleRate);
+        Assert.Equal(Block, dropout.BlockFrames);
+        Assert.Equal(55.0, dropout.WorstStalenessMs, 2);
+        Assert.Equal(5.333, dropout.BlockPeriodMs, 2);
+        Assert.Contains("48000 Hz / 256 frames", AudioDropoutDetector.Describe(dropout));
+        return;
+
+        void Collect(AudioDropoutDetector.Poll poll)
+        {
+            if (poll.Dropout is { } found) dropouts.Add(found);
+        }
     }
 }

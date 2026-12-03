@@ -281,7 +281,8 @@ The zip's top folder holds only what a user looks for:
 DotCharter-v<ver>-win-x64/
 ├── DotCharter.exe     the launcher (DotCharter.Launcher, NativeAOT, ~1 MB) - starts app\DotCharter.exe
 ├── README.txt
-├── app/               the published app, ~390 files, and app/payload-manifest.json
+├── app/               the published app, ~390 files, app/payload-manifest.json and
+│                      app/DotCharter.McpBridge.exe (the MCP stdio bridge, NativeAOT)
 ├── voices/            the voice sample packs (moved up from the publish)
 └── tools/             ffmpeg, yt-dlp, their notices
 ```
@@ -296,7 +297,8 @@ refuse a payload that has one of the four at the top (`SplitInstallCleanup.FindS
 have them on first start (`SplitInstallCleanup`). `Publish-Launcher`
 publishes the launcher NativeAOT with the app's `-p:Version` (the old updater
 reads the target version off the top exe) and puts `vswhere.exe` on `PATH`, which
-the ILCompiler needs to find the MSVC linker. The launch smoke starts the
+the ILCompiler needs to find the MSVC linker. `Publish-McpBridge` publishes the MCP
+stdio bridge the same way and copies only its exe into `app/`. The launch smoke starts the
 TOP-level exe. Full detail:
 [../../docs/agents/services/infrastructure-update/split-install.md](../../docs/agents/services/infrastructure-update/split-install.md).
 

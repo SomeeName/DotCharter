@@ -45,13 +45,6 @@ public sealed class ToolsMenuWorkflowOrderTests
         ("AutoFixChartCommand", "tools.autoFixChart"),
         ("RemoveDoubleStopChordNamesCommand", "tools.removeDoubleStopNames"),
         ("RefretCommand", "tools.refret"),
-        // The palette ids call AiChartViewModel's methods (no view binds them); ARemovedAiRowsPaletteId_* checks the ids.
-        ("ShellDialogs.AiChart.FixFingeringOnlyCommand", null),
-        ("ShellDialogs.AiChart.FixFhpAndFingeringCommand", null),
-        ("ShellDialogs.AiChart.FixFhpOnlyCommand", null),
-        ("ShellDialogs.AiChart.FixChordNamesCommand", null),
-        ("ShellDialogs.AiChart.FixChordNamesMusicalCommand", null),
-        ("ShellDialogs.AiChart.OpenAiSettingsCommand", "tools.aiSettings"),
         ("GenerateStructureCommand", "tools.generateStructure"),
         ("PropagatePhraseCommand", "tools.propagatePhrase"),
         // The palette's edit.linkIdentical calls the method, not this command, so no id is matched here.
@@ -62,10 +55,8 @@ public sealed class ToolsMenuWorkflowOrderTests
         ("ShellDialogs.OpenTunerCommand", "tools.tuner"),
         ("ShellDialogs.OpenToneDesignerCommand", "tools.toneDesigner"),
         ("ToneRig.OpenPedalboardCommand", "tools.pedalboard"),
-        ("ToneRig.GenerateRocksmithTonesCommand", "tools.generateRocksmithTones"),
         ("StemSeparation.SeparateStemsCommand", "tools.separateStems"),
         ("ShellDialogs.OpenShowlightsCommand", "tools.showlights"),
-        ("Export.CaptureHighwayScreenshotCommand", "view.screenshot"),
         ("ShellDialogs.OpenQualityReportCommand", "tools.qualityReport"),
         ("ShellDialogs.OpenChartDiffCommand", "tools.chartDiff"),
         ("ShellDialogs.OpenBatchLintCommand", "tools.batchLint"),
@@ -90,14 +81,6 @@ public sealed class ToolsMenuWorkflowOrderTests
         // palette ids stay and open it with their group ticked.
         ["ImproveChartCommand"] = "ShellDialogs.FixChartCommand",
         ["AutoFixChartCommand"] = "ShellDialogs.FixChartCommand",
-        // #497: the AI fix rows are jobs of the AI chat panel; Tools keeps the one row that opens it, and the
-        // palette ids start the job there. AI settings is the panel's own button (and Settings > AI).
-        ["ShellDialogs.AiChart.FixFingeringOnlyCommand"] = "ShowAiChatCommand",
-        ["ShellDialogs.AiChart.FixFhpAndFingeringCommand"] = "ShowAiChatCommand",
-        ["ShellDialogs.AiChart.FixFhpOnlyCommand"] = "ShowAiChatCommand",
-        ["ShellDialogs.AiChart.FixChordNamesCommand"] = "ShowAiChatCommand",
-        ["ShellDialogs.AiChart.FixChordNamesMusicalCommand"] = "ShowAiChatCommand",
-        ["ShellDialogs.AiChart.OpenAiSettingsCommand"] = "ShowAiChatCommand",
     };
 
     [Theory]
@@ -119,8 +102,10 @@ public sealed class ToolsMenuWorkflowOrderTests
 
     [Fact]
     public void TheListOfWhatToolsReachedBefore_IsTheWholeOldMenu() =>
-        // 43 command bindings in ToolsMenu.axaml before #491; a shorter list would prove less.
-        Assert.Equal(43, Before.Select(r => r.Command).Distinct(StringComparer.Ordinal).Count());
+        // 43 command bindings in ToolsMenu.axaml before #491; a shorter list would prove less. Eight left with
+        // their features: the five AI fix rows and AI settings (#1106), the highway screenshot (#1111)
+        // and the AI song tones (#1152).
+        Assert.Equal(35, Before.Select(r => r.Command).Distinct(StringComparer.Ordinal).Count());
 
     [Fact]
     public void TheOneFhpRow_RunsBothGenerators_ThroughTheScopeItsLabelNames()
@@ -161,10 +146,10 @@ public sealed class ToolsMenuWorkflowOrderTests
     {
         var keys = Tools().Elements(Ns + "MenuItem").Select(Key).ToList();
 
-        // Separate stems moved to File ▸ Audio and Screenshot highway to File ▸ Export (#494).
+        // Separate stems moved to File ▸ Audio (#494); the AI chat row went with the chat (#1106).
         Assert.Equal(
-            ["Menu_GroupGenerate", "Menu_GroupFixChart", "Menu_PanelAiChat", "Menu_GroupRepeats", "Menu_GroupTones",
-                "Menu_ShowlightsEditor", "Menu_ChartDiff", "Menu_BatchLint"], keys);
+            ["Menu_GroupGenerate", "Menu_GroupFixChart", "Menu_GroupRepeats", "Menu_GroupTones",
+                "Menu_ShowlightsEditor", "Menu_GroupInspect"], keys);
     }
 
     [Fact]
@@ -193,8 +178,7 @@ public sealed class ToolsMenuWorkflowOrderTests
         {
             "Menu_GroupFixChart",
             [
-                "ShellDialogs.OpenQualityReportCommand", "ShellDialogs.FixChartCommand",
-                "ApplyDlcBuilderFixesCommand", "RefretCommand", "RemoveDoubleStopChordNamesCommand", "SquashLevelsCommand",
+                "ShellDialogs.FixChartCommand", "ApplyDlcBuilderFixesCommand", "RefretCommand", "RemoveDoubleStopChordNamesCommand", "SquashLevelsCommand",
             ]
         },
         {
@@ -208,50 +192,28 @@ public sealed class ToolsMenuWorkflowOrderTests
             "Menu_GroupTones",
             [
                 "ShellDialogs.OpenToneDesignerCommand", "ToneRig.OpenPedalboardCommand",
-                "ToneRig.GenerateRocksmithTonesCommand", "ShellDialogs.OpenTunerCommand",
+                "ShellDialogs.OpenTunerCommand",
+            ]
+        },
+        {
+            "Menu_GroupInspect",
+            [
+                "ShellDialogs.OpenQualityReportCommand", "ShellDialogs.OpenChartDiffCommand",
+                "ShellDialogs.OpenBatchLintCommand",
             ]
         },
     };
 
     [Fact]
-    public void Tools_HoldsOneAiRow_ThatOpensTheChat_AndNoAiFixRow()
+    public void NoMenuOrPaletteEntry_OpensTheRemovedAiChat_OrTakesAScreenshot()
     {
-        var row = Tools().Elements(Ns + "MenuItem").Single(e => Key(e) == "Menu_PanelAiChat");
-        Assert.Equal("ShowAiChatCommand", Command(row));
-        Assert.Empty(row.Elements(Ns + "MenuItem"));
-
         var commands = MenuCommands(MainMenuSource.Document().Root!);
-        Assert.DoesNotContain(commands, c => c.StartsWith("ShellDialogs.AiChart.", StringComparison.Ordinal));
-    }
+        Assert.DoesNotContain(commands, c => c.Contains("AiChat", StringComparison.Ordinal) || c.Contains("AiChart", StringComparison.Ordinal));
+        Assert.DoesNotContain(commands, c => c.Contains("Screenshot", StringComparison.Ordinal));
 
-    [Theory]
-    [InlineData("tools.aiFixFingeringOnly", "FixFingeringOnlyAsync", "FingeringOnly", "Eof")]
-    [InlineData("tools.aiFixFhpFingering", "FixFhpAndFingeringAsync", "FhpAndFingering", "Eof")]
-    [InlineData("tools.aiFixFhpOnly", "FixFhpOnlyAsync", "FhpOnly", "Eof")]
-    [InlineData("tools.aiFixChordNames", "FixChordNamesAsync", "ChordNames", "Eof")]
-    [InlineData("tools.aiFixChordNamesMusical", "FixChordNamesMusicalAsync", "ChordNames", "Musical")]
-    public void ARemovedAiRowsPaletteId_StillResolves_AndStartsItsJobInTheChat(string id, string method, string job, string style)
-    {
-        var root = TestPaths.RepoRoot();
-        var catalog = File.ReadAllText(Path.Combine(root, "DotCharter.UI", "ViewModels", "CommandPalette", "CommandCatalog.cs"));
-        Assert.Matches($@"""{Regex.Escape(id)}"",[^;]*\bai\.{Regex.Escape(method)}\b", catalog);
-
-        // the verb is one line: the chat's StartJobAsync with the job the old row ran (and its naming style).
-        var verbs = File.ReadAllText(Path.Combine(root, "DotCharter.UI", "ViewModels", "Shell", "AiChartViewModel.cs"));
-        var call = style == "Eof" && job != "ChordNames"
-            ? $"_chat.StartJobAsync(AiChartJob.{job});"
-            : $"_chat.StartJobAsync(AiChartJob.{job}, ChordNamingStyle.{style});";
-        Assert.Contains(call, verbs, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void AiSettings_IsAButtonOfTheChatPanel_AndThePaletteIdStays()
-    {
-        var root = TestPaths.RepoRoot();
-        var pane = File.ReadAllText(Path.Combine(root, "DotCharter.UI", "Views", "Editor", "AiChatPaneView.axaml"));
-        Assert.Contains("OpenAiSettingsCommand", pane, StringComparison.Ordinal);
-        var catalog = File.ReadAllText(Path.Combine(root, "DotCharter.UI", "ViewModels", "CommandPalette", "CommandCatalog.cs"));
-        Assert.Contains("\"tools.aiSettings\"", catalog, StringComparison.Ordinal);
+        var catalog = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "CommandPalette", "CommandCatalog.cs"));
+        foreach (var id in new[] { "\"tools.aiChat\"", "\"view.toggleAiChat\"", "\"tools.aiFix", "\"tools.aiSettings\"", "\"view.screenshot\"" })
+            Assert.DoesNotContain(id, catalog, StringComparison.Ordinal);
     }
 
     [Theory]

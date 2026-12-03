@@ -8,7 +8,7 @@ namespace DotCharter.Tests.Services.Parsing.GuitarPro;
 
 /// <summary>
 ///     #1009: a fresh Guitar Pro import of back-to-back sustained sounds opens without a D90
-///     finding (a sustain ending closer than a 32nd note to the next sound), and a plain strum
+///     finding (a sustain ending closer than the minimum note distance to the next sound), and a plain strum
 ///     keeps no sustain: the hand shape carries how long it is held.
 /// </summary>
 public sealed class GpImportSustainGapTests : IDisposable

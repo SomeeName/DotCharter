@@ -22,7 +22,7 @@
 #     python tools/rig-art/generate-gear-art.py --only rat,looper
 #     python tools/rig-art/generate-gear-art.py --sheet-only
 #
-#  Output: DotCharter.UI/Assets/Rig/Art/<basename>.webp  (VP8 lossy, RGB, no
+#  Output: DotCharter.Tone.UI/Assets/Rig/Art/<basename>.webp  (VP8 lossy, RGB, no
 #  alpha — matching every existing file in that folder) and, unless
 #  --no-sheet, a contact sheet PNG (default next to the repo, see --sheet).
 #
@@ -172,6 +172,9 @@ SPECS = [
          family="stomp", coat=0x5A4630, accent=0xEBC79A, knobs=6, glyph="strings"),
     dict(id="basssynth", base="bass-synth-tracker", name="BASS SYNTH", badge="PITCH",
          family="stomp", coat=0x24305A, accent=0x8FB4FF, knobs=6, glyph="square"),
+    # DotCharter #1082, after the 0.9 wave: the key-aware harmonizer.
+    dict(id="diatonicharm", base="diatonic-harmonizer", name="DIATONIC HARMONY", badge="PITCH",
+         family="stomp", coat=0x3B2A5C, accent=0xC4B5FD, knobs=7, glyph="harmony"),
 
     # ---- Delay ----------------------------------------------------------
     dict(id="multitap", base="multitap-delay", name="MULTITAP", badge="TIME",
@@ -587,6 +590,22 @@ def g_quantize(d, cx, cy, w, h, a):
     _poly(d, pts, shade(a, 0.5), width=int(1.6 * SS))
 
 
+def g_harmony(d, cx, cy, w, h, a):
+    # A short staff with a melody and the voice a 3rd above it: four stacked
+    # note pairs, the upper head of each pair in the dimmer shade.
+    for i in range(5):
+        y = cy - h * 0.36 + i * h * 0.18
+        d.line((cx - w / 2, y, cx + w / 2, y), fill=shade(a, 0.4), width=max(1, int(1.0 * SS)))
+    r = h * 0.1
+    for i, step in enumerate((0, 1, 3, 2)):
+        x = cx - w * 0.36 + i * w * 0.24
+        low = cy + h * 0.27 - step * h * 0.09
+        high = low - h * 0.18
+        d.ellipse((x - r * 1.3, low - r, x + r * 1.3, low + r), fill=a)
+        d.ellipse((x - r * 1.3, high - r, x + r * 1.3, high + r), fill=shade(a, 0.65))
+        d.line((x + r * 1.2, high, x + r * 1.2, high - h * 0.3), fill=a, width=max(1, int(1.4 * SS)))
+
+
 def g_strings(d, cx, cy, w, h, a):
     for i in range(6):
         x = cx - w * 0.42 + i * w * 0.168
@@ -963,7 +982,7 @@ def contact_sheet(images, path, cols=7):
 def main() -> int:
     here = os.path.dirname(os.path.abspath(__file__))
     repo = os.path.abspath(os.path.join(here, "..", ".."))
-    out_dir = os.path.join(repo, "DotCharter.UI", "Assets", "Rig", "Art")
+    out_dir = os.path.join(repo, "DotCharter.Tone.UI", "Assets", "Rig", "Art")
 
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", default=out_dir)

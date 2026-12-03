@@ -20,7 +20,7 @@
     </UserControl.Styles>
 
     <ScrollViewer Padding="0,8,14,8" VerticalScrollBarVisibility="Auto">
-        <ctl:MasonryPanel Classes="SettingsFlow" Margin="0,0,0,72">
+        <ctl:MasonryPanel Classes="SettingsFlow" Margin="0,0,0,72" settings:SettingsFirstGroup.IsEnabled="True">
 
             <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup First" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.group.0}">
                 <StackPanel>
@@ -242,14 +242,14 @@
                                       IsChecked="{Binding ExportApplyDlcBuilderFixes, Mode=TwoWay}" />
                     </Grid>
 
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.generateDd}"
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.xmlHardestOnly}"
                           Classes="FormRow" ColumnDefinitions="*,300">
                         <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_ExportGenerateDd_RowLabel}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_ExportGenerateDd}" />
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_ExportXmlHardestOnly_RowLabel}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_ExportXmlHardestOnly}" />
                         </StackPanel>
-                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_ExportGenerateDd_RowLabel}"
-                                      IsChecked="{Binding ExportGenerateDynamicDifficulty, Mode=TwoWay}" />
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_ExportXmlHardestOnly_RowLabel}"
+                                      IsChecked="{Binding ExportXmlHardestLevelOnly, Mode=TwoWay}" />
                     </Grid>
 
                     <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.ddMlModel}"
@@ -260,6 +260,30 @@
                         </StackPanel>
                         <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_ExportDdMlModel_RowLabel}"
                                       IsChecked="{Binding ExportDdUseMlModel, Mode=TwoWay}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Media tools: the yt-dlp program YouTube import runs. Group 5, drawn on Import & Export. -->
+            <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.group.5}">
+                <StackPanel>
+                    <Grid Theme="{StaticResource GroupHeadGrid}" Classes="GroupHead" ColumnDefinitions="Auto,*">
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Theme="{StaticResource GroupTitleText}" Classes="GroupTitle" Text="{localization:Loc Settings_MediaTools_Title}" />
+                            <TextBlock Theme="{StaticResource GroupSubtitleText}" Classes="GroupSubtitle" Text="{localization:Loc Settings_MediaTools_Subtitle}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.ytDlpPath}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_YtDlpPath}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_YtDlpPath}" />
+                        </StackPanel>
+                        <TextBox x:Name="FilesYtDlpPath" VerticalAlignment="Top" Grid.Column="1"
+                                 Text="{Binding YtDlpPath, Mode=TwoWay}"
+                                 PlaceholderText="{localization:Loc Settings_YtDlpPath_Placeholder}"
+                                 AutomationProperties.Name="{localization:Loc Settings_YtDlpPath}" />
                     </Grid>
                 </StackPanel>
             </Border>
@@ -310,6 +334,31 @@
                                            Value="{Binding AutoBackupKeepCount, Mode=TwoWay}" Minimum="0" Maximum="1000" />
                             <TextBlock Theme="{StaticResource SettingDescText}" Grid.Column="1" Classes="SettingDesc" Margin="0" VerticalAlignment="Center"
                                        Text="{localization:Loc Settings_BackupKeepUnit}" />
+                        </Grid>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.recovery}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_CrashRecovery}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_CrashRecovery}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_CrashRecovery}"
+                                      IsChecked="{Binding RecoveryEnabled, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.recoveryInterval}"
+                          Classes="FormRow Sub" ColumnDefinitions="*,300"
+                          IsEnabled="{Binding RecoveryEnabled}">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_RecoveryInterval}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_RecoveryInterval}" />
+                        </StackPanel>
+                        <Grid VerticalAlignment="Top" Grid.Column="1" ColumnDefinitions="140,*" ColumnSpacing="12">
+                            <NumericUpDown x:Name="FilesRecoveryInterval" Grid.Column="0" AutomationProperties.Name="{localization:Loc Settings_RecoveryInterval}"
+                                           Value="{Binding RecoveryAutosaveSeconds, Mode=TwoWay}" Minimum="5" Maximum="3600" Increment="5" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Grid.Column="1" Classes="SettingDesc" Margin="0" VerticalAlignment="Center"
+                                       Text="{localization:Loc Settings_Seconds}" />
                         </Grid>
                     </Grid>
 

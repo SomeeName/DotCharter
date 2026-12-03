@@ -16,7 +16,7 @@
         <Company>DotCharter</Company>
         <Description>DotCharter - a rhythm-game charting workstation for custom Rocksmith songs.</Description>
         <!-- The SDK derives binary versions from Version; release identity comes from InformationalVersion. -->
-        <Version>1.5.0</Version>
+        <Version>1.5.1</Version>
         <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
@@ -119,6 +119,13 @@
              (AssemblyLayeringTests): a fake in the product assembly is one
              DataContext typo away from shipping. -->
         <ProjectReference Include="..\DotCharter.Presentation\DotCharter.Presentation.csproj" />
+        <!-- The MCP server for AI apps (tools, pipe host); the UI only registers it. -->
+        <ProjectReference Include="..\DotCharter.Mcp\DotCharter.Mcp.csproj" />
+        <!-- The MCP stdio bridge, built first and copied beside a dev DotCharter.exe
+             (DotCharterCopyMcpBridge below) so Settings' setup snippet points at a real exe.
+             Not referenced as an assembly; a release publishes it NativeAOT into app\
+             (New-Release.ps1 Publish-McpBridge). -->
+        <ProjectReference Include="..\DotCharter.McpBridge\DotCharter.McpBridge.csproj" ReferenceOutputAssembly="false" Private="false" />
         <ProjectReference Include="..\JuceSharp\src\JuceSharp\JuceSharp.csproj" />
     </ItemGroup>
 
@@ -134,6 +141,17 @@
     <ItemGroup Condition="'$(DotCharterPlugins)' != 'false'">
         <ProjectReference Include="..\plugins\*\*.csproj" />
     </ItemGroup>
+
+    <!-- A dev build (no runtime identifier) gets the bridge beside DotCharter.exe. A release
+         build is RID-specific and leaves it to New-Release.ps1's NativeAOT publish. -->
+    <Target Name="DotCharterCopyMcpBridge" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == ''">
+        <ItemGroup>
+            <_DotCharterMcpBridge Include="$(MSBuildThisFileDirectory)..\DotCharter.McpBridge\bin\$(Configuration)\net10.0\DotCharter.McpBridge.exe" />
+            <_DotCharterMcpBridge Include="$(MSBuildThisFileDirectory)..\DotCharter.McpBridge\bin\$(Configuration)\net10.0\DotCharter.McpBridge.dll" />
+            <_DotCharterMcpBridge Include="$(MSBuildThisFileDirectory)..\DotCharter.McpBridge\bin\$(Configuration)\net10.0\DotCharter.McpBridge.runtimeconfig.json" />
+        </ItemGroup>
+        <Copy SourceFiles="@(_DotCharterMcpBridge)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="Exists('%(FullPath)')" />
+    </Target>
 
     <ItemGroup>
         <AvaloniaResource Include="Assets\**" />

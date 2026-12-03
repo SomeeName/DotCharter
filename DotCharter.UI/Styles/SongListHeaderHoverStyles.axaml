@@ -1,0 +1,13 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- The sort caption's hover: the caption text brightens. A descendant rule
+         cannot live in a ControlTheme, and at view scope it was attached to every
+         TextBlock the view hosts, worn or not (#428: with the Settings pages inside
+         Play Mode that was ~600 frames). So each song list includes this on its
+         CAPTION ROW's own Styles, where it only sees the caption text. Shared by
+         the Library, Song Select and the redesigned Song Select: edit here,
+         never inline. -->
+    <Style Selector="Button.ColumnSort:pointerover TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource FireTextBright}" />
+    </Style>
+</Styles>

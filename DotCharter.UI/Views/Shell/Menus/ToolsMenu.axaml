@@ -7,7 +7,8 @@
           x:DataType="viewModels:MainWindowViewModel"
           Classes="FireMenuTop" Header="{localization:Loc Menu_Tools}">
     <!-- In the order a chart is made (#491): generate, fix, ask the AI, repeat, tones.
-         One level of groups, nothing deeper (MainMenuLocalizationTests caps Tools at 10 rows). -->
+         One level of groups, nothing deeper (MainMenuLocalizationTests caps Tools at 10 rows;
+         MenuGroupSizeTests caps every group at 10 rows, #1098). -->
 
     <!-- What the app can write for you: hand positions, hand shapes, structure, levels. -->
     <MenuItem Header="{localization:Loc Menu_GroupGenerate}" SubmenuOpened="OnGenerateGroupOpened">
@@ -72,21 +73,12 @@
         </MenuItem>
     </MenuItem>
 
-    <!-- Repair and reshape what is already charted: look first (the report), then fix. -->
+    <!-- Repair and reshape what is already charted. The look-first report is under Inspect. -->
     <MenuItem Header="{localization:Loc Menu_GroupFixChart}">
         <MenuItem.Icon>
             <PathIcon Data="{DynamicResource IconPulse}"
                       Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
         </MenuItem.Icon>
-        <MenuItem Header="{localization:Loc Menu_QualityReport}" Command="{Binding ShellDialogs.OpenQualityReportCommand}"
-                  ToolTip.Tip="{localization:Loc Menu_QualityReport_Tip}">
-            <MenuItem.Icon>
-                <PathIcon
-                    Data="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z"
-                    Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
-            </MenuItem.Icon>
-        </MenuItem>
-        <Separator />
         <MenuItem Header="{localization:Loc Menu_FixChart}" Command="{Binding ShellDialogs.FixChartCommand}"
                   InputGesture="{Binding ProjectState.Keybinds.FixChart, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}"
                   ToolTip.Tip="{localization:Loc Menu_FixChart_Tip}">
@@ -127,15 +119,6 @@
         </MenuItem>
     </MenuItem>
 
-    <!-- The AI rows (#497): fingering only, FHP + fingering, FHP only and the two chord names styles are
-         jobs in the AI chat panel now; the palette ids of the old rows start the job there. AI settings is
-         the panel's own button and Settings > AI. -->
-    <MenuItem Header="{localization:Loc Menu_PanelAiChat}" Command="{Binding ShowAiChatCommand}">
-        <MenuItem.Icon>
-            <PathIcon Data="{DynamicResource IconChat}"
-                      Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
-        </MenuItem.Icon>
-    </MenuItem>
 
     <!-- A part that comes back: write it once, keep every repeat the same. -->
     <MenuItem Header="{localization:Loc Menu_GroupRepeats}">
@@ -168,7 +151,7 @@
         </MenuItem>
     </MenuItem>
 
-    <!-- The song's tones and the rig that plays them. -->
+    <!-- Tone & audio: the song's tones, the rig that plays them and the tuner. -->
     <MenuItem Header="{localization:Loc Menu_GroupTones}">
         <MenuItem.Icon>
             <PathIcon Data="{DynamicResource IconTune}"
@@ -188,14 +171,6 @@
                   Command="{Binding ToneRig.OpenPedalboardCommand}">
             <MenuItem.Icon>
                 <PathIcon Data="{DynamicResource IconAmp}"
-                          Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
-            </MenuItem.Icon>
-        </MenuItem>
-        <MenuItem Header="{localization:Loc Menu_GenerateRocksmithTones}"
-                  ToolTip.Tip="{localization:Loc Menu_GenerateRocksmithTones_Tip}"
-                  Command="{Binding ToneRig.GenerateRocksmithTonesCommand}">
-            <MenuItem.Icon>
-                <PathIcon Data="{DynamicResource IconSparkles}"
                           Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
             </MenuItem.Icon>
         </MenuItem>
@@ -220,20 +195,36 @@
 
     <Separator />
 
-    <!-- Inspect charts without changing them: this one against its file, a folder of them. -->
-    <MenuItem Header="{localization:Loc Menu_ChartDiff}" Command="{Binding ShellDialogs.OpenChartDiffCommand}">
+    <!-- Inspect (#1098): read a chart without changing it. This one in detail, this one against
+         another project, a whole folder at once. -->
+    <MenuItem Header="{localization:Loc Menu_GroupInspect}">
         <MenuItem.Icon>
             <PathIcon
-                Data="M17,3H7A2,2 0 0,0 5,5V21L12,18L19,21V5A2,2 0 0,0 17,3M11,15H9V13H11V15M11,11H9V9H11V11M15,15H13V13H15V15M15,11H13V9H15V11Z"
+                Data="{DynamicResource IconInspect}"
                 Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
         </MenuItem.Icon>
-    </MenuItem>
-    <MenuItem Header="{localization:Loc Menu_BatchLint}" Command="{Binding ShellDialogs.OpenBatchLintCommand}"
-              ToolTip.Tip="{localization:Loc Menu_BatchLint_Tip}">
-        <MenuItem.Icon>
-            <PathIcon
-                Data="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M10.94,18L7.4,14.46L8.81,13.05L10.94,15.17L15.19,10.92L16.6,12.33L10.94,18Z"
-                Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
-        </MenuItem.Icon>
+        <MenuItem Header="{localization:Loc Menu_QualityReport}" Command="{Binding ShellDialogs.OpenQualityReportCommand}"
+                  ToolTip.Tip="{localization:Loc Menu_QualityReport_Tip}">
+            <MenuItem.Icon>
+                <PathIcon
+                    Data="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z"
+                    Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
+            </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{localization:Loc Menu_ChartDiff}" Command="{Binding ShellDialogs.OpenChartDiffCommand}">
+            <MenuItem.Icon>
+                <PathIcon
+                    Data="M17,3H7A2,2 0 0,0 5,5V21L12,18L19,21V5A2,2 0 0,0 17,3M11,15H9V13H11V15M11,11H9V9H11V11M15,15H13V13H15V15M15,11H13V9H15V11Z"
+                    Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
+            </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{localization:Loc Menu_BatchLint}" Command="{Binding ShellDialogs.OpenBatchLintCommand}"
+                  ToolTip.Tip="{localization:Loc Menu_BatchLint_Tip}">
+            <MenuItem.Icon>
+                <PathIcon
+                    Data="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M10.94,18L7.4,14.46L8.81,13.05L10.94,15.17L15.19,10.92L16.6,12.33L10.94,18Z"
+                    Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
+            </MenuItem.Icon>
+        </MenuItem>
     </MenuItem>
 </MenuItem>

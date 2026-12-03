@@ -118,7 +118,7 @@ public sealed class LiveExpectedTimelineTests
         {
             var level = new ChartLevel { DifficultyIndex = lvl };
             level.Notes.Add(new GuitarNote { Position = new FractionalPosition(1), Fret = 1 + 2 * lvl });
-            level.Notes.Add(new GuitarNote { Position = new FractionalPosition(5), Fret = 1 + 2 * lvl });
+            level.Notes.Add(new GuitarNote { Position = new FractionalPosition(5), Fret = 1 }); // the verse stops at level 0
             arr.Levels.Add(level);
         }
 
@@ -143,6 +143,81 @@ public sealed class LiveExpectedTimelineTests
             expected[0].PhraseIterationIndex, expected[0].MidiNotes[0]));
         Assert.Equal((2500.0, 0, 1, 41), (expected[1].TimeMs, expected[1].LevelIndex,
             expected[1].PhraseIterationIndex, expected[1].MidiNotes[0]));
+    }
+
+    /// <summary>The stored maxima are all 0. The content decides, per phrase name as the
+    /// export ships it, and a phrase whose upper levels are copies or empty stays where it is.</summary>
+    [Fact]
+    public void A_phrase_span_reaches_the_content_above_a_stored_maximum_of_zero()
+    {
+        var arr = new Arrangement { ArrangementType = ArrangementType.Lead };
+        for (var lvl = 0; lvl < 27; lvl++)
+        {
+            var level = new ChartLevel { DifficultyIndex = lvl };
+            level.Notes.Add(new GuitarNote { Position = new FractionalPosition(2), Fret = 1 + Math.Min(lvl, 5) });
+            level.Notes.Add(new GuitarNote { Position = new FractionalPosition(4), Fret = 1 + Math.Min(lvl, 20) });
+            level.Notes.Add(new GuitarNote { Position = new FractionalPosition(6), Fret = 1 + Math.Min(lvl, 12) });
+            if (lvl <= 5) level.Notes.Add(new GuitarNote { Position = new FractionalPosition(8), Fret = 1 + lvl });
+            // A hand position for what follows the outro: no sound of the outro's own.
+            if (lvl == 26) level.Anchors.Add(new FretAnchor(new FractionalPosition(9), 7));
+            arr.Levels.Add(level);
+        }
+
+        foreach (var (name, max) in new[] { ("COUNT", 0), ("verse", 5), ("chorus", 0), ("outro", 5), ("END", 0) })
+        {
+            arr.Phrases.Add(name);
+            arr.PhraseInfos[name] = new PhraseInfo(max, false);
+        }
+
+        foreach (var (beat, id) in new[] { (0, 0), (2, 1), (4, 2), (6, 2), (8, 3), (10, 4) })
+            arr.PhraseIterations.Add(new PhraseIteration(new FractionalPosition(beat), id));
+
+        var spans = LiveExpectedTimeline.BuildPhraseSpans(arr, Beats());
+
+        Assert.Equal([0, 5, 20, 20, 5, 0], spans.Select(s => s.MaxDifficulty));
+    }
+
+    /// <summary>The full chart on level 0 with a leftover sparse ladder above: the span stays at the
+    /// full level 0, or reaches the top level when that one is full again.</summary>
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 26)]
+    public void A_span_is_never_raised_to_a_level_with_fewer_sounds(bool fullTop, int expected)
+    {
+        var arr = new Arrangement { ArrangementType = ArrangementType.Lead };
+        for (var lvl = 0; lvl < (fullTop ? 27 : 26); lvl++)
+        {
+            var level = new ChartLevel { DifficultyIndex = lvl };
+            var count = lvl is 0 or 26 ? 8 : lvl < 19 ? 1 + lvl / 4 : 0;
+            for (var i = 0; i < count; i++)
+                level.Notes.Add(new GuitarNote { Position = new FractionalPosition(i), Fret = 5 });
+            arr.Levels.Add(level);
+        }
+
+        arr.Phrases.Add("verse");
+        arr.PhraseInfos["verse"] = new PhraseInfo(0, false);
+        arr.PhraseIterations.Add(new PhraseIteration(new FractionalPosition(0), 0));
+
+        Assert.Equal(expected, Assert.Single(LiveExpectedTimeline.BuildPhraseSpans(arr, Beats())).MaxDifficulty);
+    }
+
+    /// <summary>A span's maximum is an index into the levels, whatever numbers they carry.</summary>
+    [Fact]
+    public void A_raised_maximum_is_the_index_of_the_level()
+    {
+        var arr = new Arrangement { ArrangementType = ArrangementType.Lead };
+        foreach (var (difficulty, fret) in new[] { (0, 1), (5, 3), (10, 3) })
+        {
+            var level = new ChartLevel { DifficultyIndex = difficulty };
+            level.Notes.Add(new GuitarNote { Position = new FractionalPosition(1), Fret = fret });
+            arr.Levels.Add(level);
+        }
+
+        arr.Phrases.Add("verse");
+        arr.PhraseInfos["verse"] = new PhraseInfo(0, false);
+        arr.PhraseIterations.Add(new PhraseIteration(new FractionalPosition(0), 0));
+
+        Assert.Equal(1, Assert.Single(LiveExpectedTimeline.BuildPhraseSpans(arr, Beats())).MaxDifficulty);
     }
 
     [Fact]

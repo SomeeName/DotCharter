@@ -55,7 +55,7 @@ public sealed partial class ExportReadinessViewModel : ViewModelBase
         _chartEditor = chartEditor;
         _localization = localization;
         _fixes = new RocksmithFixes(maintenance, chartEditor, projectState, dialogs, localization, logger);
-        InitializeChartReport(dialogs, logger, reporter, ui);
+        InitializeChartReport(logger, reporter, ui);
     }
 
 

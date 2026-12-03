@@ -9,7 +9,7 @@ namespace DotCharter.Tests.Core.Utilities;
 public sealed class StringColorSlotsTests
 {
     private static int[] Row(int stringCount) =>
-        [.. Enumerable.Range(0, stringCount).Select(i => StringColorSlots.For(i, stringCount))];
+        [.. Enumerable.Range(0, stringCount).Select(i => StringColorSlots.For(i, StringColorLayout.Standard(stringCount)))];
 
     [Fact]
     public void SixStrings_AreUnchanged() => Assert.Equal([0, 1, 2, 3, 4, 5], Row(6));
@@ -39,10 +39,10 @@ public sealed class StringColorSlotsTests
     {
         // The low E is string 0 on a 6-string, 1 on a 7-string and 2 on an 8-string
         // (StandardOpenStrings: extra strings extend DOWN) — always red.
-        Assert.Equal(0, StringColorSlots.For(0, 6));
-        Assert.Equal(0, StringColorSlots.For(1, 7));
-        Assert.Equal(0, StringColorSlots.For(2, 8));
-        Assert.Equal(0, StringColorSlots.For(3, 9));
+        Assert.Equal(0, StringColorSlots.For(0, StringColorLayout.Standard(6)));
+        Assert.Equal(0, StringColorSlots.For(1, StringColorLayout.Standard(7)));
+        Assert.Equal(0, StringColorSlots.For(2, StringColorLayout.Standard(8)));
+        Assert.Equal(0, StringColorSlots.For(3, StringColorLayout.Standard(9)));
         Assert.Equal(0, StandardOpenStrings.SemitonesAboveLowE(9, 3));
         Assert.Equal(0, StandardOpenStrings.SemitonesAboveLowE(7, 1));
         Assert.Equal(0, StandardOpenStrings.SemitonesAboveLowE(8, 2));
@@ -56,7 +56,7 @@ public sealed class StringColorSlotsTests
     [InlineData(7, 7, 6)]
     public void EdgeCases_StayInsideThePalette(int stringIndex, int stringCount, int expected)
     {
-        var slot = StringColorSlots.For(stringIndex, stringCount);
+        var slot = StringColorSlots.For(stringIndex, StringColorLayout.Standard(stringCount));
         Assert.Equal(expected, slot);
         Assert.InRange(slot, 0, StringColorSlots.SlotCount - 1);
     }

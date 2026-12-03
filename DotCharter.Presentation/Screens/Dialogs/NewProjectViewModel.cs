@@ -15,10 +15,10 @@ using DotCharter.Services.State;
 
 namespace DotCharter.Presentation.Screens.Dialogs;
 
-/// <summary>The stages of the audio-first New project flow.</summary>
+/// <summary>The stages of the audio-first New project flow. There is no in-dialog chooser: the audio is
+///     picked before the dialog opens, and Change audio opens the OS picker straight from the form.</summary>
 public enum NewProjectStage
 {
-    Chooser,
     Extracting,
     Form
 }
@@ -38,9 +38,10 @@ public sealed partial class NewProjectViewModel : DialogViewModel<NewProjectDeta
     private readonly IAppLogger _logger;
     private readonly IUiDispatcher _ui;
 
-    private NewProjectStage _stage = NewProjectStage.Chooser;
+    // The dialog opens on audio already picked, so it starts on the tag read.
+    private NewProjectStage _stage = NewProjectStage.Extracting;
+    private bool _readingTags;
     private string? _audioFilePath;
-    private byte[]? _coverArtPng;
     private string _artist = "";
     private string _title = "";
     private string _japaneseArtist = "";
@@ -63,11 +64,16 @@ public sealed partial class NewProjectViewModel : DialogViewModel<NewProjectDeta
         _localization = localization;
         _logger = logger;
         _ui = ui;
-        ChooseAudioCommand = new AsyncRelayCommand(ChooseAudioAsync);
-        StartWithoutAudioCommand = new RelayCommand(StartWithoutAudio);
+        Cover = new CoverArtPart(sources.CoverImages, localization, logger);
+        Cover.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(CoverArtPart.Png)) return;
+            OnPropertyChanged(nameof(CoverArtPng));
+            OnPropertyChanged(nameof(HasCoverArt));
+        };
+        ChangeAudioCommand = new AsyncRelayCommand(ChangeAudioAsync);
         ApplyNameSuggestionCommand = new RelayCommand(ApplyNameSuggestion);
-        BackCommand = new RelayCommand(() => Stage = NewProjectStage.Chooser);
-        CreateCommand = new RelayCommand(Create);
+        CreateCommand = new RelayCommand(Create, () => HasAudio);
         CancelCommand = new RelayCommand(() =>
         {
             _logger.Info(AppLogCategory.Project, "New project dialog canceled.");
@@ -83,18 +89,16 @@ public sealed partial class NewProjectViewModel : DialogViewModel<NewProjectDeta
         private set
         {
             if (!SetProperty(ref _stage, value)) return;
-            OnPropertyChanged(nameof(IsChooserStage));
             OnPropertyChanged(nameof(IsExtracting));
             OnPropertyChanged(nameof(IsFormStage));
         }
     }
 
-    public bool IsChooserStage => Stage == NewProjectStage.Chooser;
+    /// <summary>A new chart is always timed to its song: nothing is created without an audio file.</summary>
+    public bool HasAudio => !string.IsNullOrEmpty(_audioFilePath);
+
     public bool IsExtracting => Stage == NewProjectStage.Extracting;
     public bool IsFormStage => Stage == NewProjectStage.Form;
-
-    public string AcceptedAudioFormats { get; } = string.Join(" · ",
-        AudioFileTypes.Extensions.Select(extension => extension.TrimStart('.').ToUpperInvariant()));
 
     public string Artist { get => _artist; set { if (SetProperty(ref _artist, value)) NamesChanged(); } }
     public string Title { get => _title; set { if (SetProperty(ref _title, value)) NamesChanged(); } }
@@ -115,17 +119,14 @@ public sealed partial class NewProjectViewModel : DialogViewModel<NewProjectDeta
     public string AlbumYear { get => _albumYear; set => SetProperty(ref _albumYear, value); }
     public string Genre { get => _genre; set => SetProperty(ref _genre, value); }
 
-    public byte[]? CoverArtPng
-    {
-        get => _coverArtPng;
-        private set
-        {
-            if (SetProperty(ref _coverArtPng, value is { Length: > 0 } ? value : null))
-                OnPropertyChanged(nameof(HasCoverArt));
-        }
-    }
+    /// <summary>The cover tile. It starts on the audio's own cover; a pick, a drop or Remove replaces it.</summary>
+    public CoverArtPart Cover { get; }
 
-    public bool HasCoverArt => CoverArtPng != null;
+    ICoverArtPart INewProjectScreen.Cover => Cover;
+
+    public byte[]? CoverArtPng => Cover.Png;
+
+    public bool HasCoverArt => Cover.HasCover;
 
     public bool HasNameSuggestion =>
         SuggestedArtist.Length > 0 || SuggestedTitle.Length > 0 || SuggestedAlbum.Length > 0;
@@ -134,32 +135,40 @@ public sealed partial class NewProjectViewModel : DialogViewModel<NewProjectDeta
     internal string SuggestedTitle { get => _suggestedTitle; set => SetSuggestion(ref _suggestedTitle, value); }
     internal string SuggestedAlbum { get => _suggestedAlbum; set => SetSuggestion(ref _suggestedAlbum, value); }
 
-    public ICommand ChooseAudioCommand { get; }
-    public ICommand StartWithoutAudioCommand { get; }
+    public ICommand ChangeAudioCommand { get; }
     public ICommand ApplyNameSuggestionCommand { get; }
-    public ICommand BackCommand { get; }
     public ICommand CreateCommand { get; }
     public ICommand CancelCommand { get; }
 
-    /// <summary>Chooser → form: pick, read the tags off the UI thread, prefill. A failed read still
-    ///     advances, falling back to the file name.</summary>
-    private async Task ChooseAudioAsync()
+    /// <summary>Opens the OS audio picker straight from the form; a picked file re-reads the tags.
+    ///     Cancelling the picker leaves the form exactly as it was.</summary>
+    private async Task ChangeAudioAsync()
     {
-        if (IsExtracting) return;
+        if (_readingTags) return;
 
-        var path = await _storage.OpenFilePickerAsync(_localization["Picker_SelectAudioFile"],
-            [new FilePickerFilter(_localization["Picker_AudioFiles"], AudioFileTypes.PickerPatterns), FilePickerFilters.AllFiles],
-            _config.LoadAppConfig().LastAudioDir);
+        var path = await NewProjectLauncher.PickAudioAsync(_storage, _config, _localization);
         if (string.IsNullOrEmpty(path))
         {
-            _logger.Info(AppLogCategory.Project, "New project audio selection canceled at chooser.");
+            _logger.Info(AppLogCategory.Project, "New project audio change canceled; the form is unchanged.");
             return;
         }
 
-        _config.RememberDirectory(path, (c, d) => c.LastAudioDir = d);
+        await UseAudioAsync(path);
+    }
+
+    /// <summary>Read the tags off the UI thread and prefill the form. A failed read still advances,
+    ///     falling back to the file name.</summary>
+    public async Task UseAudioAsync(string audioFilePath)
+    {
+        if (_readingTags || string.IsNullOrEmpty(audioFilePath)) return;
+
+        var path = audioFilePath;
         _audioFilePath = path;
+        OnPropertyChanged(nameof(HasAudio));
+        ((RelayCommand)CreateCommand).NotifyCanExecuteChanged();
         Stage = NewProjectStage.Extracting;
 
+        _readingTags = true;
         AudioMetadataResult tags;
         try
         {
@@ -172,6 +181,10 @@ public sealed partial class NewProjectViewModel : DialogViewModel<NewProjectDeta
                 $"Audio metadata extraction failed for '{path}'. Falling back to filename heuristics.", ex);
             tags = AudioMetadataResult.Empty;
         }
+        finally
+        {
+            _readingTags = false;
+        }
 
         ApplyTags(path, tags);
         RequestLatinNameSuggestion();
@@ -180,21 +193,15 @@ public sealed partial class NewProjectViewModel : DialogViewModel<NewProjectDeta
             $"New project audio chosen. audio='{path}', artist='{Artist}', title='{Title}', hasCover={HasCoverArt}.");
     }
 
-    /// <summary>The empty-project form, cleared — including the previous song's original-script
-    ///     names and suggestion, which would otherwise ship in this project's manifest.</summary>
-    private void StartWithoutAudio()
-    {
-        ResetNames();
-        AlbumYear = Genre = _releaseDate = "";
-        SuggestedArtist = SuggestedTitle = SuggestedAlbum = "";
-        _audioFilePath = null;
-        CoverArtPng = null;
-        Stage = NewProjectStage.Form;
-        _logger.Info(AppLogCategory.Project, "New project: starting without audio.");
-    }
-
     private void Create()
     {
+        if (!HasAudio)
+        {
+            _logger.Warning(AppLogCategory.Project, "New project creation rejected because no audio file was picked.");
+            _state.SetMessage(_localization["Status_NewProjectNeedsAudio"]);
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(Artist) || string.IsNullOrWhiteSpace(Title))
         {
             _logger.Warning(AppLogCategory.Project, "New project creation rejected because artist or title is empty.");
@@ -239,7 +246,8 @@ public sealed partial class NewProjectViewModel : DialogViewModel<NewProjectDeta
         // file tagged it, and the Year above is already distilled from it.
         _releaseDate = tags.ReleaseDate;
         Genre = tags.Genre;
-        CoverArtPng = tags.CoverArtPng;
+        // A cover the user chose outlives a change of audio.
+        if (!Cover.IsUserChoice) Cover.Seed(tags.CoverArtPng);
         // Tags already in their own script ARE the original names.
         JapaneseArtist = ScriptDetection.NeedsRomanization(Artist) ? Artist.Trim() : "";
         JapaneseTitle = ScriptDetection.NeedsRomanization(Title) ? Title.Trim() : "";

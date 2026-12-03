@@ -109,7 +109,7 @@
             </StackPanel>
         </Grid>
 
-        <Button x:Name="PauseResume" AutomationProperties.Name="{localization:Loc PlayMode_Pause_Resume}" Theme="{StaticResource PrimaryButton}" Classes="PlayMenu Primary"
+        <Button x:Name="PauseResume" AutomationProperties.Name="{localization:Loc PlayMode_Pause_Resume}" Theme="{StaticResource FirePrimaryButton}" Classes="PlayMenu FirePrimary Wide"
                 Command="{Binding ResumeGameplayCommand}">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceMd}"
                         HorizontalAlignment="Center">
@@ -221,17 +221,17 @@
         <TextBlock Theme="{StaticResource EyebrowText}" Text="{localization:Loc PlayMode_Pause_Leave}" Classes="Eyebrow" />
         <Grid ColumnDefinitions="*,8,Auto,8,Auto">
             <Button Grid.Column="0" x:Name="PauseEndRun"
-                    Theme="{StaticResource SubtleButton}" Classes="Subtle" HorizontalAlignment="Stretch"
+                    Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row" HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
                     BorderBrush="{DynamicResource WarningColor}"
                     Foreground="{DynamicResource WarningColor}"
                     Command="{Binding EndRunFromPauseCommand}"
                     Content="{localization:Loc PlayMode_Pause_EndRun}" />
-            <Button Grid.Column="2" Theme="{StaticResource SubtleButton}" Classes="Subtle"
+            <Button Grid.Column="2" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                     HorizontalContentAlignment="Center"
                     Command="{Binding AbortToSongSelectCommand}"
                     Content="{localization:Loc PlayMode_Results_SongSelect}" />
-            <Button Grid.Column="4" Theme="{StaticResource SubtleButton}" Classes="Subtle"
+            <Button Grid.Column="4" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                     HorizontalContentAlignment="Center"
                     Command="{Binding AbortToHomeCommand}"
                     Content="{localization:Loc Nav_Home}" />
@@ -247,12 +247,12 @@
                        Text="{Binding ProgressLabel}" />
             <Grid ColumnDefinitions="*,8,*">
                 <Button Grid.Column="0" x:Name="PauseSetlistSkip"
-                        Theme="{StaticResource SubtleButton}" Classes="Subtle" HorizontalAlignment="Stretch"
+                        Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row" HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
                         Command="{Binding SkipSetlistSongCommand}"
                         Content="{localization:Loc PlayMode_Setlist_Skip}" />
                 <Button Grid.Column="2" x:Name="PauseSetlistEnd"
-                        Theme="{StaticResource SubtleButton}" Classes="Subtle" HorizontalAlignment="Stretch"
+                        Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row" HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
                         Command="{Binding EndSetlistCommand}"
                         Content="{localization:Loc PlayMode_Setlist_End}" />

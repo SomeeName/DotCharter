@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using DotCharter.Core.Domain.Guitar;
+using DotCharter.Core.Utilities;
 using DotCharter.Presentation.Dialogs;
 
 namespace DotCharter.Presentation.Contracts.Editor;
@@ -47,6 +48,9 @@ public interface IShapeEditScreen : IDialogScreen<bool>
     Chord AfterChord { get; }
 
     int StringCount { get; }
+
+    /// <summary>The arrangement's string colour layout, so a low-B bass draws its B grey and its E red.</summary>
+    StringColorLayout ColorLayout { get; }
 
     /// <summary>One row per string, low to high: its fret and finger, editable.</summary>
     IReadOnlyList<IShapeEditString> Strings { get; }

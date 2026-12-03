@@ -62,6 +62,14 @@ public static class ThemeTokens
     public const string String6 = "ChartString6Color";
     public const string StringExtra = "ChartStringExtraColor";
 
+    /// <summary>
+    ///     The 8th string. Unlike every other token it may be UNSET: then the theme service
+    ///     answers with a darker shade of <see cref="StringExtra" />, so the 8th follows the
+    ///     7th until the user picks its own colour. That is why it is left out of <see cref="All" />
+    ///     and of every preset table.
+    /// </summary>
+    public const string StringEighth = "ChartStringEighthColor";
+
     // Event overlays
     public const string Phrase = "ChartPhraseColor";
     public const string PhraseBg = "ChartPhraseBgColor";
@@ -154,8 +162,11 @@ public static class ThemeTokens
         var keys = new List<string>(fields.Length);
         foreach (var field in fields)
         {
-            if (field is { IsLiteral: true, IsInitOnly: false } && field.FieldType == typeof(string))
-                keys.Add((string)field.GetRawConstantValue()!);
+            if (field is { IsLiteral: true, IsInitOnly: false } && field.FieldType == typeof(string)
+                && field.GetRawConstantValue() is string key && key != StringEighth)
+            {
+                keys.Add(key);
+            }
         }
 
         return keys.ToArray();

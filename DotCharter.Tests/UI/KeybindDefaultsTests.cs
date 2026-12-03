@@ -27,7 +27,7 @@ public sealed class KeybindDefaultsTests
     /// <summary>Chords claimed by the MainWindow tunnel rather than the keybind
     /// registry (<c>GlobalChordGate</c>), so a config default landing on one
     /// would be unreachable.</summary>
-    private static readonly (Key Key, KeyModifiers Modifiers)[] ReservedByTheTunnel =
+    internal static readonly (Key Key, KeyModifiers Modifiers)[] ReservedByTheTunnel =
     [
         (Key.P, KeyModifiers.Control | KeyModifiers.Shift), // command palette
         (Key.F11, KeyModifiers.None), // fullscreen
@@ -36,7 +36,7 @@ public sealed class KeybindDefaultsTests
 
     /// <summary>Fixed (non-rebindable) registrations in
     /// <c>AppKeybindRegistrar.RegisterAll</c>.</summary>
-    private static readonly (Key Key, KeyModifiers Modifiers)[] FixedRegistrations =
+    internal static readonly (Key Key, KeyModifiers Modifiers)[] FixedRegistrations =
     [
         (Key.F12, KeyModifiers.None), // highway screenshot
         (Key.Add, KeyModifiers.None), // numpad speed up

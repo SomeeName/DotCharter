@@ -21,9 +21,5 @@ public static class EditorModule
                 arrangement, sp.GetRequiredService<ProjectState>().ActiveProject?.Chart)
         });
         services.AddSingleton<IShapePanelScreen, ShapesPanelViewModel>();
-        services.AddSingleton<AiChatServices>();
-        services.AddSingleton<AiChatViewModel>();
-        // the Issues tab reaches the chat lazily, so building the inspector does not build the chat pane.
-        services.AddSingleton<Func<IAiChatFindingsDoor?>>(sp => () => sp.GetService<AiChatViewModel>());
     }
 }

@@ -1,4 +1,3 @@
-using DotCharter.Services.Ai.Chart;
 using DotCharter.Services.Editing.Fingering;
 using DotCharter.Services.Editing.FretAnchors;
 using DotCharter.UI.ViewModels.Panels;
@@ -46,27 +45,6 @@ public sealed class LinkedMeasuresGeneratorTests
         Assert.Equal(FretFor(7), AnchorFretAt(t.H.Lead, 7));
 
         AssertOneUndoRestores(t.H, before);
-    }
-
-    [Fact]
-    public void An_ai_chat_pass_keeps_every_link_and_writes_the_first_copy_into_the_others()
-    {
-        var h = LinkHarness.WithRhythm();
-        var group = LinkAcross(h);
-        var before = h.Snapshot();
-        var anchors = Enumerable.Range(1, 7).Select(m => new AiAnchorPlacement(At(m, 0), FretFor(m), 4)).ToList();
-        var plan = new AiChartChunkPlan(0, At(1, 0), At(8, 0), anchors, [], null);
-
-        var action = AiChartApplier.Build(h.Lead, LinkHarness.Hardest(h.Lead), [plan], new FingeringGenerationService(),
-            out _, checkGuards: false);
-        Assert.True(h.History.Do(action!));
-
-        LinkHarness.AssertLinkedAndEqual(h, group, 4);
-        Assert.Equal(FretFor(1), AnchorFretAt(h.Lead, 4));
-        Assert.Equal(FretFor(1), AnchorFretAt(h.Rhythm, 4));
-        Assert.Equal(FretFor(7), AnchorFretAt(h.Lead, 7));
-
-        AssertOneUndoRestores(h, before);
     }
 
     [Fact]

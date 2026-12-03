@@ -6,15 +6,12 @@
              xmlns:vm="using:DotCharter.UI.ViewModels.PlayMode"
              x:Class="DotCharter.UI.Views.PlayMode.Screens.GameSettingsAudioView"
              x:DataType="vm:PlayModeViewModel">
-    <!-- The Audio section pane of the Play Mode settings modal. Its host,
-         Screens/GameplaySettingsView.axaml, declares it with the pane's x:Name
-         (GameSettingsAudioPane, which PlayModeView.GameplaySettingsPaneNames prewarms) and
-         its IsVisible gate. Lifted out of PlayModeView.axaml in #294, markup
-         unchanged. -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled"
-                  BringIntoViewOnFocusChange="False"
-                  Padding="{StaticResource FirePadBody}">
+    <!-- The live mix levels at the top of the Play Mode settings window's
+         Audio section (Screens/GameplaySettingsView.axaml). They are the
+         transport's mix, not settings: they move the sound at once and are
+         not part of Save. Every setting below them is Settings > Audio's own
+         view. -->
+    <Border Padding="{StaticResource FirePadBody}">
         <StackPanel Spacing="{StaticResource FireSpaceSection}">
 
             <StackPanel Spacing="{StaticResource FireSpaceRow}">
@@ -107,79 +104,42 @@
                     <TextBlock Grid.Column="4" Theme="{StaticResource FireValueCellText}" Classes="FireValueCell Quiet"
                                Text="{Binding Settings.GameplayInputLevelText}" />
                 </Grid>
-            </StackPanel>
 
-            <Border Theme="{StaticResource FireRuleBorder}" Classes="FireRule" />
-
-            <StackPanel Spacing="{StaticResource FireSpaceRow}">
-                <TextBlock Theme="{StaticResource FireEyebrowText}" Classes="FireEyebrow"
-                           Text="{localization:Loc PlayMode_GS_Kicker_Guides}" />
-
-                <Grid ColumnDefinitions="*,20,168">
+                <!-- Metronome and clap levels: the same engine sounds and the
+                     same saved levels as the editor's Mix popover. -->
+                <Grid ColumnDefinitions="200,18,*,18,64">
                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
                         <TextBlock Theme="{StaticResource FireRowTitleText}" Classes="FireRowTitle"
-                                   Text="{localization:Loc Settings_GameplayMetronomeLabel}" />
+                                   Text="{localization:Loc Toolbar_Mix_MetronomeVolume}" />
                         <TextBlock Theme="{StaticResource FireRowDescText}" Classes="FireRowDesc" TextWrapping="Wrap"
-                                   Text="{localization:Loc PlayMode_GS_Metronome_Desc}" />
+                                   Text="{localization:Loc PlayMode_GS_MetronomeVolume_Desc}" />
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="2" Theme="{DynamicResource FireToggleSwitch}"
-                                  HorizontalAlignment="Right" VerticalAlignment="Center"
-                                  AutomationProperties.Name="{localization:Loc Settings_GameplayMetronomeLabel}"
-                                  IsChecked="{Binding Settings.GameplayMetronomeEnabled, Mode=TwoWay}" />
+                    <Slider Grid.Column="2" Classes="FireSlider"
+                            Minimum="0" Maximum="100" VerticalAlignment="Center"
+                            TickFrequency="1" IsSnapToTickEnabled="True"
+                            AutomationProperties.Name="{localization:Loc Toolbar_Mix_MetronomeVolume}"
+                            Value="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).Transport.ClickVolumes.MetronomeVolume}" />
+                    <TextBlock Grid.Column="4" Theme="{StaticResource FireValueCellText}" Classes="FireValueCell"
+                               Text="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).Transport.ClickVolumes.MetronomeVolume, StringFormat='{}{0} %'}" />
                 </Grid>
 
-                <Grid ColumnDefinitions="*,20,168">
+                <Grid ColumnDefinitions="200,18,*,18,64">
                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
                         <TextBlock Theme="{StaticResource FireRowTitleText}" Classes="FireRowTitle"
-                                   Text="{localization:Loc Settings_GameplayClapsLabel}" />
+                                   Text="{localization:Loc Toolbar_Mix_ClapVolume}" />
                         <TextBlock Theme="{StaticResource FireRowDescText}" Classes="FireRowDesc" TextWrapping="Wrap"
-                                   Text="{localization:Loc PlayMode_GS_Claps_Desc}" />
+                                   Text="{localization:Loc PlayMode_GS_ClapVolume_Desc}" />
                     </StackPanel>
-                    <ToggleSwitch Grid.Column="2" Theme="{DynamicResource FireToggleSwitch}"
-                                  HorizontalAlignment="Right" VerticalAlignment="Center"
-                                  AutomationProperties.Name="{localization:Loc Settings_GameplayClapsLabel}"
-                                  IsChecked="{Binding Settings.GameplayClapsEnabled, Mode=TwoWay}" />
-                </Grid>
-
-                <!-- Count-in: the shared segmented
-                     control, built once in
-                     Fire.axaml and reused here. The control column stays the shared 168 so every row shares one right edge;
-                     the four segments are wider, so the right-aligned frame grows leftwards
-                     over the spacer and the label column keeps a matching right margin. -->
-                <Grid ColumnDefinitions="*,20,168">
-                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,110,0">
-                        <TextBlock Theme="{StaticResource FireRowTitleText}" Classes="FireRowTitle"
-                                   Text="{localization:Loc Settings_GameplayCountIn_RowLabel}" />
-                        <TextBlock Theme="{StaticResource FireRowDescText}" Classes="FireRowDesc" TextWrapping="Wrap"
-                                   Text="{localization:Loc PlayMode_GS_CountIn_Desc}" />
-                    </StackPanel>
-                    <Border Grid.Column="0" Grid.ColumnSpan="3" x:Name="GameSettingsCountIn"
-                            Theme="{StaticResource FireSegmentBorder}" Classes="FireSegment" HorizontalAlignment="Right">
-                        <StackPanel Orientation="Horizontal" Spacing="2">
-                            <RadioButton Classes="FireSegmentItem" GroupName="GameSettingsCountIn"
-                                         IsChecked="{Binding Settings.IsCountInOff, Mode=OneWay}"
-                                         Command="{Binding Settings.SetGameplayCountInCommand}"
-                                         CommandParameter="0"
-                                         Content="{localization:Loc Settings_GameplayCountIn_Off}" />
-                            <RadioButton Classes="FireSegmentItem" GroupName="GameSettingsCountIn"
-                                         IsChecked="{Binding Settings.IsCountIn2, Mode=OneWay}"
-                                         Command="{Binding Settings.SetGameplayCountInCommand}"
-                                         CommandParameter="1"
-                                         Content="{localization:Loc Settings_GameplayCountIn_2}" />
-                            <RadioButton Classes="FireSegmentItem" GroupName="GameSettingsCountIn"
-                                         IsChecked="{Binding Settings.IsCountIn4, Mode=OneWay}"
-                                         Command="{Binding Settings.SetGameplayCountInCommand}"
-                                         CommandParameter="2"
-                                         Content="{localization:Loc Settings_GameplayCountIn_4}" />
-                            <RadioButton Classes="FireSegmentItem" GroupName="GameSettingsCountIn"
-                                         IsChecked="{Binding Settings.IsCountIn8, Mode=OneWay}"
-                                         Command="{Binding Settings.SetGameplayCountInCommand}"
-                                         CommandParameter="3"
-                                         Content="{localization:Loc Settings_GameplayCountIn_8}" />
-                        </StackPanel>
-                    </Border>
+                    <Slider Grid.Column="2" Classes="FireSlider"
+                            Minimum="0" Maximum="100" VerticalAlignment="Center"
+                            TickFrequency="1" IsSnapToTickEnabled="True"
+                            AutomationProperties.Name="{localization:Loc Toolbar_Mix_ClapVolume}"
+                            Value="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).Transport.ClickVolumes.ClapVolume}" />
+                    <TextBlock Grid.Column="4" Theme="{StaticResource FireValueCellText}" Classes="FireValueCell"
+                               Text="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).Transport.ClickVolumes.ClapVolume, StringFormat='{}{0} %'}" />
                 </Grid>
             </StackPanel>
+
         </StackPanel>
-    </ScrollViewer>
+    </Border>
 </UserControl>

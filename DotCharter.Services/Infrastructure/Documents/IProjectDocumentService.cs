@@ -34,9 +34,11 @@ public interface IProjectDocumentService
 
     /// <summary>
     ///     Writes a bundle to the exact directory selected for an explicit export. <paramref name="fixLowBassTuning" />
-    ///     is the export dialog's low bass tuning box; a save's bundle follows <c>AppConfig.ExportFixLowBassTuning</c>.
+    ///     is the export dialog's low bass tuning box and <paramref name="hardestLevelOnly" /> its "Hardest level only" box;
+    ///     a save's bundle follows <c>AppConfig.ExportFixLowBassTuning</c> and <c>AppConfig.ExportXmlHardestLevelOnly</c>.
     /// </summary>
-    void SaveDlcBuilderXmlBundleToDirectory(string directory, ChartProject project, double? audioLengthMs, bool fixLowBassTuning) =>
+    void SaveDlcBuilderXmlBundleToDirectory(string directory, ChartProject project, double? audioLengthMs, bool fixLowBassTuning,
+        bool hardestLevelOnly) =>
         throw new NotSupportedException("This document host does not export XML bundles to a selected directory.");
 
     ChartProject AssembleProject(ChartProject? baseProject, double bpm, string audioFileName,

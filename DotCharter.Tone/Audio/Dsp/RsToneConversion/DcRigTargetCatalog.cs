@@ -118,6 +118,7 @@ internal static class DcRigTargetCatalog
     public const string PitchCorrect = "pitchcorrect";
     public const string TwelveString = "twelvestring";
     public const string BassSynth = "basssynth";
+    public const string DiatonicHarm = "diatonicharm";
     // DelayGear.cpp
     public const string Multitap = "multitap";
     public const string DuckDelay = "duckdelay";
@@ -987,6 +988,16 @@ internal static class DcRigTargetCatalog
             new ParamSpec("glideMs", 0f, 300f, 20f),
             new ParamSpec("dryMix", 0f, 1f, 0.3f),
             new ParamSpec("synthMix", 0f, 1f, 0.7f)
+        ],
+        [DiatonicHarm] =
+        [
+            new ParamSpec("key", 0f, 11f, 0f),
+            new ParamSpec("scale", 0f, 5f, 0f),
+            new ParamSpec("interval", 0f, 9f, 5f),
+            new ParamSpec("interval2", 0f, 10f, 0f),
+            new ParamSpec("level", 0f, 1f, 1f),
+            new ParamSpec("level2", 0f, 1f, 0.8f),
+            new ParamSpec("mix", 0f, 1f, 0.5f)
         ],
         // DelayGear.cpp
         [Multitap] =

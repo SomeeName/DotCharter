@@ -25,37 +25,37 @@
                 CornerRadius="{StaticResource RadiusSm}" Padding="2" Opacity="0.92">
             <WrapPanel Orientation="Horizontal" ItemSpacing="2" LineSpacing="2"
                         ToolTip.Tip="{localization:Loc SheetMusic_Duration_Tip}">
-                <Button Content="1" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact" MinHeight="20" Padding="6,0"
+                <Button Content="1" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact" MinHeight="20" Padding="5,0"
                         FontSize="{StaticResource FontSizeXs}"
                         Command="{Binding ApplyDurationValueCommand}" CommandParameter="1"
                         ToolTip.Tip="{localization:Loc SheetMusic_Duration_Whole}"
                         AutomationProperties.Name="{localization:Loc SheetMusic_Duration_Whole}" />
-                <Button Content="2" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact" MinHeight="20" Padding="6,0"
+                <Button Content="2" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact" MinHeight="20" Padding="5,0"
                         FontSize="{StaticResource FontSizeXs}"
                         Command="{Binding ApplyDurationValueCommand}" CommandParameter="2"
                         ToolTip.Tip="{localization:Loc SheetMusic_Duration_Half}"
                         AutomationProperties.Name="{localization:Loc SheetMusic_Duration_Half}" />
-                <Button Content="4" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact" MinHeight="20" Padding="6,0"
+                <Button Content="4" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact" MinHeight="20" Padding="5,0"
                         FontSize="{StaticResource FontSizeXs}"
                         Command="{Binding ApplyDurationValueCommand}" CommandParameter="4"
                         ToolTip.Tip="{localization:Loc SheetMusic_Duration_Quarter}"
                         AutomationProperties.Name="{localization:Loc SheetMusic_Duration_Quarter}" />
-                <Button Content="8" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact" MinHeight="20" Padding="6,0"
+                <Button Content="8" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact" MinHeight="20" Padding="5,0"
                         FontSize="{StaticResource FontSizeXs}"
                         Command="{Binding ApplyDurationValueCommand}" CommandParameter="8"
                         ToolTip.Tip="{localization:Loc SheetMusic_Duration_Eighth}"
                         AutomationProperties.Name="{localization:Loc SheetMusic_Duration_Eighth}" />
-                <Button Content="16" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact" MinHeight="20" Padding="6,0"
+                <Button Content="16" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact" MinHeight="20" Padding="5,0"
                         FontSize="{StaticResource FontSizeXs}"
                         Command="{Binding ApplyDurationValueCommand}" CommandParameter="16"
                         ToolTip.Tip="{localization:Loc SheetMusic_Duration_Sixteenth}"
                         AutomationProperties.Name="{localization:Loc SheetMusic_Duration_Sixteenth}" />
-                <Button Content="32" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact" MinHeight="20" Padding="6,0"
+                <Button Content="32" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact" MinHeight="20" Padding="5,0"
                         FontSize="{StaticResource FontSizeXs}"
                         Command="{Binding ApplyDurationValueCommand}" CommandParameter="32"
                         ToolTip.Tip="{localization:Loc SheetMusic_Duration_ThirtySecond}"
                         AutomationProperties.Name="{localization:Loc SheetMusic_Duration_ThirtySecond}" />
-                <Button Content="64" Theme="{StaticResource SubtleButton}" Classes="Subtle Compact" MinHeight="20" Padding="6,0"
+                <Button Content="64" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact" MinHeight="20" Padding="5,0"
                         FontSize="{StaticResource FontSizeXs}"
                         Command="{Binding ApplyDurationValueCommand}" CommandParameter="64"
                         ToolTip.Tip="{localization:Loc SheetMusic_Duration_SixtyFourth}"
@@ -73,7 +73,7 @@
                               AutomationProperties.Name="{localization:Loc SheetMusic_Duration_Triplet}" />
                 <Border Width="1" Background="{DynamicResource BorderSubtle}" Margin="2,2" />
                 <Button Content="{localization:Loc SheetMusic_Duration_ClearLabel}"
-                        Theme="{StaticResource SubtleButton}" Classes="Subtle Compact" MinHeight="20" Padding="6,0"
+                        Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact" MinHeight="20" Padding="5,0"
                         FontSize="{StaticResource FontSizeXs}"
                         Command="{Binding ClearDurationCommand}"
                         ToolTip.Tip="{localization:Loc SheetMusic_Duration_Clear}"

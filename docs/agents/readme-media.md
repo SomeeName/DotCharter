@@ -7,7 +7,7 @@ Everything is generated: no real song, title, cover, lyric or recording is invol
    project "DotCharter Demo" (a 6-string lead with slides, bends, hammer-ons, pull-offs, vibrato and
    fingered chords; a 7-string arrangement; sections, phrases, tones, lyrics), `ReadmeDemoAudio`
    renders its audio with a small additive synth, `ReadmeDemoContent` draws the cover and writes the
-   project, a saved AI chat and five `.dcsong` packages (neutral invented titles) for the library.
+   project and five `.dcsong` packages (neutral invented titles) for the library.
    `ReadmeDemoContentTests` always generates into a temp folder and asserts the result is a chart worth
    photographing; with `DOTCHARTER_README_DEMO_DIR` set it writes there instead.
 2. **Raw shots** - `tools/readme-media/Capture-ReadmeMedia.ps1` generates the content, launches the

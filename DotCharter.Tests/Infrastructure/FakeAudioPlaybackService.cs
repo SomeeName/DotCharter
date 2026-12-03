@@ -212,6 +212,11 @@ internal class FakeAudioPlaybackService : IAudioPlaybackService
 
     public void ApplyAudioConfiguration(RigConfig config) => AppliedConfigs.Add(config);
 
+    /// <summary>Every live limiter push, oldest first.</summary>
+    public List<DotCharter.Tone.Audio.Engine.MasterLimiterSetting> LimiterPushes { get; } = [];
+
+    public void SetMasterLimiter(DotCharter.Tone.Audio.Engine.MasterLimiterSetting setting) => LimiterPushes.Add(setting);
+
     public void EnsureAsioDevicesProbed(RigConfig config)
     {
     }
@@ -512,6 +517,32 @@ internal class FakeAudioPlaybackService : IAudioPlaybackService
 
     public void PlayClap() => ImmediateClicks.Add(2);
 
+    /// <summary>Every <see cref="SetClickVolumes" /> call, in order.</summary>
+    public List<(double Metronome, double Clap)> ClickVolumeCalls { get; } = [];
+
+    public void SetClickVolumes(double metronome, double clap) => ClickVolumeCalls.Add((metronome, clap));
+
+    private int _fullClapHolds;
+
+    /// <summary>How many <see cref="HoldFullClapLevel" /> handles are still open.</summary>
+    public int FullClapHolds => _fullClapHolds;
+
+    /// <summary>The clap level the engine would get now: full while a hold is open, else the last one set.</summary>
+    public double ClapLevelSent => _fullClapHolds > 0 ? 1.0 : ClickVolumeCalls.Count > 0 ? ClickVolumeCalls[^1].Clap : 1.0;
+
+    public IDisposable HoldFullClapLevel()
+    {
+        Interlocked.Increment(ref _fullClapHolds);
+        return new ReleaseOnce(() => Interlocked.Decrement(ref _fullClapHolds));
+    }
+
+    private sealed class ReleaseOnce(Action release) : IDisposable
+    {
+        private Action? _release = release;
+
+        public void Dispose() => Interlocked.Exchange(ref _release, null)?.Invoke();
+    }
+
     /// <summary>Every (clickType, transportMs) handed to <see cref="TryScheduleClick"/>.</summary>
     public List<(int ClickType, double TransportMs)> ScheduledClicks { get; } = [];
 
@@ -546,9 +577,13 @@ internal class FakeAudioPlaybackService : IAudioPlaybackService
 
     public int CalibrationClapCount { get; private set; }
 
+    /// <summary>The clap level the engine had at each <see cref="TryScheduleCalibrationClap"/> call.</summary>
+    public List<double> CalibrationClapLevels { get; } = [];
+
     public bool TryScheduleCalibrationClap(out long audibleHostTicks)
     {
         CalibrationClapCount++;
+        CalibrationClapLevels.Add(ClapLevelSent);
         audibleHostTicks = CalibrationClapAudibleTicks;
         return CalibrationClapAudibleTicks != 0;
     }

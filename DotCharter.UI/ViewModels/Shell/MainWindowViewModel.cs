@@ -193,15 +193,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
         Project = project;
         Project.ProjectOpened += OnProjectOpened;
         ShellDialogs = shellDialogs;
-        Inspector.SongOverview.OpenSongMetadataCommand = shellDialogs.OpenSongMetadataCommand;
         ShellDialogs.ShowChartIssues = issuesDoors.Project;
-        Export.ShowChartReport = issuesDoors.EditorOnFire;
-        if (ShellDialogs.AiChat is { } aiChat)
-        {
-            aiChat.Chat.OpenSettingsRequested += OpenSettings;
-            // the Issues tab's Fix / Explain with AI answer in the chat, so it shows.
-            aiChat.Chat.ShowRequested += () => IsAiChatVisible = true;
-        }
         ToneRig.ShellChromeVisibleSource = () => IsShellChromeVisible;
         ToneRig.OpenSettingsRequested += OpenSettings;
         Help.CommandUsageIds = () => CommandCatalog.Build(this, _localization).Select(c => c.UsageId);
@@ -321,9 +313,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
     public StatusBarViewModel StatusBar { get; }
 
     public SheetMusicPaneViewModel SheetMusicPane { get; }
-
-    /// <summary>The AI chat pane's dock Context; null only in a host built without it.</summary>
-    public AiChatDockViewModel? AiChatPane => ShellDialogs.AiChat;
 
     /// <summary>The named phrase catalog pane (EOF's fret catalog).</summary>
     public PhraseCatalogViewModel PhraseCatalog { get; }
@@ -451,7 +440,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
         StemSeparation.StemsApplied -= OnStemsApplied;
         ToneRig.OpenSettingsRequested -= OpenSettings;
         Project.ProjectOpened -= OnProjectOpened;
-        if (ShellDialogs.AiChat is { } aiChat) aiChat.Chat.OpenSettingsRequested -= OpenSettings;
         ToneRig.Dispose();
         Project.Dispose();
         _projectSession.Dispose();

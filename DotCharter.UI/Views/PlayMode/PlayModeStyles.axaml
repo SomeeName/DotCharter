@@ -34,6 +34,12 @@
             </Transitions>
         </Setter>
     </Style>
+    <!-- #1097: the menu's primary wears the Fire primary, whose chamfered template draws no
+         border. Its padding takes in the 3,1,1,1 frame the old template drew, so the button
+         keeps its old box. -->
+    <Style Selector="Button.PlayMenu.FirePrimary">
+        <Setter Property="Padding" Value="23,11,21,11" />
+    </Style>
     <Style Selector="Button.PlayMenu /template/ ContentPresenter">
         <!-- BoxShadow entry keeps Button.Primary's shadow lift animating
              (this setter replaces its presenter Transitions wholesale). -->

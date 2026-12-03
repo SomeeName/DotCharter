@@ -9,7 +9,7 @@ using static DotCharter.Presentation.Screens.Settings.AudioSettingsRules;
 namespace DotCharter.Presentation.Screens.Settings;
 
 /// <summary>The Settings-tab half (tracking, search), the driver predicates, the guitar-jack and output-pair pickers, and the contract.</summary>
-public partial class AudioSettingsViewModel : ISettingsTab, ISettingsChangeSource
+public partial class AudioSettingsViewModel : ISettingsTab, ISettingsChangeSource, ISettingsPagedTab, ISettingsCuratedTab
 {
     /// <summary>The names the footer counts, for the round-trip and reachability lints.</summary>
     internal static IReadOnlyList<string> TrackedSettings => AudioSettingsTracking.Tracked;
@@ -24,6 +24,12 @@ public partial class AudioSettingsViewModel : ISettingsTab, ISettingsChangeSourc
     [ObservableProperty] private bool _isAdvancedOpen;
 
     public IReadOnlySet<string> HiddenKeys { get; private set; } = new HashSet<string>();
+
+    private readonly SettingsPageGroups _page = new(AudioSettingsCatalog.GroupKey, AudioSettingsCatalog.Prefix + "advancedHeader");
+    private string _lastQuery = "";
+
+    /// <summary>The device rows are group 0; a page without them (Advanced) hides the readout too.</summary>
+    public bool ShowsReadout { get; private set; } = true;
 
     public string ReadoutDevice => PickName(IsAsioOutput ? AsioDevices : WasapiDevices,
         IsAsioOutput ? SelectedAsioOutputIndex : SelectedWasapiOutputIndex) is { Length: > 0 } name
@@ -80,9 +86,45 @@ public partial class AudioSettingsViewModel : ISettingsTab, ISettingsChangeSourc
 
     public void ApplySearch(string query)
     {
-        HiddenKeys = SettingsSearch.HiddenKeys(SearchGroups, query, AudioSettingsCatalog.GroupKey, out var kept);
+        _lastQuery = query;
+        HiddenKeys = _page.Merge(SettingsSearch.HiddenKeys(SearchGroups, query, AudioSettingsCatalog.GroupKey, out var kept));
         OnPropertyChanged(nameof(HiddenKeys));
-        if (query.Length > 0 && kept.Skip(AudioSettingsCatalog.FirstAdvancedGroup).Any(k => k)) IsAdvancedOpen = true;
+        var advanced = AudioSettingsCatalog.ProcessGroup - AudioSettingsCatalog.FirstAdvancedGroup;
+        if (query.Length > 0 && kept.Skip(AudioSettingsCatalog.FirstAdvancedGroup).Take(advanced).Any(k => k)) IsAdvancedOpen = true;
+    }
+
+    public int GroupOf(string setting) =>
+        setting is nameof(EnableHighProcessPriority) or nameof(OutOfProcessVst) ? AudioSettingsCatalog.ProcessGroup : 0;
+
+    /// <summary>The process switches alone are read back from disk; a re-open would re-probe the devices and drop their picks.</summary>
+    public void ResetGroups(IReadOnlySet<int> groups)
+    {
+        if (groups.Count > 1 || !groups.Contains(AudioSettingsCatalog.ProcessGroup))
+        {
+            SettingsPageGroups.ResetOnly(this, groups);
+            return;
+        }
+
+        var config = _configService.LoadAppConfig();
+        EnableHighProcessPriority = config.EnableHighProcessPriority;
+        OutOfProcessVst = config.OutOfProcessVst;
+    }
+
+    public void ShowOnly(IReadOnlySet<string>? rows)
+    {
+        _page.ShowOnly(rows, SearchGroups);
+        if (_page.IsSplit) IsAdvancedOpen = true;
+        ApplySearch(_lastQuery);
+    }
+
+    /// <summary>Hides the groups the page on screen does not show. A split tab has no disclosure: its page is the place.</summary>
+    public void ShowPageGroups(IReadOnlySet<int> offPage)
+    {
+        _page.Set(offPage);
+        if (_page.IsSplit) IsAdvancedOpen = true;
+        ShowsReadout = !offPage.Contains(0);
+        OnPropertyChanged(nameof(ShowsReadout));
+        ApplySearch(_lastQuery);
     }
 
     private void RebaselineDevices()

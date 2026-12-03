@@ -172,10 +172,12 @@ public sealed class RocksmithExportPlainWarningTests : IDisposable
         harness.DlcBuilderWriter = writer;
         var vm = harness.Open();
         vm.FixLowBassTuning = fix;
+        vm.DlcBuilderHardestLevelOnly = !fix;
 
         await ((IAsyncRelayCommand)vm.ExportDlcBuilderProjectCommand).ExecuteAsync(null);
 
         Assert.Equal(fix, writer.Sources!.FixLowBassTuning);
+        Assert.Equal(!fix, writer.Sources.HardestLevelOnly);
         Assert.Contains("song.rs2dlc", vm.DlcBuilderProjectMessage);
         Assert.Contains("song_rsxr.rs2dlc", vm.DlcBuilderProjectMessage);
     }

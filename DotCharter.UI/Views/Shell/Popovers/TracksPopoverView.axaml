@@ -147,7 +147,7 @@
                     <Panel IsVisible="{Binding !MultiTrackOverlay.HasOtherArrangements}">
                         <Rectangle Classes="FirePopoverDash" />
                         <Border Theme="{StaticResource FirePopoverEmptyBorder}" Classes="FirePopoverEmpty">
-                            <StackPanel>
+                            <StackPanel Spacing="{StaticResource FirePopoverGapHair}">
                                 <TextBlock Theme="{StaticResource FirePopoverEmptyTitleText}" Classes="FirePopoverEmptyTitle"
                                            Text="{localization:Loc Toolbar_MultiTrack_Empty}" />
                                 <TextBlock Theme="{StaticResource FirePopoverNoteText}" Classes="FirePopoverNote"

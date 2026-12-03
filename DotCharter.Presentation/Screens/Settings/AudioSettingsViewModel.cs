@@ -5,6 +5,7 @@ using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Settings;
 using DotCharter.Tone.Audio;
 using DotCharter.Tone.Audio.Abstractions;
+using DotCharter.Tone.Audio.Engine;
 using DotCharter.Services.Infrastructure.Configuration;
 using DotCharter.Services.Infrastructure.Shell;
 using DotCharter.Services.State;
@@ -36,8 +37,8 @@ public partial class AudioSettingsViewModel : ObservableObject, IAudioSettingsSc
 
     /// <summary>The winmm id behind each MIDI row, from the SAME enumeration that built the names.</summary>
     private readonly List<int> _midiOutputDeviceIds = [];
-
     private AppConfig? _configSnapshot;
+    private MasterLimiterSetting? _limiterOnOpen;
 
     [ObservableProperty] private int _asioInputChannelLeft;
     [ObservableProperty] private int _asioInputChannelRight;
@@ -51,6 +52,11 @@ public partial class AudioSettingsViewModel : ObservableObject, IAudioSettingsSc
 
     [ObservableProperty] private bool _autoCalibrateTiming;
     [ObservableProperty] private bool _takeRecorderEnabled;
+    [ObservableProperty] private int _takeMaxMinutes = 12;
+    [ObservableProperty] private int _takeCacheMaxMB = 512;
+    [ObservableProperty] private bool _enableMasterLimiter = true;
+    [ObservableProperty] private double _masterLimiterCeilingDb = -0.3;
+    [ObservableProperty] private bool _restoreToneOnStartup = true;
     [ObservableProperty] private double _measuredAudioDelayMs;
     [ObservableProperty] private bool _autoFollowDeviceSettings;
     [ObservableProperty] private int _bufferSizeFrames;
@@ -164,6 +170,13 @@ public partial class AudioSettingsViewModel : ObservableObject, IAudioSettingsSc
         AudioDelayMs = config.AudioDelayMs;
         AutoCalibrateTiming = config.LivePlayAutoCalibrateTiming;
         TakeRecorderEnabled = config.LivePlayTakeRecorderEnabled;
+        TakeMaxMinutes = Math.Clamp(config.LivePlayTakeMaxMinutes, MinTakeMinutes, MaxTakeMinutes);
+        TakeCacheMaxMB = Math.Clamp(config.LivePlayTakeCacheMaxMB, MinTakeCacheMB, MaxTakeCacheMB);
+        var limiter = MasterLimiterSetting.FromConfig(config);
+        _limiterOnOpen = limiter;
+        EnableMasterLimiter = limiter.Enabled;
+        MasterLimiterCeilingDb = Math.Round(limiter.CeilingDb, 1);
+        RestoreToneOnStartup = config.RestoreToneOnStartup;
         MeasuredAudioDelayMs = _devices.MeasuredOutputLatencyMs;
         MidiDelayMs = config.MidiDelayMs;
         EnableHighProcessPriority = config.EnableHighProcessPriority;
@@ -201,24 +214,20 @@ public partial class AudioSettingsViewModel : ObservableObject, IAudioSettingsSc
         Refill(AsioInputDevicesList, found.AsioInputs);
         Refill(StreamingMirrorDevices, found.WasapiOutputs);
 
-        SelectedWasapiOutputIndex = ResolveIndex(WasapiDevices, config.WasapiOutputDeviceName, config.WasapiOutputDevice);
-        SelectedAsioOutputIndex = ResolveIndex(AsioDevices, config.AsioOutputDeviceName, config.AsioOutputDevice);
+        // Outputs and the mirror are stored by name alone: no name (or a device that is gone)
+        // shows the row the engine falls back to, Default for WASAPI and the first driver for ASIO.
+        SelectedWasapiOutputIndex = ResolveIndex(WasapiDevices, config.WasapiOutputDeviceName, -1);
+        SelectedAsioOutputIndex = ResolveIndex(AsioDevices, config.AsioOutputDeviceName, 0);
         SelectedWasapiInputIndex = ResolveIndex(WasapiInputDevicesList, config.WasapiInputDeviceName, config.WasapiInputDevice);
         SelectedAsioInputIndex = ResolveIndex(AsioInputDevicesList, config.AsioInputDeviceName, config.AsioInputDevice);
         SelectedStreamingMirrorIndex = ResolveIndex(
-            StreamingMirrorDevices, config.StreamingMirrorDeviceName, config.StreamingMirrorDevice);
+            StreamingMirrorDevices, config.StreamingMirrorDeviceName, -1);
         RefreshInputJackOptions(found.Jacks, found.JackNames);
         ProbePairCount();
         DeviceListsLoaded = true;
 
         SelectedMidiOutputIndex = MidiOutputRows.Fill(MidiOutputDevices, _midiOutputDeviceIds, found.Midi, config);
         RebaselineDevices();
-    }
-
-    private static void Refill(ObservableCollection<string> target, IEnumerable<string> rows)
-    {
-        target.Clear();
-        foreach (var row in rows) target.Add(row);
     }
 
     [RelayCommand]
@@ -228,15 +237,12 @@ public partial class AudioSettingsViewModel : ObservableObject, IAudioSettingsSc
         config.AudioDriver = SelectedDriver;
         if (DeviceListsLoaded)
         {
-            config.WasapiOutputDevice = SelectedWasapiOutputIndex;
-            config.AsioOutputDevice = SelectedAsioOutputIndex;
             config.WasapiOutputDeviceName = PickName(WasapiDevices, SelectedWasapiOutputIndex);
             config.AsioOutputDeviceName = PickName(AsioDevices, SelectedAsioOutputIndex);
             config.WasapiInputDevice = SelectedWasapiInputIndex;
             config.AsioInputDevice = SelectedAsioInputIndex;
             config.WasapiInputDeviceName = PickName(WasapiInputDevicesList, SelectedWasapiInputIndex);
             config.AsioInputDeviceName = PickName(AsioInputDevicesList, SelectedAsioInputIndex);
-            config.StreamingMirrorDevice = SelectedStreamingMirrorIndex;
             config.StreamingMirrorDeviceName = PickName(StreamingMirrorDevices, SelectedStreamingMirrorIndex);
         }
 
@@ -252,6 +258,11 @@ public partial class AudioSettingsViewModel : ObservableObject, IAudioSettingsSc
         config.AudioDelayMs = AudioDelayMs;
         config.LivePlayAutoCalibrateTiming = AutoCalibrateTiming;
         config.LivePlayTakeRecorderEnabled = TakeRecorderEnabled;
+        config.LivePlayTakeMaxMinutes = Math.Clamp(TakeMaxMinutes, MinTakeMinutes, MaxTakeMinutes);
+        config.LivePlayTakeCacheMaxMB = Math.Clamp(TakeCacheMaxMB, MinTakeCacheMB, MaxTakeCacheMB);
+        var limiter = MasterLimiterSetting.Create(EnableMasterLimiter, (float)MasterLimiterCeilingDb);
+        (config.EnableMasterLimiter, config.MasterLimiterCeilingDb) = (limiter.Enabled, limiter.CeilingDb);
+        config.RestoreToneOnStartup = RestoreToneOnStartup;
         config.MidiDelayMs = MidiDelayMs;
         config.EnableHighProcessPriority = EnableHighProcessPriority;
         config.OutOfProcessVst = OutOfProcessVst;
@@ -273,6 +284,8 @@ public partial class AudioSettingsViewModel : ObservableObject, IAudioSettingsSc
         _capture.InputPitchShiftMode = DropTunerEngineMap.ToNativeMode(SelectedDropTunerEngineIndex);
         _devices.AudioDelayMs = AudioDelayMs;
         _devices.MidiOffsetMs = MidiDelayMs;
+        if (_limiterOnOpen != limiter) _devices.SetMasterLimiter(limiter);
+        _limiterOnOpen = limiter;
 
         // Rebuilding the engine with nothing changed can fast-fail inside the native driver-close path.
         if (_configSnapshot is null || HasRoutingChanged(_configSnapshot, config))

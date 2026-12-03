@@ -16,7 +16,7 @@ public sealed class LayoutResetRestoreTests
     [InlineData(false, false)]
     public void AResetSnapshot_ShowsInspectorAndPreview_AndPreservesOtherChoices(bool inspector, bool preview)
     {
-        var before = new GameplayPanelSnapshot(inspector, preview, true, false, false, true);
+        var before = new GameplayPanelSnapshot(inspector, preview, true, false, false);
 
         var after = before.Reset();
 
@@ -25,19 +25,9 @@ public sealed class LayoutResetRestoreTests
         Assert.True(after.StemMixerVisible);
         Assert.False(after.SheetMusicVisible);
         Assert.False(after.PhraseCatalogVisible);
-        Assert.True(after.AiChatVisible);
         Assert.Equal(inspector, before.InspectorVisible);
         Assert.Equal(preview, before.PreviewVisible);
     }
-
-    [Theory]
-    [InlineData(900.0, 1280.0, 1280.0 - AiChatColumnPolicy.SplitterPx - AiChatColumnPolicy.MinEditorWidthPx)]
-    [InlineData(500.0, 2560.0, 500.0)]
-    [InlineData(900.0, 600.0, AiChatColumnPolicy.MinWidthPx)]
-    [InlineData(900.0, 0.0, 900.0)]
-    [InlineData(900.0, double.NaN, 900.0)]
-    public void AChatWidth_IsClampedToTheSplit_LeavingTheEditorItsFloor(double width, double split, double expected) =>
-        Assert.Equal(expected, AiChatColumnPolicy.ClampToSplit(width, split));
 
     [Theory]
     [InlineData(1400.0, 1000.0, 1000.0 - 6 - MainWindowLayoutController.MinPreviewColumnPx)]
@@ -49,28 +39,21 @@ public sealed class LayoutResetRestoreTests
 
     /// <summary>
     ///     A temporary shrink narrows the column only: growing the split back gives the restored
-    ///     560 px chat and 600 px Inspector back, and those are what a close saves.
+    ///     600 px Inspector back, and that is what a close saves.
     /// </summary>
     [Fact]
     public void AShrinkThenGrow_GivesTheRestoredWidthsBack()
     {
-        var chat = new SideColumnWidth();
         var inspector = new SideColumnWidth();
-        chat.Prefer(560);
         inspector.Prefer(600);
 
-        var narrowChat = chat.Shown(px => AiChatColumnPolicy.ClampToSplit(px, 900));
         var narrowInspector = inspector.Shown(px => MainWindowLayoutController.ClampedInspectorWidth(px, 700));
-        Assert.Equal(900 - AiChatColumnPolicy.SplitterPx - AiChatColumnPolicy.MinEditorWidthPx, narrowChat);
         Assert.Equal(700 - 6 - MainWindowLayoutController.MinPreviewColumnPx, narrowInspector);
 
         // The resize that follows sees the narrowed widths it applied itself, not a drag.
-        chat.Observe(narrowChat!.Value);
         inspector.Observe(narrowInspector!.Value);
 
-        Assert.Equal(560, chat.Shown(px => AiChatColumnPolicy.ClampToSplit(px, 2400)));
         Assert.Equal(600, inspector.Shown(px => MainWindowLayoutController.ClampedInspectorWidth(px, 1900)));
-        Assert.Equal(560, chat.PreferredPx);
         Assert.Equal(600, inspector.PreferredPx);
     }
 
@@ -111,14 +94,14 @@ public sealed class LayoutResetRestoreTests
     [Fact]
     public void ADragDuringANarrowWindow_IsTheNewPreferredWidth()
     {
-        var chat = new SideColumnWidth();
-        chat.Prefer(560);
-        _ = chat.Shown(px => AiChatColumnPolicy.ClampToSplit(px, 900));
+        var inspector = new SideColumnWidth();
+        inspector.Prefer(600);
+        _ = inspector.Shown(px => MainWindowLayoutController.ClampedInspectorWidth(px, 700));
 
-        chat.Observe(350);
+        inspector.Observe(350);
 
-        Assert.Equal(350, chat.PreferredPx);
-        Assert.Equal(350, chat.Shown(px => AiChatColumnPolicy.ClampToSplit(px, 2400)));
+        Assert.Equal(350, inspector.PreferredPx);
+        Assert.Equal(350, inspector.Shown(px => MainWindowLayoutController.ClampedInspectorWidth(px, 1900)));
     }
 
     /// <summary>
@@ -128,19 +111,19 @@ public sealed class LayoutResetRestoreTests
     [Fact]
     public void ADrag_IsDecidedByItsEndAlone()
     {
-        var chat = new SideColumnWidth();
-        chat.Prefer(560);
-        var narrow = chat.Shown(px => AiChatColumnPolicy.ClampToSplit(px, 900))!.Value;
+        var inspector = new SideColumnWidth();
+        inspector.Prefer(600);
+        var narrow = inspector.Shown(px => MainWindowLayoutController.ClampedInspectorWidth(px, 700))!.Value;
 
-        chat.BeginDrag(narrow);
-        chat.Observe(narrow - 20);
-        Assert.True(chat.IsDragging);
-        chat.EndDrag(narrow);
-        Assert.False(chat.IsDragging);
-        Assert.Equal(560, chat.PreferredPx);
+        inspector.BeginDrag(narrow);
+        inspector.Observe(narrow - 20);
+        Assert.True(inspector.IsDragging);
+        inspector.EndDrag(narrow);
+        Assert.False(inspector.IsDragging);
+        Assert.Equal(600, inspector.PreferredPx);
 
-        chat.BeginDrag(narrow);
-        chat.EndDrag(narrow - 30);
-        Assert.Equal(narrow - 30, chat.PreferredPx);
+        inspector.BeginDrag(narrow);
+        inspector.EndDrag(narrow - 30);
+        Assert.Equal(narrow - 30, inspector.PreferredPx);
     }
 }

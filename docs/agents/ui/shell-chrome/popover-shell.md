@@ -113,10 +113,14 @@
       a single up-front seeding is silently undone before the second capture.
   - **One home per mix control (#493).** The Inspector's Mixer tab has no
     Levels or Playback FX section any more; the popovers own what it carried.
-    **Mix**: Master, Song, Guitar in, MIDI in and Track pan sliders, the INPUT
-    LEVEL meter with the guitar's M/S, a MUTE AND SOLO section (master M, song
-    M/S, MIDI M/S) and QUICK BALANCE; its Song slider runs to 200 % like the
-    tab's did. **Tempo**: speed and pitch. **Tools** lost its second Tuner door
+    **Mix**: one `Controls/MixLevelRow` per level (Master, Song, Your guitar,
+    Chart sound), each with its own M and S beside the fader like a DAW channel
+    (Master has M only; the guitar's live meter is the thin bar under its fader),
+    then Track pan and the click levels (#1108). There is no quick balance any
+    more. The Mixer tab's stem rows are the same `MixLevelRow`, so both read
+    alike; its Song slider runs to 200 % like the tab's did. The toolbar's speed
+    read-out is a `Controls/FixedDigitsTextBlock`, one width at every speed
+    (#1110). **Tempo**: speed and pitch. **Tools** lost its second Tuner door
     (the toolbar's tuner button is the one; the row is the live `IN TUNE`
     readout only) and its second chart-sound switch (the "Out" toggle; the
     toolbar's piano button and the Mixer tab's checkbox write the same

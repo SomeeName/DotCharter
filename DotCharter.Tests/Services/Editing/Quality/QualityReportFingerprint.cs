@@ -18,9 +18,9 @@ internal static class QualityReportFingerprint
             $"{f.Checks}|{f.Severity}|{f.Code}|{At(f.Arrangement)}|{At(f.Level)}|{f.TimeMs:R}|{At(f.Element)}|" +
             $"{f.Rule?.Type}|{f.Rule?.Message}|{f.Rule?.StringIndex}|{At(f.Rule?.Note)}|{At(f.Rule?.Chord)}|" +
             $"{At(f.Rule?.HandShape)}|{At(f.Rule?.Anchor)}|{string.Join(",", (f.Rule?.HandShapes ?? []).Select(At))}|" +
-            $"{f.Export}|{f.Audio}")).ToList();
+            $"{f.Export}")).ToList();
         lines.AddRange(report.Arrangements.Select(a => string.Create(CultureInfo.InvariantCulture,
-            $"{At(a.Arrangement)}|{a.Difficulty:R}|{a.Errors}|{a.Important}|{a.Warnings}|{a.AudioChecked}")));
+            $"{At(a.Arrangement)}|{a.Difficulty:R}|{a.Errors}|{a.Important}|{a.Warnings}")));
         return lines;
     }
 

@@ -28,7 +28,7 @@ public sealed class ViewMenuPanelsTests
         FlagBinding.Match((string?)row.Attribute("IsChecked") ?? "").Groups[1].Value;
 
     /// <summary>
-    ///     The visibility flags the main window answers with an area of its own: a dock pane, the AI chat column
+    ///     The visibility flags the main window answers with an area of its own: a dock pane
     ///     or the 3D preview host. A flag whose handler only selects an Inspector tab, or builds a
     ///     timeline surface, is not one.
     /// </summary>
@@ -41,7 +41,7 @@ public sealed class ViewMenuPanelsTests
         {
             var body = m.Groups["body"].Value;
             if (body.Contains("ShowInspectorTab", StringComparison.Ordinal)) continue;
-            if (Regex.IsMatch(body, @"SetPaneVisible|ApplyAiChatColumn|ClosePreview3DWindow"))
+            if (Regex.IsMatch(body, @"SetPaneVisible|ClosePreview3DWindow"))
                 flags.Add(m.Groups[1].Value);
         }
 
@@ -49,9 +49,9 @@ public sealed class ViewMenuPanelsTests
     }
 
     [Fact]
-    public void TheDerivedPanelSet_IsTheFourPanels() =>
+    public void TheDerivedPanelSet_IsTheThreePanels() =>
         Assert.Equal(
-            ["IsAiChatVisible", "IsInspectorVisible", "IsPreviewVisible", "IsSheetMusicVisible"],
+            ["IsInspectorVisible", "IsPreviewVisible", "IsSheetMusicVisible"],
             PanelFlags().OrderBy(f => f, StringComparer.Ordinal));
 
     [Fact]
