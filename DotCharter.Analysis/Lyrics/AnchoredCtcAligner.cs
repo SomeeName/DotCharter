@@ -32,10 +32,10 @@ internal static class AnchoredCtcAligner
 
     internal static CtcAlignment Align(
         CtcEmissions emissions, LyricTokenization tokenization, LyricVocabulary vocabulary, List<LyricAnchor> found,
-        double starLogProb, int endFrame, CancellationToken ct)
+        double starLogProb, int endFrame, CancellationToken ct, LyricLineSkipPlan? skips = null)
     {
         var whole = () => CtcForcedAligner.Align(emissions.LogProbs.AsSpan(), emissions.FrameCount, emissions.Width,
-            tokenization.Tokens, vocabulary.BlankId, vocabulary.StarId, starLogProb, ct);
+            tokenization.Tokens, vocabulary.BlankId, vocabulary.StarId, starLogProb, ct, skips?.For(tokenization.Tokens, 0, vocabulary.StarId));
         var anchors = Thin(found, tokenization.Tokens, endFrame);
 
         var spans = new TokenSpan[tokenization.Tokens.Count];
@@ -48,14 +48,15 @@ internal static class AnchoredCtcAligner
             var tokens = tokenization.Tokens.Skip(firstToken).Take(endToken - firstToken).ToList();
             var frames = lastFrame - firstFrame;
             var span = emissions.LogProbs.AsSpan(firstFrame * emissions.Width, frames * emissions.Width);
-            var part = CtcForcedAligner.Align(span, frames, emissions.Width, tokens, vocabulary.BlankId, vocabulary.StarId, starLogProb, ct);
+            var part = CtcForcedAligner.Align(span, frames, emissions.Width, tokens, vocabulary.BlankId, vocabulary.StarId, starLogProb, ct,
+                skips?.For(tokens, firstToken, vocabulary.StarId));
             if (!part.Succeeded) return whole();
 
             total += part.TotalLogProb;
             for (var t = 0; t < tokens.Count; t++)
             {
                 var s = part.Tokens[t];
-                spans[firstToken + t] = new TokenSpan(s.StartFrame + firstFrame, s.EndFrame + firstFrame, s.Score);
+                spans[firstToken + t] = s.IsSkipped ? s : new TokenSpan(s.StartFrame + firstFrame, s.EndFrame + firstFrame, s.Score);
             }
         }
 

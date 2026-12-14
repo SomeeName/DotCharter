@@ -110,7 +110,7 @@ public sealed class ButtonControlThemeTests
         var offenders = new List<string>();
         foreach (var file in MarkupFiles())
         {
-            var doc = XDocument.Parse(File.ReadAllText(file));
+            var doc = XDocument.Parse(RepoSnapshot.ReadAllText(file));
             foreach (var button in doc.Descendants().Where(e => e.Name.LocalName == "Button"))
             {
                 buttons++;
@@ -154,10 +154,10 @@ public sealed class ButtonControlThemeTests
         var reached = 0;
         foreach (var root in MarkupRoots)
         {
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), root), "*.cs", SearchOption.AllDirectories)
+            foreach (var file in RepoSnapshot.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), root), "*.cs", SearchOption.AllDirectories)
                          .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
             {
-                var source = File.ReadAllText(file);
+                var source = RepoSnapshot.ReadAllText(file);
                 var added = Regex.Matches(source, @"Classes\.Add\(""(?<c>[A-Za-z0-9_]+)""\)")
                     .Select(m => m.Groups["c"].Value).ToHashSet(StringComparer.Ordinal);
                 foreach (var set in model.RuleSets(added))
@@ -179,7 +179,7 @@ public sealed class ButtonControlThemeTests
         var bySelector = new Dictionary<string, List<(string Theme, string Body)>>(StringComparer.Ordinal);
         foreach (var file in StyleFiles())
         {
-            foreach (var theme in XDocument.Parse(File.ReadAllText(file)).Descendants()
+            foreach (var theme in XDocument.Parse(RepoSnapshot.ReadAllText(file)).Descendants()
                          .Where(e => e.Name.LocalName == "ControlTheme" && TargetType(e) == "Button"))
             {
                 var key = theme.Attributes().First(a => a.Name.LocalName == "Key").Value;
@@ -232,7 +232,7 @@ public sealed class ButtonControlThemeTests
 
         foreach (var file in StyleFiles())
         {
-            var doc = XDocument.Parse(File.ReadAllText(file));
+            var doc = XDocument.Parse(RepoSnapshot.ReadAllText(file));
             foreach (var theme in doc.Descendants().Where(e => e.Name.LocalName == "ControlTheme" && TargetType(e) == "Button"))
             {
                 var key = theme.Attributes().FirstOrDefault(a => a.Name.LocalName == "Key")?.Value;
@@ -313,7 +313,7 @@ public sealed class ButtonControlThemeTests
     /// ControlTheme it sits in (null outside one).</summary>
     private static IEnumerable<StyleNode> Styles(string file)
     {
-        foreach (var style in XDocument.Parse(File.ReadAllText(file)).Descendants().Where(e => e.Name.LocalName == "Style"))
+        foreach (var style in XDocument.Parse(RepoSnapshot.ReadAllText(file)).Descendants().Where(e => e.Name.LocalName == "Style"))
         {
             var selector = style.Attribute("Selector")?.Value;
             if (selector is null) continue;
@@ -343,7 +343,7 @@ public sealed class ButtonControlThemeTests
     private static IEnumerable<string> StyleFiles() => MarkupFiles();
 
     private static IEnumerable<string> MarkupFiles() => MarkupRoots
-        .SelectMany(r => Directory.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), r), "*.axaml", SearchOption.AllDirectories))
+        .SelectMany(r => RepoSnapshot.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), r), "*.axaml", SearchOption.AllDirectories))
         .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                     && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
 
@@ -356,7 +356,7 @@ public sealed class ButtonControlThemeTests
         {
             if (seen.Contains(path, StringComparer.Ordinal)) return;
             seen.Add(path);
-            foreach (Match m in Regex.Matches(File.ReadAllText(path), @"<StyleInclude\s+Source=""avares://(?<asm>[^/]+)/(?<path>[^""]+)"""))
+            foreach (Match m in Regex.Matches(RepoSnapshot.ReadAllText(path), @"<StyleInclude\s+Source=""avares://(?<asm>[^/]+)/(?<path>[^""]+)"""))
             {
                 var project = m.Groups["asm"].Value switch
                 {

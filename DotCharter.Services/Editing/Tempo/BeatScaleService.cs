@@ -7,7 +7,12 @@ namespace DotCharter.Services.Editing.Tempo;
 //   beat Time/Bpm equality compares stored doubles for "no change at all".
 public class BeatScaleService : IBeatScaleService
 {
-    private readonly IAppLogger _logger;
+    private readonly IAppLogger? _logger;
+
+    /// <summary>A scale service that logs nothing (the MCP double-time and half-time steps).</summary>
+    public BeatScaleService()
+    {
+    }
 
     public BeatScaleService(IAppLogger logger) => _logger = logger;
 
@@ -23,7 +28,7 @@ public class BeatScaleService : IBeatScaleService
 
         if (newBeats.Count == oldBeats.Count && BeatsIdentical(oldBeats, newBeats))
         {
-            _logger.Info(AppLogCategory.Editing,
+            _logger?.Info(AppLogCategory.Editing,
                 $"Tempo scale produced no change (factor={factor}, range=[{startMs:0.##},{endMs:0.##}]).");
             return null;
         }
@@ -32,7 +37,7 @@ public class BeatScaleService : IBeatScaleService
         walk.WalkProject(project);
 
         var label = factor == 2.0 ? "double-time" : "half-time";
-        _logger.Info(AppLogCategory.Editing,
+        _logger?.Info(AppLogCategory.Editing,
             $"Built {label} action: range=[{startMs:0.##},{endMs:0.##}], beats {oldBeats.Count}→{newBeats.Count}, " +
             $"notes={walk.Notes.Count}, chords={walk.Chords.Count}, handshapes={walk.Hands.Count}, anchors={walk.Anchors.Count}, events={walk.Events.Count}, tones={walk.Tones.Count}, otherPositions={walk.Positions.Count}.");
 
@@ -44,19 +49,19 @@ public class BeatScaleService : IBeatScaleService
     {
         if (project.IsBeatMapLocked)
         {
-            _logger.Warning(AppLogCategory.Editing, "Tempo scale rejected: beat map is locked.");
+            _logger?.Warning(AppLogCategory.Editing, "Tempo scale rejected: beat map is locked.");
             return false;
         }
 
         if (factor is not 2.0 and not 0.5)
         {
-            _logger.Warning(AppLogCategory.Editing, $"Tempo scale rejected: unsupported factor {factor}.");
+            _logger?.Warning(AppLogCategory.Editing, $"Tempo scale rejected: unsupported factor {factor}.");
             return false;
         }
 
         if (project.Beats.Count < 2 || endMs <= startMs)
         {
-            _logger.Warning(AppLogCategory.Editing,
+            _logger?.Warning(AppLogCategory.Editing,
                 $"Tempo scale rejected: invalid range start={startMs:0.##} end={endMs:0.##} beats={project.Beats.Count}.");
             return false;
         }

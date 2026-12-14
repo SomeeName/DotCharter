@@ -68,8 +68,8 @@ public static class AppConfigBackupFilter
         "SongTonePreferences", "DropTunerSongs", "LivePlayTakeRecorderEnabled", "LivePlayTakeMaxMinutes",
         "LivePlayTakeCacheMaxMB", "AutoFollowDeviceAudioSettings", "MidiOutputDeviceName",
         "ChartSynthPlaysOwnRig", "ChartSoundUsesInstrument", "InstrumentThroughRig", "ChartSoundSeatRoute", "UseFastChartingInput", "SyncHandShapeToChordTemplate", "TappedHarmonicFretOffset",
-        "SyncAnchorToChordFingering", "InspectorApplyStep", "SuppressDoubleStopChordNames", "AutoNameNewChords", "KeepPowerChordNames", "NameOnlyFirstChordInHandShape", "ChordNamingStyle",
-        "LyricSpanWordGap", "LyricSpanPhraseGap", "MinNoteDistanceMode",
+        "SyncAnchorToChordFingering", "FitCopiedStructure", "InspectorApplyStep", "KeepRocksmithRunning", "SuppressDoubleStopChordNames", "AutoNameNewChords", "KeepPowerChordNames", "NameOnlyFirstChordInHandShape", "ChordNamingStyle",
+        "LyricSpanWordGap", "LyricSpanPhraseGap", "CheckLyrics", "ChartingRules", "MinNoteDistanceMode",
         "MinNoteDistanceMs", "MinNoteDistanceDivisor", "AutoBackupEnabled", "AutoBackupIntervalMinutes",
         "AutoBackupKeepCount", "RecoveryEnabled", "RecoveryAutosaveSeconds", "PadSilenceOnNewProject",
         "LeadingSilenceSeconds", "TrailingSilenceSeconds", "PasteReplacesExisting", "PasteIncludeNotes", "PasteIncludeChords",
@@ -83,14 +83,16 @@ public static class AppConfigBackupFilter
         "EnableStringShimmer", "EnableHitSparks", "EnableFilmicTonemap", "InvertStrings", "PlayModeInvertStrings", "StringOrderSplitMigrated",
         "Timeline2DPolishEnabled",
         "Timeline2DLaneTint", "RibbonShowTones", "RibbonShowSections", "RibbonShowPhrases", "RibbonShowLyrics",
-        "RibbonShowMeasureInfo", "RibbonShowLinks", "RibbonShowShowlights", "RibbonAutoHideEmpty", "RibbonCompactRows", "HtDemucsActiveModelId",
+        "RibbonShowMeasureInfo", "RibbonShowLinks", "RibbonShowShowlights", "RibbonShowTempoLane", "RibbonShowStemPitch", "RibbonStemPitchHeight", "RibbonAutoHideEmpty", "RibbonCompactRows", "HtDemucsActiveModelId",
         "StemDefaultUpgradeDeclinedId", "StemSeparationExecutionProvider", "StemSeparationGpuAdapter",
         "ThemeColorOverrides", "StringColorPresetId", "UiScale", "UiScaleAuto", "LayoutDockHeight",
-        "LayoutTimelineAreaHeight", "LayoutInspectorWidth",
+        "LayoutTimelineAreaHeight", "LayoutInspectorWidth", "InspectorAtSide", "SideInspectorWidth", "SideInspectorPinned", "InspectorBottomLayout", "InspectorSideLayout",
         "LayoutSheetHeight", "SheetMusicZoom", "SheetMusicStaves", "SheetMusicPageMode", "DockLayout",
         "GpImportTruncateShortNotes", "GpImportTruncateShortChords", "GpImportPreserveShortRests",
-        "OnlineLatinNameLookup", "GpImportBeatTextTechniques", "GpImportMarkersToSections",
-        "GpImportSlideInFretDistance", "GpImportTimeSignatures", "GpImportDropMidBeatTempoChanges", "LastExportAppId",
+        "OnlineLatinNameLookup", "GpImportBeatTextTechniques", "GpImportMarkersToSections", "GpImportToneChanges",
+        "ExportSlideInFretDistance", "GpImportTimeSignatures", "GpImportDropMidBeatTempoChanges",
+        nameof(AppConfig.GpImportStaccatoMark), nameof(AppConfig.GpImportAccentMark), nameof(AppConfig.GpImportLeftHandTapMark),
+        nameof(AppConfig.GpImportPickScrapeMark), nameof(AppConfig.GpImportSlideIns), "LastExportAppId",
         "ExportIncludeVocals", nameof(AppConfig.ExportFixLowBassTuning), nameof(AppConfig.ExportAutoVolumeTargetLufs), "SaveCompanionEof",
         "SaveCompanionEofAudio", "PsarcOpenHardestLevelOnly", "SaveCompanionPsarc", "SaveCompanionPsarcCodec",
         "SaveCompanionRs2Dlc", "RsXmlSixStringProjection", "RsXmlMoverPhrases", nameof(AppConfig.ExportXmlHardestLevelOnly), "ExportGenerateDynamicDifficulty",
@@ -100,7 +102,8 @@ public static class AppConfigBackupFilter
         "WasapiOutputDeviceName", "AsioOutputDeviceName", "EnableInput", "DropTunerEngine", "AsioInputChannelLeft",
         "AsioInputChannelRight", "AsioInputMono", "InputChannelsAreSeparateGuitars", "WasapiInputDeviceName",
         "AsioInputDeviceName", "EnableStreamingMirror", "StreamingMirrorDeviceName", "EnableMasterLimiter",
-        "MasterLimiterCeilingDb", "AudioSampleRate", "AudioBufferFrames", "EnableHighProcessPriority", "AudioDelayMs",
+        "MasterLimiterCeilingDb", "RocksmithMixEnabled", "RocksmithMixMusic",
+        "RocksmithMixInstrument", "AudioSampleRate", "AudioBufferFrames", "EnableHighProcessPriority", "AudioDelayMs",
         "MidiDelayMs", "MidiOutputDevice", "ChartSynthGuitarModel", "ChartSynthGuitarPickup",
         "ChartSynthGuitarCoilSplit", "ChartSynthBassModel", "ChartSynthBassPickup", "ChartSynthBassCoilSplit",
         "OutOfProcessVst", "EnableConsoleLogging", "EnableConsoleColors", "EnableFileLogging",
@@ -254,6 +257,7 @@ public static class AppConfigBackupFilter
 
         foreach (var (parent, members) in NestedNever)
             KeepNestedLocal(result, current, parent, members, notRestored);
+        KeepLocalKeysOverEmpty(result, current);
 
         var changed = !JsonNode.DeepEquals(backup, result);
         return new AppConfigFilterResult(
@@ -317,6 +321,30 @@ public static class AppConfigBackupFilter
             }
 
             if (ours is { } o) target[o.Key] = o.Value?.DeepClone();
+        }
+    }
+
+    /// <summary>
+    ///     A backup whose key fields are EMPTY (made on a machine without keys, or
+    ///     after they were lost) must not empty this machine's. A key the backup does
+    ///     carry still wins; an empty one keeps ours.
+    /// </summary>
+    private static void KeepLocalKeysOverEmpty(JsonObject result, JsonObject? current)
+    {
+        if (Find(current, nameof(AppConfig.RocksmithKeys))?.Value is not JsonObject ours) return;
+        if (Find(result, nameof(AppConfig.RocksmithKeys)) is not { } taken || taken.Value is not JsonObject target)
+        {
+            result[nameof(AppConfig.RocksmithKeys)] = ours.DeepClone();
+            return;
+        }
+
+        foreach (var (member, value) in ours)
+        {
+            if (!HasValue(value)) continue;
+            var theirs = Find(target, member);
+            if (theirs is { } t && HasValue(t.Value)) continue;
+            if (theirs is { } stale) target.Remove(stale.Key);
+            target[member] = value!.DeepClone();
         }
     }
 

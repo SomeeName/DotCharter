@@ -71,12 +71,12 @@ public sealed partial class ShapesPanelViewModel
         else Commit(plan);
     }
 
-    // The placement service writes its own outcome to the status rail.
+    // The placement service returns its outcome; the status rail shows it from here.
     void IShapeRowOwner.Edit(ShapePanelRowViewModel row) => _ = _dialogs.ShowAsync(new ShapeEditRequest(row.Template, null));
 
-    void IShapeRowOwner.Place(ShapePanelRowViewModel row) => _placement.PlaceShape(row.Template, _transport.GridDivisor);
+    void IShapeRowOwner.Place(ShapePanelRowViewModel row) => _state.Show(_placement.PlaceShape(row.Template, _transport.GridDivisor).Status, _localization);
 
-    private void RepeatPreviousChord() => _placement.RepeatPreviousChord(_transport.GridDivisor);
+    private void RepeatPreviousChord() => _state.Show(_placement.RepeatPreviousChord(_transport.GridDivisor).Status, _localization);
 
     void IShapeRowOwner.SelectUses(ShapePanelRowViewModel row)
     {
@@ -146,7 +146,7 @@ public sealed partial class ShapesPanelViewModel
     {
         if (_editor.ActiveArrangement is not { } arrangement) return;
         // Taking No name back offers the suggested name while naming is on, like any new shape.
-        var restored = value ? "" : NewChordNames.For(arrangement, row.Template.Frets, _naming(arrangement));
+        var restored = value ? "" : NewChordNames.For(_parts.Policy, arrangement, row.Template.Frets, _parts.Naming(arrangement));
         var plan = ChordShapeEdits.PlanSetName(arrangement, row.Template, restored, value, _editor);
         if (!Commit(plan)) return;
         Say(value

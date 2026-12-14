@@ -1,7 +1,6 @@
 using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.Fingering;
 using DotCharter.UI.Input;
-using DotCharter.UI.Input.Actions;
 
 namespace DotCharter.Tests.UI.Input;
 
@@ -177,14 +176,14 @@ public sealed class HandShapeResizeSyncTests
         }).ToList();
         var grips = new List<ResizeHandShapesAction.GripRewrite>();
         var minted = new List<ChordTemplate>();
-        TimelineWheelAdjuster.RebuildGrips(new FingeringGenerationService(), h.Arrangement, true,
+        TimelineWheelAdjuster.RebuildGrips(FixedChordNamingPolicy.Default, new FingeringGenerationService(), h.Arrangement, true,
             h.Level.Notes, h.Level.Chords, h.Level.HandShapes, bars, nexts, grips, minted);
 
         var grown = Assert.Single(minted);
         Assert.True(grown.Arpeggio);
         Assert.All(nexts, n => Assert.Equal(grown.Id, n.TemplateId));
         Assert.NotEqual("Stale", grown.Name);
-        Assert.Equal(NewChordNames.For(h.Arrangement, grown.Frets), grown.Name);
+        Assert.Equal(NewChordNames.For(FixedChordNamingPolicy.Default, h.Arrangement, grown.Frets), grown.Name);
     }
 
     [Theory]
@@ -354,7 +353,7 @@ public sealed class HandShapeResizeSyncTests
             next.EndPosition = new FractionalPosition(end);
             grips = [];
             minted = [];
-            TimelineWheelAdjuster.RebuildGrips(new FingeringGenerationService(), Arrangement, sync,
+            TimelineWheelAdjuster.RebuildGrips(FixedChordNamingPolicy.Default, new FingeringGenerationService(), Arrangement, sync,
                 Level.Notes, Level.Chords, Level.HandShapes, [bar], [next], grips, minted);
             return next;
         }

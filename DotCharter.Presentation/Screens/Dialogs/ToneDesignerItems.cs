@@ -1,54 +1,33 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Core.Domain.Project;
+using DotCharter.Core.Charts;
+using DotCharter.Localization;
 using DotCharter.Services.Editing.Tones;
-using DotCharter.Services.Export.Rocksmith;
 using DotCharter.Tone.Audio.Dsp.Tones;
 
 namespace DotCharter.Presentation.Screens.Dialogs;
 
-/// <summary>One instrumental arrangement's tone slots, over the real arrangement they are committed to on
-/// close. A slot naming a key none of <see cref="Tones" /> carries is marked undefined.</summary>
+/// <summary>What a tone mark asks the Tone designer to do: each answer is one undo step, or a refusal the row shows.</summary>
+internal interface IToneMarkEditor
+{
+    void SetTicked(ToneDesignerArrangementItem row, string key, bool ticked);
+
+    void SetDefault(ToneDesignerArrangementItem row, string key);
+}
+
+/// <summary>
+///     One instrumental arrangement's tone marks over the real arrangement. <see cref="Refresh" /> reads the arrangement
+///     again after every change (a tick, an undo, a rename); a tick or a star goes through <see cref="IToneMarkEditor" />.
+/// </summary>
 public sealed partial class ToneDesignerArrangementItem : ObservableObject, IToneArrangementRow
 {
-    [ObservableProperty][NotifyPropertyChangedFor(nameof(IsToneBaseUndefined))] private string _toneBase = "";
-    [ObservableProperty][NotifyPropertyChangedFor(nameof(IsToneAUndefined))] private string _toneA = "";
-    [ObservableProperty][NotifyPropertyChangedFor(nameof(IsToneBUndefined))] private string _toneB = "";
-    [ObservableProperty][NotifyPropertyChangedFor(nameof(IsToneCUndefined))] private string _toneC = "";
-    [ObservableProperty][NotifyPropertyChangedFor(nameof(IsToneDUndefined))] private string _toneD = "";
+    [ObservableProperty] private string _toneCountText = "";
+    [ObservableProperty][NotifyPropertyChangedFor(nameof(HasExtendedRangeNote))] private string _extendedRangeNote = "";
+    [ObservableProperty][NotifyPropertyChangedFor(nameof(HasRefusalNote))] private string _refusalNote = "";
+    private IReadOnlyList<ToneDesignerToneMark> _tones = [];
 
-    /// <summary>True while the row still shows what its arrangement RESOLVES to: never edited, so writing it back would only add an undo step.</summary>
-    internal bool ShowsResolvedSlots()
-    {
-        var (resolvedBase, slots) = RsToneSlots.Resolve(Arrangement);
-        return ToneBase.Trim() == resolvedBase.Trim() && ToneA.Trim() == (slots.ElementAtOrDefault(0) ?? "").Trim() && ToneB.Trim() == (slots.ElementAtOrDefault(1) ?? "").Trim() &&
-               ToneC.Trim() == (slots.ElementAtOrDefault(2) ?? "").Trim() && ToneD.Trim() == (slots.ElementAtOrDefault(3) ?? "").Trim();
-    }
-
-    private bool _quiet;
-
-    /// <summary>The user edited a slot (not a rename following along): the designer records it as an undo step.</summary>
-    internal event Action? SlotEdited;
-
-    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        base.OnPropertyChanged(e);
-        if (!_quiet && e.PropertyName is nameof(ToneBase) or nameof(ToneA) or nameof(ToneB) or nameof(ToneC) or nameof(ToneD)) SlotEdited?.Invoke();
-    }
-
-    /// <summary>A slot that named <paramref name="from" /> now names <paramref name="to" /> ("" clears it); a slot edited to something else is left alone.</summary>
-    internal void Retarget(string from, string to)
-    {
-        string Swap(string value) => ToneKeyEdits.Same(value, from) && value.Trim().Length > 0 ? to : value;
-
-        _quiet = true;
-        ToneBase = Swap(ToneBase);
-        ToneA = Swap(ToneA);
-        ToneB = Swap(ToneB);
-        ToneC = Swap(ToneC);
-        ToneD = Swap(ToneD);
-        _quiet = false;
-    }
+    internal ToneDesignerArrangementItem(IToneMarkEditor editor) => Editor = editor;
 
     public required string Name { get; init; }
 
@@ -56,41 +35,115 @@ public sealed partial class ToneDesignerArrangementItem : ObservableObject, ITon
 
     public required Arrangement Arrangement { get; init; }
 
-    /// <summary>The project's tones, as the designer lists them: the keys a slot may name.</summary>
-    public IReadOnlyList<ProjectToneItem> Tones { get; init; } = [];
+    internal IToneMarkEditor Editor { get; }
 
-    public bool IsToneBaseUndefined => IsUndefined(ToneBase);
-    public bool IsToneAUndefined => IsUndefined(ToneA);
-    public bool IsToneBUndefined => IsUndefined(ToneB);
-    public bool IsToneCUndefined => IsUndefined(ToneC);
-    public bool IsToneDUndefined => IsUndefined(ToneD);
+    public bool HasExtendedRangeNote => ExtendedRangeNote.Length > 0;
 
-    /// <summary>The project's tones changed (an add, a rename, a delete): every mark is asked again.</summary>
-    public void RefreshDefinitionMarks()
+    public bool HasRefusalNote => RefusalNote.Length > 0;
+
+    public IReadOnlyList<ToneDesignerToneMark> Tones => _tones;
+
+    IReadOnlyList<IToneArrangementMark> IToneArrangementRow.Tones => _tones;
+
+    /// <summary>
+    ///     A mark per project tone, then one per tone the arrangement uses that the project has no body for. The same keys
+    ///     in the same order update in place, so a tick does not rebuild the row's controls.
+    /// </summary>
+    internal void Refresh(IReadOnlyList<ProjectToneItem> tones, ILocalizationService localization)
     {
-        OnPropertyChanged(nameof(IsToneBaseUndefined));
-        OnPropertyChanged(nameof(IsToneAUndefined));
-        OnPropertyChanged(nameof(IsToneBUndefined));
-        OnPropertyChanged(nameof(IsToneCUndefined));
-        OnPropertyChanged(nameof(IsToneDUndefined));
-    }
-
-    /// <summary>The distinct non-empty A–D slots and the base (the first slot when unnamed): the shape the SNG mapper derives.</summary>
-    public (string ToneBase, string[] Slots) ToToneSlots()
-    {
-        var slots = new List<string>(4);
-        foreach (var slot in new[] { ToneA, ToneB, ToneC, ToneD })
+        var ticked = ArrangementToneTicks.Ticked(Arrangement);
+        var rows = tones.Select(t => (t.Key, t.Name, Undefined: false)).ToList();
+        rows.AddRange(ticked.Where(n => !tones.Any(t => ToneKeyEdits.Same(t.Key, n))).Select(n => (Key: n, Name: n, Undefined: true)));
+        var sameKeys = rows.Count == _tones.Count && rows.Select((r, i) => r.Key == _tones[i].Key && r.Name == _tones[i].Name).All(x => x);
+        if (!sameKeys)
         {
-            var trimmed = slot.Trim();
-            if (trimmed.Length > 0 && !slots.Contains(trimmed)) slots.Add(trimmed);
+            _tones = [.. rows.Select(r => new ToneDesignerToneMark(this, r.Key, r.Name, r.Undefined))];
+            OnPropertyChanged(nameof(Tones));
         }
 
-        var toneBase = ToneBase.Trim();
-        if (toneBase.Length == 0) toneBase = slots.FirstOrDefault() ?? "";
-        return (toneBase, slots.ToArray());
+        var plan = ToneSlotPlanner.Plan(Arrangement);
+        foreach (var mark in _tones)
+        {
+            mark.Show(ticked.Any(n => ToneKeyEdits.Same(n, mark.Key)), ArrangementToneTicks.IsDefault(Arrangement, mark.Key),
+                SlotText(plan, mark.Key, localization));
+        }
+
+        ToneCountText = ticked.Count == 1
+            ? localization.Format("Dialog_Tones_ToneCountOne", Name)
+            : localization.Format("Dialog_Tones_ToneCount", Name, ticked.Count);
+        var switched = plan.SwitchedToneCount;
+        ExtendedRangeNote = switched > ToneSlotPlan.TonesWithoutMod
+            ? localization.Format("Dialog_Tones_ExtendedRangeNote", switched, ToneSlotPlan.TonesWithoutMod)
+            : "";
     }
 
-    private bool IsUndefined(string key) => !string.IsNullOrWhiteSpace(key) && !Tones.Any(t => ToneKeyEdits.Same(t.Key, key));
+    /// <summary>
+    ///     The slots export gives the tone: "Base" for the default, "Slot A" to "Slot Z" for a tone the planner puts in a
+    ///     slot (an imported default often sits in A as well: "Base, Slot A"), "No slot" past Z, and nothing for a tone the
+    ///     arrangement never switches to.
+    /// </summary>
+    internal static string SlotText(ToneSlotPlan plan, string key, ILocalizationService localization)
+    {
+        var parts = new List<string>();
+        if (ToneKeyEdits.Same(plan.Base, key)) parts.Add(localization["Dialog_Tones_SlotBase"]);
+        var slot = plan.Slots.ToList().FindIndex(n => ToneKeyEdits.Same(n, key));
+        if (slot >= 0) parts.Add(localization.Format("Dialog_Tones_SlotLetter", ToneSlotPlan.SlotLetter(slot)));
+        else if (parts.Count == 0 && plan.Unslotted.Any(n => ToneKeyEdits.Same(n, key))) parts.Add(localization["Dialog_Tones_SlotNone"]);
+        return string.Join(", ", parts);
+    }
+}
+
+/// <summary>One tone in one arrangement: the tick and the star. Setting either asks the designer; the row's
+/// <see cref="ToneDesignerArrangementItem.Refresh" /> then shows what the arrangement holds, a refused untick included.</summary>
+public sealed class ToneDesignerToneMark(ToneDesignerArrangementItem row, string key, string name, bool undefined)
+    : ObservableObject, IToneArrangementMark
+{
+    private bool _isTicked;
+    private bool _isDefault;
+    private string _slotText = "";
+
+    public string Key { get; } = key;
+
+    public string Name { get; } = name;
+
+    public bool IsUndefined { get; } = undefined;
+
+    public bool IsTicked
+    {
+        get => _isTicked;
+        set
+        {
+            if (value == _isTicked) return;
+            row.Editor.SetTicked(row, Key, value);
+            // A refused untick: the box the user cleared shows the tick again.
+            if (_isTicked != value) Reannounce(nameof(IsTicked));
+        }
+    }
+
+    public bool IsDefault
+    {
+        get => _isDefault;
+        set
+        {
+            if (value && !_isDefault) row.Editor.SetDefault(row, Key);
+            if (_isDefault != value) Reannounce(nameof(IsDefault));
+        }
+    }
+
+    public string SlotText => _slotText;
+
+    public bool HasSlot => _slotText.Length > 0;
+
+    /// <summary>Says the value again. A binding drops a change raised while its control is writing, so the Tone designer
+    /// view also puts a refused box back once the click is done (<c>ToneDesignerDialogView.OnToneMarkChanged</c>).</summary>
+    private void Reannounce(string property) => OnPropertyChanged(property);
+
+    internal void Show(bool ticked, bool isDefault, string slotText)
+    {
+        SetProperty(ref _isTicked, ticked, nameof(IsTicked));
+        SetProperty(ref _isDefault, isDefault, nameof(IsDefault));
+        if (SetProperty(ref _slotText, slotText, nameof(SlotText))) OnPropertyChanged(nameof(HasSlot));
+    }
 }
 
 public sealed class ImportedToneItem : IImportedTone
@@ -98,6 +151,8 @@ public sealed class ImportedToneItem : IImportedTone
     public required string Key { get; init; }
 
     public required string Name { get; init; }
+
+    public string Detail { get; init; } = "";
 }
 
 /// <summary>One project-owned tone: a list row, and the editor's identity while it is selected.</summary>
@@ -164,11 +219,11 @@ public sealed partial class ToneKnobItem : ObservableObject, IToneKnob
 
     public string ValueText => Knob.UnitType switch
     {
-        RsKnobUnit.Percent => $"{Value:0}%",
+        RsKnobUnit.Percent => $"{Value:0.#}%",
         RsKnobUnit.Db => $"{Value:0.#} dB",
         RsKnobUnit.Hz => $"{Value:0.#} Hz",
         RsKnobUnit.Khz => $"{Value:0.##} kHz",
-        RsKnobUnit.Ms => $"{Value:0} ms",
+        RsKnobUnit.Ms => $"{Value:0.#} ms",
         RsKnobUnit.Enum => EnumIndex >= 0 && EnumIndex < EnumOptions.Count ? EnumOptions[EnumIndex] : $"{Value:0}",
         _ => $"{Value:0.##}"
     };

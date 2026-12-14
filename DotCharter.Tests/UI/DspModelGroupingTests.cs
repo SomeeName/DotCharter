@@ -1,4 +1,4 @@
-using static DotCharter.Tone.UI.Controls.Dsp.DspModelGrouping;
+using static DotCharter.Tone.UI.Logic.DspModelGrouping;
 
 namespace DotCharter.Tests.UI;
 

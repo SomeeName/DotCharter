@@ -1,5 +1,4 @@
 using DotCharter.Localization;
-using DotCharter.Services.Export.Rocksmith;
 using DotCharter.Services.State;
 using DotCharter.Services.Editing.Tones;
 
@@ -8,7 +7,7 @@ namespace DotCharter.Services.Editing.Maintenance;
 /// <summary>
 ///     The Rocksmith export dialog's two one-click repairs: store the generated show lights, and give every
 ///     tone name an arrangement uses a default definition. Each is ONE undo node. A collaborator
-///     <see cref="ChartMaintenanceService" /> owns and forwards to.
+///     <see cref="ExportFixMaintenance" /> owns and forwards to.
 /// </summary>
 internal sealed class ExportQuickFixCommands(
     ProjectState projectState,
@@ -20,12 +19,15 @@ internal sealed class ExportQuickFixCommands(
     public int GenerateShowlights()
     {
         if (projectState.ActiveProject is not { } project || project.Showlights.Count > 0) return 0;
-        var lights = RsDefaultShowlights.For(project, projectState.TotalAudioLengthMs);
-        historyService.Do(new CompositeAction([new SetShowlightsAction(project, lights)]) { LabelKey = "History_GenerateShowlights" });
+        if (ShowlightFixes.Generate(project, projectState.TotalAudioLengthMs) is not { } generated) return 0;
+        historyService.Do(new CompositeAction([generated.Action]) { LabelKey = "History_GenerateShowlights" });
         chartEditor.RequestRedraw();
-        projectState.SetMessage(localization["Status_ShowlightsGenerated"], StatusSeverity.Success);
-        logger.Info(AppLogCategory.Editing, $"Export fix: stored the generated show lights ({lights.Count}) in the project.");
-        return lights.Count;
+        projectState.SetMessage(generated.AddedBeats > 0
+            ? localization.Format("Status_ShowlightsGeneratedExtended", generated.AddedBeats)
+            : localization["Status_ShowlightsGenerated"], StatusSeverity.Success);
+        logger.Info(AppLogCategory.Editing, $"Export fix: stored the generated show lights ({generated.Count}) in the project"
+                                            + (generated.AddedBeats > 0 ? $", after adding {generated.AddedBeats} beat(s) at the end to cover the audio." : "."));
+        return generated.Count;
     }
 
     public int TrimMetadataSpaces()

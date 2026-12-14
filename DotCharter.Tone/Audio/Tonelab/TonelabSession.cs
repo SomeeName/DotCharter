@@ -52,6 +52,22 @@ public interface ITonelabSession
     /// </summary>
     ITonelabAudioLease? TryLeaseAudio();
 
+    /// <summary>
+    ///     Like <see cref="TryLeaseAudio" />, but a live in-game preview is paused instead of refusing: once its pending writes
+    ///     are done, its route is taken back and the tone it put in the game is kept; <see cref="ITonelabAudioLease.ResumeAsync" />
+    ///     sends that tone again and gives the route back. Null only while another lease is held.
+    /// </summary>
+    Task<ITonelabAudioLease?> TakeOverAudioAsync(CancellationToken ct = default) => Task.FromResult(TryLeaseAudio());
+
+    /// <summary>
+    ///     Whether the game plays the tone it accepted last: <see cref="TonelabToneLoadState.Active" /> once it says so,
+    ///     <see cref="TonelabToneLoadState.Failed" /> when it gave up on it or kept it pending past
+    ///     <see cref="TonelabToneLoadReports.LoadTimeout" /> (an automatic restart may then be under way, see
+    ///     <see cref="RecoveringToneLoad" />), <see cref="TonelabToneLoadState.Unknown" /> when nothing tells or a newer tone
+    ///     replaced it. Completes when the session's own watch of that tone ends.
+    /// </summary>
+    Task<TonelabToneLoadState> LastToneLoadAsync() => Task.FromResult(TonelabToneLoadState.Unknown);
+
     /// <summary>Raised on any thread whenever <see cref="State" /> changes, and after a failed <c>status</c> (so a reason that rests on <see cref="LastStatus" /> is re-read).</summary>
     event EventHandler? StateChanged;
 
@@ -78,6 +94,22 @@ public interface ITonelabSession
 
     /// <summary>How many attempts a launch gets in all.</summary>
     int MaxLaunchAttempts => 1;
+
+    /// <summary>The game closed during its boot and the session is starting it once more by itself (the status says so).</summary>
+    bool RestartingAfterExit => false;
+
+    /// <summary>The user's setting: a game DotCharter started from its mirror keeps running when DotCharter closes, so the next preview adopts it.</summary>
+    bool KeepGameRunningOnExit => false;
+
+    /// <summary>
+    ///     The game accepted a tone (<c>ok applied</c>) but never played it: it reported the tone pending past
+    ///     <see cref="TonelabToneLoadReports.LoadTimeout" /> or gave up on it, so the player hears its fallback. Cleared when the game
+    ///     reports a tone active again. Raised and cleared through <see cref="StateChanged" />.
+    /// </summary>
+    bool ToneLoadFailed => false;
+
+    /// <summary>A failed tone load is being recovered: the game DotCharter started is quit and started again.</summary>
+    bool RecoveringToneLoad => false;
 
     Task<TonelabSessionState> AttachAsync(int processId, CancellationToken ct = default);
 
@@ -134,8 +166,18 @@ public sealed class TonelabSession : ITonelabSession, IDisposable
     private IGameToneLaunch? _launch;
     private readonly HashSet<object> _routeOwners = new(ReferenceEqualityComparer.Instance);
     private AudioLease? _lease;
+    private Task<TonelabToneLoadState> _toneLoad = Task.FromResult(TonelabToneLoadState.Unknown);
     private bool _startGaveUp;
     private int? _bootPid;
+    private Task<TonelabSessionState>? _launching;
+    private bool _bootExitRetried;
+    private bool _retrying;
+    private TonelabPipeClient? _raisedFrameCapOn;
+    private (int Pid, int Code)? _lastExit;
+    private CancellationTokenSource? _loadWatch;
+    private int _recoveryPhase;
+    private DateTime? _lastRecovery;
+    private TonelabPipeClient? _noToneStateOn;
 
     /// <summary>The app's session, over the native audio insert when the build has one.</summary>
     public TonelabSession(IAppLogger logger, IEnumerable<IGameToneLauncher> launchers, IExternalProcessInsert? insert)
@@ -143,6 +185,10 @@ public sealed class TonelabSession : ITonelabSession, IDisposable
     {
         Launcher = launchers.FirstOrDefault();
         WaitForExit = WaitForProcessExitAsync;
+        DrivesFrameCap = true;
+        WatchesToneLoad = true;
+        IsGameForeground = GameWindowFocus.IsForeground;
+        ExitCode = pid => _lastExit is { } exit && exit.Pid == pid ? exit.Code : null;
     }
 
     internal TonelabSession(Func<IReadOnlyList<int>> discover, IExternalProcessInsert? insert, IAppLogger? logger, TonelabTimeouts? timeouts,
@@ -183,7 +229,50 @@ public sealed class TonelabSession : ITonelabSession, IDisposable
 
     public int MaxLaunchAttempts => MaxAttempts;
 
+    /// <summary>
+    ///     The game's main-loop cap while hidden during a preview: tonelab ships 10 frames/s, and a tone change becomes audible
+    ///     on a later frame, so the cap is raised before the first tone and put back when the preview ends.
+    /// </summary>
+    public const int PreviewHiddenFps = 60;
+
+    /// <summary>tonelab's shipped hidden cap (<c>tonelab.ini</c> <c>hidden_fps=10</c>), put back once no preview drives the game.</summary>
+    public const int IdleHiddenFps = 10;
+
+    public bool RestartingAfterExit { get; private set; }
+
+    public bool KeepGameRunningOnExit => KeepGameOnExit();
+
+    /// <summary>Whether tone applies raise the hidden frame cap (<see cref="PreviewHiddenFps" />); on in the app, off for the protocol tests that pin exact command lists.</summary>
+    internal bool DrivesFrameCap { get; init; }
+
+    /// <summary>Reads the user's "keep Rocksmith running" setting; the app hands in the config's value.</summary>
+    public Func<bool> KeepGameOnExit { get; init; } = () => false;
+
     public event EventHandler? StateChanged;
+
+    /// <summary>At most one automatic restart for a failed tone load in this span (Reconnect is not limited).</summary>
+    public static readonly TimeSpan RecoveryInterval = TimeSpan.FromMinutes(5);
+
+    public bool ToneLoadFailed { get; private set; }
+
+    public bool RecoveringToneLoad => Volatile.Read(ref _recoveryPhase) != 0;
+
+    /// <summary>Whether an accepted tone is followed until the game plays it (the app's session; tests opt in).</summary>
+    internal bool WatchesToneLoad { get; init; }
+
+    /// <summary>Whether the game's window has the focus: an automatic recovery never restarts the game while the player is in it.</summary>
+    internal Func<int, bool> IsGameForeground { get; init; } = _ => false;
+
+    /// <summary>How many recoveries started (automatic and Reconnect).</summary>
+    internal int LoadRecoveries { get; private set; }
+
+    public Task<TonelabToneLoadState> LastToneLoadAsync() => Volatile.Read(ref _toneLoad);
+
+    /// <summary>The running load watch (completed when none); lets a test await it.</summary>
+    internal Task LoadWatch { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The last recovery restart (completed when none); lets a test await it.</summary>
+    internal Task Recovery { get; private set; } = Task.CompletedTask;
 
     public bool CanLaunch => Launcher is not null;
 
@@ -205,6 +294,9 @@ public sealed class TonelabSession : ITonelabSession, IDisposable
     ///     constructor's mock pids are not real processes). A test hands in one it completes.
     /// </summary>
     internal Func<int, CancellationToken, Task>? WaitForExit { get; init; }
+
+    /// <summary>The exit code of a game that exited, when it is known; a test hands in its own.</summary>
+    internal Func<int, int?> ExitCode { get; init; } = _ => null;
 
     /// <summary>The running exit watch, for a test to await.</summary>
     internal Task ExitWatch { get; private set; } = Task.CompletedTask;
@@ -233,24 +325,62 @@ public sealed class TonelabSession : ITonelabSession, IDisposable
 
     public Task<TonelabSessionState> ReconnectAsync(CancellationToken ct = default)
     {
+        // A game that stopped loading tones answers status as ready; only a restart recovers it.
+        if (ToneLoadFailed && CanRestartGame) return RecoverToneLoadAsync(manual: true);
         Forget();
         _startGaveUp = false;
         LastLaunchFailure = GameToneLaunchFailure.None;
         return ProbeAsync(ct);
     }
 
+    /// <summary>
+    ///     Single-flight: a second Start while one runs (a double click, the toolbar and the designer) gets the same task, and a
+    ///     game DotCharter already started or attached is used as it is; neither calls the launcher again nor resets the attempt count.
+    /// </summary>
     public Task<TonelabSessionState> LaunchAsync(CancellationToken ct = default)
     {
-        LaunchAttempt = 1;
-        return LaunchAttemptAsync(ct);
+        lock (_sync)
+        {
+            if (_retrying || _launching is { IsCompleted: false })
+            {
+                _logger?.Info(AppLogCategory.Audio, "tonelab: a start is already running; this Start waits for it.");
+                return _launching is { IsCompleted: false } running ? running : Task.FromResult(_state);
+            }
+
+            if (_state != TonelabSessionState.Disconnected && _client is not null)
+            {
+                _logger?.Info(AppLogCategory.Audio, $"tonelab: Start while the session is {_state}; using the game it has.");
+                return Task.FromResult(_state);
+            }
+
+            LaunchAttempt = 1;
+            _bootExitRetried = false;
+            RestartingAfterExit = false;
+            return _launching = Task.Run(() => LaunchAttemptAsync(ct), CancellationToken.None);
+        }
     }
 
     private async Task<TonelabSessionState> LaunchAttemptAsync(CancellationToken ct)
     {
         if (Launcher is not { } launcher) return SetState(TonelabSessionState.Disconnected);
         _startGaveUp = false;
-        var launch = await launcher.LaunchAsync(ct).ConfigureAwait(false);
-        LastLaunchFailure = launch is null ? launcher.LastFailure : GameToneLaunchFailure.None;
+        IGameToneLaunch? launch;
+        try
+        {
+            launch = await launcher.LaunchAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A start that threw still has to say so where the user looks, not only in the log.
+            _logger?.Warning(AppLogCategory.Audio, "tonelab: starting Rocksmith threw.", ex);
+            LastLaunchFailure = GameToneLaunchFailure.StartFailed;
+            return SetState(TonelabSessionState.Disconnected, announce: true);
+        }
+
+        // A launcher that gives no reason still failed: never leave the reason empty after a failed start.
+        LastLaunchFailure = launch is not null ? GameToneLaunchFailure.None
+            : launcher.LastFailure is GameToneLaunchFailure.None ? GameToneLaunchFailure.StartFailed
+            : launcher.LastFailure;
         if (launch is null)
         {
             _logger?.Warning(AppLogCategory.Audio, "tonelab: the launcher did not start the game.");
@@ -281,12 +411,44 @@ public sealed class TonelabSession : ITonelabSession, IDisposable
         return RefreshStatusAsync(ct);
     }
 
-    public Task<TonelabResult> ApplyToneFileAsync(string path, CancellationToken ct = default) => RunAsync(c => c.ApplyFileAsync(path, ct));
+    public async Task<TonelabResult> ApplyToneFileAsync(string path, CancellationToken ct = default)
+    {
+        await RaiseFrameCapAsync(ct).ConfigureAwait(false);
+        var result = await RunAsync(c => c.ApplyFileAsync(path, ct)).ConfigureAwait(false);
+        if (result.IsOk && WatchesToneLoad) WatchToneLoad(result.Detail);
+        // A refused first tone leaves no preview driving the game: its cap goes back at once.
+        if (!result.IsOk && !RoutingWanted) await LowerFrameCapAsync().ConfigureAwait(false);
+        return result;
+    }
 
     public Task<TonelabResult> SetKnobAsync(string gearSlot, string knobKey, float value, CancellationToken ct = default) =>
         RunAsync(c => c.KnobAsync(gearSlot, knobKey, value, ct));
 
-    public Task<TonelabResult> RestoreToneAsync(CancellationToken ct = default) => RunAsync(c => c.RestoreAsync(ct));
+    public async Task<TonelabResult> RestoreToneAsync(CancellationToken ct = default)
+    {
+        var result = await RunAsync(c => c.RestoreAsync(ct)).ConfigureAwait(false);
+        await LowerFrameCapAsync().ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary>Once per game process (a new pid sends it again): the hidden cap goes up before the first tone of a preview.</summary>
+    private async Task RaiseFrameCapAsync(CancellationToken ct)
+    {
+        var client = _client;
+        if (!DrivesFrameCap || client is null || ReferenceEquals(Volatile.Read(ref _raisedFrameCapOn), client)) return;
+        var raised = await RunAsync(c => c.PerfAsync(true, PreviewHiddenFps, ct), refreshAfter: false).ConfigureAwait(false);
+        if (raised.IsOk) Volatile.Write(ref _raisedFrameCapOn, client);
+        else _logger?.Info(AppLogCategory.Audio, $"tonelab: the game kept its hidden frame cap ({raised.Outcome} {raised.Detail}); tone changes stay slower.");
+    }
+
+    /// <summary>The preview ended: the game goes back to tonelab's idle cap. Nothing is sent when the cap was never raised on this game.</summary>
+    private async Task LowerFrameCapAsync()
+    {
+        var client = Volatile.Read(ref _raisedFrameCapOn);
+        if (client is null || !ReferenceEquals(client, _client) || Interlocked.CompareExchange(ref _raisedFrameCapOn, null, client) != client) return;
+        var lowered = await RunAsync(c => c.PerfAsync(true, IdleHiddenFps, CancellationToken.None), refreshAfter: false).ConfigureAwait(false);
+        if (!lowered.IsOk) _logger?.Info(AppLogCategory.Audio, $"tonelab: the idle frame cap was not taken ({lowered.Outcome} {lowered.Detail}).");
+    }
 
     public Task<TonelabResult> DumpToneAsync(string path, CancellationToken ct = default) => RunAsync(c => c.DumpAsync(path, ct));
 
@@ -387,16 +549,22 @@ public sealed class TonelabSession : ITonelabSession, IDisposable
             try
             {
                 await wait(processId, cts.Token).ConfigureAwait(false);
+                string? bootLog;
                 lock (_sync)
                 {
                     if (cts.IsCancellationRequested || ProcessId != processId) return;
                     _routeOwners.Clear();
+                    // QuitAsync clears the launch and the boot pid first, so a game DotCharter asked to quit never counts as a boot exit.
+                    bootLog = _bootPid == processId && _launch is { StartedByApp: true, BootLogPath: { } path } && _launch.ProcessId == processId ? path : null;
                     if (_launch?.ProcessId == processId) _launch = null;
                     if (_bootPid == processId) _bootPid = null;
+                    // Closed or crashed mid-session: the reason the preview prints, with Start offered again.
+                    if (bootLog is null && CanLaunch) LastLaunchFailure = GameToneLaunchFailure.GameExited;
                     Forget();
                 }
 
                 _logger?.Info(AppLogCategory.Audio, $"tonelab: pid {processId} exited; the session lets go of it.");
+                if (bootLog is not null) await OnBootExitAsync(processId, bootLog).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -420,11 +588,58 @@ public sealed class TonelabSession : ITonelabSession, IDisposable
         });
     }
 
-    private static async Task WaitForProcessExitAsync(int processId, CancellationToken ct)
+    private async Task WaitForProcessExitAsync(int processId, CancellationToken ct)
     {
         using var process = TryOpenProcess(processId);
         if (process is null) return;   // already gone
         await process.WaitForExitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            _lastExit = (processId, process.ExitCode);
+        }
+        catch (InvalidOperationException)
+        {
+            // The exit code of a process this one did not start is not always readable; the log then says "unknown".
+            _lastExit = null;
+        }
+    }
+
+    /// <summary>
+    ///     A game DotCharter started exited before its log said ready, and nobody asked it to. The end of tonelab's log is copied into
+    ///     DotCharter's log first (the next launch rewrites that file), then the start is tried ONCE more by itself; a second such exit
+    ///     gives up with <see cref="GameToneLaunchFailure.ExitedDuringStart" />.
+    /// </summary>
+    private async Task OnBootExitAsync(int processId, string bootLog)
+    {
+        var code = ExitCode(processId) is { } known ? known.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unknown";
+        _logger?.Warning(AppLogCategory.Audio,
+            $"tonelab: pid {processId} exited during its boot (exit code {code}); the end of {bootLog}:\n{TonelabBootGate.Tail(ReadLog(bootLog))}");
+        bool retry;
+        lock (_sync)
+        {
+            retry = !_bootExitRetried && LaunchAttempt < MaxAttempts;
+            RestartingAfterExit = retry;
+            if (!retry) LastLaunchFailure = GameToneLaunchFailure.ExitedDuringStart;
+            _bootExitRetried |= retry;
+            _retrying |= retry;
+            if (retry) LaunchAttempt++;
+        }
+
+        if (!retry)
+        {
+            SetState(TonelabSessionState.Disconnected, announce: true);
+            return;
+        }
+
+        _logger?.Warning(AppLogCategory.Audio, $"tonelab: starting Rocksmith again by itself, attempt {LaunchAttempt} of {MaxAttempts}.");
+        try
+        {
+            await LaunchAttemptAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_sync) _retrying = false;
+        }
     }
 
     private static Process? TryOpenProcess(int processId)
@@ -509,6 +724,44 @@ public sealed class TonelabSession : ITonelabSession, IDisposable
         {
             if (_routeOwners.Count > 0 || _lease is not null) return null;
             return TonelabPreviewOwnership.TryLease(this, release => _lease = new AudioLease(this, release));
+        }
+    }
+
+    public async Task<ITonelabAudioLease?> TakeOverAudioAsync(CancellationToken ct = default)
+    {
+        if (TryLeaseAudio() is { } free) return free;
+        lock (_sync)
+        {
+            if (_lease is not null) return null;
+        }
+
+        var paused = await TonelabPausedPreview.PauseAsync(this, ct).ConfigureAwait(false);
+        AudioLease lease;
+        lock (_sync)
+        {
+            if (_lease is not null)
+            {
+                paused.Dispose();
+                return null;
+            }
+
+            paused.TakeRoute(_routeOwners);
+            _routeOwners.Clear();
+            _lease = lease = new AudioLease(this, paused.Dispose, paused);
+        }
+
+        CloseInsert();
+        await paused.KeepGameToneAsync(ct).ConfigureAwait(false);
+        _logger?.Info(AppLogCategory.Audio, "tonelab: a live in-game preview is paused for an offline render.");
+        return lease;
+    }
+
+    // The paused preview's route comes back without interrupting anything: the lease is still held, so the insert opens at its end.
+    private void GiveRouteBack(IEnumerable<object> owners)
+    {
+        lock (_sync)
+        {
+            foreach (var owner in owners) _routeOwners.Add(owner);
         }
     }
 
@@ -636,9 +889,165 @@ public sealed class TonelabSession : ITonelabSession, IDisposable
         if (_launch is null) return;
         _logger?.Warning(AppLogCategory.Audio,
             $"tonelab: attempt {LaunchAttempt} of {MaxAttempts} hung before its ready line; quitting the game and launching attempt {LaunchAttempt + 1}.");
-        await QuitAsync().ConfigureAwait(false);
-        LaunchAttempt++;
-        await LaunchAttemptAsync(CancellationToken.None).ConfigureAwait(false);
+        lock (_sync) _retrying = true;
+        try
+        {
+            await QuitAsync().ConfigureAwait(false);
+            LaunchAttempt++;
+            await LaunchAttemptAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_sync) _retrying = false;
+        }
+    }
+
+    private bool CanRestartGame => Launcher is not null && _launch is { StartedByApp: true };
+
+    /// <summary>Follows one accepted tone until the game plays it, gives up on it, or a newer tone replaces it.</summary>
+    private void WatchToneLoad(string key)
+    {
+        var client = _client;
+        if (client is null) return;
+        CancellationTokenSource cts;
+        lock (_sync)
+        {
+            _loadWatch?.Cancel();
+            _loadWatch = cts = new CancellationTokenSource();
+        }
+
+        var loaded = new TaskCompletionSource<TonelabToneLoadState>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Volatile.Write(ref _toneLoad, loaded.Task);
+        LoadWatch = Task.Run(async () =>
+        {
+            try
+            {
+                // The query itself is never cancelled: a command cut off mid-reply would drop the pipe under the next apply.
+                var outcome = await TonelabToneLoadReports.WatchAsync(key, _ => QueryToneLoadAsync(client), Delay, Clock, cts.Token)
+                    .ConfigureAwait(false);
+                if (cts.IsCancellationRequested || !ReferenceEquals(_client, client)) return;
+                if (outcome == TonelabToneLoadState.Active) OnToneActive(key);
+                else if (outcome != TonelabToneLoadState.Failed)
+                    _logger?.Info(AppLogCategory.Audio, $"tonelab: the game does not say whether tone '{key}' loaded (no 'tone state', no log).");
+                if (outcome != TonelabToneLoadState.Failed)
+                {
+                    loaded.TrySetResult(outcome);
+                    return;
+                }
+
+                // The restart (when one is allowed) is under way before anyone waiting hears of the failure.
+                var recovery = OnToneLoadFailedAsync(key);
+                loaded.TrySetResult(outcome);
+                await recovery.ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+            {
+                // A newer tone, Reconnect or the game going away ended the watch.
+            }
+            finally
+            {
+                lock (_sync)
+                {
+                    if (ReferenceEquals(_loadWatch, cts)) _loadWatch = null;
+                }
+
+                loaded.TrySetResult(TonelabToneLoadState.Unknown);
+                cts.Dispose();
+            }
+        });
+    }
+
+    /// <summary><c>tone state</c> first; a tonelab without it is asked once, then its log is read instead (a game DotCharter started).</summary>
+    private async Task<TonelabToneLoad> QueryToneLoadAsync(TonelabPipeClient client)
+    {
+        if (!ReferenceEquals(Volatile.Read(ref _noToneStateOn), client))
+        {
+            var reply = await client.ToneStateAsync(CancellationToken.None).ConfigureAwait(false);
+            if (reply.IsOk) return TonelabToneLoadReports.ParseReply(reply);
+            if (reply.Outcome == TonelabOutcome.NotConnected) ForgetIfCurrent(client);
+            if (reply.ErrorCode != "unknown-command") return TonelabToneLoad.Unknown;
+            Volatile.Write(ref _noToneStateOn, client);
+            _logger?.Info(AppLogCategory.Audio, "tonelab: this game side has no 'tone state'; reading tonelab.log for tone loads instead.");
+        }
+
+        return _launch?.BootLogPath is { } log && ProcessId is { } pid ? TonelabToneLoadReports.FromLog(ReadLog(log), pid) : TonelabToneLoad.Unknown;
+    }
+
+    private void OnToneActive(string key)
+    {
+        if (!ToneLoadFailed) return;
+        ToneLoadFailed = false;
+        _logger?.Info(AppLogCategory.Audio, $"tonelab: the game plays tone '{key}' again; the failed load is cleared.");
+        SetState(_state, announce: true);
+    }
+
+    private async Task OnToneLoadFailedAsync(string key)
+    {
+        ToneLoadFailed = true;
+        _logger?.Warning(AppLogCategory.Audio,
+            $"tonelab: Rocksmith did not load tone '{key}' within {TonelabToneLoadReports.LoadTimeout.TotalSeconds:0} s; the game plays its fallback tone.");
+        SetState(_state, announce: true);
+        await RecoverToneLoadAsync(manual: false).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    ///     Quits the game DotCharter started and starts it again, the way the boot retry does. Automatic: at most once per
+    ///     <see cref="RecoveryInterval" /> and never while the game window has the focus. Reconnect (<paramref name="manual" />) always.
+    /// </summary>
+    private Task<TonelabSessionState> RecoverToneLoadAsync(bool manual)
+    {
+        string? skip = null;
+        lock (_sync)
+        {
+            if (_recoveryPhase != 0 || _retrying) skip = "a restart is already running";
+            else if (!CanRestartGame) skip = "the game was not started by DotCharter; restart Rocksmith, then Reconnect";
+            else if (!manual && _lastRecovery is { } last && Clock() - last < RecoveryInterval) skip = $"the last restart was under {RecoveryInterval.TotalMinutes:0} minutes ago";
+            else if (!manual && ProcessId is { } pid && IsGameForeground(pid)) skip = "the game window has the focus";
+
+            if (skip is null)
+            {
+                _lastRecovery = Clock();
+                LoadRecoveries++;
+                _recoveryPhase = 1;
+                _retrying = true;
+            }
+        }
+
+        if (skip is not null)
+        {
+            _logger?.Info(AppLogCategory.Audio, $"tonelab: no restart for the failed tone load: {skip}.");
+            return Task.FromResult(_state);
+        }
+
+        _logger?.Warning(AppLogCategory.Audio,
+            $"tonelab: restarting the game to recover the tone load ({(manual ? "Reconnect" : "automatic")}, recovery {LoadRecoveries}).");
+        SetState(_state, announce: true);
+        var restart = RestartForToneLoadAsync();
+        Recovery = restart;
+        return restart;
+    }
+
+    private async Task<TonelabSessionState> RestartForToneLoadAsync()
+    {
+        try
+        {
+            await QuitAsync().ConfigureAwait(false);
+            LaunchAttempt = 1;
+            _bootExitRetried = false;
+            RestartingAfterExit = false;
+            Volatile.Write(ref _recoveryPhase, 2);
+            return await LaunchAttemptAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger?.Warning(AppLogCategory.Audio, "tonelab: restarting the game for the failed tone load threw.", ex);
+            Volatile.Write(ref _recoveryPhase, 0);
+            return SetState(TonelabSessionState.Disconnected, announce: true);
+        }
+        finally
+        {
+            lock (_sync) _retrying = false;
+        }
     }
 
     /// <summary>
@@ -657,9 +1066,15 @@ public sealed class TonelabSession : ITonelabSession, IDisposable
     {
         lock (_sync)
         {
+            // Free the poll slot now, not when the cancelled poll gets round to it: a start right after (the boot-exit retry) polls anew.
             _readyPoll?.Cancel();
+            _readyPoll = null;
             _exitWatch?.Cancel();
             _exitWatch = null;
+            _loadWatch?.Cancel();
+            _loadWatch = null;
+            // The game the failure was about is gone, unless a recovery is restarting it: then the next active tone clears it.
+            if (_recoveryPhase == 0) ToneLoadFailed = false;
             CloseInsert();
             _client?.Dispose();
             _client = null;
@@ -671,6 +1086,8 @@ public sealed class TonelabSession : ITonelabSession, IDisposable
 
     private TonelabSessionState SetState(TonelabSessionState state, bool announce = false)
     {
+        // A recovery ends when the restarted game is ready, or when its launch failed.
+        if (_recoveryPhase == 2 && state != TonelabSessionState.Starting) Volatile.Write(ref _recoveryPhase, 0);
         if (_state == state && !announce) return state;
         _state = state;
         _logger?.Info(AppLogCategory.Audio, $"tonelab: session {state}.");
@@ -685,11 +1102,21 @@ public sealed class TonelabSession : ITonelabSession, IDisposable
         private readonly Action _release;
         private readonly long _previewRevision;
 
-        public AudioLease(TonelabSession owner, Action release)
+        private readonly TonelabPausedPreview? _paused;
+
+        public AudioLease(TonelabSession owner, Action release, TonelabPausedPreview? paused = null)
         {
             _owner = owner;
             _release = release;
+            _paused = paused;
             _previewRevision = TonelabPreviewOwnership.RevisionFor(owner);
+        }
+
+        public async Task ResumeAsync()
+        {
+            if (_paused is null) return;
+            await _paused.ResumeAsync(_owner.ApplyToneFileAsync, _owner._logger).ConfigureAwait(false);
+            _owner.GiveRouteBack(_paused.Owners);
         }
         private int _interrupted;
         private int _ended;
@@ -719,4 +1146,10 @@ public interface ITonelabAudioLease : IDisposable
 {
     /// <summary>A live preview claimed the route while the lease was held: what was rendered may have heard its tone.</summary>
     bool Interrupted { get; }
+
+    /// <summary>
+    ///     After the render's own restore and before disposal: a live preview the lease paused
+    ///     (<see cref="ITonelabSession.TakeOverAudioAsync" />) gets its tone sent again and its route back. Nothing otherwise.
+    /// </summary>
+    Task ResumeAsync() => Task.CompletedTask;
 }

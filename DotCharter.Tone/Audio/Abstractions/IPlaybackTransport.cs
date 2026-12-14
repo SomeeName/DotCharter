@@ -21,6 +21,12 @@ public interface IPlaybackTransport
 {
     double CurrentTimeMs { get; }
     double PlaybackSpeed { get; set; }
+
+    /// <summary>The song ms that play out over the next <paramref name="wallMs" /> of HEARD
+    /// audio: what a renderer adds to <see cref="CurrentTimeMs" /> to lead it by a
+    /// presentation latency. Follows a rate change the way the audio does, one output latency
+    /// later, so the led playhead bends instead of stepping.</summary>
+    double AudibleSpanMs(double wallMs) => wallMs * PlaybackSpeed;
     bool IsPlaying { get; }
 
     event EventHandler<double>? PositionChanged;
@@ -108,6 +114,20 @@ public interface IPlaybackTransport
 
     void Play();
     void Pause();
+
+    /// <summary>
+    ///     Pauses with the playhead parked at <paramref name="timeMs" /> — the position
+    ///     the user SAW when they paused — so the paused playhead, every later read and
+    ///     the next <see cref="Play" /> agree on it. A plain <see cref="Pause" />
+    ///     parks where the song is being heard, which is behind the drawn playhead by
+    ///     the renderers' visual lead.
+    /// </summary>
+    void PauseAt(double timeMs)
+    {
+        Pause();
+        SeekTo(timeMs);
+    }
+
     void Stop();
     void SeekTo(double timeMs);
 

@@ -5,6 +5,7 @@ using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing;
 
@@ -84,7 +85,7 @@ public sealed class ChordCopyScopeTests
             var config = new FakeConfigurationService();
             var scope = new EditingScope(State);
             var service = new HighwayEditingService(State, Selection, _history, new StrictCollisionService(),
-                config, scope, new EditTargetService(Selection, scope, config), logger);
+                config, scope, new EditTargetService(Selection, scope, config), logger, FixedChordNamingPolicy.Default);
 
             for (var i = 0; i < 64; i++)
                 _project.Beats.Add(new BeatMarker { Time = i * 500, Bpm = 120 });

@@ -356,12 +356,12 @@ public sealed class ShellConstructionUiPerfSmokeTests
         });
     }
 
-    // ── The menu bar (0.50) and the activity rail (0.62) ──────────────
+    // ── The menu bar and the title bar's places ───────────────────────
 
     /// <summary>
-    ///     The menu bar builds and lays out. Its CHART / LIBRARY / SETTINGS
-    ///     switcher left in 0.62 for <c>ActivityRailView</c>, so what is left to
-    ///     assert here is the menu itself — and that it still fits the 38 px bar.
+    ///     The menu bar builds and lays out. The places are their own view
+    ///     (<c>TitleBarPlacesView</c>), so what is left to assert here is the
+    ///     menu itself — and that it still fits the 38 px bar.
     /// </summary>
     [Fact]
     public async Task MenuBar_laysOutItsMenu()
@@ -448,82 +448,72 @@ public sealed class ShellConstructionUiPerfSmokeTests
     }
 
     /// <summary>
-    ///     The activity rail builds, lays out, and every row MEASURES — frame,
+    ///     The title bar's places build, lay out, and every place MEASURES — pill,
     ///     glyph and caption.
     ///     <para>
-    ///         This is the assertion the rail NEEDS. A <c>Classes="FireRailItem"</c>
-    ///         that matched nothing would render as a plain transparent button
-    ///         holding a bare glyph and a grey caption, which is exactly what the
-    ///         library's FILTERS pill shipped as, and every per-element bounds
-    ///         check still passes. So the rail's own frame is measured, its rows
-    ///         are measured against it, and the glyph geometry is checked to have
-    ///         resolved — an unresolvable <c>{DynamicResource Icon…}</c> is a blank
-    ///         column with no exception and no log line.
+    ///         A <c>Classes="FirePlaceItem"</c> that matched nothing would render as
+    ///         a plain transparent button holding a bare glyph and a grey caption,
+    ///         and every per-element bounds check would still pass. So the pill's
+    ///         own frame is measured, the places are measured inside it, and the
+    ///         glyph geometry is checked to have resolved — an unresolvable
+    ///         <c>{DynamicResource Icon…}</c> is a blank space with no exception.
     ///     </para>
     /// </summary>
     [Fact]
-    public async Task ActivityRail_laysOutEveryDestination()
+    public async Task TitleBarPlaces_layOutEveryPlace()
     {
-        await WithLaidOut(() => new ActivityRailView(), view =>
+        await WithLaidOut(() => new TitleBarPlacesView(), view =>
         {
-            var frame = view.GetVisualDescendants().OfType<Border>()
-                .First(b => b.Classes.Contains("FireActivityRail"));
-            Assert.True(frame.Bounds.Width > 40 && frame.Bounds.Height > 100,
-                $"the rail laid out as {frame.Bounds} — its style matched nothing");
+            var pill = view.GetVisualDescendants().OfType<Border>()
+                .First(b => b.Classes.Contains("FirePlacesPill"));
+            Assert.True(pill.Bounds.Width > 100 && pill.Bounds.Height is > 20 and < 32,
+                $"the places pill laid out as {pill.Bounds} — its style matched nothing");
 
-            var rows = view.GetVisualDescendants().OfType<ToggleButton>().ToList();
-            Assert.Equal(5, rows.Count);
-            Assert.All(rows, row =>
+            var places = view.GetVisualDescendants().OfType<ToggleButton>().ToList();
+            Assert.Equal(4, places.Count);
+            Assert.All(places, place =>
             {
-                Assert.True(row.Bounds.Width > 40 && row.Bounds.Height > 40,
-                    $"a rail row laid out as {row.Bounds} — its contents rendered nothing");
+                Assert.True(place.Bounds.Width > 20 && place.Bounds.Height > 15,
+                    $"a place laid out as {place.Bounds} — its contents rendered nothing");
 
-                var glyph = row.GetVisualDescendants().OfType<PathIcon>().Single();
+                var glyph = place.GetVisualDescendants().OfType<PathIcon>().Single();
                 Assert.True(glyph.Data != null,
-                    "a rail glyph has no geometry — its icon resource key is wrong, and that renders " +
+                    "a place glyph has no geometry — its icon resource key is wrong, and that renders " +
                     "as a blank space with no exception");
                 Assert.True(glyph.Bounds.Width > 1 && glyph.Bounds.Height > 1,
-                    $"a rail glyph laid out as {glyph.Bounds}");
+                    $"a place glyph laid out as {glyph.Bounds}");
 
-                var caption = row.GetVisualDescendants().OfType<TextBlock>().Single();
+                var caption = place.GetVisualDescendants().OfType<TextBlock>().Single();
                 Assert.True(caption.Bounds.Width > 1 && caption.Bounds.Height > 1,
-                    $"a rail caption laid out as {caption.Bounds} — the row is a glyph with no name " +
-                    "under it");
+                    $"a place caption laid out as {caption.Bounds} — the place is a glyph with no name");
+                Assert.True(place.Bounds.Height <= pill.Bounds.Height,
+                    $"a place is {place.Bounds.Height:0.#} px tall inside a {pill.Bounds.Height:0.#} px pill");
             });
 
-            // Every row is inside the rail's width. A row that overflowed would
-            // be clipped against the content beside it with no warning.
-            Assert.All(rows, row => Assert.True(row.Bounds.Width <= frame.Bounds.Width,
-                $"a rail row is {row.Bounds.Width:0.#} px wide inside a {frame.Bounds.Width:0.#} px rail"));
-
-            AssertIconsResolved(view, nameof(ActivityRailView));
+            AssertIconsResolved(view, nameof(TitleBarPlacesView));
         });
     }
 
     /// <summary>
-    ///     The rail's SELECTED look is the one thing a construction test can
+    ///     The current place's look is the one thing a construction test can
     ///     otherwise miss entirely: with no view model nothing is checked, so the
-    ///     active fill and the edge bar are never exercised. Check one by hand
-    ///     and assert both really changed — a <c>:checked</c> rule that stopped
-    ///     matching leaves the rail looking like five inactive rows forever, on
-    ///     every screen, which is the whole of the app's navigation state.
+    ///     lit fill is never exercised. Check one by hand and assert it really
+    ///     changed — a <c>:checked</c> rule that stopped matching leaves the title
+    ///     bar saying nothing about where you are.
     /// </summary>
     [Fact]
-    public async Task TheRailsActiveRow_ReallyLights()
+    public async Task TheCurrentPlace_ReallyLights()
     {
-        await WithLaidOut(() => new ActivityRailView(), view =>
+        await WithLaidOut(() => new TitleBarPlacesView(), view =>
         {
-            var row = view.GetVisualDescendants().OfType<ToggleButton>().First();
+            var place = view.GetVisualDescendants().OfType<ToggleButton>().First();
 
-            var bar = row.GetVisualDescendants().OfType<Border>().First(b => b.Name == "Bar");
-            var fill = row.GetVisualDescendants().OfType<Border>().First(b => b.Name == "Fill");
-            var idleBar = bar.Background?.ToString();
+            var fill = place.GetVisualDescendants().OfType<Border>().First(b => b.Name == "Fill");
             var idleFill = fill.Background?.ToString();
 
-            row.IsChecked = true;
+            place.IsChecked = true;
             view.UpdateLayout();
 
-            Assert.NotEqual(idleBar, bar.Background?.ToString());
             Assert.NotEqual(idleFill, fill.Background?.ToString());
         });
     }

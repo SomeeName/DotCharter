@@ -120,7 +120,7 @@ public sealed class EditorUiFaultsUiPerfSmokeTests
             window.Show();
             try
             {
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(view.Bounds.Width > 1 && view.Bounds.Height > 1);
                 NarrowWidthLayout.Capture(window, $"sheet-toolbar-{width}");
                 var controls = view.GetVisualDescendants().OfType<Control>()

@@ -174,10 +174,10 @@ public sealed class HeadlessGradingTests : IDisposable
             Normalize(output));
 
         // No script appends the flag to a prefix of its own again (the gate's shard self-test did).
-        foreach (var script in Directory.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), "tools"), "*.ps*1", SearchOption.AllDirectories))
+        foreach (var script in RepoSnapshot.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), "tools"), "*.ps*1", SearchOption.AllDirectories))
         {
             if (Path.GetFileName(script) == "HeadlessShards.psm1") continue;
-            Assert.DoesNotContain("@('--list-tests')", File.ReadAllText(script), StringComparison.Ordinal);
+            Assert.DoesNotContain("@('--list-tests')", RepoSnapshot.ReadAllText(script), StringComparison.Ordinal);
         }
     }
 

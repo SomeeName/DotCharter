@@ -20,14 +20,20 @@ public sealed class SandboxBlockingWaitLintTests
 {
     private static readonly string[] Files =
     [
-        "DotCharter.Tone/Audio/JuceAudioPlaybackService.Sandbox.cs",
-        "DotCharter.Tone/Audio/JuceAudioPlaybackService.VstChain.cs",
+        "DotCharter.Tone/Audio/Vst/PluginHost.cs",
+        "DotCharter.Tone/Audio/Vst/GuitarVstChain.cs",
         "DotCharter.Tone/Audio/Vst/Sandbox/*.cs",
     ];
 
     /// <summary>(file name, enclosing method signature, reason).</summary>
     private static readonly (string File, string Method, string Reason)[] Allowed =
     [
+        ("PluginHost.cs", "public void RunEngineSwap(",
+            "The engine swap runs synchronously on the config-gate thread and must own _vstGate before it destroys " +
+            "the engine; the wait is bounded (60 s) and the swap proceeds, logged, when it times out."),
+        ("PluginHost.cs", "public void RunTeardown(",
+            "JuceAudioPlaybackService.Dispose is synchronous and keeps _vstGate for the whole teardown; the wait is " +
+            "bounded (30 s) and the teardown proceeds, logged, when it times out."),
         ("VstSandboxCalls.cs", "public static bool StopForDispose(",
             "JuceAudioPlaybackService.Dispose is synchronous and must not return with the child " +
             "still attached; the wait is bounded (10 s, then Kill) and every await under " +

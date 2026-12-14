@@ -41,7 +41,10 @@ public sealed class StemMixerRebuildTests : IDisposable
         // The second event of the same load, and a gratuitous third rebuild.
         state.CurrentProjectPath = path;
         vm.Rebuild();
-        await StemMixerSettle.Async();
+        // Wait for the rebuilds themselves, not a fixed number of yields: a rebuild still probing on the
+        // worker when the next project is written below would read the files after Project() rewrote them
+        // (new write times, so a new signature) and push the old set into the engine a second time.
+        await StemMixerSettle.Async(() => ui.Read(() => !vm.IsRebuilding));
         Assert.Single(audio.StemLoadCalls);
         Assert.Contains(ui.Snapshot(vm), t => t.Name == "bass");
 

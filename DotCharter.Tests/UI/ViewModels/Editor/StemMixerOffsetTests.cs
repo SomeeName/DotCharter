@@ -33,6 +33,35 @@ public sealed class StemMixerOffsetTests : IDisposable
         Assert.Equal(-50, Assert.Single(audio.Loads[1]).OffsetMs);
     }
 
+    /// <summary>#1246: a re-separation rewrites the same stem paths. Name, path and offset are
+    /// unchanged, so only the file itself tells the mixer the engine holds old audio.</summary>
+    [Fact]
+    public async Task A_stem_file_rewritten_in_place_is_loaded_again()
+    {
+        var path = Path.Combine(_root, "guitar.wav");
+        File.WriteAllBytes(path, [0]);
+        File.SetLastWriteTimeUtc(path, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        var project = new ChartProject();
+        project.Stems.Add(new Stem { Name = "guitar", Path = path });
+        var audio = new RecordingMixer();
+        var ui = new GatedInlineDispatcher();
+        using var mixer = new StemMixerViewModel(new ProjectState { ActiveProject = project }, audio,
+            FakeLocalization.KeysOnly(), ui: ui);
+        await StemMixerSettle.Async(() => ui.Read(() => !mixer.IsRebuilding));
+        Assert.Single(audio.Loads);
+
+        mixer.Rebuild();
+        await StemMixerSettle.Async(() => ui.Read(() => !mixer.IsRebuilding));
+        Assert.Single(audio.Loads);
+
+        File.WriteAllBytes(path, [0, 1]);
+        File.SetLastWriteTimeUtc(path, new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        mixer.Rebuild();
+        await StemMixerSettle.Async(() => ui.Read(() => !mixer.IsRebuilding));
+
+        Assert.Equal(2, audio.Loads.Count);
+    }
+
     private sealed class RecordingMixer : IStemMixer
     {
         public List<StemLoadRequest[]> Loads { get; } = [];

@@ -1,4 +1,3 @@
-using System.Reflection;
 using DotCharter.Services.Audio.LivePlay;
 using DotCharter.Services.Gameplay.Leaderboards;
 using DotCharter.Services.Gameplay.Profiles;
@@ -26,7 +25,7 @@ public sealed class PlayModeTuningMatchTests : IDisposable
         var vm = NewVm(out var state, out var transport, out var livePlay);
         Seed(state, Tuned("Lead", -1, -1, -1, -1, -1, -1));
         transport.PitchShift = -2; // the editor's own pitch slider, before Play Mode
-        vm.PreparePrePlay();
+        vm.GetReady.PreparePrePlay();
 
         Assert.True(vm.TuningMatch.CanPlayInMyTuning);
         vm.TuningMatch.IsOn = true;
@@ -38,7 +37,7 @@ public sealed class PlayModeTuningMatchTests : IDisposable
 
         // A run chain (Retry / Restart) must not make the run's shift the new baseline.
         BeginGameplay(vm);
-        vm.BackToSongSelectCommand.Execute(null);
+        vm.Run.BackToSongSelectCommand.Execute(null);
 
         Assert.Equal(-2, transport.PitchShift, 3);
         Assert.Equal(0, livePlay.TransposeSemitones);
@@ -52,7 +51,7 @@ public sealed class PlayModeTuningMatchTests : IDisposable
         var vm = NewVm(out var state, out var transport, out var livePlay);
         Seed(state, Tuned("Lead", -2, 0, 0, 0, 0, 0));
         vm.TuningMatch.PlayInMyTuning = true; // opted in on an earlier song
-        vm.PreparePrePlay();
+        vm.GetReady.PreparePrePlay();
 
         Assert.False(vm.TuningMatch.CanPlayInMyTuning);
         Assert.False(vm.TuningMatch.IsOn);
@@ -78,14 +77,14 @@ public sealed class PlayModeTuningMatchTests : IDisposable
     {
         var vm = NewVm(out var state, out _, out _);
         Seed(state, Tuned("Lead", -1, -1, -1, -1, -1, -1), Tuned("Rhythm", -2, 0, 0, 0, 0, 0));
-        vm.PreparePrePlay();
+        vm.GetReady.PreparePrePlay();
         vm.TuningMatch.IsOn = true;
 
-        vm.SelectedFlowArrangement = vm.FlowArrangements[1];
+        vm.GetReady.SelectedFlowArrangement = vm.GetReady.FlowArrangements[1];
         Assert.False(vm.TuningMatch.IsOn);
         Assert.Equal(0, vm.TuningMatch.EffectiveSemitones);
 
-        vm.SelectedFlowArrangement = vm.FlowArrangements[0];
+        vm.GetReady.SelectedFlowArrangement = vm.GetReady.FlowArrangements[0];
         Assert.True(vm.TuningMatch.IsOn);
         Assert.Equal(1, vm.TuningMatch.EffectiveSemitones);
     }
@@ -97,18 +96,18 @@ public sealed class PlayModeTuningMatchTests : IDisposable
     {
         var vm = NewVm(out var state, out _, out _);
         Seed(state, Tuned("Lead", -1, -1, -1, -1, -1, -1));
-        vm.PreparePrePlay();
-        Assert.True(vm.FlowTuningNeedsAttention, "E♭ standard asks an E-standard player to retune");
-        Assert.Equal(vm.FlowTuning, vm.FlowTunerTarget);
-        Assert.Equal("Expected by this chart", vm.FlowTunerTargetCaption);
+        vm.GetReady.PreparePrePlay();
+        Assert.True(vm.GetReady.FlowTuningNeedsAttention, "E♭ standard asks an E-standard player to retune");
+        Assert.Equal(vm.GetReady.FlowTuning, vm.GetReady.FlowTunerTarget);
+        Assert.Equal("Expected by this chart", vm.GetReady.FlowTunerTargetCaption);
 
         vm.TuningMatch.IsOn = true;
 
-        Assert.Equal(vm.TuningMatch.MyTuningName, vm.FlowTuningAndCapoLabel);
-        Assert.False(vm.FlowTuningNeedsAttention);
+        Assert.Equal(vm.TuningMatch.MyTuningName, vm.GetReady.FlowTuningAndCapoLabel);
+        Assert.False(vm.GetReady.FlowTuningNeedsAttention);
         // The tuner's heading names what the strings are checked against — not the chart's E♭.
-        Assert.Equal(vm.TuningMatch.MyTuningName, vm.FlowTunerTarget);
-        Assert.Equal("Your tuning: the song is shifted to it", vm.FlowTunerTargetCaption);
+        Assert.Equal(vm.TuningMatch.MyTuningName, vm.GetReady.FlowTunerTarget);
+        Assert.Equal("Your tuning: the song is shifted to it", vm.GetReady.FlowTunerTargetCaption);
     }
 
     /// <summary>The player's tuning matters: a player who keeps their guitar in E♭ plays the
@@ -118,13 +117,13 @@ public sealed class PlayModeTuningMatchTests : IDisposable
     {
         var vm = NewVm(out var state, out _, out _);
         Seed(state, Tuned("Lead", -1, -1, -1, -1, -1, -1), Tuned("Rhythm", 0, 0, 0, 0, 0, 0));
-        vm.PreparePrePlay();
+        vm.GetReady.PreparePrePlay();
         vm.TuningMatch.SelectedMyTuning = vm.TuningMatch.Choices.First(c => c.Tuning.Steps.All(s => s == -1));
 
         Assert.False(vm.TuningMatch.CanPlayInMyTuning);
         Assert.Contains(vm.TuningMatch.MyTuningName, vm.TuningMatch.StatusText);
 
-        vm.SelectedFlowArrangement = vm.FlowArrangements[1];
+        vm.GetReady.SelectedFlowArrangement = vm.GetReady.FlowArrangements[1];
         vm.TuningMatch.IsOn = true;
         Assert.Equal(-1, vm.TuningMatch.EffectiveSemitones);
     }
@@ -136,7 +135,7 @@ public sealed class PlayModeTuningMatchTests : IDisposable
         var file = Path.Combine(_dir, "player-profiles.json");
         var vm = NewVm(out var state, out _, out _);
         Seed(state, Tuned("Lead", -2, -2, -2, -2, -2, -2));
-        vm.PreparePrePlay();
+        vm.GetReady.PreparePrePlay();
         var dropD = vm.TuningMatch.Choices.First(c => c.Tuning.Steps.SequenceEqual(new[] { -2, 0, 0, 0, 0, 0 }));
         vm.TuningMatch.SelectedMyTuning = dropD;
         vm.TuningMatch.PlayInMyTuning = true;
@@ -147,7 +146,7 @@ public sealed class PlayModeTuningMatchTests : IDisposable
 
         var again = NewVm(out var state2, out _, out _);
         Seed(state2, Tuned("Lead", -2, -2, -2, -2, -2, -2));
-        again.PreparePrePlay();
+        again.GetReady.PreparePrePlay();
         Assert.Equal(dropD.Tuning.Id, again.TuningMatch.SelectedMyTuning.Tuning.Id);
         // D standard against Drop D is not uniform — the stored choice is read back, and refused.
         Assert.True(again.TuningMatch.PlayInMyTuning);
@@ -201,19 +200,13 @@ public sealed class PlayModeTuningMatchTests : IDisposable
     }
 
     /// <summary>Drives the private run start, as <c>PlayModeRunChainStateTests</c> does.</summary>
-    private static void BeginGameplay(PlayModeViewModel vm)
-    {
-        var method = typeof(PlayModeViewModel).GetMethod("BeginGameplay",
-            BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(method);
-        method!.Invoke(vm, null);
-    }
+    private static void BeginGameplay(PlayModeViewModel vm) => vm.Starter.BeginGameplay();
 
     public void Dispose()
     {
         foreach (var (vm, live) in _runs)
         {
-            vm.BackToSongSelectCommand.Execute(null);
+            vm.Run.BackToSongSelectCommand.Execute(null);
             live.IsActive = false;
         }
 

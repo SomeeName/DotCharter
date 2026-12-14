@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using DotCharter.Services.Export.Sheet;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
 
@@ -51,7 +52,7 @@ public sealed partial class SheetTempoMarkingTests
         project.Arrangements.Add(arr);
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(0), StringIndex = 0, Fret = 3 });
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
         return TempoMarking().Matches(tex).Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
     }
 

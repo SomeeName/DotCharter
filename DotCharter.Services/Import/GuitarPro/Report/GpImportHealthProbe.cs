@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.ChordShapes;
 using System.Diagnostics;
 using System.Globalization;
 using DotCharter.Core.Linking;
@@ -33,7 +34,7 @@ public static class GpImportHealthProbe
     private static readonly MeasureContentOptions SoundsOnly =
         MeasureContentOptions.SoundsOnly with { Spacing = ChartSpacingEnforcer.SpacingGapOf(Config) };
 
-    public static GpProbeReport Run(string path, GpProbeOptions? options = null)
+    public static GpProbeReport Run(IChordNamingPolicy policy, string path, GpProbeOptions? options = null)
     {
         options ??= new GpProbeOptions();
         var format = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
@@ -42,7 +43,7 @@ public static class GpImportHealthProbe
         List<GpTrackInfo> tracks;
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(policy);
             tracks = importer.GetAvailableTracks(path);
             imported = importer.ImportTracksWithMetadata(path, [.. tracks.Select(t => t.Id)]);
         }
@@ -53,7 +54,7 @@ public static class GpImportHealthProbe
 
         try
         {
-            var report = Analyse(path, format, tracks, imported, options);
+            var report = Analyse(policy, path, format, tracks, imported, options);
             report.ElapsedMs = clock.ElapsedMilliseconds;
             return report;
         }
@@ -73,7 +74,7 @@ public static class GpImportHealthProbe
         ElapsedMs = clock.ElapsedMilliseconds
     };
 
-    private static GpProbeReport Analyse(string path, string format, List<GpTrackInfo> tracks, GpImportResult imported,
+    private static GpProbeReport Analyse(IChordNamingPolicy policy, string path, string format, List<GpTrackInfo> tracks, GpImportResult imported,
         GpProbeOptions options)
     {
         var warnings = new List<string>();
@@ -118,9 +119,9 @@ public static class GpImportHealthProbe
             var within = parts[a].Sounds > 0 ? LinkCandidateDetector.Detect([indexes[a]]) : new LinkDetectionResult([], false);
             truncated |= within.Truncated;
             var arrangement = imported.Arrangements[a];
-            var tallies = new ImportTallies(imported.SlideInsMaterialized.GetValueOrDefault(arrangement),
+            var tallies = new ImportTallies(imported.SlideInsMarked.GetValueOrDefault(arrangement),
                 imported.WideHandShapes.GetValueOrDefault(arrangement), imported.DroppedNotes.GetValueOrDefault(arrangement));
-            results.Add(Describe(a, arrangement, parts[a], indexes[a], within, shared[a], census?[a], tallies, file));
+            results.Add(Describe(policy, a, arrangement, parts[a], indexes[a], within, shared[a], census?[a], tallies, file));
         }
 
         return new GpProbeReport
@@ -147,14 +148,14 @@ public static class GpImportHealthProbe
         return beats;
     }
 
-    private static GpProbeArrangement Describe(int track, Arrangement arrangement, PartFacts facts, MeasureContentIndex index,
+    private static GpProbeArrangement Describe(IChordNamingPolicy policy, int track, Arrangement arrangement, PartFacts facts, MeasureContentIndex index,
         LinkDetectionResult within, (bool[] Covered, int SamePosition) shared, Dictionary<string, int>? census, ImportTallies tallies,
         FileContext file)
     {
         var covered = within.Covered(0, file.Measures);
         var (pairs, equal, grouped) = GpRepeatAgreement(index, within, file.Source, facts.Content);
         var (roundTrip, rtMeasures, rtEqual, rtSounds, rtDiffs) = file.Options.RoundTrip && facts.Sounds > 0
-            ? RoundTrip(arrangement, facts.Level, file.Beats, file.Options)
+            ? RoundTrip(policy, arrangement, facts.Level, file.Beats, file.Options)
             : ("skipped", 0, 0, 0, []);
 
         if (facts.Sounds == 0) file.Warnings.Add("empty-track");
@@ -195,7 +196,7 @@ public static class GpImportHealthProbe
             GpRepeatPairsEqual = equal,
             GpRepeatPairsGrouped = grouped,
             SourceTechniques = census ?? [],
-            ImportedTechniques = GpTechniqueCensus.CountImported(facts.Level, tallies.SlideIns),
+            ImportedTechniques = GpTechniqueCensus.CountImported(facts.Level),
             RoundTrip = roundTrip,
             RoundTripMeasures = rtMeasures,
             RoundTripMeasuresEqual = rtEqual,
@@ -305,14 +306,14 @@ public static class GpImportHealthProbe
         return (pairs, equal, grouped);
     }
 
-    private static (string Status, int Measures, int Equal, int SoundsAfter, Dictionary<string, int> Diffs) RoundTrip(Arrangement arrangement,
+    private static (string Status, int Measures, int Equal, int SoundsAfter, Dictionary<string, int> Diffs) RoundTrip(IChordNamingPolicy policy, Arrangement arrangement,
         ChartLevel level, IList<BeatMarker> beats, GpProbeOptions options)
     {
         var scratch = Path.Combine(options.TempDirectory ?? Path.GetTempPath(), $"dc-tabprobe-{Guid.NewGuid():N}.gp");
         try
         {
             File.WriteAllBytes(scratch, GpExporter.ExportToBytes(arrangement, level, beats));
-            var importer = new GpImporter();
+            var importer = new GpImporter(policy);
             var tracks = importer.GetAvailableTracks(scratch);
             var again = importer.ImportTracksWithMetadata(scratch, [.. tracks.Select(t => t.Id)]);
             var back = again.Arrangements.FirstOrDefault();

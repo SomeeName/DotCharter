@@ -1,3 +1,5 @@
+using DotCharter.Tests.Services.Tempo;
+
 namespace DotCharter.Tests.Core.Utilities;
 
 public class TimelineMathTests
@@ -13,13 +15,7 @@ public class TimelineMathTests
         Assert.Equal((beatId + 0.5) * 500, TimelineMath.CalculateTimeMs(position, beats));
     }
 
-    private static List<BeatMarker> BuildBeats(double bpm, int count)
-    {
-        var beats = new List<BeatMarker>();
-        var msPerBeat = 60000.0 / bpm;
-        for (var i = 0; i < count; i++) beats.Add(new BeatMarker { Time = i * msPerBeat, Bpm = bpm });
-        return beats;
-    }
+    private static List<BeatMarker> BuildBeats(double bpm, int count) => BeatGridFixtures.Even(count, bpm);
 
     [Fact]
     public void CalculateTimeMs_EmptyBeats_ReturnsZero() => Assert.Equal(0, TimelineMath.CalculateTimeMs(new FractionalPosition(3), []));

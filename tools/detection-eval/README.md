@@ -8,7 +8,7 @@ game actually credits, and how many wrong or unplayed ones it credits by mistake
 `LivePlaySessionService.Offer` for the classic path, `LiveCqtVerifier` for the CQT
 path, the session's own `HandleTick`/`AdvanceTo` judging. The one piece it
 re-states is the tick loop (`Runner.Run`, 1,600-sample ticks), which mirrors
-`LivePlayViewModel.TickCore` in `DotCharter.UI/ViewModels/Editor/LivePlayViewModel.Tick.cs`.
+`LivePlayTickWorker.Tick` in `DotCharter.Services/Audio/LivePlay/LivePlayTickWorker.cs`.
 **Change one, change the other.** Offline, stream time maps 1:1 onto chart time
 (speed 1, zero latency); the live app gets that from the latency calibration.
 

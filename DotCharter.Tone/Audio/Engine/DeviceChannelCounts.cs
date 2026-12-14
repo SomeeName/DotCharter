@@ -24,7 +24,7 @@ internal static class DeviceChannelCounts
     {
         if (engine == null || string.IsNullOrWhiteSpace(deviceName)) return [];
         var isAsio = string.Equals(driver, "ASIO", StringComparison.OrdinalIgnoreCase);
-        var wanted = isAsio ? deviceName : JuceAudioPlaybackService.ParseWasapiLabel(deviceName).DeviceName;
+        var wanted = isAsio ? deviceName : WasapiDeviceLabels.ParseWasapiLabel(deviceName).DeviceName;
         try
         {
             return engine.GetChannelNames(input, wanted);
@@ -39,7 +39,7 @@ internal static class DeviceChannelCounts
     {
         if (engine == null || string.IsNullOrWhiteSpace(deviceName)) return 0;
         var isAsio = string.Equals(driver, "ASIO", StringComparison.OrdinalIgnoreCase);
-        var wanted = isAsio ? deviceName : JuceAudioPlaybackService.ParseWasapiLabel(deviceName).DeviceName;
+        var wanted = isAsio ? deviceName : WasapiDeviceLabels.ParseWasapiLabel(deviceName).DeviceName;
         try
         {
             return (input ? engine.EnumerateInputDevicesLive() : engine.EnumerateOutputDevicesLive())

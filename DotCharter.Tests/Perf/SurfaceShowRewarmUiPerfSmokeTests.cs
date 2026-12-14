@@ -11,12 +11,13 @@ using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
 using DotCharter.Services.Editing;
 using DotCharter.Tone.Audio.Dsp.Tones;
-using DotCharter.UI.Controls;
+using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.Views.Dialogs;
 using DotCharter.UI.Views.Editor.Inspector;
 using DotCharter.UI.Views.Shell;
 using Microsoft.Extensions.DependencyInjection;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -124,7 +125,7 @@ public sealed class SurfaceShowRewarmUiPerfSmokeTests(ITestOutputHelper output)
         var logger = new FakeAppLogger();
         var state = new ProjectState();
         var vm = new SongOverviewViewModel(state, new HistoryService(logger), logger, FakeLocalization.English(),
-            DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<IChartEditorSurface>().Proxy);
+            DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<IChartEditorSurface>().Proxy, DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Presentation.Dialogs.IDialogs>().Proxy);
         var tab = new SongInspectorView { DataContext = vm, IsVisible = false };
         var other = new Border { Height = 300 };
         var window = new Window { Width = PaneWidth, Height = PaneHeight, Content = new Grid { Children = { other, tab } } };
@@ -266,17 +267,15 @@ public sealed class SurfaceShowRewarmUiPerfSmokeTests(ITestOutputHelper output)
         return (Task)show.Invoke(host, [null])!;
     }
 
-    // ── the Tone designer's slot cards ─────────────────────────────────────
+    // ── the Tone designer's arrangement cards ──────────────────────────────
 
     /// <summary>
-    ///     The arrangement slot cards are rebuilt on every open (the view model is
-    ///     new each time). Only the cards the column shows are built, and since #173
-    ///     their five slots are resting fields that build no <c>AutoCompleteBox</c>
-    ///     until focused (<see cref="ToneDesignerSlotEditorUiPerfSmokeTests" />).
+    ///     The arrangement cards (a tick and a star per tone) are rebuilt on every open
+    ///     (the view model is new each time). Only the cards the column shows are built.
     ///     Also logs what an open costs on an owner-sized project.
     /// </summary>
     [Fact]
-    public async Task TheToneDesigner_BuildsOnlyTheSlotCardsItsColumnShows()
+    public async Task TheToneDesigner_BuildsOnlyTheArrangementCardsItsColumnShows()
     {
         await HeadlessSessionFixture.Dispatch(() =>
         {
@@ -303,18 +302,16 @@ public sealed class SurfaceShowRewarmUiPerfSmokeTests(ITestOutputHelper output)
 
                         var view = host.OpenViews[^1];
                         var rows = view.GetVisualDescendants().OfType<ItemsControl>()
-                            .Single(c => c.Name == "ArrangementSlotRows");
-                        // Five slot fields per card (ToneDesignerDialogView.axaml). They are
-                        // DeferredAutoCompleteBoxes since #173: no AutoCompleteBox at rest.
-                        var cards = rows.GetVisualDescendants().OfType<DeferredAutoCompleteBox>()
-                            .Count(b => b.IsEffectivelyVisible) / 5;
-                        Assert.Empty(rows.GetVisualDescendants().OfType<AutoCompleteBox>());
-                        Assert.True(cards > 0, "the Tone designer built no arrangement slot card at all");
+                            .Single(c => c.Name == "ArrangementToneRows");
+                        // One tick per project tone in each card (ToneDesignerDialogView.axaml).
+                        var cards = rows.GetVisualDescendants().OfType<CheckBox>()
+                            .Count(b => b.Name == "ToneTick" && b.IsEffectivelyVisible) / tones;
+                        Assert.True(cards > 0, "the Tone designer built no arrangement card at all");
                         if (arrangements > 4)
                         {
                             Assert.True(cards < arrangements,
-                                $"all {arrangements} arrangement slot cards were built ({cards}) though the column " +
-                                "shows a few — ArrangementSlotRows no longer virtualizes, and every open builds " +
+                                $"all {arrangements} arrangement cards were built ({cards}) though the column " +
+                                "shows a few — ArrangementToneRows no longer virtualizes, and every open builds " +
                                 "every arrangement's card");
                         }
                         else
@@ -358,7 +355,7 @@ public sealed class SurfaceShowRewarmUiPerfSmokeTests(ITestOutputHelper output)
         return project;
     }
 
-    internal static ToneDesignerViewModel ToneDesigner(ChartProject project)
+    internal static ToneDesignerViewModel ToneDesigner(ChartProject project, IFileStorageService? storage = null)
     {
         var logger = new FakeAppLogger();
         var history = new HistoryService(logger);
@@ -366,9 +363,9 @@ public sealed class SurfaceShowRewarmUiPerfSmokeTests(ITestOutputHelper output)
         var edit = new ChartEditDialogServices(
             DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<IChartEditorSurface>().Proxy,
             history, new ProjectState { ActiveProject = project }, new FakeConfigurationService(),
-            FakeLocalization.English(), logger);
-        return new ToneDesignerViewModel(edit, new FakeFileStorageService(), FakeTonelabSession.Targets(new TonePreviewSession(chain, new DcRigApplier(chain))), new DialogMemory(),
-            DotCharter.Services.Plugins.PackageFeatures.All);
+            FakeLocalization.English(), logger, FixedChordNamingPolicy.Default);
+        return new ToneDesignerViewModel(edit, storage ?? new FakeFileStorageService(), FakeTonelabSession.Targets(new TonePreviewSession(chain, new DcRigApplier(chain))), new DialogMemory(),
+            DotCharter.Services.Plugins.PackageFeatures.All, DotCharter.Tests.Presentation.Dialogs.NoOfflineRig.Instance);
     }
 
     /// <summary>A real <see cref="DialogHost" /> inside the real <see cref="DialogContainerView" />

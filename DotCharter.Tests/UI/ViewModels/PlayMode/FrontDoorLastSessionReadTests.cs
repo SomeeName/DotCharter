@@ -4,6 +4,7 @@ using DotCharter.Services.Gameplay.Profiles;
 using DotCharter.Services.Gameplay.Stats;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 

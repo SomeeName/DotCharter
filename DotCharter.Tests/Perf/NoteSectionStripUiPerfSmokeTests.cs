@@ -95,7 +95,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
                 pane.Vm.Queue.Refresh();
                 Assert.Equal(0, pane.Vm.Queue.UnnamedChordCount);
 
-                shell.OpenSettingsCommand.Execute(null);
+                shell.Navigator.OpenSettingsCommand.Execute(null);
                 config.SuppressDoubleStopChordNames = false;
                 session.IsOpen = false;
                 if (!soundTabVisible)
@@ -150,10 +150,10 @@ public sealed class NoteSectionStripUiPerfSmokeTests
 
             pane.Selection.ClearSelections();
             pane.Vm.Queue.Refresh();
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             var button = Named<Button>(Sound(pane), "NoteFooterFilter");
             button.Flyout!.ShowAt(button);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             var list = Assert.IsType<ListBox>(Assert.IsAssignableFrom<Flyout>(button.Flyout).Content);
             Assert.True(list.Bounds.Width > 0 && list.Bounds.Height > 0);
             Capture(pane, "queue-filter-fixture");
@@ -212,7 +212,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
             Assert.Equal(["Placement", "Technique", "Bends", "Findings"], Shown(row));
 
             pane.Selection.ClearSelections();
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.Equal(["Task", "Library"], Shown(row));
             Assert.True(Named<Control>(sound, "SoundTaskBody").IsEffectivelyVisible, "nothing selected: the next task is hidden");
         }), CancellationToken.None);
@@ -291,21 +291,21 @@ public sealed class NoteSectionStripUiPerfSmokeTests
 
                 Open(pane, SoundSection.Technique);
                 pane.Vm.ChordTemplateEditor.ChooseApplyRungCommand.Execute(ChordApplyRung.Selected);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Named<ColumnFlowPanel>(sound, "NoteCards").ShowPage(Named<ColumnFlowCard>(sound, "NoteChordWholeCard"));
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 var whole = Named<StackPanel>(sound, "ChordWholeChordGroup");
                 Assert.True(whole.IsEffectivelyVisible && whole.Bounds.Height > 0, "the Whole chord group is not on screen");
                 var ignore = Named<ToggleButton>(sound, "ChordIgnoreChip");
                 var applyButton = Named<Button>(sound, "NoteFooterApplyButton");
                 var before = chord.Ignore;
                 ignore.IsChecked = !(ignore.IsChecked ?? false);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.True(chord.Ignore == before, "a staged toggle wrote before Apply");
                 ApplyStaged(pane, applyButton);
                 Assert.True(chord.Ignore != before, "toggling Ignore in the Whole chord group and Apply did not reach the chord");
                 ignore.IsChecked = !(ignore.IsChecked ?? false);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 ApplyStaged(pane, applyButton);
                 Assert.Equal(before, chord.Ignore);
 
@@ -327,7 +327,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
 
                 Select(pane, pane.Level.Notes[0]);
                 pane.Selection.SelectedChords.Add(chord);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 foreach (var section in pane.Vm.Sections.Sections) Open(pane, section);
 
                 var faults = sink.Drain().Where(r => r.Area == "Binding" && !r.Message.EndsWith("Value is null.", StringComparison.Ordinal))
@@ -355,13 +355,13 @@ public sealed class NoteSectionStripUiPerfSmokeTests
             {
                 vm.ChordTemplateEditor.ApplyRung = ChordApplyRung.Selected;
                 pane.Selection.ClearSelections();
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 var sound = Sound(pane);
 
                 vm.Queue.SelectedFilter = vm.Queue.Filters.Single(f => f.Filter == SoundQueueFilter.AnySound);
                 vm.Queue.NextMatch();
                 vm.Queue.NextMatch();
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 var position = Named<TextBlock>(sound, "NoteFooterPosition");
                 Assert.StartsWith("2 /", position.Text);
                 var chord = pane.Level.Chords.First(c => c.TemplateId >= 0 && c.ChordNotes.Count >= 2 && c.ChordNotes.All(n => !n.Vibrato));
@@ -369,7 +369,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
                 var expected = vm.Queue.Matches(SoundQueueFilter.AnySound).ToList().IndexOf(chord) + 1;
                 Assert.StartsWith($"{expected} /", position.Text);
                 Named<Button>(sound, "NoteFooterNext").Command!.Execute(null);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.Same(vm.Queue.Matches(SoundQueueFilter.AnySound)[expected], pane.Selection.SelectedNote as object ?? pane.Selection.SelectedChord);
                 Assert.StartsWith($"{expected + 1} /", position.Text);
                 Select(pane, chord);
@@ -392,36 +392,48 @@ public sealed class NoteSectionStripUiPerfSmokeTests
                     LocalizationService.Instance["Inspector_StringLabelFmt"]);
                 Assert.Contains(gutterName, AutomationProperties.GetName(key), StringComparison.Ordinal);
                 key.Command!.Execute(key.CommandParameter);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.True(key.IsChecked, "the key for the edited string is not lit");
                 Named<Button>(sound, "ChordStringMask").Command!.Execute(null);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.True(vm.ProjectState.StringEditMask.IsExplicit(target), "the Mask key did not set the string-edit mask");
                 Assert.Contains(gutterName, Named<TextBlock>(sound, "ChordStringHeader").Text, StringComparison.Ordinal);
 
                 // A change the box makes on its own is never a pick: it must not move the rung (a
                 // stray selection widened "selected" to "every use" when the view was re-attached).
                 picker.SelectedItem = ladder.Rows.First(r => r.Rung == ChordApplyRung.EveryUse);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.Equal(ChordApplyRung.Selected, vm.ChordTemplateEditor.ApplyRung);
                 Assert.Same(ladder.Rows.Single(r => r.Rung == ladder.Effective), picker.SelectedItem);
 
                 // A user's pick — the keyboard on the focused box — takes the rung.
                 Assert.True(picker.Focus(), "the picker took no focus");
                 picker.SelectedItem = ladder.Rows.First(r => r.Rung == ChordApplyRung.ThisChord);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.Equal(ChordApplyRung.ThisChord, vm.ChordTemplateEditor.ApplyRung);
                 var vibrato = Named<ToggleButton>(sound, "ChordVibratoChip");
                 var applyButton = Named<Button>(sound, "NoteFooterApplyButton");
                 vibrato.IsChecked = true;
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.DoesNotContain(chord.ChordNotes, n => n.Vibrato);
                 ApplyStaged(pane, applyButton);
                 Assert.Equal([target], chord.ChordNotes.Where(n => n.Vibrato).Select(n => n.StringIndex));
                 vibrato.IsChecked = false;
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 ApplyStaged(pane, applyButton);
                 Assert.DoesNotContain(chord.ChordNotes, n => n.Vibrato);
+
+                // #1424: the per-string Pick slide chip lays out and marks only the edited string.
+                var scrape = Named<ToggleButton>(sound, "ChordPickScrapeChip");
+                Assert.True(scrape.Bounds is { Width: > 1, Height: > 1 }, $"ChordPickScrapeChip laid out as {scrape.Bounds}");
+                scrape.IsChecked = true;
+                HeadlessSettle.Settle(pane.Window);
+                ApplyStaged(pane, applyButton);
+                Assert.Equal([target], chord.ChordNotes.Where(n => n.PickScrape).Select(n => n.StringIndex));
+                scrape.IsChecked = false;
+                HeadlessSettle.Settle(pane.Window);
+                ApplyStaged(pane, applyButton);
+                Assert.DoesNotContain(chord.ChordNotes, n => n.PickScrape);
             }
             finally
             {
@@ -481,14 +493,14 @@ public sealed class NoteSectionStripUiPerfSmokeTests
             var technique = Named<ToggleButton>(sound, "NoteSectionTechniqueEntry");
             Select(pane, pane.Level.Chords[0]);
             technique.Command!.Execute(technique.CommandParameter);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.True(technique.IsChecked);
             Assert.True(Named<Control>(sound, "SoundChordTechniqueCard").IsEffectivelyVisible);
             Assert.False(Named<Control>(sound, "SoundShapeCard").IsEffectivelyVisible);
 
             technique.IsChecked = false;
             technique.Command!.Execute(technique.CommandParameter);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.True(technique.IsChecked, "clicking the lit entry must leave it lit");
 
             Select(pane, pane.Level.Notes[0]);
@@ -519,7 +531,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
                 Select(pane, chord);
                 Open(pane, SoundSection.Technique);
                 panel.ChooseApplyRungCommand.Execute(ChordApplyRung.EveryUse);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Capture(pane, "chord-technique-every-use-600");
 
                 var uses = pane.Level.Chords.Where(c => c.TemplateId == chord.TemplateId).ToList();
@@ -542,7 +554,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
                 Assert.Equal(ExpectedVerdict(pane, chord), pane.Vm.ChordRepeatVerdict);
 
                 history.Undo();
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.Equal(usesBefore, Snapshot(uses));
                 Assert.Equal(ExpectedVerdict(pane, chord), pane.Vm.ChordRepeatVerdict);
             }
@@ -563,7 +575,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
             Select(pane, chord);
             Open(pane, SoundSection.Technique);
             pane.Vm.ChordTemplateEditor.ChooseApplyRungCommand.Execute(ChordApplyRung.Selected);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.False(pane.Vm.ChordTemplateEditor.Preview.IsActive, "the selection itself needs no marks");
             var others = Snapshot(pane.Level.Chords.Where(c => !ReferenceEquals(c, chord)));
             var steps = history.GetUndoSteps().Count;
@@ -575,8 +587,40 @@ public sealed class NoteSectionStripUiPerfSmokeTests
             Assert.Equal(others, Snapshot(pane.Level.Chords.Where(c => !ReferenceEquals(c, chord))));
             Assert.Equal(steps + 1, history.GetUndoSteps().Count);
             history.Undo();
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.Equal(before, Snapshot([chord]));
+        }), CancellationToken.None);
+
+    /// <summary>#1423: the strings card's Slide-in picker lays out, and with "Copy to strings" one Apply marks every
+    /// string of the chord as sliding in from above, in one undo step.</summary>
+    [Fact]
+    public async Task OverTheTechniques_TheSlideInPicker_MarksEveryString_InOneUndo() =>
+        await HeadlessSessionFixture.Dispatch(() => WithPane(DefaultWidth, DefaultHeight, pane =>
+        {
+            var history = App.Services!.GetRequiredService<IHistoryService>();
+            var chord = MostUsedShapeChord(pane);
+            Select(pane, chord);
+            Open(pane, SoundSection.Technique);
+            pane.Vm.ChordTemplateEditor.ChooseApplyRungCommand.Execute(ChordApplyRung.Selected);
+            HeadlessSettle.Settle(pane.Window);
+            var sound = Sound(pane);
+            var picker = Named<ComboBox>(sound, "ChordSlideInPicker");
+            Assert.True(picker.IsEffectivelyVisible && picker.Bounds is { Width: > 1, Height: > 1 }, $"the Slide-in picker is {picker.Bounds}");
+            var startFret = Named<NumericUpDown>(sound, "ChordSlideInFretField");
+            Assert.True(startFret.IsEffectivelyVisible && startFret.Bounds is { Width: > 1, Height: > 1 }, $"the start fret field is {startFret.Bounds}");
+            var steps = history.GetUndoSteps().Count;
+
+            picker.SelectedIndex = (int)SlideInDirection.FromAbove;
+            HeadlessSettle.Settle(pane.Window);
+            Named<Button>(sound, "ChordCopyToStrings").Command!.Execute(null);
+            HeadlessSettle.Settle(pane.Window);
+            ApplyStaged(pane, Named<Button>(sound, "NoteFooterApplyButton"));
+
+            Assert.All(chord.ChordNotes, n => Assert.Equal(SlideInDirection.FromAbove, n.SlideIn));
+            Assert.Equal(steps + 1, history.GetUndoSteps().Count);
+            history.Undo();
+            HeadlessSettle.Settle(pane.Window);
+            Assert.All(chord.ChordNotes, n => Assert.Equal(SlideInDirection.None, n.SlideIn));
         }), CancellationToken.None);
 
     /// <summary>
@@ -597,7 +641,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
                 Select(pane, chord);
                 Open(pane, SoundSection.Bends);
                 panel.ChooseApplyRungCommand.Execute(ChordApplyRung.EveryUse);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Capture(pane, "chord-bends-every-use-600");
 
                 var uses = pane.Level.Chords.Where(c => c.TemplateId == chord.TemplateId).ToList();
@@ -612,7 +656,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
                 var usesBefore = BendSnapshot(uses);
 
                 pane.Vm.ChordBendEditor!.PresetBendCommand.Execute(null);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.Equal(usesBefore, BendSnapshot(uses));
                 ApplyStaged(pane, Named<Button>(Sound(pane), "NoteFooterApplyButton"));
 
@@ -623,7 +667,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
                 Assert.Contains(uses.Count.ToString(), pane.Vm.ProjectState.MainDisplayMessage);
 
                 history.Undo();
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.Equal(usesBefore, BendSnapshot(uses));
             }
             finally
@@ -643,13 +687,13 @@ public sealed class NoteSectionStripUiPerfSmokeTests
             Select(pane, chord);
             Open(pane, SoundSection.Bends);
             pane.Vm.ChordTemplateEditor.ChooseApplyRungCommand.Execute(ChordApplyRung.Selected);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.False(pane.Vm.ChordTemplateEditor.Preview.IsActive, "the selection itself needs no marks");
             var others = BendSnapshot(pane.Level.Chords.Where(c => !ReferenceEquals(c, chord)));
             var steps = history.GetUndoSteps().Count;
 
             pane.Vm.ChordBendEditor!.PresetBendCommand.Execute(null);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.All(chord.ChordNotes, n => Assert.Empty(n.BendValues));
             ApplyStaged(pane, Named<Button>(Sound(pane), "NoteFooterApplyButton"));
 
@@ -657,7 +701,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
             Assert.Equal(others, BendSnapshot(pane.Level.Chords.Where(c => !ReferenceEquals(c, chord))));
             Assert.Equal(steps + 1, history.GetUndoSteps().Count);
             history.Undo();
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.All(chord.ChordNotes, n => Assert.Empty(n.BendValues));
         }), CancellationToken.None);
 
@@ -680,7 +724,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
                 Select(pane, chord);
                 Open(pane, SoundSection.Technique);
                 panel.ChooseApplyRungCommand.Execute(ChordApplyRung.EveryUse);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
 
                 var uses = pane.Level.Chords.Where(c => c.TemplateId == chord.TemplateId).ToList();
                 Assert.True(uses.Count > 1, "the fixture shape has one use — 'every use' is the selection");
@@ -690,14 +734,14 @@ public sealed class NoteSectionStripUiPerfSmokeTests
                 var usesBefore = Snapshot(uses);
 
                 keys.ToggleSelectedMute();
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
 
                 Assert.All(uses, c => Assert.All(c.ChordNotes, n => Assert.Equal(MuteType.Full, n.Mute)));
                 Assert.Equal(others, Snapshot(pane.Level.Chords.Where(c => c.TemplateId != chord.TemplateId)));
                 Assert.Equal(steps + 1, history.GetUndoSteps().Count);
                 Assert.Contains(uses.Count.ToString(), pane.Vm.ProjectState.MainDisplayMessage);
                 history.Undo();
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.Equal(usesBefore, Snapshot(uses));
 
                 Open(pane, SoundSection.Findings);
@@ -705,12 +749,12 @@ public sealed class NoteSectionStripUiPerfSmokeTests
                 var restBefore = Snapshot(pane.Level.Chords.Where(c => !ReferenceEquals(c, chord)));
 
                 keys.ToggleSelectedMute();
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
 
                 Assert.All(chord.ChordNotes, n => Assert.Equal(MuteType.Full, n.Mute));
                 Assert.Equal(restBefore, Snapshot(pane.Level.Chords.Where(c => !ReferenceEquals(c, chord))));
                 history.Undo();
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
             }
             finally
             {
@@ -735,7 +779,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
             for (var y = 0.0; ; y += Math.Max(1, scroller.Viewport.Height / 2))
             {
                 scroller.Offset = new Vector(0, y);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 foreach (var border in list.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("FieldIssue")))
                     rows.Add((InspectorFieldIssue)border.DataContext!);
                 if (y >= scroller.Extent.Height - scroller.Viewport.Height) break;
@@ -745,13 +789,13 @@ public sealed class NoteSectionStripUiPerfSmokeTests
             Assert.Equal(pane.Vm.SelectionIssueCount, rows.Count);
 
             pane.Selection.ClearSelections();
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.True(pane.Vm.NextTask.HasTask, "the stress chart's chords have no fingers, so there is a task");
             var task = pane.Vm.NextTask.Filter!.Value;
             var fix = Named<Button>(sound, "SoundTaskFixNext");
             Assert.True(fix.IsEffectivelyVisible && fix.Bounds.Width > 1, $"Fix the next one laid out as {fix.Bounds}");
             fix.Command!.Execute(null);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.Equal(task, pane.Vm.Queue.SelectedFilter!.Filter);
             Assert.True(pane.Selection.SelectedChords.Count + pane.Selection.SelectedNotes.Count == 1,
                 "Fix the next one selected nothing");
@@ -848,12 +892,12 @@ public sealed class NoteSectionStripUiPerfSmokeTests
             var level = Seed(state);
             vm.SelectedTabIndex = 0;
             vm.Issues.RefreshIssues();
-            HeadlessIssuePass.Settle(vm.Issues);
+            HeadlessIssuePass.Await(vm.Issues);
 
             var view = new InspectorView { DataContext = vm };
             window = new Window { Width = width, Height = height, Content = view };
             window.Show();
-            Settle(window);
+            HeadlessSettle.Settle(window);
 
             body(new Pane(window, view, vm, selection, level));
         }
@@ -918,7 +962,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
         pane.Selection.ClearSelections();
         if (sound is GuitarNote note) pane.Selection.SelectedNotes.Add(note);
         else if (sound is Chord chord) pane.Selection.SelectedChords.Add(chord);
-        Settle(pane.Window);
+        HeadlessSettle.Settle(pane.Window);
     }
 
     /// <summary>A click on the section's strip entry — the toggle's own command.</summary>
@@ -927,7 +971,7 @@ public sealed class NoteSectionStripUiPerfSmokeTests
         var entry = Named<ToggleButton>(Sound(pane), $"NoteSection{section}Entry");
         Assert.True(entry.IsEffectivelyVisible, $"the strip offers no {section} entry for {pane.Vm.SelectionKind}");
         entry.Command!.Execute(entry.CommandParameter);
-        Settle(pane.Window);
+        HeadlessSettle.Settle(pane.Window);
         Assert.Equal(section, pane.Vm.Sections.Section);
     }
 
@@ -937,9 +981,9 @@ public sealed class NoteSectionStripUiPerfSmokeTests
     {
         var sound = Sound(pane);
         Named<ComboBox>(sound, "ChordMutePicker").SelectedIndex = (int)MuteType.Palm;
-        Settle(pane.Window);
+        HeadlessSettle.Settle(pane.Window);
         Named<Button>(sound, "ChordCopyToStrings").Command!.Execute(null);
-        Settle(pane.Window);
+        HeadlessSettle.Settle(pane.Window);
         ApplyStaged(pane, Named<Button>(sound, "NoteFooterApplyButton"));
     }
 
@@ -948,9 +992,9 @@ public sealed class NoteSectionStripUiPerfSmokeTests
     {
         Assert.True(apply.IsEffectivelyVisible && apply.IsEnabled, "the footer's Apply is not on screen or not enabled");
         apply.Command!.Execute(null);
-        Settle(pane.Window);
+        HeadlessSettle.Settle(pane.Window);
         if (pane.Vm.Staged.Footer.IsReviewing) pane.Vm.Staged.Footer.ConfirmCommand.Execute(null);
-        Settle(pane.Window);
+        HeadlessSettle.Settle(pane.Window);
     }
 
     /// <summary>The scroller of the section's leading card (a P4 page can be several cards; the first leads).</summary>
@@ -967,18 +1011,6 @@ public sealed class NoteSectionStripUiPerfSmokeTests
         ?? throw new Xunit.Sdk.XunitException($"no {typeof(T).Name} named '{name}' in {root.GetType().Name} — repoint this test.");
 
     private static double Y(Visual v, Visual root) => v.TranslatePoint(default, root)?.Y ?? double.NaN;
-
-    internal static void Settle(Window window)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-
-        Dispatcher.UIThread.RunJobs();
-    }
 
     internal static void Capture(Pane pane, string name)
     {

@@ -36,6 +36,7 @@ public sealed class TonePreviewTargets : ObservableObject, IToneDesignerPreviewT
     private readonly EventHandler _sessionRelay;
     private bool _isInGame;
     private bool _previewRequested;
+    private bool _resumeAfterRecovery;
     private RsTone? _last;
     private string _status = "";
     private bool _disposed;
@@ -84,6 +85,8 @@ public sealed class TonePreviewTargets : ObservableObject, IToneDesignerPreviewT
             OnPropertyChanged(nameof(IsClone));
             OnPropertyChanged(nameof(AsioNote));
             OnPropertyChanged(nameof(HasAsioNote));
+            OnPropertyChanged(nameof(InGameLoadFailure));
+            OnPropertyChanged(nameof(HasInGameLoadFailure));
             if (!value) SetStatus("");
             TargetChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -105,9 +108,7 @@ public sealed class TonePreviewTargets : ObservableObject, IToneDesignerPreviewT
         : _session.State == TonelabSessionState.Starting ? StartingReason()
         : _session.LastStatus?.Result is { Outcome: TonelabOutcome.UnsupportedVersion } old
             ? string.Format(CultureInfo.CurrentCulture, _loc["Dialog_Tones_InGameVersion"], old.Detail, "v" + TonelabProtocol.Version)
-        : _session.LastLaunchFailure == GameToneLaunchFailure.SteamNotRunning ? _loc["Dialog_Tones_InGameSteamNotRunning"]
-        : _session.LastLaunchFailure == GameToneLaunchFailure.StartTimedOut ? _loc["Dialog_Tones_InGameStartTimedOut"]
-        : _session.LastLaunchFailure != GameToneLaunchFailure.None ? _loc["Dialog_Tones_InGameLaunchFailed"]
+        : GameToneLaunchFailureText.ResourceKey(_session.LastLaunchFailure) is { } failed ? _loc[failed]
         : _session.CanLaunch ? _loc["Dialog_Tones_InGameNotRunning"]
         : _loc["Dialog_Tones_InGameNotConnected"];
 
@@ -129,6 +130,16 @@ public sealed class TonePreviewTargets : ObservableObject, IToneDesignerPreviewT
     public bool HasAsioNote => AsioNote.Length > 0;
 
     public bool HasInGameUnavailableReason => !CanUseInGame;
+
+    /// <summary>
+    ///     While Rocksmith is chosen and the game accepted a tone but never played it: says so, and that the game is
+    ///     restarting when the session recovers it. Reconnect restarts a game DotCharter started.
+    /// </summary>
+    public string InGameLoadFailure =>
+        !_isInGame || !_session.ToneLoadFailed ? ""
+        : _loc[_session.RecoveringToneLoad ? "Dialog_Tones_InGameLoadRecovering" : "Dialog_Tones_InGameLoadFailed"];
+
+    public bool HasInGameLoadFailure => InGameLoadFailure.Length > 0;
 
     public string Status { get => _status; private set => SetProperty(ref _status, value); }
 
@@ -192,7 +203,8 @@ public sealed class TonePreviewTargets : ObservableObject, IToneDesignerPreviewT
     };
 
     private string StartingReason() => _session.LaunchAttempt > 1
-        ? string.Format(CultureInfo.CurrentCulture, _loc["Dialog_Tones_InGameStartingRetry"], _session.LaunchAttempt, _session.MaxLaunchAttempts)
+        ? string.Format(CultureInfo.CurrentCulture, _loc[_session.RestartingAfterExit ? "Dialog_Tones_InGameStartingAgain" : "Dialog_Tones_InGameStartingRetry"],
+            _session.LaunchAttempt, _session.MaxLaunchAttempts)
         : _loc["Dialog_Tones_InGameStarting"];
 
     private string Format(string key, string arg) => string.Format(CultureInfo.CurrentCulture, _loc[key], arg);
@@ -246,6 +258,8 @@ public sealed class TonePreviewTargets : ObservableObject, IToneDesignerPreviewT
         OnPropertyChanged(nameof(CanUseInGame));
         OnPropertyChanged(nameof(InGameUnavailableReason));
         OnPropertyChanged(nameof(HasInGameUnavailableReason));
+        OnPropertyChanged(nameof(InGameLoadFailure));
+        OnPropertyChanged(nameof(HasInGameLoadFailure));
     }
 
     private void OnCompleted(object? sender, TonelabResult result)
@@ -279,7 +293,22 @@ public sealed class TonePreviewTargets : ObservableObject, IToneDesignerPreviewT
     {
         if (_disposed) return;
         RefreshAvailability();
+        // A restart for a failed tone load keeps Rocksmith chosen and sends the tone again once the game is back.
+        if (_isInGame && _session.RecoveringToneLoad)
+        {
+            _resumeAfterRecovery = true;
+            return;
+        }
+
+        if (_isInGame && CanUseInGame && _resumeAfterRecovery)
+        {
+            _resumeAfterRecovery = false;
+            if (_last is { } tone) _inGame.Apply(tone);
+            return;
+        }
+
         if (!_isInGame || CanUseInGame) return;
+        _resumeAfterRecovery = false;
         IsInGame = false;
         SetStatus(_loc["Dialog_Tones_InGameEnded"]);
     });

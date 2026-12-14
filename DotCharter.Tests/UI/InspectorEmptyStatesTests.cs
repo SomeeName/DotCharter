@@ -49,7 +49,7 @@ public sealed class InspectorEmptyStatesTests
 
         var logger = new FakeAppLogger();
         var vm = new SongOverviewViewModel(new ProjectState(), new HistoryService(logger), logger, FakeLocalization.English(),
-            DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy);
+            DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy, DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Presentation.Dialogs.IDialogs>().Proxy);
         Assert.Equal(FakeLocalization.English()["Inspector_Tones_None"], vm.TonesPanel.EmptyText);
         Assert.Equal(FakeLocalization.English()["Inspector_Sections_None"], vm.SectionsPanel.EmptyText);
         Assert.False(vm.TonesPanel.HasGroups);

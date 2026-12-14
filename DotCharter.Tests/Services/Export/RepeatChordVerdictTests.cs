@@ -75,6 +75,16 @@ public sealed class RepeatChordVerdictTests
             l.Add(1);
             return (l, l.Add(2, ShapeB), -1);
         },
+        // #1282: the same grip under another name (an unnamed copy) is another chord to the export.
+        [RepeatChordReason.SameGripOtherName] = () =>
+        {
+            var l = new Level();
+            var copy = Template(4, FretsA);
+            copy.Name = "";
+            l.Templates.Add(copy);
+            l.Add(1);
+            return (l, l.Add(2, 4, FretsA), -1);
+        },
         [RepeatChordReason.SingleString] = () =>
         {
             var l = new Level();

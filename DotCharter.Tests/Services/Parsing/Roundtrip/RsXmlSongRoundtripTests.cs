@@ -324,12 +324,30 @@ public sealed class RsXmlSongRoundtripTests : IDisposable
         var ser = new XmlChartSerializer();
         var path = TempPath("song.xml");
         var original = BuildRichProject();
+        // Export writes the slots the planner picks from the ticked tones; an A slot still ticked keeps its place.
+        original.Arrangements[0].ToneNames.Add("Tone_Base");
+        original.Arrangements[0].ToneNames.Add("Tone_A");
 
         ser.Save(path, original);
         var loaded = ser.Load(path);
 
         Assert.Equal("Tone_Base", loaded.Arrangements[0].ToneBase);
         Assert.Equal("Tone_A", loaded.Arrangements[0].ToneA);
+        Assert.Equal(["Tone_Base", "Tone_A"], loaded.Arrangements[0].ToneNames);
+    }
+
+    [Fact]
+    public void Save_DropsAnOldSlotThatIsNeitherTickedNorUsed()
+    {
+        var ser = new XmlChartSerializer();
+        var path = TempPath("song.xml");
+        var original = BuildRichProject();
+
+        ser.Save(path, original);
+        var loaded = ser.Load(path);
+
+        Assert.Equal("Tone_Base", loaded.Arrangements[0].ToneBase);
+        Assert.Equal("", loaded.Arrangements[0].ToneA);
     }
 
     [Fact]

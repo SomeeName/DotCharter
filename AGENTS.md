@@ -38,6 +38,7 @@ Validation, evidence and code style: change both together.
 | `DotCharter.Presentation.Fakes` | Fakes for gallery/tests; **`UI` never references it** |
 | `DotCharter.Mcp` | MCP server for AI apps and its named-pipe host; the only MCP SDK user ([mcp.md](docs/agents/services/mcp.md)) |
 | `DotCharter.McpBridge` | NativeAOT stdio bridge an AI app starts (`app\DotCharter.McpBridge.exe`); references nothing |
+| `DotCharter.Tone.Ai` | AI tone designer clients (Claude, Codex, OpenAI) + secret store; Anthropic SDK lives here |
 | `DotCharter.Tone.UI` | Rig UI + Fire design system |
 | `DotCharter.UI` | Avalonia app + composition root |
 | `DotCharter.RigLab` | Standalone rig app; NEVER references UI or Services |
@@ -46,7 +47,7 @@ Validation, evidence and code style: change both together.
 | `DotCharter.Tests` | xUnit (MTP); ~21,900 gate cases (+ ~120 in the release lane, `tools/ci/release-lane.json`); `UiPerfSmokeTests` run SEPARATELY |
 | `JuceSharp/` | **Git submodule** ([SomeeName/JuceSharp](https://github.com/SomeeName/JuceSharp), private): C# wrapper + native C++ engine |
 
-Dependency direction (bottom → top): `Core` → { `Analysis`, `Rendering`, `Tone` → `Services` } → `Presentation` → `UI`;
+Dependency direction (bottom → top): `Core` → { `Analysis`, `Rendering`, `Tone` → `Tone.Ai` → `Services` } → `Presentation` → `UI`;
 `Presentation` also references `Tone`; `Tone.UI` sits under `UI`/`RigLab`. `Analysis` stays Core + JuceSharp.Dsp, `Rendering` stays Core;
 neither may reference `Services`. `Localization` is a leaf. **The direction is a TEST** (`Infrastructure/AssemblyLayeringTests`):
 declare every dependency in the csproj ([guide-detail.md](docs/agents/guide-detail.md)).
@@ -62,7 +63,7 @@ dotnet test --project DotCharter.Tests\DotCharter.Tests.csproj --no-build --filt
 ```
 
 - **Two invocations are deliberate, not a hang** (process-global headless dispatcher); do not serialize the gate. `tools/agent/Invoke-Gate.ps1 -Headless` shards the WHOLE suite (one class: `-FilterClass "*Name"` without `-Headless`). It blocks a release, not a commit: run it after a view change.
-- **The gate is sharded too** (`Invoke-Gate.ps1 -Gate`; pinned to CPUs 8-15 unless `-AllCores`). **The default gate excludes the RELEASE LANE** (`tools/ci/release-lane.json`): run it with `-ReleaseLane` when you touch a lane class's subsystem; the merge train and `New-Release.ps1` always run it. `-Affected` is a loop aid, never the gate.
+- **The gate is sharded too** (`Invoke-Gate.ps1 -Gate`; every core at Normal priority by default (#1619); `-HalfCores` brings back the old half-PC plan, `-AllCores` is a no-op alias). **The default gate excludes the RELEASE LANE** (`tools/ci/release-lane.json`): run it with `-ReleaseLane` when you touch a lane class's subsystem; the merge train and `New-Release.ps1` always run it. `-Affected` is a loop aid, never the gate.
 - **On the private dev repos CI runs only when started by hand** (`gh workflow run build.yml --ref <branch>`; public repos: on push/PR); merges rest on the local gate + headless run. Public variant: `Invoke-Gate.ps1 -Public` (git-ignored `plugins/<name>/` are optional).
 - **Kill stray test hosts before rebuilding** (`testhost.exe`, `DotCharter.Tests.exe`, `JuceSharp.Tests.exe`): they hold DLLs and ASIO.
 
@@ -78,8 +79,8 @@ Detail: [guide-detail.md](docs/agents/guide-detail.md) (also XAML faults, DI), [
 - **Never a wall-clock assertion in the default gate.** Assert STRUCTURE, LOG timing.
 - **An unresolved DI registration is a DEAD FEATURE** (`UI/ServiceRegistrationReachabilityTests`).
 - **New third-party package/asset/tool/model ⇒ `THIRD-PARTY-NOTICES.md` entry** (`Infrastructure/ThirdPartyNoticeCoverageTests`).
+- **A type too big ⇒ redesign it into collaborators** with their own jobs, even if that rewrites the file; partial files, moved-out nested types and helpers that take their parent are not refactoring (size counts code only over the whole type; `Infrastructure/PartialTypeRatchetTests`, `ParentPassingLintTests`).
 - **DI traps** (`UI/AppServiceGraphTests`): an `IAsyncDisposable`-only singleton; a TRANSIENT `IDisposable` resolved from the ROOT provider.
-
 
 ## Code style
 
@@ -126,7 +127,7 @@ Detail: [stem-separation.md](docs/agents/services/stem-separation.md).
 ## Sub-guides
 
 Each project has its own `AGENTS.md`; read the one for the area you touch: `DotCharter.UI`, `.Services`
-(a router), `.Tone`, `.Tone.UI`, `.RigLab`, `.Core`, `.Analysis`, `.Rendering`, `.Localization`,
+(a router), `.Tone`, `.Tone.Ai`, `.Tone.UI`, `.RigLab`, `.Core`, `.Analysis`, `.Rendering`, `.Localization`,
 `.Presentation`, `.Presentation.Fakes`, `.Mcp`, `.McpBridge`, `.UI.Gallery`, `.Launcher`, `.Tests`; `JuceSharp/AGENTS.md` and
 `JuceSharp/src/JuceSharp/README.md` (native submodule); [docs/agents/claude-code.md](docs/agents/claude-code.md).
 
@@ -145,7 +146,7 @@ Details: [workflow.md](docs/agents/workflow.md) (section "GitHub workflow").
 
 ## Bounded agent work
 
-At most **three subagents**, only for independent tasks with explicit file ownership. Read MAP.md and the subtree guide once; return paths, symbols, evidence and next
+At most **two subagents**, only for independent tasks with explicit file ownership. Read MAP.md and the subtree guide once; return paths, symbols, evidence and next
 action, not raw logs. The orchestrator owns integration and gates. Loop: [workflow.md](docs/agents/workflow.md).
 
 ## Agent workflow gotchas

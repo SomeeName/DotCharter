@@ -44,13 +44,13 @@ public sealed class TonelabOfflineRendererTests
     }
 
     [Fact]
-    public async Task A_live_preview_routing_audio_refuses_the_whole_batch_and_nothing_reaches_the_game()
+    public async Task A_live_preview_that_cannot_be_paused_refuses_the_whole_batch_and_nothing_reaches_the_game()
     {
         var session = new FakeTonelabSession { State = TonelabSessionState.Ready, GameHoldsAudioDevice = false };
         session.RouteAudio(new object(), true);
         var renderer = new TonelabOfflineRenderer(session, null, ToneFiles);
 
-        Assert.Equal(GameRenderRefusals.LivePreview, renderer.Availability().Refusal);
+        Assert.True(renderer.Availability().CanRender);
         var results = await renderer.RenderAsync([0f, 1f], [GenerateFakes.MakeTone(GenerateFakes.AmpA, 10)], Ct);
 
         Assert.Equal(GameRenderRefusals.LivePreview, Assert.Single(results).Refusal);
@@ -66,6 +66,20 @@ public sealed class TonelabOfflineRendererTests
     public void Availability_names_why_the_game_cannot_render(TonelabSessionState state, bool ownDevice, string? refusal) =>
         Assert.Equal(refusal, new TonelabOfflineRenderer(new FakeTonelabSession { State = state, GameHoldsAudioDevice = ownDevice }, null, ToneFiles)
             .Availability().Refusal);
+
+    [Fact]
+    public async Task Connect_attaches_to_a_running_game_and_never_starts_one()
+    {
+        var running = new FakeTonelabSession { State = TonelabSessionState.Disconnected, GameHoldsAudioDevice = false, ProbeTo = TonelabSessionState.Ready, CanLaunch = true };
+        var none = new FakeTonelabSession { State = TonelabSessionState.Disconnected, CanLaunch = true };
+
+        var found = await new TonelabOfflineRenderer(running, null, ToneFiles).ConnectAsync(Ct);
+        var missing = await new TonelabOfflineRenderer(none, null, ToneFiles).ConnectAsync(Ct);
+
+        Assert.True(found.CanRender);
+        Assert.Equal(GameRenderRefusals.NotReady, missing.Refusal);
+        Assert.Equal(0, running.Launches + none.Launches);
+    }
 
     [Fact]
     public async Task A_route_claimed_mid_batch_marks_the_render_interrupted_and_the_rest_are_not_sent()
@@ -119,6 +133,111 @@ public sealed class TonelabOfflineRendererTests
         lease.Dispose();
         Assert.True(insert.IsOpen);
         Assert.True(session.IsRoutingAudio);
+    }
+
+    [Fact]
+    public async Task A_live_preview_is_paused_for_the_render_and_put_back_after_the_games_tone_is_restored()
+    {
+        using var game = new TonelabGameMock();
+        using var audio = game.CreateAudio(128);
+        var session = ReadyFor(game);
+        session.PausesPreviews = true;
+        var preview = new object();
+        session.RouteAudio(preview, true);
+
+        var results = await new TonelabOfflineRenderer(session, null, ToneFiles).RenderAsync([0f, 0.5f], [GenerateFakes.MakeTone(GenerateFakes.AmpA, 10)], Ct);
+
+        Assert.Null(Assert.Single(results).Refusal);
+        Assert.Same(preview, Assert.Single(session.Lease!.Paused));
+        Assert.Equal(1, session.Lease.RestoresBeforeResume);
+        Assert.True(session.Lease.Ended);
+        Assert.Contains(preview, session.RouteOwners);
+    }
+
+    [Fact]
+    public async Task The_clip_goes_in_only_after_the_load_is_confirmed_and_the_switch_has_settled()
+    {
+        using var game = new TonelabGameMock();
+        using var audio = game.CreateAudio(128);
+        var session = ReadyFor(game);
+        var time = new StepTimeProvider();
+
+        var render = new TonelabOfflineRenderer(session, null, ToneFiles, time)
+            .RenderAsync([0f, 0.5f], [GenerateFakes.MakeTone(GenerateFakes.AmpA, 10)], Ct);
+        var cap = DateTime.UtcNow.AddSeconds(60);
+        while (time.PendingTimers == 0 && !render.IsCompleted && DateTime.UtcNow < cap) await Task.Delay(1, Ct);
+
+        // The tone is applied and confirmed; the settle wait is armed and not one input block has gone to the game.
+        Assert.Single(session.AppliedFiles);
+        Assert.False(render.IsCompleted);
+        Assert.Equal(0u, audio.View.ReadUInt32(TonelabSharedMemoryMock.InWriteOffset));
+        time.Advance(TonelabOfflineRenderer.SwitchSettle);
+
+        Assert.NotNull(Assert.Single(await render.WaitAsync(TimeSpan.FromSeconds(60), Ct)).Samples);
+    }
+
+    [Theory]
+    [InlineData(TonelabToneLoadState.Failed, "fallback")]
+    [InlineData(TonelabToneLoadState.Unknown, "did not confirm")]
+    public async Task A_tone_the_game_does_not_confirm_is_refused_and_nothing_is_recorded(TonelabToneLoadState load, string detail)
+    {
+        using var game = new TonelabGameMock();
+        using var audio = game.CreateAudio(128);
+        var session = ReadyFor(game);
+        session.ToneLoad = load;
+
+        var result = Assert.Single(await new TonelabOfflineRenderer(session, null, ToneFiles)
+            .RenderAsync([0f, 0.5f], [GenerateFakes.MakeTone(GenerateFakes.AmpA, 10)], Ct));
+
+        Assert.Equal(GameRenderRefusals.ToneNotLoaded, result.Refusal);
+        Assert.Contains(detail, result.Detail, StringComparison.Ordinal);
+        Assert.Null(result.Samples);
+        Assert.Equal(1, session.Restores);
+    }
+
+    [Fact]
+    public async Task Waiting_for_the_game_lasts_while_it_restarts_and_ends_when_it_is_ready()
+    {
+        var session = new FakeTonelabSession { State = TonelabSessionState.Disconnected, GameHoldsAudioDevice = false, RecoveringToneLoad = true };
+        var time = new StepTimeProvider();
+        var renderer = new TonelabOfflineRenderer(session, null, ToneFiles, time);
+
+        var wait = renderer.WaitUntilReadyAsync(TimeSpan.FromMinutes(2), Ct);
+        await Polls(time, wait, 3);
+        Assert.False(wait.IsCompleted);
+        session.RecoveringToneLoad = false;
+        session.State = TonelabSessionState.Ready;
+
+        Assert.True((await Polls(time, wait, int.MaxValue)).CanRender);
+    }
+
+    [Fact]
+    public async Task Waiting_for_a_game_that_never_comes_back_gives_up_at_the_limit()
+    {
+        var session = new FakeTonelabSession { State = TonelabSessionState.Starting, GameHoldsAudioDevice = false };
+        var time = new StepTimeProvider();
+        var wait = new TonelabOfflineRenderer(session, null, ToneFiles, time).WaitUntilReadyAsync(TimeSpan.FromSeconds(1), Ct);
+
+        Assert.Equal(GameRenderRefusals.NotReady, (await Polls(time, wait, int.MaxValue)).Refusal);
+    }
+
+    // Lets up to count polls pass (each as soon as the wait has armed its timer); the 60 s cap only catches a hang.
+    private static async Task<GameRenderAvailability> Polls(StepTimeProvider time, Task<GameRenderAvailability> wait, int count)
+    {
+        var cap = DateTime.UtcNow.AddSeconds(60);
+        while (count > 0 && !wait.IsCompleted && DateTime.UtcNow < cap)
+        {
+            if (time.PendingTimers == 0)
+            {
+                await Task.Delay(1, Ct);
+                continue;
+            }
+
+            time.Advance(TonelabOfflineRenderer.ReadyPoll);
+            count--;
+        }
+
+        return count > 0 ? await wait.WaitAsync(TimeSpan.FromSeconds(60), Ct) : GameRenderAvailability.Ready;
     }
 
     private static FakeTonelabSession ReadyFor(TonelabGameMock game) =>

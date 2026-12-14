@@ -3,6 +3,7 @@ using DotCharter.Tone.Audio.Abstractions;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -263,7 +264,7 @@ public sealed class ChartEditorViewModelTests
 
             Transport = new TransportViewModel(Audio, State, config, FakeLocalization.KeysOnly());
             TrackContexts = new TrackContextRegistry(State, Selection);
-            Editor = new ChartEditorViewModel(State, Transport, History, Selection, Tempo, TrackContexts, FakeLocalization.KeysOnly());
+            Editor = new ChartEditorViewModel(State, Transport, History, Selection, Tempo, TrackContexts, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         }
 
         public ProjectState State { get; } = new();

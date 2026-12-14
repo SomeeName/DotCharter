@@ -25,7 +25,7 @@ namespace DotCharter.Services.Parsing.GuitarPro;
 /// </summary>
 internal static class GpHandShapeBuilder
 {
-    public static void BuildLetRingHandShapes(ChartLevel level, Arrangement arrangement,
+    public static void BuildLetRingHandShapes(IChordNamingPolicy policy, ChartLevel level, Arrangement arrangement,
         HashSet<FractionalPosition>? letRingPositions, GpChordDiagrams? diagrams = null,
         GpAuthoredFingering? authoredFingers = null, ChordNamingOptions? naming = null,
         HashSet<FractionalPosition>? otherRunPositions = null, GpBarTimeline? bars = null)
@@ -63,7 +63,7 @@ internal static class GpHandShapeBuilder
 
             if (frets.Count == 0) continue;
 
-            var template = FindOrCreateTemplate(arrangement, frets, diagrams, authoredFingers, naming);
+            var template = FindOrCreateTemplate(policy, arrangement, frets, diagrams, authoredFingers, naming);
             var first = run[0];
             var end = RunEnd(run, allOnsets, bars);
 
@@ -425,7 +425,7 @@ internal static class GpHandShapeBuilder
 
     /// <summary>Frets between the lowest and highest FRETTED note of one hand
     /// shape, above which the grip is not a hand position at all.</summary>
-    private const int MaxPlayableFretSpan = HandShapeGripFit.MaxFretSpan;
+    private const int MaxPlayableFretSpan = HandModel.WidestFittingGrip;
 
     /// <summary>Whether <paramref name="beat" /> plays a string the run already
     /// holds, at a DIFFERENT fret — the signal that the fret hand moved and the
@@ -451,7 +451,7 @@ internal static class GpHandShapeBuilder
     ///     chord already plays reuses that chord's template instead of adding a
     ///     duplicate.
     /// </summary>
-    private static ChordTemplate FindOrCreateTemplate(Arrangement arrangement, Dictionary<int, int> frets,
+    internal static ChordTemplate FindOrCreateTemplate(IChordNamingPolicy policy, Arrangement arrangement, Dictionary<int, int> frets,
         GpChordDiagrams? diagrams, GpAuthoredFingering? authoredFingers, ChordNamingOptions? naming)
     {
         foreach (var t in arrangement.ChordTemplates)
@@ -475,7 +475,7 @@ internal static class GpHandShapeBuilder
         // the tab's, and the fingering is marked authored for the FHP pass, as
         // ChordHandShapeBuilder does for a strum.
         var (authoredName, authoredGrip) = diagrams?.Borrow(frets) ?? (null, null);
-        template.Name = authoredName ?? NewChordNames.For(arrangement, template.Frets, naming);
+        template.Name = authoredName ?? NewChordNames.For(policy, arrangement, template.Frets, naming);
         if (authoredGrip != null)
         {
             foreach (var (stringIdx, finger) in authoredGrip) template.Fingers[stringIdx] = finger;

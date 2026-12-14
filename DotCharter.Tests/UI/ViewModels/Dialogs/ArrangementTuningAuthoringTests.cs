@@ -4,6 +4,7 @@ using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Dialogs;
 
@@ -49,14 +50,14 @@ public sealed class ArrangementTuningAuthoringTests
             var selection = new SelectionService();
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), State, config, FakeLocalization.KeysOnly());
             var editor = new ChartEditorViewModel(State, transport, history, selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly())
+                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default)
             {
                 CurrentChart = project.Chart,
                 ActiveArrangement = arrangement
             };
 
             _services = new ChartEditDialogServices(editor, history, State, config, FakeLocalization.English(),
-                logger);
+                logger, FixedChordNamingPolicy.Default);
             ViewModel = new ArrangementSettingsViewModel(_services, new DotCharter.Tests.Infrastructure.FakeReferencePitchService());
         }
 

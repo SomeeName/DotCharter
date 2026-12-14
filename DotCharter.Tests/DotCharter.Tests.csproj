@@ -17,6 +17,12 @@
         <DotCharterDeclarePlugins>true</DotCharterDeclarePlugins>
     </PropertyGroup>
 
+    <!-- #1656: a testhost gives memory back instead of letting gen2 grow while the box has RAM free.
+         Measured on the heaviest headless classes, one host: peak 2.34 GB -> 1.85 GB, +6 % time. -->
+    <ItemGroup>
+        <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+    </ItemGroup>
+
     <ItemGroup>
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
         <PackageReference Include="Microsoft.Testing.Extensions.HangDump" />
@@ -41,6 +47,7 @@
         <ProjectReference Include="..\JuceSharp\src\JuceSharp.AudioIo\JuceSharp.AudioIo.csproj" />
         <ProjectReference Include="..\DotCharter.Services\DotCharter.Services.csproj" />
         <ProjectReference Include="..\DotCharter.Tone\DotCharter.Tone.csproj" />
+        <ProjectReference Include="..\DotCharter.Tone.Ai\DotCharter.Tone.Ai.csproj" />
         <ProjectReference Include="..\DotCharter.Tone.UI\DotCharter.Tone.UI.csproj" />
         <ProjectReference Include="..\DotCharter.RigLab\DotCharter.RigLab.csproj" />
         <ProjectReference Include="..\DotCharter.UI\DotCharter.UI.csproj" />
@@ -90,6 +97,7 @@
              Compact JSON on one line - they are data, not something to read by eye;
              MatchScoreCalibrationTests is where they are explained. -->
         <None Include="Ai\Search\Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="Services\Audio\Dsp\Tones\Fixtures\*.wav" CopyToOutputDirectory="PreserveNewest" />
         <None Include="Core\Utilities\Fixtures\*.txt" CopyToOutputDirectory="PreserveNewest" />
         <None Include="Services\Export\Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
         <None Include="Services\Export\DynamicDifficulty\Fixtures\*.gz" CopyToOutputDirectory="PreserveNewest" />
@@ -135,6 +143,14 @@
         <Using Include="DotCharter.Tone.Infrastructure.Configuration" />
         <Using Include="DotCharter.Tone.Logging" />
         <Using Include="DotCharter.Services.State" />
+        <Using Include="DotCharter.Core.Catalogs" />
+        <Using Include="DotCharter.Core.Charts" />
+        <Using Include="DotCharter.Core.Chords" />
+        <Using Include="DotCharter.Core.Fretboard" />
+        <Using Include="DotCharter.Core.Keys" />
+        <Using Include="DotCharter.Core.Labels" />
+        <Using Include="DotCharter.Core.Signal" />
+        <Using Include="DotCharter.Core.Timing" />
         <Using Include="DotCharter.Core.Utilities" />
         <Using Include="DotCharter.Tests.Infrastructure" />
     </ItemGroup>

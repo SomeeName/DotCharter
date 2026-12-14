@@ -1,4 +1,3 @@
-using DotCharter.UI.Input.Tools.EventInteractionGestures;
 
 namespace DotCharter.Tests.UI.Input.Tools.EventInteractionGestures;
 

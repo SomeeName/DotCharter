@@ -1,3 +1,5 @@
+using DotCharter.Services.Export.Rocksmith;
+
 namespace DotCharter.Services.Editing.ChordShapes;
 
 /// <summary>One chord of a hand shape, in time order, with the grip it plays.</summary>
@@ -8,7 +10,12 @@ namespace DotCharter.Services.Editing.ChordShapes;
 ///     shapes for a chord that had none). Only an assigned chord is ever repointed, so a chord a
 ///     charter already pointed at a template keeps it.
 /// </param>
-public readonly record struct ShapeChord(Chord Chord, ChordTemplate Grip, bool Assigned);
+/// <param name="ShipsAsRepeat">
+///     True when, with every chord on its named grip, the export would ship this chord as the game's repeat box
+///     (<see cref="RepeatChords" />). Such a chord never gets the unnamed copy: the copy is another chord id to
+///     the export, which would cost the repeat. It plays whatever the chord before it plays.
+/// </param>
+public readonly record struct ShapeChord(Chord Chord, ChordTemplate Grip, bool Assigned, bool ShipsAsRepeat = false);
 
 /// <summary>The unnamed twins to add and the chords to repoint at them.</summary>
 public sealed record RepeatedChordNamePlan(
@@ -24,7 +31,13 @@ public sealed record RepeatedChordNamePlan(
 ///     same NAMED grip again points to an unnamed copy of it instead (same frets, fingers and flags, an
 ///     empty <see cref="ChordTemplate.Name" />, <see cref="ChordTemplate.Unnamed" /> so no automatic flow
 ///     names it back), reusing an unnamed twin the arrangement already holds. Every exporter writes an
-///     empty name as empty, so the game draws the repeat without a label, the way hand-made charts do.
+///     empty name as empty, so the game draws that chord without a label, the way hand-made charts do.
+///     <para>
+///         Never at the cost of a repeat: a chord that would ship as the game's repeat box keeps the
+///         template of the chord before it, because the copy is another chord id to the export and the game
+///         would draw the full chord instead. The repeat box shows no name anyway. Only a later chord that is
+///         not a repeat for another reason (a technique, a slide before it, and so on) gets the copy.
+///     </para>
 ///     <para>
 ///         Runs only where a flow assigns grips: Guitar Pro import and Generate hand shapes. Loading a
 ///         project never runs it, and a chord that already played a template is never repointed.
@@ -32,14 +45,8 @@ public sealed record RepeatedChordNamePlan(
 /// </summary>
 public static class RepeatedChordNames
 {
-    private static Func<bool> _enabled = static () => true;
-
-    /// <summary>Wires the setting; the app passes a read of its cached config. Unwired it is on.</summary>
-    public static void Configure(Func<bool> enabled) =>
-        _enabled = enabled ?? throw new ArgumentNullException(nameof(enabled));
-
-    /// <summary>Whether repeated names are blanked right now.</summary>
-    public static bool Enabled => _enabled();
+    /// <summary>Whether repeated names are blanked under <paramref name="policy" />.</summary>
+    public static bool IsEnabled(IChordNamingPolicy policy) => policy.NameOnlyFirstChordInHandShape;
 
     /// <summary>
     ///     The twins and repoints for <paramref name="shapes" /> (each one hand shape's chords in time order).
@@ -55,26 +62,41 @@ public static class RepeatedChordNames
         foreach (var shape in shapes)
         {
             var seen = new HashSet<ChordTemplate>(ReferenceEqualityComparer.Instance);
-            foreach (var (chord, grip, assigned) in shape)
+            ChordTemplate? previousGrip = null;
+            var previousId = -1;
+            foreach (var (chord, grip, assigned, shipsAsRepeat) in shape)
             {
-                if (seen.Add(grip) || !assigned || string.IsNullOrEmpty(grip.Name)) continue;
-                if (!twinOf.TryGetValue(grip, out var twin))
+                var id = grip.Id;
+                if (!seen.Add(grip) && assigned && !string.IsNullOrEmpty(grip.Name))
                 {
-                    twin = FindTwin(templates, grip) ?? FindTwin(twins, grip);
-                    if (twin == null)
-                    {
-                        twin = MintTwin(grip, nextId++);
-                        twins.Add(twin);
-                    }
-
-                    twinOf[grip] = twin;
+                    // A repeat follows the chord before it, named or copy, so the export writes one id for both.
+                    id = shipsAsRepeat
+                        ? ReferenceEquals(previousGrip, grip) ? previousId : grip.Id
+                        : TwinOf(grip, templates, twins, twinOf, ref nextId).Id;
+                    if (id != grip.Id) repoints.Add((chord, id));
                 }
 
-                repoints.Add((chord, twin.Id));
+                previousGrip = grip;
+                previousId = id;
             }
         }
 
         return new RepeatedChordNamePlan(twins, repoints);
+    }
+
+    private static ChordTemplate TwinOf(ChordTemplate grip, IReadOnlyCollection<ChordTemplate> templates,
+        List<ChordTemplate> twins, Dictionary<ChordTemplate, ChordTemplate> twinOf, ref int nextId)
+    {
+        if (twinOf.TryGetValue(grip, out var twin)) return twin;
+        twin = FindTwin(templates, grip) ?? FindTwin(twins, grip);
+        if (twin == null)
+        {
+            twin = MintTwin(grip, nextId++);
+            twins.Add(twin);
+        }
+
+        twinOf[grip] = twin;
+        return twin;
     }
 
     /// <summary>
@@ -86,6 +108,8 @@ public static class RepeatedChordNames
         var byId = new Dictionary<int, ChordTemplate>();
         foreach (var template in arrangement.ChordTemplates) byId.TryAdd(template.Id, template);
 
+        // Beats only time a repeat OUTSIDE a hand shape; every chord judged here sits inside one.
+        var repeats = RepeatChords.Compute(arrangement.ChordTemplates, level.Notes, level.Chords, level.HandShapes, []);
         var shapes = new List<IReadOnlyList<ShapeChord>>();
         foreach (var shape in level.HandShapes)
         {
@@ -93,7 +117,7 @@ public static class RepeatedChordNames
             foreach (var chord in level.Chords)
             {
                 if (chord.Position.CompareTo(shape.Position) < 0 || chord.Position.CompareTo(shape.EndPosition) >= 0) continue;
-                if (byId.TryGetValue(chord.TemplateId, out var grip)) chords.Add(new ShapeChord(chord, grip, true));
+                if (byId.TryGetValue(chord.TemplateId, out var grip)) chords.Add(new ShapeChord(chord, grip, true, repeats.Contains(chord)));
             }
 
             shapes.Add(chords);

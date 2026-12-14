@@ -31,6 +31,14 @@ internal sealed class McpChartScope
     public static ChartProject RequireProject(IMcpOpenChart chart) =>
         chart.Project ?? throw new McpToolException("no chart is open in DotCharter; open one and try again");
 
+    /// <summary>
+    ///     Why a quoted chart revision (project or arrangement) cannot be from this app run, or null when it can be. A
+    ///     revision read before DotCharter restarted is below every revision of this run (<see cref="ChartRevisionClock" />).
+    /// </summary>
+    public static string? EarlierRunReason(long quoted) => ChartRevisionClock.IsFromEarlierRun(quoted)
+        ? $"revision {quoted} is from before DotCharter restarted (revisions of this run are above {ChartRevisionClock.RunStart}); read the chart again"
+        : null;
+
     /// <summary>Resolves the arrangement (index and name must match) and the level (the shown one when null).</summary>
     public static McpChartScope Open(IMcpOpenChart chart, int index, string name, int? level)
     {

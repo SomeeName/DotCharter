@@ -8,6 +8,7 @@ using DotCharter.Services.Editing.Tracks;
 using DotCharter.Tests.Presentation.Dialogs;
 using DotCharter.UI.Input;
 using DotCharter.Tests.UI.Input.Tools;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.Input;
 
@@ -134,7 +135,7 @@ public sealed class FretAnchorSelectionTests
             RecordingProxy.Create<IHighwayEditingService>().Proxy, new FakeConfigurationService(),
             RecordingProxy.Create<ISelectLikeService>().Proxy, RecordingProxy.Create<IFingeringGenerationService>().Proxy,
             h.Editor.TrackContexts, RecordingProxy.Create<IPhraseCatalogService>().Proxy, new FakeAppLogger(),
-            FakeLocalization.KeysOnly());
+            FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
         coordinator.DeleteSelected(EditorFocusArea.NoteHighway);
 

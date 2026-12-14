@@ -58,6 +58,19 @@ its own copy of this guide for the reader's half.
   A Mac package is never plain, so without the
   TOC and Mac SNG keys there is none (#782, `RocksmithPlatformTargets`). With keys
   everything is as before.
+  **No save empties the keys (#1184).** A `JsonConfigurationService` writes only to
+  the file it loaded its config from (a test root released under a live service
+  once let a fresh config replace the user's whole file), and a save whose config
+  holds no keys keeps the ones already in the file (`KeepKeysOnDisk`). A backup
+  restore keeps this machine's key where the backup's is empty
+  (`AppConfigBackupFilter.KeepLocalKeysOverEmpty`). Pinned by
+  `AppConfigKeysSurviveEveryWriterTests`. When the keys are gone although the
+  fingerprint record says they were set (`IConfigurationService.RocksmithKeysRemoved`,
+  `RocksmithKeys.WereRemoved`), the status bar says so once at start
+  (`Status_PackageKeysRemoved`) and a refused package shows
+  `Library_PackageKeysRemoved` instead of `Library_PackageUnreadable`
+  (`Library/LibraryReadErrorText`, used by the song browser and the tone import).
+  Both name appconfig.json and a backup of it, never the section or a value.
   **The values are secrets.** `Diagnostics/SensitiveTextRedactor` blanks
   `PsarcToc` / `SngPc` / `SngMac` (and the old `psarc-toc` / `sng-pc` / `sng-mac`
   lines) to the closing quote or end of line, so the diagnostics bundle's
@@ -68,9 +81,9 @@ its own copy of this guide for the reader's half.
   user's own archive, not a support export.
   Tests: the test assembly's module initializer
   (`DotCharter.Tests/Infrastructure/TestRocksmithKeys.cs`) pins the process to the
-  owner's real keys when present (`DOTCHARTER_RS_KEYS` naming an appconfig.json or
-  an old key file, else the product's appconfig.json, else an old key file beside
-  it — read only), else to SYNTHETIC keys; a test that opens stock packages calls
+  owner's real keys when `DOTCHARTER_RS_KEYS` names an appconfig.json or an old
+  key file (read only; a COPY outside the user's config folder, which tests never
+  read, #1196), else to SYNTHETIC keys; a test that opens stock packages calls
   `TestRocksmithKeys.RequireRealKeys()` and skips without them
   (`RocksmithKeysTests` covers the no-key paths with synthetic keys,
   `AppConfigRocksmithKeysTests` the config, validation and migration). The real
@@ -711,7 +724,7 @@ its own copy of this guide for the reader's half.
     `Library/Cache/LibraryDeviceRateAudio`. The engine UPsamples a song below
     the device rate on every open (44.1 kHz Rocksmith audio on a 48 kHz
     interface: ~0.3-0.4 s of a ~0.5-0.7 s open). After a library song opens,
-    `ProjectSessionService.LoadAudioFile` schedules `ScheduleConversion` at the
+    `ProjectAudioLoader.LoadAudioFile` schedules `ScheduleConversion` at the
     engine's current rate in the background; the result REPLACES `<id>.wav`.
     - **What is stored is exactly what the engine holds:** `dca_convert_audio_for_device`
       (JuceSharp ABI v43) runs the engine's own decode, upsampler and 16-bit
@@ -1021,7 +1034,7 @@ its own copy of this guide for the reader's half.
   `TestData/EOF`, nothing sits above its phrase's max, and the top level of a
   29-level Lead holds one phrase of 32). In the chart every `ChartLevel` is the
   whole song at that difficulty, so the HARDEST level is the whole song at its
-  hardest (`DotCharter.Core/Utilities/ChartLevels.Hardest`; `Levels[0]` is the thinnest
+  hardest (`DotCharter.Core/Charts/ChartLevels.Hardest`; `Levels[0]` is the thinnest
   reduction, never "the chart").
   - **Import, both paths:** the package reader keeps EVERY SNG level (it used
     to build ONE merged level, which made Live Play's dynamic difficulty inert on

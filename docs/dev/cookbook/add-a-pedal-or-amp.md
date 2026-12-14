@@ -34,9 +34,9 @@ submodule pointer in DotCharter. See the last step of
    `DotCharter.Tone/Audio/Dsp/RsToneConversion/DcRigTargetCatalog.cs`. The ranges
    must match the native ones exactly; `DcRigTargetCatalogTests` compares them with
    the built DLL.
-6. **Dress it.** In `DotCharter.Tone.UI/Controls/Dsp/DspModuleVisuals.cs` give the
+6. **Dress it.** In `DotCharter.Tone.UI/Logic/DspModuleVisuals.cs` give the
    id a category and a unique accent colour. In
-   `DotCharter.Tone.UI/Controls/Dsp/GearCuration.cs` put the id in the `Order` list
+   `DotCharter.Tone.UI/Logic/GearCuration.cs` put the id in the `Order` list
    inside its family, or it sorts last. Faces are drawn in code; there are no
    bitmaps to add.
 7. **Strings.** The display name comes from the native row. Only extra UI text needs

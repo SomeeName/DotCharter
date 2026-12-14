@@ -124,7 +124,7 @@ public sealed class FixedTokenReferenceTests
             @"Resources\s*\[[^\]]+\]\s*=(?![=>])|Resources\.(?:Add|Remove|TryAdd|Clear)\s*\(|" +
             @"MergedDictionaries\.(?:Add|Insert|Remove|RemoveAt|Clear)\s*\(|\.Resources\s*=(?![=>])");
         var writers = ProductFiles(root, "*.cs")
-            .Where(f => writer.IsMatch(SourceText.StripComments(File.ReadAllText(Path.Combine(root, f)))))
+            .Where(f => writer.IsMatch(SourceText.StripComments(RepoSnapshot.ReadAllText(Path.Combine(root, f)))))
             .Order(StringComparer.Ordinal)
             .ToList();
         Assert.Equal(RuntimeResourceWriters.Order(StringComparer.Ordinal), writers);
@@ -250,7 +250,7 @@ public sealed class FixedTokenReferenceTests
     /// <summary>The file with its comments blanked to their line breaks, so a
     /// reported line number is the real one.</summary>
     private static string Markup(string relative) =>
-        Regex.Replace(File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), relative)), "<!--.*?-->",
+        Regex.Replace(RepoSnapshot.ReadAllText(Path.Combine(TestPaths.RepoRoot(), relative)), "<!--.*?-->",
             m => new string('\n', m.Value.Count(c => c == '\n')), RegexOptions.Singleline);
 
     private static string? ProjectOf(string assembly) => assembly switch
@@ -263,7 +263,7 @@ public sealed class FixedTokenReferenceTests
     private static IEnumerable<string> ProductFiles(string root, string pattern) =>
         Directory.EnumerateDirectories(root, "DotCharter.*")
             .Where(p => Path.GetFileName(p) != "DotCharter.Tests")
-            .SelectMany(p => Directory.EnumerateFiles(p, pattern, SearchOption.AllDirectories))
+            .SelectMany(p => RepoSnapshot.EnumerateFiles(p, pattern, SearchOption.AllDirectories))
             .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
             .Where(f => !f.Contains("/bin/", StringComparison.Ordinal) && !f.Contains("/obj/", StringComparison.Ordinal));
 }

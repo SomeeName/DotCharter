@@ -63,21 +63,22 @@ internal static class UiSourceTree
     {
         var mirror = Mirror(dir);
         var first = Directory.Exists(dir) || mirror is null
-            ? Directory.EnumerateFiles(dir, pattern, option)
+            ? RepoSnapshot.Listing(dir, pattern, option.ToString(), () => Directory.EnumerateFiles(dir, pattern, option))
             : [];
         return mirror is not null && Directory.Exists(mirror)
-            ? first.Concat(Directory.EnumerateFiles(mirror, pattern, option))
+            ? first.Concat(RepoSnapshot.Listing(mirror, pattern, option.ToString(), () => Directory.EnumerateFiles(mirror, pattern, option)))
             : first;
     }
 
     public static IEnumerable<string> EnumerateFiles(string dir, string pattern, EnumerationOptions options)
     {
+        var signature = $"{options.RecurseSubdirectories}|{options.MatchType}|{options.MatchCasing}|{options.AttributesToSkip}|{options.IgnoreInaccessible}|{options.MaxRecursionDepth}|{options.ReturnSpecialDirectories}";
         var mirror = Mirror(dir);
         var first = Directory.Exists(dir) || mirror is null
-            ? Directory.EnumerateFiles(dir, pattern, options)
+            ? RepoSnapshot.Listing(dir, pattern, signature, () => Directory.EnumerateFiles(dir, pattern, options))
             : [];
         return mirror is not null && Directory.Exists(mirror)
-            ? first.Concat(Directory.EnumerateFiles(mirror, pattern, options))
+            ? first.Concat(RepoSnapshot.Listing(mirror, pattern, signature, () => Directory.EnumerateFiles(mirror, pattern, options)))
             : first;
     }
 
@@ -106,7 +107,21 @@ internal static class UiSourceTree
         return Path.GetRelativePath(uiDir, full);
     }
 
-    public static string ReadAllText(string path) => File.ReadAllText(Resolve(path));
+    public static string ReadAllText(string path)
+    {
+        var resolved = Resolve(path);
+        if (!RepoSnapshot.UnderRepoRoot(resolved)) return File.ReadAllText(resolved);
+        var relative = Path.GetRelativePath(RepoSnapshot.Root, resolved).Replace('\\', '/');
+        return RepoSnapshot.RawText(relative) ?? File.ReadAllText(resolved);
+    }
 
-    public static string[] ReadAllLines(string path) => File.ReadAllLines(Resolve(path));
+    public static string[] ReadAllLines(string path)
+    {
+        var resolved = Resolve(path);
+        if (!RepoSnapshot.UnderRepoRoot(resolved)) return File.ReadAllLines(resolved);
+        var lines = new List<string>();
+        using var reader = new StringReader(ReadAllText(path));
+        while (reader.ReadLine() is { } line) lines.Add(line);
+        return [.. lines];
+    }
 }

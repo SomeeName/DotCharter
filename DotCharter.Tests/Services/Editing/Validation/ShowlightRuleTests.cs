@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.ChordShapes;
 namespace DotCharter.Tests.Services.Editing.Validation;
 
 public sealed class ShowlightRuleTests
@@ -34,7 +35,7 @@ public sealed class ShowlightRuleTests
     [Theory]
     [InlineData(null)]
     [InlineData(5500.0)]
-    public void MissingClosingFogChange_WarnsAtTheLastFog(double? audioLengthMs)
+    public void MissingClosingFogChange_PointsAtTheAudioEndAndNamesTheColour(double? audioLengthMs)
     {
         var project = CreateProject();
         project.Showlights.Add(new Showlight { Type = "FOG_BLUE", Position = new FractionalPosition(6) });
@@ -45,7 +46,77 @@ public sealed class ShowlightRuleTests
         var finding = Assert.Single(ShowlightFindings(project, audioLengthMs));
         Assert.Equal("Validation_ShowlightsClosingFog", finding.MessageKey);
         Assert.Equal(ArrangementIssueSeverity.Warning, finding.Severity);
-        Assert.Equal(3000, finding.TimeMs);
+        Assert.Equal(5500, finding.TimeMs);
+        Assert.Equal(["Blue"], finding.MessageArgs);
+        Assert.Contains("after the audio ends", finding.Message, StringComparison.Ordinal);
+        Assert.Contains("(Blue)", finding.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ClosingFogDefaultFix_AddsAnotherColourAtTheAudioEnd_AndClearsTheFinding()
+    {
+        var project = CreateProject();
+        project.Showlights.Add(new Showlight { Type = "FOG_GREEN", Position = new FractionalPosition(2) });
+        project.Showlights.Add(new Showlight { Type = "FOG_BLUE", Position = new FractionalPosition(6) });
+        project.Showlights.Add(new Showlight { Type = "BEAMS_OFF", Position = new FractionalPosition(1) });
+        var finding = Assert.Single(ShowlightFindings(project, 5000));
+
+        var action = IssueFixPlanner.Default(FixedChordNamingPolicy.Default, finding, project.Arrangements[0], null, project.Beats, project);
+
+        Assert.NotNull(action);
+        action.Execute();
+        var added = Assert.Single(project.Showlights, light => light.Position == new FractionalPosition(10));
+        Assert.Equal("FOG_GREEN", added.Type);
+        Assert.Empty(ShowlightFindings(project, 5000));
+        action.Undo();
+        Assert.Equal(3, project.Showlights.Count);
+    }
+
+    [Fact]
+    public void ClosingFogDefaultFix_WhenTheOnlyColourIsTheLast_PicksAnotherOne()
+    {
+        var project = CreateProject();
+        project.Showlights.Add(new Showlight { Type = "FOG_GREEN", Position = new FractionalPosition(2) });
+        project.Showlights.Add(new Showlight { Type = "BEAMS_OFF", Position = new FractionalPosition(1) });
+        var finding = Assert.Single(ShowlightFindings(project));
+
+        var fix = ShowlightFixes.ClosingFog(finding, project);
+
+        Assert.NotNull(fix);
+        Assert.Equal("Pink", fix.Colour);
+        fix.Action.Execute();
+        Assert.Empty(ShowlightFindings(project));
+    }
+
+    [Fact]
+    public void ShowlightsAfterTheLastBeat_WarnOnceAtTheFirstOfThem()
+    {
+        var project = CreateProject();
+        project.Showlights.Add(new Showlight { Type = "FOG_GREEN", Position = new FractionalPosition(2) });
+        project.Showlights.Add(new Showlight { Type = "BEAMS_OFF", Position = new FractionalPosition(1) });
+        project.Showlights.Add(new Showlight { Type = "FOG_BLUE", Position = new FractionalPosition(11) });
+        project.Showlights.Add(new Showlight { Type = "FOG_RED", Position = new FractionalPosition(12) });
+        project.Showlights.Add(new Showlight { Type = "BEAMS_BLUE", Position = new FractionalPosition(14) });
+
+        var finding = Assert.Single(Validate(project), issue => issue.Type == ArrangementIssueType.ShowlightAfterLastBeat);
+
+        Assert.Equal("D130", finding.Code);
+        Assert.Equal(ArrangementIssueSeverity.Warning, finding.Severity);
+        Assert.Equal(6000, finding.TimeMs);
+        Assert.Equal([2], finding.MessageArgs);
+    }
+
+    [Fact]
+    public void ShowlightsUpToTheLastBeat_DoNotWarnAboutTheBeatMap() =>
+        Assert.DoesNotContain(Validate(ClosedProject()), issue => issue.Type == ArrangementIssueType.ShowlightAfterLastBeat);
+
+    private static ChartProject ClosedProject()
+    {
+        var project = CreateProject();
+        project.Showlights.Add(new Showlight { Type = "FOG_GREEN", Position = new FractionalPosition(2) });
+        project.Showlights.Add(new Showlight { Type = "BEAMS_OFF", Position = new FractionalPosition(1) });
+        project.Showlights.Add(new Showlight { Type = "FOG_BLUE", Position = new FractionalPosition(11) });
+        return project;
     }
 
     [Fact]

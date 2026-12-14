@@ -1,5 +1,5 @@
+using DotCharter.Services.Editing.Selection;
 using System.Text.RegularExpressions;
-using DotCharter.UI.ViewModels.Editor;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -24,7 +24,7 @@ public sealed class InspectorVibratoDepthTests
     {
         var note = new GuitarNote { Vibrato = true, VibratoStrength = 80 };
 
-        InspectorViewModel.SetVibrato(note, false);
+        SoundVibrato.Set(note, false);
 
         Assert.False(note.Vibrato);
         Assert.Equal(0, note.VibratoStrength);
@@ -35,7 +35,7 @@ public sealed class InspectorVibratoDepthTests
     {
         var chordNote = new ChordNote { StringIndex = 2, Vibrato = true, VibratoStrength = 120 };
 
-        InspectorViewModel.SetVibrato(chordNote, false);
+        SoundVibrato.Set(chordNote, false);
 
         Assert.False(chordNote.Vibrato);
         Assert.Equal(0, chordNote.VibratoStrength);
@@ -48,13 +48,13 @@ public sealed class InspectorVibratoDepthTests
     {
         var note = new GuitarNote { Vibrato = false, VibratoStrength = 120 };
 
-        InspectorViewModel.SetVibrato(note, true);
+        SoundVibrato.Set(note, true);
 
         Assert.True(note.Vibrato);
         Assert.Equal(120, note.VibratoStrength);
 
         var fresh = new GuitarNote();
-        InspectorViewModel.SetVibrato(fresh, true);
+        SoundVibrato.Set(fresh, true);
         Assert.Equal(0, fresh.VibratoStrength);
     }
 
@@ -68,11 +68,12 @@ public sealed class InspectorVibratoDepthTests
     public void NoInspectorPartial_WritesTheVibratoFlagOutsideThatWriter()
     {
         var src = InspectorSource();
-        var writer = BodyOf(src, "internal static void SetVibrato(IGuitarSound sound, bool on)");
+        var writer = BodyOf(File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Services", "Editing", "Selection", "SoundVibrato.cs")),
+            "public static void Set(IGuitarSound sound, bool on)");
         Assert.Contains("sound.Vibrato = on;", writer);
         Assert.Contains("if (!on) sound.VibratoStrength = 0;", writer);
 
-        var offenders = Regex.Matches(src.Replace(writer, ""), @"\.Vibrato\s*=")
+        var offenders = Regex.Matches(src, @"\.Vibrato\s*=")
             .Select(m => m.Value)
             .ToList();
         Assert.True(offenders.Count == 0,

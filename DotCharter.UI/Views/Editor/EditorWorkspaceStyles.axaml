@@ -203,27 +203,25 @@
         <Setter Property="ClipToBounds" Value="True" />
     </Style>
 
-    <!-- The minimap's own gutter cell: `SONG MAP` over `4:12 · 84 BARS`. It is
-         the same 160 px, the same sunken floor and the same right-edge seam as
+    <!-- The minimap's own gutter cell: a short `MAP` over `4:12`, with the full
+         name and the bar count as its tooltip. It is the same width
+         (TimelineGutterMetrics), the same sunken floor and the same right-edge seam as
          `Border.TrackRail` above it, because it IS that column continuing past
          the ruler — the design draws one unbroken left edge down the whole
          timeline, and a caption cell that agreed on the width but not on the
          surface would read as a second, unrelated panel. -->
-    <!-- Padding: three short lines (eyebrow, length, bars) in a 52 px strip leave no room for the
-         nav row's 10 px top and bottom; FirePadMenuTop's 11,6 is the tightest inset the ladder has. -->
+    <!-- Padding: the narrow column has room for 6 px a side, close to the left edge the gutter's
+         labels use above it. -->
     <Style Selector="Border.SongMapCaption">
         <Setter Property="Background" Value="{DynamicResource FireSurfaceSunken}" />
         <Setter Property="BorderBrush" Value="{DynamicResource FireBorderSeam}" />
         <Setter Property="BorderThickness" Value="0,0,1,0" />
-        <Setter Property="Padding" Value="{StaticResource FirePadMenuTop}" />
+        <Setter Property="Padding" Value="{StaticResource FirePadTag}" />
         <Setter Property="ClipToBounds" Value="True" />
     </Style>
-    <!-- The facts: the song's length, then its bars, one per line. Mono, because
-         they are MEASUREMENTS sitting next to the map they measure. One line
-         never fit the 118 px cell ("3:03 · 156 bars" printed "3:03 · 156 …",
-         2026-09-23), so the view model breaks the line (SongMapCaption.Describe's
-         separator) and the size is the mono status size. Still trimmed, for a
-         very long German or Japanese count. -->
+    <!-- The song's length. Mono, because it is a MEASUREMENT sitting next to the map
+         it measures. The bar count does not fit the narrow cell in every language,
+         so it is in the cell's tooltip. Still trimmed, for a song over ten hours. -->
     <Style Selector="Border.SongMapCaption TextBlock.SongMapFacts">
         <Setter Property="FontFamily" Value="{StaticResource FireFontMono}" />
         <Setter Property="FontSize" Value="{StaticResource FireSizeMicro}" />

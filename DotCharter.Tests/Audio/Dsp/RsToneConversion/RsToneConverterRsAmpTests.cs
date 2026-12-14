@@ -46,7 +46,7 @@ public sealed class RsToneConverterRsAmpTests
         Assert.Equal("rsamp", amp.ModuleTypeId);
         Assert.Equal(model, amp.Params["model"]);
         for (var i = 0; i < row.Knobs.Count; i++)
-            Assert.Equal(0.3f, amp.Params[RsToneConverter.RsAmpKnobParams[i]], 1e-4f);
+            Assert.Equal(0.3f, amp.Params[RsAmpMapper.RsAmpKnobParams[i]], 1e-4f);
         Assert.Equal(row.Knobs.Count + 1, amp.Params.Count);
     }
 

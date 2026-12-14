@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Text;
+using Avalonia.Threading;
 using DotCharter.Localization;
 using DotCharter.Services.Editing;
 using DotCharter.Tone.Infrastructure.Storage;
@@ -26,12 +27,10 @@ namespace DotCharter.Tests.Perf;
 ///         <c>dotnet test --filter FullyQualifiedName~StartupProfile</c>.
 ///     </para>
 ///     <para>
-///         <b>Read round 1 only.</b> Every round constructs a fresh
-///         <c>JuceAudioPlaybackService</c>, so from round 2 on there are several
-///         live JUCE engines in the process and anything that touches the native
-///         engine reads several times too slow. Rounds 2+ are useful for exactly
-///         one thing: telling JIT/static-init (huge in round 1, gone afterwards)
-///         apart from real work (flat across rounds).
+///         <b>Read round 1 only.</b> Rounds 2+ are useful for exactly one
+///         thing: telling JIT/static-init (huge in round 1, gone afterwards)
+///         apart from real work (flat across rounds). Each round disposes its
+///         container when it is done, so no round leaves an app behind.
 ///     </para>
 ///     <para>
 ///         No assertions — it is a measurement tool, not a gate. Wall-clock
@@ -64,7 +63,7 @@ public sealed class StartupProfileUiPerfSmokeTests(ITestOutputHelper o)
             for (var round = 1; round <= Rounds; round++)
             {
                 sb.AppendLine($"################ ROUND {round} " +
-                              (round == 1 ? "(the one to read) " : "(extra JUCE engines live — JIT check only) ") +
+                              (round == 1 ? "(the one to read) " : "(JIT check only) ") +
                               "################");
                 ProfileOnce(sb);
             }
@@ -131,6 +130,16 @@ public sealed class StartupProfileUiPerfSmokeTests(ITestOutputHelper o)
         sb.AppendLine();
         sb.AppendLine($"TOTAL exclusive across all constructors: {snapshot.Sum(r => r.ExclusiveMs):0.0} ms");
         sb.AppendLine();
+
+        // Release the round's app. Its view models subscribe to process-wide
+        // singletons (LocalizationService.Instance among them) and only let go in
+        // their Dispose, so an undisposed container stays reachable for the rest of
+        // the test host: about 43 MB a round (#1688).
+        // Window first, as HeadlessAppFixture releases one, then the work the round
+        // queued, so nothing reaches into the container once it is gone.
+        window.ReleaseForIsolatedTeardown();
+        Dispatcher.UIThread.RunJobs();
+        provider.Dispose();
     }
 
     /// <summary>Mirrors what the composition root resolves, in its order. Keep it

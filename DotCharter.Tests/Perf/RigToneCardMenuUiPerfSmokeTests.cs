@@ -8,7 +8,7 @@ using Avalonia.VisualTree;
 using DotCharter.Tone.Audio.Dsp;
 using DotCharter.Tone.Audio.Dsp.Presets;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 using DotCharter.Tone.UI.Views.PlayMode;
 using DotCharter.Localization;
@@ -62,7 +62,7 @@ public sealed class RigToneCardMenuUiPerfSmokeTests(ITestOutputHelper output)
         var metadata = new JuceDspChainService();
         metadata.LoadCatalog();
         var catalogue = metadata.Catalog;
-        Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+        NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
 
         var chain = new FakeDspChainService(catalogue);
         using var rig = TestRigBuilders.Pedalboard(
@@ -83,24 +83,13 @@ public sealed class RigToneCardMenuUiPerfSmokeTests(ITestOutputHelper output)
         try
         {
             rig.IsBrowserOpen = true;
-            Settle(window);
+            HeadlessSettle.Settle(window);
             body(view, view.FindControl<RigTonesView>("RigTonesMode")!, rig, window);
         }
         finally
         {
             window.Close();
         }
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var round = 0; round < 3; round++)
-        {
-            for (var pass = 0; pass < 3; pass++) window.UpdateLayout();
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        }
-
-        window.UpdateLayout();
     }
 
     private static Control Find(Visual root, string name) =>
@@ -117,7 +106,7 @@ public sealed class RigToneCardMenuUiPerfSmokeTests(ITestOutputHelper output)
         var at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
         window.MouseDown(at, MouseButton.Right);
         window.MouseUp(at, MouseButton.Right);
-        Settle(window);
+        HeadlessSettle.Settle(window);
     }
 
     private static MenuItem Item(ContextMenu menu, string name) =>
@@ -205,7 +194,7 @@ public sealed class RigToneCardMenuUiPerfSmokeTests(ITestOutputHelper output)
                 // the reason, as the player sees it on hovering a disabled item
                 var edit = Item(menu, "RigToneCardEdit");
                 ToolTip.SetIsOpen(edit, true);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Capture(window, "tone-card-menu-builtin-reason.png");
                 ToolTip.SetIsOpen(edit, false);
             }
@@ -223,7 +212,7 @@ public sealed class RigToneCardMenuUiPerfSmokeTests(ITestOutputHelper output)
         {
             var card = CardButton(view, "u2");
             card.RaiseEvent(new ContextRequestedEventArgs());
-            Settle(window);
+            HeadlessSettle.Settle(window);
 
             var menu = tones.CardMenu;
             Assert.NotNull(menu);
@@ -244,7 +233,7 @@ public sealed class RigToneCardMenuUiPerfSmokeTests(ITestOutputHelper output)
             var delete = Item(menu, "RigToneCardDelete");
             delete.Command!.Execute(delete.CommandParameter);
             menu.Close();
-            Settle(window);
+            HeadlessSettle.Settle(window);
 
             var dialog = Find(view, "RigBrowserDeleteDialog");
             AssertMeasured(dialog, "the delete confirmation");
@@ -263,7 +252,7 @@ public sealed class RigToneCardMenuUiPerfSmokeTests(ITestOutputHelper output)
             Capture(window, "tone-card-delete-confirm.png");
 
             ((Button)Find(view, "RigDeleteDialogCancel")).Command!.Execute(null);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.False(dialog.IsVisible, "Cancel did not close the confirmation");
             Assert.Contains(rig.Browser.Cards, c => c.Id == "u5");
         }, userRail: true), TestContext.Current.CancellationToken);
@@ -278,7 +267,7 @@ public sealed class RigToneCardMenuUiPerfSmokeTests(ITestOutputHelper output)
             var edit = Item(menu, "RigToneCardEdit");
             edit.Command!.Execute(edit.CommandParameter);
             menu.Close();
-            Settle(window);
+            HeadlessSettle.Settle(window);
 
             var dialog = Find(view, "RigBrowserSaveDialog");
             AssertMeasured(dialog, "the edit dialog");

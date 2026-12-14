@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.Fingering;
 
 namespace DotCharter.Services.Editing.Improvement;
@@ -24,7 +25,7 @@ namespace DotCharter.Services.Editing.Improvement;
 ///         SHARED). Mints are collected in <see cref="Created" /> for the caller to add.
 ///     </para>
 /// </summary>
-internal sealed class ChordReductionPlanner(Arrangement arrangement, ArrangementFingeringStyle? songStyle)
+internal sealed class ChordReductionPlanner(IChordNamingPolicy policy, Arrangement arrangement, ArrangementFingeringStyle? songStyle)
 {
     /// <summary>
     ///     <c>JoinDepth[size - 2][position - 1]</c>: the depth (0 = easiest level, 1 = hardest) from
@@ -89,7 +90,7 @@ internal sealed class ChordReductionPlanner(Arrangement arrangement, Arrangement
         if (!_resolved.TryGetValue(key, out var template))
         {
             _byId.TryGetValue(chord.TemplateId, out var source);
-            template = ChordTemplateResolver.ResolveReduced(arrangement, source, frets, Created, songStyle);
+            template = ChordTemplateResolver.ResolveReduced(policy, arrangement, source, frets, Created, songStyle);
             _resolved[key] = template;
         }
 

@@ -21,15 +21,26 @@
                          IsChecked="{Binding IsInGame, Mode=TwoWay}" IsEnabled="{Binding CanUseInGame}"
                          Content="{localization:Loc Dialog_Tones_PreviewTargetInGame}" />
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource FireSpaceSmPlus}"
-                    IsVisible="{Binding HasInGameUnavailableReason}">
+        <!-- The reason wraps on its own line at the panel's width and its two actions sit on the
+             row below: side by side, the 320 px panel cut "Start Rocksmith" off (#1230). -->
+        <StackPanel IsVisible="{Binding HasInGameUnavailableReason}">
             <TextBlock Theme="{DynamicResource DlgHintText}" x:Name="InGameReason" Classes="DlgHint" TextWrapping="Wrap"
-                       MaxWidth="240" Text="{Binding InGameUnavailableReason}" />
-            <Button x:Name="InGameLaunch" Theme="{DynamicResource FirePopoverLinkButton}" Classes="FirePopoverLink"
-                    IsVisible="{Binding CanLaunch}"
-                    Command="{Binding LaunchCommand}"
-                    Content="{localization:Loc Dialog_Tones_InGameLaunch}" />
-            <Button x:Name="InGameReconnect" Theme="{DynamicResource FirePopoverLinkButton}" Classes="FirePopoverLink"
+                       Text="{Binding InGameUnavailableReason}" />
+            <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource FireSpaceSmPlus}">
+                <Button x:Name="InGameLaunch" Theme="{DynamicResource FirePopoverLinkButton}" Classes="FirePopoverLink"
+                        IsVisible="{Binding CanLaunch}"
+                        Command="{Binding LaunchCommand}"
+                        Content="{localization:Loc Dialog_Tones_InGameLaunch}" />
+                <Button x:Name="InGameReconnect" Theme="{DynamicResource FirePopoverLinkButton}" Classes="FirePopoverLink"
+                        Command="{Binding ReconnectCommand}"
+                        Content="{localization:Loc Dialog_Tones_InGameReconnect}" />
+            </WrapPanel>
+        </StackPanel>
+        <!-- The game accepted a tone but never played it: say so instead of a silent clean tone. -->
+        <StackPanel x:Name="InGameLoadFailurePanel" IsVisible="{Binding HasInGameLoadFailure}">
+            <TextBlock Theme="{DynamicResource DlgHintText}" x:Name="InGameLoadFailure" Classes="DlgHint" TextWrapping="Wrap"
+                       Text="{Binding InGameLoadFailure}" />
+            <Button x:Name="InGameLoadReconnect" Theme="{DynamicResource FirePopoverLinkButton}" Classes="FirePopoverLink"
                     Command="{Binding ReconnectCommand}"
                     Content="{localization:Loc Dialog_Tones_InGameReconnect}" />
         </StackPanel>

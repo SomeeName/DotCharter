@@ -13,6 +13,9 @@ public struct RenderNote
     public byte Harmonic;
     public byte BassPicking;
     public byte SlideTo;
+    /// <summary>The slide-in mark (<c>SlideInDirection</c>): the 2D timeline draws it; the 3D preview shows the
+    /// Rocksmith start note instead.</summary>
+    public byte SlideIn;
     public int BendCount;
     /// <summary>The bend (steps) this note's tail starts at because a linked sound
     /// ends there (the snapshot's link pass, <c>FrameSnapshot.JoinLinkedTails</c>);
@@ -41,6 +44,8 @@ public struct RenderChordNote
     public byte Harmonic;
     public byte BassPicking;
     public byte SlideTo;
+    /// <summary>The slide-in mark (<c>SlideInDirection</c>), as on <see cref="RenderNote.SlideIn" />.</summary>
+    public byte SlideIn;
     public int BendCount;
     /// <summary>The bend (steps) this tail starts at because a linked sound ends
     /// there; 0 when unlinked.</summary>

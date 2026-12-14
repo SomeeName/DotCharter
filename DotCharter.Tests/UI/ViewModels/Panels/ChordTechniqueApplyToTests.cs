@@ -7,6 +7,7 @@ using DotCharter.Services.Export.Rocksmith;
 using DotCharter.Tone.Diagnostics;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Panels;
 
@@ -56,7 +57,7 @@ public sealed class ChordTechniqueApplyToTests
         var config = new FakeConfigurationService();
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), _state, config, FakeLocalization.KeysOnly());
         _editor = new ChartEditorViewModel(_state, transport, _history, _selection, new TempoService(logger),
-            new TrackContextRegistry(_state, _selection), FakeLocalization.KeysOnly());
+            new TrackContextRegistry(_state, _selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
         var a5 = Template(0, "A5", 5);
         var sameFrets = Template(1, "A5 (alt)", 5);
@@ -159,7 +160,7 @@ public sealed class ChordTechniqueApplyToTests
     {
         _ = levels;
         AssertCommitsExactlyTheRung(rung, chords, StringEditMask.FromStrings(MaskedString),
-            n => InspectorViewModel.SetVibrato(n, true), n => n.Vibrato);
+            n => SoundVibrato.Set(n, true), n => n.Vibrato);
     }
 
     /// <summary>ONE history node, on two levels; one undo puts the whole arrangement back
@@ -171,7 +172,7 @@ public sealed class ChordTechniqueApplyToTests
     {
         var before = ChartProjectCloner.CloneArrangement(_arr);
         _panel.ChooseApplyRungCommand.Execute(rung);
-        var ranOn = Commit(StringEditMask.FromStrings(MaskedString), n => InspectorViewModel.SetVibrato(n, true));
+        var ranOn = Commit(StringEditMask.FromStrings(MaskedString), n => SoundVibrato.Set(n, true));
         var after = ChartProjectCloner.CloneArrangement(_arr);
 
         Assert.Single(_history.GetUndoSteps());
@@ -195,7 +196,7 @@ public sealed class ChordTechniqueApplyToTests
         Assert.Equal(RepeatChordReason.Repeat, Verdict(_second)?.Reason);
 
         _panel.ChooseApplyRungCommand.Execute(ChordApplyRung.ThisChord);
-        Commit(StringEditMask.FromStrings(MaskedString), n => InspectorViewModel.SetVibrato(n, true));
+        Commit(StringEditMask.FromStrings(MaskedString), n => SoundVibrato.Set(n, true));
         Assert.Equal(new RepeatChordVerdict(RepeatChordReason.Vibrato, MaskedString), Verdict(_second));
 
         _history.Undo();
@@ -241,7 +242,7 @@ public sealed class ChordTechniqueApplyToTests
         var targets = _panel.TechniqueTargets()!;
         var action = ChordTechniqueEdit.Build(_arr.Levels, _editor.PlacedChords, targets.Chords, c =>
             {
-                foreach (var note in InspectorViewModel.MaskedChordNotes(c.ChordNotes, mask)) technique(note);
+                foreach (var note in StringMaskTargets.MaskedChordNotes(c.ChordNotes, mask)) technique(note);
             }, () => ranOn.Add(_arr.Levels[0]),
             level => () => ranOn.Add(level));
         Assert.NotNull(action);

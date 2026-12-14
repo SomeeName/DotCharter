@@ -1,3 +1,4 @@
+
 namespace DotCharter.Tone.Audio.Dsp.RsToneConversion;
 
 /// <summary>
@@ -463,7 +464,7 @@ public static class DcRigLoudnessNormalizer
 
     private static float Saturate(float levelDb) => MathF.Min(levelDb, SaturationCeilingDb);
 
-    private static float LinDb(float linear) => 20f * MathF.Log10(MathF.Max(linear, LinearFloor));
+    private static float LinDb(float linear) => DbMath.ToDb(MathF.Max(linear, LinearFloor), float.NegativeInfinity);
 
     /// <summary>
     ///     The broadband level <c>micpos</c> loses with its capsule turned

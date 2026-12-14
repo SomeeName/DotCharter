@@ -7,7 +7,7 @@ using DotCharter.Tone.Audio.Dsp;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 using DotCharter.UI;
 using DotCharter.UI.Controls;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.Controls.Fire;
 using DotCharter.UI.Views.Editor;
 using DotCharter.UI.Views.Editor.Inspector;

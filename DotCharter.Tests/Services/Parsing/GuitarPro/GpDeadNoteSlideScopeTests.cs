@@ -253,7 +253,7 @@ public sealed class GpDeadNoteSlideScopeTests
         try
         {
             GpExporter.Export(arrangement, arrangement.Levels[0], Beats(120), path);
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var roundTrip = Assert.Single(importer.ImportTracks(path, [Assert.Single(importer.GetAvailableTracks(path)).Id]));
             Assert.Equal(sustain, roundTrip.Levels[0].Notes[0].Sustain);
         }
@@ -311,7 +311,7 @@ public sealed class GpDeadNoteSlideScopeTests
         var path = LegacyGpFixtureBuilder.WriteFile("5.10", measures);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             return Assert.Single(importer.ImportTracks(path, [Assert.Single(importer.GetAvailableTracks(path)).Id]));
         }
         finally

@@ -5,7 +5,8 @@ namespace DotCharter.Tests.Audio.Tonelab;
 /// <summary>
 ///     The tone-server folder's upkeep over an in-memory disk (tonelab's HANDOVER, "The tone-server
 ///     folder"): links, relinks after a game update, psarc churn, junctions kept, the left-out
-///     files, the real files only ever created new, and the cross-volume decision.
+///     files, the real files only ever created new, the cross-volume decision, and the Fast Load
+///     <c>cache.psarc</c> pick.
 /// </summary>
 public sealed class TonelabGameMirrorTests
 {
@@ -166,6 +167,90 @@ public sealed class TonelabGameMirrorTests
         Assert.Equal(GameMirrorOutcome.CrossVolume, result.Outcome);
         Assert.Null(result.Root);
         Assert.DoesNotContain(_disk.Log, l => l.StartsWith("link ", StringComparison.Ordinal));
+    }
+
+    private const string FastLoad = "fast load cache";
+
+    /// <summary>The same-volume mirror with a Fast Load table that knows the hash of <see cref="FastLoad" />.</summary>
+    private TonelabGameMirror WithFastLoadTable(out string root)
+    {
+        SameVolume(out root);
+        return new TonelabGameMirror(_disk, root, new Dictionary<string, string> { [MemoryGameMirrorFileSystem.HashOf(FastLoad)] = "Fast Load" });
+    }
+
+    [Fact]
+    public void TheKnownFastLoadCopy_IsInTheDefaultTable() =>
+        Assert.Equal("RSMods Fast Load (2026-10-11 copy)", TonelabGameMirror.FastCaches["74f522895605936266ead50c55cb7a0918d316bfec62805e0d94c08489750f0c"]);
+
+    [Fact]
+    public void AGameCacheThatIsAlreadyFastLoad_IsLinkedAsItIs()
+    {
+        _disk.Put(In(Game, "cache.psarc"), FastLoad);
+        _disk.Put(In(Game, "cache_other.bak"), "something else");
+
+        var result = WithFastLoadTable(out var root).Prepare(Game);
+
+        Assert.Equal(GameMirrorOutcome.Ready, result.Outcome);
+        Assert.Equal(_disk.FileId(In(Game, "cache.psarc")), _disk.FileId(In(root, "cache.psarc")));
+        Assert.Equal("Fast Load", result.CacheNote);
+        Assert.DoesNotContain(In(Game, "cache_other.bak"), _disk.Hashed);
+    }
+
+    [Fact]
+    public void AFastLoadCopyBesideAStockCache_IsLinkedAsTheMirrorsCache()
+    {
+        _disk.Put(In(Game, "cache_old.psarc"), "an older stock copy");
+        _disk.Put(In(Game, "cache_fastload.bak"), FastLoad);
+
+        var result = WithFastLoadTable(out var root).Prepare(Game);
+
+        Assert.Equal(GameMirrorOutcome.Ready, result.Outcome);
+        Assert.Equal(_disk.FileId(In(Game, "cache_fastload.bak")), _disk.FileId(In(root, "cache.psarc")));
+        Assert.Equal("Fast Load from cache_fastload.bak", result.CacheNote);
+    }
+
+    [Fact]
+    public void NoFastLoadCopy_LinksTheStockCache_AndSaysWhyTheBootIsSlower()
+    {
+        _disk.Put(In(Game, "cache_old.bak"), "an older stock copy");
+
+        var result = WithFastLoadTable(out var root).Prepare(Game);
+
+        Assert.Equal(GameMirrorOutcome.Ready, result.Outcome);
+        Assert.Equal(_disk.FileId(In(Game, "cache.psarc")), _disk.FileId(In(root, "cache.psarc")));
+        Assert.Contains("no Fast Load copy found", result.CacheNote, StringComparison.Ordinal);
+        Assert.Contains("23 s slower", result.CacheNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PickingTheCache_NeverWritesOrRenamesAnythingInTheGameFolder()
+    {
+        _disk.Put(In(Game, "cache_fastload.bak"), FastLoad);
+        var before = GameFolder();
+        var mirror = WithFastLoadTable(out _);
+
+        mirror.Prepare(Game);
+        mirror.Prepare(Game);
+
+        Assert.DoesNotContain(_disk.Log, l => l[(l.IndexOf(' ', StringComparison.Ordinal) + 1)..].StartsWith(Game, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(before, GameFolder());
+    }
+
+    private Dictionary<string, GameFileId?> GameFolder() => _disk.FileNames(Game, "*").ToDictionary(n => n, n => _disk.FileId(In(Game, n)));
+
+    [Fact]
+    public void AMirrorRebuild_HashesAFileAgainOnlyWhenItChanged()
+    {
+        _disk.Put(In(Game, "cache_fastload.bak"), FastLoad);
+        var mirror = WithFastLoadTable(out _);
+
+        mirror.Prepare(Game);
+        mirror.Prepare(Game);
+        Assert.Equal([In(Game, "cache.psarc"), In(Game, "cache_fastload.bak")], _disk.Hashed);
+
+        _disk.Put(In(Game, "cache.psarc"), "a game update");
+        mirror.Prepare(Game);
+        Assert.Equal([In(Game, "cache.psarc"), In(Game, "cache_fastload.bak"), In(Game, "cache.psarc")], _disk.Hashed);
     }
 
     [Theory]

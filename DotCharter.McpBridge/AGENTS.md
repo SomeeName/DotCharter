@@ -10,5 +10,9 @@ the running app opens; the MCP server itself runs in the app (`DotCharter.Mcp`).
 - `McpPipeName.cs` is the one pipe-name rule; `DotCharter.Mcp` compiles it in by link, so the
   app and the bridge can never disagree.
 - With no pipe it answers the first request with a JSON-RPC error in plain words and exits
-  non-zero (`BridgeExitCode`); it exits when the app closes the pipe.
+  non-zero (`BridgeExitCode`). It exits when the app says goodbye (`McpPipeName.GoodbyeMethod`)
+  or the client closes stdin; a pipe closed without a goodbye is waited for and reconnected,
+  with `notifications/tools/list_changed` when the new app's tool list differs (`BridgeSession`).
+- JSON only through `Utf8JsonReader` / `JsonDocument` / `Utf8JsonWriter` (`JsonRpcLine`): no
+  serializer, so NativeAOT stays warning-free.
 - Tests start the real exe against an in-test pipe host: `DotCharter.Tests/Mcp/McpPipeBridgeTests`.

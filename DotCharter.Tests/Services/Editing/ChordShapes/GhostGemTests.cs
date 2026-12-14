@@ -64,7 +64,7 @@ public sealed class GhostGemTests : IDisposable
         var (arrangement, chord, template) = PowerChordWithOctave();
         var level = arrangement.Levels[0];
 
-        var plan = GhostGems.Ghost(arrangement, level, [], [chord], s => s == 2);
+        var plan = GhostGems.Ghost(FixedChordNamingPolicy.Default, arrangement, level, [], [chord], s => s == 2);
         Assert.Equal(1, plan.Gems);
         plan.Action!.Execute();
 
@@ -97,7 +97,7 @@ public sealed class GhostGemTests : IDisposable
     {
         var (arrangement, chord, _) = PowerChordWithOctave();
         var level = arrangement.Levels[0];
-        GhostGems.Ghost(arrangement, level, [], [chord], s => s != 0).Action!.Execute();
+        GhostGems.Ghost(FixedChordNamingPolicy.Default, arrangement, level, [], [chord], s => s != 0).Action!.Execute();
 
         Assert.Empty(level.Chords);
         var note = Assert.Single(level.Notes);
@@ -106,7 +106,7 @@ public sealed class GhostGemTests : IDisposable
         Assert.Equal(ChordTemplate.GhostBit(1) | ChordTemplate.GhostBit(2), grip.GhostMask);
 
         // The last note too: nothing is played, the bar holds all three.
-        GhostGems.Ghost(arrangement, level, [note], [], _ => true).Action!.Execute();
+        GhostGems.Ghost(FixedChordNamingPolicy.Default, arrangement, level, [note], [], _ => true).Action!.Execute();
         Assert.Empty(level.Notes);
         grip = arrangement.ChordTemplates.Single(t => t.Id == Assert.Single(level.HandShapes).TemplateId);
         Assert.Equal(7, grip.GhostMask);
@@ -124,7 +124,7 @@ public sealed class GhostGemTests : IDisposable
         timeline.Build(expected, arrangement, level, beats, 0);
         var before = Assert.Single(expected).MidiNotes.Length;
 
-        GhostGems.Ghost(arrangement, level, [], [chord], s => s == 2).Action!.Execute();
+        GhostGems.Ghost(FixedChordNamingPolicy.Default, arrangement, level, [], [chord], s => s == 2).Action!.Execute();
         timeline.Build(expected, arrangement, level, beats, 0);
 
         Assert.Equal(3, before);
@@ -167,7 +167,7 @@ public sealed class GhostGemTests : IDisposable
     {
         var (arrangement, chord, _) = PowerChordWithOctave();
         var level = arrangement.Levels[0];
-        GhostGems.Ghost(arrangement, level, [], [chord], s => s == 2).Action!.Execute();
+        GhostGems.Ghost(FixedChordNamingPolicy.Default, arrangement, level, [], [chord], s => s == 2).Action!.Execute();
         level.Notes.Add(new GuitarNote
         {
             Position = new(2, new Fraction(1, 2)), StringIndex = 2, Fret = 17, Harmonic = harmonic, Hopo = hopo
@@ -202,7 +202,7 @@ public sealed class GhostGemTests : IDisposable
     {
         var (arrangement, chord, _) = PowerChordWithOctave();
         var level = arrangement.Levels[0];
-        GhostGems.Ghost(arrangement, level, [], [chord], s => s == 2).Action!.Execute();
+        GhostGems.Ghost(FixedChordNamingPolicy.Default, arrangement, level, [], [chord], s => s == 2).Action!.Execute();
         var shape = Assert.Single(level.HandShapes);
 
         GhostGems.Unghost(arrangement, level, [shape]).Action!.Execute();
@@ -222,7 +222,7 @@ public sealed class GhostGemTests : IDisposable
     {
         var (arrangement, chord, _) = PowerChordWithOctave();
         var level = arrangement.Levels[0];
-        GhostGems.Ghost(arrangement, level, [], [chord], s => s == 2).Action!.Execute();
+        GhostGems.Ghost(FixedChordNamingPolicy.Default, arrangement, level, [], [chord], s => s == 2).Action!.Execute();
         level.Notes.Add(new GuitarNote { Position = chord.Position + new Fraction(1, 2), StringIndex = 2, Fret = 5 });
         var project = new ChartProject();
         foreach (var beat in Beats()) project.Beats.Add(beat);
@@ -255,7 +255,7 @@ public sealed class GhostGemTests : IDisposable
     {
         var (arrangement, chord, _) = PowerChordWithOctave();
         var level = arrangement.Levels[0];
-        GhostGems.Ghost(arrangement, level, [], [chord], s => s == 2).Action!.Execute();
+        GhostGems.Ghost(FixedChordNamingPolicy.Default, arrangement, level, [], [chord], s => s == 2).Action!.Execute();
         var project = new ChartProject { AudioFileName = "song.wav" };
         foreach (var beat in Beats()) project.Beats.Add(beat);
         project.Arrangements.Add(arrangement);
@@ -307,7 +307,7 @@ public sealed class GhostGemTests : IDisposable
     public void Rscp_KeepsTheGhostsAndThePin_AndAnOlderProjectReadsAsNeither()
     {
         var (arrangement, chord, _) = PowerChordWithOctave();
-        GhostGems.Ghost(arrangement, arrangement.Levels[0], [], [chord], s => s == 2).Action!.Execute();
+        GhostGems.Ghost(FixedChordNamingPolicy.Default, arrangement, arrangement.Levels[0], [], [chord], s => s == 2).Action!.Execute();
         var project = new ChartProject();
         foreach (var beat in Beats()) project.Beats.Add(beat);
         project.Arrangements.Add(arrangement);
@@ -336,7 +336,7 @@ public sealed class GhostGemTests : IDisposable
     public void TheProjectClone_CarriesTheGhostsAndThePin()
     {
         var (arrangement, chord, _) = PowerChordWithOctave();
-        GhostGems.Ghost(arrangement, arrangement.Levels[0], [], [chord], s => s == 2).Action!.Execute();
+        GhostGems.Ghost(FixedChordNamingPolicy.Default, arrangement, arrangement.Levels[0], [], [chord], s => s == 2).Action!.Execute();
         var project = new ChartProject();
         project.Arrangements.Add(arrangement);
 
@@ -352,7 +352,7 @@ public sealed class GhostGemTests : IDisposable
     public void AGhostGrip_IsNeverAFindOrCreateMatch_ForAChordThatPlaysAllItsFrets()
     {
         var (arrangement, chord, template) = PowerChordWithOctave();
-        GhostGems.Ghost(arrangement, arrangement.Levels[0], [], [chord], s => s == 2).Action!.Execute();
+        GhostGems.Ghost(FixedChordNamingPolicy.Default, arrangement, arrangement.Levels[0], [], [chord], s => s == 2).Action!.Execute();
         var grip = arrangement.ChordTemplates.Single(t => t.GhostMask != 0);
 
         Assert.False(grip.HasFrets(template.Frets));

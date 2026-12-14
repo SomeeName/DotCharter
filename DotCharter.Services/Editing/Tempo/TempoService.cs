@@ -4,9 +4,10 @@ namespace DotCharter.Services.Editing.Tempo;
 
 public class TempoService : ITempoService
 {
-    private readonly IAppLogger _logger;
+    private readonly IAppLogger? _logger;
 
-    public TempoService(IAppLogger logger) => _logger = logger;
+    /// <summary>A tempo service that logs to <paramref name="logger" />, or not at all when it is null (a proposal's planning).</summary>
+    public TempoService(IAppLogger? logger = null) => _logger = logger;
 
     public FractionalPosition SnapToGrid(double timeMs, IList<BeatMarker>? beats, int gridDivisor)
     {
@@ -24,7 +25,7 @@ public class TempoService : ITempoService
     {
         if (beatIndex < 0 || beatIndex >= beats.Count)
         {
-            _logger.Warning(AppLogCategory.Editing,
+            _logger?.Warning(AppLogCategory.Editing,
                 $"UpdateBpm rejected: beatIndex={beatIndex} out of range (count={beats.Count}).");
             return;
         }
@@ -32,7 +33,7 @@ public class TempoService : ITempoService
         var previousBpm = beats[beatIndex].Bpm;
         beats[beatIndex].Bpm = newBpm;
         RecalculateBeatTimes(beats, beatIndex);
-        _logger.Info(AppLogCategory.Editing,
+        _logger?.Info(AppLogCategory.Editing,
             $"Updated BPM at beat {beatIndex} from {previousBpm:0.###} to {newBpm:0.###}; recalculated {beats.Count - beatIndex} downstream beats.");
     }
 
@@ -75,7 +76,7 @@ public class TempoService : ITempoService
         var denominator = prev.NoteDenominator > 0 ? prev.NoteDenominator : 4;
         beats[index].Time = prev.Time + 60000.0 / bpm * 4.0 / denominator;
 
-        _logger.Trace(AppLogCategory.Editing,
+        _logger?.Trace(AppLogCategory.Editing,
             $"Re-timed beat {index} onto the tempo grid at {beats[index].Time:0.###} ms (from beat {index - 1} at {prev.Time:0.###} ms, {bpm:0.###} BPM).");
     }
 
@@ -89,7 +90,7 @@ public class TempoService : ITempoService
     {
         if (beats.Count > 0 || bpm <= 0)
         {
-            _logger.Trace(AppLogCategory.Project,
+            _logger?.Trace(AppLogCategory.Project,
                 $"GenerateInitialBeats skipped (existing={beats.Count}, bpm={bpm}).");
             return;
         }
@@ -104,7 +105,7 @@ public class TempoService : ITempoService
             if (beatCount >= 4) beatCount = 0;
         }
 
-        _logger.Info(AppLogCategory.Project,
+        _logger?.Info(AppLogCategory.Project,
             $"Generated {beats.Count} initial beats at {bpm:0.###} BPM (startOffsetMs={startOffsetMs:0.##}, totalMs={totalAudioLengthMs:0.##}).");
     }
 
@@ -112,7 +113,7 @@ public class TempoService : ITempoService
     {
         if (beats.Count == 0 || bpm <= 0)
         {
-            _logger.Trace(AppLogCategory.Editing,
+            _logger?.Trace(AppLogCategory.Editing,
                 $"SetUniformBpm skipped (count={beats.Count}, bpm={bpm}).");
             return;
         }
@@ -138,7 +139,7 @@ public class TempoService : ITempoService
         // Keep the first beat at startTime (in case we perturbed it).
         beats[0].Time = startTime;
 
-        _logger.Info(AppLogCategory.Editing,
+        _logger?.Info(AppLogCategory.Editing,
             $"Set uniform BPM to {bpm:0.###} across {beats.Count} beats; all anchors cleared.");
     }
 }

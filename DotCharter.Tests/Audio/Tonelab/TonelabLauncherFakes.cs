@@ -92,6 +92,11 @@ internal sealed class FakeRocksmith : IRocksmithProcesses, IRocksmithStarter
 
     public int? FindGame() => _running ? Pid : null;
 
+    /// <summary>The running game's exe path, as the real process list reads it.</summary>
+    public string? ImagePath { get; set; }
+
+    public string? ImagePathOf(int processId) => ImagePath;
+
     public Func<TimeSpan, Task<bool>>? ExitWait { get; set; }
 
     public async Task<bool> WaitForExitAsync(int processId, TimeSpan timeout, CancellationToken ct)
@@ -154,4 +159,20 @@ internal sealed class FakeHelperRunner(HelperProcessRun answer) : IHelperProcess
     }
 
     public static FakeHelperRunner Ok() => new(new HelperProcessRun(0, "ok\r\n", false));
+}
+
+/// <summary>The build check, scripted: the game folder's exe and the running process report the builds set here.</summary>
+internal sealed class FakeBuildProbe : IRocksmithBuildProbe
+{
+    public RocksmithBuild FolderBuild { get; set; } = RocksmithBuild.September2022;
+
+    /// <summary>False: no game folder is known, so the start path checks the process instead.</summary>
+    public bool FolderKnown { get; set; } = true;
+
+    public RocksmithBuild ProcessBuild { get; set; } = RocksmithBuild.September2022;
+
+    public RocksmithBuildCheck ForGameFolder() =>
+        FolderKnown ? new RocksmithBuildCheck(FolderBuild, null, @"C:\Games\Rocksmith2014\Rocksmith2014.exe") : RocksmithBuildCheck.NoExe;
+
+    public RocksmithBuildCheck ForProcess(int processId) => new(ProcessBuild, null, $"pid {processId}");
 }

@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Presentation.Screens.Settings;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Presentation.Shared;
 
 namespace DotCharter.UI.ViewModels.PlayMode;
 
@@ -18,7 +19,7 @@ namespace DotCharter.UI.ViewModels.PlayMode;
 ///         claps on a run that is already going once a Save lands.
 ///     </para>
 /// </summary>
-public sealed partial class PlayModeSettingsViewModel : ObservableObject, IDisposable
+public sealed partial class PlayModeSettingsViewModel : ObservableObject, IDisposable, DotCharter.Presentation.Screens.PlayMode.IPlayModeOverlay
 {
     private readonly ProjectState _projectState;
     private readonly ILocalizationService _localization;
@@ -56,9 +57,15 @@ public sealed partial class PlayModeSettingsViewModel : ObservableObject, IDispo
     /// <c>PlayModeViewModel</c>'s constructor.</summary>
     internal void AttachHost(IPlayModeSettingsHost host) => _host = host;
 
-    /// <summary>"Full settings…": the shell owns the tab swap, so Play Mode
-    /// forwards this as its own <c>OpenSettingsRequested</c>.</summary>
-    public event Action? OpenFullSettingsRequested;
+    bool DotCharter.Presentation.Screens.PlayMode.IPlayModeOverlay.IsOpen => IsGameplaySettingsOpen;
+
+    /// <summary>Esc closes the modal like its Cancel.</summary>
+    public bool TryClose()
+    {
+        if (!IsGameplaySettingsOpen) return false;
+        IsGameplaySettingsOpen = false;
+        return true;
+    }
 
     [RelayCommand]
     private void OpenGameplaySettings()
@@ -75,12 +82,12 @@ public sealed partial class PlayModeSettingsViewModel : ObservableObject, IDispo
 
     /// <summary>The deep escape hatch: leave the curated overlay for the full
     /// editor Settings surface (for anything this menu doesn't expose). The shell
-    /// owns the tab swap via <see cref="OpenFullSettingsRequested" />.</summary>
+    /// owns the tab swap, so the host forwards it.</summary>
     [RelayCommand]
     private void OpenFullSettings()
     {
         IsGameplaySettingsOpen = false;
-        OpenFullSettingsRequested?.Invoke();
+        _host?.OpenFullSettings();
     }
 
     private bool _closedBySections;
@@ -132,7 +139,7 @@ public sealed partial class PlayModeSettingsViewModel : ObservableObject, IDispo
         // reaches the transport is BeginGameplay. Slowing the song down from the
         // pause menu — the reason a player opens this overlay mid-run at all —
         // therefore did nothing until the NEXT run. Clamped exactly as
-        // BeginGameplay clamps it, and the run's own _preRunSpeed baseline is
+        // BeginGameplay clamps it, and the run's own RunSideEffects speed baseline is
         // untouched, so the unwind still restores the editor's speed.
         _transport.PlaybackSpeed = Math.Clamp(host.PracticeSpeedPercent, 25, 100) / 100.0;
     }
@@ -171,7 +178,7 @@ public sealed partial class PlayModeSettingsViewModel : ObservableObject, IDispo
     /// pinned without an audio device: a zero peak is silence, not 0 dB, and
     /// getting that backwards lights every bar red on a dead input.</summary>
     internal static double PeakToDb(float peak) =>
-        peak <= 0f ? double.NegativeInfinity : 20.0 * Math.Log10(peak);
+        LevelScale.GainToDb(peak, double.NegativeInfinity);
 
     /// <summary>One read of the input tap into <see cref="GameplayInputLevelDb" />.
     /// The modal's poll and Get Ready's poll both call it.</summary>

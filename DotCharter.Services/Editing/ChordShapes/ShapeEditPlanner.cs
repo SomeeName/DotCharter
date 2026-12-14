@@ -165,11 +165,10 @@ public static class ShapeEditPlanner
 
     /// <summary>Plans the edit of <paramref name="input" />'s shape to <paramref name="draft" /> on <paramref name="scope" />.</summary>
     public static ShapeEditPlan Plan(
-        ShapeEditInput input, ShapeEditScope scope, ShapeEditDraft draft, bool syncHandShapes, IChartEditorSurface editor)
+        ShapeEditInput input, ShapeEditScope scope, ShapeEditDraft draft, bool syncHandShapes, IChartEditorSurface? editor)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(draft);
-        ArgumentNullException.ThrowIfNull(editor);
         if (scope == ShapeEditScope.Together) return ShapeBulkEdits.PlanTogether(input, draft, syncHandShapes, editor);
 
         var arrangement = input.Arrangement;
@@ -191,7 +190,7 @@ public static class ShapeEditPlanner
             var moved = new SwitchTemplateAction(
                 [.. reach.Chords], [.. reach.Chords.Select(c => Projected(c, match))],
                 [.. reach.HandShapes], [.. reach.HandShapes.Select(h => Repointed(h, match.Id))], editor);
-            return Planned(ShapeEditOutcome.JoinsExisting, StrandedShapes.Wrap(arrangement, Composite(moved), editor.RequestRedraw));
+            return Planned(ShapeEditOutcome.JoinsExisting, StrandedShapes.Wrap(arrangement, Composite(moved), editor is null ? null : editor.RequestRedraw));
         }
 
         var coversEveryUse = reach.Chords.Count == allChords.Count
@@ -207,7 +206,7 @@ public static class ShapeEditPlanner
         var made = new CreateAndSwitchTemplateAction(arrangement.ChordTemplates, minted,
             [.. reach.Chords], [.. reach.Chords.Select(c => Projected(c, minted))],
             [.. reach.HandShapes], [.. reach.HandShapes.Select(h => Repointed(h, minted.Id))], editor);
-        return Planned(ShapeEditOutcome.MakesNewShape, StrandedShapes.Wrap(arrangement, Composite(made), editor.RequestRedraw));
+        return Planned(ShapeEditOutcome.MakesNewShape, StrandedShapes.Wrap(arrangement, Composite(made), editor is null ? null : editor.RequestRedraw));
 
         ShapeEditPlan Planned(ShapeEditOutcome outcome, IChartAction action) =>
             new(scope, outcome, reach, allChords.Count, allShapes.Count,
@@ -222,7 +221,7 @@ public static class ShapeEditPlanner
     /// </summary>
     internal static List<IChartAction> RewriteInPlace(
         Arrangement arrangement, ChordTemplate shape, ChordTemplate candidate,
-        List<Chord> chords, List<HandShape> handShapes, bool syncHandShapes, IChartEditorSurface editor,
+        List<Chord> chords, List<HandShape> handShapes, bool syncHandShapes, IChartEditorSurface? editor,
         IReadOnlyCollection<ChordTemplate>? covered = null)
     {
         var oldState = shape.Clone();
@@ -284,7 +283,7 @@ public static class ShapeEditPlanner
             var onLevel = level.Chords.Where(wanted.Contains).ToList();
             if (onLevel.Count == 0) continue;
             result.AddRange(level.HandShapes.Where(h => candidates.Contains(h)
-                                                        && onLevel.Any(c => c.Position >= h.Position && c.Position < h.EndPosition)));
+                                                        && onLevel.Any(c => h.Covers(c.Position))));
         }
 
         return result;

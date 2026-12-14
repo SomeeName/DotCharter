@@ -1,6 +1,7 @@
 using AlphaTab;
 using AlphaTab.Importer;
 using DotCharter.Services.Export.Sheet;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
 
@@ -74,7 +75,7 @@ public class AlphaTexExporterTests
         });
         level.Chords.Add(ChordAt(0, 0, (1, 0), (2, 2), (3, 2), (4, 1), (5, 0)));
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         Assert.Contains("ch \"Am\"", tex);
         Assert.Equal("Am", ParseFirstChordName(tex));
@@ -98,7 +99,7 @@ public class AlphaTexExporterTests
         }
         level.Chords.Add(chord);
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         Assert.Equal(expected, ParseFirstChordName(tex));
     }
@@ -115,7 +116,7 @@ public class AlphaTexExporterTests
         });
         level.Chords.Add(ChordAt(0, 3, (5, 4), (4, 6)));
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         Assert.Contains("ch \"C#m7\"", tex);
         Assert.Equal("C#m7", ParseFirstChordName(tex));
@@ -130,7 +131,7 @@ public class AlphaTexExporterTests
         c.ChordNotes.Add(new ChordNote { StringIndex = 1, Fret = 5, Mute = MuteType.Full });
         level.Chords.Add(c);
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         Assert.DoesNotContain("ch \"", tex);
         // Still a valid score (renders as a muted chord, no name annotation).
@@ -151,7 +152,7 @@ public class AlphaTexExporterTests
         level.Chords.Add(ChordAt(2, 1, (0, 0), (1, 2)));
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(4), StringIndex = 2, Fret = 7 });
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         // Should not throw — the exporter's output is always valid alphaTex.
         var importer = new AlphaTexImporter();

@@ -1,6 +1,6 @@
 # Settings reference
 
-Open Settings from the **Settings** row of the navigation rail or from **File ▸ Settings**. Pages are
+Open Settings from the **Settings** gear in the title bar or from **File ▸ Settings**. Pages are
 grouped into Workspace, System and Configuration. Changes take effect when you press **Save
 changes**. **Reset section** puts the current page back to its defaults. The search box finds any
 setting on any page.

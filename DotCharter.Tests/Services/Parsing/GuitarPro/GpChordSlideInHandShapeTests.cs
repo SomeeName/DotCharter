@@ -3,18 +3,17 @@ using DotCharter.Services.Parsing.GuitarPro;
 namespace DotCharter.Tests.Services.Parsing.GuitarPro;
 
 /// <summary>
-///     #925 / #927: a slide-in into a chord is materialised as an origin chord a
-///     sixteenth before the target. The origin is a lead-in, not a grip: the hand
-///     shape starts at the TARGET (EOF rs.c gives the slide's target its own hand
-///     shape, Charter's GP5SoundsTransformer does the same), and every origin note
-///     sits on its target note's string (EOF gp_import.c), on any string count.
+///     A slide-in into a chord imports as the slide-in mark on each sliding string (#1423); the chart holds no origin
+///     chord. The Rocksmith form (<see cref="RocksmithSlideIns" />) builds the origin: a normal chord with its own hand
+///     shape, while the target keeps its own shape, and every origin note sits on its target note's string, on any
+///     string count. Only a pick scrape is split into notes.
 /// </summary>
 public sealed class GpChordSlideInHandShapeTests
 {
     [Theory]
     [InlineData(6)]
     [InlineData(7)]
-    public void SlideInIntoAChord_HandShapeStartsAtTheTarget_AndTheOriginKeepsTheTargetStrings(int strings)
+    public void SlideInIntoAChord_OriginAndTargetEachGetAHandShape_AndTheOriginKeepsTheTargetStrings(int strings)
     {
         var arr = new Arrangement { Name = "Bass", StringCount = strings, ArrangementType = ArrangementType.Bass };
         arr.TuningPitches.Clear();
@@ -27,7 +26,11 @@ public sealed class GpChordSlideInHandShapeTests
         level.Chords.Add(target);
         level.Chords.Add(Plain(2, strings - 6 + 1, 5, strings - 6 + 2, 7));
 
-        GpPostProcessor.Run(level, arr);
+        GpPostProcessor.Run(TestChordNaming.Policy, level, arr);
+
+        Assert.Equal(2, level.Chords.Count);
+        Assert.All(level.Chords[0].ChordNotes, n => Assert.Equal((SlideInDirection.FromBelow, null), (n.SlideIn, n.SlideTo)));
+        RocksmithSlideIns.ApplyInPlace(arr, level, RocksmithSlideIns.DefaultFretDistance);
 
         var origin = level.Chords.OrderBy(c => c.Position).First();
         var landed = level.Chords.OrderBy(c => c.Position).Skip(1).First();
@@ -35,8 +38,12 @@ public sealed class GpChordSlideInHandShapeTests
         Assert.Equal(
             landed.ChordNotes.Select(n => n.StringIndex).OrderBy(s => s),
             origin.ChordNotes.Select(n => n.StringIndex).OrderBy(s => s));
-        Assert.DoesNotContain(level.HandShapes, h => h.Position.CompareTo(landed.Position) < 0);
-        Assert.Contains(level.HandShapes, h => h.Position.Equals(landed.Position));
+        Assert.False(origin.SplitIntoNotes);
+        var originShape = Assert.Single(level.HandShapes, h => h.Position.CompareTo(landed.Position) < 0);
+        Assert.Equal(origin.Position, originShape.Position);
+        Assert.Equal(origin.TemplateId, originShape.TemplateId);
+        Assert.True(originShape.EndPosition.CompareTo(landed.Position) <= 0);
+        Assert.Contains(level.HandShapes, h => h.Position.Equals(landed.Position) && h.TemplateId == landed.TemplateId);
     }
 
     private static ChordNote Note(int s, int fret) => new()

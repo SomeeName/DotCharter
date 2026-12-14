@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.VisualTree;
+using DotCharter.Presentation.Screens.Editor;
 using DotCharter.Services.Audio.LivePlay;
 using DotCharter.UI;
 using DotCharter.UI.ViewModels.Editor;
@@ -39,12 +40,12 @@ public sealed class LiveDetectionMonitorConstructionUiPerfSmokeTests
             var livePlay = services.GetRequiredService<LivePlayViewModel>();
             Seed(livePlay);
 
-            var view = new LiveDetectionMonitorView { DataContext = livePlay };
+            var view = new LiveDetectionMonitorView { DataContext = livePlay.Monitor };
             var window = NarrowWidthLayout.NewWindow(width, MonitorHeight, view);
             try
             {
                 window.Show();
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, $"analysis-monitor-{width:0}");
 
                 Assert.True(view.Bounds.Width > 0 && view.Bounds.Height > 0,
@@ -90,13 +91,13 @@ public sealed class LiveDetectionMonitorConstructionUiPerfSmokeTests
             finally
             {
                 window.Close();
-                livePlay.DetectionLog.Clear();
+                livePlay.Monitor.DetectionLog.Clear();
             }
         }, CancellationToken.None);
 
     private static void Seed(LivePlayViewModel livePlay)
     {
-        livePlay.StringConfidence.Apply(
+        livePlay.Monitor.StringConfidence.Apply(
         [
             new LiveStringConfidenceReading(0, 6, 0.91f),
             new LiveStringConfidenceReading(1, 4, 0.38f),
@@ -106,14 +107,14 @@ public sealed class LiveDetectionMonitorConstructionUiPerfSmokeTests
             new LiveStringConfidenceReading(5, 3, 0.29f)
         ], LiveStringConfidenceViewModel.LabelsFor(null), StringColorLayout.Standard(6));
 
-        livePlay.DetectionLog.Clear();
+        livePlay.Monitor.DetectionLog.Clear();
         // Newest first, as the monitor inserts them.
-        livePlay.DetectionLog.Add(new LiveDetectionEntry("[00:13.050] MISS  s1 f5  evid 0.04", false, true));
-        livePlay.DetectionLog.Add(new LiveDetectionEntry("[00:12.800] MISS  s5 f12  evid 0.71", false, true, IsUnsure: true));
-        livePlay.DetectionLog.Add(new LiveDetectionEntry("[00:12.500] HIT   s1 f7  conf 0.42", true, false));
-        livePlay.DetectionLog.Add(new LiveDetectionEntry(
+        livePlay.Monitor.DetectionLog.Add(new LiveDetectionEntry("[00:13.050] MISS  s1 f5  evid 0.04", false, true));
+        livePlay.Monitor.DetectionLog.Add(new LiveDetectionEntry("[00:12.800] MISS  s5 f12  evid 0.71", false, true, IsUnsure: true));
+        livePlay.Monitor.DetectionLog.Add(new LiveDetectionEntry("[00:12.500] HIT   s1 f7  conf 0.42", true, false));
+        livePlay.Monitor.DetectionLog.Add(new LiveDetectionEntry(
             "[00:12.302] note  E3+B3           164.8 Hz  cent   612  rms 0.0123  decay 0.84  mute", false, false));
-        livePlay.DetectionLog.Add(new LiveDetectionEntry("[00:12.300] HIT   s0 f3  conf 0.91", true, false));
+        livePlay.Monitor.DetectionLog.Add(new LiveDetectionEntry("[00:12.300] HIT   s0 f3  conf 0.91", true, false));
     }
 
     private static void AssertFill(StackPanel cell, string visibleFill, double certainty)

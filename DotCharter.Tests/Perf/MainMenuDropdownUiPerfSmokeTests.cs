@@ -4,7 +4,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Layout;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Localization;
 using DotCharter.UI;
@@ -68,7 +67,7 @@ public sealed class MainMenuDropdownUiPerfSmokeTests(ITestOutputHelper output)
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var header = LocalizationService.Instance[headerKey];
                 var top = view.TopLevelMenus().Single(m => m.Header?.ToString() == header);
                 Assert.IsType(menuType, top);
@@ -87,7 +86,7 @@ public sealed class MainMenuDropdownUiPerfSmokeTests(ITestOutputHelper output)
                     $"the prewarm realized nothing under {headerKey} — its first open would pay it all");
 
                 top.Open();
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 Assert.True(top.IsSubMenuOpen, $"{headerKey} did not open");
                 var popup = top.GetVisualDescendants().OfType<Popup>().FirstOrDefault();
@@ -117,7 +116,7 @@ public sealed class MainMenuDropdownUiPerfSmokeTests(ITestOutputHelper output)
                 {
                     var group = groups[index];
                     group.Open();
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     Assert.True(group.IsSubMenuOpen, $"the {headerKey} group '{group.Header}' did not open");
                     var groupRows = group.Items.OfType<MenuItem>().Where(r => r.IsVisible).ToList();
                     Assert.True(groupRows.Count >= 3, $"the {headerKey} group '{group.Header}' shows only {groupRows.Count} rows");
@@ -139,13 +138,13 @@ public sealed class MainMenuDropdownUiPerfSmokeTests(ITestOutputHelper output)
                     output.WriteLine($"{headerKey} > {group.Header}: {groupRows.Count} rows");
                     Capture(window, $"menu-{headerKey}-group{index + 1}.png");
                     group.Close();
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                 }
 
                 Assert.Equal(headerKey == "Menu_Tools" ? 1 : 0, boundHeaders);
 
                 top.Close();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(top.IsSubMenuOpen, $"{headerKey} did not close");
             }
             finally
@@ -186,30 +185,30 @@ public sealed class MainMenuDropdownUiPerfSmokeTests(ITestOutputHelper output)
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var top = view.TopLevelMenus().OfType<TempoMapMenu>().Single();
                 MenuFlyoutPrewarmer.Realize(top, Slot);
                 var title = LocalizationService.Instance["Menu_AlignToRecording"];
                 var row = top.Items.OfType<MenuItem>().Single(r => r.Header?.ToString() == title);
 
                 top.Open();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(row.IsEffectivelyEnabled, "the row is enabled on a chart without notes");
                 Assert.Equal(LocalizationService.Instance["Dialog_AlignToRecording_NeedsNotes"], ToolTip.GetTip(row));
                 Assert.True(ToolTip.GetShowOnDisabled(row), "a disabled row hides its tooltip, so the reason would never show");
                 Assert.True(row.Bounds is { Width: > 1, Height: > 1 }, $"the row laid out as {row.Bounds}");
                 Capture(window, "menu-fit-tempo-no-notes.png");
                 top.Close();
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 lead.Levels[0].Notes.Add(new GuitarNote());
                 top.Open();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(row.IsEffectivelyEnabled, "the row stayed disabled after the chart got a note and the menu reopened");
                 Assert.Null(ToolTip.GetTip(row));
                 Capture(window, "menu-fit-tempo-with-notes.png");
                 top.Close();
-                Settle(window);
+                HeadlessSettle.Settle(window);
             }
             finally
             {
@@ -235,16 +234,6 @@ public sealed class MainMenuDropdownUiPerfSmokeTests(ITestOutputHelper output)
     private static MainWindowViewModel Shell() =>
         (App.Services ?? throw new InvalidOperationException("the headless app session did not boot"))
         .GetRequiredService<MainWindowViewModel>();
-
-    private static void Settle(Window window)
-    {
-        for (var round = 0; round < 3; round++)
-        {
-            for (var pass = 0; pass < 3; pass++) window.UpdateLayout();
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-    }
 
     private static void AssertHeldGripRow(IEnumerable<MenuItem> groups)
     {

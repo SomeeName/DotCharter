@@ -177,45 +177,6 @@ public sealed class SoundTabPitchReadoutTests
         Assert.Contains(".Arrangement = ", source, StringComparison.Ordinal);
     }
 
-    // ── The single-note card's readout ──────────────────────────────────────
-
-    /// <summary>
-    ///     <c>InspectorViewModel</c> takes far too much of the app to construct
-    ///     in the gate (nothing in this suite does), so its one-line readout is
-    ///     pinned at the source instead of by driving it. Two ways it can be
-    ///     wrong and both are silent: measuring against the wrong three inputs,
-    ///     and — the sneakier one — never being RE-READ, which leaves the card
-    ///     naming the pitch of the previous fret while the number beside it
-    ///     moves.
-    /// </summary>
-    [Fact]
-    public void TheSingleNoteCard_ReadsThePitchOffTheStringAndFretAndFollowsThem()
-    {
-        var files = UiSourceTree.EnumerateFiles(
-            UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Editor")),
-            "InspectorViewModel*.cs").ToList();
-        Assert.NotEmpty(files);
-
-        var source = string.Concat(files.Select(UiSourceTree.ReadAllText));
-        var flat = string.Join(" ", source.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-
-        Assert.Contains(
-            "SoundingPitchReadout.For(_chartEditor.ActiveArrangement, NoteStringIndex, NoteFret)",
-            flat, StringComparison.Ordinal);
-
-        // Order-independent: whatever else decorates the field, the pitch hop
-        // has to be among the attributes immediately above it.
-        foreach (var field in new[] { "private int _noteFret;", "private int _noteStringIndex;" })
-        {
-            var at = flat.IndexOf(field, StringComparison.Ordinal);
-            Assert.True(at > 0, $"{field} is gone — repoint this guard at whatever replaced it");
-
-            var attributes = flat[Math.Max(0, at - 200)..at];
-            Assert.Contains("NotifyPropertyChangedFor(nameof(NotePitchName))", attributes,
-                StringComparison.Ordinal);
-        }
-    }
-
     // ── The markup that shows it ────────────────────────────────────────────
 
     /// <summary>

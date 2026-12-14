@@ -4,6 +4,7 @@ using DotCharter.Services.Export.GuitarPro;
 using DotCharter.Services.Import.GuitarPro.Report;
 using DotCharter.Services.Parsing.GuitarPro;
 using DotCharter.Tests.Services.Parsing.GuitarPro;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Import.GuitarPro.Report;
 
@@ -28,7 +29,7 @@ public sealed class GpImportHealthProbeTests
         ]);
         try
         {
-            var report = GpImportHealthProbe.Run(path);
+            var report = GpImportHealthProbe.Run(FixedChordNamingPolicy.Default, path);
 
             Assert.True(report.Ok, report.ErrorClass + " " + report.ErrorMessage);
             Assert.Equal(5, report.Measures);
@@ -69,7 +70,7 @@ public sealed class GpImportHealthProbeTests
         var path = LegacyGpFixtureBuilder.WriteFile("5.10", measures, trackName: "Lead");
         try
         {
-            var lead = Assert.Single(GpImportHealthProbe.Run(path, new GpProbeOptions(RoundTrip: false)).Arrangements);
+            var lead = Assert.Single(GpImportHealthProbe.Run(FixedChordNamingPolicy.Default, path, new GpProbeOptions(RoundTrip: false)).Arrangements);
 
             Assert.Equal(0, lead.GpRepeatPairs);
             Assert.Equal(4, lead.RepeatedMeasures);
@@ -89,7 +90,7 @@ public sealed class GpImportHealthProbeTests
         File.WriteAllBytes(path, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
         try
         {
-            var report = GpImportHealthProbe.Run(path);
+            var report = GpImportHealthProbe.Run(FixedChordNamingPolicy.Default, path);
 
             Assert.False(report.Ok);
             Assert.StartsWith("import:", report.ErrorClass, StringComparison.Ordinal);
@@ -122,7 +123,7 @@ public sealed class GpImportHealthProbeTests
         File.WriteAllBytes(path, GpExporter.ExportToBytes(arrangement, level, beats));
         try
         {
-            var lead = Assert.Single(GpImportHealthProbe.Run(path).Arrangements);
+            var lead = Assert.Single(GpImportHealthProbe.Run(FixedChordNamingPolicy.Default, path).Arrangements);
 
             Assert.Equal(3, lead.SourceTechniques["notes"]);
             Assert.Equal(1, lead.SourceTechniques["bend"]);
@@ -181,7 +182,7 @@ public sealed class GpImportHealthProbeTests
 
         try
         {
-            var lead = Assert.Single(GpImportHealthProbe.Run(path, new GpProbeOptions(RoundTrip: false)).Arrangements);
+            var lead = Assert.Single(GpImportHealthProbe.Run(FixedChordNamingPolicy.Default, path, new GpProbeOptions(RoundTrip: false)).Arrangements);
 
             Assert.Equal(3, lead.SourceTechniques["slide-in"]);
             Assert.Equal(3, lead.ImportedTechniques["slide-in"]);

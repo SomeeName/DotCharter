@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 namespace DotCharter.Services.Import.Audio;
 
 /// <summary>
-///     Pads a RIFF/WAVE file with silent frames at the start and the end without re-encoding it:
+///     Pads a RIFF/WAVE file with silent frames at the start and the end (or trims them off) without re-encoding it:
 /// the samples are copied byte for byte and whole zero frames are written around them,
 ///     so a padded stem is the stem, later. Zero is silence for signed PCM (16/24/32-bit) and IEEE
 ///     float, the formats separated stems and decoded songs use. 8-bit PCM (unsigned, silent at
@@ -71,7 +71,21 @@ public static class WavSilencePadder
     ///     silence before its samples and <paramref name="trailingSeconds" /> after. False, and no
     ///     target, when the source is not a WAVE this can pad or the result would not fit a RIFF.
     /// </summary>
-    public static bool TryPad(string sourcePath, string targetPath, double leadingSeconds, double trailingSeconds)
+    public static bool TryPad(string sourcePath, string targetPath, double leadingSeconds, double trailingSeconds) =>
+        TryRewrite(sourcePath, targetPath, leadingSeconds, trailingSeconds, trim: false);
+
+    /// <summary>
+    ///     The inverse of <see cref="TryPad" />: writes <paramref name="targetPath" /> without the first
+    ///     <paramref name="leadingSeconds" /> and the last <paramref name="trailingSeconds" /> of the
+    ///     source, rounded to whole frames the same way, so trimming a padded file gives back the
+    ///     original samples. False, and no target, when the source is not a WAVE this can read or is
+    ///     not longer than what would be cut.
+    /// </summary>
+    public static bool TryTrim(string sourcePath, string targetPath, double leadingSeconds, double trailingSeconds) =>
+        TryRewrite(sourcePath, targetPath, leadingSeconds, trailingSeconds, trim: true);
+
+    private static bool TryRewrite(string sourcePath, string targetPath, double leadingSeconds, double trailingSeconds,
+        bool trim)
     {
         var partial = targetPath + ".partial";
         try
@@ -83,20 +97,31 @@ public static class WavSilencePadder
 
                 var leadBytes = Frames(leadingSeconds, layout.SampleRate) * layout.BlockAlign;
                 var trailBytes = Frames(trailingSeconds, layout.SampleRate) * layout.BlockAlign;
-                var dataLength = leadBytes + layout.DataLength + trailBytes;
+                var dataLength = trim
+                    ? layout.DataLength - leadBytes - trailBytes
+                    : leadBytes + layout.DataLength + trailBytes;
                 var tail = source.Length - layout.AfterDataOffset;
                 var riffLength = layout.DataOffset - 8 + dataLength + (dataLength & 1) + tail;
-                if (dataLength > uint.MaxValue || riffLength > uint.MaxValue) return false;
+                if (dataLength <= 0 || dataLength > uint.MaxValue || riffLength > uint.MaxValue) return false;
 
                 using var target = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None);
                 source.Position = 0;
                 Copy(source, target, layout.DataOffset - 8);
                 target.Write("data"u8);
                 WriteUInt32(target, (uint)dataLength);
-                WriteZeros(target, leadBytes);
-                source.Position = layout.DataOffset;
-                Copy(source, target, layout.DataLength);
-                WriteZeros(target, trailBytes);
+                if (trim)
+                {
+                    source.Position = layout.DataOffset + leadBytes;
+                    Copy(source, target, dataLength);
+                }
+                else
+                {
+                    WriteZeros(target, leadBytes);
+                    source.Position = layout.DataOffset;
+                    Copy(source, target, layout.DataLength);
+                    WriteZeros(target, trailBytes);
+                }
+
                 if ((dataLength & 1) != 0) target.WriteByte(0);
                 source.Position = layout.AfterDataOffset;
                 Copy(source, target, tail);

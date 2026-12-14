@@ -173,6 +173,8 @@ public sealed class AiAppsSettingsViewModelTests
             return Task.CompletedTask;
         }
 
+        public Task ReleaseAsync() => StopAsync();
+
         public Task DisconnectAllAsync()
         {
             Disconnects++;

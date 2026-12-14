@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -17,11 +18,11 @@ public sealed class FakeToneDesignerScreen : FakeDialog<bool>, IToneDesignerScre
     {
         ProjectTones = [.. tones.Select(t => new Tone(t.Key, t.Name))];
         _selectedTone = ProjectTones.FirstOrDefault();
-        var defined = tones.Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // The first arrangement uses every tone (and the undefined one, when named); the others only the first.
         Arrangements =
         [
             .. arrangements.Select((a, i) =>
-                new Row(a.Name, a.Type, i == 0 && tones.Count > 0 ? tones[0].Key : "", i == 0 ? undefinedSlot : "", defined))
+                new Row(a.Name, a.Type, tones, i == 0 ? tones.Count : Math.Min(1, tones.Count), i == 0 ? undefinedSlot : ""))
         ];
         ImportedTones = [.. imported.Select(t => new Imported(t.Key, t.Name))];
         ImportStatus = status;
@@ -35,6 +36,7 @@ public sealed class FakeToneDesignerScreen : FakeDialog<bool>, IToneDesignerScre
         ExportToneCommand = HasSelectedTone ? Idle() : Disabled();
         AddAllImportedCommand = Idle();
         ImportFromToneRigCommand = Idle();
+        ProjectSearch = new FakeSearch(Idle());
         AddImportedToProjectCommand = new RelayCommand<IImportedTone>(_ => { });
         UndoCommand = Disabled();
         RedoCommand = Disabled();
@@ -79,6 +81,13 @@ public sealed class FakeToneDesignerScreen : FakeDialog<bool>, IToneDesignerScre
         return screen;
     }
 
+    /// <summary>This screen with "In the game" greyed for want of a chart.</summary>
+    public FakeToneDesignerScreen WithToneExportUnavailable()
+    {
+        ToneExport = FakeExportPreview.ToneUnavailable();
+        return this;
+    }
+
     /// <summary>
     ///     This screen with the "from tone rig" review open over it, a stand-in and a left-out pedal.
     ///     Not a <see cref="Variants" /> entry: the review is modal, so it covers the footer every
@@ -102,16 +111,18 @@ public sealed class FakeToneDesignerScreen : FakeDialog<bool>, IToneDesignerScre
     public bool HasSelectedTone => SelectedTone is not null;
     public IToneEditor Editor { get; }
     private bool CanPreview { get; }
-    public string ToneActionUnavailableReason => !CanPreview ? "Preview needs the audio engine's tone rig." : HasSelectedTone ? "" : "Pick a tone first.";
+    public string ToneActionUnavailableReason => !CanPreview ? "Preview needs the audio engine's tone rig." : "";
     public bool HasToneActionUnavailableReason => ToneActionUnavailableReason.Length > 0;
     public bool CanPreviewNow => CanPreview && HasSelectedTone;
     public bool IsPreviewOn { get => _isPreviewOn; set => SetProperty(ref _isPreviewOn, value); }
     public IToneDesignerPreviewTargets PreviewTargets { get; } = new Targets();
+    public IToneSoundSummaryCard SoundSummary { get; } = new SoundCard();
+    public IToneDesignerPlayBars PlayBars { get; } = DotCharter.Presentation.Screens.Dialogs.NoPlayBars.Instance;
     public IReadOnlyList<IToneArrangementRow> Arrangements { get; }
     public bool HasArrangements => Arrangements.Count > 0;
-    public IReadOnlyList<string> AuthoredToneKeys => [.. ProjectTones.Select(t => t.Key)];
     public IReadOnlyList<IImportedTone> ImportedTones { get; }
     public bool HasImportedTones => ImportedTones.Count > 0;
+    public event EventHandler? ImportedTonesListed { add { } remove { } }
     public string ImportStatus { get; }
     public ICommand AddToneCommand { get; }
     public ICommand DuplicateToneCommand { get; }
@@ -128,12 +139,30 @@ public sealed class FakeToneDesignerScreen : FakeDialog<bool>, IToneDesignerScre
     public ICommand AddImportedToProjectCommand { get; }
     public ICommand AddAllImportedCommand { get; }
     public ICommand ImportFromToneRigCommand { get; }
+    public IToneProjectSearch ProjectSearch { get; }
     public IRigToneImportReview? RigImport { get; private set; }
+    public IExportPreview ToneExport { get; private set; } = FakeExportPreview.ToneSample();
     public ICommand CloseCommand { get; }
 
     private sealed record Choice(string DisplayName) : IToneChoice;
 
     /// <summary>No tonelab session: the DotCharter rig is the target, Rocksmith is disabled with its reason.</summary>
+    /// <summary>A measured crunch tone: a mid hump, a falling top end, one overdrive and a chorus.</summary>
+    private sealed class SoundCard : ObservableObject, IToneSoundSummaryCard
+    {
+        public IReadOnlyList<double> EqCurveDb { get; } =
+            [-9, -6, -4, -2.5, -1.5, -1, -0.5, 0, 0.5, 1.5, 3, 4, 4.5, 3.5, 2, 0.5, -1, -3, -6, -9, -13, -17, -21, -25, -28, -30];
+
+        public string EqRangeText => "EQ 40 Hz - 16 kHz";
+        public bool IsReady => true;
+        public string StatusText => "";
+        public bool HasStatus => false;
+        public string GainText => "+21.5 dB";
+        public string DriveText => "overdrive +38 %, amp +11 %";
+        public string ModulationText => "chorus depth 40 % mix 30 %";
+        public string EchoText => "None";
+    }
+
     private sealed class Targets : ObservableObject, IToneDesignerPreviewTargets
     {
         public bool IsClone { get => true; set { } }
@@ -141,6 +170,8 @@ public sealed class FakeToneDesignerScreen : FakeDialog<bool>, IToneDesignerScre
         public bool CanUseInGame => false;
         public string InGameUnavailableReason => "In-game unavailable: start Rocksmith with tonelab, then Reconnect.";
         public bool HasInGameUnavailableReason => true;
+        public string InGameLoadFailure => "";
+        public bool HasInGameLoadFailure => false;
         public ICommand ReconnectCommand { get; } = new RelayCommand(() => { });
         public bool CanLaunch => false;
         public ICommand LaunchCommand { get; } = new RelayCommand(() => { });
@@ -156,26 +187,68 @@ public sealed class FakeToneDesignerScreen : FakeDialog<bool>, IToneDesignerScre
         public string Name { get; } = name;
     }
 
-    private sealed record Imported(string Key, string Name) : IImportedTone;
-
-    /// <summary>A slot is undefined when it names a key <paramref name="defined" /> lacks.</summary>
-    private sealed class Row(string name, string type, string toneBase, string toneB, IReadOnlySet<string> defined)
-        : ObservableObject, IToneArrangementRow
+    private sealed class FakeSearch(ICommand command) : ObservableObject, IToneProjectSearch
     {
-        public string Name { get; } = name;
-        public string TypeLabel { get; } = ArrangementTypeLabel.For(name, type);
-        public string ToneBase { get; set; } = toneBase;
-        public string ToneA { get; set; } = toneBase;
-        public string ToneB { get; set; } = toneB;
-        public string ToneC { get; set; } = "";
-        public string ToneD { get; set; } = "";
-        public bool IsToneBaseUndefined => IsUndefined(ToneBase);
-        public bool IsToneAUndefined => IsUndefined(ToneA);
-        public bool IsToneBUndefined => IsUndefined(ToneB);
-        public bool IsToneCUndefined => IsUndefined(ToneC);
-        public bool IsToneDUndefined => IsUndefined(ToneD);
+        public string Text { get; set; } = "";
 
-        private bool IsUndefined(string key) => key.Length > 0 && !defined.Contains(key);
+        public ICommand Command { get; } = command;
+
+        public ObservableCollection<IImportedTone> Results { get; } = [];
+
+        public bool HasResults => false;
+
+        public string Status => "";
+
+        public bool HasStatus => false;
+    }
+
+    private sealed record Imported(string Key, string Name) : IImportedTone
+    {
+        public string Detail => "";
+    }
+
+    /// <summary>The first "ticked" tones are ticked, the first one starred; a named
+    /// "undefined" key is ticked with no body. Past 5 tones the Extended Range note shows, with a refusal beside it.</summary>
+    private sealed class Row : ObservableObject, IToneArrangementRow
+    {
+        public Row(string name, string type, IReadOnlyList<(string Key, string Name)> tones, int ticked, string undefined)
+        {
+            Name = name;
+            TypeLabel = ArrangementTypeLabel.For(name, type);
+            List<IToneArrangementMark> marks = [.. tones.Select((t, i) => new Mark(t.Key, t.Name, false, i < ticked, i == 0, FakeSlot(i, ticked)))];
+            if (undefined.Length > 0) marks.Add(new Mark(undefined, undefined, true, true, false, ""));
+            Tones = marks;
+            var count = marks.Count(m => m.IsTicked);
+            ToneCountText = count == 1 ? $"{name}: 1 tone" : $"{name}: {count} tones";
+            if (count <= 5) return;
+            ExtendedRangeNote = $"Switches between {count} tones. Without the Extended Range mod only the first 5 switch in the game.";
+            RefusalNote = $"{tones[0].Key} stays ticked: it is the default tone. Star another tone first.";
+        }
+
+        public string Name { get; }
+        public string TypeLabel { get; }
+        public string ToneCountText { get; }
+        public string ExtendedRangeNote { get; } = "";
+        public bool HasExtendedRangeNote => ExtendedRangeNote.Length > 0;
+        public string RefusalNote { get; } = "";
+        public bool HasRefusalNote => RefusalNote.Length > 0;
+        public IReadOnlyList<IToneArrangementMark> Tones { get; }
+    }
+
+    /// <summary>The first ticked tone is Base, the next ones Slot A, B and so on.</summary>
+    private static string FakeSlot(int index, int ticked) =>
+        index >= ticked ? "" : index == 0 ? "Base" : $"Slot {(char)('A' + index - 1)}";
+
+    private sealed class Mark(string key, string name, bool undefined, bool ticked, bool isDefault, string slot)
+        : ObservableObject, IToneArrangementMark
+    {
+        public string SlotText { get; } = slot;
+        public bool HasSlot => SlotText.Length > 0;
+        public string Key { get; } = key;
+        public string Name { get; } = name;
+        public bool IsUndefined { get; } = undefined;
+        public bool IsTicked { get; set; } = ticked;
+        public bool IsDefault { get; set; } = isDefault;
     }
 
     private sealed class Knob(string name, double value, string text, IReadOnlyList<string>? options = null) : ObservableObject, IToneKnob

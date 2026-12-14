@@ -4,7 +4,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.Controls.Fire;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 

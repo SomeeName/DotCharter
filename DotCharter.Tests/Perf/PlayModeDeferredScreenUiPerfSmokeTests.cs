@@ -11,6 +11,7 @@ using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.Views.PlayMode;
 using DotCharter.UI.Views.Shell;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf;
 

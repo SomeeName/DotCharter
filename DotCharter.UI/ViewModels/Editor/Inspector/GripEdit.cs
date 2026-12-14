@@ -9,13 +9,12 @@ internal static class GripEdit
 
     internal static Chord? Refret(Chord chord, IReadOnlyDictionary<int, int> frets)
     {
-        var changed = chord.ChordNotes.Any(note => note.Mute != MuteType.Full &&
-            frets.TryGetValue(note.StringIndex, out var fret) && fret != note.Fret);
+        var changed = chord.ChordNotes.Any(note => frets.TryGetValue(note.StringIndex, out var fret) && fret != note.Fret);
         if (!changed) return null;
 
         var result = chord.Clone();
         foreach (var note in result.ChordNotes)
-            if (note.Mute != MuteType.Full && frets.TryGetValue(note.StringIndex, out var fret)) note.Fret = fret;
+            if (frets.TryGetValue(note.StringIndex, out var fret)) note.Fret = fret;
 
         return result;
     }
@@ -23,7 +22,7 @@ internal static class GripEdit
     internal static bool MissingFingering(ChordTemplate grip, int capo) =>
         !grip.Fingerless && grip.Frets.Any(f => f.Value > capo && grip.GetFinger(f.Key) is < 0 or > 4);
 
-    internal static ChordTemplate? AutoFill(Arrangement arrangement, ChordTemplate grip, int ghostMask,
+    internal static ChordTemplate? AutoFill(IChordNamingPolicy policy, Arrangement arrangement, ChordTemplate grip, int ghostMask,
         ArrangementFingeringStyle songStyle)
     {
         if (grip.IsPinned || ghostMask != 0) return null;
@@ -34,7 +33,7 @@ internal static class GripEdit
             foreach (var (index, finger) in grip.Fingers)
                 if (finger is >= 0 and <= 4) next.Fingers[index] = finger;
         }
-        if (next.Name.Length == 0 && !next.Unnamed) next.Name = NewChordNames.Suggest(arrangement, next.Frets);
+        if (next.Name.Length == 0 && !next.Unnamed) next.Name = NewChordNames.Suggest(arrangement, next.Frets, NewChordNames.NamingFor(policy, arrangement));
         return next.Equals(grip) ? null : next;
     }
 

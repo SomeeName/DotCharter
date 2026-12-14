@@ -6,6 +6,7 @@ using DotCharter.Tone.Diagnostics;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Infrastructure.Recovery;
 
@@ -349,7 +350,7 @@ public sealed partial class CrashRecoverySnapshotGateTests : IDisposable
             var history = new HistoryService(logger);
             var editor = new ChartEditorViewModel(
                 State, transport, history, selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
             Service = new CrashRecoveryService(
                 store, history, Config, new PassThroughDocumentService(),

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -75,13 +74,13 @@ public sealed class VocalTrackSettingsViewModel : DialogViewModel<bool>, IVocalT
 
         if (_editor.ActiveVocalTrack is not { } active) return;
         Name = active.Name;
-        TrackColor = ToHex(active.ColorA, active.ColorR, active.ColorG, active.ColorB);
+        TrackColor = VocalTrackStyle.From(active).Hex;
     }
 
     private void Save()
     {
         var (a, r, g, b) = ParseHex(TrackColor);
-        var style = new StyleFields(Name, r, g, b, a);
+        var style = new VocalTrackStyle(Name, r, g, b, a);
         if (_newTrack != null)
         {
             // The new track is not in the chart yet: style it directly, and the
@@ -92,7 +91,7 @@ public sealed class VocalTrackSettingsViewModel : DialogViewModel<bool>, IVocalT
         }
         else if (_editor.ActiveVocalTrack is { } active)
         {
-            _history.Do(new SetStyleAction(active, StyleFields.From(active), style));
+            _history.Do(new SetVocalTrackStyleAction(active, VocalTrackStyle.From(active), style));
         }
 
         Close(true);
@@ -109,22 +108,9 @@ public sealed class VocalTrackSettingsViewModel : DialogViewModel<bool>, IVocalT
         }
     }
 
-    private static string ToHex(byte a, byte r, byte g, byte b) =>
-        a == 255 ? $"#{r:X2}{g:X2}{b:X2}" : $"#{a:X2}{r:X2}{g:X2}{b:X2}";
-
     /// <summary><c>#RRGGBB</c> or <c>#AARRGGBB</c>; anything else reads as opaque white.</summary>
-    private static (byte A, byte R, byte G, byte B) ParseHex(string hex)
-    {
-        var digits = hex.TrimStart('#');
-        if (!uint.TryParse(digits, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value))
-            return (255, 255, 255, 255);
-        return digits.Length switch
-        {
-            6 => (255, (byte)(value >> 16), (byte)(value >> 8), (byte)value),
-            8 => ((byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value),
-            _ => (255, 255, 255, 255)
-        };
-    }
+    private static (byte A, byte R, byte G, byte B) ParseHex(string hex) =>
+        VocalTrackStyle.TryParseHex(hex, out var color) ? color : ((byte)255, (byte)255, (byte)255, (byte)255);
 
     private sealed class Swatch : ObservableObject, ILyricColorSwatch
     {
@@ -148,33 +134,6 @@ public sealed class VocalTrackSettingsViewModel : DialogViewModel<bool>, IVocalT
         }
 
         public ICommand PickCommand { get; }
-    }
-
-    private sealed record StyleFields(string Name, byte R, byte G, byte B, byte A)
-    {
-        public static StyleFields From(VocalTrack track) =>
-            new(track.Name, track.ColorR, track.ColorG, track.ColorB, track.ColorA);
-
-        public void ApplyTo(VocalTrack track)
-        {
-            track.Name = Name;
-            track.ColorR = R;
-            track.ColorG = G;
-            track.ColorB = B;
-            track.ColorA = A;
-        }
-    }
-
-    private sealed class SetStyleAction(VocalTrack track, StyleFields before, StyleFields after) : IChartAction, ILinkPolicyAction
-    {
-        /// <summary>Linked measures: cannot change linked content in beats.</summary>
-        public LinkPolicy LinkPolicy => LinkPolicy.Retain;
-
-        public bool HasEffect => before != after;
-
-        public void Execute() => after.ApplyTo(track);
-
-        public void Undo() => before.ApplyTo(track);
     }
 
     /// <summary>The add and the active-track switch are one node; undo restores the previous pick.</summary>

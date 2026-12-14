@@ -75,6 +75,7 @@ public class DotCharterDockFactory : Factory
             return;
         }
 
+        dockable = PaneOf(dockable);
         var home = dockable.Owner as IDock;
         base.FloatDockable(dockable, options);
         RememberHome(dockable, home);
@@ -82,10 +83,27 @@ public class DotCharterDockFactory : Factory
 
     public override void SplitToWindow(IDock dock, IDockable dockable, double x, double y, double width, double height)
     {
+        if (PaneOf(dockable) is var pane && !ReferenceEquals(pane, dockable) && pane.Owner is IDock paneOwner)
+            (dock, dockable) = (paneOwner, pane);
         var home = dockable.Owner as IDock;
         base.SplitToWindow(dock, dockable, x, y, width, height);
         RememberHome(dockable, home);
     }
+
+    /// <summary>
+    ///     Dragging a docked pane out by its title row hands Dock the pane's whole tool dock, not the pane. Floated as
+    ///     is, the host's own tool dock moved into the float window: putting the pane back then added it to that same
+    ///     dock and closed the window with it, which left the host empty and View ▸ Inspector unable to bring it back.
+    ///     A docked tool dock that holds one pane floats as that pane instead, so the host keeps its dock.
+    /// </summary>
+    private IDockable PaneOf(IDockable dockable) =>
+        dockable is IToolDock toolDock && !IsInFloatWindow(toolDock)
+        && toolDock.VisibleDockables?.Where(d => d is not ISplitter).ToList() is [var pane]
+            ? pane
+            : dockable;
+
+    /// <summary>True when <paramref name="dockable" /> lives in a float window (a window some root dock owns).</summary>
+    private bool IsInFloatWindow(IDockable dockable) => FindRoot(dockable) is { Window.Owner: IRootDock };
 
     // ---- the way home ------------------------------------------------------------------------
     //

@@ -39,7 +39,7 @@ Part of the rendering/perf reference. Router: [../rendering-perf-detail.md](../r
   produced no frame for the rest of the session
   (`Perf/ChartRendererRibbonSubscriptionUiPerfSmokeTests`). The mirror-image
   fault is subscribing TWICE: `MinimapOverviewControl` subscribed to the
-  selection collections from both paths, because `App.axaml.cs` sets the window
+  selection collections from both paths, because `AppStartupSequence.cs` sets the window
   DataContext BEFORE `Show()` so the `Editor` binding lands before the attach —
   detach then removed one of the two copies and the dead control stayed rooted
   by the editor view model's collections
@@ -131,7 +131,7 @@ Part of the rendering/perf reference. Router: [../rendering-perf-detail.md](../r
   binds to `IEnumerable<T>.GetEnumerator()` and boxes a `List<T>.Enumerator` —
   one allocation per collection per layer per frame, even when the collection is
   empty. The rule was already written down twice on the snapshot side
-  (`FrameSnapshot.Build.cs` ~106-110, `SnapshotUpdateContext.cs` ~93-96) and got
+  (`SnapshotWindowBuilder.cs`, `BuildLinkedTargets`, `SnapshotUpdateContext.cs` ~93-96) and got
   broken anyway in the UI's own layers: `BackgroundLayer.DrawBookmarks` and
   `.DrawAnnotations` each boxed one per frame. `UI/Rendering/
   LayerCollectionEnumerationLintTests` reads every file under

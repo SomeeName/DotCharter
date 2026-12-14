@@ -1,8 +1,9 @@
-﻿using DotCharter.Services.Editing;
+using DotCharter.Services.Editing;
 using DotCharter.Services.Editing.Collisions;
 using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Highway;
 
@@ -96,19 +97,62 @@ public sealed class ChordKeyboardMutationTests
     // === Whole-chord verbs ====================================================
 
     [Fact]
-    public void ToggleIgnore_OnAChord_WritesTheCHORD_LEVELFlag()
+    public void ToggleIgnore_OnAChord_IgnoresEveryString_AndTogglingBackClearsThemAll()
     {
-        // Chord.Ignore is what RS-XML/SNG read and what the inspector's "Whole
-        // chord" row writes; ChordNote.Ignore is rscp-only and has no visible
-        // control, so writing it from a keybind would create unreachable state.
+        // Ignoring a whole chord ignores every string of it. The
+        // Technique tab shows each string's own flag, so writing only
+        // Chord.Ignore looked like nothing happened and the charter pressed again.
         var h = new Harness();
-        var chord = h.AddChord(2, templateId: -1, (0, 3), (1, 5));
+        var chord = h.AddChord(2, templateId: -1, (0, 3), (1, 5), (2, 5));
         h.Selection.SelectedChords.Add(chord);
 
         h.Service.ToggleSelectedIgnore();
 
         Assert.True(chord.Ignore);
+        Assert.All(chord.ChordNotes, n => Assert.True(n.Ignore));
+
+        h.Service.ToggleSelectedIgnore();
+
+        Assert.False(chord.Ignore);
         Assert.All(chord.ChordNotes, n => Assert.False(n.Ignore));
+    }
+
+    [Fact]
+    public void ToggleIgnore_OnAChord_IsOneUndoStepThatRestoresBothLevels()
+    {
+        var h = new Harness();
+        var chord = h.AddChord(2, templateId: -1, (0, 3), (1, 5));
+        chord.ChordNotes[1].Ignore = true; // one string already ignored on its own
+        h.Selection.SelectedChords.Add(chord);
+
+        h.Service.ToggleSelectedIgnore();
+        h.History.Undo();
+
+        Assert.False(chord.Ignore);
+        Assert.False(chord.ChordNotes[0].Ignore);
+        Assert.True(chord.ChordNotes[1].Ignore);
+        Assert.False(h.History.CanUndo);
+    }
+
+    [Fact]
+    public void ToggleIgnoreGroup_OnChords_SetsEveryString_AndTogglingBackClearsThemAll()
+    {
+        var h = new Harness();
+        var first = h.AddChord(2, templateId: -1, (0, 3), (1, 5));
+        var second = h.AddChord(3, templateId: -1, (1, 2), (2, 2));
+        second.ChordNotes[0].Ignore = true;
+        h.Selection.SelectedChords.Add(first);
+        h.Selection.SelectedChords.Add(second);
+
+        h.Service.ToggleSelectedIgnoreGroup();
+
+        Assert.All([first, second], c => Assert.True(c.Ignore));
+        Assert.All(first.ChordNotes.Concat(second.ChordNotes), n => Assert.True(n.Ignore));
+
+        h.Service.ToggleSelectedIgnoreGroup();
+
+        Assert.All([first, second], c => Assert.False(c.Ignore));
+        Assert.All(first.ChordNotes.Concat(second.ChordNotes), n => Assert.False(n.Ignore));
     }
 
     [Fact]
@@ -429,7 +473,7 @@ public sealed class ChordKeyboardMutationTests
             var config = new FakeConfigurationService();
             Scope = new EditingScope(State);
             Service = new HighwayEditingService(State, Selection, History, collisions, config, Scope,
-                new EditTargetService(Selection, Scope, config), logger);
+                new EditTargetService(Selection, Scope, config), logger, FixedChordNamingPolicy.Default);
 
             var project = new ChartProject();
             for (var i = 0; i < 16; i++)

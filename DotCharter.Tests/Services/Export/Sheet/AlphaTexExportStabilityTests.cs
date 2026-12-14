@@ -1,4 +1,5 @@
 using DotCharter.Services.Export.Sheet;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
 
@@ -78,7 +79,7 @@ public sealed class AlphaTexExportStabilityTests
     }
 
     private static string Export((ChartProject Project, Arrangement Arr, ChartLevel Level, List<BeatMarker> Beats) f) =>
-        AlphaTexExporter.Export(f.Project, f.Arr, f.Level, f.Beats).AlphaTex;
+        AlphaTexExporter.Export(FixedChordNamingPolicy.Default, f.Project, f.Arr, f.Level, f.Beats).AlphaTex;
 
     /// <summary>
     ///     Same snapshot in, byte-identical string out. The whole skip rests on

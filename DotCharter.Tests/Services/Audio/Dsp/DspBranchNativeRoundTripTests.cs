@@ -20,7 +20,7 @@ public sealed class DspBranchNativeRoundTripTests
     public void NodeBranch_RoundTrips_ThroughTheManagedStack()
     {
         using var env = NativeChainEnv.TryCreate();
-        Assert.SkipWhen(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
 
         var svc = env!.Chain;
         Assert.SkipWhen(!svc.Catalog.Any(m => m.Id == "overdrive"), "native catalogue has no 'overdrive' module");

@@ -134,9 +134,17 @@ public sealed class DcSongWriter
             foreach (var stem in stems)
             {
                 var staged = Path.Combine(work, "stem-" + stem.Name);
-                var file = Path.GetExtension(stem.SourcePath).Equals(".opus", StringComparison.OrdinalIgnoreCase)
-                    ? CopyInto(stem.SourcePath, staged + ".opus")
-                    : await EncodeAsync(stem.SourcePath, staged, StemCodec.Opus, ct).ConfigureAwait(false);
+                string file;
+                if (Path.GetExtension(stem.SourcePath).Equals(".opus", StringComparison.OrdinalIgnoreCase))
+                {
+                    file = CopyInto(stem.SourcePath, staged + ".opus");
+                }
+                else
+                {
+                    // Like the song, a stem is packaged from the editor's decode.
+                    using var input = EditorTimedInput.For(stem.SourcePath);
+                    file = await EncodeAsync(input.Path, staged, StemCodec.Opus, ct).ConfigureAwait(false);
+                }
                 stemFiles.Add((stem, file));
             }
         }

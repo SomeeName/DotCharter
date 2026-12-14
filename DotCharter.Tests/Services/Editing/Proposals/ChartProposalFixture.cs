@@ -17,7 +17,7 @@ internal sealed class ChartProposalFixture
     public const int OpenEm = 2;
     public const string Client = "Test client";
 
-    public ChartProposalFixture()
+    public ChartProposalFixture(Func<DotCharter.Services.Editing.Quality.QualityFinding, string>? findingText = null)
     {
         for (var beat = 0; beat <= 32; beat++)
             Project.Beats.Add(new BeatMarker { Time = beat * 500.0, IsMeasure = beat % 4 == 0, BeatsInMeasure = 4 });
@@ -48,7 +48,7 @@ internal sealed class ChartProposalFixture
         Arrangement.Levels.Add(Level);
         Project.Arrangements.Add(Arrangement);
         Host = new ChartProposalHost(Fingering, new ChartQualityReporter(new ArrangementValidationService(new FakeAppLogger())),
-            new FretAnchorGenerationService());
+            new FretAnchorGenerationService(), null, findingText);
     }
 
     public ChartProject Project { get; } = new();

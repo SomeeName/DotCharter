@@ -36,7 +36,7 @@ public static class GpPostProcessor
     /// paths pass null, which is the GP default of BEFORE-beat and leaves their
     /// behaviour byte-for-byte unchanged.</param>
     /// <param name="tapOriginated">Import-only set of LEFT-hand-tapped notes
-    /// (normalised to hammer-ons). <see cref="AdjustSustains"/> skips these when it
+    /// (marked <see cref="IGuitarSound.LeftHandTap"/>). <see cref="AdjustSustains"/> skips these when it
     /// re-derives a descending hammer-on into a pull-off, because a left-hand tap
     /// is a fresh tap-on, not a legato pull-off. Null ⇒ no exemptions (the
     /// Songsterr path and any caller without taps).</param>
@@ -58,12 +58,13 @@ public static class GpPostProcessor
     /// quarter note or longer, however far the grace slot shortened it. Null ⇒ none.</param>
     /// <param name="lastFret">The track neck ceiling for dead-note slide-outs.</param>
     /// <param name="deadSlideSounds">Receives placed dead-slide sounds for the import-only gap pass.</param>
+    /// <param name="policy">The chord-naming policy a new template is named by.</param>
     /// <param name="naming">The chord naming style and the imported score key.</param>
     /// <param name="bars">The track's barlines and swung onsets; chord hand shapes end on the swung grid.</param>
     /// <param name="assumedGraces">The grace notes of a pre-GP5 file, whose placement the tab does not state.</param>
     /// <param name="graceTimingGuesses">Receives the targets a placed, assumed grace moved (D110).</param>
-    /// <returns>The slide-in ornaments materialized (<see cref="MaterializeSlideIns"/>).</returns>
-    public static int Run(ChartLevel level, Arrangement arrangement,
+    /// <returns>The slide-in ornaments marked (<see cref="MarkSlideIns"/>).</returns>
+    public static int Run(IChordNamingPolicy policy, ChartLevel level, Arrangement arrangement,
         GpImportSettings? settings = null, IReadOnlySet<GuitarNote>? onBeatGraces = null,
         IReadOnlySet<IGuitarSound>? tapOriginated = null,
         GpAuthoredFingering? authoredFingers = null,
@@ -79,24 +80,26 @@ public static class GpPostProcessor
         // — so no strum keeps a scrape string and no hand shape
         // below is ever built for one.
         GpPickScrape.IsolateScrapes(level);
-        // Turn slide-in ornaments and "sl." grace hints into real sliding notes
-        // FIRST, so every later pass (merge, link, handshape, sustain) sees them
-        // as ordinary sounds — and so no slide-in sentinel can leak downstream.
-        var slideIns = MaterializeSlideIns(level, settings.SlideInFretDistance, arrangement.Capo);
+        // Turn slide-in ornaments into marks and "sl." grace hints into real
+        // sliding notes FIRST, so every later pass (merge, link, handshape,
+        // sustain) sees them as ordinary sounds — and so no slide-in sentinel
+        // can leak downstream.
+        var slideIns = MarkSlideIns(level, settings.SlideIns != GpSlideInImport.Ignore);
         MaterializeGraceSlides(level, onBeatGraces, assumedGraces, graceTimingGuesses);
         // Materialization inserts sounds; a same-string/same-instant collision
         // (authored or inserted) is physically impossible and poisons every
         // downstream pass, so it is resolved before anything reads pairs.
         RemoveDuplicateSounds(level);
-        MergeTiedNotes(level, stringCount);
+        var heldChordAdditions = new List<GpHeldChordTies.Addition>();
+        MergeTiedNotes(level, stringCount, heldChordAdditions);
         GpDeadNoteSlide.Resolve(level, arrangement.Capo, lastFret, deadSlideSounds);
         LinkSlides(level, stringCount);
         CleanDeadChordNotes(level);
-        ChordHandShapeBuilder.BuildAndTrim(level, arrangement, authoredFingers, authoredChordNames,
+        var heldEnds = GpHeldChordTies.HeldEnds(heldChordAdditions);
+        ChordHandShapeBuilder.BuildAndTrim(policy, level, arrangement, authoredFingers, authoredChordNames,
             settings.PreserveShortRests, naming, bars);
+        GpHeldChordTies.WidenHandShapes(policy, level, arrangement, heldChordAdditions, heldEnds, authoredFingers, naming);
         ClampHandShapes(level);
-        // Only the first chord of a hand shape shows its name; repeats play an unnamed twin.
-        if (RepeatedChordNames.Enabled) RepeatedChordNames.ApplyInPlace(arrangement, level);
         // AdjustSustains IS the sub-quarter-note truncation (EOF
         // truncate_short_notes/chords): it drops sustains authored shorter than a
         // quarter note. The two EOF toggles gate that drop — a sound needing its
@@ -115,6 +118,9 @@ public static class GpPostProcessor
         // renders on the NEXT sound (owner report). Clamp last, once
         // sustains are final.
         ClampBendsToSustain(level);
+        // Only the first chord of a hand shape shows its name, but a chord that ships as the game's repeat box
+        // keeps its grip. Last, so the repeat rule sees the final sustains and techniques.
+        if (RepeatedChordNames.IsEnabled(policy)) RepeatedChordNames.ApplyInPlace(arrangement, level);
         return slideIns;
     }
 
@@ -237,8 +243,8 @@ public static class GpPostProcessor
     }
 
     /// <summary>The one string left of a partially dead chord as a standalone
-    /// note. Every playable field travels; the chord's <see cref="Chord.Accent" />
-    /// and <see cref="Chord.Ignore" /> fold in because they describe the strike
+    /// note. Every playable field travels; the chord's <see cref="Chord.Accent" />,
+    /// <see cref="Chord.Staccato" /> and <see cref="Chord.Ignore" /> fold in because they describe the strike
     /// as a whole.</summary>
     internal static GuitarNote ToSingleNote(Chord chord, ChordNote chordNote)
     {
@@ -252,6 +258,7 @@ public static class GpPostProcessor
             LinkNext = chordNote.LinkNext,
             SlideTo = chordNote.SlideTo,
             UnpitchedSlide = chordNote.UnpitchedSlide,
+            PickScrape = chordNote.PickScrape,
             Mute = chordNote.Mute,
             Hopo = chordNote.Hopo,
             Harmonic = chordNote.Harmonic,
@@ -260,6 +267,8 @@ public static class GpPostProcessor
             Tremolo = chordNote.Tremolo,
             BassPicking = chordNote.BassPicking,
             Accent = chordNote.Accent || chord.Accent,
+            Staccato = chordNote.Staccato || chord.Staccato,
+            LeftHandTap = chordNote.LeftHandTap,
             Ignore = chordNote.Ignore || chord.Ignore,
             GraceFret = chordNote.GraceFret
         };
@@ -278,25 +287,9 @@ public static class GpPostProcessor
     /// constant matches the source as well as the references.</summary>
     public static readonly Fraction GraceLeadIn = new(1, 8);
 
-    /// <summary>A slide-in's lead-in length in quarter-note units: a 16th note.
-    /// EOF renders both slide-ins of the reference file as a 0.125 s origin note
-    /// followed by the target for the rest of the quarter — a 1:3 split.</summary>
-    public static readonly Fraction SlideInLeadIn = new(1, 4);
-
-    /// <summary>Default distance a materialized slide-in's origin sits below (or
-    /// above) the target. GP's <c>Slide</c> flags 16/32 say only "arrive from
-    /// under/over" and name NO origin fret, so the origin is fabricated: EOF picks
-    /// ONE fret (3→2, 5→4), Log Charter picks TWO (3→1, 5→3). The owner's chosen
-    /// default is TWO; it is configurable 1–3 via
-    /// <see cref="GpImportSettings.SlideInFretDistance"/> (the "slide-in distance"
-    /// import setting), clamped to that range in <see cref="MaterializeSlideIns"/>.</summary>
-    public const int DefaultSlideInFretDistance = 2;
-
-    /// <summary>Minimum / maximum origin distance a slide-in may be fabricated at
-    /// (a 0-fret origin is no slide; beyond 3 stops reading as an ornament).</summary>
-    public const int MinSlideInFretDistance = 1;
-
-    public const int MaxSlideInFretDistance = 3;
+    /// <summary>A slide-in's lead-in length in quarter-note units: a 16th note
+    /// (<see cref="RocksmithSlideIns.LeadIn"/>, where the export builds it).</summary>
+    public static readonly Fraction SlideInLeadIn = RocksmithSlideIns.LeadIn;
 
     /// <summary>
     ///     Where an ornament of the requested length sits against its target.
@@ -362,151 +355,42 @@ public static class GpPostProcessor
     ///     Turns a GP slide-IN ornament (<c>Slide</c> flag 16 "from below" / 32
     ///     "from above", parsed onto the note as the
     ///     <see cref="GpNoteParser.SlideInFromBelow"/> /
-    ///     <see cref="GpNoteParser.SlideInFromAbove"/> sentinel) into a real
-    ///     pitched slide: a short origin note <paramref name="originFretDistance"/>
-    ///     frets below/above the target that slides into it, with the target pushed
-    ///     back by the lead-in. Both references materialize the ornament this way
-    ///     — leaving it unhandled rendered a static note and lost the gesture.
+    ///     <see cref="GpNoteParser.SlideInFromAbove"/> sentinel) into the chart's
+    ///     slide-in mark (<see cref="IGuitarSound.SlideIn"/>), on single notes and
+    ///     chord strings alike. The chart keeps what the tab wrote: the short start
+    ///     note Rocksmith needs is built only at export
+    ///     (<see cref="RocksmithSlideIns"/>), with the start distance the charter
+    ///     set there. The sentinel NEVER survives this pass.
     ///     <para>
-    ///     A slide-in inside a CHORD materializes the same way the GP3-5 path's
-    ///     "sl." chord grace does (<c>GpLegacyImporter.ApplyChordGraces</c>): one
-    ///     origin CHORD holding just the sliding strings, each sliding into its
-    ///     own target, with the whole strum pushed back by the lead-in (a lone
-    ///     sliding string gets a single origin note); clearing only the sentinel would
-    ///     lose every strummed slide-in. The sentinel NEVER survives this pass.
+    ///     An OPEN note gets no mark: GpNoteParser sets the sentinel even there
+    ///     (the L09 "no slide FROM an open string" guard is about the start, which
+    ///     a slide-in leaves unwritten), but a slide into an open string is not a
+    ///     thing a hand can play.
     ///     </para>
     /// </summary>
-    /// <param name="level">The level whose slide-in sentinels are materialized.</param>
-    /// <param name="originFretDistance">How far below/above the target the origin
-    /// sits (owner setting; <see cref="DefaultSlideInFretDistance"/> = 2, EOF = 1,
-    /// Log Charter = 2). Clamped to
-    /// [<see cref="MinSlideInFretDistance"/>, <see cref="MaxSlideInFretDistance"/>].</param>
-    /// <param name="capo">The arrangement's capo. The synthesized origin is an
-    /// ABSOLUTE fret, so its floor is <see cref="GpCapoFrets.MinFrettedFret"/>,
-    /// not a hard <c>1</c> — a fret below the capo is an export-blocking
-    /// <c>KeyNoteBelowCapo</c> error. Default <c>0</c> ⇒ the historical fret-1
-    /// floor, so a direct caller is unchanged.</param>
-    /// <returns>How many slide-in ornaments became real slides (one per target
-    /// note or chord note) — the import's own tally, which the tab-corpus census
-    /// compares with what the score authored.</returns>
-    public static int MaterializeSlideIns(ChartLevel level, int originFretDistance = DefaultSlideInFretDistance,
-        int capo = 0)
+    /// <param name="level">The level whose slide-in sentinels become marks.</param>
+    /// <param name="mark">False when the charter imports slide-ins as nothing: the sentinel still goes, no mark comes.</param>
+    /// <returns>How many notes and chord strings got the mark — the import's
+    /// own tally, which the tab-corpus census compares with what the score authored.</returns>
+    public static int MarkSlideIns(ChartLevel level, bool mark = true)
     {
-        var distance = Math.Clamp(originFretDistance, MinSlideInFretDistance, MaxSlideInFretDistance);
-        var minFret = GpCapoFrets.MinFrettedFret(capo);
-        var added = new List<GuitarNote>();
-        var addedChords = new List<Chord>();
-        var materialized = 0;
-
-        // The origin fret of a slide-in sentinel, or null when the ornament
-        // cannot become a slide. The sentinel is consumed either way — it is not
-        // a fret.
-        int? Origin(IGuitarSound sound)
+        var marked = 0;
+        foreach (var sound in level.Notes.Cast<IGuitarSound>().Concat(level.Chords.SelectMany(c => c.ChordNotes)))
         {
             var direction = sound.SlideTo switch
             {
-                GpNoteParser.SlideInFromBelow => -1,
-                GpNoteParser.SlideInFromAbove => 1,
-                _ => 0
+                GpNoteParser.SlideInFromBelow => SlideInDirection.FromBelow,
+                GpNoteParser.SlideInFromAbove => SlideInDirection.FromAbove,
+                _ => SlideInDirection.None
             };
-            if (direction == 0) return null;
+            if (direction == SlideInDirection.None) continue;
             sound.SlideTo = null;
-
-            // The LANDING must be a real fret. GpNoteParser sets the slide-in
-            // sentinel even on an OPEN note (deliberately — the L09 "no slide
-            // FROM an open string" guard is about the ORIGIN, and a slide-in's
-            // origin is synthesized), so an open target reached here and minted
-            // `SlideTo = 0`: a slide into an open string, which is not a thing a
-            // hand can play. LinkSlides drops exactly that case, but only while
-            // RESOLVING the -1 marker — a slide this pass SYNTHESIZES never goes
-            // through it, and every later pass tests `SlideTo is > 0`, so the
-            // zero was invisible all the way to SngFromDomainMapper, which sets
-            // RsNoteMask.Slide for anything that is not -1.
-            if (sound.Fret <= 0) return null;
-            var originFret = sound.Fret + direction * distance;
-            return originFret < minFret || originFret > GpCapoFrets.MaxAbsoluteFret ? null : originFret;
+            if (sound.Fret <= 0 || !mark) continue;
+            sound.SlideIn = direction;
+            marked++;
         }
 
-        foreach (var target in level.Notes.OrderBy(n => n.Position).ToList())
-        {
-            if (Origin(target) is not { } originFret) continue;
-
-            var place = PlaceGrace(target.Position, target.Sustain, SlideInLeadIn,
-                beforeBeat: false, FractionalPosition.Zero);
-            if (place.GraceLength.CompareTo(FractionalPosition.Zero) <= 0) continue;
-
-            added.Add(SlideInOrigin(target.StringIndex, originFret, target.Fret, place));
-            target.Position += place.TargetShift;
-            target.Sustain = ShortenSustain(target.Sustain, place.TargetShift);
-            materialized++;
-        }
-
-        foreach (var chord in level.Chords.OrderBy(c => c.Position).ToList())
-        {
-            List<(ChordNote Target, int OriginFret)>? pairs = null;
-            foreach (var cn in chord.ChordNotes)
-            {
-                if (Origin(cn) is { } originFret) (pairs ??= []).Add((cn, originFret));
-            }
-
-            if (pairs == null) continue;
-
-            var place = PlaceGrace(chord.Position, chord.GetMaxSustain(), SlideInLeadIn,
-                beforeBeat: false, FractionalPosition.Zero);
-            if (place.GraceLength.CompareTo(FractionalPosition.Zero) <= 0) continue;
-
-            if (pairs.Count == 1)
-            {
-                var (target, originFret) = pairs[0];
-                added.Add(SlideInOrigin(target.StringIndex, originFret, target.Fret, place));
-            }
-            else
-            {
-                // The origin is a lead-in, not a grip: it ships as linked single notes
-                // with no chord frame and no hand shape of its own, so the bar starts on
-                // the TARGET, which EOF (rs.c, a chord after a chord slide is low density)
-                // and Charter both give its own shape. Each origin note stays on its
-                // target note's string, as in EOF's gp_import.c.
-                var origin = new Chord
-                {
-                    Position = place.GracePosition,
-                    NotationDuration = SlideInLeadIn,
-                    SplitIntoNotes = true
-                };
-                foreach (var (target, originFret) in pairs)
-                {
-                    origin.ChordNotes.Add(new ChordNote
-                    {
-                        StringIndex = target.StringIndex,
-                        Fret = originFret,
-                        Sustain = place.GraceLength,
-                        SlideTo = target.Fret,
-                        LinkNext = true
-                    });
-                }
-
-                addedChords.Add(origin);
-            }
-
-            chord.Position += place.TargetShift;
-            foreach (var cn in chord.ChordNotes) cn.Sustain = ShortenSustain(cn.Sustain, place.TargetShift);
-            materialized += pairs.Count;
-        }
-
-        foreach (var g in added) level.Notes.Add(g);
-        foreach (var c in addedChords) level.Chords.Add(c);
-        return materialized;
-
-        static GuitarNote SlideInOrigin(int stringIndex, int originFret, int targetFret, GracePlacement place) => new()
-        {
-            Position = place.GracePosition,
-            Sustain = place.GraceLength,
-            StringIndex = stringIndex,
-            Fret = originFret,
-            SlideTo = targetFret,
-            LinkNext = true,
-            NotationDuration = SlideInLeadIn
-        };
+        return marked;
     }
 
     /// <summary>
@@ -670,8 +554,20 @@ public static class GpPostProcessor
         return weight;
     }
 
-    public static void MergeTiedNotes(ChartLevel level, int stringCount)
+    /// <summary>
+    ///     Folds every tie into the sound it continues. Chords go first: a chord
+    ///     tied into a BIGGER chord keeps its own start, the tied strings extend
+    ///     it string by string, and the bigger chord keeps only the strings struck
+    ///     fresh (<see cref="GpHeldChordTies" />). A string left alone that
+    ///     way becomes a single note, so the single-note pass runs after the chords.
+    /// </summary>
+    /// <param name="level">The level whose sounds are merged in place.</param>
+    /// <param name="stringCount">The arrangement's string count.</param>
+    /// <param name="additions">Receives each note struck over a held chord, for its hand shape.</param>
+    public static void MergeTiedNotes(ChartLevel level, int stringCount,
+        List<GpHeldChordTies.Addition>? additions = null)
     {
+        MergeTiedChords(level, additions);
         var notesByString = BuildNotesByString(level, stringCount);
         for (var str = 0; str < stringCount; str++)
         {
@@ -688,11 +584,15 @@ public static class GpPostProcessor
                 var sameTechniques = current.Vibrato == next.Vibrato && current.Tremolo == next.Tremolo &&
                                      current.Harmonic == next.Harmonic && current.Mute == next.Mute;
 
-                if (!sameTechniques || !TieSlidesCompatible(current, next)) continue;
+                if (!sameTechniques || !GpTieSlides.Compatible(current, next))
+                {
+                    GpBendUtilities.HoldAcrossTie(current, next, next.Position);
+                    continue;
+                }
 
                 current.Sustain += next.Sustain;
                 current.LinkNext = next.LinkNext;
-                AdoptTieTailSlide(current, next);
+                GpTieSlides.AdoptTailSlide(current, next);
                 // Merged tied beats: the authored notation length is the SUM of
                 // the tied rhythms (the sheet re-splits it into tied glyphs).
                 if (current.NotationDuration is { } cd && next.NotationDuration is { } ndur)
@@ -703,37 +603,66 @@ public static class GpPostProcessor
                 i--;
             }
         }
+    }
 
+    private static void MergeTiedChords(ChartLevel level, List<GpHeldChordTies.Addition>? additions)
+    {
         var chords = new List<Chord>(level.Chords);
         chords.Sort((left, right) => left.Position.CompareTo(right.Position));
         for (var i = 0; i < chords.Count - 1; i++)
         {
-            var current = chords[i];
-            var next = chords[i + 1];
-            if (current.ChordNotes.Count == 0 || next.ChordNotes.Count == 0) continue;
-
-            var currentEnd = current.Position + current.ChordNotes[0].Sustain;
-            if (currentEnd.CompareTo(next.Position) != 0) continue;
-            if (!CanMergeTiedChords(current, next)) continue;
-
-            foreach (var cn in current.ChordNotes)
-            {
-                var nn = FindChordNoteByString(next, cn.StringIndex);
-                if (nn == null) continue;
-
-                cn.Sustain += nn.Sustain;
-                cn.LinkNext = nn.LinkNext;
-                AdoptTieTailSlide(cn, nn);
-                GpBendUtilities.AddMissingBends(cn.BendValues, nn.BendValues);
-            }
-
-            if (current.NotationDuration is { } cd && next.NotationDuration is { } ndur)
-                current.NotationDuration = cd + ndur;
-
-            level.Chords.Remove(next);
-            chords.RemoveAt(i + 1);
-            i--;
+            if (TieChordForward(level, chords, i, additions)) i--;
         }
+    }
+
+    /// <summary>Folds the chord that starts where <c>chords[i]</c> ends into it, when it is
+    /// tied: the whole chord when it repeats the same strings, or only the tied strings
+    /// when it is a bigger chord. Returns whether anything was folded.</summary>
+    private static bool TieChordForward(ChartLevel level, List<Chord> chords, int i,
+        List<GpHeldChordTies.Addition>? additions)
+    {
+        var current = chords[i];
+        if (current.ChordNotes.Count == 0) return false;
+        var currentEnd = current.Position + current.ChordNotes[0].Sustain;
+        var j = i + 1;
+        while (j < chords.Count && chords[j].Position.CompareTo(currentEnd) < 0) j++;
+        if (j >= chords.Count || chords[j].Position.CompareTo(currentEnd) != 0) return false;
+
+        var next = chords[j];
+        if (next.ChordNotes.Count == 0) return false;
+        if (CanMergeTiedChords(current, next))
+        {
+            MergeWholeChord(current, next);
+            level.Chords.Remove(next);
+            chords.RemoveAt(j);
+            return true;
+        }
+
+        if (!GpHeldChordTies.ContinuesIntoBiggerChord(current, next)) return GpBendUtilities.HoldAcrossChordTie(current, next);
+        if (!GpHeldChordTies.Split(level, current, next, additions)) chords.RemoveAt(j);
+        return true;
+    }
+
+    private static void MergeWholeChord(Chord current, Chord next)
+    {
+        foreach (var cn in current.ChordNotes)
+        {
+            var nn = FindChordNoteByString(next, cn.StringIndex);
+            if (nn == null) continue;
+            ExtendTiedChordNote(cn, nn);
+        }
+
+        if (current.NotationDuration is { } cd && next.NotationDuration is { } ndur)
+            current.NotationDuration = cd + ndur;
+    }
+
+    /// <summary>One string of a chord takes over the tied sound that continues it.</summary>
+    internal static void ExtendTiedChordNote(ChordNote held, ChordNote tail)
+    {
+        held.Sustain += tail.Sustain;
+        held.LinkNext = tail.LinkNext;
+        GpTieSlides.AdoptTailSlide(held, tail);
+        GpBendUtilities.AddMissingBends(held.BendValues, tail.BendValues);
     }
 
     /// <summary>
@@ -830,6 +759,7 @@ public static class GpPostProcessor
             var wide = 0;
             foreach (var level in arrangement.Levels)
             {
+                BeatGridSnap.SnapRuns(level, beats);
                 ClampHandShapes(level);
                 ChartSpacingFix.TrimSustainsToGap(level, beats, SpacingGap.AppDefault);
                 var gaps = HandShapeGap.For(level, beats, SpacingGap.AppDefault);
@@ -969,6 +899,7 @@ public static class GpPostProcessor
 
     private static bool RequiresSustain(IGuitarSound note, HashSet<IGuitarSound> targetSounds) =>
         note.Vibrato || note.Tremolo || note.SlideTo.HasValue || note.UnpitchedSlide || note.LinkNext ||
+        note.SlideIn != SlideInDirection.None ||
         note.BendValues.Count > 0 || targetSounds.Contains(note);
 
     private static void AdjustChordSustain(Chord chord, HashSet<IGuitarSound> targetSounds, bool truncateShortChords,
@@ -1028,70 +959,31 @@ public static class GpPostProcessor
 
         foreach (var currentNote in current.ChordNotes)
         {
-            if (!currentNote.LinkNext) return false;
-
-            var nextNote = FindChordNoteByString(next, currentNote.StringIndex);
-            if (nextNote == null || nextNote.Fret != currentNote.Fret) return false;
-
-            if (currentNote.Vibrato != nextNote.Vibrato ||
-                currentNote.Tremolo != nextNote.Tremolo ||
-                currentNote.Harmonic != nextNote.Harmonic ||
-                currentNote.Mute != nextNote.Mute)
-            {
-                return false;
-            }
-
-            if (!TieSlidesCompatible(currentNote, nextNote)) return false;
+            if (!TiesInto(currentNote, FindChordNoteByString(next, currentNote.StringIndex))) return false;
         }
 
         return true;
     }
 
-    /// <summary>
-    ///     Whether a tie between two sounds may be folded into ONE sound given
-    ///     their slides. A tie says "this is the same struck note held longer",
-    ///     so the pair collapses unless a slide makes the two halves genuinely
-    ///     different gestures:
-    ///     <list type="bullet">
-    ///     <item>Neither slides — the ordinary tie.</item>
-    ///     <item>A dead-note slide direction on the first half and a plain continuation;
-    ///     the marker stays on the merged sound until its fret is resolved.</item>
-    ///     <item>IDENTICAL slide state on both halves. Guitar Pro copies a
-    ///     slide-out onto BOTH sides of a tie, which is what a whole-note chord
-    ///     tied across a barline and slid off looks like (owner report,
-    ///     measures 100–101: the two halves were byte-identical and
-    ///     came in as two chords, two hand shapes and a visible break at the
-    ///     barline).</item>
-    ///     <item>The first half has no slide and the tail carries one, PITCHED or
-    ///     unpitched — the slide belongs to the END of the held sound, so it moves
-    ///     onto the merged sound rather than splitting one slide into a plain
-    ///     strike plus a sliding strike at the tie (a slide tied across a bar line).</item>
-    ///     </list>
-    ///     Anything else — most importantly a PITCHED slide on the first half,
-    ///     which travels to a landing the second half IS — keeps its own sound.
-    /// </summary>
-    private static bool TieSlidesCompatible(IGuitarSound current, IGuitarSound next)
+    /// <summary>Whether <paramref name="nextNote" /> is the tied continuation of
+    /// <paramref name="currentNote" /> on the same string: linked, same fret, same techniques.</summary>
+    internal static bool TiesInto(ChordNote currentNote, ChordNote? nextNote)
     {
-        var currentSlides = current.SlideTo.HasValue || current.UnpitchedSlide;
-        var nextSlides = next.SlideTo.HasValue || next.UnpitchedSlide;
+        if (!currentNote.LinkNext) return false;
+        if (nextNote == null || nextNote.Fret != currentNote.Fret) return false;
 
-        if (!currentSlides && !nextSlides) return true;
-        if (current.SlideTo == next.SlideTo && current.UnpitchedSlide == next.UnpitchedSlide) return true;
-        if (GpDeadNoteSlide.IsPending(current) && !nextSlides) return true;
-        return !currentSlides;
+        if (currentNote.Vibrato != nextNote.Vibrato ||
+            currentNote.Tremolo != nextNote.Tremolo ||
+            currentNote.Harmonic != nextNote.Harmonic ||
+            currentNote.Mute != nextNote.Mute)
+        {
+            return false;
+        }
+
+        return GpTieSlides.Compatible(currentNote, nextNote);
     }
 
-    /// <summary>Moves a tie tail's slide-off onto the merged sound. Only fires
-    /// for the third <see cref="TieSlidesCompatible"/> case; when both halves
-    /// already carry the same slide the merged sound keeps its own.</summary>
-    private static void AdoptTieTailSlide(IGuitarSound current, IGuitarSound next)
-    {
-        if (current.SlideTo.HasValue || current.UnpitchedSlide) return;
-        current.SlideTo = next.SlideTo;
-        current.UnpitchedSlide = next.UnpitchedSlide;
-    }
-
-    private static ChordNote? FindChordNoteByString(Chord chord, int stringIndex)
+    internal static ChordNote? FindChordNoteByString(Chord chord, int stringIndex)
     {
         foreach (var note in chord.ChordNotes)
         {

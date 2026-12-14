@@ -149,7 +149,7 @@ only replays existing state emits no edit.
 - **There is a BYTE budget beside the node cap (#328),** `DefaultMaxBytes` =
   256 MiB, fed by `IChartAction.EstimatedBytes` (0 for an ordinary edit; a
   whole-project `ProjectSnapshotAction` reports its two clones through
-  `Core/Utilities/ChartProjectFootprint`, a per-element estimate measured
+  `Core/Charts/ChartProjectFootprint`, a per-element estimate measured
   against real clones; a `CompositeAction` sums its children). A power-tool step
   on a base-game song imported with every level holds 20-67 MiB, so the node cap
   alone let a session pin gigabytes. Over budget, byte-holding cold leaves go
@@ -159,7 +159,7 @@ only replays existing state emits no edit.
   held to a measured clone (±25 %) there. A new action that keeps a large graph
   alive must report it.
 - **A tool that changes ONE arrangement snapshots ONE arrangement (#370):**
-  `ChartMaintenanceService.ArrangementSnapshotAction` (Refret, GenerateLevels,
+  `ChartSnapshotUndo.ArrangementSnapshotAction` (Refret, GenerateLevels,
   SquashLevels) clones the arrangement twice and reconciles through
   `ChartProjectRestorer.RestoreArrangement`, cutting the step by the arrangement
   count. A tool that also moves the beat grid or adds/removes arrangements keeps

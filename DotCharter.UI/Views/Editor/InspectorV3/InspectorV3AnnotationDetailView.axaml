@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:DotCharter.UI.ViewModels.Editor.Inspector"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3AnnotationDetailView"
+             x:DataType="inspector:AnnotationsInspectorViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The current annotation's detail, or the draft Add at playhead opened: the time and state, the type, the text,
+         and the verbs. -->
+    <Panel>
+        <Grid x:Name="V3AnnDetail" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" IsVisible="{Binding ShowsSelection}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding SelectedAnnotation.TimeLabel, FallbackValue=''}" FontFamily="{StaticResource FireFontMono}" FontWeight="Bold"
+                           VerticalAlignment="Center" />
+                <Border Grid.Column="1" Theme="{StaticResource V3BlueTag}" Classes="V3Tag bl" IsVisible="{Binding !SelectedIsResolved}">
+                    <TextBlock Text="{localization:Loc InspectorV3_Ann_OpenTag}" />
+                </Border>
+                <Border Grid.Column="1" Theme="{StaticResource V3Tag}" Classes="V3Tag gn" IsVisible="{Binding SelectedIsResolved}">
+                    <TextBlock Text="{localization:Loc InspectorV3_Ann_ResolvedTag}" />
+                </Border>
+            </Grid>
+            <Grid Grid.Row="1" ColumnDefinitions="72,*" MinHeight="28">
+                <TextBlock Text="{localization:Loc InspectorV3_Ann_Type}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                <ComboBox x:Name="V3AnnKind" Grid.Column="1" Theme="{StaticResource V3Dropdown}" HorizontalAlignment="Stretch"
+                          SelectedIndex="{Binding SelectedKindIndex, Mode=TwoWay}"
+                          AutomationProperties.Name="{localization:Loc Notes_KindPicker}" ToolTip.Tip="{localization:Loc Notes_KindPicker}">
+                    <ComboBoxItem Content="{localization:Loc InspectorV3_Ann_KindNote}" />
+                    <ComboBoxItem Content="{localization:Loc Notes_Kind_Reminder}" />
+                    <ComboBoxItem Content="{localization:Loc Notes_Kind_Mark}" />
+                </ComboBox>
+            </Grid>
+            <TextBox x:Name="V3AnnText" Grid.Row="2" Theme="{StaticResource V3Area}" VerticalAlignment="Stretch" Text="{Binding SelectedText}" MinHeight="120"
+                     AutomationProperties.Name="{localization:Loc Notes_Text}">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding CommitSelectedTextCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
+            <WrapPanel Grid.Row="3" ItemSpacing="6" LineSpacing="6">
+                <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc Notes_Jump}" Command="{Binding JumpToSelectedCommand}" />
+                <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc Notes_Resolve}" IsVisible="{Binding !SelectedIsResolved}"
+                        Command="{Binding ToggleSelectedResolvedCommand}" />
+                <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc Notes_Reopen}" IsVisible="{Binding SelectedIsResolved}"
+                        Command="{Binding ToggleSelectedResolvedCommand}" />
+                <Button Theme="{StaticResource V3Button}" Classes="bt dz" Content="{localization:Loc Action_Delete}" Command="{Binding DeleteSelectedCommand}" />
+            </WrapPanel>
+        </Grid>
+        <StackPanel x:Name="V3AnnDraft" Spacing="8" IsVisible="{Binding IsDrafting}">
+            <TextBlock Text="{Binding DraftHeading}" FontFamily="{StaticResource FireFontMono}" FontWeight="Bold" />
+            <Grid ColumnDefinitions="72,*" MinHeight="28">
+                <TextBlock Text="{localization:Loc InspectorV3_Ann_Type}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" Theme="{StaticResource V3Dropdown}" HorizontalAlignment="Stretch"
+                          SelectedIndex="{Binding NewAnnotationKindIndex, Mode=TwoWay}"
+                          AutomationProperties.Name="{localization:Loc Notes_KindPicker}" ToolTip.Tip="{localization:Loc Notes_KindPicker}">
+                    <ComboBoxItem Content="{localization:Loc InspectorV3_Ann_KindNote}" />
+                    <ComboBoxItem Content="{localization:Loc Notes_Kind_Reminder}" />
+                    <ComboBoxItem Content="{localization:Loc Notes_Kind_Mark}" />
+                </ComboBox>
+            </Grid>
+            <TextBox x:Name="V3AnnDraftText" Theme="{StaticResource V3Area}" Text="{Binding NewAnnotationText, Mode=TwoWay}" MinHeight="120"
+                     PlaceholderText="{localization:Loc Notes_Placeholder}" AutomationProperties.Name="{localization:Loc Notes_Text}">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding AddAnnotationAtPlayheadCommand}" />
+                    <KeyBinding Gesture="Escape" Command="{Binding CancelDraftCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
+            <WrapPanel ItemSpacing="6" LineSpacing="6">
+                <Button Theme="{StaticResource V3Button}" Classes="bt p" Content="{localization:Loc Notes_AddAnnotation}"
+                        Command="{Binding AddAnnotationAtPlayheadCommand}" />
+                <Button Theme="{StaticResource V3Button}" Classes="bt g" Content="{localization:Loc Action_Cancel}" Command="{Binding CancelDraftCommand}" />
+            </WrapPanel>
+        </StackPanel>
+    </Panel>
+</UserControl>

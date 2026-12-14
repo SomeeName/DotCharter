@@ -133,7 +133,7 @@ public sealed record MeasureContentDifference(
     }
 
     /// <summary>Beats as written by <c>MeasureContentIndex.Rel</c>: "3" or "3+1/4".</summary>
-    private static bool TryBeats(string text, out Fraction beats)
+    internal static bool TryBeats(string text, out Fraction beats)
     {
         beats = Fraction.Zero;
         var plus = text.IndexOf('+', StringComparison.Ordinal);

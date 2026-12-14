@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.ChordShapes;
 using System.IO.Compression;
 using System.Text;
 using CommunityToolkit.Mvvm.Input;
@@ -31,12 +32,13 @@ public sealed class GpImportViewModelTests : IDisposable
         {
             Edit.State.ActiveProject = project;
             Edit.State.ActiveArrangement = project.Arrangements.FirstOrDefault();
-            (Maintenance, Recorder) = UndoStepProxy.Create<IChartMaintenanceService>();
-            Applier = new GpImportApplier(Edit.State, Edit.Editor, Edit.Transport, Config, Maintenance, new FakeAppLogger(), FakeLocalization.English());
+            (Maintenance, Recorder) = UndoStepProxy.Create<ITestMaintenance>();
+            Applier = new GpImportApplier(Edit.State, Edit.Editor, Edit.Transport, Config, Maintenance, new FakeAppLogger(), FakeLocalization.English(), FixedChordNamingPolicy.Default);
             Dialogs = new ScriptedDialogs(
-                _ => new GpImportViewModel(Applier, Storage, Config, Edit.State, new FakeAppLogger(), FakeLocalization.English(), Parse),
+                _ => new GpImportViewModel(Applier, Storage, Config, Edit.State, new FakeAppLogger(), FakeLocalization.English(),
+                    new GpImporterFactory(FixedChordNamingPolicy.Default, Config, Parse)),
                 screen => Act?.Invoke((GpImportViewModel)screen));
-            Launcher = new GpImportLauncher(Dialogs, Storage, Config, StatusBar, Edit.State, new FakeAppLogger(), FakeLocalization.English());
+            Launcher = new GpImportLauncher(Dialogs, new GpFilePicker(Storage, Config, FakeLocalization.English()), StatusBar, Edit.State, new FakeAppLogger(), FakeLocalization.English(), new GpImporterFactory(FixedChordNamingPolicy.Default, Config));
         }
 
         public ChartEditHarness Edit { get; } = new();
@@ -47,7 +49,7 @@ public sealed class GpImportViewModelTests : IDisposable
 
         public RecordingStatusBarService StatusBar { get; } = new();
 
-        public IChartMaintenanceService Maintenance { get; }
+        public ITestMaintenance Maintenance { get; }
 
         public UndoStepProxy Recorder { get; }
 
@@ -402,18 +404,19 @@ public sealed class GpImportViewModelTests : IDisposable
         Assert.Contains(arrangement.Name, h.Edit.State.MainDisplayMessage);
     }
 
-    /// <summary>A NON-EMPTY score value wins; an empty one never erases what the user authored.</summary>
+    /// <summary>The score only fills empty song fields; a value the user set is never replaced.</summary>
     [Fact]
-    public async Task Add_new_applies_non_empty_score_metadata_and_keeps_authored_fields_on_empty()
+    public async Task Add_new_fills_empty_song_fields_and_keeps_set_ones()
     {
         var h = new Harness(NewProjectWithFlat120Grid());
         var chart = h.Edit.State.ActiveProject!.Chart;
+        chart.Artist = "";
         chart.AlbumName = "Authored Album";
         var vm = await h.OpenOnAsync(WriteFixtureGpFile());
 
         await ImportAsync(vm);
 
-        Assert.Equal("Beat Map Ordering Fixture", chart.SongName);
+        Assert.Equal("Fixture", chart.SongName);
         Assert.Equal("Fixture Artist", chart.Artist);
         Assert.Equal("Authored Album", chart.AlbumName);
     }
@@ -537,7 +540,7 @@ public sealed class GpImportViewModelTests : IDisposable
         var h = new Harness(NewProjectWithFlat120Grid());
         var started = new ManualResetEventSlim();
         var release = new ManualResetEventSlim();
-        var real = new GpImporter();
+        var real = new GpImporter(TestChordNaming.Policy);
         h.Parse = (path, ids, settings) =>
         {
             started.Set();
@@ -557,6 +560,28 @@ public sealed class GpImportViewModelTests : IDisposable
         Assert.False(ChartEditHarness.Answer(vm.Result));
         Assert.Empty(h.Recorder.Calls);
         Assert.Equal(32, h.Edit.State.ActiveProject!.Beats.Count);
+    }
+
+    [Fact]
+    public async Task Tone_change_box_starts_from_config_reaches_the_parse_and_is_remembered()
+    {
+        var h = new Harness(NewProjectWithFlat120Grid());
+        h.Config.AppConfig.GpImportToneChanges = true;
+        var seen = new List<bool>();
+        var real = new GpImporter(TestChordNaming.Policy);
+        h.Parse = (path, ids, settings) =>
+        {
+            seen.Add(settings.ImportToneChanges);
+            return real.ImportTracksWithMetadata(path, ids, settings);
+        };
+        var vm = await h.OpenOnAsync(WriteFixtureGpFile());
+        Assert.True(vm.ImportToneChanges);
+
+        vm.ImportToneChanges = false;
+        await ImportAsync(vm);
+
+        Assert.Equal([false], seen);
+        Assert.False(h.Config.AppConfig.GpImportToneChanges);
     }
 
     [Fact]

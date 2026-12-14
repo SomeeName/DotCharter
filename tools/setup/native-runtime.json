@@ -235,11 +235,83 @@
       }
     },
     {
-      "commit": "12bba541704187930c069be026368de7237c19a4",
+      "commit": "386f39626ceb8f929eab4d30f04d8aa1ec91099f",
       "abi": 53,
       "files": {
-        "juce_sharp.dll": "b1718d1ad098ba52857c66d88d98d2952e230acf6ed52b678f0f708770762843",
-        "juce_vst_host.exe": "291218872c1bdce7b02199572357dc6f8e3bfb18c8519c53ce5a91f2112b870b"
+        "juce_sharp.dll": "67fc22e11f9e60788b5de0ea0c424a482bcfa208a0e974792360314adfa6ee0b",
+        "juce_vst_host.exe": "fd1bca9c4631c25f1652106e27548757c1caa2319e7cc8efa1b04c2b46dbb0c1"
+      }
+    },
+    {
+      "commit": "e55e1a379a401bb8e083c782ace142aba7a5e15e",
+      "abi": 54,
+      "files": {
+        "juce_sharp.dll": "f4306c8b98b74edf63e20e682beddc075c3eec604566a1221261d1e79b925f84",
+        "juce_vst_host.exe": "5ffe90ca7b94ac5c4f303cad6ef547f86900fcf8e55ea6d9659f892fd26a3c8e"
+      }
+    },
+    {
+      "commit": "d607210561153bd7bdf84025b50a5782a4863b37",
+      "abi": 54,
+      "files": {
+        "juce_sharp.dll": "30dbb7dcd6fe14409f1334efe7c27132def48f5d103495538f9fa4c2a1c83160",
+        "juce_vst_host.exe": "dc4cae8fda86ed98e7162233f1959bb8813697dfdad892d24fc1c9487df87c80"
+      }
+    },
+    {
+      "commit": "9838f7fcc77398ea0bd41706116e4291d43d38db",
+      "abi": 54,
+      "files": {
+        "juce_sharp.dll": "43fa0ed90c8a19a1c9d9a509d1370275d6bca6755b2d498c1a0c8fa215c576fb",
+        "juce_vst_host.exe": "f93634d738236102d50523b895c15b13b78c103543d25cec3ddabab483383ad7"
+      }
+    },
+    {
+      "commit": "364303122a5a31f6614cf39986cd7d62d2bf74a2",
+      "abi": 54,
+      "files": {
+        "juce_sharp.dll": "56a4c878465b3d8ac31751f3310c2ee15565f2f59695253065d14d8899cddd2b",
+        "juce_vst_host.exe": "c2971f260a457fc622d5b2690c9098719146927c3660b9c913a05ee97661d723"
+      }
+    },
+    {
+      "commit": "e66db3247a9925337b5c518b701fd853aabc1892",
+      "abi": 54,
+      "files": {
+        "juce_sharp.dll": "56a4c878465b3d8ac31751f3310c2ee15565f2f59695253065d14d8899cddd2b",
+        "juce_vst_host.exe": "c2971f260a457fc622d5b2690c9098719146927c3660b9c913a05ee97661d723"
+      }
+    },
+    {
+      "commit": "796fe85afedcad48ec0c2ff6242dce7c867e6035",
+      "abi": 54,
+      "files": {
+        "juce_sharp.dll": "240a125fc1efe9d4fe7660384926fb8ec092e03c0f5d35bcf5cc27d0e1649dfa",
+        "juce_vst_host.exe": "ab3f70d8bee5c54698d584af93c3cd79fc2789b17e6d1fa24dddc2a0f470d9a7"
+      }
+    },
+    {
+      "commit": "9e75a536b72b1a8f552ade642b630a32da1d4c02",
+      "abi": 54,
+      "files": {
+        "juce_sharp.dll": "c446602170865f0cdf204295a22fbabfb1e3d648a230232a04d2b63644a83c73",
+        "juce_vst_host.exe": "d20a33158dd7ba4d25fb8a821506c86f9628261f7d23e48fe9035b7eb5e452b6"
+      }
+    },
+    {
+      "commit": "47054a55a566d5c23b6173b59abd2f144e3688a6",
+      "abi": 54,
+      "files": {
+        "juce_sharp.dll": "0b60cd7fb2bb1b47fc101165ae4d8fa3abc06d438e043e28227b834eda681778",
+        "juce_vst_host.exe": "f62bc00dce6c4181b8b2bbd523d8a72cd8682b837c1697f37da3a320bc83ed05"
+      }
+    },
+    {
+      "commit": "942d93797d4e297689f8b6ac39a87f5c4866c7f6",
+      "abi": 54,
+      "files": {
+        "juce_sharp.dll": "fd647eeaa5b32ccc1a14fb8429994d04950534859f2b93c9c3b7b78e231ec9ad",
+        "juce_vst_host.exe": "81a7454411027e357e07ae5cc202d88eab6995251875fc1aa09d76cdb611c34c"
       }
     }
   ]

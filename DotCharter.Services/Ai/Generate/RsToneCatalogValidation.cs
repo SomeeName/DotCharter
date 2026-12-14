@@ -91,13 +91,7 @@ public static class RsToneCatalogValidation
         ArgumentNullException.ThrowIfNull(catalog);
         if (tone is null) return new RsToneFault(RsToneFaultCodes.BadKey, null, null, "the tone is null");
 
-        if (!float.IsFinite(tone.VolumeDb) ||
-            tone.VolumeDb < RsToneAuthoring.MinVolumeDb || tone.VolumeDb > RsToneAuthoring.MaxVolumeDb)
-        {
-            return new RsToneFault(RsToneFaultCodes.VolumeOutOfRange, null, null,
-                $"the tone volume {F(tone.VolumeDb)} dB is outside Rocksmith's range " +
-                $"[{F(RsToneAuthoring.MinVolumeDb)}, {F(RsToneAuthoring.MaxVolumeDb)}]");
-        }
+        if (VolumeFault(tone.VolumeDb) is { } volumeFault) return volumeFault;
 
         foreach (var descriptor in tone.ToneDescriptors)
         {
@@ -151,12 +145,7 @@ public static class RsToneCatalogValidation
 
         foreach (var pedal in rail)
         {
-            if (pedal.SlotIndex is < 1 or > MaxSlotsPerRail)
-            {
-                return new RsToneFault(RsToneFaultCodes.BadSlotIndex, pedal.GearKey, null,
-                    $"'{pedal.GearKey}' is in slot {pedal.SlotIndex}; Rocksmith's slots are 1–{MaxSlotsPerRail}");
-            }
-
+            if (SlotFault(pedal) is { } slotFault) return slotFault;
             if (CheckGear(pedal, expectedType, catalog) is { } fault) return fault;
         }
 
@@ -164,6 +153,48 @@ public static class RsToneCatalogValidation
     }
 
     private static RsToneFault? CheckGear(RsGear gear, string expectedType, RsGearCatalog catalog)
+    {
+        if (GearFault(gear, expectedType, catalog) is { } gearFault) return gearFault;
+        foreach (var (knobKey, value) in gear.KnobValues)
+        {
+            if (KnobFault(gear.GearKey, knobKey, value, catalog) is { } knobFault) return knobFault;
+        }
+
+        return null;
+    }
+
+    /// <summary>The catalogue type a gear's slot takes: Amps, Cabinets, Racks or Pedals.</summary>
+    /// <param name="gear">The gear in its slot.</param>
+    public static string SlotType(RsGear gear) => gear switch
+    {
+        RsAmp => "Amps",
+        RsCab => "Cabinets",
+        RsPedal { Role: RsGearRole.Rack } => "Racks",
+        _ => "Pedals"
+    };
+
+    /// <summary>The fault in a tone volume, or null when it is inside Rocksmith's range.</summary>
+    /// <param name="volumeDb">The tone volume in dB.</param>
+    public static RsToneFault? VolumeFault(float volumeDb)
+    {
+        if (float.IsFinite(volumeDb) && volumeDb >= RsToneAuthoring.MinVolumeDb && volumeDb <= RsToneAuthoring.MaxVolumeDb) return null;
+        return new RsToneFault(RsToneFaultCodes.VolumeOutOfRange, null, null,
+            $"the tone volume {F(volumeDb)} dB is outside Rocksmith's range " +
+            $"[{F(RsToneAuthoring.MinVolumeDb)}, {F(RsToneAuthoring.MaxVolumeDb)}]");
+    }
+
+    /// <summary>The fault in a pedal or rack's slot number, or null when it is one of Rocksmith's slots.</summary>
+    /// <param name="pedal">The pedal or rack.</param>
+    public static RsToneFault? SlotFault(RsPedal pedal) => pedal.SlotIndex is < 1 or > MaxSlotsPerRail
+        ? new RsToneFault(RsToneFaultCodes.BadSlotIndex, pedal.GearKey, null,
+            $"'{pedal.GearKey}' is in slot {pedal.SlotIndex}; Rocksmith's slots are 1–{MaxSlotsPerRail}")
+        : null;
+
+    /// <summary>The fault in the gear itself (not its knobs), or null when the game has it for this slot.</summary>
+    /// <param name="gear">The gear.</param>
+    /// <param name="expectedType">The catalogue type the slot takes (<see cref="SlotType" />).</param>
+    /// <param name="catalog">The gear catalogue.</param>
+    public static RsToneFault? GearFault(RsGear gear, string expectedType, RsGearCatalog catalog)
     {
         if (!catalog.TryGetGear(gear.GearKey, out var data))
         {
@@ -177,40 +208,45 @@ public static class RsToneCatalogValidation
                 $"'{gear.GearKey}' is a {data.Type} entry and cannot go in a {expectedType} slot");
         }
 
-        foreach (var (knobKey, value) in gear.KnobValues)
+        return null;
+    }
+
+    /// <summary>The fault in one knob value, or null when the game takes it as it is.</summary>
+    /// <param name="gearKey">The gear the knob is on.</param>
+    /// <param name="knobKey">The knob's FULL key.</param>
+    /// <param name="value">The value.</param>
+    /// <param name="catalog">The gear catalogue.</param>
+    public static RsToneFault? KnobFault(string gearKey, string knobKey, float value, RsGearCatalog catalog)
+    {
+        if (!catalog.TryGetKnobByFullKey(knobKey, out var knob))
         {
-            if (!catalog.TryGetKnobByFullKey(knobKey, out var knob))
-            {
-                return new RsToneFault(RsToneFaultCodes.UnknownKnob, gear.GearKey, knobKey,
-                    $"'{knobKey}' is not a knob '{gear.GearKey}' has");
-            }
+            return new RsToneFault(RsToneFaultCodes.UnknownKnob, gearKey, knobKey,
+                $"'{knobKey}' is not a knob '{gearKey}' has");
+        }
 
-            if (!float.IsFinite(value))
-            {
-                return new RsToneFault(RsToneFaultCodes.KnobNotFinite, gear.GearKey, knobKey,
-                    $"'{knobKey}' is {value}, which is not a number");
-            }
+        if (!float.IsFinite(value))
+        {
+            return new RsToneFault(RsToneFaultCodes.KnobNotFinite, gearKey, knobKey,
+                $"'{knobKey}' is {value}, which is not a number");
+        }
 
-            var min = Math.Min(knob.MinValue, knob.MaxValue);
-            var max = Math.Max(knob.MinValue, knob.MaxValue);
-            if (value < min || value > max)
-            {
-                return new RsToneFault(RsToneFaultCodes.KnobOutOfRange, gear.GearKey, knobKey,
-                    $"'{knobKey}' is {F(value)}, outside Rocksmith's range [{F(min)}, {F(max)}]");
-            }
+        var min = Math.Min(knob.MinValue, knob.MaxValue);
+        var max = Math.Max(knob.MinValue, knob.MaxValue);
+        if (value < min || value > max)
+        {
+            return new RsToneFault(RsToneFaultCodes.KnobOutOfRange, gearKey, knobKey,
+                $"'{knobKey}' is {F(value)}, outside Rocksmith's range [{F(min)}, {F(max)}]");
+        }
 
-            // An ENUM knob is an index, and a fractional or out-of-list one is a
-            // selection the game cannot make. Checked separately from the range
-            // because the range alone accepts 1.5 of 0..3.
-            if (knob.UnitType == RsKnobUnit.Enum && knob.EnumValues is { Count: > 0 } options)
-            {
-                if (Math.Abs(value - MathF.Round(value)) > 1e-4f || (int)MathF.Round(value) >= options.Count)
-                {
-                    return new RsToneFault(RsToneFaultCodes.BadEnumValue, gear.GearKey, knobKey,
-                        $"'{knobKey}' is {F(value)}; it selects one of {options.Count} settings " +
-                        $"(0–{options.Count - 1})");
-                }
-            }
+        // An ENUM knob is an index, and a fractional or out-of-list one is a
+        // selection the game cannot make. Checked separately from the range
+        // because the range alone accepts 1.5 of 0..3.
+        if (knob.UnitType == RsKnobUnit.Enum && knob.EnumValues is { Count: > 0 } options &&
+            (Math.Abs(value - MathF.Round(value)) > 1e-4f || (int)MathF.Round(value) >= options.Count))
+        {
+            return new RsToneFault(RsToneFaultCodes.BadEnumValue, gearKey, knobKey,
+                $"'{knobKey}' is {F(value)}; it selects one of {options.Count} settings " +
+                $"(0–{options.Count - 1})");
         }
 
         return null;

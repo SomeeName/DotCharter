@@ -16,22 +16,26 @@ function Enable-IncrementalDevBuild {
     }
 }
 
-# ---- CPU plan (#171) ----------------------------------------------------------
-# The owner games on CPUs 0-7 of the 16 logical processors, so builds and tests
-# ALWAYS default to CPUs 8-15 (mask 0xFF00, 4 shards) at BelowNormal. There is no
-# game detection (owner decision 2026-10-21): all cores (8 shards) only when
-# -AllCores is passed by hand. The decision is a pure function (Get-DevCpuPlan);
-# Set-DevCpuPlan is the only part that touches the machine.
+# ---- CPU plan (#171, #1619) ---------------------------------------------------
+# Builds, gates and merge trains use EVERY logical processor at Normal priority by default
+# (owner decision 2026-12-12; it replaces the #1535 plan of CPUs 16-31 at Idle). The process and
+# its children are never lowered to BelowNormal or Idle. -HalfCores brings back the old
+# half-PC plan for when the machine must stay free: on 32+ logical processors the second chiplet,
+# CPUs 16-31 (mask 0xFFFF0000, 4 shards; a bare 0xFFFF0000 literal is a NEGATIVE int32 in
+# PowerShell) at Idle; on 16-31 processors CPUs 8-15 (mask 0xFF00, 4 shards) at BelowNormal.
+# -AllCores is kept as a no-op alias (scripts pass it). The decision is a pure function
+# (Get-DevCpuPlan); Set-DevCpuPlan is the only part that touches the machine.
 
 $script:HalfMask = [int64]0xFF00
+$script:SecondChipletMask = [Convert]::ToInt64("FFFF0000", 16)
 
 # Pure decision. Mask 0 = leave the affinity as the caller set it (fewer than 16
-# logical processors: the half/all split does not exist). Shards: 4 on half, 8 on all.
+# logical processors: the half/all split does not exist). Shards: 8 on all cores, 4 on half.
 # DOTCHARTER_CPU_MASK (hex, with or without 0x) is an opt-in session limit and wins over
-# everything else, -AllCores and the processor count included: that mask, and
-# max(1, min(8, CPUs in the mask / 2)) shards. Unset or blank = the default below.
+# everything else, -HalfCores and the processor count included: that mask, and
+# max(1, min(8, CPUs in the mask / 2)) shards, at Normal. Unset or blank = the default below.
 function Get-DevCpuPlan {
-    param([int]$Processors, [switch]$AllCores)
+    param([int]$Processors, [switch]$AllCores, [switch]$HalfCores)
     $raw = $env:DOTCHARTER_CPU_MASK
     if (-not [string]::IsNullOrWhiteSpace($raw)) {
         $hex = $raw.Trim() -replace '^0[xX]', ''
@@ -42,15 +46,18 @@ function Get-DevCpuPlan {
         $cpus = 0
         for ($m = $mask; $m -ne 0; $m = $m -shr 1) { if ($m -band 1) { $cpus++ } }
         $shards = [Math]::Max(1, [Math]::Min(8, [int][Math]::Floor($cpus / 2)))
-        return [pscustomobject]@{ Name = 'override'; Mask = $mask; Shards = $shards; Reason = "DOTCHARTER_CPU_MASK=$raw ($cpus CPUs)" }
+        return [pscustomobject]@{ Name = 'override'; Priority = 'Normal'; Mask = $mask; Shards = $shards; Reason = "DOTCHARTER_CPU_MASK=$raw ($cpus CPUs)" }
     }
     if ($Processors -lt 16) {
-        return [pscustomobject]@{ Name = 'unchanged'; Mask = [int64]0; Shards = 4; Reason = "$Processors logical processors (< 16), affinity left as set" }
+        return [pscustomobject]@{ Name = 'unchanged'; Priority = 'Normal'; Mask = [int64]0; Shards = 4; Reason = "$Processors logical processors (< 16), affinity left as set" }
     }
-    if ($AllCores) {
-        return [pscustomobject]@{ Name = 'all'; Mask = ([int64]1 -shl $Processors) - 1; Shards = 8; Reason = '-AllCores' }
+    if ($HalfCores) {
+        if ($Processors -ge 32) {
+            return [pscustomobject]@{ Name = 'chiplet2'; Priority = 'Idle'; Mask = $script:SecondChipletMask; Shards = 4; Reason = '-HalfCores (CPUs 16-31, Idle)' }
+        }
+        return [pscustomobject]@{ Name = 'half'; Priority = 'BelowNormal'; Mask = $script:HalfMask; Shards = 4; Reason = '-HalfCores (CPUs 8-15, BelowNormal)' }
     }
-    return [pscustomobject]@{ Name = 'half'; Mask = $script:HalfMask; Shards = 4; Reason = 'default' }
+    return [pscustomobject]@{ Name = 'all'; Priority = 'Normal'; Mask = ([int64]1 -shl [Math]::Min($Processors, 62)) - 1; Shards = 8; Reason = 'default (all cores, Normal)' }
 }
 
 # The MAIN checkout, even from a worktree (worktrees live under it).
@@ -60,17 +67,15 @@ function Get-DevMainCheckout {
 }
 
 # Decide from the machine, pin THIS process (children inherit) and put it at
-# BelowNormal, print the choice. Returns the plan. Normal and above are lowered;
-# Idle is RAISED to BelowNormal: a session started at Idle handed Idle to every
-# testhost, and on the pinned half-cores an Idle process gets ~0.5 % of a core
-# while other agents' builds run (a filtered headless run sat at 2 s CPU for
-# 20+ minutes with no output).
+# the plan's priority (Normal by default; a session started at a lower priority is raised,
+# because every testhost inherits it and an Idle process on shared cores gets ~0.5 % of a
+# core), print the choice. Returns the plan.
 function Set-DevCpuPlan {
-    param([switch]$AllCores, [switch]$Quiet)
-    $plan = Get-DevCpuPlan -Processors ([int]$env:NUMBER_OF_PROCESSORS) -AllCores:$AllCores
+    param([switch]$AllCores, [switch]$HalfCores, [switch]$Quiet)
+    $plan = Get-DevCpuPlan -Processors ([int]$env:NUMBER_OF_PROCESSORS) -AllCores:$AllCores -HalfCores:$HalfCores
     $self = [Diagnostics.Process]::GetCurrentProcess()
     if ($plan.Mask -ne 0) { $self.ProcessorAffinity = [IntPtr]$plan.Mask }
-    if ([string]$self.PriorityClass -ne 'BelowNormal') { $self.PriorityClass = 'BelowNormal' }
+    if ([string]$self.PriorityClass -ne $plan.Priority) { $self.PriorityClass = $plan.Priority }
     if (-not $Quiet) { Write-Host ("cpus: {0} (mask {1:X}, {2} shards by default) - {3}" -f $plan.Name, $plan.Mask, $plan.Shards, $plan.Reason) }
     return $plan
 }

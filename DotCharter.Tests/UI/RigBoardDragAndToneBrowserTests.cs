@@ -1,7 +1,7 @@
 using System.Reflection;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 using DotCharter.Tone.UI.Views.PlayMode;
-using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI;
 

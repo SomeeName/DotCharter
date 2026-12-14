@@ -1,7 +1,10 @@
+using System.Xml;
 using DotCharter.Services.Editing.Proposals;
 using DotCharter.Services.Editing.Tones;
-using DotCharter.Services.Export.Rocksmith;
+using DotCharter.Services.Infrastructure.Configuration;
+using DotCharter.Services.Package.DcSong;
 using DotCharter.Tone.Audio.Dsp.Tones;
+using DotCharter.Tone.Diagnostics;
 
 namespace DotCharter.Mcp.Tools;
 
@@ -14,9 +17,11 @@ internal static class McpToneReader
     public static object Tones(IMcpOpenChart chart, TonesArgs args)
     {
         var project = McpChartScope.RequireProject(chart);
+        var grid = new McpGrid(project.Beats);
         var rows = project.ToneDefinitions.Select(t =>
         {
             var readable = RsToneJsonParser.TryParse(t.Json, out var tone);
+            var uses = ToneUses.Of(project, t);
             return new
             {
                 key = t.Key,
@@ -25,11 +30,13 @@ internal static class McpToneReader
                 volumeDb = tone?.VolumeDb,
                 descriptors = tone?.ToneDescriptors,
                 amp = tone?.Amp.GearKey,
-                uses = ToneUses.Of(project, t).Count,
+                uses = uses.Count,
+                unused = uses.Count == 0,
+                usedIn = UsedIn(grid, uses),
                 readable
             };
         }).ToList();
-        var page = McpPaging.Take(rows, args.Cursor, ToneRevisions.OfAll(project), McpPaging.MaxItems);
+        var page = McpPaging.Take(rows, args.Cursor, McpPaging.MaxItems);
         return new
         {
             projectId = project.ProjectId,
@@ -38,6 +45,108 @@ internal static class McpToneReader
             undefinedKeys = ToneKeyEdits.Keys(project).Where(k => !k.IsDefined).Take(50).Select(k => k.Key).ToList(),
             nextCursor = page.NextCursor
         };
+    }
+
+    // Per arrangement: its index and name, the places that name the tone (base, slotA..D, starting, declared) and the
+    // spelled positions of its tone changes (capped so a tone used everywhere stays short).
+    private static object UsedIn(McpGrid grid, IReadOnlyList<ToneUse> uses) => uses.GroupBy(u => (u.ArrangementIndex, u.ArrangementName))
+        .Select(g => new
+        {
+            arrangement = g.Key.ArrangementIndex,
+            arrangementName = g.Key.ArrangementName,
+            places = g.Where(u => u.Place != "toneChange").Select(u => u.Place).ToList(),
+            toneChangeCount = g.Count(u => u.Place == "toneChange"),
+            toneChanges = g.Where(u => u.Position is not null).Take(20).Select(u => grid.Spell(u.Position!.Value)).ToList()
+        }).ToList();
+
+    /// <summary>
+    ///     The tones saved in another DotCharter project or song package (<see cref="DotCharterToneFiles" />, the Tone
+    ///     designer's import), read off the UI thread. Read-only: the file is never opened as a project or written.
+    /// </summary>
+    public static async Task<object> OtherTonesAsync(IMcpOpenChart chart, IUiDispatcher ui, TonesArgs args)
+    {
+        var (path, tones) = await ReadOtherAsync(chart, ui, args.Project!);
+        var rows = tones.Select(t =>
+        {
+            var readable = RsToneJsonParser.TryParse(t.Json, out var tone);
+            return new { key = t.Key, name = t.Name, volumeDb = tone?.VolumeDb, descriptors = tone?.ToneDescriptors, amp = tone?.Amp.GearKey, readable };
+        }).ToList();
+        var page = McpPaging.Take(rows, args.Cursor, McpPaging.MaxItems);
+        return new { project = path, tones = page.Items, total = page.Total, nextCursor = page.NextCursor };
+    }
+
+    /// <summary>One tone of another project or song package in full, as <see cref="Tone" /> reads it, without its uses.</summary>
+    public static async Task<object> OtherToneAsync(IMcpOpenChart chart, IUiDispatcher ui, ToneArgs args)
+    {
+        var (path, tones) = await ReadOtherAsync(chart, ui, args.Project!);
+        var definition = tones.FirstOrDefault(t => string.Equals(t.Key, args.Key, StringComparison.Ordinal))
+                         ?? throw new McpToolException($"\"{args.Project}\" has no tone with the key \"{args.Key}\"; call get_tones with that project");
+        if (!RsToneJsonParser.TryParse(definition.Json, out var tone))
+            throw new McpToolException($"the body of the tone \"{args.Key}\" cannot be read");
+        return new
+        {
+            project = path,
+            key = definition.Key,
+            name = definition.Name,
+            volumeDb = tone!.VolumeDb,
+            descriptors = tone.ToneDescriptors,
+            gear = tone.InSignalOrder().Select(g => new { slot = SlotOf(g), gear = g.GearKey, name = GearName(g.GearKey), knobs = g.KnobValues }).ToList()
+        };
+    }
+
+    /// <summary>
+    ///     The tones of the user's other projects (the recent-projects list, never the open one) that match by name and
+    ///     character: each with its chain, descriptors, the song and the arrangements using it. Projects it could not read
+    ///     are named in <c>skipped</c>. Read-only.
+    /// </summary>
+    public static async Task<object> SearchOthersAsync(IMcpOpenChart chart, IUiDispatcher ui, Func<AppConfig>? config, SearchTonesArgs args)
+    {
+        var (known, open) = await ui.InvokeAsync(() => (
+            (config?.Invoke().RecentProjects ?? []).Select(r => new KnownProject(r.Path, r.DisplayName)).ToList(), chart.ProjectPath));
+        var found = await Task.Run(() => OtherProjectToneSearch.Search(known, args.Query, args.Character, open));
+        var rows = found.Hits.Select(h => new
+        {
+            project = h.ProjectPath,
+            song = h.Song,
+            key = h.Tone.Key,
+            name = h.Tone.Name,
+            chain = h.Chain,
+            descriptors = h.Descriptors,
+            usedBy = h.UsedBy
+        }).ToList();
+        var page = McpPaging.Take(rows, args.Cursor, McpPaging.MaxItems);
+        return new
+        {
+            tones = page.Items,
+            total = page.Total,
+            searched = known.Count,
+            skipped = found.Notes.Select(n => new { project = n.ProjectPath, reason = n.Reason }).ToList(),
+            nextCursor = page.NextCursor
+        };
+    }
+
+    /// <summary>One tone of another project or song package, as saved, for a proposal that copies it.</summary>
+    public static async Task<ToneDefinition> ImportableAsync(IMcpOpenChart chart, IUiDispatcher ui, string project, string key)
+    {
+        var (_, tones) = await ReadOtherAsync(chart, ui, project);
+        return tones.FirstOrDefault(t => string.Equals(t.Key, key, StringComparison.Ordinal))
+               ?? throw new McpToolException($"\"{project}\" has no tone with the key \"{key}\"; call get_tones with that project");
+    }
+
+    // A relative path is read from the open project's folder; only a .dcproj, .rscp or .dcsong is read.
+    private static async Task<(string Path, IReadOnlyList<ToneDefinition> Tones)> ReadOtherAsync(IMcpOpenChart chart, IUiDispatcher ui, string project)
+    {
+        var path = await ui.InvokeAsync(() => McpFilePaths.ExistingFile(chart.ProjectPath, project));
+        if (!DotCharterToneFiles.Handles(path))
+            throw new McpToolException($"\"{project}\" is not a DotCharter project (.dcproj, .rscp) or song package (.dcsong)");
+        try
+        {
+            return (path, await DotCharterToneFiles.ReadAsync(path));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or XmlException or DcSongReadException)
+        {
+            throw new McpToolException($"the tones of \"{project}\" cannot be read: {e.Message}");
+        }
     }
 
     public static object Tone(IMcpOpenChart chart, ToneArgs args)
@@ -94,7 +203,7 @@ internal static class McpToneReader
                     values = k.EnumValues
                 })
             }).ToList();
-        var page = McpPaging.Take(rows, args.Cursor, 0, McpPaging.MaxItems);
+        var page = McpPaging.Take(rows, args.Cursor, McpPaging.MaxItems);
         return new
         {
             projectId = project.ProjectId,
@@ -110,20 +219,49 @@ internal static class McpToneReader
     {
         var scope = McpChartScope.Open(chart, args.Arrangement, args.ArrangementName, null);
         var a = scope.Arrangement;
-        var (toneBase, slots) = RsToneSlots.Resolve(a);
+        var plan = ToneSlotPlanner.Plan(a);
         var changes = a.ToneChanges.OrderBy(c => c.Position)
             .Select(c => new { position = scope.Pos(c.Position), tone = c.ToneName }).ToList();
-        var page = McpPaging.Take(changes, args.Cursor, scope.Revision, McpPaging.MaxItems);
+        var page = McpPaging.Take(changes, args.Cursor, McpPaging.MaxItems);
         return new
         {
             projectId = scope.Project.ProjectId,
             revision = scope.Revision,
-            @base = a.ToneBase,
-            a = a.ToneA,
-            b = a.ToneB,
-            c = a.ToneC,
-            d = a.ToneD,
-            exported = new { @base = toneBase, slots },
+            @default = a.ToneBase,
+            tones = a.ToneNames.ToList(),
+            exported = new { @base = plan.Base, slots = plan.Slots, unslotted = plan.Unslotted },
+            toneChanges = page.Items,
+            total = page.Total,
+            nextCursor = page.NextCursor
+        };
+    }
+
+    /// <summary>
+    ///     Each tone change of an arrangement in time order: its index (what the tone-change steps name), position, time,
+    ///     tone key, whether the arrangement declares the tone and whether the project defines it.
+    /// </summary>
+    public static object Changes(IMcpOpenChart chart, StructureArgs args)
+    {
+        var scope = McpChartScope.Open(chart, args.Arrangement, args.ArrangementName, null);
+        var a = scope.Arrangement;
+        var rows = a.ToneChanges.OrderBy(c => c.Position).Select((c, i) =>
+        {
+            var at = scope.Pos(c.Position);
+            return new
+            {
+                index = i,
+                at = at.At,
+                ms = at.Ms,
+                tone = c.ToneName,
+                declared = ChartToneNames.IsDeclared(a, c.ToneName),
+                defined = scope.Project.ToneDefinitions.Any(d => ToneKeyEdits.Same(d.Key, c.ToneName))
+            };
+        }).ToList();
+        var page = McpPaging.Take(rows, args.Cursor, McpPaging.MaxItems);
+        return new
+        {
+            projectId = scope.Project.ProjectId,
+            revision = scope.Revision,
             toneChanges = page.Items,
             total = page.Total,
             nextCursor = page.NextCursor

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using DotCharter.Services.Editing;
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.Fingering;
 using DotCharter.Services.Editing.Fixing;
 using DotCharter.Services.Editing.FretAnchors;
@@ -106,9 +107,9 @@ public sealed class ArrangementFingeringStyleTests
         var arrangement = With(PowerChord(0, 3, 4), PowerChord(1, 5, 4), Octave(2, 3, 3));
         var created = new List<ChordTemplate>();
 
-        var power = ChordTemplateResolver.Resolve(arrangement, new Dictionary<int, int> { [1] = 7, [2] = 9 },
+        var power = ChordTemplateResolver.Resolve(FixedChordNamingPolicy.Default, arrangement, new Dictionary<int, int> { [1] = 7, [2] = 9 },
             ArpeggioFlavour.Plain, null, created);
-        var octave = ChordTemplateResolver.Resolve(arrangement, new Dictionary<int, int> { [1] = 7, [3] = 9 },
+        var octave = ChordTemplateResolver.Resolve(FixedChordNamingPolicy.Default, arrangement, new Dictionary<int, int> { [1] = 7, [3] = 9 },
             ArpeggioFlavour.Plain, null, created);
 
         Assert.Equal(new Dictionary<int, int> { [1] = 1, [2] = 4 }, power.Fingers);
@@ -121,7 +122,7 @@ public sealed class ArrangementFingeringStyleTests
         var tied = With(PowerChord(0, 3, 4), PowerChord(1, 5, 3));
         var created = new List<ChordTemplate>();
 
-        var power = ChordTemplateResolver.Resolve(tied, new Dictionary<int, int> { [1] = 7, [2] = 9 },
+        var power = ChordTemplateResolver.Resolve(FixedChordNamingPolicy.Default, tied, new Dictionary<int, int> { [1] = 7, [2] = 9 },
             ArpeggioFlavour.Plain, null, created);
 
         Assert.Equal(3, power.Fingers[2]); // the suggester's 1·3

@@ -31,7 +31,9 @@ public class RscpHeaderParser
         "stems", "arrangementFiles", "showlights", "bookmarks", "dcAnnotations",
         "dcToneDefinitions", "dcSynthPlayStyle", "dcProjectId", "dcProvenance", "dcVersion",
         "dcAudioVolume", "dcPreviewVolume", "dcAudioVolumeSig", "dcPreviewVolumeSig", "dcAudioVolumeManual", "dcPreviewVolumeManual",
-        "dcTitleSort", "dcAlbumSort", "dcDlcKey", "dcPreviewStartMs", "dcIgnoredFindings"
+        "dcTitleSort", "dcAlbumSort", "dcDlcKey", "dcPreviewStartMs", "dcIgnoredFindings",
+        "dcExportPreviewAudio", "dcExportAlbumArt", "dcExportOutput", "dcExportTestFolder",
+        "dcAudioTiming", "dcProposalHistory"
     ];
 
     public void ParseChartHeader(XDocument doc, string filePath, ChartProject project)
@@ -119,6 +121,7 @@ public class RscpHeaderParser
         // The beat-map lock (DotCharter extension); absent reads as unlocked,
         // which is both the pre-0.35 behaviour and the safe default.
         project.IsBeatMapLocked = header.First("dcBeatMapLocked")?.Value == "true";
+        project.AudioTiming = ParseAudioTiming(header);
         // Official provenance; absent reads as unrestricted.
         project.Provenance = RscpProvenance.Parse(header.First("dcProvenance")?.Value);
         ParseSynthPlayStyle(header, project);
@@ -129,10 +132,18 @@ public class RscpHeaderParser
         ParseBookmarks(header, project);
         ParseAnnotations(header, project);
         RscpIgnoredFindings.Parse(header.First("dcIgnoredFindings"), project);
+        RscpProposalHistory.Parse(header.First("dcProposalHistory"), project);
         ParseToneDefinitions(header, project);
 
         project.TextContent = header.First("text")?.Value ?? "";
     }
+
+    /// <summary>Absent means timed against an MP3 decode that kept the encoder delay
+    ///     (<see cref="Mp3PrimingMigration" /> decides whether that moves anything).</summary>
+    private static int ParseAudioTiming(RscpFirstElementIndex header) =>
+        int.TryParse(header.First("dcAudioTiming")?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var timing)
+            ? timing
+            : 0;
 
     private void ParseStems(RscpFirstElementIndex header, ChartProject project)
     {
@@ -254,6 +265,10 @@ public class RscpHeaderParser
         chart.TitleSort = header.First("dcTitleSort")?.Value ?? "";
         chart.AlbumSort = header.First("dcAlbumSort")?.Value ?? "";
         chart.DlcKey = header.First("dcDlcKey")?.Value.Trim() ?? "";
+        chart.ExportPreviewAudioPath = header.First("dcExportPreviewAudio")?.Value.Trim() ?? "";
+        chart.ExportAlbumArtPath = header.First("dcExportAlbumArt")?.Value.Trim() ?? "";
+        chart.ExportOutputPath = header.First("dcExportOutput")?.Value.Trim() ?? "";
+        chart.ExportTestFolder = header.First("dcExportTestFolder")?.Value.Trim();
     }
 
     /// <summary>How the chart synth plays this song. Absent reads as the

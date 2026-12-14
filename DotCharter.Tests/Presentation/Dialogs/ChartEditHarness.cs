@@ -4,6 +4,7 @@ using DotCharter.Services.Editing;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Presentation.Dialogs;
 
@@ -44,13 +45,13 @@ internal sealed class ChartEditHarness
         };
         var selection = new SelectionService();
         Editor = new ChartEditorViewModel(State, Transport, History, selection, Tempo,
-            new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly())
+            new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default)
         {
             CurrentChart = Project.Chart,
             ActiveArrangement = arrangement
         };
 
-        Services = new ChartEditDialogServices(Editor, History, State, config, localization ?? FakeLocalization.English(), logger);
+        Services = new ChartEditDialogServices(Editor, History, State, config, localization ?? FakeLocalization.English(), logger, FixedChordNamingPolicy.Default);
     }
 
     public ChartProject Project { get; }

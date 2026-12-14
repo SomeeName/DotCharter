@@ -1,12 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Tone.Audio.Dsp;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
 using DotCharter.Tone.Audio.Dsp.Spectrum;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.Controls.Fire;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 using DotCharter.Tone.UI.Views.PlayMode;
@@ -26,12 +25,6 @@ public sealed class ToneLabConstructionUiPerfSmokeTests
     private sealed class Renderer : IOfflineToneRenderer
     {
         public bool TryRender(DcRigPreset rig, float[] left, float[] right, int sampleRate) => true;
-    }
-
-    private static void Settle(Window window)
-    {
-        Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-        for (var pass = 0; pass < 4; pass++) window.UpdateLayout();
     }
 
     private static void AssertMeasured(Visual? visual, string what)
@@ -58,7 +51,7 @@ public sealed class ToneLabConstructionUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var host = view.GetVisualDescendants().OfType<RigNodeSpectrumView>().SingleOrDefault();
                 AssertMeasured(host, "the spectrum view");
                 var plot = host!.GetVisualDescendants().OfType<RigSpectrumPlot>().Single();
@@ -86,7 +79,7 @@ public sealed class ToneLabConstructionUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(view.GetVisualDescendants().OfType<RigNodeSpectrumView>().Single().IsEffectivelyVisible);
             }
             finally
@@ -115,9 +108,9 @@ public sealed class ToneLabConstructionUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 model.PollMeters();
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 AssertMeasured(view.FindControl<RigCompareLevelView>("RigCompareLevel"), "the level-match control");
                 var toggle = view.GetVisualDescendants().OfType<ToggleButton>().Single(t => t.Name == "RigMatchLevelToggle");

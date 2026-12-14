@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:contracts="using:DotCharter.Presentation.Contracts.Dialogs"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Dialogs.TonePlayBarsPanel"
+             x:DataType="contracts:IToneDesignerPlayBars"
+             x:CompileBindings="True">
+
+    <!-- The Tone designer footer's "Play bars": a range of the open arrangement through the live rig,
+         so a tone is heard on the song's own part. Greyed with its reason when nothing can play. -->
+    <StackPanel x:Name="PlayBarsPanel" VerticalAlignment="Center" MaxWidth="360">
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource FireSpaceSmPlus}">
+            <Button x:Name="PlayBarsButton" Theme="{DynamicResource FirePopoverLinkButton}" Classes="FirePopoverLink"
+                    AutomationProperties.Name="{localization:Loc Dialog_Tones_PlayBars}"
+                    Command="{Binding PlayCommand}" IsEnabled="{Binding CanPlay}"
+                    ToolTip.Tip="{localization:Loc Dialog_Tones_PlayBarsHint}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource FireSpaceSmPlus}">
+                    <PathIcon Data="{DynamicResource IconPlay}" Width="11" Height="11" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding PlayLabel}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <TextBlock Theme="{DynamicResource DlgHintText}" Classes="DlgHint" VerticalAlignment="Center"
+                       Text="{localization:Loc Dialog_Tones_PlayBarsFrom}" />
+            <TextBox x:Name="PlayBarsFrom" Width="52" MinWidth="52" VerticalAlignment="Center"
+                     AutomationProperties.Name="{localization:Loc Dialog_Tones_PlayBarsFrom}"
+                     IsEnabled="{Binding !IsPlaying}"
+                     Text="{Binding FromMeasure, Mode=TwoWay}" />
+            <TextBlock Theme="{DynamicResource DlgHintText}" Classes="DlgHint" VerticalAlignment="Center"
+                       Text="{localization:Loc Dialog_Tones_PlayBarsTo}" />
+            <TextBox x:Name="PlayBarsTo" Width="52" MinWidth="52" VerticalAlignment="Center"
+                     AutomationProperties.Name="{localization:Loc Dialog_Tones_PlayBarsTo}"
+                     IsEnabled="{Binding !IsPlaying}"
+                     Text="{Binding ToMeasure, Mode=TwoWay}" />
+        </StackPanel>
+        <TextBlock Theme="{DynamicResource DlgHintText}" x:Name="PlayBarsReason" Classes="DlgHint" TextWrapping="Wrap"
+                   Text="{Binding UnavailableReason}" IsVisible="{Binding HasUnavailableReason}" />
+    </StackPanel>
+</UserControl>

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Avalonia.Threading;
+using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Editor.Inspector;
 
 namespace DotCharter.Tests.Perf;
@@ -13,7 +14,20 @@ internal static class HeadlessIssuePass
 {
     private static readonly TimeSpan Detector = TimeSpan.FromSeconds(30);
 
-    public static void Settle(InspectorIssuesViewModel issues)
+    /// <summary>
+    ///     The one way a test brings the Issues tab to a settled list (#1798). Seeding or switching the project queues
+    ///     the inspector's 150 ms debounced refresh; left to fire later it lands a second pass with NEW issue objects
+    ///     while a finding is picked, and the pick falls back to the first line. Run the queued pass now, then the
+    ///     explicit one, then wait for it.
+    /// </summary>
+    public static void Refresh(InspectorViewModel vm)
+    {
+        vm.FlushIssueRefresh();
+        vm.Issues.RefreshIssues();
+        Await(vm.Issues);
+    }
+
+    public static void Await(InspectorIssuesViewModel issues)
     {
         var settled = issues.SettleAsync();
         var clock = Stopwatch.StartNew();

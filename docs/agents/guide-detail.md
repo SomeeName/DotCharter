@@ -12,7 +12,7 @@ number forward.
 |---|---|---|
 | `DotCharter.Localization/Resources{,.de-DE,.ja-JP}.resx` | 780,520 / 822,878 / 902,744 bytes (2026-11-18), 6,421 keys each | **Grep the key.** All THREE must stay in sync — grep all three, edit all three. ja-JP is biggest on disk because each kana/kanji is three UTF-8 bytes. |
 | `JuceSharp/.../dcdsp_cab_irs.h`, `dcdsp_acoustic_irs.h` | 825.9 KiB (845,707 bytes) / 95.3 KiB (97,604 bytes) | Generated IR float tables, zero logic. |
-| `DotCharter.Services/Export/Sng/SngFromDomainMapper.cs` | 69,115 bytes (2026-11-17) | Grep the conversion method, then read a slice. Phrase and song-length policy shared with XML lives in `Export/Rocksmith/RsPhraseExportData.cs` and `RsSongLength.cs`. |
+| `DotCharter.Services/Export/Sng/SngFromDomainMapper.cs` | 65,031 bytes (2026-12-08) | The note masks are `Export/Sng/SngNoteMasks.cs`. Grep the conversion method, then read a slice. Phrase and song-length policy shared with XML lives in `Export/Rocksmith/RsPhraseExportData.cs` and `RsSongLength.cs`. |
 | `AmpFxRigView.axaml` | 135.9 KiB (139,143 bytes) / 1,655 lines (2026-11-13); the split lane in `RigBoardLaneTemplate.axaml`, its own style rules in `AmpFxRigStyles.axaml` | Grep the `x:Name`, read ±150 lines. |
 | Play Mode's screens, `Views/PlayMode/Screens/*.axaml` (lifted out of `PlayModeView.axaml` in #294) | 2.3–55.6 KiB each, Song Select the biggest; `PlayModeView.axaml` itself 14.5 KiB (14,850 bytes) | Grep the `x:Name` across `Views/PlayMode/`. **Each screen's names live in ITS view's namescope**, so `FindControl` on `PlayModeView` reaches none of them — search the visual tree. Five screens (settings modal, Get Ready, Pause, Song Select, Results) are `ContentTemplate` bodies under a `ContentControl` host (`PlayModeView.DeferredScreenHostNames`), not constructed before the first frame — the code-behind reaches Song Select and Results through on-demand lookups, never a field. Source lints read the set through `DotCharter.Tests/UI/PlayModeMarkup` (the screens inlined where they are declared). |
 | `DotCharter.Tone.UI/ViewModels/PlayMode/RigDockUnit*.cs` | Eight partials: 60,214 CR-excluded bytes, root 22,981 bytes (2026-11-14); ceiling 59 KiB | Open the editor-family partial. Capture rows now live in the separate `RigCaptureRow.cs` collaborator; class-total ratchet: `SplitTypePartialRatchetTests`. |
@@ -22,7 +22,7 @@ number forward.
 | `Audio/Dsp/Tones/tone_gear_data.json` | 143.9 KiB (147,353 bytes) / 1 line (2026-11-13) | Gear catalogue on ONE line — query it in code. |
 
 Vocal placeholder insertion is built by `Services/Editing/Maintenance/VocalInsertion.cs`;
-`ChartMaintenanceService.ChordEditing.cs` keeps the playhead/status orchestration.
+`ChordEditingMaintenance.cs` keeps the playhead/status orchestration.
 The insertion factory prefers an existing syllable's start before overlapping line spans;
 equal starts in different lines choose the first owner in collection order.
 
@@ -67,7 +67,8 @@ fails the default gate when a new `.cs` / `.axaml` file passes the limit, or whe
 a file on its exceptions list grows. The list may only shrink: when you split a
 listed file, lower or delete its entry in the same change. Every entry carries
 the reason it is KEPT rather than split (Vulkan code, export-boundary
-algorithms, preset data, the rig view's namescope).
+algorithms, preset data, the rig view's namescope). JuceSharp C# (`JuceSharp/src/**/*.cs`) is
+budgeted from here too, in both this test and `SplitTypePartialRatchetTests` (#1687).
 
 The GP3-5 reader keeps byte-stream walking in `GpLegacyImporter.cs`; buffered beat
 placement and unfolded markers are handled by `GpLegacyBeatTiming.cs` and
@@ -76,8 +77,8 @@ placement and unfolded markers are handled by `GpLegacyBeatTiming.cs` and
 
 **Methods have a complexity budget too.** `Infrastructure/MethodComplexityBudgetTests`
 measures every method, accessor and operator (syntax-only Roslyn,
-`Infrastructure/MethodComplexityMeter`): McCabe cyclomatic complexity 25 and 150
-lines. A member over either fails unless it is on the hotspot list
+`Infrastructure/MethodComplexityMeter`): McCabe cyclomatic complexity 25 and 120
+code lines. A member over either fails unless it is on the hotspot list
 (`MethodComplexityBudgetTests.Hotspots.cs`), which may only shrink: lower or
 delete a row when its member shrinks, never add one. Code under the
 simplification limits (Vulkan, per-frame rendering, DSP, the engine's managed
@@ -110,6 +111,7 @@ issue and PR templates are the rest of the community files.
 | `DotCharter.Rendering` | GPU chart rendering (Vulkan only): 3D highway + composed-Vulkan 2D timeline |
 | `DotCharter.Localization` | `.resx` (EN + de-DE + ja-JP) + `{localization:Loc}` markup |
 | `DotCharter.Tone` | The tone rig and the audio host (namespaces `DotCharter.Tone.*`): `JuceAudioPlaybackService`, `Audio/Dsp`, VST, MIDI, TONE3000/NAM, `RigConfig`. Core + Localization + JuceSharp only. See `DotCharter.Tone/AGENTS.md` |
+| `DotCharter.Tone.Ai` | The AI tone designer's provider clients (Claude API, Claude Code and Codex CLIs, OpenAI-compatible), the design service and the DPAPI secret store (namespaces `DotCharter.Tone.Ai.*`). Core + Localization + Tone + the Anthropic SDK. See `DotCharter.Tone.Ai/AGENTS.md` |
 | `DotCharter.Services` | Service layer: Audio/ (playback coordination, stems), Editing/, Session/, Parsing/, State/, Gameplay/, Online/, Import/, Export/, Infrastructure/, Update/ |
 | `DotCharter.Presentation` | Screen contracts (`Contracts/<Area>/`), screen view models (`Screens/<Area>/`), area state (`Shared/`). Core + Localization + Services + Tone + CommunityToolkit.Mvvm only — no Avalonia, Dock, SkiaSharp or JuceSharp. See [docs/agents/ui/target-architecture.md](../../docs/agents/ui/target-architecture.md) |
 | `DotCharter.Presentation.Fakes` | Services-free fakes of those contracts, each with a static `Variants` list, for the gallery and tests. **`DotCharter.UI` never references it** |
@@ -122,7 +124,7 @@ issue and PR templates are the rest of the community files.
 | `JuceSharp/` | **Git submodule** ([SomeeName/JuceSharp](https://github.com/SomeeName/JuceSharp), private). C# wrapper + native C++ engine. See `JuceSharp/src/JuceSharp/README.md` |
 
 Dependency direction (bottom → top): `Core` → { `Analysis`, `Rendering`,
-`Tone` → `Services` } → `Presentation` → `UI`; `Presentation` also references
+`Tone` → `Tone.Ai` → `Services` } → `Presentation` → `UI`; `Presentation` also references
 `Tone` directly, and `Tone.UI` (on `Tone`) sits under both `UI` and `RigLab`. `Services` also references `Analysis` (the audio-lint
 wrapper). `Rendering` is consumed by `UI` alone. `Analysis` stays Core +
 JuceSharp.Dsp and `Rendering` stays Core — neither may ever reference `Services`.
@@ -160,8 +162,11 @@ CI 2, `tools/ci/GateShards.psm1`): shards 1..N-1 run explicit class lists from
 every listed class, so the shards are the gate's case set exactly — a new class
 runs in that remainder. `Invoke-Gate.ps1 -SelfTest` proves it against the
 runner's listing; `-Shards 1` is the one-process run above. `-Gate -Headless`
-(and `-ReleaseLane` with them) runs the lanes AT ONCE when `-MinFreeGB` (12) per
-two lanes is free, else one after the other; together they share `-Shards`
+(and `-ReleaseLane` with them) runs the lanes AT ONCE only when their memory plan
+(every testhost at its lane's measured `peakGB` in `tools/ci/lane-weights.json`) fits
+in half the free RAM, else one after the other (#1656; `Merge-Train.ps1 -Sequential`
+forces it). Every sharded run keeps a floor: a testhost starts only while `-MinFreeGB`
+(16) is free, else it waits for another one of the checkout to end. Together they share `-Shards`
 testhosts per lane, dealt by `tools/ci/lane-weights.json` (#325,
 `GateShards.psm1` `Get-LaneShardCounts`). After the gate the 20 slowest classes are printed and every class's
 duration lands in `gate-durations.json` beside `gate.trx`.
@@ -178,14 +183,16 @@ deadlock detector still has to kill a shard, it first writes `stacks.txt`
 (`dotnet-stack report` for every process under the shard, asked again when it
 prints nothing, as it can on a loaded box, #1162; without dotnet-stack
 the file points at the hang dump) and logs the test methods on those stacks.
-**CPUs (#171).** `Invoke-Gate.ps1` and `Merge-Train.ps1` pin themselves at
-below-normal priority on CPUs 8-15 (the owner games on 0-7); there is no game
-detection. `-AllCores`, passed by hand, uses every core. The first output line
-prints the mask and the reason ("default" / "-AllCores"); shards default to 4 on
-half, 8 on all. The decision is `tools/agent/DevBuild.psm1`'s `Get-DevCpuPlan`.
+**CPUs (#171, #1619).** `Invoke-Gate.ps1`, `Merge-Train.ps1` and `New-Release.ps1` use every
+core at Normal priority by default (owner decision 2026-12-12; the process and its children are
+never lowered to BelowNormal or Idle). `-HalfCores` brings back the old half-PC plan: CPUs 16-31
+(the second chiplet, #1535) at Idle on 32+ logical processors, CPUs 8-15 at BelowNormal below
+that. `-AllCores` is a no-op alias that scripts still pass. There is no game detection. The first
+output line prints the mask and the reason; shards default to 8 on all cores, 4 on half. The
+decision is `tools/agent/DevBuild.psm1`'s `Get-DevCpuPlan`.
 Session limit (#1136): set `DOTCHARTER_CPU_MASK` (hex, e.g. `FF0000`) and every gate and
-train pins to that mask, with max(1, min(8, CPUs in the mask / 2)) shards; it wins over
-`-AllCores`, the first line says `override`, and a bad value stops with an error. Unset =
+train pins to that mask at Normal, with max(1, min(8, CPUs in the mask / 2)) shards; it wins over
+`-HalfCores`, the first line says `override`, and a bad value stops with an error. Unset =
 the default above. Child gates inherit it through the environment.
 Measured 2026-10-21 on CPUs 8-15 with other gates running: `-Build -Gate
 -Headless` 404–572 s concurrent against 915 s one after the other; the gate
@@ -276,7 +283,9 @@ ask `IPackageFeatures` — [contested-features.md](../../docs/agents/services/co
 
 JuceSharp tests: `dotnet test --project JuceSharp\tests\JuceSharp.Tests\JuceSharp.Tests.csproj`
 (some StemSeparator/ChildProcess tests are environment-flaky — compare against a
-clean tree before blaming your change).
+clean tree before blaming your change). The DotCharter gate does not run them: run the
+whole project before every gitlink bump and before a release, and fix or file every failure
+(JuceSharp 1.5.0 shipped with a wrong native version number that its own lint had reported).
 
 **Kill stray test hosts before rebuilding.** A test that boots the real app
 session or a JUCE engine can hang the testhost at teardown; the corpse holds the
@@ -289,6 +298,26 @@ the ASIO device EXCLUSIVELY. Kill `testhost.exe`, `DotCharter.Tests.exe` and
 **A change is not done until something would fail if it regressed.** Not "I ran
 the app", not "the build is clean" — a test, or a stated reason why one is
 impossible.
+
+**When a size or constructor limit fails, extract a collaborator.** Give the
+moved code its own type with one responsibility and its own tests, the way the
+maintenance and audio services were split. Never move code into a new `partial`
+file or move a nested type out into one: every size lint
+(`SourceFileSizeBudgetTests`, the Presentation 400-line rule,
+`UiViewModelGrowthRatchetTests`) measures a type over ALL its partial files
+(`Infrastructure/PartialTypeIndex`), so a split lowers nothing.
+`Infrastructure/PartialTypeRatchetTests` pins the number of partial files per
+type (it may only go down, `PartialTypePins`) and lets a type become partial
+only where a generator needs it: XAML code-behind, `[GeneratedRegex]`,
+`[LibraryImport]`, `[ObservableProperty]`/`[RelayCommand]` or a source-generated
+JSON context.
+Every size budget counts code only (`Infrastructure/CodeSize`, #1795): comments,
+blank lines and whitespace between tokens do not count, so deleting comments or
+joining lines gains nothing. `Infrastructure/ParentPassingLintTests` fails a class
+that takes the view model, service or `App` it was carved from (the parent hands
+it `this`, or it reads three or more of its members); the ones that existed when it
+landed are pinned in `ParentPassingPins`, shrink-only. A collaborator gets the data
+and services it needs, or a small interface of its own.
 
 - **New behaviour ⇒ a test in the DEFAULT gate.** Prefer a pure type with an
   injected clock over anything timed (see `DotCharter.Tests/AGENTS.md`).
@@ -389,7 +418,7 @@ the one for the area you are touching:
 
 - `DotCharter.UI/AGENTS.md` — UI router: hard rules + the routing table into [docs/agents/ui/](../../docs/agents/ui/)
 - `DotCharter.Services/AGENTS.md` — service-layer router: folder map, threading contracts, an index of hard rules; the rules live in [docs/agents/services/](../../docs/agents/services/)
-- `DotCharter.Tone/AGENTS.md`, `DotCharter.Tone.UI/AGENTS.md`, `DotCharter.RigLab/AGENTS.md` — the rig's assemblies and the standalone rig
+- `DotCharter.Tone/AGENTS.md`, `DotCharter.Tone.Ai/AGENTS.md`, `DotCharter.Tone.UI/AGENTS.md`, `DotCharter.RigLab/AGENTS.md` — the rig's assemblies and the standalone rig
 - `DotCharter.Core/AGENTS.md` — domain model + timeline invariants, cloner rule
 - `DotCharter.Analysis/AGENTS.md` — audio→chart pipeline, determinism contract
 - `DotCharter.Rendering/AGENTS.md` — Vulkan 3D + composed-Vulkan 2D, swapchain lifetime rules
@@ -402,7 +431,7 @@ the one for the area you are touching:
 
 ### Bounded agent work (full wording)
 
-At most **three subagents**, only for independent tasks with explicit file and
+At most **two subagents**, only for independent tasks with explicit file and
 outcome ownership. Read MAP.md and the relevant subtree guide once; return paths,
 symbols, evidence and next action instead of raw logs. The orchestrator owns the
 integration and release gates. The loop is [docs/agents/workflow.md](../../docs/agents/workflow.md).

@@ -86,33 +86,35 @@ public static class ChordShapeEdits
 
     /// <summary>
     ///     Deletes <paramref name="template" />. Refused while any chord, hand shape or notation-voice
-    ///     chord on any level uses it: merge it into another shape first, so no chord loses its shape.
+    ///     chord on any level uses it: merge it into another shape first, so no chord loses its shape. A null
+    ///     <paramref name="editor" /> (a chart step) builds the same action without the redraw.
     /// </summary>
-    public static ChordShapeEditPlan PlanDelete(Arrangement arrangement, ChordTemplate template, IChartEditorSurface editor)
+    public static ChordShapeEditPlan PlanDelete(Arrangement arrangement, ChordTemplate template, IChartEditorSurface? editor)
     {
         ArgumentNullException.ThrowIfNull(arrangement);
         ArgumentNullException.ThrowIfNull(template);
-        ArgumentNullException.ThrowIfNull(editor);
 
         if (!ChordTemplateCollectionOps.ContainsInstance(arrangement.ChordTemplates, template))
             return ChordShapeEditPlan.Refused(ChordShapeEditRefusal.NotInArrangement);
         if (LevelTemplateOrphans.UsedTemplates(arrangement).Contains(template))
             return ChordShapeEditPlan.Refused(ChordShapeEditRefusal.InUse);
 
-        var action = new DeleteChordShapesAction(arrangement, [template], editor);
+        var action = new DeleteChordShapesAction(arrangement, [template], Redraw(editor));
         return new ChordShapeEditPlan(Composite(action, DeleteLabelKey), ChordShapeEditRefusal.None, TemplatesRemoved: 1);
     }
 
-    /// <summary>Deletes every template no chord, hand shape or notation-voice chord on any level uses.</summary>
-    public static ChordShapeEditPlan PlanRemoveUnused(Arrangement arrangement, IChartEditorSurface editor)
+    /// <summary>
+    ///     Deletes every template no chord, hand shape or notation-voice chord on any level uses. A null
+    ///     <paramref name="editor" /> (a chart step, which has no editor to redraw) builds the same action.
+    /// </summary>
+    public static ChordShapeEditPlan PlanRemoveUnused(Arrangement arrangement, IChartEditorSurface? editor)
     {
         ArgumentNullException.ThrowIfNull(arrangement);
-        ArgumentNullException.ThrowIfNull(editor);
 
         var unused = UnusedTemplates(arrangement);
         if (unused.Count == 0) return ChordShapeEditPlan.Refused(ChordShapeEditRefusal.NothingUnused);
 
-        var action = new DeleteChordShapesAction(arrangement, unused, editor);
+        var action = new DeleteChordShapesAction(arrangement, unused, Redraw(editor));
         return new ChordShapeEditPlan(Composite(action, RemoveUnusedLabelKey), ChordShapeEditRefusal.None,
             TemplatesRemoved: unused.Count);
     }
@@ -130,15 +132,15 @@ public static class ChordShapeEdits
     ///     (and every notation-voice chord), onto <paramref name="target" />, then takes the emptied
     ///     source out of the arrangement. Refused unless the two have the same frets in the same
     ///     arpeggio flavour — the resolver's own key — so no chord changes shape or export name.
-    ///     The target keeps its own fingers and name. One undo node.
+    ///     The target keeps its own fingers and name. One undo node. A null <paramref name="editor" /> (a chart
+    ///     step) builds the same action without the redraw.
     /// </summary>
     public static ChordShapeEditPlan PlanMerge(
-        Arrangement arrangement, ChordTemplate source, ChordTemplate target, IChartEditorSurface editor)
+        Arrangement arrangement, ChordTemplate source, ChordTemplate target, IChartEditorSurface? editor)
     {
         ArgumentNullException.ThrowIfNull(arrangement);
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(target);
-        ArgumentNullException.ThrowIfNull(editor);
 
         if (!ChordTemplateCollectionOps.ContainsInstance(arrangement.ChordTemplates, source)
             || !ChordTemplateCollectionOps.ContainsInstance(arrangement.ChordTemplates, target))
@@ -158,7 +160,7 @@ public static class ChordShapeEdits
             return ChordShapeEditPlan.Refused(ChordShapeEditRefusal.Unused);
 
         var repoint = MoveUses(arrangement, [(source, target)], editor);
-        var remove = new DeleteChordShapesAction(arrangement, [source], editor);
+        var remove = new DeleteChordShapesAction(arrangement, [source], Redraw(editor));
         return new ChordShapeEditPlan(
             new CompositeAction([repoint, remove]) { LabelKey = MergeLabelKey }, ChordShapeEditRefusal.None,
             chords.Count, shapes.Count, TemplatesRemoved: 1);
@@ -167,18 +169,18 @@ public static class ChordShapeEdits
     /// <summary>
     ///     Gives the selected uses of <paramref name="source" /> a template of their own: a copy
     ///     with the same frets, fingers, name and arpeggio flavour under a fresh id, so the
-    ///     selection's fingering or name can change without touching the rest.
+    ///     selection's fingering or name can change without touching the rest. A null <paramref name="editor" />
+    ///     (a chart step) builds the same action without the redraw.
     /// </summary>
     public static ChordShapeEditPlan PlanSplit(
         Arrangement arrangement, ChordTemplate source,
         IEnumerable<Chord> selectedChords, IEnumerable<HandShape> selectedHandShapes,
-        IChartEditorSurface editor)
+        IChartEditorSurface? editor)
     {
         ArgumentNullException.ThrowIfNull(arrangement);
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(selectedChords);
         ArgumentNullException.ThrowIfNull(selectedHandShapes);
-        ArgumentNullException.ThrowIfNull(editor);
 
         if (!ChordTemplateCollectionOps.ContainsInstance(arrangement.ChordTemplates, source))
             return ChordShapeEditPlan.Refused(ChordShapeEditRefusal.NotInArrangement);
@@ -229,14 +231,14 @@ public static class ChordShapeEdits
     /// <summary>
     ///     Sets the shared template's name and whether it deliberately has none, as one undo node:
     ///     <paramref name="unnamed" /> with an empty name is No name, an empty name without it
-    ///     leaves the shape free for an automatic name. Every use reads the result.
+    ///     leaves the shape free for an automatic name. Every use reads the result. A null
+    ///     <paramref name="editor" /> (a chart step) builds the same action without the redraw.
     /// </summary>
     public static ChordShapeEditPlan PlanSetName(
-        Arrangement arrangement, ChordTemplate template, string newName, bool unnamed, IChartEditorSurface editor)
+        Arrangement arrangement, ChordTemplate template, string newName, bool unnamed, IChartEditorSurface? editor)
     {
         ArgumentNullException.ThrowIfNull(arrangement);
         ArgumentNullException.ThrowIfNull(template);
-        ArgumentNullException.ThrowIfNull(editor);
 
         if (!ChordTemplateCollectionOps.ContainsInstance(arrangement.ChordTemplates, template))
             return ChordShapeEditPlan.Refused(ChordShapeEditRefusal.NotInArrangement);
@@ -307,7 +309,7 @@ public static class ChordShapeEdits
     ///     once the source is gone. The pairs have the same frets, so no chord's notes change.
     /// </summary>
     internal static SwitchTemplateAction MoveUses(
-        Arrangement arrangement, IEnumerable<(ChordTemplate Source, ChordTemplate Target)> pairs, IChartEditorSurface editor)
+        Arrangement arrangement, IEnumerable<(ChordTemplate Source, ChordTemplate Target)> pairs, IChartEditorSurface? editor)
     {
         var chords = new List<Chord>();
         var chordsTo = new List<Chord>();
@@ -331,6 +333,8 @@ public static class ChordShapeEdits
 
         return new SwitchTemplateAction(chords, chordsTo, shapes, shapesTo, editor);
     }
+
+    private static Action? Redraw(IChartEditorSurface? editor) => editor is null ? null : editor.RequestRedraw;
 
     /// <summary>Every notation-voice chord whose id resolves to <paramref name="template" />.</summary>
     internal static List<Chord> VoiceChordsOf(Arrangement arrangement, ChordTemplate template)

@@ -4,7 +4,7 @@ using DotCharter.Tone.Audio.Abstractions;
 namespace DotCharter.Tests.UI;
 
 /// <summary>
-///     <c>App.UseNullAudioPlaybackServiceSwitch</c> is how a test that boots the
+///     <c>AppAudioServices.UseNullAudioPlaybackServiceSwitch</c> is how a test that boots the
 ///     real app session keeps real audio-device enumeration out of the run.
 ///     <para>
 ///         It shipped BROKEN: <c>HeadlessSessionFixture</c> set the switch from
@@ -42,7 +42,7 @@ public sealed class NullAudioSwitchTests
         var fixture = UiSourceTree.ReadAllText(Path.Combine(
             TestPaths.RepoRoot(), "DotCharter.Tests", "Perf", "HeadlessAppFixture.cs"));
 
-        Assert.Contains("App.UseNullAudioPlaybackServiceSwitch", fixture);
+        Assert.Contains("AppAudioServices.UseNullAudioPlaybackServiceSwitch", fixture);
 
         // A re-typed literal is how the two halves drifted apart in the first
         // place: renaming the constant would leave the fixture setting a switch

@@ -117,7 +117,7 @@ public sealed class ArrangementSwitchTimingTests
     [Fact]
     public void TheAppTimesOnlyUserSwitchesAndEveryOpenPathTakesTheScope()
     {
-        var app = Source("DotCharter.UI", "App.axaml.cs");
+        var app = Source("DotCharter.UI", "AppStartupSequence.cs");
         Assert.Contains("ArrangementSwitchTiming.Observe(", app);
         Assert.DoesNotContain("Arrangement switch #", app);
 
@@ -127,7 +127,7 @@ public sealed class ArrangementSwitchTimingTests
 
         foreach (var path in new[]
                  {
-                     Source("DotCharter.Services", "Session", "ProjectSessionService.cs"),
+                     Source("DotCharter.Services", "Session", "ProjectOpener.cs"),
                      Source("DotCharter.UI", "ViewModels", "Panels", "SongBrowserViewModel.cs")
                  })
         {

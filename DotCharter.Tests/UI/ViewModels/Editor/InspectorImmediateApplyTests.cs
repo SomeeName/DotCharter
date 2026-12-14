@@ -6,7 +6,7 @@ using DotCharter.UI.ViewModels.Panels;
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
 /// <summary>
-///     #805: Settings ▸ Editor's "Inspector edits wait for Apply", OFF by default. Off, each page edit is written at
+///     #805: Settings ▸ Editor's "Stage Inspector edits until Apply", OFF by default. Off, each page edit is written at
 ///     once through the engine's own Apply (same targets, one undo step per edit) and no draft, Apply button or
 ///     "draft on another sound" chip is left; on, the edit stays a draft as before (#751). Switching it off with a
 ///     draft waiting writes the draft instead of dropping it.

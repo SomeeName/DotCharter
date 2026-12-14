@@ -5,13 +5,17 @@ namespace DotCharter.Services.Editing.Maintenance;
 /// <summary>Builds one undoable placeholder insertion, including the phrase span and end flags.</summary>
 internal static class VocalInsertion
 {
-    internal static IChartAction Create(VocalTrack track, FractionalPosition start, FractionalPosition end)
+    /// <summary>
+    ///     Insert vocal at playhead: a syllable from <paramref name="start" /> to <paramref name="end" /> in the line around it,
+    ///     or in a line of its own; <paramref name="text" /> is the placeholder <c>+</c> unless a caller names one.
+    /// </summary>
+    internal static IChartAction Create(VocalTrack track, FractionalPosition start, FractionalPosition end, string text = "+")
     {
         var phrase = track.Phrases.FirstOrDefault(p => p.Lyrics.Any(l => l.Position == start))
             ?? track.Phrases.FirstOrDefault(p => p.Position <= start && p.EndPosition >= start);
         var lyric = new LyricEvent
         {
-            Text = "+",
+            Text = text,
             IsWordPart = false,
             IsPhraseEnd = true,
             Position = start,

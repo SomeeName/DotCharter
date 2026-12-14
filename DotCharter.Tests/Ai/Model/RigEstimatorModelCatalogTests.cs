@@ -1,4 +1,5 @@
 using DotCharter.Services.Ai.Match.Model;
+using DotCharter.Tone.Infrastructure.Storage;
 
 namespace DotCharter.Tests.Ai.Model;
 
@@ -26,8 +27,9 @@ public sealed class RigEstimatorModelCatalogTests
     [Fact]
     public void TheRootIsLocalApplicationDataNotTheRoamingProfile()
     {
-        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        // The stand-ins: the test process runs under its own data root.
+        var local = UserDataFolders.LocalAppData;
+        var roaming = UserDataFolders.RoamingAppData;
 
         Assert.StartsWith(local, RigEstimatorModelCatalog.ModelRoot, StringComparison.OrdinalIgnoreCase);
         if (!string.Equals(local, roaming, StringComparison.OrdinalIgnoreCase))

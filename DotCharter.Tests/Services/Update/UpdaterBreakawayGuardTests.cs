@@ -28,7 +28,7 @@ public sealed class UpdaterBreakawayGuardTests
     {
         var path = Path.Combine(TestPaths.RepoRoot(), relative);
         Assert.True(File.Exists(path), $"Expected source file not found: {relative}");
-        return File.ReadAllText(path);
+        return RepoSnapshot.ReadAllText(path);
     }
 
     [Fact]
@@ -42,11 +42,11 @@ public sealed class UpdaterBreakawayGuardTests
         // A plain Process.Start would be adopted into the job and die with the app —
         // anywhere in the updater, not only in the file that launches it today.
         var updateFolder = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Services", "Update");
-        var files = Directory.GetFiles(updateFolder, "*.cs", SearchOption.AllDirectories);
+        var files = RepoSnapshot.GetFiles(updateFolder, "*.cs", SearchOption.AllDirectories);
         Assert.Contains(files, f => Path.GetFileName(f) == "UpdateInstaller.cs");
         foreach (var file in files)
         {
-            var text = File.ReadAllText(file);
+            var text = RepoSnapshot.ReadAllText(file);
             Assert.DoesNotContain("Process.Start(psi)", text);
             Assert.DoesNotContain("System.Diagnostics.Process.Start", text);
         }

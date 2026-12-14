@@ -134,11 +134,11 @@ public class OnlineJsonTests
         var tone = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone", "Online");
         Assert.True(Directory.Exists(tone), "DotCharter.Tone/Online moved. Repoint this lint.");
         foreach (var file in new[] { dir, tone }
-                     .SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories)))
+                     .SelectMany(d => RepoSnapshot.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories)))
         {
             if (Path.GetFileName(file) == "OnlineJson.cs") continue;
             if (allowed.Contains(Path.GetFileName(file))) continue;
-            var src = File.ReadAllText(file);
+            var src = RepoSnapshot.ReadAllText(file);
             foreach (var sig in banned)
             {
                 if (src.Contains(sig, StringComparison.Ordinal))

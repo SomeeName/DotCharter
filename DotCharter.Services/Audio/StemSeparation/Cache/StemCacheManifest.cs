@@ -27,6 +27,17 @@ public sealed class StemCacheManifest
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
 
+    /// <summary>
+    ///     Which decode of the source the stems were separated from: <see cref="CurrentAudioTiming" /> (1)
+    ///     when an MP3 starts where its audio starts. 0 (an archive without the field) means an MP3 source
+    ///     was decoded with its encoder delay, so its stems play that much late against the song; the
+    ///     coordinator hands them out with an offset that undoes it.
+    /// </summary>
+    public int AudioTiming { get; set; }
+
+    /// <summary>The <see cref="AudioTiming" /> every archive written now carries.</summary>
+    public const int CurrentAudioTiming = 1;
+
     /// <summary>The canonical cache key this archive answers (see
     /// <see cref="StemCacheKey.Canonical"/>). Lets a reader confirm it opened
     /// the right archive.</summary>

@@ -1,7 +1,7 @@
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Guitar;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Fretboard;
 using DotCharter.Presentation.Contracts.Editor;
 using DotCharter.Presentation.Fakes.Dialogs;
 

@@ -511,24 +511,56 @@ public sealed class ExportBytePinTests
     // ALL FOUR RE-CAPTURED for #1067: the import's last pass now ends hand shapes and sustains the
     // default minimum note distance (1/16 beat in 4/4) before the next sound instead of a 32nd note
     // (1/8 beat). With that pass given a 1/8-beat gap again, all four hash to the pins before it.
+    //
+    // Fireworks, Musica Caelestis and Parade RE-CAPTURED for #1318: a written staccato now imports
+    // accented as well as short, and the accent a short rest implies only applies to a note written
+    // shorter than a quarter. Diffed against the code before it, only accent flags move: with every
+    // ` accent="T"` removed the old and new files are identical. Accent lines added -> removed:
+    // Fireworks 55 -> 0 (15 notes, 8 chords, 32 chord notes), Musica Caelestis 15 -> 6, Parade 4 -> 1;
+    // every removed accent is on a quarter note. TABS.gp5 is unchanged.
+    //
+    // Fireworks, Musica Caelestis and Parade RE-CAPTURED for #1346: a tie whose second half alone
+    // slides out unpitched stays two linked sounds (GpTieSlides.Compatible) instead of one sound
+    // sliding from the first attack. The change is that one rule; with it switched back the code is
+    // the code before it. TABS.gp5 is unchanged.
+    //
+    // Fireworks, Parade and TABS.gp5 RE-CAPTURED for #1426: the FHP generator's tidy pass (FhpTidyPass) drops FHPs
+    // that repeat the one before them, widths nothing needs and one-fret moves straight back, and moves an FHP up
+    // under a ring-and-pinky run. The change is that one pass; with FhpTidyPass switched off the three hashes are the
+    // ones before it. Musica Caelestis is unchanged.
+    //
+    // All four RE-CAPTURED for #1417: the FHP generator's last pass makes every pitched slide move the hand (an FHP
+    // where it lands, or, when the hand comes back, the slide played with a higher finger). The change is that one
+    // pass; with SlideLandingPass switched off the four hashes are the ones before it.
+    //
+    // Fireworks, Musica Caelestis and Parade RE-CAPTURED for #1366: a Guitar Pro sound name now becomes a valid
+    // tone key (RsToneAuthoring.SanitizeKey) in toneBase, the tone list and every tone change. Diffed against the
+    // code before it, only those tone keys move: "Clean Strat" -> "Clean_Strat", "Clean Precision" ->
+    // "Clean_Precision", "Distortion Guitar" -> "Distortion_Guitar", "Electric Guitar (clean)" ->
+    // "Electric_Guitar_clean". With those four renames applied to the old files they are identical to the new
+    // ones. TABS.gp5 is unchanged.
+
+    // TABS.gp5 RE-CAPTURED for #1423: its one Guitar Pro slide-in imports as the slide-in mark instead of a start
+    // note sliding into the note; the start is built only at the Rocksmith export, whose XML for this file is
+    // byte-identical to the code before. The other three files carry no slide-in.
 
     [Theory]
     [InlineData(@"EOF\Yorushika - Fireworks Beneath My Shoes\Yorushika - Firworks Beneath My Shoes.gp",
-        "cc02f0a7c262e2d33206e6074281dca0")] // Guitar Pro import fixes; #943 grip subset fingers; #973 hand shapes end early; repeats in a hand shape play an unnamed twin; #1007 shape reach excludes the sound at its end; #1009 strike sustain reverted, D90 sustain gap; #1067 gaps follow the minimum note distance
+        "0a58dc7148e64b4660e0cac9b4ba0697")] // #1563 bass anchors; no generated FHP change on a hammer-on or pull-off; #1426 FHP tidy pass; #1422 staccato is its own mark; #1366 tone keys sanitized; #1346 tied unpitched slide-out stays two sounds; Guitar Pro import fixes; #943 grip subset fingers; #973 hand shapes end early; repeats in a hand shape play an unnamed twin, #1282 except a chord that ships as a repeat; #1007 shape reach excludes the sound at its end; #1009 strike sustain reverted, D90 sustain gap; #1067 gaps follow the minimum note distance; #1318 staccato accented, short-rest accent only below a quarter; tone base, tone names and tone changes from the tab's sounds
     [InlineData(@"EOF\Ave Mujica - Musica Caelestis\Ave Mujica - Musica Caelestis.gp",
-        "0c5110ad06b39ac26f7f59ad1b2c36c2")] // slide-into-shape start anchors; #1007 shape reach; staccato + #940 barline arpeggio split; #943 grip subset fingers; #973 shape gap; #981 guessed dead-note slide landings saved as dcAudioCheck spots; #1009 strike sustain reverted, D90 sustain gap; #1067 gaps follow the minimum note distance
+        "9bf909c0ce6cd62c6bda436c47044d89")] // #1563 bass anchors; no generated FHP change on a hammer-on or pull-off; #1422 staccato is its own mark; #1366 tone keys sanitized; #1346 tied unpitched slide-out stays two sounds; slide-into-shape start anchors; #1007 shape reach; staccato + #940 barline arpeggio split; #943 grip subset fingers; #973 shape gap; #981 guessed dead-note slide landings saved as dcAudioCheck spots; #1009 strike sustain reverted, D90 sustain gap; #1067 gaps follow the minimum note distance; #1318 staccato accented, short-rest accent only below a quarter; tone base, tone names and tone changes from the tab's sounds
     [InlineData(@"EOF\Yorushika - Parade\Yorushika - Parade.gp",
-        "605944fb40b8697cbccccd1924222b39")] // #973 hand shapes end before the next attack; #981 guessed dead-note slide landings saved as dcAudioCheck spots; #1009 strike sustain reverted, D90 sustain gap; #1067 gaps follow the minimum note distance
+        "cfb5bb677dcc41aaf7ab59bddb6720e6")] // #1563 bass anchors; #1426 FHP tidy pass; #1422 staccato is its own mark; #1366 tone keys sanitized; #1346 tied unpitched slide-out stays two sounds; #973 hand shapes end before the next attack; #981 guessed dead-note slide landings saved as dcAudioCheck spots; #1009 strike sustain reverted, D90 sustain gap; #1067 gaps follow the minimum note distance; #1318 staccato accented, short-rest accent only below a quarter; tone base, tone names and tone changes from the tab's sounds
     // The GP3-5 BINARY reader, which shares none of the gpif property code —
     // here so a change to one importer that silently moves the other is caught.
     [InlineData("TABS.gp5",
-        "73c89b5dbf85f3ae408976e69be3e2a3")] // #1007 shape reach; #973 shape gap; Legacy swing placement, including derived anchors and hand shapes; #943 grip subset fingers; #985 swung strums end on the swung grid; #986 strike sustain (reverted in #1009); #1009 D90 sustain gap; a pitched slide on a tie's tail merges into the tied note; #981 guessed dead-note slide landings saved as dcAudioCheck spots (merged pin: both change the output); #1067 gaps follow the minimum note distance
+        "e10f14aa3a16f1cedc4d7340f23fa728")] // #1423 slide-in is a mark (no start note in the project; its Rocksmith XML is unchanged); #1426 FHP tidy pass; #1422 staccato is its own mark; #1007 shape reach; #973 shape gap; Legacy swing placement, including derived anchors and hand shapes; #943 grip subset fingers; #985 swung strums end on the swung grid; #986 strike sustain (reverted in #1009); #1009 D90 sustain gap; a pitched slide on a tie's tail merges into the tied note; #981 guessed dead-note slide landings saved as dcAudioCheck spots (merged pin: both change the output); #1067 gaps follow the minimum note distance
     public void GuitarProImport_IsByteIdenticalToThePreOptimisationParser(string relative, string expected)
     {
         var path = Resolve(relative);
         Assert.SkipWhen(path == null, NoCorpus);
 
-        var importer = new GpImporter();
+        var importer = new GpImporter(TestChordNaming.Policy);
         var tracks = importer.GetAvailableTracks(path!);
         Assert.NotEmpty(tracks);
 

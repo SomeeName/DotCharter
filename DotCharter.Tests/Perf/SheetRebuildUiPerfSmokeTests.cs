@@ -2,6 +2,7 @@ using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Export.Sheet;
 using DotCharter.UI.Controls.Sheet;
 using SkiaSharp;
@@ -20,7 +21,7 @@ public sealed class SheetRebuildUiPerfSmokeTests
         {
             var state = Fixture();
             var renderer = new ControlledRenderer();
-            var view = new SheetMusicView(renderer) { ProjectState = state, PageMode = pageMode };
+            var view = new SheetMusicView(renderer) { ChordNaming = FixedChordNamingPolicy.Default, ProjectState = state, PageMode = pageMode };
             var window = Show(view);
             try
             {
@@ -66,7 +67,7 @@ public sealed class SheetRebuildUiPerfSmokeTests
             var renderer = new ControlledRenderer();
             var pending = new TaskCompletionSource<SheetMusicRenderer.RenderResult?>();
             renderer.Next = () => pending.Task;
-            var view = new SheetMusicView(renderer) { ProjectState = state, PageMode = pageMode };
+            var view = new SheetMusicView(renderer) { ChordNaming = FixedChordNamingPolicy.Default, ProjectState = state, PageMode = pageMode };
             var window = Show(view);
             var older = Rebuild(view);
             try
@@ -100,7 +101,7 @@ public sealed class SheetRebuildUiPerfSmokeTests
     {
         await HeadlessSessionFixture.Dispatch(() =>
         {
-            var view = new SheetMusicView(new ControlledRenderer()) { ProjectState = Fixture() };
+            var view = new SheetMusicView(new ControlledRenderer()) { ChordNaming = FixedChordNamingPolicy.Default, ProjectState = Fixture() };
             var host = new Border { Child = view };
             var window = Show(host);
             try
@@ -141,7 +142,7 @@ public sealed class SheetRebuildUiPerfSmokeTests
                 renderer.Next = () => refinement.Task;
                 return Task.FromResult<SheetMusicRenderer.RenderResult?>(first);
             };
-            var view = new SheetMusicView(renderer) { ProjectState = Fixture() };
+            var view = new SheetMusicView(renderer) { ChordNaming = FixedChordNamingPolicy.Default, ProjectState = Fixture() };
             var window = Show(view);
             var rebuild = Rebuild(view);
             try
@@ -170,7 +171,7 @@ public sealed class SheetRebuildUiPerfSmokeTests
         await HeadlessSessionFixture.Dispatch(async () =>
         {
             var renderer = new ControlledRenderer();
-            var view = new SheetMusicView(renderer) { ProjectState = Fixture(), PageMode = true };
+            var view = new SheetMusicView(renderer) { ChordNaming = FixedChordNamingPolicy.Default, ProjectState = Fixture(), PageMode = true };
             var window = Show(view);
             var pending = new TaskCompletionSource<SheetMusicRenderer.RenderResult?>();
             var older = Task.CompletedTask;
@@ -213,7 +214,7 @@ public sealed class SheetRebuildUiPerfSmokeTests
             var renderer = new ControlledRenderer();
             var pending = new TaskCompletionSource<SheetMusicRenderer.RenderResult?>();
             renderer.Next = () => pending.Task;
-            var view = new SheetMusicView(renderer) { ProjectState = state };
+            var view = new SheetMusicView(renderer) { ChordNaming = FixedChordNamingPolicy.Default, ProjectState = state };
             var window = Show(view);
             var older = Rebuild(view);
             try
@@ -251,7 +252,7 @@ public sealed class SheetRebuildUiPerfSmokeTests
         await HeadlessSessionFixture.Dispatch(async () =>
         {
             var renderer = new ControlledRenderer();
-            var view = new SheetMusicView(renderer) { ProjectState = Fixture(), PageMode = true };
+            var view = new SheetMusicView(renderer) { ChordNaming = FixedChordNamingPolicy.Default, ProjectState = Fixture(), PageMode = true };
             var window = Show(view);
             var pending = new TaskCompletionSource<SheetMusicRenderer.RenderResult?>();
             var older = Task.CompletedTask;

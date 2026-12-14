@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:contracts="using:DotCharter.Presentation.Contracts.Editor"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3ShapeDetailView"
+             x:DataType="contracts:IShapePanelRow"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The current shape in the v3 Chord area: its board, name, frets and uses, then its verbs, two to a row. -->
+    <StackPanel x:Name="V3ShapeDetail" Spacing="6">
+        <Border Theme="{StaticResource V3Well}" Classes="V3Well" Height="NaN" Padding="4,6">
+            <v3:InspectorV3Board x:Name="V3ShapeBoard" />
+        </Border>
+        <Grid ColumnDefinitions="72,*">
+            <TextBlock Text="{localization:Loc InspectorV2_Field_Name}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+            <TextBox x:Name="V3ShapeName" Grid.Column="1" Theme="{StaticResource V3Input}" Text="{Binding NameText}"
+                     PlaceholderText="{Binding NamePlaceholder}" AcceptsReturn="False" IsEnabled="{Binding !IsNoName}"
+                     AutomationProperties.Name="{localization:Loc ChordShapes_NameBox}">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding CommitNameCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
+        </Grid>
+        <Grid ColumnDefinitions="72,Auto,*" MinHeight="22">
+            <TextBlock Text="{localization:Loc Shapes_FretsLabel}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{Binding FretsText}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold"
+                       VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2" Text="{Binding UsesText}" Margin="8,0,0,0" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+        </Grid>
+        <!-- The shape's problem, with its fix. -->
+        <Grid IsVisible="{Binding HasIssue}" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <TextBlock Text="{Binding IssueText}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Theme="{StaticResource V3Button}" Classes="bt sm" Content="{Binding FixLabel}"
+                    IsVisible="{Binding FixLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    AutomationProperties.Name="{localization:Loc InspectorV3_ShapeFix_Name}" Command="{Binding FixCommand}" />
+        </Grid>
+        <UniformGrid Columns="2" ColumnSpacing="6" RowSpacing="6">
+            <Button Theme="{StaticResource V3Button}" Classes="bt p" HorizontalAlignment="Stretch"
+                    Content="{localization:Loc InspectorV2_Shapes_Place}" ToolTip.Tip="{localization:Loc ChordShapes_Place_Tip}"
+                    Command="{Binding PlaceCommand}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEdit}"
+                    Content="{localization:Loc InspectorV2_Shapes_EditGrip}" ToolTip.Tip="{localization:Loc Shapes_Edit_Tip}"
+                    Command="{Binding EditCommand}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt" HorizontalAlignment="Stretch" IsEnabled="{Binding !IsUnused}"
+                    Content="{localization:Loc InspectorV2_Shapes_SelectUses}" ToolTip.Tip="{localization:Loc ChordShapes_SelectUses_Tip}"
+                    Command="{Binding SelectUsesCommand}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt" HorizontalAlignment="Stretch" IsEnabled="{Binding !IsUnused}"
+                    Content="{localization:Loc InspectorV2_Shapes_NextUse}" ToolTip.Tip="{localization:Loc ChordShapes_NextUse_Tip}"
+                    Command="{Binding NextUseCommand}" />
+            <ToggleButton Theme="{StaticResource V3Button}" Classes="bt" HorizontalAlignment="Stretch" IsChecked="{Binding IsPinned}"
+                          IsEnabled="{Binding CanTogglePin}" Content="{localization:Loc InspectorV2_Shapes_PinGrip}"
+                          ToolTip.Tip="{localization:Loc Inspector_Grip_PinTip}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt" HorizontalAlignment="Stretch" IsEnabled="{Binding CanMerge}"
+                    Content="{localization:Loc InspectorV2_Shapes_Merge}" ToolTip.Tip="{localization:Loc Shapes_Merge_Tip}"
+                    Command="{Binding BeginMergeCommand}" />
+        </UniformGrid>
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <Button Theme="{StaticResource V3Button}" Classes="bt g" IsEnabled="{Binding CanSplitSelection}"
+                    Content="{localization:Loc InspectorV2_Shapes_Split}" ToolTip.Tip="{localization:Loc ChordShapes_Split_Tip}"
+                    Command="{Binding SplitSelectionCommand}" />
+            <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="bt dz"
+                    Content="{localization:Loc InspectorV2_Shapes_Delete}" ToolTip.Tip="{localization:Loc ChordShapes_Delete_Tip}"
+                    Command="{Binding DeleteCommand}" />
+        </Grid>
+    </StackPanel>
+</UserControl>

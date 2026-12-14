@@ -144,6 +144,20 @@ internal class FakeAudioPlaybackService : IAudioPlaybackService
     public DeviceManager DeviceManager { get; } = new();
     public bool IsDeviceLost { get; set; }
     public long DropoutCount { get; set; }
+    public bool IsDeviceRecoveryGaveUp { get; set; }
+    public int DeviceRecoveryRetries { get; private set; }
+    public void RetryDeviceRecovery() => DeviceRecoveryRetries++;
+    public event EventHandler? DeviceRecoveryGaveUp;
+    public void RaiseDeviceRecoveryGaveUp() => DeviceRecoveryGaveUp?.Invoke(this, EventArgs.Empty);
+    public DotCharter.Tone.Audio.PnpAudioDevice? RestartableDevice { get; set; }
+    public bool RestartDeviceResult { get; set; } = true;
+    public List<DotCharter.Tone.Audio.PnpAudioDevice> RestartedDevices { get; } = [];
+    public Task<DotCharter.Tone.Audio.PnpAudioDevice?> FindRestartableDeviceAsync() => Task.FromResult(RestartableDevice);
+    public Task<bool> RestartDeviceAsync(DotCharter.Tone.Audio.PnpAudioDevice device)
+    {
+        RestartedDevices.Add(device);
+        return Task.FromResult(RestartDeviceResult);
+    }
     public AudioDiagnostics Diagnostics { get; } = new();
 
     public event EventHandler<double>? PositionChanged;
@@ -216,6 +230,13 @@ internal class FakeAudioPlaybackService : IAudioPlaybackService
     public List<DotCharter.Tone.Audio.Engine.MasterLimiterSetting> LimiterPushes { get; } = [];
 
     public void SetMasterLimiter(DotCharter.Tone.Audio.Engine.MasterLimiterSetting setting) => LimiterPushes.Add(setting);
+
+    /// <summary>The limiter override last pushed (the Rocksmith mix); null when cleared.</summary>
+    public DotCharter.Tone.Audio.Engine.MasterLimiterSetting? LimiterOverride { get; private set; }
+
+    public void SetMasterLimiterOverride(DotCharter.Tone.Audio.Engine.MasterLimiterSetting? setting) => LimiterOverride = setting;
+
+    public float MasterLimiterReductionDb { get; set; }
 
     public void EnsureAsioDevicesProbed(RigConfig config)
     {
@@ -485,6 +506,19 @@ internal class FakeAudioPlaybackService : IAudioPlaybackService
         IsPlaying = false;
     }
 
+    /// <summary>The last <see cref="PauseAt" /> target, or null.</summary>
+    public double? LastPauseAtMs { get; private set; }
+
+    /// <summary>Like the real service: pauses and parks the playhead, without counting as a seek.</summary>
+    public void PauseAt(double timeMs)
+    {
+        Pause();
+        LastPauseAtMs = timeMs;
+        CurrentTimeMs = timeMs;
+        RawPlayheadMs = timeMs;
+        PositionChanged?.Invoke(this, timeMs);
+    }
+
     public void Stop()
     {
         StopCalled = true;
@@ -595,7 +629,14 @@ internal class FakeAudioPlaybackService : IAudioPlaybackService
 
     public void UpdateMidiNotes(double rawPlayheadMs, IList<GuitarNote> activeChartNotes,
         IList<Chord> activeChartChords, Arrangement currentArrangement, double bpm, IList<BeatMarker> beats,
-        IList<HandShape>? handShapes = null) => MidiUpdateTimes.Add(rawPlayheadMs);
+        IList<HandShape>? handShapes = null)
+    {
+        MidiUpdateTimes.Add(rawPlayheadMs);
+        DuringUpdateMidiNotes?.Invoke(activeChartNotes);
+    }
+
+    /// <summary>Runs inside <see cref="UpdateMidiNotes" /> with the notes it was handed.</summary>
+    public Action<IList<GuitarNote>>? DuringUpdateMidiNotes { get; set; }
 
     public bool HasStems => StemMutes.Count > 0;
     public IReadOnlyList<string> LoadedStemNames => [.. StemMutes.Keys];

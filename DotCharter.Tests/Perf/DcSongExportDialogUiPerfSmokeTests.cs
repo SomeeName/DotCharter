@@ -17,6 +17,7 @@ using DotCharter.Tone.Infrastructure.Shell;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.Views.Shell;
 using Microsoft.Extensions.DependencyInjection;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -254,7 +255,7 @@ public sealed class DcSongExportDialogUiPerfSmokeTests
         {
             var logger = new FakeAppLogger();
             var edit = new ChartEditDialogServices(RecordingProxy.Create<IChartEditorSurface>().Proxy, new HistoryService(logger), State,
-                Config, LocalizationService.Instance, logger);
+                Config, LocalizationService.Instance, logger, FixedChordNamingPolicy.Default);
             var io = new DcSongExportServices(RecordingProxy.Create<IEditorTransport>().Proxy,
                 RecordingProxy.Create<IProjectDocumentService>().Proxy, new FakeFileStorageService(), new ExportTargetWriter(),
                 RecordingProxy.Create<IShellLauncher>().Proxy, Exporter);

@@ -17,7 +17,7 @@ namespace DotCharter.Tests.UI;
 ///     <para>
 ///         This is deliberately a list of the ones that MATCH, not of every EOF
 ///         key. EOF binds verbs DotCharter does not have (Toggle Anchor on A,
-///         Place RS Phrase on Shift+P, Select Rest on Shift+End) and DotCharter
+///         Select Rest on Shift+End) and DotCharter
 ///         binds verbs EOF does not (the pen, the string-edit mask, Play Mode);
 ///         inventing a verb to fill a row would be the tail wagging the dog.
 ///     </para>
@@ -67,7 +67,8 @@ public sealed class EofKeybindParityTests
         { nameof(KeybindConfig.PasteAtMouse), Key.Insert, KeyModifiers.Shift },     // Paste at mouse
 
         // Beat / structure — EOF_SRC/menu/beat.c
-        { nameof(KeybindConfig.StampSection), Key.S, KeyModifiers.Shift },          // Place RS Section
+        { nameof(KeybindConfig.PlaceSection), Key.S, KeyModifiers.Shift },          // Place RS Section
+        { nameof(KeybindConfig.PlacePhrase), Key.P, KeyModifiers.Shift },           // Place RS Phrase
 
         // Catalog — EOF_SRC/menu/edit.c
         { nameof(KeybindConfig.TogglePhraseCatalog), Key.Q, KeyModifiers.None },    // Show

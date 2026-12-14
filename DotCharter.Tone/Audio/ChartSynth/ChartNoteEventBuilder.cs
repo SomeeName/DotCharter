@@ -56,18 +56,26 @@ public static class ChartNoteEventBuilder
 
     /// <summary>Builds the upload. <paramref name="bpm" /> sizes the minimum hold
     /// (an eighth note); 120 is used when it is not positive. <paramref name="style" />
-    /// is the song's playing style; null plays the defaults.</summary>
+    /// is the song's playing style; null plays the defaults. <paramref name="anchors" /> place a slide-in's start
+    /// fret, as in the export.</summary>
     public static ChartNoteUpload Build(Arrangement arrangement, IList<GuitarNote> notes, IList<Chord> chords,
-        IList<BeatMarker> beats, IList<HandShape>? handShapes, double bpm, ChartSynthPlayStyle? style = null)
+        IList<BeatMarker> beats, IList<HandShape>? handShapes, double bpm, ChartSynthPlayStyle? style = null,
+        IList<FretAnchor>? anchors = null)
     {
         ArgumentNullException.ThrowIfNull(arrangement);
         ArgumentNullException.ThrowIfNull(notes);
         ArgumentNullException.ThrowIfNull(chords);
         ArgumentNullException.ThrowIfNull(beats);
 
-        var fingerprint = Fingerprint(arrangement, notes, chords, beats, handShapes, bpm, style);
+        var fingerprint = Fingerprint(arrangement, notes, chords, beats, handShapes, bpm, style, anchors);
         if (beats.Count == 0)
             return new ChartNoteUpload { Notes = [], Bends = [], Fingerprint = fingerprint };
+
+        // A slide-in sounds as a short start note gliding into the note, the way Rocksmith plays it.
+        var sounding = RocksmithSlideIns.Sounding(notes, chords, handShapes ?? [], arrangement.Capo, anchors: anchors);
+        notes = sounding.Notes;
+        chords = sounding.Chords;
+        if (handShapes != null) handShapes = sounding.HandShapes;
 
         // A bass PART, not just the Bass path: a 5/6-string bass charted on a guitar
         // path at A220 plays the bass voice and rules too. Its pitch is already
@@ -81,7 +89,7 @@ public static class ChartNoteEventBuilder
 
         foreach (var n in notes)
         {
-            var built = Make(arrangement, n, n.Position, n.Accent, -1, ctx, cents, isBass);
+            var built = Make(arrangement, n, n.Position, MarksOf(n.Accent, n.Staccato), -1, ctx, cents, isBass);
             if (built is { } b) pending.Add(b);
         }
 
@@ -103,7 +111,8 @@ public static class ChartNoteEventBuilder
             var strum = StrumFor(at, prev, next, palmOrAccent);
             foreach (var cn in c.ChordNotes)
             {
-                var built = Make(arrangement, cn, c.Position, c.Accent || cn.Accent, id, ctx, cents, isBass, strum);
+                var marks = MarksOf(c.Accent || cn.Accent, c.Staccato || cn.Staccato);
+                var built = Make(arrangement, cn, c.Position, marks, id, ctx, cents, isBass, strum);
                 if (built is { } b) pending.Add(b);
             }
         }
@@ -166,7 +175,7 @@ public static class ChartNoteEventBuilder
     }
 
     private static (JuceChartNote Note, List<JuceChartBendPoint>? Bends)? Make(Arrangement arrangement,
-        IGuitarSound s, FractionalPosition position, bool accent, int chordId, ReleaseContext ctx, float cents,
+        IGuitarSound s, FractionalPosition position, StrikeMarks marks, int chordId, ReleaseContext ctx, float cents,
         bool isBass, JuceChartStrum strum = JuceChartStrum.Unknown)
     {
         var beats = ctx.Beats;
@@ -174,8 +183,9 @@ public static class ChartNoteEventBuilder
 
         var startMs = position.GetPositionMs(beats);
         var sustainEndMs = (position + s.Sustain).GetPositionMs(beats);
+        var accent = marks.HasFlag(StrikeMarks.Accent);
         var flags = FlagsFor(s, accent, isBass && arrangement.PickedBass, isBass);
-        var (releaseMs, end) = ReleaseFor(s, startMs, sustainEndMs, accent, chordId >= 0, ctx);
+        var (releaseMs, end) = ReleaseFor(s, startMs, sustainEndMs, marks, chordId >= 0, ctx);
         flags |= end;
 
         var note = new JuceChartNote
@@ -188,7 +198,7 @@ public static class ChartNoteEventBuilder
             StringIndex = s.StringIndex,
             Fret = s.Fret,
             Capo = Math.Clamp(arrangement.Capo, 0, FretLimits.MaxFret),
-            SlideToFret = s.SlideTo is { } to and >= 0 ? to : -1f,
+            SlideToFret = (RocksmithMarks.ScrapeLanding(s) ?? s.SlideTo) is { } to and >= 0 ? to : -1f,
             Flags = flags,
             ChordId = chordId,
             BendFirst = -1,
@@ -221,6 +231,27 @@ public static class ChartNoteEventBuilder
     private static ChartSynthPlayRules RulesFor(ChartSynthPlayStyle? style, bool isBass) =>
         style?.For(isBass) ?? DefaultRules;
 
+    /// <summary>The marks that change how a note is struck: an accent is louder and short, a staccato
+    /// note is short at normal loudness and does not ring on through a hand shape.</summary>
+    [Flags]
+    internal enum StrikeMarks
+    {
+        None = 0,
+        Accent = 1,
+        Staccato = 2,
+    }
+
+    internal static StrikeMarks MarksOf(bool accent, bool staccato)
+        => (accent ? StrikeMarks.Accent : StrikeMarks.None) | (staccato ? StrikeMarks.Staccato : StrikeMarks.None);
+
+    /// <summary>Whether a gap to the next note is held over, and how short a gap counts (ms).</summary>
+    private static (bool HoldGaps, double GapMs) GapRule(ChartSynthPlayRules rules, bool chordNote, double quarterMs)
+    {
+        var divisor = chordNote ? rules.ChordGapDivisor : rules.SingleNoteGapDivisor;
+        return (chordNote ? rules.HoldChordGaps : rules.HoldSingleNoteGaps,
+            4.0 * quarterMs / ChartSynthPlayRules.Sanitize(divisor));
+    }
+
     /// <summary>What <see cref="ReleaseFor" /> reads besides the note itself.</summary>
     internal sealed record ReleaseContext(NoteLegatoIndex Legato, double[] AllStarts, IList<BeatMarker> Beats,
         IList<HandShape>? HandShapes, double FallbackQuarterMs, ChartSynthPlayRules Rules);
@@ -241,7 +272,7 @@ public static class ChartNoteEventBuilder
     ///         alone: the two already join.</item>
     ///         <item><b>Everywhere else</b> a note NEVER overlaps the next note on any
     ///         string. Its own end is its sustain — at least an eighth note at the
-    ///         local tempo, a 90 ms staccato when accented, an eighth when palm-muted,
+    ///         local tempo, 90 ms when accented or marked staccato, an eighth when palm-muted,
     ///         a 90 ms thump when fret-hand-muted. If the next note (any string)
     ///         starts within a QUARTER NOTE of its authored end (its sustain, or its
     ///         attack when it has none) (<see cref="QuarterNoteMsAt" />,
@@ -266,7 +297,7 @@ public static class ChartNoteEventBuilder
     ///     stays as it is (it is how a hammer-on SOUNDS, not a taste).
     /// </summary>
     internal static (double ReleaseMs, JuceChartNoteFlags End) ReleaseFor(IGuitarSound s, double startMs,
-        double sustainEndMs, bool accent, bool chordNote, ReleaseContext ctx)
+        double sustainEndMs, StrikeMarks marks, bool chordNote, ReleaseContext ctx)
     {
         const double minimumMs = 30.0;
         var quarterMs = QuarterNoteMsAt(startMs, ctx.Beats, ctx.FallbackQuarterMs);
@@ -274,11 +305,13 @@ public static class ChartNoteEventBuilder
         // The playing style: whether a gap to the next note is held over, and
         // how short a gap counts (a note value: 4 = a quarter, 16 = a sixteenth).
         var rules = ctx.Rules;
-        var holdGaps = chordNote ? rules.HoldChordGaps : rules.HoldSingleNoteGaps;
-        var gapMs = 4.0 * quarterMs / ChartSynthPlayRules.Sanitize(
-            chordNote ? rules.ChordGapDivisor : rules.SingleNoteGapDivisor);
+        var (holdGaps, gapMs) = GapRule(rules, chordNote, quarterMs);
         var held = Math.Max(sustainEndMs, startMs);
-        var muted = s.Mute is MuteType.Palm or MuteType.Full;
+        // A staccato note is cut short like an accented one (without the extra
+        // loudness), and like a muted one it does not ring on through a hand shape.
+        var staccato = marks.HasFlag(StrikeMarks.Staccato);
+        var accent = staccato || marks.HasFlag(StrikeMarks.Accent);
+        var muted = staccato || s.Mute is MuteType.Palm or MuteType.Full;
         double ringTo;
         var flags = JuceChartNoteFlags.None;
 
@@ -429,7 +462,8 @@ public static class ChartNoteEventBuilder
             HarmonicType.Pinch => JuceChartNoteFlags.PinchHarmonic,
             _ => JuceChartNoteFlags.None,
         };
-        f |= s.Hopo switch
+        // A left-hand tap plays as the hammer-on it sounds like (RocksmithMarks.Hopo).
+        f |= RocksmithMarks.Hopo(s) switch
         {
             HopoType.HammerOn => JuceChartNoteFlags.HammerOn,
             HopoType.PullOff => JuceChartNoteFlags.PullOff,
@@ -447,6 +481,9 @@ public static class ChartNoteEventBuilder
         if (accent) f |= JuceChartNoteFlags.Accent;
         if (s.UnpitchedSlide && s.SlideTo.HasValue) f |= JuceChartNoteFlags.UnpitchedSlide;
         if (s.LinkNext) f |= JuceChartNoteFlags.LinkNext;
+        // A pick scrape is a noise, not a pitch: a fret-hand-muted tremolo slid along the string.
+        if (s.PickScrape)
+            f |= JuceChartNoteFlags.FretHandMute | JuceChartNoteFlags.Tremolo | JuceChartNoteFlags.UnpitchedSlide;
         if (isBass) f |= JuceChartNoteFlags.Bass;
         if (pickedBass) f |= JuceChartNoteFlags.Picked;
         return f;
@@ -463,7 +500,8 @@ public static class ChartNoteEventBuilder
     ///     ONE process only, never persist one.
     /// </summary>
     public static long Fingerprint(Arrangement arrangement, IList<GuitarNote> notes, IList<Chord> chords,
-        IList<BeatMarker> beats, IList<HandShape>? handShapes, double bpm, ChartSynthPlayStyle? style = null)
+        IList<BeatMarker> beats, IList<HandShape>? handShapes, double bpm, ChartSynthPlayStyle? style = null,
+        IList<FretAnchor>? anchors = null)
     {
         ArgumentNullException.ThrowIfNull(arrangement);
         var h = new Fnv();
@@ -507,7 +545,7 @@ public static class ChartNoteEventBuilder
         for (var i = 0; i < chords.Count; i++)
         {
             var c = chords[i];
-            h.Add(c.Accent ? 1 : 0);
+            h.Add((c.Accent ? 1 : 0) | (c.Staccato ? 2 : 0));
             h.Add(c.ChordNotes.Count);
             for (var j = 0; j < c.ChordNotes.Count; j++) Add(ref h, c.ChordNotes[j], c.Position);
         }
@@ -519,6 +557,17 @@ public static class ChartNoteEventBuilder
             {
                 AddPosition(ref h, handShapes[i].Position);
                 AddPosition(ref h, handShapes[i].EndPosition);
+            }
+        }
+
+        // The anchors move a slide-in's start fret.
+        h.Add(anchors?.Count ?? 0);
+        if (anchors != null)
+        {
+            for (var i = 0; i < anchors.Count; i++)
+            {
+                AddPosition(ref h, anchors[i].Position);
+                h.Add(anchors[i].Fret);
             }
         }
 
@@ -536,7 +585,10 @@ public static class ChartNoteEventBuilder
         h.Add((int)s.Hopo);
         h.Add((int)s.BassPicking);
         h.Add((s.Vibrato ? 1 : 0) | (s.Tremolo ? 2 : 0) | (s.Accent ? 4 : 0) | (s.UnpitchedSlide ? 8 : 0)
-              | (s.LinkNext ? 16 : 0));
+              | (s.LinkNext ? 16 : 0) | (s.Staccato ? 32 : 0) | (s.LeftHandTap ? 64 : 0)
+              | (s.PickScrape ? 128 : 0));
+        h.Add((int)s.SlideIn);
+        h.Add(s.SlideInFret ?? int.MinValue);
         h.Add(s.SlideTo ?? int.MinValue);
         h.Add(s.BendValues.Count);
         for (var k = 0; k < s.BendValues.Count; k++)

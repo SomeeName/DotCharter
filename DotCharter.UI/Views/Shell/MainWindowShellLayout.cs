@@ -35,22 +35,22 @@ internal sealed class MainWindowShellLayout(MainWindow window)
 
         ApplyEditorRowFloors(vm);
 
-        if (vm.IsGameplayPresentation && _gameplayLayoutApplied)
+        if (vm.Panels.IsGameplayPresentation && _gameplayLayoutApplied)
         {
             ApplyGameplayRows(vm);
             return;
         }
 
-        if (vm.IsSheetMusicVisible)
+        if (vm.Panels.IsSheetMusicVisible)
         {
             // Gameplay caps it at a compact band — the persisted editor height is
             // sized for reading full scores, not an in-run tab strip. The cap and
             // the write-back rule are ONE type on purpose: see
             // SheetStripHeightPolicy for the preference this would otherwise eat.
             var height = SheetStripHeightPolicy.OpenHeightPx(
-                vm.AppConfig.LayoutSheetHeight, vm.IsGameplayPresentation);
+                vm.AppConfig.LayoutSheetHeight, vm.Panels.IsGameplayPresentation);
             grid.RowDefinitions[0].MinHeight =
-                vm.IsGameplayPresentation ? 0 : SheetStripHeightPolicy.MinPx;
+                vm.Panels.IsGameplayPresentation ? 0 : SheetStripHeightPolicy.MinPx;
             grid.RowDefinitions[0].Height = new GridLength(height);
             grid.RowDefinitions[1].Height = new GridLength(6);
             ClampSheetRow(grid);
@@ -60,7 +60,7 @@ internal sealed class MainWindowShellLayout(MainWindow window)
                 _sheetGridSizeHooked = true;
                 grid.SizeChanged += (_, _) =>
                 {
-                    if (_window.DataContext is MainWindowViewModel v && v.IsSheetMusicVisible)
+                    if (_window.DataContext is MainWindowViewModel v && v.Panels.IsSheetMusicVisible)
                         ClampSheetRow(grid);
                 };
             }
@@ -73,7 +73,7 @@ internal sealed class MainWindowShellLayout(MainWindow window)
             // and that includes the run's EXIT, which restores the pre-run flags
             // (closing a band opened mid-run) before the gameplay rows are undone.
             var persist = SheetStripHeightPolicy.HeightToPersistPx(
-                grid.RowDefinitions[0].ActualHeight, vm.IsGameplayPresentation || _gameplayLayoutApplied);
+                grid.RowDefinitions[0].ActualHeight, vm.Panels.IsGameplayPresentation || _gameplayLayoutApplied);
             if (persist is { } px) vm.AppConfig.LayoutSheetHeight = px;
             grid.RowDefinitions[0].MinHeight = 0;
             grid.RowDefinitions[0].Height = new GridLength(0);
@@ -133,16 +133,16 @@ internal sealed class MainWindowShellLayout(MainWindow window)
         }
 
         var topArea = TimelineAreaMinHeight.For(
-            vm.IsSheetMusicVisible, vm.IsMinimapShown, vm.IsGameplayPresentation);
-        if (vm.IsGameplayPresentation)
+            vm.Panels.IsSheetMusicVisible, vm.Panels.IsMinimapShown, vm.Panels.IsGameplayPresentation);
+        if (vm.Panels.IsGameplayPresentation)
         {
             SetMinHeight(main.RowDefinitions[0], topArea);
             SetMinHeight(main.RowDefinitions[2],
-                vm.IsBottomDockVisible ? EditorRowFloors.DockLegacyMinPx : 0);
+                vm.Panels.IsBottomDockVisible ? EditorRowFloors.DockLegacyMinPx : 0);
             return;
         }
 
-        var floors = EditorRowFloors.For(main.Bounds.Height, topArea, vm.IsBottomDockVisible);
+        var floors = EditorRowFloors.For(main.Bounds.Height, topArea, vm.Panels.IsBottomDockVisible);
         SetMinHeight(main.RowDefinitions[0], floors.TopAreaMinPx);
         SetMinHeight(main.RowDefinitions[2], floors.DockMinPx);
         if (_window.FindControl<Grid>("SheetSplitGrid") is { } sheet && sheet.RowDefinitions.Count >= 3)
@@ -175,11 +175,11 @@ internal sealed class MainWindowShellLayout(MainWindow window)
     internal void ResetGameplayLayoutMemory(MainWindowViewModel vm, GameplayDockSnapshot docks)
     {
         if (!_gameplayLayoutApplied) return;
-        vm.ResetGameplayPanelMemory();
+        vm.Panels.ResetGameplayPanelMemory();
         docks.Reset();
         var main = _window.FindControl<Grid>("MainSplitGrid");
         var floors = EditorRowFloors.For(main?.Bounds.Height ?? 0,
-            TimelineAreaMinHeight.For(vm.IsSheetMusicVisible, vm.IsMinimapVisible, false), true);
+            TimelineAreaMinHeight.For(vm.Panels.IsSheetMusicVisible, vm.Panels.IsMinimapVisible, false), true);
         _savedMainRow0Height = EditorSplitDefaults.TimelineRow;
         _savedMainRow0MinHeight = floors.TopAreaMinPx;
         _savedMainSplitterHeight = new GridLength(EditorRowFloors.SplitterPx);
@@ -293,7 +293,7 @@ internal sealed class MainWindowShellLayout(MainWindow window)
 
     private void UpdateGameplayFocusWatchdog(MainWindowViewModel vm)
     {
-        if (vm.IsGameplayPresentation)
+        if (vm.Panels.IsGameplayPresentation)
         {
             MarkNativeChildrenNoActivate();
             if (_gameplayFocusWatchdog != null) return;
@@ -328,9 +328,11 @@ internal sealed class MainWindowShellLayout(MainWindow window)
             {
                 if (vm.IsHomeVisible) ReshowHome();
                 Dispatcher.UIThread.Post(_window.AnchorFocus);
-                return;
             }
-            if (e.PropertyName != nameof(MainWindowViewModel.IsGameplayPresentation)) return;
+        };
+        vm.Panels.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(EditorPanelLayout.IsGameplayPresentation)) return;
             ApplyGameplayLayout(vm);
             UpdateGameplayFocusWatchdog(vm);
             Dispatcher.UIThread.Post(_window.AnchorFocus);
@@ -370,7 +372,7 @@ internal sealed class MainWindowShellLayout(MainWindow window)
         var bottomDock = _window.FindControl<Dock.Avalonia.Controls.DockControl>("BottomDock");
         if (mainGrid == null || sheetGrid == null || dockGrid == null) return;
 
-        if (vm.IsGameplayPresentation && !_gameplayLayoutApplied)
+        if (vm.Panels.IsGameplayPresentation && !_gameplayLayoutApplied)
         {
             _window.CancelSideColumnDrags();
             _gameplayLayoutApplied = true;
@@ -413,7 +415,7 @@ internal sealed class MainWindowShellLayout(MainWindow window)
                 bottomDock.IsVisible = false;
             }
         }
-        else if (!vm.IsGameplayPresentation && _gameplayLayoutApplied)
+        else if (!vm.Panels.IsGameplayPresentation && _gameplayLayoutApplied)
         {
             _gameplayLayoutApplied = false;
             mainGrid.RowDefinitions[0].Height = _savedMainRow0Height;
@@ -451,7 +453,7 @@ internal sealed class MainWindowShellLayout(MainWindow window)
     /// </summary>
     private static void ApplyGameplayRows(MainWindowViewModel vm, Grid mainGrid, Grid sheetGrid)
     {
-        if (vm.IsSheetMusicVisible)
+        if (vm.Panels.IsSheetMusicVisible)
         {
             mainGrid.RowDefinitions[0].Height = new GridLength(
                 SheetStripHeightPolicy.OpenHeightPx(vm.AppConfig.LayoutSheetHeight, gameplayPresentation: true));

@@ -4,6 +4,7 @@ using DotCharter.Services.Editing.Collisions;
 using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Targets;
 
@@ -210,7 +211,7 @@ public sealed class EditTargetServiceTests
             var scope = new EditingScope(State);
             Targets = new EditTargetService(Selection, scope, Config);
             Highway = new HighwayEditingService(State, Selection, History, new StrictCollisionService(),
-                Config, scope, Targets, logger);
+                Config, scope, Targets, logger, FixedChordNamingPolicy.Default);
 
             var project = new ChartProject();
             for (var i = 0; i < 16; i++)

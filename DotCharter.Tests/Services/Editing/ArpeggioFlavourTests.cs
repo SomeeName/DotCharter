@@ -1,8 +1,10 @@
 using System.Text.RegularExpressions;
 using DotCharter.Services.Editing;
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.Collisions;
 using DotCharter.Services.Editing.Fingering;
 using DotCharter.Services.Editing.Selection;
+using DotCharter.Tests.Services.Tempo;
 
 namespace DotCharter.Tests.Services.Editing;
 
@@ -95,7 +97,7 @@ public sealed class ArpeggioFlavourTests
         chord.ChordNotes.Add(new ChordNote { StringIndex = 1, Fret = 9 }); // moved
         var created = new List<ChordTemplate>();
 
-        var resolved = ChordTemplateResolver.ResolveForChord(arrangement, chord, created);
+        var resolved = ChordTemplateResolver.ResolveForChord(FixedChordNamingPolicy.Default, arrangement, chord, created);
 
         // Before the fix this minted a template with BOTH flags false, so the
         // chord silently stopped exporting as `-arp` / ChordMask.Arpeggio.
@@ -113,7 +115,7 @@ public sealed class ArpeggioFlavourTests
         var created = new List<ChordTemplate>();
 
         var resolved = ChordTemplateResolver.Resolve(
-            arrangement, new Dictionary<int, int> { [0] = 5, [1] = 7 },
+            FixedChordNamingPolicy.Default, arrangement, new Dictionary<int, int> { [0] = 5, [1] = 7 },
             ArpeggioFlavour.Plain, preferredName: null, created);
 
         // The other direction of the same bug: a plain chord reshaped onto those
@@ -131,7 +133,7 @@ public sealed class ArpeggioFlavourTests
         var created = new List<ChordTemplate>();
 
         var resolved = ChordTemplateResolver.Resolve(
-            arrangement, new Dictionary<int, int> { [0] = 5, [1] = 7 },
+            FixedChordNamingPolicy.Default, arrangement, new Dictionary<int, int> { [0] = 5, [1] = 7 },
             ArpeggioFlavour.Of(arpeggio), preferredName: null, created);
 
         // Vacuity keeper: the guard above must not degrade into "always mint".
@@ -190,13 +192,7 @@ public sealed class ArpeggioFlavourTests
         };
     }
 
-    private static List<BeatMarker> BuildBeats(int count)
-    {
-        var beats = new List<BeatMarker>();
-        for (var i = 0; i < count; i++)
-            beats.Add(new BeatMarker { Time = i * 500.0, Bpm = 120, IsMeasure = i % 4 == 0 });
-        return beats;
-    }
+    private static List<BeatMarker> BuildBeats(int count) => BeatGridFixtures.Even(count, markMeasures: true);
 
     // ── the "same kind of shape" predicates ──────────────────────────────────
 
@@ -309,7 +305,7 @@ public sealed class ArpeggioFlavourTests
     {
         var dir = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Services", "Editing");
         Assert.True(Directory.Exists(dir), $"missing source directory {dir}");
-        return Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories);
+        return RepoSnapshot.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories);
     }
 
     private static string StripComment(string line)

@@ -21,7 +21,7 @@ sample of audio, Vulkan for the note highway. Windows first.
 UI ──► Presentation ──► Services ──► Tone ──► JuceSharp ──► native C++ engine
 │         └───────────────────────────► Tone
 │                          └───────► Analysis
-├──► Tone.UI ──► Tone
+├──► Tone.UI ──► Tone.Ai ──► Tone
 └──► Rendering
 
 Every layer also depends on Core. Core and Localization depend on nothing.
@@ -32,7 +32,8 @@ Every layer also depends on Core. Core and Localization depend on nothing.
 | **Core** | The chart: arrangements, notes, chords, beats, tempo, timeline math | References anything |
 | **Analysis** | Audio → draft notes and beat maps | References Services |
 | **Rendering** | The Vulkan highway and 2D timeline | References Services |
-| **Tone** | Talking to the audio engine, the tone rig, VST/NAM/MIDI | References Services or UI |
+| **Tone** | Talking to the audio engine, the tone rig, VST/NAM/MIDI | References Services or UI, or carries network or AI packages |
+| **Tone.Ai** | The AI tone designer: Claude, Codex CLI and OpenAI-compatible clients, the DPAPI secret store | References Services or UI |
 | **Services** | Everything with no screen: loading, saving, editing history, import/export, gameplay rules, stems, updates | References UI |
 | **Presentation** | Screen contracts and screen view models for the rewritten screens | References Avalonia |
 | **UI** | Views, the remaining view models, custom-drawn controls, DI wiring | — |

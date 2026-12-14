@@ -2,7 +2,7 @@ namespace DotCharter.Services.Editing.HandShapes;
 
 /// <summary>
 ///     Whether a note FITS a grip: it plays a string the grip does not hold, or the fret the grip
-///     already holds there, and the grown grip still spans at most <see cref="MaxFretSpan" /> frets
+///     already holds there, and the grown grip still spans at most <see cref="HandModel.WidestFittingGrip" /> frets
 ///     between its lowest and highest fretted string (open strings ask nothing of the fret hand).
 ///     The tab importer's let-ring runs (<c>GpHandShapeBuilder</c>) and the hand-shape resize
 ///     (<c>TimelineWheelAdjuster.RebuildGrips</c>) both ask it, so a bar only ever grows its grip
@@ -10,14 +10,10 @@ namespace DotCharter.Services.Editing.HandShapes;
 /// </summary>
 public static class HandShapeGripFit
 {
-    /// <summary>Frets between the lowest and highest FRETTED string of one grip, above which it is
-    /// not one hand position.</summary>
-    public const int MaxFretSpan = 5;
-
     /// <summary>
     ///     <paramref name="grip" /> grown by every (string, fret) in <paramref name="sounds" />, or
     ///     null when one of them re-frets a string the grip (or an earlier sound) holds, or the
-    ///     result stretches past <see cref="MaxFretSpan" />.
+    ///     result stretches past <see cref="HandModel.WidestFittingGrip" />.
     /// </summary>
     public static Dictionary<int, int>? Grow(IReadOnlyDictionary<int, int> grip,
         IEnumerable<(int StringIndex, int Fret)> sounds)
@@ -31,7 +27,7 @@ public static class HandShapeGripFit
         }
 
         var fretted = grown.Values.Where(f => f > 0).ToList();
-        return fretted.Count > 0 && fretted.Max() - fretted.Min() > MaxFretSpan ? null : grown;
+        return fretted.Count > 0 && fretted.Max() - fretted.Min() > HandModel.WidestFittingGrip ? null : grown;
     }
 
     /// <summary>Every (string, fret) a note or chord starting in [<paramref name="start" />,

@@ -12,6 +12,7 @@ using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Parsing.Rscp;
 using DotCharter.Tests.Services.Editing.HandShapes;
 using DotCharter.UI.Input;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI;
 
@@ -104,7 +105,7 @@ public sealed class HandShapeSuggestionKeybindTests
             State.Keybinds = new KeybindConfig();
             var scope = new EditingScope(State);
             var highway = new HighwayEditingService(State, Selection, History, new StrictCollisionService(),
-                config, scope, new EditTargetService(Selection, scope, config), logger);
+                config, scope, new EditTargetService(Selection, scope, config), logger, FixedChordNamingPolicy.Default);
 
             var project = new ChartProject();
             for (var i = 0; i < 32; i++) project.Beats.Add(new BeatMarker { Time = i * 500, Bpm = 120 });
@@ -124,13 +125,13 @@ public sealed class HandShapeSuggestionKeybindTests
             var coordinator = new GlobalEditingCoordinator(State, Selection, History,
                 new ClipboardService(logger), new TempoService(logger), new BeatScaleService(logger),
                 highway, config, new SelectLikeService(logger), new FingeringGenerationService(),
-                tracks, new PhraseCatalogService(catalogDir, new RscpChartSerializer(), logger), logger,
-                FakeLocalization.English());
+                tracks, new PhraseCatalogService(FixedChordNamingPolicy.Default, catalogDir, new RscpChartSerializer(), logger), logger,
+                FakeLocalization.English(), FixedChordNamingPolicy.Default);
 
             Keys = new ChartKeybindHandler(() => false, logger);
             // Registration only captures its collaborators; these keys reach the coordinator alone.
             var registrar = new AppKeybindRegistrar(Keys, State, null!, null!, coordinator, null!, null!,
-                config, null!, null!, null!, null!, null!, null!, new MatchPatternStore(config));
+                config, null!, null!, null!, null!, null!, null!, new MatchPatternStore(config), FakeLocalization.English());
             registrar.RegisterAll();
             Keys.RefreshBinds();
         }

@@ -10,6 +10,7 @@ using DotCharter.Services.Parsing.GuitarPro;
 using DotCharter.Services.Parsing.Rscp;
 using DotCharter.Services.Parsing.Xml.Song;
 using DotCharter.Tests.Services.Parsing.GuitarPro;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Highway;
 
@@ -401,7 +402,7 @@ public sealed class PickSlideCommandTests
             Scope = new EditingScope(State);
             var targets = new EditTargetService(Selection, Scope, config);
             targets.SetPenPositionProvider(() => PenPosition);
-            Service = new HighwayEditingService(State, Selection, History, new StrictCollisionService(), config, Scope, targets, new FakeAppLogger());
+            Service = new HighwayEditingService(State, Selection, History, new StrictCollisionService(), config, Scope, targets, new FakeAppLogger(), FixedChordNamingPolicy.Default);
         }
 
         public ProjectState State { get; } = new();

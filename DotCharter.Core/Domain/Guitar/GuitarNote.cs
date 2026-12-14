@@ -1,13 +1,18 @@
 ﻿using System.Collections.ObjectModel;
 using DotCharter.Core.Domain.Events;
 using DotCharter.Core.Domain.Primitives;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Charts;
+using DotCharter.Core.Timing;
 
 namespace DotCharter.Core.Domain.Guitar;
 
 public class GuitarNote : IGuitarSound, ITimedElement
 {
     public bool Accent { get; set; }
+    public bool Staccato { get; set; }
+    public SlideInDirection SlideIn { get; set; }
+    public int? SlideInFret { get; set; }
+    public bool LeftHandTap { get; set; }
     public BassPickingType BassPicking { get; set; } = BassPickingType.None;
     public bool Ignore { get; set; }
 
@@ -84,6 +89,8 @@ public class GuitarNote : IGuitarSound, ITimedElement
 
     public ObservableCollection<BendValue> BendValues { get; set; } = [];
 
+    public bool PickScrape { get; set; }
+
     public double GetTimeMs(IList<BeatMarker> beats) => Position.GetPositionMs(beats);
 
     public GuitarNote Clone()
@@ -122,6 +129,11 @@ public class GuitarNote : IGuitarSound, ITimedElement
         SlideTo = other.SlideTo;
         UnpitchedSlide = other.UnpitchedSlide;
         Accent = other.Accent;
+        Staccato = other.Staccato;
+        SlideIn = other.SlideIn;
+        SlideInFret = other.SlideInFret;
+        LeftHandTap = other.LeftHandTap;
+        PickScrape = other.PickScrape;
         Ignore = other.Ignore;
         IgnoreDerived = other.IgnoreDerived;
         PassOtherNotes = other.PassOtherNotes;

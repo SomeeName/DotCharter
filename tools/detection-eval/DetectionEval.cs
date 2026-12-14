@@ -4,7 +4,7 @@
 //   (a) Guitar-TECHS DI recordings, judged against their hex-pickup MIDI ground truth, and
 //   (b) real RS-XML charts rendered by a plucked-string synth (--charts <dir>).
 // Runner.Run mirrors LivePlayViewModel.TickCore (DotCharter.UI/ViewModels/Editor/
-// LivePlayViewModel.Tick.cs), provisional onsets (#643) included — keep the two in step. Usage and the measured baseline:
+// LivePlayTickWorker.cs), provisional onsets (#643) included — keep the two in step. Usage and the measured baseline:
 // tools/detection-eval/README.md.
 #:project ../../DotCharter.Services/DotCharter.Services.csproj
 #:property PublishAot=false
@@ -642,7 +642,7 @@ static class ChartEval
             if (arr == null || arr.Levels.Count == 0 || project.Beats.Count == 0) return;
             var beats = project.Beats.ToList();
             var isBass = arr.ArrangementType == ArrangementType.Bass;
-            var tuning = string.Join(",", Enumerable.Range(0, 6).Select(i => DotCharter.Core.Utilities.TuningOffsetResolution.For(arr, i)));
+            var tuning = string.Join(",", Enumerable.Range(0, 6).Select(i => DotCharter.Core.Fretboard.TuningOffsetResolution.For(arr, i)));
             var name = Path.GetFileName(Path.GetDirectoryName(file)) + "/" + Path.GetFileNameWithoutExtension(file);
 
             // What the matcher expects (hardest level), then render exactly that.

@@ -336,7 +336,7 @@ internal sealed class ChordTemplateEditPlanner
         {
             var naming = ChordNamingOptions.For(_configService?.LoadAppConfig().ChordNamingStyle ?? ChordNamingStyle.Eof,
                 arr, _editor.ActiveProject?.Chart);
-            target.Name = NewChordNames.For(arr, target.Frets, naming);
+            target.Name = NewChordNames.For(_editor.ChordNaming, arr, target.Frets, naming);
             target.Unnamed = false;
         }
 
@@ -398,33 +398,15 @@ internal sealed class ChordTemplateEditPlanner
             : handShapes.Count > 0 ? handShapes[0].Position
             : (FractionalPosition?)null;
         if (position is not { } at || SoundCompanions.GoverningAnchor(at, _editor.Anchors) is not { } anchor) return equiv;
-        if (IndexFingerPosition.Find(equiv, arr.Capo) is not { } index || index.Allows(anchor.Fret)) return equiv;
-        return IndexAnchorRepair.AgreeingGrip(arr, equiv, anchor.Fret).Grip ?? equiv;
+        if (IndexFingerPosition.Find(equiv, arr.Capo) is not { } index || index.Allows(anchor)) return equiv;
+        return IndexAnchorRepair.AgreeingGrip(arr, equiv, anchor).Grip ?? equiv;
     }
 
     /// <summary>Binds the given chords and hand shapes to <paramref name="target" />
     /// (an existing arrangement template), projecting each chord's notes onto its
     /// frets, as one undo node.</summary>
-    internal void SwitchSelection(ChordTemplate target, List<Chord> chords, List<HandShape> handShapes)
-    {
-        var newChords = chords.Select(c =>
-        {
-            var nc = c.Clone();
-            nc.TemplateId = target.Id;
-            nc.ChordNotes = ProjectNotesOntoTemplate(nc, target);
-            return nc;
-        }).ToList();
-
-        var newHandShapes = handShapes.Select(hs =>
-        {
-            var nhs = hs.Clone();
-            nhs.TemplateId = target.Id;
-            return nhs;
-        }).ToList();
-
-        _historyService.Do(StrandedShapes.Wrap(_editor.ActiveArrangement,
-            new SwitchTemplateAction(chords, newChords, handShapes, newHandShapes, _editor), _editor.RequestRedraw));
-    }
+    internal void SwitchSelection(ChordTemplate target, List<Chord> chords, List<HandShape> handShapes) =>
+        _historyService.Do(ChordTemplateSwitch.Build(_editor.ActiveArrangement, target, chords, handShapes, _editor));
 
     /// <summary>
     ///     Moves each governing FHP anchor onto the fret the new fingering puts
@@ -474,12 +456,17 @@ internal sealed class ChordTemplateEditPlanner
         foreach (var chord in chords)
         {
             var anchor = SoundCompanions.GoverningAnchor(chord.Position, _editor.Anchors);
-            if (anchor == null || index.Allows(anchor.Fret)) continue;
+            if (anchor == null || index.Allows(anchor)) continue;
             // One anchor can govern several of the edited chords; move it once.
             if (targets.Contains(anchor)) continue;
 
+            // The same fix the Issues tab offers: widen the anchor on
+            // its fret for a stretch when nothing else under it changes, else
+            // move it.
             var newState = anchor.Clone();
-            newState.Fret = index.Nearest(anchor.Fret);
+            if (_editor.ActiveLevel is { } level && AnchorWidening.Width(arr, level, anchor, resolved) is { } width)
+                newState.Width = width;
+            else newState.Fret = index.Nearest(anchor.Fret);
             targets.Add(anchor);
             oldStates.Add(anchor.Clone());
             newStates.Add(newState);

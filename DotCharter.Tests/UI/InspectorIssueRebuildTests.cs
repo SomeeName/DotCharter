@@ -78,25 +78,30 @@ public sealed class InspectorIssueRebuildTests
     public void TheSelectionFindings_AreMaterializedOnce_OverAReferenceSet()
     {
         var src = InspectorSource();
-        var selection = BodyOf(src, "private IReadOnlyList<ArrangementIssue> SelectionIssues()");
-        Assert.Contains("if (_selectionIssues != null) return _selectionIssues;", selection);
+        // The memo and the reference set live in SelectionIssueHits; the inspector only feeds it.
+        Assert.Contains("_hits.Read(_notes, _chords, _handShapes, _issues())", FeedSource());
+        Assert.Contains("SelectedNotes, SelectedChords, SelectedHandShapes", src);
+        var selection = BodyOf(File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Services", "Editing", "Selection", "SelectionIssueHits.cs")),
+            "public IReadOnlyList<ArrangementIssue> Read(");
+        Assert.Contains("if (_hits != null) return _hits;", selection);
         Assert.Contains("new HashSet<object>(ReferenceEqualityComparer.Instance)", selection);
         Assert.DoesNotContain("SelectedNotes.Contains(", selection);
         Assert.DoesNotContain("yield return", selection);
 
         // HasSelectionIssues reads the list, not the count property that would
         // re-run it.
-        Assert.Contains("public bool HasSelectionIssues => SelectionIssues().Count > 0;", src);
+        Assert.Contains("public bool HasIssues => Issues().Count > 0;", FeedSource());
         // The badge counts the FOLDED rows (#117), which are themselves derived
         // from the one materialized list, keyed to its identity.
-        Assert.Contains("public int SelectionIssueCount => SelectionFieldIssues.Count;", src);
-        Assert.Contains("if (!ReferenceEquals(_foldedFrom, issues))", src);
+        Assert.Contains("public int Count => FieldIssues.Count;", FeedSource());
+        Assert.Contains("if (!ReferenceEquals(_foldedFrom, issues))", FeedSource());
+        Assert.Contains("public void Invalidate() => _hits.Invalidate();", FeedSource());
 
         // Both invalidation points: a fresh issue list, and a selection change.
         var notify = BodyOf(src, "private void NotifySelectionIssuesChanged()");
-        Assert.Contains("_selectionIssues = null;", notify);
+        Assert.Contains("_issuesFeed.Invalidate();", notify);
         var selectionChanged = BodyOf(src, "private void OnSelectionChanged(object? sender, PropertyChangedEventArgs e)");
-        Assert.Contains("_selectionIssues = null;", selectionChanged);
+        Assert.Contains("_issuesFeed.Invalidate();", selectionChanged);
     }
 
     /// <summary>
@@ -129,8 +134,8 @@ public sealed class InspectorIssueRebuildTests
     {
         var src = InspectorSource();
 
-        var selection = BodyOf(src, "private IReadOnlyList<ArrangementIssue> SelectionIssues()");
-        Assert.Contains("SelectedHandShapes", selection);
+        Assert.Contains("_hits.Read(_notes, _chords, _handShapes, _issues())", FeedSource());
+        Assert.Contains("SelectedNotes, SelectedChords, SelectedHandShapes", src);
 
         Assert.Contains(
             "_chartEditor.Selection.SelectedHandShapes.CollectionChanged += (_, _) => HandShapeEditor.SyncHandShapeProperties();",
@@ -178,6 +183,10 @@ public sealed class InspectorIssueRebuildTests
         files.Add(activation);
         return Regex.Replace(string.Join("\n", files.Select(UiSourceTree.ReadAllText)), @"^\s*//.*$", "", RegexOptions.Multiline);
     }
+
+    /// <summary>The selection's findings live in the inspector's <c>SelectionIssuesFeed</c>.</summary>
+    private static string FeedSource() =>
+        File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Editor", "Inspector", "SelectionIssuesFeed.cs"));
 
     private static string BodyOf(string src, string signature)
     {

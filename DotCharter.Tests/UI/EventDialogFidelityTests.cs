@@ -116,7 +116,7 @@ public sealed class EventDialogFidelityTests
 
         // A list nobody fills is a picker with no options — the exact shape of a
         // control that looks alive over nothing.
-        Assert.Contains("_toneOptions = [.. ChartToneNames.Offerable(", vm, StringComparison.Ordinal);
+        Assert.Contains("[.. ArrangementToneTicks.Ticked(_toneArrangement), AddToneOption]", vm, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -41,18 +41,17 @@ public static class RigToneImport
         return definition;
     }
 
-    /// <summary>The Base slot when it is empty, else the first free A–D slot, as one undoable action
-    /// (null when every slot is taken: the tone still exists in the project).</summary>
+    /// <summary>The arrangement's default when it has none, else the tone ticked for it, as one undoable action
+    /// (null when it is ticked already).</summary>
     private static IChartAction? DeclareSlot(Arrangement arrangement, string key)
     {
         var before = ToneSlotAssignment.Capture(arrangement);
         if (string.IsNullOrWhiteSpace(arrangement.ToneBase))
         {
-            var after = ToneSlotAssignment.FromSlots(key, arrangement.ToneA, arrangement.ToneB, arrangement.ToneC, arrangement.ToneD);
-            return new AssignArrangementTonesAction(arrangement, before, after);
+            var names = before.ToneNames.Any(n => ToneKeyEdits.Same(n, key)) ? before.ToneNames : [.. before.ToneNames, key];
+            return new AssignArrangementTonesAction(arrangement, before, before with { ToneBase = key, StartingTone = key, ToneNames = names });
         }
 
-        ToneSlotDeclaration.DeclareInAFreeSlot(arrangement, key);
-        return ToneSlotDeclaration.BuildSlotAssignmentAction(arrangement, before);
+        return ArrangementToneTicks.TickAction(arrangement, key);
     }
 }

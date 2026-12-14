@@ -1,6 +1,7 @@
 using DotCharter.Services.Editing.Validation.Rules;
 using DotCharter.Tests.Services.Editing.HandShapes;
 using DotCharter.UI.ViewModels.Editor.Inspector;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Validation;
 
@@ -164,8 +165,8 @@ public sealed class SustainSpacingRuleTests
 
         var finding = Assert.Single(issues);
         Assert.Equal(ArrangementIssueType.SustainUnderFiveMs, finding.Type);
-        Assert.True(IssueFixViewModel.CanOffer(finding, arr, arr.Levels[0], Beats()));
-        IssueFixViewModel.DefaultFix(finding, arr, arr.Levels[0], Beats())!.Execute();
+        Assert.True(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, finding, arr, arr.Levels[0], Beats()));
+        IssueFixViewModel.DefaultFix(FixedChordNamingPolicy.Default, finding, arr, arr.Levels[0], Beats())!.Execute();
         Assert.Equal(FractionalPosition.Zero, held.Sustain);
     }
 
@@ -183,7 +184,7 @@ public sealed class SustainSpacingRuleTests
         var issues = new List<ArrangementIssue>();
         new HandShapeGapRule().Validate(ArrangementValidationContext.Build(arr, Beats(), null), issues);
 
-        IssueFixViewModel.DefaultFix(Assert.Single(issues), arr, level, Beats())!.Execute();
+        IssueFixViewModel.DefaultFix(FixedChordNamingPolicy.Default, Assert.Single(issues), arr, level, Beats())!.Execute();
 
         Assert.Equal(At(31, 16), level.HandShapes[0].EndPosition);
     }

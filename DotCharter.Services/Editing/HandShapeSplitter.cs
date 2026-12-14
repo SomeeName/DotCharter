@@ -149,10 +149,41 @@ public sealed class HandShapeSplitter
             return;
         }
 
+        var plan = PlanSplits(_fingeringService, _configService.LoadAppConfig().SyncHandShapeToChordTemplate,
+            track.Arrangement, track.Notes, track.Chords, splits);
+        var newTemplates = plan.NewTemplates;
+        var replaced = plan.Replaced;
+        var added = plan.Added;
+        var additional = new List<IChartAction>();
+        if (newTemplates.Count > 0)
+            additional.Add(new AddChordTemplatesAction(track.Arrangement.ChordTemplates, newTemplates));
+
+        _highwayEditingService.CommitHandShapeDragAndDrop(
+            [], [],
+            [], [],
+            replaced, added,
+            [], [],
+            additional);
+
+        _logger.Info(AppLogCategory.Editing,
+            $"SplitHandShape split {replaced.Count} hand shape(s) into {added.Count} " +
+            $"(new templates={newTemplates.Count}) on track '{track.Arrangement.Name}'.");
+    }
+
+    /// <summary>What a split replaces and adds, and the templates the tails need.</summary>
+    internal readonly record struct SplitPlan(List<HandShape> Replaced, List<HandShape> Added, List<ChordTemplate> NewTemplates);
+
+    /// <summary>
+    ///     The head of each split shape keeps its template; a tail with playable sounds gets the grip of its span. Shared by
+    ///     <see cref="SplitAtSelection" /> and the split-hand-shape chart step, so both write the same bars.
+    /// </summary>
+    internal static SplitPlan PlanSplits(IFingeringGenerationService fingeringService, bool syncToChords, Arrangement arrangement,
+        IReadOnlyList<GuitarNote> notes, IReadOnlyList<Chord> chords, IReadOnlyList<Split> splits)
+    {
         var newTemplates = new List<ChordTemplate>();
         var replaced = new List<HandShape>();
         var added = new List<HandShape>();
-        var nextTemplateId = _fingeringService.NextTemplateId(track.Arrangement);
+        var nextTemplateId = fingeringService.NextTemplateId(arrangement);
 
         foreach (var split in splits)
         {
@@ -171,7 +202,7 @@ public sealed class HandShapeSplitter
                 tail.Position = start;
                 tail.EndPosition = end;
                 // A tail with playable sounds gets a new grip for its span.
-                if (ResolveTemplateId(track, start, end, newTemplates, ref nextTemplateId) is { } templateId)
+                if (ResolveTemplateId(fingeringService, syncToChords, arrangement, notes, chords, start, end, newTemplates, ref nextTemplateId) is { } templateId)
                 {
                     tail.TemplateId = templateId;
                     tail.GhostMask = null;
@@ -180,40 +211,25 @@ public sealed class HandShapeSplitter
             }
         }
 
-        var additional = new List<IChartAction>();
-        if (newTemplates.Count > 0)
-            additional.Add(new AddChordTemplatesAction(track.Arrangement.ChordTemplates, newTemplates));
-
-        _highwayEditingService.CommitHandShapeDragAndDrop(
-            [], [],
-            [], [],
-            replaced, added,
-            [], [],
-            additional);
-
-        _logger.Info(AppLogCategory.Editing,
-            $"SplitHandShape split {replaced.Count} hand shape(s) into {added.Count} " +
-            $"(new templates={newTemplates.Count}) on track '{track.Arrangement.Name}'.");
+        return new SplitPlan(replaced, added, newTemplates);
     }
 
-    private int? ResolveTemplateId(TrackEditorContext track, FractionalPosition start, FractionalPosition end,
+    private static int? ResolveTemplateId(IFingeringGenerationService fingeringService, bool syncToChords, Arrangement arrangement,
+        IReadOnlyList<GuitarNote> notes, IReadOnlyList<Chord> chords, FractionalPosition start, FractionalPosition end,
         List<ChordTemplate> newTemplates, ref int nextTemplateId)
     {
-        var seed = _fingeringService.BuildTemplateForRange(track.Arrangement, track.Notes, track.Chords, start, end);
+        var seed = fingeringService.BuildTemplateForRange(arrangement, notes, chords, start, end);
         if (seed == null) return null;
 
         // A tail that is exactly one chord's notes belongs on THAT chord's template, so the bar and its
         // chord stay on one template instead of the first equal-fret one a lookup meets.
-        if (_configService.LoadAppConfig().SyncHandShapeToChordTemplate &&
-            ChordHandShapeSync.TemplateOfChordPlaying(track.Arrangement, track.Chords, start, end, seed) is { } playing)
-        {
+        if (syncToChords && ChordHandShapeSync.TemplateOfChordPlaying(arrangement, chords, start, end, seed) is { } playing)
             return playing.Id;
-        }
 
         // Re-check against templates already queued in this batch so two spans
         // with the same shape share one template (the ChordTemplate rule: shared,
         // deduped by shape, never mutated in place).
-        var existing = _fingeringService.FindEquivalentTemplate(track.Arrangement, seed)
+        var existing = fingeringService.FindEquivalentTemplate(arrangement, seed)
                        ?? newTemplates.FirstOrDefault(t => t.Equals(seed));
         if (existing != null) return existing.Id;
 

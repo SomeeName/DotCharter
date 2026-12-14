@@ -38,13 +38,13 @@ public sealed class LivePlayInputSilenceResetTests
             new FakeConfigurationService(), new InMemoryPracticeStore());
         using var stream = new MemoryStream();
         using var recorder = new LiveTakeRecorder(stream, "take.wav", 44100, TimeSpan.FromMinutes(1), autoStartWriter: false);
-        SetField(vm, "_analyzer", new GuitarInputAnalyzer(44100));
-        SetField(vm, "_takeRecorder", recorder);
-        Invoke(vm, "TickCore");
+        SetField(vm.Worker, "_analyzer", new GuitarInputAnalyzer(44100));
+        SetField(vm.Worker, "_takeRecorder", recorder);
+        vm.Worker.Tick();
         audio.InputSampleRate = 48000;
-        Invoke(vm, "TickCore");
+        vm.Worker.Tick();
         audio.InputSampleRate = 44100;
-        Invoke(vm, "TickCore"); // changing back must not resume the take
+        vm.Worker.Tick(); // changing back must not resume the take
 
         var result = await recorder.StopAsync();
 
@@ -75,7 +75,7 @@ public sealed class LivePlayInputSilenceResetTests
         // An analyzer already exists, so EnsureAnalyzer is a no-op and no
         // detection worker is started: this test is about StartCore's resets,
         // not about pumping audio on a thread.
-        SetField(vm, "_analyzer", new GuitarInputAnalyzer(48_000));
+        SetField(vm.Worker, "_analyzer", new GuitarInputAnalyzer(48_000));
         MarkPreviousRunSilent(vm);
 
         Assert.True((bool)Invoke(vm, "StartCore")!,
@@ -200,14 +200,14 @@ public sealed class LivePlayInputSilenceResetTests
         var vm = NewViewModel();
         LoadChart(vm);
         GetField<ProjectState>(vm, "_projectState").ActiveArrangement!.CentOffset = centOffset;
-        var config = GetField<IConfigurationService>(vm, "_configService").LoadAppConfig();
+        var config = GetField<IConfigurationService>(GetField<LivePlayRun>(vm, "_run"), "_configService").LoadAppConfig();
         config.LivePlayUseCqtVerifier = true;
         config.LivePlayChordStrictness = strictness;
-        SetField(vm, "_analyzer", new GuitarInputAnalyzer(48_000));
+        SetField(vm.Worker, "_analyzer", new GuitarInputAnalyzer(48_000));
         try
         {
             Assert.True((bool)Invoke(vm, "StartCore")!);
-            check(GetField<LiveCqtVerifier>(vm, "_cqtVerifier"));
+            check(GetField<LiveCqtVerifier>(vm.Worker, "_cqtVerifier"));
         }
         finally
         {
@@ -219,9 +219,12 @@ public sealed class LivePlayInputSilenceResetTests
 
     private static void MarkPreviousRunSilent(LivePlayViewModel vm)
     {
-        SetField(vm, "_silentSamples", LastRunsSilence);
-        SetField(vm, "_sawAnySignal", true);
-        SetField(vm, "_workerInputSilent", true);
+        // Drive the watch the way the worker does: some signal, then a dead input
+        // long enough to raise the banner.
+        var watch = GetField<LiveInputSignalWatch>(vm.Worker, "_inputWatch");
+        watch.TrackSilence([1f], sessionActive: true);
+        Assert.True(watch.TrackSilence(new float[LastRunsSilence], sessionActive: true),
+            "the watch did not raise the banner — the reset assertions would be vacuous");
         vm.IsInputSilent = true;
     }
 
@@ -229,9 +232,10 @@ public sealed class LivePlayInputSilenceResetTests
     {
         Assert.False(vm.IsInputSilent,
             "the dead-input banner outlived the run that raised it");
-        Assert.Equal(0, GetField<int>(vm, "_silentSamples"));
-        Assert.False(GetField<bool>(vm, "_sawAnySignal"));
-        Assert.False(GetField<bool>(vm, "_workerInputSilent"),
+        var watch = GetField<LiveInputSignalWatch>(vm.Worker, "_inputWatch");
+        Assert.Equal(0, watch.SilentSamples);
+        Assert.False(watch.SawAnySignal);
+        Assert.False(watch.IsSilent,
             "the worker's shadow must be reset with the banner — a false shadow under a true banner can never " +
             "flip it back down, because only CHANGES are published");
     }
@@ -257,16 +261,16 @@ public sealed class LivePlayInputSilenceResetTests
     // The silence watch is worker-confined by design, so the test reaches it the
     // way the worker does rather than widening the type's surface for a test.
 
-    private static FieldInfo Field(string name)
+    private static FieldInfo Field(object owner, string name)
     {
-        var field = typeof(LivePlayViewModel).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.True(field != null, $"LivePlayViewModel has no field '{name}' — this test was renamed out of its job");
+        var field = owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.True(field != null, $"{owner.GetType().Name} has no field '{name}' — this test was renamed out of its job");
         return field!;
     }
 
-    private static T GetField<T>(LivePlayViewModel vm, string name) => (T)Field(name).GetValue(vm)!;
+    private static T GetField<T>(object owner, string name) => (T)Field(owner, name).GetValue(owner)!;
 
-    private static void SetField(LivePlayViewModel vm, string name, object? value) => Field(name).SetValue(vm, value);
+    private static void SetField(object owner, string name, object? value) => Field(owner, name).SetValue(owner, value);
 
     private static object? Invoke(LivePlayViewModel vm, string name, params object?[] args)
     {

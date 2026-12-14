@@ -215,7 +215,7 @@
                                   HorizontalAlignment="Left"
                                   Content="{localization:Loc StackedTracks_Toggle}"
                                   ToolTip.Tip="{localization:Loc StackedTracks_Toggle_Tooltip}"
-                                  IsChecked="{Binding IsStackedTracksVisible, Mode=TwoWay}" />
+                                  IsChecked="{Binding Panels.IsStackedTracksVisible, Mode=TwoWay}" />
                     <ItemsControl ItemsSource="{Binding MultiTrackOverlay.Entries}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="editorVms:MultiTrackEntry">

@@ -84,10 +84,10 @@ public sealed class EditorChromeTests
                 "and the icon rail is gone");
         }
 
-        // The rig is the activity rail's Rig row, which sits beside the toolbar in the
-        // editor; a second toggle on the toolbar was one verb in two places (2026-09-23).
+        // The rig is the title bar's Rig place, which sits above the toolbar in the
+        // editor; a second toggle on the toolbar was one verb in two places.
         Assert.DoesNotContain("TogglePedalboardCommand", toolbar, StringComparison.Ordinal);
-        var rail = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "Views", "Shell", "ActivityRailView.axaml")));
+        var rail = PlacesMarkup();
         Assert.Contains("IsChecked=\"{Binding ToneRig.IsPedalboardOpen, Mode=TwoWay}\"", rail, StringComparison.Ordinal);
 
         // …and that door writes the property, so opening must sync the cards in the property's
@@ -99,12 +99,12 @@ public sealed class EditorChromeTests
             StringComparison.Ordinal);
     }
 
-    // ── The activity rail ─────────────────────────────────────────
+    // ── The title bar's places ────────────────────────────────────
 
     /// <summary>
-    ///     The rail drives <c>SelectedMainTabIndex</c> — the SAME property the
-    ///     0.50 icon rail and the 0.50–0.62 menu-bar switcher drove — with the
-    ///     indices the shell's own constants name, and it does it with
+    ///     The places (and the Settings gear) drive <c>SelectedMainTabIndex</c> —
+    ///     the SAME property every other way into a screen drives — with the
+    ///     indices the shell's own constants name, and they do it with
     ///     RadioButtons.
     ///     <para>
     ///         A ToggleButton unchecks itself when the already-current row is
@@ -117,11 +117,11 @@ public sealed class EditorChromeTests
     ///     </para>
     /// </summary>
     [Fact]
-    public void TheActivityRail_DrivesTheShellsOwnTabIndices_WithRadioButtons()
+    public void TheTitleBarPlaces_DriveTheShellsOwnTabIndices_WithRadioButtons()
     {
-        var rail = RailMarkup();
+        var rail = PlacesMarkup();
 
-        Assert.Contains("Classes=\"FireActivityRail\"", rail, StringComparison.Ordinal);
+        Assert.Contains("Classes=\"FirePlacesPill\"", rail, StringComparison.Ordinal);
 
         foreach (Match row in Regex.Matches(rail, @"<(?<tag>RadioButton|ToggleButton)(?<body>.*?)>",
                      RegexOptions.Singleline))
@@ -165,9 +165,9 @@ public sealed class EditorChromeTests
     ///     <c>RedundantTooltipLintTests</c>).
     /// </summary>
     [Fact]
-    public void EveryRailRow_IsCaptionedAndNamed()
+    public void EveryPlace_IsCaptionedAndNamed()
     {
-        var rail = RailMarkup();
+        var rail = PlacesMarkup();
 
         foreach (var key in new[] { "Nav_Home", "Nav_Chart", "Nav_Library", "Nav_Settings", "Nav_Rig" })
         {
@@ -175,7 +175,7 @@ public sealed class EditorChromeTests
                 $"the rail does not use {key} — a row caption is not localized");
         }
 
-        var rows = Regex.Matches(rail, @"<(?:RadioButton|ToggleButton)\s+x:Name=""(?<n>Rail\w+)""").Count;
+        var rows = Regex.Matches(rail, @"<(?:RadioButton|ToggleButton)\s+x:Name=""(?<n>Place\w+|TitleSettings)""").Count;
         Assert.Equal(5, rows);
         Assert.Equal(rows, Regex.Matches(rail, @"AutomationProperties\.Name=").Count);
     }
@@ -195,16 +195,47 @@ public sealed class EditorChromeTests
         Assert.DoesNotContain("x:Name=\"MainNavPlayMode\"", menu, StringComparison.Ordinal);
         Assert.DoesNotContain("SelectedMainTabIndex", menu, StringComparison.Ordinal);
 
-        // …and the window hosts the rail across BOTH rows. A rail under the
-        // title bar is a sidebar; spanning the window edge is what makes the
-        // layout a workbench.
+        // …and no rail column is left: the places live in the title bar, so every
+        // screen gets the window's full width.
         var window = MainWindowMarkup();
-        Assert.Contains("<shellViews:ActivityRailView", window, StringComparison.Ordinal);
-        Assert.Contains("Grid.RowSpan=\"2\" Grid.Column=\"0\"", window, StringComparison.Ordinal);
+        Assert.DoesNotContain("ActivityRailView", window, StringComparison.Ordinal);
+        Assert.Contains("<Grid x:Name=\"TitleContentGrid\">", window, StringComparison.Ordinal);
+        Assert.Contains("<shellViews:TitleBarPlacesView", MainWindowSource.ReadAllText(), StringComparison.Ordinal);
     }
 
-    private static string RailMarkup() => UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(
-        TestPaths.RepoRoot(), "DotCharter.UI", "Views", "Shell", "ActivityRailView.axaml")));
+    /// <summary>
+    ///     Each place opens the SAME screen its rail row did: Home, Library, Chart and
+    ///     the Settings gear each carry the tab index the shell names for that screen.
+    ///     Every index being present somewhere is not enough — two swapped places
+    ///     would still pass that.
+    /// </summary>
+    [Theory]
+    [InlineData("PlaceHome", "HomeTabIndex")]
+    [InlineData("PlaceLibrary", "SongBrowserTabIndex")]
+    [InlineData("PlaceChart", "ChartEditorTabIndex")]
+    [InlineData("TitleSettings", "SettingsTabIndex")]
+    public void EachPlace_OpensTheScreenItsRailRowDid(string place, string field)
+    {
+        var markup = PlacesMarkup();
+        var element = Regex.Match(markup, $@"<RadioButton x:Name=""{place}""[^>]*>");
+        Assert.True(element.Success, $"the title bar has no RadioButton named {place}");
+
+        var index = ShellTabIndices().Single(t => t.Field == field).Index;
+        Assert.Contains($"ConverterParameter={index}}}", element.Value, StringComparison.Ordinal);
+        Assert.Contains("SelectedMainTabIndex, Mode=TwoWay", element.Value, StringComparison.Ordinal);
+    }
+
+    /// <summary>The places view plus the title bar's Settings gear, the one place that lives beside it.</summary>
+    private static string PlacesMarkup()
+    {
+        var places = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(
+            TestPaths.RepoRoot(), "DotCharter.UI", "Views", "Shell", "TitleBarPlacesView.axaml")));
+        var chrome = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(
+            TestPaths.RepoRoot(), "DotCharter.UI", "Views", "Shell", "WindowChromeView.axaml")));
+        var gear = Regex.Match(chrome, @"<RadioButton x:Name=""TitleSettings""[\s\S]*?</RadioButton>");
+        Assert.True(gear.Success, "the title bar has no Settings gear");
+        return places + gear.Value;
+    }
 
     // ── The dropdown chrome ─────────────────────────────────────────────────
 
@@ -481,19 +512,20 @@ public sealed class EditorChromeTests
 
     // ── helpers ─────────────────────────────────────────────────────────────
 
-    /// <summary>The shell's four tab-index constants, read off the source so a
-    /// renumbering fails the switcher test rather than the app.</summary>
+    /// <summary>The shell's four tab indices, read off the compiled <c>ShellTabs</c> the navigator
+    /// switches on, so a renumbering fails the switcher test rather than the app.</summary>
     private static IEnumerable<(string Field, int Index)> ShellTabIndices()
     {
-        var src = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(
-            TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.cs")));
-
-        foreach (var name in new[]
-                 { "ChartEditorTabIndex", "SongBrowserTabIndex", "SettingsTabIndex", "HomeTabIndex" })
+        foreach (var (name, constant) in new[]
+                 {
+                     ("ChartEditorTabIndex", "Chart"), ("SongBrowserTabIndex", "Library"),
+                     ("SettingsTabIndex", "Settings"), ("HomeTabIndex", "Home")
+                 })
         {
-            var m = Regex.Match(src, $@"const int {name} = (?<i>\d+);");
-            Assert.True(m.Success, $"MainWindowViewModel no longer declares {name}");
-            yield return (name, int.Parse(m.Groups["i"].Value));
+            var field = typeof(DotCharter.Presentation.Shared.ShellTabs).GetField(constant,
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            Assert.True(field is { IsLiteral: true }, $"ShellTabs no longer declares {constant}");
+            yield return (name, (int)field!.GetRawConstantValue()!);
         }
     }
 

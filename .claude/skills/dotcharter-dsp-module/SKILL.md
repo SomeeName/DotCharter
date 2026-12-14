@@ -99,12 +99,12 @@ did something. Run it with the `dotcharter-rt-gate` skill.
   `DcRigTargetCatalogTests` checks this against the live DLL.
 - `JuceSharp/src/JuceSharp/Dsp/JuceDspModuleCatalog.cs` reads names,
   categories, params and labels from the ABI, so it needs no edit.
-- **`DotCharter.UI/Controls/Dsp/DspModuleVisuals.cs`**: give the id a
+- **`DotCharter.Tone.UI/Logic/DspModuleVisuals.cs`**: give the id a
   category and a unique accent colour. `PedalboardVisualsTests` fails on a
   module that would fall back to the grey Utility look, or on a duplicate
   accent. A bespoke `PedalSkin` is optional; faces are drawn procedurally,
   so there are no bitmaps to add.
-- **`DotCharter.UI/Controls/Dsp/GearCuration.cs`**: place the id in the
+- **`DotCharter.Tone.UI/Logic/GearCuration.cs`**: place the id in the
   `Order` array inside its family block. Otherwise it sorts last.
 - `tone_gear_data.json` is the real Rocksmith gear list and is **not**
   touched for a rig module. Only extend `RsToneConverter` if RS tones should

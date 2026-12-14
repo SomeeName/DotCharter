@@ -27,9 +27,12 @@ public sealed record MutedStrumChordsPlan(
 ///         A RUN starts at a chord and walks forward one sound position at a time. It takes:
 ///         a group of single notes (no chord there) that are all in scope, all fret-hand muted
 ///         (<see cref="MuteType.Full" />), carry no per-string technique, and sit only on strings
-///         the chord plays — each group becomes ONE chord on the chord's template; and a later
-///         chord on the SAME grip (<see cref="ResolvedGripSource.Holds" />), which the bar spans
-///         too. Anything else ends the run, as do the hand-shape planner's own breaks
+///         the chord plays — each group becomes ONE chord on the chord's template; a fully muted
+///         chord on another grip (every string <see cref="MuteType.Full" />, none with a
+///         per-string technique, all on strings the chord plays, inside the span), which becomes the
+///         same muted copy in its place; and a later chord on the SAME grip
+///         (<see cref="ResolvedGripSource.Holds" />), which the bar spans too. A partly muted chord,
+///         a chord with a technique and anything else end the run, as do the hand-shape planner's own breaks
 ///         (<see cref="ChordHandShapePlanner" />): a gap past <see cref="ChordHandShapePlanner.MaxMergeGap" />
 ///         after the previous sound's authored span, an anchor, another chord's bar, and a source
 ///         chord with a technique drawn along its sustain.
@@ -62,6 +65,7 @@ public static class MutedStrumChords
     ///     run may extend its bar over an identical chord.
     /// </summary>
     public static MutedStrumChordsPlan Plan(
+        IChordNamingPolicy policy,
         Arrangement arrangement,
         ChartLevel level,
         IReadOnlySet<GuitarNote> candidates,
@@ -72,7 +76,6 @@ public static class MutedStrumChords
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(candidates);
         ArgumentNullException.ThrowIfNull(inSpan);
-        if (candidates.Count == 0) return MutedStrumChordsPlan.Nothing;
 
         var notesAt = level.Notes.GroupBy(n => n.Position).ToDictionary(g => g.Key, g => g.ToList());
         var chordsAt = new Dictionary<FractionalPosition, Chord>();
@@ -81,7 +84,7 @@ public static class MutedStrumChords
         var anchors = level.Anchors.Select(a => a.Position).Order().ToList();
         var bars = level.HandShapes.OrderBy(h => h.Position).ToList();
 
-        var grips = new ResolvedGripSource(arrangement, songStyle);
+        var grips = new ResolvedGripSource(policy, arrangement, songStyle);
         var minted = new List<ChordTemplate>();
         var runs = new List<Run>();
         Run? run = null;
@@ -92,23 +95,9 @@ public static class MutedStrumChords
             var chord = chordsAt.GetValueOrDefault(position);
             var notes = notesAt.GetValueOrDefault(position) ?? [];
 
-            if (run != null && Continues(run, position, anchors, bars))
-            {
-                if (chord == null && IsStrum(notes, run.Strings, candidates))
-                {
-                    var strum = Copy(position, notes, run.Grip);
-                    run.Strums.Add(strum);
-                    run.Removed.AddRange(notes);
-                    run.Advance(position, ChordHandShapePlanner.AuthoredSpan(strum), i);
-                    continue;
-                }
-
-                if (chord != null && notes.Count == 0 && inSpan(position) && Opens(chord, notes) && grips.Holds(run.Grip, chord))
-                {
-                    run.Advance(position, ChordHandShapePlanner.AuthoredSpan(chord), i);
-                    continue;
-                }
-            }
+            var taken = run != null && Continues(run, position, anchors, bars)
+                                    && Takes(run, i, position, chord, notes, candidates, inSpan, grips);
+            if (taken) continue;
 
             Close(run, runs, minted);
             run = null;
@@ -123,6 +112,8 @@ public static class MutedStrumChords
         var actions = new List<IChartAction>();
         if (minted.Count > 0) actions.Add(new AddChordTemplatesAction(arrangement.ChordTemplates, minted));
         actions.Add(new RemoveNotesAction(level.Notes, runs.SelectMany(r => r.Removed)));
+        var replaced = runs.SelectMany(r => r.RemovedChords).ToList();
+        if (replaced.Count > 0) actions.Add(new RemoveChordsAction(level.Chords, replaced));
         actions.Add(new AddChordsAction(level.Chords, runs.SelectMany(r => r.Strums)));
 
         var added = new List<HandShape>();
@@ -160,6 +151,38 @@ public static class MutedStrumChords
 
         return new MutedStrumChordsPlan(new CompositeAction(actions) { LabelKey = LabelKey },
             runs.Sum(r => r.Strums.Count), minted.Count, added.Count, extendTargets.Count);
+    }
+
+    /// <summary>
+    ///     Takes the sound at <paramref name="position" /> into <paramref name="run" /> when it may: a muted
+    ///     strum or a fully muted chord on another grip becomes a muted copy, a chord on the same grip is spanned.
+    /// </summary>
+    private static bool Takes(Run run, int index, FractionalPosition position, Chord? chord, List<GuitarNote> notes,
+        IReadOnlySet<GuitarNote> candidates, Func<FractionalPosition, bool> inSpan, ResolvedGripSource grips)
+    {
+        if (chord == null)
+        {
+            if (!IsStrum(notes, run.Strings, candidates)) return false;
+            var strum = Copy(position, notes, run.Grip);
+            run.Strums.Add(strum);
+            run.Removed.AddRange(notes);
+            run.Advance(position, ChordHandShapePlanner.AuthoredSpan(strum), index);
+            return true;
+        }
+
+        if (notes.Count > 0 || !inSpan(position)) return false;
+        if (Opens(chord, notes) && grips.Holds(run.Grip, chord))
+        {
+            run.Advance(position, ChordHandShapePlanner.AuthoredSpan(chord), index);
+            return true;
+        }
+
+        if (!IsMutedChord(chord, run.Strings)) return false;
+        var copy = Copy(chord, run.Grip);
+        run.Strums.Add(copy);
+        run.RemovedChords.Add(chord);
+        run.Advance(position, ChordHandShapePlanner.AuthoredSpan(copy), index);
+        return true;
     }
 
     /// <summary>
@@ -202,6 +225,20 @@ public static class MutedStrumChords
         && notes.All(n => candidates.Contains(n) && n.Mute == MuteType.Full && strings.Contains(n.StringIndex)
                           && !CarriesStringTechnique(n));
 
+    /// <summary>
+    ///     A muted chord the source chord can stand for: every string fret-hand muted, on a string the
+    ///     source chord plays (one note per string), with no per-string technique and not split into notes.
+    /// </summary>
+    private static bool IsMutedChord(Chord chord, IReadOnlySet<int> strings) =>
+        chord.ChordNotes.Count > 0 && !chord.SplitIntoNotes
+        && chord.ChordNotes.Select(n => n.StringIndex).Distinct().Count() == chord.ChordNotes.Count
+        && chord.ChordNotes.All(n => n.Mute == MuteType.Full && strings.Contains(n.StringIndex) && !CarriesStringTechnique(n));
+
+    private static bool CarriesStringTechnique(ChordNote note) =>
+        note.LinkNext || note.SlideTo.HasValue || note.UnpitchedSlide || note.Vibrato || note.Tremolo
+        || note.Hopo != HopoType.None || note.Harmonic != HarmonicType.None
+        || note.BassPicking != BassPickingType.None || note.BendValues.Count > 0;
+
     private static bool CarriesStringTechnique(GuitarNote note) =>
         note.LinkNext || note.SlideTo.HasValue || note.UnpitchedSlide || note.Vibrato || note.Tremolo
         || note.Hopo != HopoType.None || note.Harmonic != HarmonicType.None
@@ -216,12 +253,38 @@ public static class MutedStrumChords
             Position = position,
             TemplateId = grip.Id,
             Accent = notes.Any(n => n.Accent),
+            Staccato = notes.Any(n => n.Staccato),
             Ignore = notes.All(n => n.Ignore),
             IgnoreDerived = notes.All(n => n.Ignore && n.IgnoreDerived),
             PassOtherNotes = notes.Any(n => n.PassOtherNotes),
             NotationDuration = durations.Count == 1 ? durations[0] : null
         };
-        var sustain = notes.Max(n => n.Sustain);
+        FillStrings(chord, grip, notes.Max(n => n.Sustain), s => notes.FirstOrDefault(n => n.StringIndex == s)?.GraceFret);
+        return chord;
+    }
+
+    /// <summary>The muted copy of a muted chord on another grip: the grip's strings, with the chord's own chord-wide flags.</summary>
+    private static Chord Copy(Chord muted, ChordTemplate grip)
+    {
+        var chord = new Chord
+        {
+            Position = muted.Position,
+            TemplateId = grip.Id,
+            Accent = muted.Accent || muted.ChordNotes.Any(n => n.Accent),
+            Staccato = muted.Staccato || muted.ChordNotes.Any(n => n.Staccato),
+            Ignore = muted.Ignore,
+            IgnoreDerived = muted.IgnoreDerived,
+            PassOtherNotes = muted.PassOtherNotes,
+            Strum = muted.Strum,
+            NotationDuration = muted.NotationDuration
+        };
+        FillStrings(chord, grip, muted.ChordNotes.Max(n => n.Sustain),
+            s => muted.ChordNotes.FirstOrDefault(n => n.StringIndex == s)?.GraceFret);
+        return chord;
+    }
+
+    private static void FillStrings(Chord chord, ChordTemplate grip, FractionalPosition sustain, Func<int, int?> graceFret)
+    {
         foreach (var (stringIndex, fret) in grip.Frets.OrderBy(f => f.Key))
         {
             chord.ChordNotes.Add(new ChordNote
@@ -230,13 +293,12 @@ public static class MutedStrumChords
                 Fret = fret,
                 Mute = MuteType.Full,
                 Accent = chord.Accent,
+                Staccato = chord.Staccato,
                 Ignore = chord.Ignore,
                 Sustain = sustain,
-                GraceFret = notes.FirstOrDefault(n => n.StringIndex == stringIndex)?.GraceFret
+                GraceFret = graceFret(stringIndex)
             });
         }
-
-        return chord;
     }
 
     /// <summary>
@@ -267,7 +329,7 @@ public static class MutedStrumChords
         return end;
     }
 
-    /// <summary>One chord and the muted strums (and same-grip chords) its bar is about to cover.</summary>
+    /// <summary>One chord and the muted strums, muted chords (and same-grip chords) its bar is about to cover.</summary>
     private sealed class Run
     {
         public Run(Chord first, ChordTemplate grip, int mintedBefore, HandShape? bar, int index)
@@ -295,6 +357,9 @@ public static class MutedStrumChords
 
         public List<Chord> Strums { get; } = [];
         public List<GuitarNote> Removed { get; } = [];
+
+        /// <summary>The muted chords on another grip that their copies replace.</summary>
+        public List<Chord> RemovedChords { get; } = [];
         public FractionalPosition Previous { get; private set; }
         public FractionalPosition PreviousEnd { get; private set; }
         public int LastIndex { get; private set; }

@@ -58,8 +58,8 @@ public sealed class GpSizeCapTests : IDisposable
         var path = WriteGp(MinimalScore);
         DeclareScoreSize(path, 200u * 1024 * 1024);
 
-        Assert.Throws<ImportFileTooLargeException>(() => new GpImporter().GetAvailableTracks(path));
-        Assert.Throws<ImportFileTooLargeException>(() => new GpImporter().ImportTracksWithMetadata(path, [0]));
+        Assert.Throws<ImportFileTooLargeException>(() => new GpImporter(TestChordNaming.Policy).GetAvailableTracks(path));
+        Assert.Throws<ImportFileTooLargeException>(() => new GpImporter(TestChordNaming.Policy).ImportTracksWithMetadata(path, [0]));
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class GpSizeCapTests : IDisposable
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(eocd + 10, 2), 60_000);
         File.WriteAllBytes(path, bytes);
 
-        var ex = Assert.Throws<InvalidDataException>(() => new GpImporter().GetAvailableTracks(path));
+        var ex = Assert.Throws<InvalidDataException>(() => new GpImporter(TestChordNaming.Policy).GetAvailableTracks(path));
 
         Assert.Contains("too many", ex.Message, StringComparison.Ordinal);
     }
@@ -147,7 +147,7 @@ public sealed class GpSizeCapTests : IDisposable
         var doc = XDocument.Parse(ScoreWithBeats(beatCount: 40));
 
         var ex = Assert.Throws<InvalidDataException>(() =>
-            new GpArrangementParser { MaxNotesPerTrack = 10 }.Parse(doc, [0]));
+            new GpArrangementParser(TestChordNaming.Policy) { MaxNotesPerTrack = 10 }.Parse(doc, [0]));
 
         Assert.Contains("more than 10 notes", ex.Message, StringComparison.Ordinal);
     }
@@ -157,10 +157,10 @@ public sealed class GpSizeCapTests : IDisposable
     {
         var doc = XDocument.Parse(ScoreWithBeats(beatCount: 40));
 
-        var arrangements = new GpArrangementParser { MaxNotesPerTrack = 100 }.Parse(doc, [0]);
+        var arrangements = new GpArrangementParser(TestChordNaming.Policy) { MaxNotesPerTrack = 100 }.Parse(doc, [0]);
 
         Assert.Single(arrangements);
-        Assert.Equal(GpFormatBounds.MaxNotesPerTrack, new GpArrangementParser().MaxNotesPerTrack);
+        Assert.Equal(GpFormatBounds.MaxNotesPerTrack, new GpArrangementParser(TestChordNaming.Policy).MaxNotesPerTrack);
     }
 
     // ---- helpers ------------------------------------------------------------------------

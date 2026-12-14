@@ -4,6 +4,7 @@ using System.Text;
 using DotCharter.Services.Editing.Quality;
 using DotCharter.Services.Parsing.Eof;
 using DotCharter.Services.Parsing.Rscp;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Quality;
 
@@ -90,7 +91,7 @@ public sealed class EofRoundTripCostProbeTests(ITestOutputHelper output)
         {
             var laddered = ChartProjectCloner.Clone(project);
             foreach (var arrangement in laddered.Arrangements.Where(a => a.ArrangementType != ArrangementType.Vocal))
-                new LevelGenerationService().TryGenerate(arrangement, 20, laddered.Beats);
+                new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, 20, laddered.Beats);
             rows.Add(Measure(reporter, song + " (20-level ladder)", laddered));
         }
 
@@ -119,7 +120,7 @@ public sealed class EofRoundTripCostProbeTests(ITestOutputHelper output)
     {
         var laddered = ChartProjectCloner.Clone(project);
         foreach (var arrangement in laddered.Arrangements.Where(a => a.ArrangementType != ArrangementType.Vocal))
-            new LevelGenerationService().TryGenerate(arrangement, 20, laddered.Beats);
+            new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, 20, laddered.Beats);
         return laddered;
     }
 

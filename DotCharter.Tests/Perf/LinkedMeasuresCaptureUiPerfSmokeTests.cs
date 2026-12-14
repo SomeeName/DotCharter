@@ -44,7 +44,7 @@ public sealed class LinkedMeasuresCaptureUiPerfSmokeTests
             Capture(Frame("tl_links_row", overlay), "links_toast.png", () =>
             {
                 h.Edit(h.Lead, LinkHarness.NoteAt(h.Lead, At(4, 1), 1), n => n.Fret = 8);
-                Settle(overlay);
+                LayOut(overlay);
                 Assert.True(overlay.FindControl<Border>("LinkToast")!.Bounds.Width > 1);
             });
 
@@ -60,7 +60,7 @@ public sealed class LinkedMeasuresCaptureUiPerfSmokeTests
             {
                 t.Editor.LinkHighlight.SetHovered(group.Id, timeline, new Point(chipX + 6, chipY));
                 t.Vm.OpenPanel(group.Id, h.Lead, At(4, 1));
-                Settle(overlay2);
+                LayOut(overlay2);
                 Assert.True(overlay2.FindControl<Border>("LinkHoverCard")!.Bounds.Width > 1);
                 Assert.True(panel.Bounds.Height > 1);
             });
@@ -75,7 +75,7 @@ public sealed class LinkedMeasuresCaptureUiPerfSmokeTests
             Capture(pane, "links_banner.png", () =>
             {
                 t.Select(t.NoteIn(4));
-                Settle(pane);
+                LayOut(pane);
                 Assert.True(banner.Bounds.Height > 1);
             }, 460, 50);
 
@@ -86,7 +86,7 @@ public sealed class LinkedMeasuresCaptureUiPerfSmokeTests
             var suggesting = new LinkPanelView { DataContext = s.Vm.Panel };
             Capture(new Border { Padding = new Thickness(10), Child = suggesting }, "links_panel_suggestions.png", () =>
             {
-                Settle(suggesting);
+                LayOut(suggesting);
                 Assert.True(suggesting.FindControl<StackPanel>("LinkPanelSuggestions")!.Bounds.Height > 1);
             }, 440, 420);
 
@@ -94,7 +94,7 @@ public sealed class LinkedMeasuresCaptureUiPerfSmokeTests
             var lanes = new TimelineLaneMenuView { DataContext = new RibbonVisibility() };
             Capture(new Border { Padding = new Thickness(10), Child = lanes }, "lane_menu.png", () =>
             {
-                Settle(lanes);
+                LayOut(lanes);
                 Assert.True(lanes.FindControl<Border>("LaneMenuCard")!.Bounds is { Width: > 1, Height: > 1 });
             }, 340, 380);
         }, CancellationToken.None);
@@ -116,7 +116,7 @@ public sealed class LinkedMeasuresCaptureUiPerfSmokeTests
         return grid;
     }
 
-    private static void Settle(Control control)
+    private static void LayOut(Control control)
     {
         Dispatcher.UIThread.RunJobs();
         for (var pass = 0; pass < 3; pass++) control.UpdateLayout();

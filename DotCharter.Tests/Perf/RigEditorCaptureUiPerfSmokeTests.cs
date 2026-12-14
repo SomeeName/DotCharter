@@ -61,7 +61,7 @@ public sealed class RigEditorCaptureUiPerfSmokeTests
             var metadata = new JuceDspChainService();
             metadata.LoadCatalog();
             var catalogue = metadata.Catalog;
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             var type = catalogue.SingleOrDefault(m => m.Id == moduleId);
             Assert.SkipWhen(type is null, $"the native catalogue has no '{moduleId}'");
 

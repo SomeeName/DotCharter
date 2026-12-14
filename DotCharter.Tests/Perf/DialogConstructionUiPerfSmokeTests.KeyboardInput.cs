@@ -19,6 +19,7 @@ public sealed partial class DialogConstructionUiPerfSmokeTests
         { "CheckpointsDialogView", typeof(TextBox) },
         { "KeyboardShortcutsDialogView", typeof(TextBox) },
         { "AlignToRecordingDialogView", typeof(NumericUpDown) },
+        { "ArrangementSyncDialogView", typeof(NumericUpDown) },
         { "ShapeEditDialogView", typeof(TextBox) },
         { "RocksmithExportDialogView", typeof(TextBox) }
     };
@@ -39,6 +40,31 @@ public sealed partial class DialogConstructionUiPerfSmokeTests
                              || (focused is Avalonia.Visual v
                                  && Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(v).Contains(target));
                 Assert.True(landed, $"{viewName}: focus sits on {focused?.GetType().Name ?? "nothing"}, not its first input");
+            });
+        }, CancellationToken.None);
+
+    /// <summary>
+    ///     The event dialog opened from the Phrases row puts focus in the phrase name with its text selected;
+    ///     every other open keeps it on the section picker.
+    /// </summary>
+    [Theory]
+    [InlineData(FakeVariantNames.Default, "SectionPicker")]
+    [InlineData(DotCharter.Presentation.Fakes.Dialogs.FakeEventScreen.PhrasesRowVariant, "PhraseBox")]
+    public Task EventDialog_FocusesThePhraseNameOnlyWhenOpenedFromThePhrasesRow(string variant, string expected) =>
+        HeadlessSessionFixture.Dispatch(() =>
+        {
+            var entry = HostedDialogs.Single(e => e.Contract == typeof(IEventScreen));
+            WithHostedDialog(entry, variant, (view, _) =>
+            {
+                var target = Assert.Single(Descendants<Control>(view), DotCharter.UI.Views.Dialogs.FocusOnOpen.GetIsTarget);
+                Assert.Equal(expected, target.Name);
+                var focused = TopLevel.GetTopLevel(view)?.FocusManager?.GetFocusedElement();
+                var landed = ReferenceEquals(focused, target)
+                             || (focused is Avalonia.Visual v
+                                 && Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(v).Contains(target));
+                Assert.True(landed, $"{variant}: focus sits on {focused?.GetType().Name ?? "nothing"}, not {expected}");
+                NarrowWidthLayout.Capture(Assert.IsType<Window>(TopLevel.GetTopLevel(view)), $"event-dialog-focus-{variant}");
+                if (target is TextBox box) Assert.Equal(box.Text?.Length ?? 0, Math.Abs(box.SelectionEnd - box.SelectionStart));
             });
         }, CancellationToken.None);
 

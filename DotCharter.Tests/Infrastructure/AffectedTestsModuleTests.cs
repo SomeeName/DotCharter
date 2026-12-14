@@ -18,7 +18,8 @@ public sealed class AffectedTestsModuleTests : IClassFixture<AffectedTestsModule
     private static readonly string[] StructuralLints =
     [
         "CommentHygieneTests", "DocReferenceLintTests", "SourceFileSizeBudgetTests",
-        "MethodComplexityBudgetTests", "AssemblyLayeringTests", "SplitTypePartialRatchetTests"
+        "MethodComplexityBudgetTests", "AssemblyLayeringTests", "SplitTypePartialRatchetTests",
+        "PartialTypeRatchetTests"
     ];
 
     private readonly string _scratch = Path.Combine(
@@ -262,6 +263,19 @@ public sealed class AffectedTestsModuleTests : IClassFixture<AffectedTestsModule
     }
 
     [Fact]
+    public void ToolingClasses_RunOnlyForADiffUnderTools()
+    {
+        var output = Run("""
+            $tools = @(Get-AffectedToolingClasses @('DotCharter.Core/Models/Note.cs', 'tools/release/ReleaseCache.psm1')).Count
+            $other = @(Get-AffectedToolingClasses @('DotCharter.Core/Models/Note.cs', 'docs/agents/workflow.md', 'JuceSharp')).Count
+            $none = @(Get-AffectedToolingClasses @()).Count
+            "$tools|$other|$none"
+            """);
+
+        Assert.Equal("4|0|0", output);
+    }
+
+    [Fact]
     public void FullGateFallback_IsToolsProjectsPropsTargetsGlobalConfigAndTheGitlink()
     {
         var output = Run("""
@@ -352,8 +366,8 @@ public sealed class AffectedTestsModuleTests : IClassFixture<AffectedTestsModule
             (Format-AffectedSelection $sel 'origin/main' $idx.Classes.Count) -join "`n"
             """);
 
-        Assert.Contains("affected: 7 class(es) selected of 7 test classes - 7 gate, 0 headless", output);
-        Assert.Contains("by reason: names type 1, structural lint 6", output);
+        Assert.Contains("affected: 8 class(es) selected of 8 test classes - 8 gate, 0 headless", output);
+        Assert.Contains("by reason: names type 1, structural lint 7", output);
         Assert.Contains("Other.BeatMapTests  <- names type Note", output);
         Assert.Contains("Infrastructure.CommentHygieneTests  <- always runs", output);
     }
@@ -389,7 +403,7 @@ public sealed class AffectedTestsModuleTests : IClassFixture<AffectedTestsModule
     public void InvokeGate_ImportsTheModule_AndRefusesToCombineAffectedWithAnotherSuite()
     {
         var script = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "tools", "agent", "Invoke-Gate.ps1"));
-        Assert.Contains("'AffectedTests.psm1'", script);
+        Assert.Contains("tools\\agent\\AffectedTests.psm1", script);
 
         var output = RunGate("-Affected -Gate");
 

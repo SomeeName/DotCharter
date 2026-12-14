@@ -24,7 +24,7 @@ public sealed class SongInspectorToneMarksUiPerfSmokeTests
             var logger = new FakeAppLogger();
             var state = new ProjectState();
             var vm = new SongOverviewViewModel(state, new HistoryService(logger), logger, FakeLocalization.English(),
-            DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy);
+            DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy, DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Presentation.Dialogs.IDialogs>().Proxy);
             var tab = new SongInspectorView { DataContext = vm };
             // the tones are a card of the Song tab (design D); bring it on screen, as its page button does.
             tab.ShowCard("SongTonesCard");
@@ -37,7 +37,7 @@ public sealed class SongInspectorToneMarksUiPerfSmokeTests
             try
             {
                 state.ActiveProject = Project();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(["lead_clean", "lead_dist", "solo"], vm.TonesPanel.Groups.Select(t => t.Name));
 
                 var marks = Named(tab, "MarkerWarning");
@@ -51,7 +51,7 @@ public sealed class SongInspectorToneMarksUiPerfSmokeTests
                 var dist = vm.TonesPanel.Groups.Single(t => t.Name == "lead_dist");
                 dist.EditName = "lead_clean";
                 vm.TonesPanel.RenameCommand.Execute(dist);
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 var refusal = Assert.Single(Named(tab, "MarkerRenameRefusal"), r => r.IsEffectivelyVisible);
                 Assert.Same(dist, refusal.DataContext);
@@ -98,11 +98,6 @@ public sealed class SongInspectorToneMarksUiPerfSmokeTests
             Source = new Uri("avares://DotCharter/Views/Editor/InspectorStyles.axaml")
         });
         return scope;
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var pass = 0; pass < 4; pass++) window.UpdateLayout();
     }
 
     private static void AssertMeasured(Control control, string what) =>

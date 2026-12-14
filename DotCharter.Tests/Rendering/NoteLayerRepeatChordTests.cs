@@ -270,8 +270,10 @@ public sealed class NoteLayerRepeatChordTests
                          | (selected ? ChordFlags.IsSelected : ChordFlags.None)
                          | (hovered ? ChordFlags.IsHovered : ChordFlags.None)
                          | (editTarget ? ChordFlags.EditTarget : ChordFlags.None);
+        // The snapshot copies a chord's written accent onto its chord notes, which the 2D timeline draws.
         var noteFlags = (selected ? NoteFlags.IsSelected : NoteFlags.None)
-                        | (hovered ? NoteFlags.IsHovered : NoteFlags.None);
+                        | (hovered ? NoteFlags.IsHovered : NoteFlags.None)
+                        | (accent ? NoteFlags.WrittenAccent : NoteFlags.None);
 
         // The technique sits on string 1 (the chord's top lane); strings 2 and 3 stay plain.
         RenderChordNote Note(int s, byte fret, bool technique) => new()

@@ -46,6 +46,12 @@ whole measures equal across their **placements** — in one arrangement or sever
   END when the copied anchors would change it for the sounds after the run, #585)
   followed by the editor's spacing post-pass over the target
   level, its collateral recorded (`LinkCopyStep`).
+- A placement that stores no anchor at its start inherits its hand from the last
+  anchor before it, outside every copy. Under `Propagate`, an edit that moves that
+  inherited hand (an anchor added at a run's end beat or between placements, #1350)
+  is outside the link: the reconciler stores the hand the placement had at its start
+  (`State/LinkStartHands`, one more `LinkCopyStep` in the follow-up) and copies
+  nothing. A start that stored its own anchor is inside the copy and propagates.
 - A fault in the link layer never costs the edit: the reconciler reverts its own
   copies, restores the groups and logs.
 
@@ -120,6 +126,13 @@ earlier copy.
   Link All adds each still-qualifying run with safe edges to that group in the
   same undo step (`LinkGroupEdits.AddPlacementWithoutEdgeEdits`), so a run a
   longer group took first is skipped (#1029).
+- The Link All offered after a tab import (`GpLinkSuggestionOffer`) links only
+  suggestions whose runs span at least `LinkSuggestionFinder.LinkAllMinMeasures`
+  (2) measures. Single-bar suggestions land in `LinkAllResult.LeftForReview`;
+  the status line and the log count them, and the linked-measures manager still
+  lists them, where the charter links them by hand (its Link uses no minimum).
+  The MCP `LinkAllStep` keeps linking single bars: it is a proposal the charter
+  previews before applying, not a one-click accept (#1351).
 
 ## Group edits, Only here, Link identical measures
 

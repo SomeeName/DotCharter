@@ -56,13 +56,11 @@ public sealed class LibraryDeviceRateAudioNativeTests : IDisposable
     [Fact]
     public async Task A_master_reset_preserves_native_stems_while_full_reset_clears_them()
     {
-        Assert.SkipUnless(NativeLoadable(), "juce_sharp.dll is not loadable here");
+        NativeRequirement.SkipWhenUnavailable(!NativeLoadable(), "juce_sharp.dll is not loadable here");
         var wav = Path.Combine(SongFolder(), "master.wav");
         await File.WriteAllBytesAsync(wav, SongWav(DeviceRate, 1, false), TestContext.Current.CancellationToken);
         using var service = new DotCharter.Tone.Audio.JuceAudioPlaybackService(FakeLocalization.KeysOnly());
-        typeof(DotCharter.Tone.Audio.JuceAudioPlaybackService)
-            .GetField("_engine", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .SetValue(service, NullEngine(DeviceRate));
+        service.EngineForTesting = NullEngine(DeviceRate);
         await service.LoadAudioAsync(wav);
         await service.LoadStemsAsync([new("bass", wav)]);
         Assert.Equal(["bass"], service.LoadedStemNames);
@@ -81,7 +79,7 @@ public sealed class LibraryDeviceRateAudioNativeTests : IDisposable
     [InlineData(true)]
     public async Task The_replaced_song_plays_bit_identically_to_the_load_time_conversion(bool overshoots)
     {
-        Assert.SkipUnless(NativeLoadable(), "juce_sharp.dll is not loadable here");
+        NativeRequirement.SkipWhenUnavailable(!NativeLoadable(), "juce_sharp.dll is not loadable here");
         var wav = Path.Combine(SongFolder(), "123456.wav");
         var original = SongWav(44_100, 6, overshoots);
         await File.WriteAllBytesAsync(wav, original, TestContext.Current.CancellationToken);
@@ -117,7 +115,7 @@ public sealed class LibraryDeviceRateAudioNativeTests : IDisposable
     [Fact]
     public async Task A_device_at_another_rate_gets_the_original_rederived_from_the_wem()
     {
-        Assert.SkipUnless(NativeLoadable(), "juce_sharp.dll is not loadable here");
+        NativeRequirement.SkipWhenUnavailable(!NativeLoadable(), "juce_sharp.dll is not loadable here");
         var folder = SongFolder();
         var wem = Path.Combine(folder, "123456.wem");
         var wav = Path.ChangeExtension(wem, ".wav");

@@ -25,12 +25,12 @@ public sealed partial class LibrarySeamLintTests
         var offenders = new List<string>();
         foreach (var project in new[] { "DotCharter.Services", "DotCharter.Presentation", "DotCharter.UI", "DotCharter.Tone" })
         {
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
                 if (relative.Contains("/obj/", StringComparison.Ordinal) || relative.Contains("/bin/", StringComparison.Ordinal)) continue;
                 if (Allowed.Any(a => relative.StartsWith(a, StringComparison.Ordinal))) continue;
-                var code = SourceText.StripCommentsKeepingLines(File.ReadAllText(file));
+                var code = SourceText.StripCommentsKeepingLines(RepoSnapshot.ReadAllText(file));
                 foreach (Match match in SourceName().Matches(code))
                     offenders.Add($"{relative}:{SourceText.LineAt(code, match.Index)}: names {match.Value}");
             }

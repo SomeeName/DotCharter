@@ -185,7 +185,11 @@ public sealed class PerPlayerDspChainNativeTests : IClassFixture<PerPlayerDspCha
             {
                 _engine = new JuceAudioEngine(new JuceEngineConfig { EnableConsoleLog = false });
                 _engine.Stop(); // offline path must be the only processor — no device
-                Handle = _engine.NativeHandle;
+                // The raw handle is internal to JuceSharp (#1689); this fixture drives the
+                // C ABI directly on purpose, so it reads it through reflection.
+                Handle = (nint)typeof(JuceAudioEngine).GetProperty("NativeHandle",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                    .GetValue(_engine)!;
 
                 var chains = PlayerDspChains.CreateNative(DspPlayers.MaxPlayers);
                 chains.AttachEngineToAll(_engine);

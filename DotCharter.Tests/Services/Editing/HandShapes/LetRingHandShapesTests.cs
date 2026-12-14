@@ -3,6 +3,7 @@ using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Tests.Core.Linking;
 using DotCharter.Tests.Services.State.Linking;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.HandShapes;
 
@@ -124,7 +125,7 @@ public sealed class LetRingHandShapesTests
         selection.SelectedNotes.Add(note);
         var track = new TrackEditorContext(chart.Lead, selection) { Level = lead, Project = chart.Project };
 
-        Assert.Equal((1, 0), LetRingHandShapes.Apply(track, new AppConfig(), chart.History));
+        Assert.Equal((1, 0), LetRingHandShapes.Apply(FixedChordNamingPolicy.Default, track, new AppConfig(), chart.History));
 
         Assert.All(placements, placement =>
         {
@@ -162,7 +163,7 @@ public sealed class LetRingHandShapesTests
     }
 
     internal static (int Created, int Existing) Apply(HeldNoteGripsTests.Fixture chart) =>
-        LetRingHandShapes.Apply(chart.Track, new AppConfig(), chart.History);
+        LetRingHandShapes.Apply(FixedChordNamingPolicy.Default, chart.Track, new AppConfig(), chart.History);
 
     private static GuitarNote Ring(HeldNoteGripsTests.Fixture chart, int quarterBeats, int guitarString, int fret)
     {

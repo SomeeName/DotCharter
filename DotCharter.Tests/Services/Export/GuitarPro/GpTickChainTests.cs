@@ -67,7 +67,7 @@ public sealed class GpTickChainTests
         try
         {
             File.WriteAllBytes(path, GpExporter.ExportToBytes(arrangement, level, beats));
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var back = Assert.Single(importer.ImportTracks(path, [.. importer.GetAvailableTracks(path).Select(t => t.Id)]));
 
             Assert.Equal([0, 1, 2], back.Levels[0].Notes.OrderBy(n => n.Position).Select(n => n.Position.DoubleValue));

@@ -62,14 +62,15 @@ internal static class LinkLandingBreakup
     /// <param name="level">The level to project. Not modified.</param>
     internal static (IReadOnlyList<GuitarNote> Notes, IReadOnlyList<Chord> Chords) Project(ChartLevel level)
     {
+        // Every sound goes out as Rocksmith reads it: a pick scrape becomes its convention here (RocksmithMarks).
         if (level.Chords.Count == 0)
-            return (level.Notes.ToList(), Array.Empty<Chord>());
+            return (level.Notes.Select(RocksmithMarks.ForRocksmith).ToList(), Array.Empty<Chord>());
 
         var landings = CollectLinkLandings(level.Notes, level.Chords);
         if (landings.Count == 0 && !AnySplit(level.Chords))
-            return (level.Notes.ToList(), level.Chords.ToList());
+            return (level.Notes.Select(RocksmithMarks.ForRocksmith).ToList(), level.Chords.Select(RocksmithMarks.ForRocksmith).ToList());
 
-        var notes = level.Notes.ToList();
+        var notes = level.Notes.Select(RocksmithMarks.ForRocksmith).ToList();
         var chords = new List<Chord>(level.Chords.Count);
         var split = false;
 
@@ -77,12 +78,12 @@ internal static class LinkLandingBreakup
         {
             if (chord.ChordNotes.Count == 0 || !ShipsAsNotes(chord, landings))
             {
-                chords.Add(chord);
+                chords.Add(RocksmithMarks.ForRocksmith(chord));
                 continue;
             }
 
             foreach (var chordNote in chord.ChordNotes)
-                notes.Add(ToLooseNote(chord, chordNote));
+                notes.Add(RocksmithMarks.ForRocksmith(ToLooseNote(chord, chordNote)));
             split = true;
         }
 
@@ -206,6 +207,9 @@ internal static class LinkLandingBreakup
             Tremolo = chordNote.Tremolo,
             BassPicking = chordNote.BassPicking,
             Accent = chordNote.Accent || chord.Accent,
+            Staccato = chordNote.Staccato || chord.Staccato,
+            LeftHandTap = chordNote.LeftHandTap,
+            PickScrape = chordNote.PickScrape,
             Ignore = chordNote.Ignore || chord.Ignore,
             GraceFret = chordNote.GraceFret
         };

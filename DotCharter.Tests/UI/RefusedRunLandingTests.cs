@@ -26,17 +26,17 @@ namespace DotCharter.Tests.UI;
 /// </summary>
 public sealed class RefusedRunLandingTests
 {
-    /// <summary>The screens named inside the <c>if (!_livePlay.IsActive)</c>
+    /// <summary>The screens named inside <c>RunStarter</c>'s <c>if (!live.IsActive)</c>
     /// refusal block — the whole input to both assertions.</summary>
     private static IReadOnlyList<string> RefusalLandingScreens()
     {
         var source = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(),
-            "DotCharter.UI", "ViewModels", "PlayMode", "PlayModeViewModel.Gameplay.cs")));
+            "DotCharter.Presentation", "Screens", "PlayMode", "RunStarter.cs")));
 
-        const string guard = "if (!_livePlay.IsActive)";
+        const string guard = "if (!live.IsActive)";
         var at = source.IndexOf(guard, StringComparison.Ordinal);
         Assert.True(at >= 0,
-            "PlayModeViewModel.Gameplay no longer guards on `!_livePlay.IsActive` — repoint this test.");
+            "RunStarter no longer guards on `!live.IsActive` — repoint this test.");
 
         var screens = Regex.Matches(Block(source, at + guard.Length), @"PlayModeScreen\.(\w+)")
             .Select(m => m.Groups[1].Value)

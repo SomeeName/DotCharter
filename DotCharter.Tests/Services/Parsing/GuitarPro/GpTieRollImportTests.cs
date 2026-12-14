@@ -76,7 +76,7 @@ public sealed class GpTieRollImportTests
         var path = WriteGpFile(gpif);
         try
         {
-            var result = new GpImporter().ImportTracksWithMetadata(path, [0]);
+            var result = new GpImporter(TestChordNaming.Policy).ImportTracksWithMetadata(path, [0]);
             return Assert.Single(result.Arrangements);
         }
         finally

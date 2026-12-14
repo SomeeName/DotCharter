@@ -138,7 +138,7 @@ public sealed class PlaybackGateHoldGuardTests
         var all = string.Concat(ServiceFiles.Select(File.ReadAllText));
         Assert.Contains(".OpenFile(", all, StringComparison.Ordinal);
         Assert.Contains(".OpenMemory(", all, StringComparison.Ordinal);
-        Assert.Contains("CreateEngineWithFallback(", all, StringComparison.Ordinal);
+        Assert.Contains("_host.CreateWithFallback(", all, StringComparison.Ordinal);
         Assert.Contains(".Reconfigure(", all, StringComparison.Ordinal);
         Assert.Contains("lock (_gate)", all, StringComparison.Ordinal);
         foreach (var barrier in BarriersForbiddenUnderGate)

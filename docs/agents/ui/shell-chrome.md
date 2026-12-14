@@ -3,7 +3,7 @@
 One file per subject under `shell-chrome/`. Read the one you need:
 
 - [title-bar-and-shell-styles.md](shell-chrome/title-bar-and-shell-styles.md) — the custom title bar's drag region; ShellStyles.axaml
-- [chrome-grammar-and-status-rail.md](shell-chrome/chrome-grammar-and-status-rail.md) — the chart editor chrome grammar; the status rail's readouts and its one message; the activity rail
+- [chrome-grammar-and-status-rail.md](shell-chrome/chrome-grammar-and-status-rail.md) — the chart editor chrome grammar; the status rail's readouts and its one message; the title bar's places
 - [popover-shell.md](shell-chrome/popover-shell.md) — the popover shell (FirePopover)
 
 ## Opening a dropped project (#604)
@@ -22,8 +22,9 @@ audio-only loads and import-dialog routes do not request that navigation.
 Commands only move; none is removed, each stays in the menu bar and in "Go to anything" under the same palette id (`UI/SmallMovesReachabilityTests`).
 
 - **File ▸ Audio** holds Attach audio…, Audio from YouTube… (contested, pruned by `ContestedMenu`) and Separate stems…; Tools ▸ Tone & audio kept Tone designer, Pedalboard and Tuner (three rows, the floor).
+- **Edit â–¸ Technique â–¸ Marks (#1425):** the written marks (accent, staccato, slide-in, left-hand tap) share one submenu so Technique stays within the 12-row cap (`UI/MenuGroupSizeTests`); a new mark joins it, never the group itself. The right-click menu builds the same submenu from `TimelineContextMenuBuilder.MarkRows` (`UI/EditMenuStructureTests`, `UI/Input/TimelineContextMenuBuilderTests`).
 - **Tools groups (#1098):** Generate, Fix & clean up, Repeats, Tone & audio, Showlights editor, then Inspect (Quality report, Compare with another project, Batch lint). No group holds more than 10 rows (`UI/MenuGroupSizeTests`). The toolbar popover is "Practice setup", never "Tools", and History reads "History…" in the Edit menu and both undo popovers (`Localization/MenuWordingDriftTests`).
-- **Tempo map ▸ Start & end…** is one dialog (`ITempoMapOperationScreen`) with the five operations as a choice; the five `tempo.*` palette ids open it on their own choice. Tempo map is flat now (the lint's "carries a group" list drops it).
+- **Tempo map ▸ Start & end…** is one dialog (`ITempoMapOperationScreen`) with the six operations as a choice; five `tempo.*` palette ids open it on their own choice (Put the first beat at has none: it has no MCP step yet, and the parity lint would count it as a gap). Tempo map is flat now (the lint's "carries a group" list drops it).
 - **Help** has no submenu for diagnostics: Usage statistics and Diagnostics sit below a separator after Check for updates (two rows are under the submenu floor).
 - **Edit ▸ Bookmarks…** opens the Bookmarks dialog (`IBookmarksScreen`): ten slots with times, Go to / Set here / Clear. The Shift+0-9 keys and the ten `edit.toggleBookmark.N` palette rows are unchanged.
 - **Inspector Song tab** ends with "Edit song metadata…" (`SongOverviewViewModel.OpenSongMetadataCommand`, wired by `MainWindowViewModel`), the same verb as File ▸ Song metadata….

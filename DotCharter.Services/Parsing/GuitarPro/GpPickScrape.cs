@@ -8,7 +8,9 @@ namespace DotCharter.Services.Parsing.GuitarPro;
 /// it. Rocksmith has no scrape technique; the charting
 ///     community's convention, confirmed on the owner's charts, is
 ///     <b>tap + tremolo + an unpitched slide in the scrape's
-///     direction + ignore</b> (the ignore keeps the gesture out of scoring). A
+///     direction + ignore</b> (the ignore keeps the gesture out of scoring). The
+///     chart keeps the scrape as its own mark (<see cref="IGuitarSound.PickScrape" />)
+///     and only the Rocksmith exports spell it that way (<c>RocksmithMarks</c>). A
 ///     scrape on several strings is ONE chord with <see cref="Chord.SplitIntoNotes" />
 ///     — EOF's "split" status: it selects and edits as one scrape, and every export
 ///     writes it as one <c>&lt;note&gt;</c> per string, with no <c>&lt;chord&gt;</c>
@@ -82,11 +84,14 @@ internal static class GpPickScrape
     public static bool IsPickScrape(int slideFlags) => (slideFlags & (DownFlag | UpFlag)) != 0;
 
     /// <summary>
-    ///     True for a sound <see cref="Apply" /> charted as a scrape: tapped,
-    ///     tremolo-picked, ignored, with an unpitched slide. A Guitar Pro import
-    ///     sets <c>Ignore</c> nowhere else, so the combination is unique there.
+    ///     True for a sound that carries the pick-scrape mark (<see cref="IGuitarSound.PickScrape" />), or one
+    ///     charted the way imports did before the mark existed: tapped, tremolo-picked, ignored, with an
+    ///     unpitched slide. Projects saved back then still hold that shape, and it still exports as a pick slide
+    ///     to Guitar Pro and flips like one.
     /// </summary>
-    public static bool IsScrape(IGuitarSound sound)
+    public static bool IsScrape(IGuitarSound sound) => sound.PickScrape || IsOldStyleScrape(sound);
+
+    private static bool IsOldStyleScrape(IGuitarSound sound)
         => sound is GuitarNote { Ignore: true, Hopo: HopoType.Tap, Tremolo: true, UnpitchedSlide: true, SlideTo: not null }
             or ChordNote { Ignore: true, Hopo: HopoType.Tap, Tremolo: true, UnpitchedSlide: true, SlideTo: not null };
 
@@ -100,18 +105,22 @@ internal static class GpPickScrape
         => chord.SplitIntoNotes && chord.ChordNotes.Count > 0 && chord.ChordNotes.All(IsScrape);
 
     /// <summary>
-    ///     Charts <paramref name="note" /> as a pick scrape: tap, tremolo, ignore,
-    ///     no string mute and an unpitched slide in the scrape's direction. Both
-    ///     bits set reads as a scrape down. The tab's fret stands in for the hand
-    ///     position until <see cref="RunImportFhpPass" /> places the scrape on the
-    ///     real one; the caller has already made <see cref="IGuitarSound.Fret" />
-    ///     absolute.
+    ///     Marks <paramref name="note" /> as a pick scrape: the mark itself, ignored
+    ///     (a scrape is never scored, in the app's play mode either), no string mute
+    ///     (the tab's dead note is how Guitar Pro writes a scrape, not a mute) and an
+    ///     unpitched slide in the scrape's direction for the pick's travel. The tap
+    ///     and tremolo Rocksmith wants are the export's business
+    ///     (<see cref="RocksmithMarks" />), so the chart keeps neither. Both bits set
+    ///     reads as a scrape down. The tab's fret stands in for the hand position
+    ///     until <see cref="RunImportFhpPass" /> places the scrape on the real one;
+    ///     the caller has already made <see cref="IGuitarSound.Fret" /> absolute.
     /// </summary>
     public static void Apply(IGuitarSound note, int slideFlags, int capo)
     {
         var towardNut = (slideFlags & DownFlag) != 0;
-        note.Hopo = HopoType.Tap;
-        note.Tremolo = true;
+        note.PickScrape = true;
+        note.Hopo = HopoType.None;
+        note.Tremolo = false;
         note.Mute = MuteType.None;
         note.LinkNext = false;
         switch (note)
@@ -225,7 +234,8 @@ internal static class GpPickScrape
                 {
                     Position = chord.Position,
                     NotationDuration = chord.NotationDuration,
-                    Accent = chord.Accent
+                    Accent = chord.Accent,
+                    Staccato = chord.Staccato
                 };
                 foreach (var cn in scrapes) scrapeChord.ChordNotes.Add(cn);
                 MarkScrapeChord(scrapeChord);

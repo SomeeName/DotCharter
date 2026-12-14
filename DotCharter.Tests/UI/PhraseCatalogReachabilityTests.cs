@@ -57,12 +57,16 @@ public sealed class PhraseCatalogReachabilityTests
 
         // Panel visibility — ShowInspectorTab included — is the shell view model's
         // MainWindowViewModel.Layout.cs partial.
-        var shell = Read("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Layout.cs");
+        var shell = Read("DotCharter.UI", "ViewModels", "Shell", "EditorPanelLayout.cs");
         var start = shell.IndexOf("public void ShowInspectorTab", StringComparison.Ordinal);
         Assert.True(start > 0, "ShowInspectorTab not found on the shell view model");
         var body = shell[start..(start + 400)];
         Assert.Contains("IsInspectorVisible = true", body);
-        Assert.Contains("SelectedTabIndex = tabIndex", body);
+        Assert.Contains("_selectInspectorTab(tabIndex)", body);
+
+        // The layout selects the tab through the delegate the shell hands it: the Inspector's own index.
+        var hub = Read("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.cs");
+        Assert.Contains("tab => Inspector.SelectedTabIndex = tab", hub);
     }
 
     /// <summary>

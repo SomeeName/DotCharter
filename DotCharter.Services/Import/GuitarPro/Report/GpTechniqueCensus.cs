@@ -74,11 +74,7 @@ public static class GpTechniqueCensus
 
     /// <summary>The same classes over an imported (hardest) level.</summary>
     /// <param name="level">The imported level.</param>
-    /// <param name="slideInsMaterialized">The importer's own tally of slide-ins it turned
-    /// into a sliding origin sound (<see cref="GpImportResult.SlideInsMaterialized"/>). In the
-    /// chart such an origin is an ordinary note that slides, so it is moved out of
-    /// <c>notes</c> and <c>slide</c> (the score authored neither) and into <c>slide-in</c>.</param>
-    public static Dictionary<string, int> CountImported(ChartLevel level, int slideInsMaterialized = 0)
+    public static Dictionary<string, int> CountImported(ChartLevel level)
     {
         var counts = NewCounts();
         foreach (var note in level.Notes) CountSound(note, counts);
@@ -87,9 +83,6 @@ public static class GpTechniqueCensus
             foreach (var chordNote in chord.ChordNotes) CountSound(chordNote, counts);
         }
 
-        counts["slide-in"] = slideInsMaterialized;
-        counts["notes"] -= slideInsMaterialized;
-        counts["slide"] -= slideInsMaterialized;
         return counts;
     }
 
@@ -98,7 +91,9 @@ public static class GpTechniqueCensus
         counts["notes"]++;
         if (sound.BendValues.Count > 0) counts["bend"]++;
         if (sound.SlideTo != null || sound.UnpitchedSlide) counts["slide"]++;
-        if (sound.Hopo is HopoType.HammerOn or HopoType.PullOff) counts["hopo"]++;
+        if (sound.SlideIn != SlideInDirection.None) counts["slide-in"]++;
+        // A left-hand tap counts as the hammer-on the tab census counts it as (and Rocksmith gets).
+        if (RocksmithMarks.Hopo(sound) is HopoType.HammerOn or HopoType.PullOff) counts["hopo"]++;
         if (sound.Hopo == HopoType.Tap) counts["tap"]++;
         if (sound.Mute == MuteType.Palm) counts["palm-mute"]++;
         if (sound.Mute == MuteType.Full) counts["dead"]++;

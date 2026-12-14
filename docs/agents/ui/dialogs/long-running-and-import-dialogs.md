@@ -37,8 +37,8 @@ through `RequestClose` → `CancelCommand`) were dead for the whole run.
 Generation used to set `IsOpen = false` and run `GenerateLevels` synchronously —
 up to twenty levels off a full project snapshot, on the UI thread, behind a
 window that had just stopped showing anything about it. It stays open now, with
-per-level progress and a `StatusBarService.BeginTask` pill, and closes when the
-work is done (`Presentation/Dialogs/LevelGenerationViewModelTests`; on the dialog host, Esc is refused mid-run through `ICancelableDialog`). **Staying open is
+per-level progress and a `StatusBarService.BeginTask` pill. A failed run closes it; a finished one stays open so the
+notes / chords table per phrase and level (#1593: `Screens/Dialogs/LevelCountTable` over `Services/Editing/Proposals/ChartLevelNoteCounts`, uneven steps highlighted with a reason tooltip) shows the new levels, and the footer button then reads Close and answers true (`Presentation/Dialogs/LevelGenerationViewModelTests`; on the dialog host, Esc is refused mid-run through `ICancelableDialog`). **Staying open is
 load-bearing, not cosmetic**: the scrim and `GlobalChordGate.HasOpenDialog` are
 what stop the live project being edited between the coordinator's snapshot and
 its history node. Its footer actions disable against `IsBusy` and there is

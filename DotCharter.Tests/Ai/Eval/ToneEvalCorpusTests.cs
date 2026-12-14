@@ -5,6 +5,7 @@ namespace DotCharter.Tests.Ai.Eval;
 ///     (default gate, always) and the local corpus (skipped when it is absent, so
 ///     the darkness shows instead of passing vacuously).
 /// </summary>
+[Collection("EnvSerialized")]
 public sealed class ToneEvalCorpusTests
 {
     // ------------------------------------------------------------------ fixtures

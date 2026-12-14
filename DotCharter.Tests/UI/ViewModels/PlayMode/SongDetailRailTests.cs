@@ -35,23 +35,23 @@ public sealed class SongDetailRailTests : IDisposable
     {
         var vm = NewVm();
         vm.SongSelect.SetLibraryForTest([Song("leadbass", "E A D G B E", "Lead,Bass")]);
-        vm.SelectedSong = vm.SongSelect.SongList[0];
+        vm.LaunchScreen.SelectedSong = vm.SongSelect.SongList[0];
 
-        Assert.Equal(2, vm.SelectedSongArrangements.Count);
-        Assert.True(vm.SelectedSongArrangements[0].IsSelected, "the rail must pre-select the first path");
-        var alreadySelected = vm.SelectedSongArrangements[0];
+        Assert.Equal(2, vm.LaunchScreen.SelectedSongArrangements.Count);
+        Assert.True(vm.LaunchScreen.SelectedSongArrangements[0].IsSelected, "the rail must pre-select the first path");
+        var alreadySelected = vm.LaunchScreen.SelectedSongArrangements[0];
 
         var replaced = new List<int>();
-        ((INotifyCollectionChanged)vm.SelectedSongArrangements).CollectionChanged += (_, e) =>
+        ((INotifyCollectionChanged)vm.LaunchScreen.SelectedSongArrangements).CollectionChanged += (_, e) =>
         {
             if (e.Action == NotifyCollectionChangedAction.Replace) replaced.Add(e.NewStartingIndex);
         };
 
-        vm.SelectArrangementCommand.Execute(alreadySelected);
+        vm.LaunchScreen.SelectArrangementCommand.Execute(alreadySelected);
 
         Assert.Contains(0, replaced);
-        Assert.True(vm.SelectedSongArrangements[0].IsSelected);
-        Assert.Equal("Lead", vm.SelectedArrangement?.Label);
+        Assert.True(vm.LaunchScreen.SelectedSongArrangements[0].IsSelected);
+        Assert.Equal("Lead", vm.LaunchScreen.SelectedArrangement?.Label);
     }
 
     /// <summary>Picking a different path still moves the tick, and moves it off
@@ -61,14 +61,14 @@ public sealed class SongDetailRailTests : IDisposable
     {
         var vm = NewVm();
         vm.SongSelect.SetLibraryForTest([Song("leadbass", "E A D G B E", "Lead,Bass")]);
-        vm.SelectedSong = vm.SongSelect.SongList[0];
+        vm.LaunchScreen.SelectedSong = vm.SongSelect.SongList[0];
 
-        vm.SelectArrangementCommand.Execute(vm.SelectedSongArrangements[1]);
+        vm.LaunchScreen.SelectArrangementCommand.Execute(vm.LaunchScreen.SelectedSongArrangements[1]);
 
-        Assert.False(vm.SelectedSongArrangements[0].IsSelected);
-        Assert.True(vm.SelectedSongArrangements[1].IsSelected);
-        Assert.Equal("Bass", vm.SelectedArrangement?.Label);
-        Assert.Single(vm.SelectedSongArrangements, a => a.IsSelected);
+        Assert.False(vm.LaunchScreen.SelectedSongArrangements[0].IsSelected);
+        Assert.True(vm.LaunchScreen.SelectedSongArrangements[1].IsSelected);
+        Assert.Equal("Bass", vm.LaunchScreen.SelectedArrangement?.Label);
+        Assert.Single(vm.LaunchScreen.SelectedSongArrangements, a => a.IsSelected);
     }
 
     /// <summary>
@@ -84,12 +84,12 @@ public sealed class SongDetailRailTests : IDisposable
         var vm = NewVm();
         // An own chart carries no tuning at all.
         vm.SongSelect.SetLibraryForTest([Song("notuning", tuning: "", paths: "Lead")]);
-        vm.SelectedSong = vm.SongSelect.SongList[0];
+        vm.LaunchScreen.SelectedSong = vm.SongSelect.SongList[0];
 
-        Assert.False(vm.SelectedTuningIsVerified, "the screen claimed the guitar is in tune for a tuning it does not know");
-        Assert.False(vm.SelectedTuningNeedsChange);
-        Assert.True(vm.SelectedTuningIsUnverified);
-        Assert.NotEqual("", vm.SelectedTuningCheckLabel);
+        Assert.False(vm.LaunchScreen.SelectedTuningIsVerified, "the screen claimed the guitar is in tune for a tuning it does not know");
+        Assert.False(vm.LaunchScreen.SelectedTuningNeedsChange);
+        Assert.True(vm.LaunchScreen.SelectedTuningIsUnverified);
+        Assert.NotEqual("", vm.LaunchScreen.SelectedTuningCheckLabel);
     }
 
     /// <summary>A known tuning with nothing verified yet is the same neutral
@@ -99,11 +99,11 @@ public sealed class SongDetailRailTests : IDisposable
     {
         var vm = NewVm();
         vm.SongSelect.SetLibraryForTest([Song("standard", tuning: "E A D G B E", paths: "Lead")]);
-        vm.SelectedSong = vm.SongSelect.SongList[0];
+        vm.LaunchScreen.SelectedSong = vm.SongSelect.SongList[0];
 
-        Assert.False(vm.SelectedTuningIsVerified);
-        Assert.False(vm.SelectedTuningNeedsChange);
-        Assert.True(vm.SelectedTuningIsUnverified);
+        Assert.False(vm.LaunchScreen.SelectedTuningIsVerified);
+        Assert.False(vm.LaunchScreen.SelectedTuningNeedsChange);
+        Assert.True(vm.LaunchScreen.SelectedTuningIsUnverified);
     }
 
     /// <summary>Exactly one of the three is ever set, and clearing the selection
@@ -116,16 +116,16 @@ public sealed class SongDetailRailTests : IDisposable
 
         foreach (var selection in new PlaySongItem?[] { vm.SongSelect.SongList[0], null })
         {
-            vm.SelectedSong = selection;
+            vm.LaunchScreen.SelectedSong = selection;
             var lit = new[]
             {
-                vm.SelectedTuningIsVerified, vm.SelectedTuningNeedsChange, vm.SelectedTuningIsUnverified
+                vm.LaunchScreen.SelectedTuningIsVerified, vm.LaunchScreen.SelectedTuningNeedsChange, vm.LaunchScreen.SelectedTuningIsUnverified
             }.Count(b => b);
             Assert.True(lit <= 1, "two tuning pills would show at once");
         }
 
-        Assert.False(vm.SelectedTuningIsVerified);
-        Assert.False(vm.SelectedTuningNeedsChange);
+        Assert.False(vm.LaunchScreen.SelectedTuningIsVerified);
+        Assert.False(vm.LaunchScreen.SelectedTuningNeedsChange);
     }
 
     private static PlaySongItem Song(string key, string tuning, string paths)

@@ -26,6 +26,7 @@ public sealed class FakeRocksmithExportScreen : FakeDialog<bool>, IRocksmithExpo
         OutputPath = output;
         DlcKey = dlcKey;
         ValidationItems = [.. findings.Select(f => new Finding(f.Error, f.Location, f.Message, f.Location.Contains(':'), f.Fix, f.Location.Length == 0 && f.Fix.Length == 0))];
+        Preview = arrangements.Count == 0 ? FakeExportPreview.Unavailable() : FakeExportPreview.Sample();
         IsBuilding = building;
         ProgressFraction = building ? 0.42 : 0;
         ProgressMessage = building ? "Step 3 of 7 — Writing SNG" : "";
@@ -171,6 +172,7 @@ public sealed class FakeRocksmithExportScreen : FakeDialog<bool>, IRocksmithExpo
     public string PreviewAudioPath { get; set; } = "";
     public string PreviewStartText { get; set; } = "";
     public bool HasInvalidPreviewStart => false;
+    public ICommand PreviewStartAtPlayheadCommand { get; } = new RelayCommand(() => { });
     public double AudioVolume { get; set; } = -8;
     public double PreviewVolume { get; set; } = -7;
     public ICommand AutoVolumeCommand { get; } = new RelayCommand(() => { });
@@ -196,6 +198,7 @@ public sealed class FakeRocksmithExportScreen : FakeDialog<bool>, IRocksmithExpo
         : "No problems found.";
     public bool HasFindings => ValidationItems.Count > 0;
     public IReadOnlyList<IExportFinding> ValidationItems { get; }
+    public IExportPreview Preview { get; }
     public string ExportBlockedReason { get; }
     public bool IsExportBlocked => ExportBlockedReason.Length > 0;
     public bool IsBuilding { get; }

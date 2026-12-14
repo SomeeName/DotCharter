@@ -28,8 +28,16 @@ public sealed class EditMenuStructureTests
         Assert.Equal(
             ["Menu_Undo", "Menu_Redo", "History_Menu", "Checkpoints_Menu", "Menu_Cut", "Menu_Copy", "Menu_Paste",
                 "Menu_PasteSpecial", "Menu_Select", "Menu_DeleteSelected", "Menu_GroupMoveResize",
-                "Menu_GroupTechnique", "Menu_GroupChords", "Menu_Bookmarks"], keys);
+                "Menu_GroupTechnique", "Menu_GroupChords", "Menu_GroupMarkers"], keys);
         Assert.True(keys.Count <= 14);
+    }
+
+    [Fact]
+    public void Markers_holds_the_two_place_dialogs_the_repeat_stamp_and_bookmarks()
+    {
+        var keys = Group("Menu_GroupMarkers").Elements(Ns + "MenuItem").Select(Key).ToList();
+
+        Assert.Equal(["Menu_PlaceSection", "Menu_PlacePhrase", "Menu_StampSection", "Menu_Bookmarks"], keys);
     }
 
     [Fact]
@@ -59,7 +67,7 @@ public sealed class EditMenuStructureTests
         var keys = Group("Menu_GroupChords").Elements(Ns + "MenuItem").Select(Key).ToList();
 
         Assert.Equal(
-            ["Menu_PickSlide", "Menu_ConvertToPowerChordSmall", "Menu_ConvertToPowerChordBig", "Menu_MergeNotesIntoChord",
+            ["Menu_ConvertToPowerChordSmall", "Menu_ConvertToPowerChordBig", "Menu_MergeNotesIntoChord",
                 "Menu_SplitChordsIntoNotes", "Menu_ToggleOctaveFingering", "Menu_TogglePowerChordFingering",
                 "Menu_MutedStrumsToChord", "Menu_ToggleGhostGems", "Menu_TappedHarmonic",
                 "Menu_GripsFromHeldNotes", "Menu_HandShapesFromLetRing"], keys);
@@ -76,7 +84,10 @@ public sealed class EditMenuStructureTests
         Assert.True(toggles.Count >= 20, $"only {toggles.Count} technique toggles parsed from the palette");
 
         var technique = Group("Menu_GroupTechnique");
-        var plain = technique.Elements(Ns + "MenuItem").Where(e => Key(e).StartsWith("Menu_Tech_", StringComparison.Ordinal))
+        // A plain toggle is a row of the group or of its one Marks submenu (accent, staccato, slide-in, left-hand tap).
+        var marks = technique.Elements(Ns + "MenuItem").Single(e => Key(e) == "Menu_GroupMarks").Elements(Ns + "MenuItem");
+        var plain = technique.Elements(Ns + "MenuItem").Concat(marks)
+            .Where(e => Key(e).StartsWith("Menu_Tech_", StringComparison.Ordinal))
             .Select(e => (string?)e.Attribute("Command")).ToList();
         var grouped = technique.Elements(Ns + "MenuItem").Single(e => Key(e) == "Menu_TechniqueGroup")
             .Elements(Ns + "MenuItem").Select(e => (string?)e.Attribute("Command")).ToList();
@@ -91,12 +102,29 @@ public sealed class EditMenuStructureTests
     }
 
     [Fact]
+    public void Marks_is_one_submenu_of_technique_with_the_five_written_marks()
+    {
+        var technique = Group("Menu_GroupTechnique").Elements(Ns + "MenuItem").ToList();
+        var marks = technique.Single(e => Key(e) == "Menu_GroupMarks").Elements(Ns + "MenuItem").ToList();
+
+        Assert.Equal(["Menu_Tech_Accent", "Menu_Tech_Staccato", "Menu_Tech_SlideIn", "Menu_Tech_LeftHandTap", "Menu_PickSlide"],
+            marks.Select(Key));
+        Assert.Equal("{Binding SelectionEdits.ToggleSlideInCommand}", (string?)marks[2].Attribute("Command"));
+        Assert.DoesNotContain(technique, e => Key(e) is "Menu_Tech_Accent" or "Menu_Tech_Staccato" or "Menu_Tech_LeftHandTap");
+        // Pick slide is in Marks only, no longer in Edit > Chord.
+        Assert.DoesNotContain(marks[0].Document!.Descendants(Ns + "MenuItem"),
+            e => Key(e) == "Menu_PickSlide" && e.Parent != marks[0].Parent);
+    }
+
+    [Fact]
     public void Every_technique_and_timing_row_is_enabled_only_while_there_is_a_target()
     {
         var rows = Group("Menu_GroupTechnique").Descendants(Ns + "MenuItem")
             .Concat(Group("Menu_GroupMoveResize").Elements(Ns + "MenuItem")
                 .Where(e => Key(e) is "Menu_DoubleTime" or "Menu_HalfTime"))
             .Where(e => e.Attribute("Command") is not null)
+            // Pick slide also places one at the pen with nothing selected.
+            .Where(e => Key(e) != "Menu_PickSlide")
             .ToList();
 
         Assert.True(rows.Count >= 22);

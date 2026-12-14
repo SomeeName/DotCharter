@@ -1,4 +1,3 @@
-using System.Reflection;
 using DotCharter.Services.Audio.LivePlay;
 using DotCharter.Services.Gameplay.Leaderboards;
 using DotCharter.Services.Gameplay.Profiles;
@@ -40,12 +39,12 @@ public sealed class PracticeSpeedOwnershipTests : IDisposable
     public void ThePlayersOwnPick_SurvivesTheRun()
     {
         var vm = NewVm(out _);
-        vm.PracticeSpeedPercent = 80;
+        vm.GetReady.PracticeSpeedPercent = 80;
 
         BeginGameplay(vm);
-        vm.BackToSongSelectCommand.Execute(null);
+        vm.Run.BackToSongSelectCommand.Execute(null);
 
-        Assert.Equal(80, vm.PracticeSpeedPercent);
+        Assert.Equal(80, vm.GetReady.PracticeSpeedPercent);
     }
 
     [Fact]
@@ -53,20 +52,20 @@ public sealed class PracticeSpeedOwnershipTests : IDisposable
     {
         var vm = NewVm(out var transport);
         transport.PlaybackSpeed = 1.0;
-        vm.PracticeSpeedPercent = 100;
+        vm.GetReady.PracticeSpeedPercent = 100;
 
         BeginGameplay(vm);
         Assert.Equal(1.0, transport.PlaybackSpeed, 3);
 
         vm.Settings.OpenGameplaySettingsCommand.Execute(null);
-        vm.PracticeSpeedPercent = 50;
+        vm.GetReady.PracticeSpeedPercent = 50;
         vm.Settings.IsGameplaySettingsOpen = false;
 
         Assert.Equal(0.5, transport.PlaybackSpeed, 3);
 
         // …and the run's own baseline is untouched, so the unwind still gives
         // the editor its speed back.
-        vm.BackToSongSelectCommand.Execute(null);
+        vm.Run.BackToSongSelectCommand.Execute(null);
         Assert.Equal(1.0, transport.PlaybackSpeed, 3);
     }
 
@@ -79,7 +78,7 @@ public sealed class PracticeSpeedOwnershipTests : IDisposable
         transport.PlaybackSpeed = 0.75;
 
         vm.Settings.OpenGameplaySettingsCommand.Execute(null);
-        vm.PracticeSpeedPercent = 50;
+        vm.GetReady.PracticeSpeedPercent = 50;
         vm.Settings.IsGameplaySettingsOpen = false;
 
         Assert.Equal(0.75, transport.PlaybackSpeed, 3);
@@ -115,19 +114,13 @@ public sealed class PracticeSpeedOwnershipTests : IDisposable
         return vm;
     }
 
-    private static void BeginGameplay(PlayModeViewModel vm)
-    {
-        var method = typeof(PlayModeViewModel).GetMethod("BeginGameplay",
-            BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(method);
-        method!.Invoke(vm, null);
-    }
+    private static void BeginGameplay(PlayModeViewModel vm) => vm.Starter.BeginGameplay();
 
     public void Dispose()
     {
         foreach (var (vm, live) in _runs)
         {
-            vm.BackToSongSelectCommand.Execute(null);
+            vm.Run.BackToSongSelectCommand.Execute(null);
             live.IsActive = false;
         }
 

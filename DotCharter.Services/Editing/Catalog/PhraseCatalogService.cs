@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Export;
 using DotCharter.Services.Parsing;
 
@@ -48,6 +49,7 @@ public sealed class PhraseCatalogService : IPhraseCatalogService
     private const int MaxIdLength = 60;
 
     private readonly string _directory;
+    private readonly IChordNamingPolicy _policy;
     private readonly IAppLogger? _logger;
     private readonly IChartSerializer _serializer;
     private readonly object _sync = new();
@@ -56,15 +58,16 @@ public sealed class PhraseCatalogService : IPhraseCatalogService
 
     /// <summary>Test/tool constructor: a fixed directory, no
     /// <see cref="WritablePaths" /> probe.</summary>
-    public PhraseCatalogService(string directory, IChartSerializer serializer, IAppLogger? logger = null)
+    public PhraseCatalogService(IChordNamingPolicy policy, string directory, IChartSerializer serializer, IAppLogger? logger = null)
     {
+        _policy = policy;
         _directory = directory;
         _serializer = serializer;
         _logger = logger;
     }
 
-    public PhraseCatalogService(IChartSerializer serializer, IAppLogger? logger = null)
-        : this(Path.Combine(WritablePaths.ConfigRoot, FolderName), serializer, logger)
+    public PhraseCatalogService(IChordNamingPolicy policy, IChartSerializer serializer, IAppLogger? logger = null)
+        : this(policy, Path.Combine(WritablePaths.ConfigRoot, FolderName), serializer, logger)
     {
     }
 
@@ -107,7 +110,7 @@ public sealed class PhraseCatalogService : IPhraseCatalogService
             return null;
         }
 
-        var fragment = PhraseCatalogFragment.Build(trimmed, source, notes, chords, handShapes, anchors);
+        var fragment = PhraseCatalogFragment.Build(_policy, trimmed, source, notes, chords, handShapes, anchors);
         if (fragment == null)
         {
             _logger?.Info(AppLogCategory.Editing,

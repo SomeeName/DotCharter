@@ -52,7 +52,7 @@ public sealed class GpScoreMetadataTests
             """);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var result = importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
 
@@ -87,7 +87,7 @@ public sealed class GpScoreMetadataTests
             """);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var result = importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
 
@@ -113,7 +113,7 @@ public sealed class GpScoreMetadataTests
             title: "Amy", artist: "Yorushika", album: "Elma", tab: "A Charter");
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var result = importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
 

@@ -19,6 +19,9 @@ public struct RenderBeat
     public double Time;
     public bool IsMeasure;
     public bool IsAnchor;
+
+    /// <summary>The beat is held longer (a fermata): the beat strip draws the sign.</summary>
+    public bool HasFermata;
     public double Bpm;
     public int BeatsInMeasure;
     public int NoteDenominator;
@@ -57,7 +60,8 @@ public struct RenderHandShape
     /// panel's preview, copied from <see cref="SnapshotUpdateContext.EditTargetHandShapes" />.</summary>
     public bool IsEditTarget;
 
-    /// <summary>The GHOST gems of the bar's grip (<c>ChordTemplate.GhostMask</c>): bit n =
+    /// <summary>The GHOST gems of the bar's grip (the shape's or template's mask, else the grip frets its
+    /// first pitched onset does not strike, as the inspector shows them): bit n =
     /// string n holds <see cref="GhostFret" />(n) without playing it. The 2D layer draws each one
     /// dimmed at the bar's start. Strings 0–7 only (eight bits of fret each).</summary>
     public int GhostMask;
@@ -86,6 +90,11 @@ public struct RenderEventPoint
     public double Time;
     public string Phrase;
     public string Section;
+
+    /// <summary>The marker's event names. A PREVIEW carries the editor's tag here (the row a hover ghost
+    ///     belongs on); live markers leave it unset.</summary>
+    public string? Events;
+
     public bool IsSelected;
     public bool IsHovered;
 
@@ -107,6 +116,9 @@ public struct RenderToneChange
 public struct RenderLyricWord
 {
     public bool NeedsReview;
+
+    /// <summary>Part of a stretch the auto-sync could not place (the Unplaced review reason).</summary>
+    public bool IsUnplaced;
     public double Time;
     public double EndTime;
     public string Text;

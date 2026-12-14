@@ -842,12 +842,8 @@ public sealed partial class SongBrowserViewModel : ViewModelBase, IDisposable, D
     }
 
     /// <summary>A refused package says why in the user's language, and so does an
-    /// encrypted one read without the user's keys.</summary>
-    private string DescribeReadFailure(Exception ex) => ex switch
-    {
-        ILibraryReadError refused => _localization[refused.ResourceKey],
-        _ => ex.Message
-    };
+    /// encrypted one read without the user's keys (or after they were removed).</summary>
+    private string DescribeReadFailure(Exception ex) => LibraryReadErrorText.Describe(ex, _localization);
 
     /// <summary>The ONE place a filter pass is asked for. TYPING coalesces (see
     /// <see cref="CoalescedFilterPass" />); every other trigger is a single

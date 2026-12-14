@@ -20,6 +20,9 @@
     <StyleInclude Source="avares://DotCharter.Tone.UI/Styles/ControlThemes.axaml" />
     <StyleInclude Source="avares://DotCharter/Styles/KeybindControlTheme.axaml" />
     <StyleInclude Source="avares://DotCharter/Styles/ColumnFlowCardTheme.axaml" />
+    <StyleInclude Source="avares://DotCharter/Styles/InspectorV3Theme.axaml" />
+    <StyleInclude Source="avares://DotCharter/Styles/InspectorV3RiffMixer.axaml" />
+    <StyleInclude Source="avares://DotCharter/Styles/InspectorV3Sections.axaml" />
     <StyleInclude Source="avares://DotCharter.Tone.UI/Styles/Typography.axaml" />
     <StyleInclude Source="avares://DotCharter.Tone.UI/Styles/Buttons.axaml" />
     <StyleInclude Source="avares://DotCharter.Tone.UI/Styles/Inputs.axaml" />
@@ -29,5 +32,14 @@
     <StyleInclude Source="avares://DotCharter/Styles/Dock.axaml" />
     <StyleInclude Source="avares://DotCharter/Styles/AutomationNames.axaml" />
     <StyleInclude Source="avares://DotCharter.Tone.UI/Styles/Fire.axaml" />
+
+    <!-- #1650: a wheel over a bounded inner scroll area (a multi-line text box, or a list marked Classes="innerScroll")
+         never scrolls the outer page, not even once the inner one reaches its end. -->
+    <Style Selector="ScrollViewer.innerScroll">
+        <Setter Property="ScrollViewer.IsScrollChainingEnabled" Value="False" />
+    </Style>
+    <Style Selector="TextBox[AcceptsReturn=True] /template/ ScrollViewer#PART_ScrollViewer, TextBox[TextWrapping=Wrap] /template/ ScrollViewer#PART_ScrollViewer">
+        <Setter Property="ScrollViewer.IsScrollChainingEnabled" Value="False" />
+    </Style>
 
 </Styles>

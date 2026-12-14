@@ -32,7 +32,7 @@ public sealed class RigLabConstructionUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertMeasured(window, "RigLabBar");
                 AssertMeasured(window, "RigLabTabs");
                 Assert.False(host.Screen.ShowCloseButton, "RigLab's window is the rig's only host; its ✕ is the window's");
@@ -46,7 +46,7 @@ public sealed class RigLabConstructionUiPerfSmokeTests
                          })
                 {
                     shell.Tab = tab;
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     Assert.True(Find(window, panel).IsVisible, $"{tab}: its panel is not the one showing");
                     AssertMeasured(window, view);
                     Capture(window, $"riglab-{tab.ToString().ToLowerInvariant()}.png");
@@ -54,7 +54,7 @@ public sealed class RigLabConstructionUiPerfSmokeTests
 
                 // The rig itself, not just its host panel.
                 shell.Tab = RigLabTab.Rig;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var rig = Assert.IsType<AmpFxRigView>(Find(window, "RigLabRig"));
                 Assert.True(rig.GetVisualDescendants().OfType<Control>().Count() > 50,
                     "the rig view built almost nothing — its templates did not apply");
@@ -86,7 +86,7 @@ public sealed class RigLabConstructionUiPerfSmokeTests
                 // Codex a panel whose two buttons measure — set on the view model
                 // the window really binds, so the flag, binding and markup are one path.
                 host.Ai.ProviderKind = DotCharter.Tone.Ai.AiProviderKind.ClaudeCli;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(Find(window, "AiCodexPresets").IsEffectivelyVisible, "Codex presets shown for Claude Code");
                 // Claude Code's three presets (Haiku, Opus, Sonnet) all measure.
                 AssertMeasured(window, "AiClaudePresets", tab: RigLabTab.Ai, shell);
@@ -116,7 +116,7 @@ public sealed class RigLabConstructionUiPerfSmokeTests
 
                 Capture(window, "riglab-ai-codex.png");
                 host.Ai.ProviderKind = DotCharter.Tone.Ai.AiProviderKind.None;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(Find(window, "AiEffortRow").IsEffectivelyVisible, "Reasoning row shown with no provider");
 
                 // "Design a tone" in the rig's Tones mode: the SHARED core panel,
@@ -126,7 +126,7 @@ public sealed class RigLabConstructionUiPerfSmokeTests
                 host.Rig.IsBrowserOpen = true;
                 var design = Assert.IsType<ToneDesignCoreViewModel>(host.Rig.Browser.ToneDesign);
                 design.IsExpanded = true;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var core = Assert.IsType<ToneDesignCorePanel>(Find(window, "ToneDesignCorePanelRoot"));
                 AssertMeasured(window, "ToneDesignRoot");
                 AssertMeasured(window, "ToneDesignSetupBanner"); // no provider configured in a fresh riglab.json
@@ -143,7 +143,7 @@ public sealed class RigLabConstructionUiPerfSmokeTests
                 AssertMeasured(window, "ToneDesignUseManual");
                 design.OpenManualCommand.Execute(null);
                 design.Description = "a glassy blackface clean";
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertMeasured(window, "ToneDesignManual");
                 AssertMeasured(window, "ToneDesignCopyPrompt");
                 AssertMeasured(window, "ToneDesignReply");
@@ -201,7 +201,7 @@ public sealed class RigLabConstructionUiPerfSmokeTests
             view.DataContext = vm;
             vm.SelectedProvider = vm.Providers.Single(p => p.Kind == DotCharter.Tone.Ai.AiProviderKind.Claude);
             vm.ApiKeyEntry = "synthetic-pending-key";
-            Settle(window);
+            HeadlessSettle.Settle(window);
             AssertMeasured(window, "AiKeyBox");
             var keyBox = Assert.IsType<TextBox>(Find(window, "AiKeyBox"));
             Assert.Equal("synthetic-pending-key", keyBox.Text);
@@ -213,7 +213,7 @@ public sealed class RigLabConstructionUiPerfSmokeTests
                 vm.SaveKeyCommand.Execute(null);
             }
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Capture(window, "round1-riglab-ai-secret-after.png");
 
             AssertMeasured(window, "AiKeyBox");
@@ -232,13 +232,8 @@ public sealed class RigLabConstructionUiPerfSmokeTests
             view.DataContext = context;
             host.Config.Update(c => c.Ai = previous);
             host.Design.NotifyConfigurationChanged();
-            Settle(window);
+            HeadlessSettle.Settle(window);
         }
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var pass = 0; pass < 4; pass++) window.UpdateLayout();
     }
 
     private static Control Find(Window window, string name) =>
@@ -251,7 +246,7 @@ public sealed class RigLabConstructionUiPerfSmokeTests
         if (tab is { } t && shell is not null)
         {
             shell.Tab = t;
-            Settle(window);
+            HeadlessSettle.Settle(window);
         }
 
         var control = Find(window, name);

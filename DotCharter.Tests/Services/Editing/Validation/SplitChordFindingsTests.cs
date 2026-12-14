@@ -3,6 +3,7 @@ using DotCharter.Services.Editing.Validation.Rules;
 using DotCharter.Services.Parsing.GuitarPro;
 using DotCharter.Tests.Services.Editing.HandShapes;
 using DotCharter.Tests.Services.Parsing.GuitarPro;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Validation;
 
@@ -164,7 +165,7 @@ public sealed class SplitChordFindingsTests
     public void GenerateHandShapes_NeverWrapsASplitChord()
     {
         var arrangement = PickScrapeScenes.Import(PickScrapeScenes.Gpif(PickScrapeScenes.Shinbatsu()));
-        Assert.True(ArrangementHandShapeGenerator.Plan(arrangement).IsEmpty);
+        Assert.True(ArrangementHandShapeGenerator.Plan(FixedChordNamingPolicy.Default, arrangement).IsEmpty);
 
         var strums = ChordHandShapePlannerTests.Arr();
         var level = strums.Levels[0];
@@ -174,7 +175,7 @@ public sealed class SplitChordFindingsTests
         level.Chords.Add(split);
         level.Chords.Add(ChordHandShapePlannerTests.Chord(2, 1, G5));
 
-        var bars = ArrangementHandShapeGenerator.Plan(strums).Levels.SelectMany(l => l.HandShapes).ToList();
+        var bars = ArrangementHandShapeGenerator.Plan(FixedChordNamingPolicy.Default, strums).Levels.SelectMany(l => l.HandShapes).ToList();
 
         Assert.Equal(2, bars.Count);
         Assert.DoesNotContain(bars, b => b.Chords.Contains(split));

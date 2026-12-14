@@ -29,10 +29,10 @@ public sealed class LeadingOpenNotesAnchorTests
 
         var anchors = new FretAnchorGenerationService().GenerateAnchors(level);
 
-        Assert.Equal(4, anchors[0].Position.BeatId);
-        Assert.Equal(5, anchors[0].Fret);
-        Assert.Equal(anchors[1].Width, anchors[0].Width);
-        Assert.Equal(6, anchors[1].Position.BeatId);
+        // One FHP from the first open string on: restating it on the first fretted note would be a repeat (D126).
+        var anchor = Assert.Single(anchors);
+        Assert.Equal(4, anchor.Position.BeatId);
+        Assert.Equal(5, anchor.Fret);
     }
 
     [Fact]

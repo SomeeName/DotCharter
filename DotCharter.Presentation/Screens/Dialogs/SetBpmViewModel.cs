@@ -86,13 +86,5 @@ public sealed class SetBpmViewModel : DialogViewModel<bool>, ISetBpmScreen
     }
 
     internal static List<BeatMarker> CloneBeats(IEnumerable<BeatMarker> beats) =>
-        beats.Select(b => new BeatMarker
-        {
-            Time = b.Time,
-            Bpm = b.Bpm,
-            IsAnchor = b.IsAnchor,
-            IsMeasure = b.IsMeasure,
-            BeatsInMeasure = b.BeatsInMeasure,
-            NoteDenominator = b.NoteDenominator
-        }).ToList();
+        beats.Select(b => b.Clone()).ToList();
 }

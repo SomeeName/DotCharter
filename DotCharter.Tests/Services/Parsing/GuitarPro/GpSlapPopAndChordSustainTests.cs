@@ -166,7 +166,7 @@ public sealed class GpSlapPopAndChordSustainTests
                 writer.Write(gpif);
             }
 
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var arr = Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
             return Assert.Single(arr.Levels);

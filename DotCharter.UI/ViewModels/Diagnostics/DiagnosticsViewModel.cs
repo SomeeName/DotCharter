@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Runtime;
 using System.Runtime.InteropServices;
-using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Rendering.Diagnostics;
@@ -122,12 +121,12 @@ public sealed partial class DiagnosticsViewModel : ViewModelBase
     [ObservableProperty] private HealthCardState _startupCard = HealthCardState.Unknown;
     [ObservableProperty] private bool _hasStartupData;
 
-    /// <summary>The stacked bar's proportions, as a real
-    /// <see cref="Avalonia.Controls.ColumnDefinitions" />. Built here rather than
+    /// <summary>The stacked bar's proportions, as a
+    /// list of star weights (the view turns them into column widths). Built here rather than
     /// as seven bound widths because a stacked bar IS a set of star weights, and
     /// the alternative (pixel widths against an assumed card width) breaks the
     /// moment the window is resized.</summary>
-    [ObservableProperty] private ColumnDefinitions _startupBarColumns = [];
+    [ObservableProperty] private IReadOnlyList<double> _startupBarWeights = [];
 
     public bool HasStartupNote => !string.IsNullOrEmpty(StartupNote);
 
@@ -337,7 +336,7 @@ public sealed partial class DiagnosticsViewModel : ViewModelBase
         {
             StartupDi = StartupServices = StartupViewModels = na;
             StartupKeybinds = StartupWindowCtor = StartupPrecompiled = na;
-            StartupBarColumns = [];
+            StartupBarWeights = [];
             StartupNote = "";
             var noData = SessionHealthRules.Startup(StartupPhasesView.From(null));
             StartupCard = new HealthCardState(noData, na);
@@ -351,7 +350,7 @@ public sealed partial class DiagnosticsViewModel : ViewModelBase
         StartupWindowCtor = Ms(p.WindowCtorMs);
         StartupPrecompiled = YesNo(p.IsPrecompiled);
 
-        StartupBarColumns = [.. p.Segments.Select(ms => new ColumnDefinition(Math.Max(0, ms), GridUnitType.Star))];
+        StartupBarWeights = [.. p.Segments.Select(ms => Math.Max(0, (double)ms))];
 
         // The r2r caveat is printed WITH the numbers, never beside them: a phase
         // from a JIT-compiled run measures roughly twice the shipped build, and a

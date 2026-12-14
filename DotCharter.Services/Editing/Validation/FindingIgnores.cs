@@ -26,6 +26,19 @@ public static class FindingIgnores
     public static IgnoredFinding EntryFor(ArrangementIssue issue, ChartProject project) =>
         new(issue.Code, issue.Message, Fingerprint(Subject(issue, project)));
 
+    /// <summary>The entry <paramref name="issue" /> is stored as, marked with who ignored it and when.</summary>
+    public static IgnoredFinding EntryFor(ArrangementIssue issue, ChartProject project, IgnoredFindingSource by, DateTimeOffset at,
+        string? reason = null) =>
+        EntryFor(issue, project) with { By = by, At = at, Reason = reason?.Trim() ?? "" };
+
+    /// <summary>The project's own entry for <paramref name="issue" /> (with its who and when), or null when it is not ignored.</summary>
+    public static IgnoredFinding? Stored(ArrangementIssue issue, ChartProject? project)
+    {
+        if (project == null || project.IgnoredFindings.Count == 0 || !IsIgnorable(issue)) return null;
+        var key = EntryFor(issue, project);
+        return project.IgnoredFindings.FirstOrDefault(entry => entry.Equals(key));
+    }
+
     /// <summary>Two findings are "alike" (one group, one "Ignore all like this") when rule and sentence match.</summary>
     public static (string Code, string Message) LikeKey(ArrangementIssue issue) => (issue.Code, issue.Message);
 

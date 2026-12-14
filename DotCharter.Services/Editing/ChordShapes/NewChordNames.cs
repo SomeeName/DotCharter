@@ -8,48 +8,33 @@ namespace DotCharter.Services.Editing.ChordShapes;
 ///     and Guitar Pro import does for a chord its file leaves unnamed. A name the source carries
 ///     (a paste's source template, an imported name) is kept by the caller and never asks.
 ///     <para>
-///         Process-wide because the paths are static services with no configuration at hand:
-///         the app wires a read of its live config once at startup
-///         (<see cref="Configure" />), so a settings change applies to the next chord made.
-///         Unwired (every gate test) it is on, the default.
+///         Every path takes the <see cref="IChordNamingPolicy" /> its caller got from DI (tests and tools
+///         pass <see cref="FixedChordNamingPolicy.Default" />), so a settings change applies to the
+///         next chord made.
 ///     </para>
 /// </summary>
 public static class NewChordNames
 {
-    private static Func<bool> _automatic = static () => true;
-    private static Func<DoubleStopNameOptions> _doubleStops = static () => DoubleStopNameOptions.Default;
-    private static Func<ChordNamingStyle> _style = static () => ChordNamingStyle.Eof;
-    private static Func<Arrangement, ChartData?> _projectChart = static _ => null;
-
-    /// <summary>Wires the setting; the app passes a read of its cached config.</summary>
-    public static void Configure(Func<bool> automatic, Func<DoubleStopNameOptions>? doubleStops = null,
-        Func<ChordNamingStyle>? style = null, Func<Arrangement, ChartData?>? projectChart = null)
-    {
-        _automatic = automatic ?? throw new ArgumentNullException(nameof(automatic));
-        _doubleStops = doubleStops ?? (static () => DoubleStopNameOptions.Default);
-        _style = style ?? (static () => ChordNamingStyle.Eof);
-        _projectChart = projectChart ?? (static _ => null);
-    }
-
     /// <summary>The double-stop naming policy shared by automatic naming and export.</summary>
     public static DoubleStopNameOptions OptionsFor(AppConfig config) =>
         new(config.SuppressDoubleStopChordNames, config.KeepPowerChordNames);
 
-    /// <summary>Whether new chords are named automatically right now.</summary>
-    public static bool Automatic => _automatic();
-
     /// <summary>The name for a new template on <paramref name="frets" />: suggested, or empty while naming is off.</summary>
-    public static string For(Arrangement arrangement, IReadOnlyDictionary<int, int> frets, ChordNamingOptions? naming = null) =>
-        Automatic ? Suggest(arrangement, frets, naming, _doubleStops()) : string.Empty;
+    public static string For(IChordNamingPolicy policy, Arrangement arrangement, IReadOnlyDictionary<int, int> frets,
+        ChordNamingOptions? naming = null) =>
+        policy.AutomaticNaming
+            ? Suggest(arrangement, frets, naming ?? ChordNamingOptions.For(policy.Style, arrangement, policy.ProjectChartOf(arrangement)),
+                policy.DoubleStops)
+            : string.Empty;
 
-    public static ChordNamingOptions NamingFor(Arrangement arrangement, ChartData? sourceChart = null) =>
-        ChordNamingOptions.For(_style(), arrangement, sourceChart ?? _projectChart(arrangement));
+    /// <summary>The naming options <paramref name="policy" /> gives <paramref name="arrangement" />.</summary>
+    public static ChordNamingOptions NamingFor(IChordNamingPolicy policy, Arrangement arrangement, ChartData? sourceChart = null) =>
+        ChordNamingOptions.For(policy.Style, arrangement, sourceChart ?? policy.ProjectChartOf(arrangement));
 
     /// <summary>The first suggestion for an explicit action, independent of automatic naming.</summary>
     public static string Suggest(Arrangement arrangement, IReadOnlyDictionary<int, int> frets,
-        ChordNamingOptions? naming = null, DoubleStopNameOptions? doubleStops = null)
+        ChordNamingOptions options, DoubleStopNameOptions? doubleStops = null)
     {
-        var options = naming ?? NamingFor(arrangement);
         var name = ChordNameSuggester.SuggestFirstChordName(arrangement, frets, doubleStops, options);
         return TuningDisplayNames.ChordSuggestion(name, arrangement, options.Key);
     }
@@ -64,6 +49,6 @@ public static class NewChordNames
     ///     Whether an automatic flow may give <paramref name="template" /> a name: naming is on,
     ///     the template has no name yet, and the charter did not choose none.
     /// </summary>
-    public static bool MayFill(ChordTemplate template) =>
-        Automatic && string.IsNullOrEmpty(template.Name) && !template.Unnamed;
+    public static bool MayFill(IChordNamingPolicy policy, ChordTemplate template) =>
+        policy.AutomaticNaming && string.IsNullOrEmpty(template.Name) && !template.Unnamed;
 }

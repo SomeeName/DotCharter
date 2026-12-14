@@ -152,7 +152,7 @@ internal sealed class SelectedNoteMutationCommand : IHighwayEditCommand
                 ShapeChanged(oldState, newState))
             {
                 newState.TemplateId = ChordTemplateResolver
-                    .ResolveForChord(arrangement, newState, createdTemplates).Id;
+                    .ResolveForChord(_targets.Naming, arrangement, newState, createdTemplates).Id;
                 moves.Add(new ChordHandShapeSync.ChordMove(chords[i], chords[i].TemplateId, newState.TemplateId));
             }
 

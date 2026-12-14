@@ -43,6 +43,9 @@ public sealed class HeadlessLayoutFilterLintTests
     /// </summary>
     private static readonly IReadOnlyDictionary<string, string> NotCultureLayout = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["McpChartImagesUiPerfSmokeTests"] =
+            "compares the pixel size of offscreen PNGs with the size they were asked for or laid out at; the board and the " +
+            "timeline carry no translated text, so no language can change those sizes",
         ["ComposedSurfaceGridUiPerfSmokeTests"] =
             "compares a composed surface's reported pixel size with its OWN Bounds times the scale — an identity " +
             "that holds at any size, so a longer string can move both sides but never break it",
@@ -113,6 +116,8 @@ public sealed class HeadlessLayoutFilterLintTests
     {
         ["UiSweepUiPerfSmokeTests"] =
             "the sweep over every view: clipped text, overflow and overlap are UiSweep findings, asserted as an empty report",
+        ["SideInspectorDockFitUiPerfSmokeTests"] =
+            "the side Inspector's fit: every control that paints past the dock's edge is listed, asserted as an empty list",
     };
 
     [Fact]
@@ -280,12 +285,12 @@ public sealed class HeadlessLayoutFilterLintTests
         var root = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tests");
         var map = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var sep = Path.DirectorySeparatorChar;
-        foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        foreach (var file in RepoSnapshot.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
         {
             if (file.Contains($"{sep}bin{sep}", StringComparison.Ordinal) || file.Contains($"{sep}obj{sep}", StringComparison.Ordinal))
                 continue;
 
-            var text = File.ReadAllText(file);
+            var text = RepoSnapshot.ReadAllText(file);
             foreach (var name in HeadlessLayoutAssertions.DeclaredUiPerfSmokeClasses(text))
             {
                 if (!map.TryGetValue(name, out var parts)) map[name] = parts = [];
@@ -299,7 +304,7 @@ public sealed class HeadlessLayoutFilterLintTests
     /// <summary>The class names in <c>$HeadlessLayoutFilter</c>, without the leading <c>*</c>.</summary>
     private static List<string> ReleaseLayoutFilter()
     {
-        var script = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "tools", "release", "New-Release.ps1"));
+        var script = RepoSnapshot.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "tools", "release", "New-Release.ps1"));
         var block = Regex.Match(script, @"^\$HeadlessLayoutFilter\s*=\s*@\((?<body>[^)]*)\)", RegexOptions.Multiline);
         Assert.True(block.Success, "New-Release.ps1 no longer assigns $HeadlessLayoutFilter = @(…) — this lint is blind");
 

@@ -18,17 +18,19 @@ namespace DotCharter.Tests.Infrastructure;
 ///         the member any easier to read.
 ///     </para>
 ///     <para>
-///         <b>Lines</b> are the physical lines of the member's span, attributes and
-///         signature included, its leading doc comment not.
+///         <b>Lines</b> are the member's code lines (<see cref="CodeSize" />, #1795):
+///         attributes and signature included; comments and blank lines not.
 ///     </para>
 /// </summary>
 public static class MethodComplexityMeter
 {
     public sealed record Measurement(string Key, int Cyclomatic, int Lines, int Nesting);
 
-    public static IReadOnlyList<Measurement> Measure(string relativePath, string source)
+    public static IReadOnlyList<Measurement> Measure(string relativePath, string source) =>
+        Measure(relativePath, CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview)));
+
+    public static IReadOnlyList<Measurement> Measure(string relativePath, SyntaxTree tree)
     {
-        var tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview));
         var root = tree.GetRoot();
         var results = new List<Measurement>();
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -44,9 +46,7 @@ public static class MethodComplexityMeter
             if (seen[key] > 1)
                 key = $"{key}#{seen[key]}";
 
-            var lineSpan = tree.GetLineSpan(member.Span);
-            var lines = lineSpan.EndLinePosition.Line - lineSpan.StartLinePosition.Line + 1;
-            results.Add(new Measurement(key, Cyclomatic(member), lines, MaxNesting(member)));
+            results.Add(new Measurement(key, Cyclomatic(member), CodeSize.Lines(member), MaxNesting(member)));
         }
 
         return results;

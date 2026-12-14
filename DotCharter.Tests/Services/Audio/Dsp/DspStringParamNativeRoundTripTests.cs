@@ -22,7 +22,7 @@ public sealed class DspStringParamNativeRoundTripTests
     public void CabIrPath_And_MikuPhrases_RoundTrip_ThroughTheManagedStack()
     {
         using var env = NativeChainEnv.TryCreate();
-        Assert.SkipWhen(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
 
         var svc = env!.Chain;
 
@@ -62,7 +62,7 @@ public sealed class DspStringParamNativeRoundTripTests
     public void StringParamCatalogue_DescribesFilePickers_FromTheNativeAbi()
     {
         using var env = NativeChainEnv.TryCreate();
-        Assert.SkipWhen(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
 
         var cab = env!.Chain.Catalog.FirstOrDefault(m => m.Id == "cab");
         Assert.SkipWhen(cab is null, "native catalogue has no 'cab' module");
@@ -92,7 +92,7 @@ public sealed class DspStringParamNativeRoundTripTests
     public void ApplyingAMikuLyricPreset_LandsThePhrasesOnTheNativeNode()
     {
         using var env = NativeChainEnv.TryCreate();
-        Assert.SkipWhen(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
 
         var svc = env!.Chain;
         Assert.SkipWhen(svc.Catalog.All(m => m.Id != "mikustomp"), "native catalogue has no 'mikustomp' module");

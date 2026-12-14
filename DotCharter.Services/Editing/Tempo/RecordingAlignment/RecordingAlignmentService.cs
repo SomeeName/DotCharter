@@ -149,32 +149,53 @@ public sealed class RecordingAlignmentService(
 
     public RecordingAlignmentApplyStatus Apply(ChartProject project, RecordingAlignmentProposal proposal, IReadOnlySet<int> acceptedSections)
     {
-        if (project.IsBeatMapLocked) return RecordingAlignmentApplyStatus.Locked;
-        var accepted = proposal.Sections.Where(s => s.HasNotes && acceptedSections.Contains(s.Index)).Select(s => s.Index).ToHashSet();
-        if (accepted.Count == 0) return RecordingAlignmentApplyStatus.NothingSelected;
+        var (action, status) = PlanApply(project, proposal, acceptedSections, config.LoadAppConfig(), beatResync, () =>
+        {
+            transport.Bpm = project.Beats[0].Bpm;
+            editor.RequestRedraw();
+        });
+        if (action == null) return status;
+
+        history.Do(action);
+        logger.Info(AppLogCategory.Events,
+            $"Align to recording applied. sections={AcceptedSections(proposal, acceptedSections).Count}/{proposal.Sections.Count}, " +
+            $"beats={project.Beats.Count}, source={proposal.Source}.");
+        return RecordingAlignmentApplyStatus.Applied;
+    }
+
+    /// <summary>
+    ///     The plan half of Apply, which the dialog and the <c>alignToRecording</c> chart step both run: the undo step that
+    ///     writes the accepted sections' grid (<see cref="IBeatResyncService" />), or null with why not. Nothing is written.
+    ///     <paramref name="afterExecute" /> runs after the grid and its spacing are in (the dialog's transport and redraw).
+    /// </summary>
+    public static (IChartAction? Action, RecordingAlignmentApplyStatus Status) PlanApply(ChartProject project,
+        RecordingAlignmentProposal proposal, IReadOnlySet<int> acceptedSections, AppConfig config, IBeatResyncService beatResync,
+        Action? afterExecute = null)
+    {
+        if (project.IsBeatMapLocked) return (null, RecordingAlignmentApplyStatus.Locked);
+        var accepted = AcceptedSections(proposal, acceptedSections);
+        if (accepted.Count == 0) return (null, RecordingAlignmentApplyStatus.NothingSelected);
 
         // The grid the analysis read must still be the grid: an edit since then makes the proposal stale.
         var old = proposal.Plan.OldTimes;
         if (project.Beats.Count != old.Length || project.Beats.Where((b, i) => b.Time != old[i]).Any())
-            return RecordingAlignmentApplyStatus.Stale;
+            return (null, RecordingAlignmentApplyStatus.Stale);
 
         var composed = RecordingAlignmentComposer.Compose(project.Beats, proposal.Plan, proposal.AlignedTimes, accepted);
-        if (composed == null) return RecordingAlignmentApplyStatus.Invalid;
+        if (composed == null) return (null, RecordingAlignmentApplyStatus.Invalid);
 
         var result = beatResync.BuildResyncAction(project, composed, () =>
         {
-            ChartSpacingEnforcer.EnforceProject(project, config.LoadAppConfig());
+            ChartSpacingEnforcer.EnforceProject(project, config);
             project.Bpm = project.Beats[0].Bpm;
-            transport.Bpm = project.Beats[0].Bpm;
-            editor.RequestRedraw();
+            afterExecute?.Invoke();
         });
         if (result.Status != BeatResyncStatus.Ok || result.Action == null)
-            return result.Status == BeatResyncStatus.Locked ? RecordingAlignmentApplyStatus.Locked : RecordingAlignmentApplyStatus.Invalid;
-        if (!result.Action.HasEffect) return RecordingAlignmentApplyStatus.NoChange;
-
-        history.Do(result.Action);
-        logger.Info(AppLogCategory.Events,
-            $"Align to recording applied. sections={accepted.Count}/{proposal.Sections.Count}, beats={composed.Count}, source={proposal.Source}.");
-        return RecordingAlignmentApplyStatus.Applied;
+            return (null, result.Status == BeatResyncStatus.Locked ? RecordingAlignmentApplyStatus.Locked : RecordingAlignmentApplyStatus.Invalid);
+        return result.Action.HasEffect ? (result.Action, RecordingAlignmentApplyStatus.Applied) : (null, RecordingAlignmentApplyStatus.NoChange);
     }
+
+    /// <summary>The sections Apply takes: the accepted ones that have notes (a silent section is never one of them).</summary>
+    public static HashSet<int> AcceptedSections(RecordingAlignmentProposal proposal, IReadOnlySet<int> acceptedSections) =>
+        [.. proposal.Sections.Where(s => s.HasNotes && acceptedSections.Contains(s.Index)).Select(s => s.Index)];
 }

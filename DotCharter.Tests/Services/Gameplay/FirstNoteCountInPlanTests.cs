@@ -141,4 +141,37 @@ public class FirstNoteCountInPlanTests
         Assert.Equal(4, plan.Length);
         Assert.All(plan, c => Assert.True(double.IsFinite(c.TimeMs)));
     }
+
+    private static readonly List<BeatMarker> FirstSoundGrid =
+    [
+        new BeatMarker { Time = 0, IsMeasure = true, Bpm = 120, BeatsInMeasure = 4 },
+        new BeatMarker { Time = 500, Bpm = 120, BeatsInMeasure = 4 },
+        new BeatMarker { Time = 1000, Bpm = 120, BeatsInMeasure = 4 },
+        new BeatMarker { Time = 1500, Bpm = 120, BeatsInMeasure = 4 },
+    ];
+
+    [Fact]
+    public void FirstExpectedSound_IsTheEarliestNoteOrChord_WhicheverComesFirst()
+    {
+        var level = new ChartLevel();
+        level.Notes.Add(new GuitarNote { Position = new FractionalPosition(3), StringIndex = 0, Fret = 5 });
+        level.Notes.Add(new GuitarNote { Position = new FractionalPosition(2), StringIndex = 1, Fret = 7 });
+        level.Chords.Add(new Chord { Position = new FractionalPosition(1) });
+
+        Assert.Equal(500, FirstNoteCountInPlan.FirstExpectedSoundMs(level, FirstSoundGrid));
+
+        level.Chords.Clear();
+        Assert.Equal(1000, FirstNoteCountInPlan.FirstExpectedSoundMs(level, FirstSoundGrid));
+    }
+
+    [Fact]
+    public void FirstExpectedSound_IsNull_WithoutALevel_AGrid_OrAnyContent()
+    {
+        var level = new ChartLevel();
+        Assert.Null(FirstNoteCountInPlan.FirstExpectedSoundMs(level, FirstSoundGrid));
+        Assert.Null(FirstNoteCountInPlan.FirstExpectedSoundMs(null, FirstSoundGrid));
+
+        level.Notes.Add(new GuitarNote { Position = new FractionalPosition(1), StringIndex = 0, Fret = 5 });
+        Assert.Null(FirstNoteCountInPlan.FirstExpectedSoundMs(level, []));
+    }
 }

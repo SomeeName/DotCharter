@@ -43,12 +43,15 @@ public sealed class ChordShapePlacementServiceTests
         var collisions = new StrictCollisionService();
         var scope = new EditingScope(state);
         var targets = new EditTargetService(selection, scope, config);
-        var highway = new HighwayEditingService(state, selection, history, collisions, config, scope, targets, logger);
+        var highway = new HighwayEditingService(state, selection, history, collisions, config, scope, targets, logger, FixedChordNamingPolicy.Default);
         var pen = new ChartPenService(state, scope, history, selection, collisions, new TempoService(logger), highway,
-            targets, config, logger);
-        return new ChordShapePlacementService(state, scope, history, selection, collisions, highway, pen,
-            FakeLocalization.English(), logger);
+            targets, config, logger, FixedChordNamingPolicy.Default);
+        return new ChordShapePlacementService(scope, history, selection, collisions, highway, pen,
+            logger, FixedChordNamingPolicy.Default);
     }
+
+    private static string Said(ChordShapePlacementResult result) =>
+        DotCharter.Presentation.CommandResultText.Format(result.Status, FakeLocalization.English());
 
     private void SeekToBeat(int beat) => _state.CurrentTimeMs = new FractionalPosition(beat).GetPositionMs(_state.Beats);
 
@@ -64,8 +67,9 @@ public sealed class ChordShapePlacementServiceTests
         Assert.True(result.Succeeded);
         var chord = ChordAt(20)!;
         Assert.Equal(_f.C.Id, chord.TemplateId);
-        Assert.Equal("Placed C at the playhead.", result.Message);
-        Assert.Equal(result.Message, _state.MainDisplayMessage);
+        Assert.Equal("Placed C at the playhead.", Said(result));
+        Assert.Equal(CommandOutcome.Done, result.Status.Outcome);
+        Assert.Equal("ChordShapes_Status_Placed", result.Status.Key);
         Assert.Single(_history.GetUndoSteps());
 
         // Not selected: the selection wins over the pen, so the next click places a second chord.
@@ -91,7 +95,7 @@ public sealed class ChordShapePlacementServiceTests
         var result = _service.PlaceShape(_f.G, Divisor);
 
         Assert.Equal(3, result.Placed);
-        Assert.Equal("Reshaped 3 selected sounds to G.", result.Message);
+        Assert.Equal("Reshaped 3 selected sounds to G.", Said(result));
         Assert.All(new[] { first, second, ChordAt(16)! }, c => Assert.Equal(_f.G.Id, c.TemplateId));
         Assert.Null(ChordAt(20));
         Assert.Equal(3, _selection.SelectedChords.Count);
@@ -112,7 +116,7 @@ public sealed class ChordShapePlacementServiceTests
         var result = _service.PlaceShape(_f.C, Divisor);
 
         Assert.Equal(ChordShapePlacementRefusal.BelowCapo, result.Refusal);
-        Assert.Equal("Not placed: this shape frets a string behind the capo.", result.Message);
+        Assert.Equal("Not placed: this shape frets a string behind the capo.", Said(result));
         Assert.Empty(_history.GetUndoSteps());
         Assert.Empty(_service.RecentShapes(_f.Arrangement));
     }
@@ -128,7 +132,7 @@ public sealed class ChordShapePlacementServiceTests
         Assert.True(result.Succeeded);
         Assert.Equal(_f.Open.Id, ChordAt(20)!.TemplateId);
         Assert.Equal(_f.Am.Id, ChordAt(0)!.TemplateId);
-        Assert.Equal("Repeated E5 open at the playhead.", result.Message);
+        Assert.Equal("Repeated E5 open at the playhead.", Said(result));
 
         // Pressed again further on, it repeats the chord it just placed.
         SeekToBeat(24);

@@ -13,7 +13,7 @@ create-new paths that also restore the previous active pick). None of them is
 with nothing changed records nothing (`HasEffect`). Pinned by
 `UI/ViewModels/Dialogs/DialogSaveUndoTests`. Two the audit named were NOT
 retrofitted, on purpose: **Level Generation** already records one
-`ProjectSnapshotAction` inside `ChartMaintenanceService.GenerateLevels`, and the
+`ProjectSnapshotAction` inside `PowerToolMaintenance.GenerateLevels`, and the
 **Pattern Builder** saves to the app-level pattern store, not the chart — chart
 undo does not apply to it.
 

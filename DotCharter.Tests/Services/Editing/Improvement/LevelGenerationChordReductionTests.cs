@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.ChordShapes;
 namespace DotCharter.Tests.Services.Editing.Improvement;
 
 /// <summary>
@@ -42,7 +43,7 @@ public sealed class LevelGenerationChordReductionTests
         arrangement.Levels[0].Notes.Add(new GuitarNote
         { Position = new FractionalPosition(1), StringIndex = 0, Fret = 3 });
 
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, LevelCount));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount));
 
         var root = Assert.Single(arrangement.Levels[0].Notes, n => n.Position == new FractionalPosition(0));
         Assert.Equal(HarmonicType.Normal, root.Harmonic);
@@ -68,7 +69,7 @@ public sealed class LevelGenerationChordReductionTests
         arrangement.Levels[0].Notes.Add(new GuitarNote
         { Position = new FractionalPosition(1), StringIndex = 0, Fret = 3 });
 
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, LevelCount));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount));
 
         Assert.True(Assert.Single(arrangement.Levels[0].Notes, n => n.Position == new FractionalPosition(0)).Ignore);
     }

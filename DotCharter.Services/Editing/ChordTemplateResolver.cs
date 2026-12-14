@@ -79,6 +79,7 @@ public static class ChordTemplateResolver
     ///     </para>
     /// </summary>
     public static ChordTemplate Resolve(
+        IChordNamingPolicy policy,
         Arrangement arrangement,
         IReadOnlyDictionary<int, int> frets,
         ArpeggioFlavour arpeggio,
@@ -100,14 +101,14 @@ public static class ChordTemplateResolver
                 return pending;
         }
 
-        var template = SuggestGrip(arrangement, frets, arpeggio, preferredName, songStyle);
+        var template = SuggestGrip(policy, arrangement, frets, arpeggio, preferredName, songStyle);
         template.Id = NextId(arrangement, created);
 
         created.Add(template);
         return template;
     }
 
-    internal static ChordTemplate SuggestGrip(Arrangement arrangement, IReadOnlyDictionary<int, int> frets,
+    internal static ChordTemplate SuggestGrip(IChordNamingPolicy policy, Arrangement arrangement, IReadOnlyDictionary<int, int> frets,
         ArpeggioFlavour arpeggio = default, string? preferredName = null, ArrangementFingeringStyle? songStyle = null)
     {
         var template = new ChordTemplate();
@@ -117,7 +118,7 @@ public static class ChordTemplateResolver
         // The arrangement's own 1·3 / 1·4 for a power chord or an octave, else the song's.
         ArrangementFingeringStyle.SetSuggestedFingers(arrangement, template, arrangement.StringCount, songStyle);
         template.Name = string.IsNullOrWhiteSpace(preferredName)
-            ? NewChordNames.For(arrangement, template.Frets)
+            ? NewChordNames.For(policy, arrangement, template.Frets)
             : preferredName;
         return template;
     }
@@ -144,6 +145,7 @@ public static class ChordTemplateResolver
     ///     </para>
     /// </summary>
     public static ChordTemplate ResolveReduced(
+        IChordNamingPolicy policy,
         Arrangement arrangement,
         ChordTemplate? source,
         IReadOnlyDictionary<int, int> frets,
@@ -156,7 +158,7 @@ public static class ChordTemplateResolver
 
         var flavour = ArpeggioFlavour.Of(source);
         if (source == null || frets.Any(f => source.GetFret(f.Key) != f.Value))
-            return Resolve(arrangement, frets, flavour, null, created, songStyle);
+            return Resolve(policy, arrangement, frets, flavour, null, created, songStyle);
 
         var fingers = new Dictionary<int, int>(frets.Count);
         foreach (var stringIndex in frets.Keys)
@@ -182,7 +184,7 @@ public static class ChordTemplateResolver
     ///     Resolve-or-create for the shape a chord's notes currently play; a mint follows
     ///     <paramref name="songStyle" /> like <see cref="Resolve" />'s.
     /// </summary>
-    public static ChordTemplate ResolveForChord(Arrangement arrangement, Chord chord, IList<ChordTemplate> created,
+    public static ChordTemplate ResolveForChord(IChordNamingPolicy policy, Arrangement arrangement, Chord chord, IList<ChordTemplate> created,
         ArrangementFingeringStyle? songStyle = null)
     {
         ArgumentNullException.ThrowIfNull(chord);
@@ -195,7 +197,7 @@ public static class ChordTemplateResolver
         // authored fingering would be replaced by whichever template came earlier.
         var frets = FretsOf(chord);
         if (current is { IsPinned: true } && current.HasFrets(frets)) return current;
-        return Resolve(arrangement, frets, ArpeggioFlavour.Of(current), null, created, songStyle);
+        return Resolve(policy, arrangement, frets, ArpeggioFlavour.Of(current), null, created, songStyle);
     }
 
     public static Dictionary<int, int> FretsOf(Chord chord)

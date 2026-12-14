@@ -17,6 +17,9 @@ internal sealed class MemoryGameMirrorFileSystem : IGameMirrorFileSystem
 
     public List<string> Log { get; } = [];
 
+    /// <summary>Every path whose bytes were hashed, in order.</summary>
+    public List<string> Hashed { get; } = [];
+
     /// <summary>Folders (and everything under them) that refuse to be created.</summary>
     public HashSet<string> Unwritable { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -51,6 +54,18 @@ internal sealed class MemoryGameMirrorFileSystem : IGameMirrorFileSystem
     public string? JunctionTarget(string path) => _junctions.GetValueOrDefault(path);
 
     public GameFileId? FileId(string path) => _files.TryGetValue(path, out var node) ? node.Id : null;
+
+    /// <summary>A new identity stands for a new write, so the fake write time is the file index.</summary>
+    public GameFileStamp? Stamp(string path) =>
+        _files.TryGetValue(path, out var node) ? new GameFileStamp(node.Bytes.Length, new DateTime((long)node.Id.FileIndex, DateTimeKind.Utc)) : null;
+
+    public string Sha256(string path)
+    {
+        Hashed.Add(path);
+        return HashOf(_files[path].Bytes);
+    }
+
+    public static string HashOf(string text) => HashOf(System.Text.Encoding.UTF8.GetBytes(text));
 
     public IReadOnlyList<string> FileNames(string directory, string pattern)
     {
@@ -109,6 +124,8 @@ internal sealed class MemoryGameMirrorFileSystem : IGameMirrorFileSystem
         Log.Add("write " + path);
         _files[path] = new FileNode(new GameFileId(Volume(path), _nextIndex++), [.. bytes]);
     }
+
+    private static string HashOf(byte[] bytes) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
 
     private static uint Volume(string path) => char.ToUpperInvariant(path[0]);
 

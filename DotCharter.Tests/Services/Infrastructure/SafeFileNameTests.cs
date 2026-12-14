@@ -75,7 +75,7 @@ public sealed class SafeFileNameTests
         foreach (var project in Directory.EnumerateDirectories(root, "DotCharter.*"))
         {
             if (Path.GetFileName(project) == "DotCharter.Tests") continue;
-            foreach (var file in Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                     || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)

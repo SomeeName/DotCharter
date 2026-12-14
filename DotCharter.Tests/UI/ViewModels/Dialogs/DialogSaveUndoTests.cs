@@ -4,6 +4,7 @@ using DotCharter.Core.Domain.Vocals;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Dialogs;
 
@@ -13,7 +14,7 @@ namespace DotCharter.Tests.UI.ViewModels.Dialogs;
 ///     values. Before this, Song Metadata, Arrangement Settings and Vocal Track
 ///     Settings wrote the domain directly, so a dialog Save was the one edit in
 ///     the app that undo could not see. (Level Generation was already recorded
-///     as a project snapshot by <c>ChartMaintenanceService.GenerateLevels</c>;
+///     as a project snapshot by <c>PowerToolMaintenance.GenerateLevels</c>;
 ///     the Pattern Builder edits the app-level pattern STORE, not the chart, so
 ///     chart undo does not apply to it — both verified, not retrofitted.)
 /// </summary>
@@ -41,7 +42,7 @@ public sealed class DialogSaveUndoTests
 
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), State, config, FakeLocalization.KeysOnly());
             Editor = new ChartEditorViewModel(State, transport, History, selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly())
+                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default)
             {
                 CurrentChart = Project.Chart,
                 ActiveArrangement = arrangement,
@@ -108,7 +109,7 @@ public sealed class DialogSaveUndoTests
 
     private static ArrangementSettingsViewModel NewArrangementSettings(Harness h) =>
         new(new ChartEditDialogServices(h.Editor, h.History, h.State, new FakeConfigurationService(),
-            FakeLocalization.English(), h.Logger),
+            FakeLocalization.English(), h.Logger, FixedChordNamingPolicy.Default),
             new DotCharter.Tests.Infrastructure.FakeReferencePitchService());
 
     [Fact]

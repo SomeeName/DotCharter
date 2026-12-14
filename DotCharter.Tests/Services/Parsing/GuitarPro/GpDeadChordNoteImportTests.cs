@@ -76,7 +76,7 @@ public sealed class GpDeadChordNoteImportTests
 
         try
         {
-            return Assert.Single(new GpImporter().ImportTracksWithMetadata(path, [0]).Arrangements);
+            return Assert.Single(new GpImporter(TestChordNaming.Policy).ImportTracksWithMetadata(path, [0]).Arrangements);
         }
         finally
         {
@@ -190,7 +190,7 @@ public sealed class GpDeadChordNoteImportTests
         Arrangement arr;
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path).Select(t => t.Id).ToList();
             arr = Assert.Single(importer.ImportTracksWithMetadata(path, tracks).Arrangements);
         }

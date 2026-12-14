@@ -50,10 +50,10 @@ public sealed class SharedRedactorLintTests
         var offenders = new List<string>();
 
         foreach (var file in new[] { root, RepoPath("DotCharter.Tone") }
-                     .SelectMany(r => Directory.EnumerateFiles(r, "*.cs", SearchOption.AllDirectories)))
+                     .SelectMany(r => RepoSnapshot.EnumerateFiles(r, "*.cs", SearchOption.AllDirectories)))
         {
             var name = Path.GetFileName(file);
-            var src = StripComments(File.ReadAllText(file));
+            var src = StripComments(RepoSnapshot.ReadAllText(file));
             var hit = RedactMethod.IsMatch(src) || RedactorType.IsMatch(src);
             if (!hit) continue;
 
@@ -83,7 +83,7 @@ public sealed class SharedRedactorLintTests
         var file = RepoPath(relativePath);
         Assert.True(File.Exists(file), $"File moved: {relativePath}. Repoint this lint.");
 
-        var src = StripComments(File.ReadAllText(file));
+        var src = StripComments(RepoSnapshot.ReadAllText(file));
         Assert.True(src.Contains("SensitiveTextRedactor.Redact(", StringComparison.Ordinal), LintReport.Of(
             "A file a user is invited to attach to a bug report must run its text through the shared redactor.",
             relativePath + ": no SensitiveTextRedactor.Redact( call outside comments",

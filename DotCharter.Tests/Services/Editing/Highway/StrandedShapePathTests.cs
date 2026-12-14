@@ -7,6 +7,7 @@ using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Parsing.Rscp;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Highway;
 
@@ -495,7 +496,7 @@ public sealed class StrandedShapePathTests
             Config.AppConfig.MinNoteDistanceMs = 0;
             var scope = new EditingScope(State);
             Service = new HighwayEditingService(State, Selection, History, new StrictCollisionService(),
-                Config, scope, new EditTargetService(Selection, scope, Config), logger);
+                Config, scope, new EditTargetService(Selection, scope, Config), logger, FixedChordNamingPolicy.Default);
 
             for (var i = 0; i < 32; i++)
                 _project.Beats.Add(new BeatMarker { Time = i * 500, Bpm = 120 });
@@ -514,8 +515,8 @@ public sealed class StrandedShapePathTests
             Coordinator = new GlobalEditingCoordinator(State, Selection, History,
                 new ClipboardService(logger), new TempoService(logger), new BeatScaleService(logger),
                 Service, Config, new SelectLikeService(logger), new FingeringGenerationService(),
-                tracks, new PhraseCatalogService(catalogDir, new RscpChartSerializer(), logger), logger,
-                FakeLocalization.English());
+                tracks, new PhraseCatalogService(FixedChordNamingPolicy.Default, catalogDir, new RscpChartSerializer(), logger), logger,
+                FakeLocalization.English(), FixedChordNamingPolicy.Default);
         }
 
         public FakeConfigurationService Config { get; } = new();

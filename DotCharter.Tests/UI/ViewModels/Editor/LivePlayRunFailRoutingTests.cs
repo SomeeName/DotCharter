@@ -179,7 +179,7 @@ public sealed class LivePlayRunFailRoutingTests
         var session = GetField<LivePlaySessionService>(vm, "_session");
         session.Start(state.ActiveArrangement!, state.ActiveLevel, state.Beats, new LivePlaySessionOptions());
 
-        vm.ArmRockMeter();
+        vm.Meters.ArmRockMeter();
         Assert.True(vm.Meters.IsRockMeterActive, "the meter did not arm — the rest of this test would be vacuous");
         return vm;
     }

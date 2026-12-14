@@ -107,7 +107,7 @@ public sealed class ShapesPanelConstructionUiPerfSmokeTests
                 var view = new InspectorView { DataContext = inspector };
                 window = NarrowWidthLayout.NewWindow(width, height, view);
                 window.Show();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var at = $"{width:0}x{height:0}-{strings}";
                 NarrowWidthLayout.Capture(window, $"shapes-panel-real-{at}");
                 var tab = view.GetVisualDescendants().OfType<ShapesPanelView>().Single();
@@ -118,52 +118,52 @@ public sealed class ShapesPanelConstructionUiPerfSmokeTests
                 // A line pressed becomes the current shape; the Shape page shows it.
                 var copy = screen.AllRows.First(r => r.Issue.Kind == ChordShapeIssueKind.SameFrets);
                 ShapesPanelCards.Card(tab, copy).BringIntoView();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Click(window, Named<TextBlock>(ShapesPanelCards.Card(tab, copy), "ShapeFrets"));
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Same(copy, screen.CurrentRow);
                 Assert.True(copy.IsCurrent, "the pressed line is not the current one");
                 ShowCard(tab, "ShapesShapeCard");
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Same(copy, tab.FindControl<StackPanel>("ShapeDetail")!.DataContext);
                 AssertNothingOverflows(tab, $"{at}: the Shape page");
 
                 // An unused shape's Delete is its next step, so it stands out; a used shape's does not.
                 Assert.False(Named<Button>(tab, "ShapeDelete").Classes.Contains("ColumnFlowPrimary"), "a used shape's Delete is highlighted");
                 screen.CurrentRow = screen.AllRows.First(r => r.IsUnused);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(Named<Button>(tab, "ShapeDelete").Classes.Contains("ColumnFlowPrimary"), "an unused shape's Delete is not highlighted");
                 screen.CurrentRow = copy;
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 // The problem's fix, by real clicks: Merge waits in the Checked page's bar, one yes merges.
                 var fix = Named<Button>(tab, "ShapeFix");
                 Assert.True(fix.IsEffectivelyVisible && fix.Bounds is { Width: > 1, Height: > 1 }, $"the Merge fix laid out {fix.Bounds}");
                 Click(window, fix);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertShown(tab, "ShapesCheckedCard", $"{at}: a verb waiting for its yes");
                 var bar = tab.FindControl<StackPanel>("ShapesPendingBar")!;
                 Assert.True(bar.IsEffectivelyVisible && bar.Bounds.Height > 1, "the confirmation bar did not lay out");
                 var shapesBeforeMerge = screen.Rows.Count;
                 AssertOnScreen(tab, "ShapesCheckedCard", tab.FindControl<Button>("ShapesConfirm")!, $"{at}: the merge's yes");
                 Click(window, tab.FindControl<Button>("ShapesConfirm")!);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.DoesNotContain(copy, screen.AllRows);
                 Assert.Equal(shapesBeforeMerge - 1, screen.Rows.Count);
                 Assert.False(bar.IsEffectivelyVisible, "the bar stayed after the merge");
 
                 // The filter: the chip narrows the list to the shapes with a problem.
                 ShowCard(tab, "ShapesListCard");
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var all = screen.Rows.Count;
                 var needing = screen.AllRows.Count(r => r.HasIssue);
                 Assert.InRange(needing, 1, all - 1);
                 var toggle = tab.FindControl<ToggleButton>("ShapesAttentionOnly")!;
                 Click(window, toggle);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(needing, screen.Rows.Count);
                 Click(window, toggle);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(all, screen.Rows.Count);
 
                 // Clean up opens its dialog; applying it takes every unused shape and every identical copy in one step.
@@ -186,7 +186,7 @@ public sealed class ShapesPanelConstructionUiPerfSmokeTests
                         slot.Detach(dialogs);
                     }
 
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     Assert.IsAssignableFrom<IShapeCleanupScreen>(Assert.Single(dialogs.Opened));
                 }
 
@@ -201,31 +201,31 @@ public sealed class ShapesPanelConstructionUiPerfSmokeTests
                 var current = (ShapePanelRowViewModel)screen.Rows[0];
                 screen.CurrentRow = current;
                 ShowCard(tab, "ShapesShapeCard");
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var diagram = Named<Button>(tab, "ShapePlace");
                 Assert.True(diagram.Bounds is { Width: > 40, Height: > 40 }, $"the diagram laid out {diagram.Bounds}");
                 Click(window, diagram);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(current.Template.Id, Assert.Single(level.Chords, c => c.Position == place).TemplateId);
 
                 // Uses: a tick is the selection, Split uses gives the ticked ones their own copy.
                 selection.ClearSelections();
                 screen.CurrentRow = screen.AllRows.Single(r => r.Template.Id == 2);
                 ShowCard(tab, "ShapesUsesCard");
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, $"shapes-panel-uses-{at}");
                 Assert.True(screen.Uses.Count >= 3, $"{screen.Uses.Count} uses of the shape on the level");
                 var ticks = Named<ItemsControl>(tab, "ShapesUsesList").GetVisualDescendants().OfType<CheckBox>().ToList();
                 Assert.Equal(screen.Uses.Count, ticks.Count);
                 Click(window, ticks[0]);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Single(selection.SelectedChords);
                 Assert.True(screen.Uses[0].IsChecked, "the ticked use is not ticked");
                 var split = Named<Button>(tab, "ShapesSplitUses");
                 Assert.True(split.IsEffectivelyEnabled, "Split uses is off with one of several uses ticked");
                 var templates = state.ActiveArrangement!.ChordTemplates.Count;
                 Click(window, split);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(templates + 1, state.ActiveArrangement!.ChordTemplates.Count);
             }
             finally
@@ -272,15 +272,15 @@ public sealed class ShapesPanelConstructionUiPerfSmokeTests
                 var view = new InspectorView { DataContext = inspector };
                 window = NarrowWidthLayout.NewWindow(530, 370, view);
                 window.Show();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var tab = view.GetVisualDescendants().OfType<ShapesPanelView>().Single();
 
                 var copy = screen.AllRows.First(r => r.Issue.Kind == ChordShapeIssueKind.SameFrets);
                 screen.CurrentRow = copy;
                 ShowCard(tab, "ShapesShapeCard");
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Click(window, Named<Button>(tab, "ShapeFix"));
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertShown(tab, "ShapesCheckedCard", $"{culture}: a merge waiting for its yes");
                 if (culture == HeadlessSessionFixture.SweptCulture) NarrowWidthLayout.Capture(window, "shapes-pending");
                 AssertOnScreen(tab, "ShapesCheckedCard", tab.FindControl<Button>("ShapesConfirm")!, $"{culture}: the merge's yes");
@@ -288,7 +288,7 @@ public sealed class ShapesPanelConstructionUiPerfSmokeTests
                 Assert.False(tab.FindControl<ColumnFlowCard>("ShapesCheckedCard")!.HasMoreBelow, $"{culture}: the bar closes the card, yet more is below");
                 AssertNoCaptionIsTrimmed(tab, $"{culture}: the Checked page with a merge waiting");
                 Click(window, tab.FindControl<Button>("ShapesConfirm")!);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.DoesNotContain(copy, screen.AllRows);
             }
             finally
@@ -336,7 +336,7 @@ public sealed class ShapesPanelConstructionUiPerfSmokeTests
                 var view = new InspectorView { DataContext = inspector };
                 window = NarrowWidthLayout.NewWindow(530, 370, view);
                 window.Show();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var tab = view.GetVisualDescendants().OfType<ShapesPanelView>().Single();
 
                 // Template 3 repeats template 2's frets: choosing a merge for 3 lets 2 take it.
@@ -348,12 +348,12 @@ public sealed class ShapesPanelConstructionUiPerfSmokeTests
                 inspector.SelectedTabIndex = InspectorViewModel.ChordShapesTabIndex;
                 screen.CurrentRow = target;
                 ShowCard(tab, "ShapesShapeCard");
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(Named<Button>(tab, "ShapeSplit").IsEffectivelyEnabled, "the current shape does not offer Split off selection");
                 AssertNothingOverflows(tab, $"{culture}: a shape with a selection to split off");
 
                 source.BeginMergeCommand.Execute(null);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertShown(tab, "ShapesListCard", "choosing a merge target");
                 Assert.True(target.CanMergeHere, "the shape does not offer Merge here");
                 Assert.True(tab.FindControl<Grid>("ShapesMergeHint")!.IsEffectivelyVisible, "no merge hint over the list");
@@ -399,26 +399,26 @@ public sealed class ShapesPanelConstructionUiPerfSmokeTests
                 var view = new InspectorView { DataContext = inspector };
                 window = NarrowWidthLayout.NewWindow(600, 524, view);
                 window.Show();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var tab = view.GetVisualDescendants().OfType<ShapesPanelView>().Single();
                 var typedFor = screen.AllRows.Single(r => r.Template.Id == 1);
                 var pressed = screen.AllRows.Single(r => r.Template.Id == 2);
                 var pressedName = pressed.Template.Name;
                 screen.CurrentRow = typedFor;
                 ShowCard(tab, "ShapesShapeCard");
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 var box = Named<TextBox>(tab, "ShapeName");
                 Assert.True(box.Focus(), "the name box took no focus");
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 box.Text = "Typed for its own shape";
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 // What a press on another line does first (ShapesPanelView.MakeCurrent), while the box still has focus.
                 screen.CurrentRow = pressed;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Same(pressed, box.DataContext);
                 tab.FindControl<TextBox>("ShapesSearch")!.Focus();
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 Assert.Equal("Typed for its own shape", typedFor.Template.Name);
                 Assert.Equal(pressedName, pressed.Template.Name);
@@ -476,12 +476,12 @@ public sealed class ShapesPanelConstructionUiPerfSmokeTests
         window.Show();
         try
         {
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var at = $"{variant} @ {width:0}x{height:0} {culture}";
             foreach (var page in Pages)
             {
                 ShowCard(view, page);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, $"shapes-{variant}-{width:0}x{height:0}-{page}{(culture.Length > 0 ? "-" + culture : "")}");
                 AssertShown(view, page, at);
                 foreach (var card in view.Cards.ShownCards)
@@ -494,13 +494,13 @@ public sealed class ShapesPanelConstructionUiPerfSmokeTests
             if (!screen.HasRows)
             {
                 ShowCard(view, "ShapesListCard");
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(view.FindControl<TextBlock>("ShapesEmpty")!.Bounds.Height > 1, $"{variant}: no empty text");
                 return;
             }
 
             ShowCard(view, "ShapesShapeCard");
-            Settle(window);
+            HeadlessSettle.Settle(window);
             AssertDiagramsReadable(view.FindControl<Control>("ShapesShapeCard")!, at);
         }
         finally
@@ -707,14 +707,5 @@ public sealed class ShapesPanelConstructionUiPerfSmokeTests
         state.ActiveArrangement = arrangement;
         state.ActiveLevel = level;
         return arrangement;
-    }
-
-    internal static void Settle(Window window)
-    {
-        for (var pass = 0; pass < 3; pass++)
-        {
-            Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-            window.UpdateLayout();
-        }
     }
 }

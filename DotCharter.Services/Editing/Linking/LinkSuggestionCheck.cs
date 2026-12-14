@@ -33,8 +33,15 @@ public sealed record LinkMismatch(LinkMismatchKind Kind, int Measure)
 /// <summary>One suggestion <see cref="LinkSuggestionFinder.LinkAll" /> did not link, and why.</summary>
 public sealed record LinkSkip(LinkSuggestion Suggestion, LinkMismatch Mismatch);
 
-/// <summary>What <see cref="LinkSuggestionFinder.LinkAll" /> built (null when nothing) and every suggestion it skipped.</summary>
-public sealed record LinkAllResult(IChartAction? Action, IReadOnlyList<LinkSkip> Skipped);
+/// <summary>
+///     What <see cref="LinkSuggestionFinder.LinkAll" /> built (null when nothing) and every suggestion it skipped.
+///     <c>LeftForReview</c> holds the suggestions too short to link automatically (see
+///     <see cref="LinkSuggestionFinder.LinkAllMinMeasures" />); the charter links them by hand.
+/// </summary>
+public sealed record LinkAllResult(IChartAction? Action, IReadOnlyList<LinkSkip> Skipped)
+{
+    public IReadOnlyList<LinkSuggestion> LeftForReview { get; init; } = [];
+}
 
 /// <summary>
 ///     The one "can these runs be linked as one new group?" answer shared by the suggestion finder and

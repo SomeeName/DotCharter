@@ -9,7 +9,10 @@ public enum ChordShapeIssueKind
     SameFrets,
 
     /// <summary>A fretted string has no finger.</summary>
-    NoFingering
+    NoFingering,
+
+    /// <summary>The shape has no name and is not marked as deliberately nameless.</summary>
+    NoName
 }
 
 /// <summary>A shape's issue; <see cref="Keeper" /> is the shape a <see cref="ChordShapeIssueKind.SameFrets" /> merge keeps.</summary>
@@ -27,7 +30,7 @@ public readonly record struct ChordShapeIssue(ChordShapeIssueKind Kind, ChordTem
 ///         A group of same-fret copies keeps the shape with the most uses (the earlier one on a
 ///         tie); every other USED copy names that keeper. An unused shape has no issue — it is
 ///         deleted, not fixed. A shape that is both a copy and unfingered names the copy, since
-///         merging usually fixes both.
+///         merging usually fixes both; a used shape with no name, not marked nameless, comes last.
 ///     </para>
 /// </summary>
 public sealed class ChordShapeIssues
@@ -57,9 +60,8 @@ public sealed class ChordShapeIssues
             if (!ReferenceEquals(keeper, template)) return new ChordShapeIssue(ChordShapeIssueKind.SameFrets, keeper);
         }
 
-        return entry.FingerState == ChordFingerState.Missing
-            ? new ChordShapeIssue(ChordShapeIssueKind.NoFingering)
-            : ChordShapeIssue.None;
+        if (entry.FingerState == ChordFingerState.Missing) return new ChordShapeIssue(ChordShapeIssueKind.NoFingering);
+        return template.Name.Trim().Length == 0 && !template.Unnamed ? new ChordShapeIssue(ChordShapeIssueKind.NoName) : ChordShapeIssue.None;
     }
 
     /// <summary>

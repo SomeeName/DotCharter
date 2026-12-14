@@ -351,7 +351,7 @@ public sealed class ToneSilenceAndPhraseRuleTests
     /// <summary>
     ///     D03 keyed on <c>EventPoint.Phrase</c> alone, so it found ZERO phrases
     ///     in every RS-XML / psarc import and reported "no empty phrases" on a
-    ///     chart full of them. See <c>Core/Utilities/PhraseMarkers</c> — the two
+    ///     chart full of them. See <c>Core/Timing/PhraseMarkers</c> — the two
     ///     phrase stores, and why reading one is a silent whole-feature failure.
     /// </summary>
     [Fact]

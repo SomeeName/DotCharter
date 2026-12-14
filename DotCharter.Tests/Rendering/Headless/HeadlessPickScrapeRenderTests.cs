@@ -12,8 +12,8 @@ namespace DotCharter.Tests.Rendering.Headless;
 ///     Guitar Pro pick scrapes (#583) through the REAL gpif import and the REAL
 ///     renderers, on the Shinbatsu-m197-shaped score (<see cref="PickScrapeScenes" />)
 ///     plus a fourth bar: an A5 at fret 5 and a dead low E scraped UP. The import
-///     charts every scrape as tap + tremolo + ignore + an
-///     unpitched slide; a two-string scrape is ONE chord split into notes (#599):
+///     marks every scrape (tap + tremolo + ignore + an
+///     unpitched slide in the Rocksmith view, #1775); a two-string scrape is ONE chord split into notes (#599):
 ///     A+D 24 → 18 three times and E+A 24 → 12 off FHP 21, and the one-string
 ///     E 12 → 24 off FHP 5 is a note (#586: a scrape starts on 24 or 12). The 3D
 ///     frame must change when the scrapes are removed, so they draw something. <c>DOTCHARTER_GPU_DUMP=1</c> writes the
@@ -37,18 +37,7 @@ public class HeadlessPickScrapeRenderTests
         Assert.SkipWhen(!GoldenFrame.GpuTestsEnabled, "GPU headless test — set DOTCHARTER_GPU_TESTS=1 to run.");
 
         var arrangement = PickScrapeScenes.Import(Scene());
-        var level = arrangement.Levels[0];
-        var scrapeChords = level.Chords.Where(GpPickScrape.IsScrapeChord).ToList();
-        Assert.Equal(new[] { 4, 5, 6, 8 }, scrapeChords.Select(c => c.Position.BeatId).ToArray());
-        Assert.All(scrapeChords, c => Assert.True(c.Ignore));
-        var up = Assert.Single(level.Notes, n => n.Ignore);
-        Assert.Equal((13, 12, 24), (up.Position.BeatId, up.Fret, up.SlideTo!.Value));
-        Assert.All(scrapeChords.SelectMany(c => c.ChordNotes).Cast<IGuitarSound>().Append(up),
-            n => Assert.Equal((HopoType.Tap, true, true, MuteType.None), (n.Hopo, n.Tremolo, n.UnpitchedSlide, n.Mute)));
-        Assert.All(scrapeChords.Where(c => c.Position.BeatId is 4 or 5 or 6).SelectMany(c => c.ChordNotes),
-            n => Assert.Equal((24, 18), (n.Fret, n.SlideTo!.Value)));
-        Assert.All(scrapeChords.Single(c => c.Position.BeatId == 8).ChordNotes,
-            n => Assert.Equal((24, 12), (n.Fret, n.SlideTo!.Value)));
+        PickScrapeSceneImportTests.AssertImportedScrapes(arrangement);
 
         var withScrapes = Highway(arrangement);
         var stripped = PickScrapeScenes.Import(Scene());
@@ -118,14 +107,5 @@ public class HeadlessPickScrapeRenderTests
         return s;
     }
 
-    /// <summary>The Shinbatsu bars, then an A5 at fret 5 and a dead low E scraped
-    /// up for a quarter (beat 13).</summary>
-    private static string Scene() => PickScrapeScenes.Gpif(
-    [
-        .. PickScrapeScenes.Shinbatsu(),
-        [
-            new("Quarter", [new(0, 5), new(1, 7)]), new("Quarter", [new(0, 0, GpPickScrape.UpFlag)]),
-            new("Half", [])
-        ]
-    ]);
+    private static string Scene() => PickScrapeSceneImportTests.Scene();
 }

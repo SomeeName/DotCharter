@@ -1,0 +1,54 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:contracts="using:DotCharter.Presentation.Contracts.Dialogs"
+        xmlns:controls="using:DotCharter.UI.Controls"
+        xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+        x:Class="DotCharter.UI.Views.Dialogs.ToneSoundSummaryPanel"
+        x:DataType="contracts:IToneSoundSummaryCard"
+        x:CompileBindings="True"
+        Theme="{DynamicResource DlgSectionBorder}" x:Name="SoundSummaryCard" Classes="DlgSection"
+        Margin="{DynamicResource FireGapRowMd}">
+
+<!-- The card is the root Border (no UserControl around it) and lays out in DockPanels, not a StackPanel
+     or Grid straight under the section: the dialog grammar's child rules (`Border.DlgSection > StackPanel >
+     Grid.DlgRow:nth-last-child(1)`, `Border.DlgStrip > StackPanel > TextBlock`, ...) are attached to every
+     control whose parent chain has those types, so that shape would put frames on the card's parts (#428). -->
+<DockPanel LastChildFill="False">
+    <controls:SoundSummaryCurve DockPanel.Dock="Top" x:Name="SoundSummaryCurve" Height="56"
+                                Values="{Binding EqCurveDb}" IsVisible="{Binding IsReady}"
+                                Stroke="{DynamicResource FireAccent}" Axis="{DynamicResource FireBorder}" />
+    <TextBlock DockPanel.Dock="Top" Theme="{DynamicResource DlgHintText}" Classes="DlgHint" IsVisible="{Binding IsReady}"
+               Text="{Binding EqRangeText}" />
+    <TextBlock DockPanel.Dock="Top" Theme="{DynamicResource DlgHintText}" x:Name="SoundSummaryStatus" Classes="DlgHint"
+               TextWrapping="Wrap" Text="{Binding StatusText}" IsVisible="{Binding HasStatus}" />
+    <StackPanel x:Name="SoundSummaryRows" DockPanel.Dock="Top" IsVisible="{Binding IsReady}" Margin="{DynamicResource FireGapTopSm}">
+        <DockPanel>
+            <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" DockPanel.Dock="Left" Width="96"
+                       Text="{localization:Loc Dialog_Tones_SummaryGain}" />
+            <TextBlock Theme="{DynamicResource DlgValueText}" Classes="DlgValue"
+                       TextWrapping="Wrap" Text="{Binding GainText}" />
+        </DockPanel>
+        <DockPanel>
+            <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" DockPanel.Dock="Left" Width="96"
+                       Text="{localization:Loc Dialog_Tones_SummaryDrive}" />
+            <TextBlock Theme="{DynamicResource DlgValueText}" Classes="DlgValue"
+                       TextWrapping="Wrap" Text="{Binding DriveText}" />
+        </DockPanel>
+        <DockPanel>
+            <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" DockPanel.Dock="Left" Width="96"
+                       Text="{localization:Loc Dialog_Tones_SummaryModulation}" />
+            <TextBlock Theme="{DynamicResource DlgValueText}" Classes="DlgValue"
+                       TextWrapping="Wrap" Text="{Binding ModulationText}" />
+        </DockPanel>
+        <DockPanel>
+            <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" DockPanel.Dock="Left" Width="96"
+                       Text="{localization:Loc Dialog_Tones_SummaryEcho}" />
+            <TextBlock Theme="{DynamicResource DlgValueText}" Classes="DlgValue"
+                       TextWrapping="Wrap" Text="{Binding EchoText}" />
+        </DockPanel>
+    </StackPanel>
+    <TextBlock DockPanel.Dock="Top" Theme="{DynamicResource DlgHintText}" Classes="DlgHint" TextWrapping="Wrap"
+               Margin="{DynamicResource FireGapTopSm}"
+               Text="{localization:Loc Dialog_Tones_SummaryHint}" />
+</DockPanel>
+</Border>

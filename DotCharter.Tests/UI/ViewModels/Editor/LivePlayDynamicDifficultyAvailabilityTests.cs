@@ -1,3 +1,4 @@
+using DotCharter.Presentation.Screens.Editor;
 using DotCharter.Services.Audio.LivePlay;
 using DotCharter.UI.ViewModels.Editor;
 
@@ -14,47 +15,47 @@ public sealed class LivePlayDynamicDifficultyAvailabilityTests
     public void A_chart_with_no_notes_disables_dynamic_difficulty_and_shows_it_off()
     {
         var (vm, state) = NewViewModel();
-        vm.IsDynamicDifficultyEnabled = true;
+        vm.Judging.IsDynamicDifficultyEnabled = true;
 
         state.ActiveArrangement = Arrangement(levels: 1, withNotes: false);
 
-        Assert.False(vm.CanUseDynamicDifficulty);
-        Assert.False(vm.IsDynamicDifficultyOn);
-        Assert.False(vm.IsDynamicDifficultyGenerated);
+        Assert.False(vm.Judging.CanUseDynamicDifficulty);
+        Assert.False(vm.Judging.IsDynamicDifficultyOn);
+        Assert.False(vm.Judging.IsDynamicDifficultyGenerated);
 
-        vm.IsDynamicDifficultyOn = false; // a click on the disabled toggle cannot reach this, but must not stick
-        Assert.True(vm.IsDynamicDifficultyEnabled, "the stored preference was cleared by a chart that cannot use it");
+        vm.Judging.IsDynamicDifficultyOn = false; // a click on the disabled toggle cannot reach this, but must not stick
+        Assert.True(vm.Judging.IsDynamicDifficultyEnabled, "the stored preference was cleared by a chart that cannot use it");
     }
 
     [Fact]
     public void A_single_level_chart_rides_a_generated_ladder_and_says_so()
     {
         var (vm, state) = NewViewModel();
-        vm.IsDynamicDifficultyEnabled = true;
+        vm.Judging.IsDynamicDifficultyEnabled = true;
 
         state.ActiveArrangement = Arrangement(levels: 1);
 
-        Assert.True(vm.CanUseDynamicDifficulty);
-        Assert.True(vm.IsDynamicDifficultyOn);
-        Assert.True(vm.IsDynamicDifficultyGenerated);
+        Assert.True(vm.Judging.CanUseDynamicDifficulty);
+        Assert.True(vm.Judging.IsDynamicDifficultyOn);
+        Assert.True(vm.Judging.IsDynamicDifficultyGenerated);
     }
 
     [Fact]
     public void A_levelled_chart_uses_its_own_levels_and_the_switch_is_announced()
     {
         var (vm, state) = NewViewModel();
-        vm.IsDynamicDifficultyEnabled = true;
+        vm.Judging.IsDynamicDifficultyEnabled = true;
         state.ActiveArrangement = Arrangement(levels: 1);
 
         var raised = new List<string?>();
-        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        vm.Judging.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
         state.ActiveArrangement = Arrangement(levels: 3);
 
-        Assert.True(vm.CanUseDynamicDifficulty);
-        Assert.True(vm.IsDynamicDifficultyOn);
-        Assert.False(vm.IsDynamicDifficultyGenerated);
-        Assert.Contains(nameof(LivePlayViewModel.IsDynamicDifficultyGenerated), raised);
-        Assert.Contains(nameof(LivePlayViewModel.IsDynamicDifficultyOn), raised);
+        Assert.True(vm.Judging.CanUseDynamicDifficulty);
+        Assert.True(vm.Judging.IsDynamicDifficultyOn);
+        Assert.False(vm.Judging.IsDynamicDifficultyGenerated);
+        Assert.Contains(nameof(LivePlayJudgingSettings.IsDynamicDifficultyGenerated), raised);
+        Assert.Contains(nameof(LivePlayJudgingSettings.IsDynamicDifficultyOn), raised);
     }
 
     [Theory]

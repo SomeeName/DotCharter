@@ -133,7 +133,7 @@ public sealed class RigTonesModeUiPerfSmokeTests(ITestOutputHelper output)
         var metadata = new JuceDspChainService();
         metadata.LoadCatalog();
         var catalogue = metadata.Catalog;
-        Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+        NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
 
         var chain = new FakeDspChainService(catalogue);
         using var rig = TestRigBuilders.Pedalboard(
@@ -643,14 +643,9 @@ public sealed class RigTonesModeUiPerfSmokeTests(ITestOutputHelper output)
             var hiddenBody = (TextBlock)Find(view, "RigDockEmptyHiddenBody");
             var toggle = (Button)Find(view, "RigDockToggle");
 
-            void Settle()
-            {
-                for (var pass = 0; pass < 5; pass++) window.UpdateLayout();
-            }
-
             // (1) NOTHING SELECTED — the empty-chain state.
             rig.SelectNodeAt(-1);
-            Settle();
+            HeadlessSettle.Settle(window);
             Assert.True(model.HasNoDockSelection && !model.IsEditorHidden);
             Assert.True(noSelection.IsEffectivelyVisible, "the no-selection body is not up");
             Assert.False(hidden.IsEffectivelyVisible, "the HIDDEN body is up with nothing selected");
@@ -661,7 +656,7 @@ public sealed class RigTonesModeUiPerfSmokeTests(ITestOutputHelper output)
             rig.SelectNodeAt(1);
             var unit = model.DockUnit!.DisplayName;
             model.ToggleDockCommand.Execute(null);
-            Settle();
+            HeadlessSettle.Settle(window);
 
             Assert.True(model.IsEditorHidden && !model.HasNoDockSelection);
             Assert.False(model.IsDockBodyVisible, "the editor body is still up after HIDE");
@@ -681,7 +676,7 @@ public sealed class RigTonesModeUiPerfSmokeTests(ITestOutputHelper output)
             Assert.False(string.IsNullOrWhiteSpace(hiddenLabel), "the dock toggle lost its caption");
 
             model.ToggleDockCommand.Execute(null);
-            Settle();
+            HeadlessSettle.Settle(window);
             Assert.True(model.IsDockBodyVisible, "SHOW did not bring the editor back");
             Assert.False(hidden.IsEffectivelyVisible);
             Assert.False(noSelection.IsEffectivelyVisible);

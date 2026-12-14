@@ -1,4 +1,4 @@
-using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.Selection;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -43,25 +43,25 @@ public sealed class InspectorFlagAgreementTests
 
     private static void AssertNotesAgree(List<GuitarNote> notes, string what)
     {
-        var agreed = InspectorViewModel.NoteFlagAgreement.Over(notes);
-        Assert.Equal(InspectorViewModel.AllSameNullable(notes, n => n.Accent), agreed.Accent);
-        Assert.Equal(InspectorViewModel.AllSameNullable(notes, n => n.Vibrato), agreed.Vibrato);
-        Assert.Equal(InspectorViewModel.AllSameNullable(notes, n => n.LinkNext), agreed.LinkNext);
-        Assert.Equal(InspectorViewModel.AllSameNullable(notes, n => n.PassOtherNotes), agreed.PassOtherNotes);
-        Assert.Equal(InspectorViewModel.AllSameNullable(notes, n => n.Ignore), agreed.Ignore);
-        Assert.Equal(InspectorViewModel.AllSameNullable(notes, n => n.Tremolo), agreed.Tremolo);
-        Assert.Equal(InspectorViewModel.AllSameNullable(notes, n => n.UnpitchedSlide), agreed.UnpitchedSlide);
+        var agreed = NoteFlagAgreement.Over(notes);
+        Assert.Equal(TriState.AllSame(notes, n => n.Accent), agreed.Accent);
+        Assert.Equal(TriState.AllSame(notes, n => n.Vibrato), agreed.Vibrato);
+        Assert.Equal(TriState.AllSame(notes, n => n.LinkNext), agreed.LinkNext);
+        Assert.Equal(TriState.AllSame(notes, n => n.PassOtherNotes), agreed.PassOtherNotes);
+        Assert.Equal(TriState.AllSame(notes, n => n.Ignore), agreed.Ignore);
+        Assert.Equal(TriState.AllSame(notes, n => n.Tremolo), agreed.Tremolo);
+        Assert.Equal(TriState.AllSame(notes, n => n.UnpitchedSlide), agreed.UnpitchedSlide);
         Assert.True(true, what);
     }
 
     private static void AssertChordsAgree(List<Chord> chords)
     {
-        var agreed = InspectorViewModel.ChordFlagAgreement.Over(chords);
-        Assert.Equal(InspectorViewModel.AllSameNullable(chords, c => c.Accent), agreed.Accent);
-        Assert.Equal(InspectorViewModel.AllSameNullable(chords, c => c.SplitIntoNotes), agreed.SplitIntoNotes);
-        Assert.Equal(InspectorViewModel.AllSameNullable(chords, c => c.ForceNoNotes), agreed.ForceNoNotes);
-        Assert.Equal(InspectorViewModel.AllSameNullable(chords, c => c.PassOtherNotes), agreed.PassOtherNotes);
-        Assert.Equal(InspectorViewModel.AllSameNullable(chords, c => c.Ignore), agreed.Ignore);
+        var agreed = ChordFlagAgreement.Over(chords);
+        Assert.Equal(TriState.AllSame(chords, c => c.Accent), agreed.Accent);
+        Assert.Equal(TriState.AllSame(chords, c => c.SplitIntoNotes), agreed.SplitIntoNotes);
+        Assert.Equal(TriState.AllSame(chords, c => c.ForceNoNotes), agreed.ForceNoNotes);
+        Assert.Equal(TriState.AllSame(chords, c => c.PassOtherNotes), agreed.PassOtherNotes);
+        Assert.Equal(TriState.AllSame(chords, c => c.Ignore), agreed.Ignore);
     }
 
     [Theory]
@@ -115,7 +115,7 @@ public sealed class InspectorFlagAgreementTests
                 default: odd.UnpitchedSlide = false; break;
             }
 
-            var agreed = InspectorViewModel.NoteFlagAgreement.Over(notes);
+            var agreed = NoteFlagAgreement.Over(notes);
             var values = new[]
             {
                 agreed.Accent, agreed.Vibrato, agreed.LinkNext, agreed.PassOtherNotes,
@@ -136,7 +136,7 @@ public sealed class InspectorFlagAgreementTests
     [Fact]
     public void AnEmptySelection_isIndeterminateEverywhere()
     {
-        var agreed = InspectorViewModel.NoteFlagAgreement.Over([]);
+        var agreed = NoteFlagAgreement.Over([]);
         Assert.Null(agreed.Accent);
         Assert.Null(agreed.Vibrato);
         Assert.Null(agreed.LinkNext);
@@ -145,7 +145,7 @@ public sealed class InspectorFlagAgreementTests
         Assert.Null(agreed.Tremolo);
         Assert.Null(agreed.UnpitchedSlide);
 
-        var chords = InspectorViewModel.ChordFlagAgreement.Over([]);
+        var chords = ChordFlagAgreement.Over([]);
         Assert.Null(chords.Accent);
         Assert.Null(chords.SplitIntoNotes);
         Assert.Null(chords.ForceNoNotes);

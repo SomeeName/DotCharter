@@ -4,6 +4,7 @@ using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Panels;
 
@@ -156,7 +157,7 @@ public sealed class ChordTemplateTechniqueEditResyncTests
 
             var transport = new TransportViewModel(Audio, State, config, FakeLocalization.KeysOnly());
             var tracks = new TrackContextRegistry(State, Selection);
-            Editor = new ChartEditorViewModel(State, transport, History, Selection, tempo, tracks, FakeLocalization.KeysOnly());
+            Editor = new ChartEditorViewModel(State, transport, History, Selection, tempo, tracks, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         }
 
         public Arrangement Arrangement { get; } = new() { Name = "Lead", ArrangementType = ArrangementType.Lead };

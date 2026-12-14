@@ -99,9 +99,12 @@ internal sealed class ExportCompanionMedia
             var staging = Path.Combine(cache, $"{Guid.NewGuid():N}.writing{Path.GetExtension(name)}");
             try
             {
-                var codec = name.EndsWith(".png", StringComparison.Ordinal)
-                    ? (string[])[] : [.. FfmpegAudioOnly.Args, "-c:a", "libvorbis", "-q:a", "5"];
-                var result = _run(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-i", source,
+                var isImage = name.EndsWith(".png", StringComparison.Ordinal);
+                var codec = isImage ? (string[])[] : [.. FfmpegAudioOnly.Args, "-c:a", "libvorbis", "-q:a", "5"];
+                // Audio is encoded from the editor's decode, so an MP3 song keeps its
+                // timing against the exported chart.
+                using var input = isImage ? null : EditorTimedInput.For(source);
+                var result = _run(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-i", input?.Path ?? source,
                     .. clip, .. codec, staging], TranscodeTimeout);
                 if (!result.Succeeded)
                 {

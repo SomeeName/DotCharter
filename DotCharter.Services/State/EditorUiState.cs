@@ -53,16 +53,25 @@ public sealed class EditorUiState
     public string CurrentLyricDisplay { get; set; } = "";
     public string CurrentPhraseDisplay { get; set; } = "";
     public string CurrentSectionDisplay { get; set; } = "";
-    public string MainDisplayMessage { get; set; } = "";
+    public string MainDisplayMessage => _mainDisplayLine;
 
     /// <summary>How <see cref="MainDisplayMessage" /> reads on the rail. Written
     /// together with the message by <c>ProjectState.SetMessage</c>; a plain
     /// message assignment resets it to <see cref="StatusSeverity.Info" /> so an
     /// old error's colour never outlives its text.</summary>
-    public StatusSeverity MainDisplaySeverity { get; set; } = StatusSeverity.Info;
+    public StatusSeverity MainDisplaySeverity => _mainDisplayLevel;
+
+    private string _mainDisplayLine = "";
+    private StatusSeverity _mainDisplayLevel = StatusSeverity.Info;
+
+    /// <summary>Replaces the rail's line and its level together; <c>ProjectState.SetMessage</c> is the only caller.</summary>
+    internal void SetMainDisplay(string message, StatusSeverity severity)
+    {
+        _mainDisplayLine = message;
+        _mainDisplayLevel = severity;
+    }
     public int PreviewAnchorFret { get; set; }
     public int PreviewNoteFret { get; set; }
-    public double LastPointerTimeMs { get; set; }
 
     /// <summary>
     /// When true (the default) the 2D timeline viewport is locked to the
@@ -81,12 +90,10 @@ public sealed class EditorUiState
     public double TimelineViewAnchorMs { get; set; }
 
     /// <summary>
-    /// Last known width (px) of the main 2D timeline renderer, published by
-    /// ChartRenderer on resize so viewport-center zoom anchoring works from
-    /// commands that have no visual-tree access (keybinds, toolbar). 0 =
-    /// unknown (fall back to the PlayheadX anchor column).
+    /// The Beat dialog's "Keep later beats in place" as the charter last left it. Session state: every app run
+    /// starts with it off, so a tempo change normally moves the beats after it.
     /// </summary>
-    public double TimelineViewportWidthPx { get; set; }
+    public bool KeepLaterBeatsInPlace { get; set; }
 
     /// <summary>
     /// The anchor time the main 2D renderer actually DREW on its last frame,

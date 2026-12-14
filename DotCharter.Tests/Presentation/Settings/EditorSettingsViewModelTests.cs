@@ -197,6 +197,34 @@ public sealed class EditorSettingsViewModelTests
         Assert.False(rig.Config.AppConfig.PlayModeInvertStrings);
     }
 
+    /// <summary>The Inspector rows (#1471): each dock's saved layout reads back, and a save writes both docks and tells the Inspector.</summary>
+    [Fact]
+    public void TheInspectorRows_ReadBothDocks_AndASaveMovesTheInspector()
+    {
+        var rig = NewRig(c =>
+        {
+            c.InspectorAtSide = false;
+            c.InspectorBottomLayout = "C";
+            c.InspectorSideLayout = "Z";
+        });
+        Assert.Equal("C · Dense table", rig.Vm.InspectorBottomLayoutNames[rig.Vm.InspectorBottomLayoutIndex]);
+        Assert.Equal(0, rig.Vm.InspectorSideLayoutIndex);
+        Assert.Equal("Classic", rig.Vm.InspectorSideLayoutNames[0]);
+        var revision = rig.State.InspectorLayoutRevision;
+
+        rig.Vm.InspectorDockIndex = 1;
+        rig.Vm.InspectorBottomLayoutIndex = rig.Vm.InspectorBottomLayoutNames.ToList().IndexOf("D · Hybrid");
+        Assert.Contains("editor.InspectorDockIndex", rig.Vm.UnsavedSettings);
+        rig.Vm.Save();
+
+        Assert.True(rig.Config.AppConfig.InspectorAtSide);
+        Assert.Equal("D", rig.Config.AppConfig.InspectorBottomLayout);
+        Assert.Equal("Classic", rig.Config.AppConfig.InspectorSideLayout);
+        Assert.Equal(revision + 1, rig.State.InspectorLayoutRevision);
+        rig.Vm.Save();
+        Assert.Equal(revision + 1, rig.State.InspectorLayoutRevision);
+    }
+
     /// <summary>The 2D timeline's look sits beside the String order now, and applies the same way: live, then saved.</summary>
     [Fact]
     public void TheTimelineLook_AppliesLiveAndSaves()
@@ -282,6 +310,25 @@ public sealed class EditorSettingsViewModelTests
         Assert.Empty(rig.Vm.HiddenKeys);
     }
 
+    /// <summary>#1233: "keep Rocksmith running" is off by default (today's behaviour), persists, and is found by search.</summary>
+    [Fact]
+    public void KeepRocksmithRunning_IsOffByDefault_AndPersists()
+    {
+        Assert.False(new AppConfig().KeepRocksmithRunning);
+        var rig = NewRig();
+        Assert.False(rig.Vm.KeepRocksmithRunning);
+
+        rig.Vm.KeepRocksmithRunning = true;
+        Assert.Single(rig.Vm.UnsavedSettings);
+        rig.Vm.Save();
+        Assert.True(rig.Config.AppConfig.KeepRocksmithRunning);
+
+        rig.Vm.KeepRocksmithRunning = false;
+        rig.Vm.Load();
+        Assert.True(rig.Vm.KeepRocksmithRunning);
+        Assert.Contains(rig.Vm.SearchGroups.SelectMany(g => g.Rows), r => r.Key == "editor.keepRocksmithRunning");
+    }
+
     /// <summary>#805: the inspector's Apply step is off by default, persists, and a save reaches the live state the
     /// inspector reads (no restart).</summary>
     [Fact]
@@ -307,6 +354,104 @@ public sealed class EditorSettingsViewModelTests
         rig.Vm.Save();
         Assert.False(rig.Config.AppConfig.InspectorApplyStep);
         Assert.False(rig.State.InspectorApplyStep);
+    }
+
+    /// <summary>#1410: the rows that decide how a chart is written, drawn on the Charting rules page.</summary>
+    private static readonly string[] ChartingConventionRows =
+    [
+        "syncHandShape", "syncAnchor", "tappedHarmonicOffset",
+        "autoNameChords", "suppressDoubleStop", "keepPowerChords", "nameOnlyFirstChord", "musicalChordNames",
+        "minNoteDistance", "minNoteDistanceMs", "minNoteDistanceDivisor",
+        "lyricWordGap", "lyricPhraseGap", "checkLyrics"
+    ];
+
+    /// <summary>#1410: every charting convention is drawn on Charting rules, every other row stays on Editor.</summary>
+    [Fact]
+    public void TheChartingConventions_SitOnTheChartingRulesPage_AndTheRestOnEditor()
+    {
+        var groups = NewRig().Vm.SearchGroups;
+        var moved = new List<string>();
+        for (var i = 0; i < groups.Count; i++)
+        {
+            var page = SettingsRail.PageOf(SettingsTabKeys.Editor, i);
+            foreach (var row in groups[i].Rows.Select(r => r.Key["editor.".Length..]))
+            {
+                if (ChartingConventionRows.Contains(row)) Assert.Equal(SettingsPageKeys.ChartingRules, page);
+                else Assert.Equal(SettingsPageKeys.Editor, page);
+                if (page == SettingsPageKeys.ChartingRules) moved.Add(row);
+            }
+        }
+
+        Assert.Equal(ChartingConventionRows.Order(), moved.Order());
+    }
+
+    /// <summary>#1410: an edit to a moved setting counts on the page that shows it, and saves under its old key.</summary>
+    [Fact]
+    public void AMovedSetting_CountsOnItsNewPage_AndKeepsItsStoredKey()
+    {
+        var rig = NewRig();
+        rig.Vm.AutoNameNewChords = false;
+        rig.Vm.CheckLyrics = true;
+        rig.Vm.UseFastChartingInput = !rig.Vm.UseFastChartingInput;
+
+        var pages = rig.Vm.UnsavedSettings.ToDictionary(k => k, k => SettingsRail.PageOf(SettingsTabKeys.Editor, rig.Vm.GroupOf(k)));
+        Assert.Equal(SettingsPageKeys.ChartingRules, pages["editor." + nameof(EditorSettingsViewModel.AutoNameNewChords)]);
+        Assert.Equal(SettingsPageKeys.ChartingRules, pages["editor." + nameof(EditorSettingsViewModel.CheckLyrics)]);
+        Assert.Equal(SettingsPageKeys.Editor, pages["editor." + nameof(EditorSettingsViewModel.UseFastChartingInput)]);
+
+        rig.Vm.Save();
+        Assert.False(rig.Config.AppConfig.AutoNameNewChords);
+        Assert.True(rig.Config.AppConfig.CheckLyrics);
+    }
+
+    /// <summary>#1410: every tracked setting belongs to the group whose row draws it, so the page counts are honest.</summary>
+    [Theory]
+    [InlineData(nameof(EditorSettingsViewModel.SyncHandShapeToChordTemplate), "syncHandShape")]
+    [InlineData(nameof(EditorSettingsViewModel.SyncAnchorToChordFingering), "syncAnchor")]
+    [InlineData(nameof(EditorSettingsViewModel.TappedHarmonicFretOffset), "tappedHarmonicOffset")]
+    [InlineData(nameof(EditorSettingsViewModel.AutoNameNewChords), "autoNameChords")]
+    [InlineData(nameof(EditorSettingsViewModel.SuppressDoubleStopChordNames), "suppressDoubleStop")]
+    [InlineData(nameof(EditorSettingsViewModel.KeepPowerChordNames), "keepPowerChords")]
+    [InlineData(nameof(EditorSettingsViewModel.NameOnlyFirstChordInHandShape), "nameOnlyFirstChord")]
+    [InlineData(nameof(EditorSettingsViewModel.MusicalChordNames), "musicalChordNames")]
+    [InlineData(nameof(EditorSettingsViewModel.MinNoteDistanceModeIndex), "minNoteDistance")]
+    [InlineData(nameof(EditorSettingsViewModel.MinNoteDistanceMs), "minNoteDistanceMs")]
+    [InlineData(nameof(EditorSettingsViewModel.MinNoteDistanceDivisor), "minNoteDistanceDivisor")]
+    [InlineData(nameof(EditorSettingsViewModel.LyricSpanWordGap), "lyricWordGap")]
+    [InlineData(nameof(EditorSettingsViewModel.LyricSpanPhraseGap), "lyricPhraseGap")]
+    [InlineData(nameof(EditorSettingsViewModel.CheckLyrics), "checkLyrics")]
+    [InlineData(nameof(EditorSettingsViewModel.UseFastChartingInput), "fastInput")]
+    [InlineData(nameof(EditorSettingsViewModel.InspectorApplyStep), "inspectorApplyStep")]
+    [InlineData(nameof(EditorSettingsViewModel.KeepRocksmithRunning), "keepRocksmithRunning")]
+    [InlineData(nameof(EditorSettingsViewModel.PasteReplacesExisting), "pasteReplacesExisting")]
+    [InlineData(nameof(EditorSettingsViewModel.DefaultCharterName), "charterName")]
+    [InlineData(nameof(EditorSettingsViewModel.StringOrderIndex), "stringOrder")]
+    public void GroupOf_IsTheGroupOfTheRowThatDrawsTheSetting(string property, string row)
+    {
+        var vm = NewRig().Vm;
+        var group = vm.SearchGroups.Select((g, i) => (g, i)).Single(x => x.g.Rows.Any(r => r.Key == "editor." + row)).i;
+        Assert.Equal(group, vm.GroupOf("editor." + property));
+    }
+
+    /// <summary>#1410: on each page the tab hides the other page's groups, and the search still filters what is left.</summary>
+    [Fact]
+    public void ShowPageGroups_HidesTheOtherPagesGroups()
+    {
+        var rig = NewRig();
+        var groups = rig.Vm.SearchGroups.Count;
+        var onEditor = Enumerable.Range(0, groups).Where(i => SettingsRail.PageOf(SettingsTabKeys.Editor, i) == SettingsPageKeys.Editor).ToHashSet();
+
+        rig.Vm.ShowPageGroups(onEditor);
+        Assert.Contains(EditorSettingsViewModel.GroupKey(0), rig.Vm.HiddenKeys);
+        Assert.DoesNotContain(EditorSettingsViewModel.GroupKey(EditorSettingsViewModel.FirstChartingRulesGroup), rig.Vm.HiddenKeys);
+
+        rig.Vm.ApplySearch(rig.Vm.SearchGroups[EditorSettingsViewModel.FirstChartingRulesGroup + 1].Rows[0].Label);
+        Assert.Contains(EditorSettingsViewModel.GroupKey(0), rig.Vm.HiddenKeys);
+        Assert.DoesNotContain(rig.Vm.SearchGroups[EditorSettingsViewModel.FirstChartingRulesGroup + 1].Rows[0].Key, rig.Vm.HiddenKeys);
+
+        rig.Vm.ShowPageGroups(new HashSet<int>());
+        rig.Vm.ApplySearch("");
+        Assert.Empty(rig.Vm.HiddenKeys);
     }
 
     [Fact]

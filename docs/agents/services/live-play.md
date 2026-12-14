@@ -904,8 +904,8 @@ Extracted verbatim from `DotCharter.Services/AGENTS.md`. **Read this before touc
   match-mask verdict with NO signed cent offset, over quarter-tone (50 ¢) bins.
   So `LiveTuningDriftMonitor` (`Audio/LivePlay/LiveTuningDriftMonitor.cs`, pure:
   `BeginCheck` hands the worker the window to fill, `CompleteCheck` answers the
-  new hint; driven by `LivePlayViewModel.UpdateTuningDrift` under the session
-  gate) feeds the watchdog from the MANAGED
+  new hint, and `Poll` does both against the capture tap; polled by the
+  `LivePlayViewModel` worker tick under the session gate) feeds the watchdog from the MANAGED
   `TunerPitchEngine` instead (4 Hz, off the same non-destructive capture
   window), measuring the deviation from the NEAREST equal-tempered semitone:
   a guitar that has gone x ¢ flat plays every note x ¢ flat, and the harmonics

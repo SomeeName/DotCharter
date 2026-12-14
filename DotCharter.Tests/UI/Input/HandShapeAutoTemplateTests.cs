@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using DotCharter.UI.Input.Actions;
 
 namespace DotCharter.Tests.UI.Input;
 
@@ -168,8 +167,8 @@ public sealed class HandShapeAutoTemplateTests
     [Fact]
     public void TheWheelResize_RebuildsTheGripInTheArrangementsStyle()
     {
-        var source = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(),
-            "DotCharter.UI", "Input", "TimelineWheelAdjuster.cs")));
+        var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(),
+            "DotCharter.Services", "Editing", "HandShapes", "HandShapeResize.cs"));
 
         Assert.Contains("ArrangementFingeringStyle.RebuildHandShapeGrip(arrangement,", source, StringComparison.Ordinal);
         Assert.DoesNotContain("HandShapeAutoTemplate.Rebuild(", source, StringComparison.Ordinal);

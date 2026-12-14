@@ -4,11 +4,11 @@ using Avalonia.Input;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Tests.Perf;
 using DotCharter.UI;
-using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.ViewModels.Shell;
 using DotCharter.UI.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Application = Avalonia.Application;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI;
 
@@ -143,13 +143,13 @@ public sealed class EscapeKeyRoutingUiPerfSmokeTests
         if (vm.ToneRig.IsPedalboardOpen) vm.ToneRig.IsPedalboardOpen = false;
 
         win.UpdateLayout();
-        Settle();
+        DrainPosts();
         return (win, vm);
     }
 
     /// <summary>Drain dispatcher posts (the production focus re-anchors are
     /// posted, not synchronous) so the window holds focus before key input.</summary>
-    private static void Settle() => Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+    private static void DrainPosts() => Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
     /// <summary>
     ///     Everything <c>HandleEscapeKey</c> consults before it reaches
@@ -233,15 +233,33 @@ public sealed class EscapeKeyRoutingUiPerfSmokeTests
         await HeadlessSessionFixture.Dispatch(() =>
         {
             var (win, vm) = Boot();
-            vm.OpenPlayModeCommand.Execute(null);
+            vm.Navigator.OpenPlayModeCommand.Execute(null);
             vm.PlayMode.CurrentScreen = PlayModeScreen.SongSelect;
             win.UpdateLayout();
-            Settle();
+            DrainPosts();
 
             AssertKeyboardWillReach(win);
             win.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
 
             AssertLandedOnHome(win, vm);
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Escape_OnHome_GoesBackToTheStartScreen()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            var (win, vm) = Boot();
+            vm.Go(DotCharter.Presentation.Contracts.Shell.ShellDestination.Home);
+            win.UpdateLayout();
+            DrainPosts();
+
+            AssertKeyboardWillReach(win);
+            win.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+
+            Assert.True(vm.IsPlayModeVisible, "Esc on Home must step back to Play Mode, where Start is");
+            Assert.Equal(PlayModeScreen.Start, vm.PlayMode.CurrentScreen);
         }, TestContext.Current.CancellationToken);
     }
 
@@ -253,12 +271,12 @@ public sealed class EscapeKeyRoutingUiPerfSmokeTests
         await HeadlessSessionFixture.Dispatch(() =>
         {
             var (win, vm) = Boot();
-            vm.OpenPlayModeCommand.Execute(null);
+            vm.Navigator.OpenPlayModeCommand.Execute(null);
 
             // The guard deliberately leaves inactive windows alone. Headless
             // Show() does not guarantee activation, so establish that precondition.
             win.Activate();
-            Settle();
+            DrainPosts();
             Assert.True(win.IsActive, "The focus-guard scenario requires an active window.");
 
             // Simulate the killer scenario: focus dies with a removed control.
@@ -297,7 +315,7 @@ public sealed class EscapeKeyRoutingUiPerfSmokeTests
             while (deadline.Elapsed < TimeSpan.FromSeconds(60))
             {
                 System.Threading.Thread.Sleep(50);
-                Settle();
+                DrainPosts();
                 if (win.FocusManager?.GetFocusedElement() is Avalonia.Controls.Control { Name: "FocusSink" })
                 {
                     anchored = true;
@@ -328,7 +346,7 @@ public sealed class EscapeKeyRoutingUiPerfSmokeTests
             var (win, vm) = Boot();
             vm.SelectedMainTabIndex = 0; // what MainNavSwitcher's first RadioButton writes
             win.UpdateLayout();
-            Settle();
+            DrainPosts();
 
             Assert.False(vm.ToneRig.IsPedalboardOpen);
 
@@ -359,7 +377,7 @@ public sealed class EscapeKeyRoutingUiPerfSmokeTests
         {
             var (_, vm) = Boot();
             vm.SelectedMainTabIndex = 0; // what MainNavSwitcher's first RadioButton writes
-            Settle();
+            DrainPosts();
 
             // Neutralize any ambient dialog (crash-recovery can auto-open at
             // startup) so the Esc router reaches the pedalboard branch instead of
@@ -367,7 +385,7 @@ public sealed class EscapeKeyRoutingUiPerfSmokeTests
             // new dialog can slip in before HandleEscapeKey.
             foreach (var d in vm.Dialogs.AllDialogs)
                 if (d.IsOpen) d.RequestClose();
-            Settle();
+            DrainPosts();
 
             vm.ToneRig.OpenPedalboardCommand.Execute(null);
             Assert.True(vm.ToneRig.IsPedalboardOpen);
@@ -390,13 +408,13 @@ public sealed class EscapeKeyRoutingUiPerfSmokeTests
         await HeadlessSessionFixture.Dispatch(() =>
         {
             var (win, vm) = Boot();
-            vm.OpenPlayModeCommand.Execute(null);
+            vm.Navigator.OpenPlayModeCommand.Execute(null);
             vm.PlayMode.CurrentScreen = PlayModeScreen.SongSelect;
             // A dialog on the dialog host (target-architecture.md § 3.2): the
             // window's ONE Esc route must close it through IDialogs.CloseTop.
             var answer = vm.Dialogs.Hosted.ShowAsync<ISetBpmScreen, bool>();
             win.UpdateLayout();
-            Settle();
+            DrainPosts();
             Assert.True(vm.Dialogs.HasOpenDialog, ShellState(win, vm));
 
             AssertKeyboardWillReach(win);

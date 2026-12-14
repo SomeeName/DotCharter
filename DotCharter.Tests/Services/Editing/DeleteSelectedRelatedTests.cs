@@ -8,6 +8,7 @@ using DotCharter.Services.Editing.Targets;
 using DotCharter.Services.Parsing.Rscp;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Core.Domain.Vocals;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing;
 
@@ -48,6 +49,24 @@ public sealed class DeleteSelectedRelatedTests
 
         h.History.Undo();
         Assert.Equal([kept, doomed], phrase.Lyrics);
+    }
+
+    /// <summary>Every syllable of a lyric multi-selection goes with one Delete, and one undo brings them all back (#1446).</summary>
+    [Fact]
+    public void Delete_RemovesEverySelectedLyric_AsOneUndoStep()
+    {
+        var h = new Harness();
+        var (phrase, first, second) = h.AddTwoLyrics();
+        h.Selection.SelectedLyrics.Add(first);
+        h.Selection.SelectedLyrics.Add(second);
+
+        h.Coordinator.DeleteSelected(EditorFocusArea.TimelineEvents);
+
+        Assert.Empty(phrase.Lyrics);
+        Assert.Empty(h.Selection.SelectedLyrics);
+
+        h.History.Undo();
+        Assert.Equal([first, second], phrase.Lyrics);
     }
 
     /// <summary>Delete on the event rows removes the showlights picked on the SHOWLIGHTS row (#1065), as one undo step.</summary>
@@ -372,7 +391,7 @@ public sealed class DeleteSelectedRelatedTests
             config.AppConfig.MinNoteDistanceMs = 0;
             var scope = new EditingScope(State);
             var highway = new HighwayEditingService(State, Selection, history, new StrictCollisionService(),
-                config, scope, new EditTargetService(Selection, scope, config), logger);
+                config, scope, new EditTargetService(Selection, scope, config), logger, FixedChordNamingPolicy.Default);
 
             var project = new ChartProject();
             for (var i = 0; i < 64; i++) project.Beats.Add(new BeatMarker { Time = i * 500, Bpm = 120 });
@@ -394,8 +413,8 @@ public sealed class DeleteSelectedRelatedTests
             Coordinator = new GlobalEditingCoordinator(State, Selection, history,
                 new ClipboardService(logger), new TempoService(logger), new BeatScaleService(logger),
                 highway, config, new SelectLikeService(logger), new FingeringGenerationService(),
-                tracks, new PhraseCatalogService(catalogDir, new RscpChartSerializer(), logger), logger,
-                FakeLocalization.English());
+                tracks, new PhraseCatalogService(FixedChordNamingPolicy.Default, catalogDir, new RscpChartSerializer(), logger), logger,
+                FakeLocalization.English(), FixedChordNamingPolicy.Default);
         }
 
         public (LyricPhrase Phrase, LyricEvent First, LyricEvent Second) AddTwoLyrics()

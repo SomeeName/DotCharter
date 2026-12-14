@@ -139,6 +139,12 @@ public interface IHighwayEditingService
     void PickSlide();
     void ToggleSelectedPicking();
     void ToggleSelectedAccent();
+    void ToggleSelectedStaccato();
+
+    /// <summary>Steps the selected sounds' slide-in mark: none, from below, from above, none.</summary>
+    void ToggleSelectedSlideIn();
+
+    void ToggleSelectedLeftHandTap();
     void ToggleSelectedIgnore();
     void ToggleSelectedPassOtherNotes();
 

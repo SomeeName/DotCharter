@@ -3,6 +3,7 @@ using DotCharter.Services.Editing.Collisions;
 using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Highway;
 
@@ -310,7 +311,7 @@ public sealed class FretStringGestureMergeTests
             var config = new FakeConfigurationService();
             Scope = new EditingScope(State);
             Service = new HighwayEditingService(State, Selection, History, collisions, config, Scope,
-                new EditTargetService(Selection, Scope, config), logger);
+                new EditTargetService(Selection, Scope, config), logger, FixedChordNamingPolicy.Default);
 
             var project = new ChartProject();
             for (var i = 0; i < 32; i++)

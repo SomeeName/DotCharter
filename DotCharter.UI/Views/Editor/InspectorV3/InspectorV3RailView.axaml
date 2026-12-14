@@ -1,0 +1,117 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewModels="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3RailView"
+             x:DataType="viewModels:InspectorViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}">
+    <!-- The v3 rail: the Inspector's areas as buttons. Its shape follows the layout (InspectorV3RailView.Mode): a
+         56 px column with captions (bottom A, at every width: it never widens into a list), a 44 px icon column (bottom C and D,
+         side C and D), a tab row on top (bottom B; icons only when the captions do not fit), or the side dock's top row
+         with the pin at its end (icons only under 420 px). The lit area is accent text on a darker ground with a 2 px
+         bar; Issues carries a red dot while there are findings. -->
+    <Border x:Name="V3Rail" Background="{DynamicResource V3Rail}" BorderBrush="{DynamicResource V3Line}" ClipToBounds="True">
+        <v3:InspectorV3RailPanel x:Name="V3RailButtons">
+            <Button x:Name="Rail0" Theme="{StaticResource V3Button}" Classes="rl" Classes.on="{Binding IsSoundTabSelected}" Tag="0" Click="Rail_Click"
+                    AutomationProperties.Name="{localization:Loc InspectorV2_Rail_Sound}">
+                <Panel>
+                    <Border x:Name="RailBar0" Background="{DynamicResource V3Accent}" IsVisible="{Binding IsSoundTabSelected}" />
+                    <StackPanel x:Name="RailLabel0" Spacing="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Viewbox x:Name="RailIcon0" Width="18" Height="18"><Path Theme="{StaticResource V3Icon}" Data="{StaticResource V3IconSound}" /></Viewbox>
+                        <TextBlock x:Name="RailShort0" Text="{localization:Loc InspectorV2_Rail_Sound}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Panel>
+            </Button>
+            <Button x:Name="Rail1" Theme="{StaticResource V3Button}" Classes="rl" Classes.on="{Binding IsChordShapesTabSelected}" Tag="7" Click="Rail_Click"
+                    AutomationProperties.Name="{localization:Loc InspectorV2_RailLong_Chord}" ToolTip.Tip="{localization:Loc InspectorV2_RailLong_Chord}">
+                <Panel>
+                    <Border x:Name="RailBar1" Background="{DynamicResource V3Accent}" IsVisible="{Binding IsChordShapesTabSelected}" />
+                    <StackPanel x:Name="RailLabel1" Spacing="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Viewbox x:Name="RailIcon1" Width="18" Height="18"><Path Theme="{StaticResource V3Icon}" Data="{StaticResource V3IconChord}" /></Viewbox>
+                        <TextBlock x:Name="RailShort1" Text="{localization:Loc InspectorV2_Rail_Chord}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Panel>
+            </Button>
+            <Button x:Name="Rail2" Theme="{StaticResource V3Button}" Classes="rl" Classes.on="{Binding IsSongTabSelected}" Tag="2" Click="Rail_Click"
+                    AutomationProperties.Name="{localization:Loc InspectorV2_Rail_Song}">
+                <Panel>
+                    <Border x:Name="RailBar2" Background="{DynamicResource V3Accent}" IsVisible="{Binding IsSongTabSelected}" />
+                    <StackPanel x:Name="RailLabel2" Spacing="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Viewbox x:Name="RailIcon2" Width="18" Height="18"><Path Theme="{StaticResource V3Icon}" Data="{StaticResource V3IconSong}" /></Viewbox>
+                        <TextBlock x:Name="RailShort2" Text="{localization:Loc InspectorV2_Rail_Song}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Panel>
+            </Button>
+            <Button x:Name="Rail3" Theme="{StaticResource V3Button}" Classes="rl" Classes.on="{Binding IsLyricsTabSelected}" Tag="3" Click="Rail_Click"
+                    AutomationProperties.Name="{localization:Loc InspectorV2_Rail_Lyrics}">
+                <Panel>
+                    <Border x:Name="RailBar3" Background="{DynamicResource V3Accent}" IsVisible="{Binding IsLyricsTabSelected}" />
+                    <StackPanel x:Name="RailLabel3" Spacing="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Viewbox x:Name="RailIcon3" Width="18" Height="18"><Path Theme="{StaticResource V3Icon}" Data="{StaticResource V3IconLyrics}" /></Viewbox>
+                        <TextBlock x:Name="RailShort3" Text="{localization:Loc InspectorV2_Rail_Lyrics}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Panel>
+            </Button>
+            <Button x:Name="Rail4" Theme="{StaticResource V3Button}" Classes="rl" Classes.on="{Binding IsIssuesTabSelected}" Tag="4" Click="Rail_Click"
+                    AutomationProperties.Name="{localization:Loc InspectorV2_Rail_Issues}">
+                <Panel>
+                    <Border x:Name="RailBar4" Background="{DynamicResource V3Accent}" IsVisible="{Binding IsIssuesTabSelected}" />
+                    <StackPanel x:Name="RailLabel4" Spacing="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Viewbox x:Name="RailIcon4" Width="18" Height="18"><Path Theme="{StaticResource V3Icon}" Data="{StaticResource V3IconIssues}" /></Viewbox>
+                        <TextBlock x:Name="RailShort4" Text="{localization:Loc InspectorV2_Rail_Issues}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Ellipse x:Name="RailDot" Width="8" Height="8" Fill="{DynamicResource V3Dot}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="33,6,0,0">
+                        <Ellipse.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                <Binding Path="Issues.HasIssues" />
+                                <Binding Path="SoundV2.Sound.HasFindings" />
+                            </MultiBinding>
+                        </Ellipse.IsVisible>
+                    </Ellipse>
+                </Panel>
+            </Button>
+            <Button x:Name="Rail5" Theme="{StaticResource V3Button}" Classes="rl" Classes.on="{Binding IsNotesTabSelected}" Tag="5" Click="Rail_Click"
+                    AutomationProperties.Name="{localization:Loc InspectorV2_RailLong_Annot}" ToolTip.Tip="{localization:Loc InspectorV2_RailLong_Annot}">
+                <Panel>
+                    <Border x:Name="RailBar5" Background="{DynamicResource V3Accent}" IsVisible="{Binding IsNotesTabSelected}" />
+                    <StackPanel x:Name="RailLabel5" Spacing="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Viewbox x:Name="RailIcon5" Width="18" Height="18"><Path Theme="{StaticResource V3Icon}" Data="{StaticResource V3IconAnnot}" /></Viewbox>
+                        <TextBlock x:Name="RailShort5" Text="{localization:Loc InspectorV2_Rail_Annot}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Panel>
+            </Button>
+            <Button x:Name="Rail6" Theme="{StaticResource V3Button}" Classes="rl" Classes.on="{Binding IsRiffLibraryTabSelected}" Tag="6" Click="Rail_Click"
+                    AutomationProperties.Name="{localization:Loc InspectorV2_RailLong_Riff}" ToolTip.Tip="{localization:Loc InspectorV2_RailLong_Riff}">
+                <Panel>
+                    <Border x:Name="RailBar6" Background="{DynamicResource V3Accent}" IsVisible="{Binding IsRiffLibraryTabSelected}" />
+                    <StackPanel x:Name="RailLabel6" Spacing="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Viewbox x:Name="RailIcon6" Width="18" Height="18"><Path Theme="{StaticResource V3Icon}" Data="{StaticResource V3IconRiff}" /></Viewbox>
+                        <TextBlock x:Name="RailShort6" Text="{localization:Loc InspectorV2_Rail_Riff}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Panel>
+            </Button>
+            <Button x:Name="Rail7" Theme="{StaticResource V3Button}" Classes="rl" Classes.on="{Binding IsMixerTabSelected}" Tag="1" Click="Rail_Click"
+                    AutomationProperties.Name="{localization:Loc InspectorV2_Rail_Mixer}">
+                <Panel>
+                    <Border x:Name="RailBar7" Background="{DynamicResource V3Accent}" IsVisible="{Binding IsMixerTabSelected}" />
+                    <StackPanel x:Name="RailLabel7" Spacing="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Viewbox x:Name="RailIcon7" Width="18" Height="18"><Path Theme="{StaticResource V3Icon}" Data="{StaticResource V3IconMixer}" /></Viewbox>
+                        <TextBlock x:Name="RailShort7" Text="{localization:Loc InspectorV2_Rail_Mixer}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Panel>
+            </Button>
+            <Button x:Name="RailPin" Theme="{StaticResource V3Button}" Classes="rl" v3:InspectorV3RailPanel.IsTrailing="True"
+                    BorderBrush="{DynamicResource V3Line}" IsVisible="False"
+                    Command="{Binding SoundV2.Side.TogglePinCommand, FallbackValue={x:Null}}"
+                    AutomationProperties.Name="{localization:Loc InspectorV2_Pin}" ToolTip.Tip="{localization:Loc InspectorV2_Pin}">
+                <Panel>
+                    <Viewbox Width="18" Height="18"><Path x:Name="RailPinIcon" Theme="{StaticResource V3Icon}" Data="{StaticResource V3IconUnpin}" /></Viewbox>
+                    <!-- The pin's two names, read by ShowPin. -->
+                    <TextBlock x:Name="RailPinName" IsVisible="False" Text="{localization:Loc InspectorV2_Pin}" />
+                    <TextBlock x:Name="RailUnpinName" IsVisible="False" Text="{localization:Loc InspectorV2_Unpin}" />
+                </Panel>
+            </Button>
+        </v3:InspectorV3RailPanel>
+    </Border>
+</UserControl>

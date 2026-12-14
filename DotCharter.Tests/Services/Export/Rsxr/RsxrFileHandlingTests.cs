@@ -50,7 +50,7 @@ public sealed class RsxrFileHandlingTests : IDisposable
         var final = Path.Combine(_directory, "fresh_rsxr_p.psarc");
         probe.Existing.Add(final);
         harness.Storage.NextSaveFile = picked;
-        var maintenance = RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>().Proxy;
+        var maintenance = RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>().Proxy;
         using var vm = new RocksmithExportViewModel(harness.Edit, harness.Io with { Prompt = prompt, Files = files },
             harness.Dialogs, harness.Memory, maintenance, harness.DlcBuilderWriter, harness.IssuesDoor);
         var before = Path.Combine(_directory, "prior_rsxr_p.psarc");
@@ -78,7 +78,7 @@ public sealed class RsxrFileHandlingTests : IDisposable
         var final = Path.Combine(_directory, "song_rsxr_p.psarc");
         probe.Existing.Add(final);
         harness.Storage.NextSaveFile = Path.Combine(_directory, "song");
-        var maintenance = RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>().Proxy;
+        var maintenance = RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>().Proxy;
         using var vm = new RocksmithExportViewModel(harness.Edit, harness.Io with { Prompt = prompt, Files = files },
             harness.Dialogs, harness.Memory, maintenance, harness.DlcBuilderWriter, harness.IssuesDoor);
         var before = Path.Combine(_directory, "prior_rsxr_p.psarc");

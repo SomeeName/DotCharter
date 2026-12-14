@@ -6,8 +6,8 @@
              x:Class="DotCharter.UI.Views.Editor.Inspector.SoundBulkValuesView"
              x:DataType="viewModels:InspectorViewModel">
     <!-- The Selection page's VALUES card (#751 P4, design D's "Values for Apply"): which selected sounds, the
-         sustain, six on/off values (a click cycles Keep, On, Off; the caption says what the selection holds now,
-         or what Apply writes) and the mute, strum, legato, harmonic and slide choices (Keep first). All STAGED
+         sustain, eight on/off values (a click cycles Keep, On, Off; the caption says what the selection holds now,
+         or what Apply writes) and the mute, strum, legato, harmonic, slide and slide-in choices (Keep first). All STAGED
          (Staged.Selection) and written by the footer's Apply; a chord whose strings disagree reads mixed. -->
     <StackPanel Spacing="3">
         <TextBlock Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowHeading"
@@ -84,6 +84,13 @@
                 <ComboBoxItem Content="{localization:Loc Inspector_Staged_SlideUp2}" />
                 <ComboBoxItem Content="{localization:Loc Inspector_Staged_SlideDown1}" />
                 <ComboBoxItem Content="{localization:Loc Inspector_Staged_SlideDown2}" />
+            </ComboBox>
+            <ComboBox x:Name="BulkSlideInPicker" HorizontalAlignment="Stretch" SelectedIndex="{Binding Staged.Selection.SlideInIndex}"
+                      AutomationProperties.Name="{localization:Loc Inspector_SlideIn}" ToolTip.Tip="{localization:Loc Inspector_SlideInTip}">
+                <ComboBoxItem Content="{localization:Loc Inspector_Staged_KeepSlideIn}" />
+                <ComboBoxItem Content="{localization:Loc Inspector_Staged_NoSlideIn}" />
+                <ComboBoxItem Content="{localization:Loc Technique_SlideIn_Below}" />
+                <ComboBoxItem Content="{localization:Loc Technique_SlideIn_Above}" />
             </ComboBox>
         </UniformGrid>
         <TextBlock x:Name="BulkMixedSummary" Text="{Binding Staged.Selection.MixedSummary}" TextWrapping="Wrap"

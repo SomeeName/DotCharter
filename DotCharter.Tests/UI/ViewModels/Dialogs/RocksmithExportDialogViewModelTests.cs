@@ -11,6 +11,7 @@ using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Diagnostics;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Dialogs;
 
@@ -112,11 +113,11 @@ public sealed partial class RocksmithExportDialogViewModelTests : IDisposable
             var history = new HistoryService(logger);
             History = history;
             var editor = new ChartEditorViewModel(
-                State, transport, history, selection, new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+                State, transport, history, selection, new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
             _prompt = prompt ?? new RecordingPrompt();
             (_maintenance, MaintenanceCalls) =
-                DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>();
-            _services = new ChartEditDialogServices(editor, history, State, Config, FakeLocalization.English(), logger);
+                DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>();
+            _services = new ChartEditDialogServices(editor, history, State, Config, FakeLocalization.English(), logger, FixedChordNamingPolicy.Default);
             _io = new RocksmithExportServices(transport, Documents, Storage,
                 new DotCharter.Tone.Infrastructure.Storage.ExportTargetWriter(),
                 DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Tone.Infrastructure.Shell.IShellLauncher>().Proxy,
@@ -131,7 +132,7 @@ public sealed partial class RocksmithExportDialogViewModelTests : IDisposable
         /// <summary>The running-game answer a test export asks; closed unless a test opens it.</summary>
         public FakeGameProbe Game { get; } = new();
 
-        private readonly DotCharter.Services.Editing.Maintenance.IChartMaintenanceService _maintenance;
+        private readonly DotCharter.Services.Editing.Maintenance.ITestMaintenance _maintenance;
 
         /// <summary>Every call the dialog made on the maintenance service (Fix).</summary>
         public DotCharter.Tests.Presentation.Dialogs.RecordingProxy MaintenanceCalls { get; }
@@ -195,10 +196,10 @@ public sealed partial class RocksmithExportDialogViewModelTests : IDisposable
             var chain = new DotCharter.Tone.Audio.Dsp.NullDspChainService();
             var services = new ChartEditDialogServices(
                 DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy,
-                history, State, Config, FakeLocalization.English(), logger);
+                history, State, Config, FakeLocalization.English(), logger, FixedChordNamingPolicy.Default);
             return new ToneDesignerViewModel(services, Storage,
                 FakeTonelabSession.Targets(new TonePreviewSession(chain, new DotCharter.Tone.Audio.Dsp.RsToneConversion.DcRigApplier(chain))), Memory,
-                DotCharter.Services.Plugins.PackageFeatures.All);
+                DotCharter.Services.Plugins.PackageFeatures.All, DotCharter.Tests.Presentation.Dialogs.NoOfflineRig.Instance);
         }
     }
 
@@ -696,12 +697,16 @@ public sealed partial class RocksmithExportDialogViewModelTests : IDisposable
         Assert.True(project.Chart.AudioVolumeManual);
         Assert.False(project.Chart.PreviewVolumeManual);
         Assert.True(dirty.IsDirty);
-        Assert.Single(harness.History.GetUndoSteps());
+        // Two steps: the volumes, then the output file the dialog now keeps in the project (#1811).
+        Assert.Equal(2, harness.History.GetUndoSteps().Count);
+        Assert.Equal(Path.Combine(_tempDir, "dialog_p.psarc"), project.Chart.ExportOutputPath);
+        harness.History.Undo();
         harness.History.Undo();
         Assert.Equal(beforeVolumes, (project.Chart.AudioVolume, project.Chart.PreviewVolume,
             project.Chart.AudioVolumeManual, project.Chart.PreviewVolumeManual,
             project.Chart.AudioVolumeSignature, project.Chart.PreviewVolumeSignature));
         Assert.False(dirty.IsDirty);
+        harness.History.Redo();
         harness.History.Redo();
         Assert.Equal(-10.5, project.Chart.AudioVolume);
         Assert.True(project.Chart.AudioVolumeManual);
@@ -732,29 +737,30 @@ public sealed partial class RocksmithExportDialogViewModelTests : IDisposable
         Assert.Equal(ProjectVolumes.DefaultPreviewVolume, harness.Vm.PreviewVolume);
     }
 
-    /// <summary>The designer commits its slot rows to the arrangement when it closes, and the export reads the arrangement.</summary>
+    /// <summary>A star in the designer is on the arrangement at once, and the export reads the arrangement.</summary>
     [Fact]
-    public async Task Export_applies_the_tone_designers_slot_edits()
+    public async Task Export_applies_the_tone_designers_default_star()
     {
-        var harness = new Harness(CreateValidProject());
+        var project = CreateValidProject();
+        project.ToneDefinitions.Add(ToneDesignerCommits.NewTone([]));
+        var harness = new Harness(project);
         harness.Open();
         harness.Vm.AudioPath = CreateFakeWem();
         harness.Vm.OutputPath = Path.Combine(_tempDir, "tones_p.psarc");
 
         var designer = harness.OpenToneDesigner();
         var row = Assert.Single(designer.Arrangements);
-        row.ToneBase = "dc_base";
-        row.ToneA = "dc_base";
+        row.Tones.Single(m => m.Key == "tone").IsDefault = true;
         designer.CloseCommand.Execute(null);
 
         await harness.Vm.ExportCommand.ExecuteAsync(null);
         Assert.True(harness.Vm.HasResult);
 
-        // The package is built from the arrangement (the manifest's Tone_Base/Tone_A come from
-        // these fields; the builder's own tests pin that), so the edits must be on it.
+        // The package is built from the arrangement (the slot planner reads its default and its
+        // ticks; the builder's own tests pin that), so the star must be on it.
         var lead = harness.State.ActiveProject!.Arrangements[0];
-        Assert.Equal("dc_base", lead.ToneBase);
-        Assert.Equal("dc_base", lead.ToneA);
+        Assert.Equal("tone", lead.ToneBase);
+        Assert.Contains("tone", lead.ToneNames);
         Assert.True(File.Exists(FirstResult(harness.Vm)));
     }
 

@@ -168,11 +168,13 @@ its original baseline (`StemWaveformFileLatchTests`, #634).
   — an imported tab renders as authored and stays synced to chart edits; new or
   edited notes without a hint fall back to the derived rules above.
   `RscpNotationHintTests` + `AlphaTexNotationHintTests` guard the round trip.
-  **The pane's duration palette and stave/zoom controls occupy separate Auto
-  rows, each with a WrapPanel (#531).** They must not share an overlaid Grid cell:
-  a narrow floating pane otherwise paints one set of buttons over the other.
-  `Perf/EditorUiFaultsUiPerfSmokeTests` checks the buttons' actual containment and
-  non-overlap at narrow widths.
+  **The pane's duration palette and page/stave/zoom controls share ONE toolbar
+  row, a `SplitRowPanel` (#1194)**: palette left, the rest right; a pane too narrow
+  for both drops the right group under the left, and each group's WrapPanel wraps
+  further. Never an overlaid Grid cell (#531): a narrow floating pane otherwise
+  paints one set of buttons over the other. `Perf/SheetToolbarOneRowFitUiPerfSmokeTests`
+  checks one row and the score's height at a normal width, and
+  `Perf/EditorUiFaultsUiPerfSmokeTests` containment and non-overlap at narrow widths.
   **Duration editing (0.25):** the sheet pane's note-value palette + the GP-style
   +/− keys WRITE these hints. `IHighwayEditingService.SetSelectedNotationDuration`
   (absolute, null clears) and `ScaleSelectedNotationDuration` (×factor, clamped to
@@ -457,7 +459,7 @@ its original baseline (`StemWaveformFileLatchTests`, #634).
     - **`RsToneDriver` names the single owner** (`None`/`PlayModeRun`/
       `EditorPreview`/`SongToneEdit`) and a Play Mode run WINS. `SongToneEdit`
       is the Get Ready screen's song-tone edit (`BeginToneEdit`/`EndToneEdit`,
-      `RsTonePlaybackCoordinator.ToneEdit.cs`): one package tone held on the rig
+      `RsTonePlaybackCoordinator`, saved edits laid over by `RsToneSongEditOverlay`): one package tone held on the rig
       through the same `StartDriving` snapshot with a schedule that never
       switches; a run started mid-edit takes the rig over from it exactly as it
       does from the preview. `BeginRun` used to open with

@@ -107,11 +107,26 @@ internal sealed class HandShapeSuggestPass : IDisposable
         var (sounds, notes) = Count(first, runEnd);
         if (sounds < _options.MinSounds || notes == 0 || _grip.Count < _options.MinStrings) return null;
 
+        if (HoldsTwoFretsOnOneString(first, runEnd)) return null;
+
         var existing = ExistingFor();
         if (existing == null && _grip.Count < _options.MinStringsAlone) return null;
 
         return new SuggestedHandShape(_sounds.Position(first), BarEnd(runEnd, reach), _grip.ToDictionary(), existing, sounds,
             notes);
+    }
+
+    /// <summary>True when a hammer-on or pull-off ties the run to a sound outside it at another fret of
+    /// the same string: that string plays two frets, so the run is not one held grip.</summary>
+    private bool HoldsTwoFretsOnOneString(int first, int runEnd)
+    {
+        for (var k = first; k <= runEnd; k++)
+        {
+            if (_sounds.WeldBack(k) is >= 0 and var back && back < first) return true;
+            if (_sounds.WeldForward(k) > runEnd) return true;
+        }
+
+        return false;
     }
 
     /// <summary>The template the run's grip would reuse, asked of the memo first: the same figure

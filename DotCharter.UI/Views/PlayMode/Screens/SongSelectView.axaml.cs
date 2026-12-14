@@ -47,7 +47,7 @@ public partial class SongSelectView : UserControl
         {
             if (DataContext is not PlayModeViewModel vm) return;
             if (e.Container.DataContext is PlaySongItem { Inner: { } inner } &&
-                !ReferenceEquals(vm.SelectedSong?.Inner, inner))
+                !ReferenceEquals(vm.LaunchScreen.SelectedSong?.Inner, inner))
             {
                 SongCoverCache.Shared.Park(inner);
             }
@@ -66,8 +66,8 @@ public partial class SongSelectView : UserControl
         // Double-click a row = play it (same as its Spielen button).
         SongListBox.DoubleTapped += (_, _) =>
         {
-            if (DataContext is PlayModeViewModel { SelectedSong: { } song } vm)
-                vm.PlaySongCommand.Execute(song);
+            if (DataContext is PlayModeViewModel { LaunchScreen.SelectedSong: { } song } vm)
+                vm.LaunchScreen.PlaySongCommand.Execute(song);
         };
     }
 
@@ -78,7 +78,7 @@ public partial class SongSelectView : UserControl
     private void RewarmRealizedCovers()
     {
         if (DataContext is not PlayModeViewModel { SongSelect.Library: { } library } vm) return;
-        if (vm.SelectedSong is { Inner: { } selected })
+        if (vm.LaunchScreen.SelectedSong is { Inner: { } selected })
         {
             SongCoverCache.Shared.Unpark(selected);
             _ = selected.LoadCoverImageAsync(library);

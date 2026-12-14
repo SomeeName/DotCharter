@@ -6,7 +6,7 @@ namespace DotCharter.Tone.Audio;
 ///     The metronome and clap levels (ABI v53) that
 ///     <see cref="JuceAudioPlaybackService" /> owns. The engine keeps them only
 ///     for its own lifetime, so the service pushes them again onto every engine
-///     it builds (<c>ReapplyMasterBusStateLocked</c>); an in-place device reopen
+///     it builds (<c>RegisterEngineStateReplays</c>); an in-place device reopen
 ///     keeps the same engine and so keeps them. Also fires the "play now" clicks,
 ///     so every click call of the service goes through one place.
 /// </summary>

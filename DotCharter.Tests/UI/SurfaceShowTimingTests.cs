@@ -1,3 +1,4 @@
+using DotCharter.UI.Diagnostics;
 using DotCharter.UI.Views.Shell;
 
 namespace DotCharter.Tests.UI;

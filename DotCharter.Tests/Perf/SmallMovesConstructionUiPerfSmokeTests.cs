@@ -62,10 +62,13 @@ public sealed class SmallMovesConstructionUiPerfSmokeTests
     public Task StartEndDialog_EveryVariant_ConstructsAttachesAndMeasures(string variant) =>
         HeadlessSessionFixture.Dispatch(() =>
         {
-            // The fakes are English by design; the playhead variant opens the REAL view model so the capture shows the swept culture.
-            object screen = variant == FakeTempoMapOperationScreen.AtPlayheadVariant
-                ? OpenAtPlayhead()
-                : FakeTempoMapOperationScreen.Variants.Single(v => v.Name == variant).Create();
+            // The fakes are English by design; the playhead and first-beat variants open the REAL view model so the capture shows the swept culture.
+            object screen = variant switch
+            {
+                FakeTempoMapOperationScreen.AtPlayheadVariant => OpenReal(TempoMapOperation.InsertMeasuresAtPlayhead),
+                FakeTempoMapOperationScreen.FirstBeatVariant => OpenReal(TempoMapOperation.PutFirstBeatAt),
+                _ => FakeTempoMapOperationScreen.Variants.Single(v => v.Name == variant).Create()
+            };
             var view = new TempoMapOperationDialogView { DataContext = screen };
             Show(view, _ =>
             {
@@ -83,12 +86,12 @@ public sealed class SmallMovesConstructionUiPerfSmokeTests
             }, $"start-end-dialog-{variant}");
         }, CancellationToken.None);
 
-    private static TempoMapOperationViewModel OpenAtPlayhead()
+    private static TempoMapOperationViewModel OpenReal(TempoMapOperation operation)
     {
-        var (maintenance, _) = RecordingProxy.Create<IChartMaintenanceService>();
-        var vm = new TempoMapOperationViewModel(maintenance, new FakeConfigurationService(), LocalizationService.Instance,
+        var (maintenance, _) = RecordingProxy.Create<ITestMaintenance>();
+        var vm = new TempoMapOperationViewModel(maintenance, new ProjectState(), new FakeConfigurationService(), LocalizationService.Instance,
             new FakeAppLogger());
-        vm.Configure(new TempoMapOperationRequest(TempoMapOperation.InsertMeasuresAtPlayhead));
+        vm.Configure(new TempoMapOperationRequest(operation));
         return vm;
     }
 
@@ -146,7 +149,7 @@ public sealed class SmallMovesConstructionUiPerfSmokeTests
                 FakeLocalization.English(), history);
             phrases.Refresh();
             var vm = new SongOverviewViewModel(state, history, logger, FakeLocalization.English(),
-                DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy)
+                DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy, DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Presentation.Dialogs.IDialogs>().Proxy)
             {
                 PhrasesPanel = phrases
             };

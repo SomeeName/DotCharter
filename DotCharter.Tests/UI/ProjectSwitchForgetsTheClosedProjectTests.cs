@@ -3,6 +3,7 @@ using DotCharter.Services.Editing.MultiTrack;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI;
 
@@ -207,7 +208,7 @@ public sealed class ProjectSwitchForgetsTheClosedProjectTests
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, config, FakeLocalization.KeysOnly());
         return new ChartEditorViewModel(
             state, transport, new HistoryService(logger), selection, new TempoService(logger),
-            new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly());
+            new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
     }
 
     private static MultiTrackOverlayViewModel BuildOverlay(

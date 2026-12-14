@@ -65,7 +65,11 @@ public sealed partial class SettingsShellViewModel : ObservableObject, ISettings
         _logger = logger;
 
         BuildRail();
-        TabScreens = [.. _tabs.Where(t => t.Screen is not null && !SettingsRail.Hosted.ContainsKey(t.Key)).Select(t => t.Screen!)];
+        TabScreens =
+        [
+            .. _tabs.Where(t => t.Screen is not null && !SettingsRail.Hosted.ContainsKey(t.Key))
+                .SelectMany(t => t.TrailingScreen is { } trailing ? new[] { t.Screen!, trailing } : [t.Screen!])
+        ];
         CurrentScreens = [];
 
         _resetSection = new AsyncRelayCommand(ResetSectionAsync, () => SelectedTabUnsavedCount > 0);
@@ -75,6 +79,7 @@ public sealed partial class SettingsShellViewModel : ObservableObject, ISettings
 
         foreach (var source in _changes) source.PropertyChanged += OnSourceChanged;
         _session.PropertyChanged += OnSessionChanged;
+        foreach (var links in _tabs.OfType<ISettingsPageLinks>()) links.PageRequested += Select;
         _localization.PropertyChanged += OnLanguageChanged;
 
         if (_items.Count > 0) Select(_items[0]);
@@ -170,6 +175,7 @@ public sealed partial class SettingsShellViewModel : ObservableObject, ISettings
     {
         foreach (var source in _changes) source.PropertyChanged -= OnSourceChanged;
         _session.PropertyChanged -= OnSessionChanged;
+        foreach (var links in _tabs.OfType<ISettingsPageLinks>()) links.PageRequested -= Select;
         _localization.PropertyChanged -= OnLanguageChanged;
     }
 
@@ -196,7 +202,11 @@ public sealed partial class SettingsShellViewModel : ObservableObject, ISettings
         _selected = item;
         item.IsSelected = true;
         ShowPageGroups(item);
-        CurrentScreens = [.. item.Tabs.Where(t => t.Screen is not null).Select(t => t.Screen!)];
+        CurrentScreens =
+        [
+            .. item.Tabs.Where(t => t.Screen is not null).Select(t => t.Screen!),
+            .. item.Tabs.Select(t => t.TrailingScreen).OfType<Type>()
+        ];
         foreach (var tab in PageTabs(item)) (tab as IScreenLifecycle)?.OnShown();
         OnPropertyChanged(nameof(CurrentScreens));
         OnPropertyChanged(nameof(CurrentScreen));

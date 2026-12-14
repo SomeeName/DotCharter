@@ -43,8 +43,12 @@ public sealed class FretHandPositionRule : IArrangementRule
                 }
                 else if (FhpPlacement.IsShiftOnHammerOn(context, level, anchor))
                 {
-                    issues.Add(ArrangementIssues.Make(ArrangementIssueType.AnchorOnHammerOnTarget,
-                        "Validation_AnchorOnHammerOnTarget", aMs, anchor: anchor, args: [anchor.Fret]));
+                    var previous = context.PreviousAnchor(level, anchor.Position)!;
+                    issues.Add(FhpPlacement.PreviousHoldsHammerOn(context, level, anchor)
+                        ? ArrangementIssues.Make(ArrangementIssueType.AnchorOnHammerOnTarget,
+                            "Validation_AnchorOnHammerOnTarget_PreviousHolds", aMs, anchor: anchor, args: [anchor.Fret, previous.Fret])
+                        : ArrangementIssues.Make(ArrangementIssueType.AnchorOnHammerOnTarget,
+                            "Validation_AnchorOnHammerOnTarget", aMs, anchor: anchor, args: [anchor.Fret]));
                 }
 
                 if (anchor.Fret > FretLimits.MaxFret)

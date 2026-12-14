@@ -5,7 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using DotCharter.Tone.Audio.Dsp;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.Controls.Fire;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 using DotCharter.Tone.UI.Views.PlayMode;
@@ -31,7 +31,7 @@ public sealed class RigCabinetEditorUiPerfSmokeTests
         HeadlessSessionFixture.Dispatch(() =>
         {
             var catalogue = Catalogue();
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             var chain = new FakeDspChainService(catalogue);
             using var rig = TestRigBuilders.Pedalboard(chain, new FakeDspTonePresetService(), LocalizationService.Instance);
             rig.AddGear(catalogue.Single(m => m.Id == "namamp"));
@@ -44,7 +44,7 @@ public sealed class RigCabinetEditorUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var unit = model.DockUnit!;
                 Assert.Equal(RigEditorFamily.Cabinet, unit.Family);
                 var cab = Assert.Single(view.GetVisualDescendants().OfType<RigCabinetEditorView>());
@@ -65,7 +65,7 @@ public sealed class RigCabinetEditorUiPerfSmokeTests
                 var combo = cab.GetVisualDescendants().OfType<ComboBox>().Single(c => ReferenceEquals(c.DataContext, rail));
                 Assert.True(combo.IsEffectivelyVisible && combo.Bounds is { Width: > 80, Height: > 16 }, $"cab model rail {combo.Bounds}");
                 rail.SelectedOption = rail.Options[23];
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(23f, cabNode.Params.Single(p => p.Id == "model").Value);
                 Assert.Same(rail.Options[23], combo.SelectedItem);
 
@@ -75,7 +75,7 @@ public sealed class RigCabinetEditorUiPerfSmokeTests
                 Assert.True(add.IsEffectivelyVisible && add.Bounds.Width > 20, $"add a mic {add.Bounds}");
                 Capture(window, "cab-no-mic.png");
                 add.Command!.Execute(null);
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 // …which puts the mic model STRAIGHT AFTER the cab, and keeps the cab open.
                 Assert.Equal(RigDockUnit.MicModuleId, rig.Nodes[rig.Nodes.IndexOf(cabNode) + 1].ModuleTypeId);
@@ -117,7 +117,7 @@ public sealed class RigCabinetEditorUiPerfSmokeTests
                 chips[1].Command!.Execute(null);
                 Assert.Equal(1, mic.MicIndex);
                 Assert.Equal(1, stage.MicType);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Capture(window, "cab-with-mic.png");
             }
             finally { window.Close(); }
@@ -128,7 +128,7 @@ public sealed class RigCabinetEditorUiPerfSmokeTests
         HeadlessSessionFixture.Dispatch(() =>
         {
             var catalogue = Catalogue();
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             var chain = new FakeDspChainService(catalogue);
             using var rig = TestRigBuilders.Pedalboard(chain, new FakeDspTonePresetService(), LocalizationService.Instance);
             rig.AddGear(catalogue.Single(m => m.Id == "namamp"));
@@ -141,7 +141,7 @@ public sealed class RigCabinetEditorUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var unit = model.DockUnit!;
                 Assert.Equal(RigEditorFamily.MicPlacement, unit.Family);
                 var placement = unit.MicPlacement!;
@@ -189,7 +189,7 @@ public sealed class RigCabinetEditorUiPerfSmokeTests
                 Assert.Equal(4, placement.MicIndex);
                 Assert.Equal(4, stage.MicType);
                 placement.Angle!.Value = 45f;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Capture(window, "mic-placement.png");
             }
             finally { window.Close(); }
@@ -200,11 +200,6 @@ public sealed class RigCabinetEditorUiPerfSmokeTests
         var metadata = new JuceDspChainService();
         metadata.LoadCatalog();
         return metadata.Catalog;
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var pass = 0; pass < 4; pass++) window.UpdateLayout();
     }
 
     private static void Capture(Window window, string file)

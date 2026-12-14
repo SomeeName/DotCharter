@@ -3,10 +3,12 @@ namespace DotCharter.Services.Editing.Structure;
 /// <summary>Merges authored and imported markers while retaining the target difficulty ceilings.</summary>
 internal static class StructureMarkerMerge
 {
-    public static int MergeInto(Arrangement source, Arrangement target)
+    public static int MergeInto(Arrangement source, Arrangement target) => MergeInto(StructureMarkers(source), source.PhraseInfos, target);
+
+    /// <summary>The merge of <paramref name="markers" /> (the source's structure, perhaps fitted to the target) with the source's phrase infos.</summary>
+    public static int MergeInto(List<EventPoint> markers, IReadOnlyDictionary<string, PhraseInfo> sourceInfos, Arrangement target)
     {
         var changed = new HashSet<FractionalPosition>();
-        var markers = StructureMarkers(source);
         var byPosition = new Dictionary<FractionalPosition, EventPoint>();
         foreach (var existing in target.EventPoints) byPosition.TryAdd(existing.Position, existing);
 
@@ -66,7 +68,7 @@ internal static class StructureMarkerMerge
 
             if (UpdateIterationPhrase(target, marker)) changed.Add(marker.Position);
 
-            if (!source.PhraseInfos.TryGetValue(marker.Phrase, out var info)) continue;
+            if (!sourceInfos.TryGetValue(marker.Phrase, out var info)) continue;
             if (target.PhraseInfos.TryGetValue(marker.Phrase, out var existingInfo))
             {
                 if (existingInfo.Solo == info.Solo) continue;
@@ -82,7 +84,7 @@ internal static class StructureMarkerMerge
         return changed.Count;
     }
 
-    private static List<EventPoint> StructureMarkers(Arrangement source)
+    internal static List<EventPoint> StructureMarkers(Arrangement source)
     {
         var markers = source.EventPoints.Select(marker => new EventPoint
         {
@@ -111,7 +113,7 @@ internal static class StructureMarkerMerge
 
     // Iterations() preserves explicit iterations at occupied positions. Keep them
     // in step with copied editor markers so exports see the copy too.
-    private static bool UpdateIterationPhrase(Arrangement target, EventPoint marker)
+    internal static bool UpdateIterationPhrase(Arrangement target, EventPoint marker)
     {
         var changed = false;
         foreach (var iteration in target.PhraseIterations.Where(i => i.Position == marker.Position))

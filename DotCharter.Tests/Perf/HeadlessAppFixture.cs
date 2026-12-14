@@ -31,7 +31,7 @@ public static class HeadlessSessionFixture
         DotCharter.UI.Views.Shell.PrewarmPacer.QuietWindowMs = 0;
         lock (Gate)
         {
-            AppContext.SetSwitch(DotCharter.UI.App.UseNullAudioPlaybackServiceSwitch, true);
+            AppContext.SetSwitch(DotCharter.UI.AppAudioServices.UseNullAudioPlaybackServiceSwitch, true);
             // Keep the fire-and-forget GitHub update check out of test runs.
             AppContext.SetSwitch(DotCharter.Services.Update.UpdateCheckFlow.DisableStartupCheckSwitch, true);
             // …and the stem cache's one-time WEM-key adoption pass off the real caches.
@@ -107,10 +107,11 @@ public static class HeadlessSessionFixture
         {
             try
             {
+                HeadlessMemoryProbe.RecordReleased();
                 AssertMediaContextBelongsToThisDispatcher();
                 action();
             }
-            finally { DrainAppBackgroundWork(); ReleaseIsolatedApp(); }
+            finally { SettleBackgroundChecks(); DrainAppBackgroundWork(); ReleaseIsolatedApp(); }
             HeadlessStaticLeakGuard.ThrowIfAnyStaticHoldsAReleasedApp();
         }, cancellationToken);
 
@@ -121,10 +122,11 @@ public static class HeadlessSessionFixture
             TResult result;
             try
             {
+                HeadlessMemoryProbe.RecordReleased();
                 AssertMediaContextBelongsToThisDispatcher();
                 result = action();
             }
-            finally { DrainAppBackgroundWork(); ReleaseIsolatedApp(); }
+            finally { SettleBackgroundChecks(); DrainAppBackgroundWork(); ReleaseIsolatedApp(); }
             HeadlessStaticLeakGuard.ThrowIfAnyStaticHoldsAReleasedApp();
             return result;
         }, cancellationToken);
@@ -139,10 +141,11 @@ public static class HeadlessSessionFixture
         {
             try
             {
+                HeadlessMemoryProbe.RecordReleased();
                 AssertMediaContextBelongsToThisDispatcher();
                 await action();
             }
-            finally { DrainAppBackgroundWork(); ReleaseIsolatedApp(); }
+            finally { SettleBackgroundChecks(); DrainAppBackgroundWork(); ReleaseIsolatedApp(); }
             HeadlessStaticLeakGuard.ThrowIfAnyStaticHoldsAReleasedApp();
             return 0;
         }, cancellationToken);
@@ -155,10 +158,11 @@ public static class HeadlessSessionFixture
             TResult result;
             try
             {
+                HeadlessMemoryProbe.RecordReleased();
                 AssertMediaContextBelongsToThisDispatcher();
                 result = await action();
             }
-            finally { DrainAppBackgroundWork(); ReleaseIsolatedApp(); }
+            finally { SettleBackgroundChecks(); DrainAppBackgroundWork(); ReleaseIsolatedApp(); }
             HeadlessStaticLeakGuard.ThrowIfAnyStaticHoldsAReleasedApp();
             return result;
         }, cancellationToken);
@@ -319,6 +323,7 @@ public static class HeadlessSessionFixture
         // drain. They all belong to the app being released.
         if (DispatcherTimersField?.GetValue(Dispatcher.UIThread) is List<DispatcherTimer> timers)
             foreach (var timer in timers.ToArray()) timer.Stop();
+        HeadlessMemoryProbe.MarkReleased();
     }
 
     /// <summary>
@@ -353,6 +358,42 @@ public static class HeadlessSessionFixture
     ///     or above until the queue is quiet. Must be called ON the session's
     ///     dispatch thread.
     /// </summary>
+    /// <summary>
+    ///     Lets every shown shell's background checks land before the app is
+    ///     released (#1785). The inspector's issue pass and the export-readiness
+    ///     project check run on worker threads and hold their view model, and
+    ///     through it the whole app, until their result lands through a
+    ///     dispatcher post. A check still running when the case ended outlived
+    ///     the drain below, so the memory probe's reading at the start of the next
+    ///     dispatch counted the whole released app as kept by the class (about
+    ///     250 MB, only on runs where a check was slow). Waiting here moves that
+    ///     work inside the case. <c>Perf/InspectorCheckReleaseUiPerfSmokeTests</c>
+    ///     holds each check open past its case and fails without this.
+    /// </summary>
+    private static void SettleBackgroundChecks()
+    {
+        try
+        {
+            var clock = Stopwatch.StartNew();
+            foreach (var window in OpenWindows.ToArray())
+            {
+                if (window.DataContext is not DotCharter.UI.ViewModels.Shell.MainWindowViewModel shell) continue;
+                var inspector = shell.Inspector;
+                // Pending is replaced by every new pass, so read it again after each pump.
+                while (!inspector.Issues.Pending.IsCompleted || !inspector.ExportReadiness.ProjectReportPending.IsCompleted)
+                {
+                    if (clock.Elapsed > DrainCap) return;
+                    Dispatcher.UIThread.RunJobs();
+                    Thread.Sleep(1);
+                }
+            }
+        }
+        catch
+        {
+            // Best effort, like the drain: a check that throws is the test's business.
+        }
+    }
+
     private static void DrainAppBackgroundWork()
     {
         var watch = Stopwatch.StartNew();

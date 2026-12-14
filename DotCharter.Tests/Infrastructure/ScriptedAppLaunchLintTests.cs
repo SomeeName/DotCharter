@@ -88,7 +88,7 @@ public sealed class ScriptedAppLaunchLintTests
     internal static List<string> VisibleLaunches(string toolsRoot, Func<string, string> relative)
     {
         var found = new List<string>();
-        var scripts = Directory.EnumerateFiles(toolsRoot, "*", SearchOption.AllDirectories)
+        var scripts = RepoSnapshot.EnumerateFiles(toolsRoot, "*", SearchOption.AllDirectories)
             .Where(f => ScriptExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase));
         foreach (var script in scripts)
         {

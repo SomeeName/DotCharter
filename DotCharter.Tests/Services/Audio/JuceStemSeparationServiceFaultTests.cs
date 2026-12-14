@@ -34,17 +34,7 @@ public sealed class JuceStemSeparationServiceFaultTests : IDisposable
     private readonly string _dir =
         Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "dc-stems-" + Guid.NewGuid().ToString("N"))).FullName;
 
-    private readonly string? _previousModelEnv =
-        Environment.GetEnvironmentVariable("DOTCHARTER_HTDEMUCS_MODEL");
-
-    public void Dispose()
-    {
-        // The env var is process-global; restore it rather than leaving a temp
-        // path behind for whatever runs next in this host. Nothing else in the
-        // suite reads it today, which is the only reason using it is acceptable.
-        Environment.SetEnvironmentVariable("DOTCHARTER_HTDEMUCS_MODEL", _previousModelEnv);
-        BestEffortDelete.Directory(_dir);
-    }
+    public void Dispose() => BestEffortDelete.Directory(_dir);
 
     /// <summary>A backend whose only job is to throw what the wrapper throws.</summary>
     private sealed class ThrowingNative(Exception toThrow) : INativeStemSeparator
@@ -68,11 +58,11 @@ public sealed class JuceStemSeparationServiceFaultTests : IDisposable
         File.WriteAllBytes(input, [0x52, 0x49, 0x46, 0x46]);
         // A model file on disk so ResolveModelPath's pre-flight check passes and
         // the call actually reaches the backend; the env var is the discovery
-        // step that needs no StemModelManager and no user config.
+        // step that needs no StemModelManager and no user config. It is injected, never
+        // set through the process-wide environment variable.
         var model = Path.Combine(_dir, "ggml-model-htdemucs-4s-f16.bin");
         File.WriteAllBytes(model, [0x67, 0x67, 0x6D, 0x6C]);
-        Environment.SetEnvironmentVariable("DOTCHARTER_HTDEMUCS_MODEL", model);
-        return (new JuceStemSeparationService(new FakeAppLogger(), models: null, native), input);
+        return (new JuceStemSeparationService(new FakeAppLogger(), models: null, native, modelPathOverride: model), input);
     }
 
     /// <summary>

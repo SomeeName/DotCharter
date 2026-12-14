@@ -151,13 +151,13 @@ public sealed class HostReconfigurationTests
     public void ChainWorkers_UseTheSerializedOwnershipCheckBeforeEitherBackend()
     {
         var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(),
-            "DotCharter.Tone/Audio/JuceAudioPlaybackService.VstChain.cs"));
-        var worker = source.IndexOf("private void QueueGuitarVstChain", StringComparison.Ordinal);
+            "DotCharter.Tone/Audio/Vst/GuitarVstChain.cs"));
+        var worker = source.IndexOf("public void QueueGuitarVstChain", StringComparison.Ordinal);
         Assert.True(worker >= 0);
         var entered = source.IndexOf("VstChainWork.RunAsync(_vstGate", worker, StringComparison.Ordinal);
         Assert.True(entered >= 0);
         var stale = source.IndexOf("generation == _guitarChainGeneration", entered, StringComparison.Ordinal);
-        var apply = source.IndexOf("ApplySandboxGuitarChainCoreAsync(snapshot)", entered, StringComparison.Ordinal);
+        var apply = source.IndexOf("_applySandbox(snapshot)", entered, StringComparison.Ordinal);
         Assert.True(stale > entered && apply > stale,
             "An older worker must be rejected after acquiring the gate and before applying either backend.");
     }
@@ -166,21 +166,36 @@ public sealed class HostReconfigurationTests
     public void RebuildRecovery_IsCapturedBeforeTeardownAndCompletedAfterReplay()
     {
         var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(),
-            "DotCharter.Tone/Audio/JuceAudioPlaybackService.EngineLifecycle.cs"));
-        var capture = source.IndexOf("_mediaRebuildRecovery.Capture(", StringComparison.Ordinal);
-        var teardown = source.IndexOf("FreeAudioLocked();", StringComparison.Ordinal);
-        var replay = source.IndexOf("MediaRebuildReplay.Replay<", StringComparison.Ordinal);
-        var complete = source.IndexOf("_mediaRebuildRecovery.Complete(", StringComparison.Ordinal);
-        Assert.True(capture >= 0 && teardown > capture && replay > teardown && complete > replay);
+            "DotCharter.Tone/Audio/JuceAudioPlaybackService.cs"));
+        source = source[source.IndexOf("private void ReplaceEngineGated(", StringComparison.Ordinal)..];
+        var capture = source.IndexOf("_media.CaptureForRebuildLocked()", StringComparison.Ordinal);
+        var teardown = source.IndexOf("_media.FreeLocked();", StringComparison.Ordinal);
+        var replay = source.IndexOf("_media.ReplayAfterRebuild(", StringComparison.Ordinal);
+        Assert.True(capture >= 0 && teardown > capture && replay > teardown);
+
+        // The media player takes the recovery with the capture and completes it after the replay.
+        var media = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone/Audio/Engine/MasterMediaPlayer.cs"));
+        var captureBody = media[media.IndexOf("internal RebuildCapture CaptureForRebuildLocked()", StringComparison.Ordinal)..];
+        Assert.Contains("RebuildRecovery.Capture(", captureBody[..captureBody.IndexOf("return new RebuildCapture", StringComparison.Ordinal)],
+            StringComparison.Ordinal);
+        var replayBody = media[media.IndexOf("internal void ReplayAfterRebuild(", StringComparison.Ordinal)..];
+        var replayed = replayBody.IndexOf("MediaRebuildReplay.Replay<", StringComparison.Ordinal);
+        var complete = replayBody.IndexOf("RebuildRecovery.Complete(", StringComparison.Ordinal);
+        Assert.True(replayed >= 0 && complete > replayed);
     }
 
     [Theory]
-    [InlineData("EngineLifecycle")]
-    [InlineData("Sandbox")]
-    public void EffectRehydration_PreservesRequestedOrderInsteadOfDictionaryOrder(string partial)
+    [InlineData("Vst/PluginHost", "_guitarVst.SnapshotLocked()", "SnapshotLocked()")]
+    [InlineData("Vst/PluginHost", "_guitarVst.EntriesLocked()", "EntriesLocked()")]
+    public void EffectRehydration_PreservesRequestedOrderInsteadOfDictionaryOrder(string partial, string call, string snapshot)
     {
-        var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(),
-            $"DotCharter.Tone/Audio/JuceAudioPlaybackService.{partial}.cs"));
-        Assert.Contains(".OrderBy(kv => _guitarChainOrder.IndexOf(kv.Key))", source, StringComparison.Ordinal);
+        var root = TestPaths.RepoRoot();
+        var source = File.ReadAllText(Path.Combine(root, $"DotCharter.Tone/Audio/{partial}.cs"));
+        Assert.Contains(call, source, StringComparison.Ordinal);
+        var chain = File.ReadAllText(Path.Combine(root, "DotCharter.Tone/Audio/Vst/GuitarVstChain.cs"));
+        var start = chain.IndexOf(snapshot + "\n", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"GuitarVstChain no longer declares {snapshot}.");
+        var end = chain.IndexOf(".ToList();", start, StringComparison.Ordinal);
+        Assert.Contains(".OrderBy(kv => _guitarChainOrder.IndexOf(kv.Key))", chain[start..end], StringComparison.Ordinal);
     }
 }

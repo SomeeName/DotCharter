@@ -144,7 +144,7 @@ public sealed class ReleaseLaneLintTests : IDisposable
         // The train (#325): every train that is not docs-only runs the lane in its ONE gate call, beside
         // the gate and headless, before the merge, and on record.
         Assert.Contains("$laneArgs = @('-Gate', '-ReleaseLane') + @(if ($wantHeadless) { '-Headless' })", train, StringComparison.Ordinal);
-        var lane = train.IndexOf("-File $gate @cpuSwitch -Configuration Release @laneArgs -Shards $Shards", StringComparison.Ordinal);
+        var lane = train.IndexOf("-File $gate @cpuSwitch -Configuration Release @laneArgs @sequentialSwitch -Shards $Shards", StringComparison.Ordinal);
         var record = train.IndexOf("$recordPath = Save-GateRecord @recordArgs", StringComparison.Ordinal);
         var merge = train.IndexOf("Invoke-MergeTrainMerges -Prs $info", StringComparison.Ordinal);
         Assert.True(lane > 0 && record > lane && merge > record, "the train must run the release lane before it records the tree and merges.");

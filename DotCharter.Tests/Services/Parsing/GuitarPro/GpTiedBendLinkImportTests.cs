@@ -160,7 +160,7 @@ public sealed class GpTiedBendLinkImportTests
         var path = WriteGpFile(gpif);
         try
         {
-            return new GpImporter().ImportTracksWithMetadata(path, [0]);
+            return new GpImporter(TestChordNaming.Policy).ImportTracksWithMetadata(path, [0]);
         }
         finally
         {
@@ -245,7 +245,8 @@ public sealed class GpTiedBendLinkImportTests
     {
         var level = Assert.Single(ImportGpif(WrittenReleaseScore(releaseOrigin: 50, ghost: false)).Arrangements).Levels[^1];
         var notes = level.Notes.Where(n => n.StringIndex == LeadString).OrderBy(n => n.Position).ToList();
-        Assert.True(notes.Count == 3, Describe(level));
+        // The last tie slides out on its second half only, so it stays two linked sounds.
+        Assert.True(notes.Count == 4, Describe(level));
         Assert.False(notes[0].LinkNext, $"a prebend from another pitch is a new pick: {Describe(level)}");
         Assert.False(notes[1].LinkNext, $"a plain note after a release is a new pick: {Describe(level)}");
     }
@@ -255,8 +256,10 @@ public sealed class GpTiedBendLinkImportTests
     {
         var level = Assert.Single(ImportGpif(WrittenReleaseScore(bent: false)).Arrangements).Levels[^1];
         var notes = level.Notes.Where(n => n.StringIndex == LeadString).OrderBy(n => n.Position).ToList();
-        Assert.True(notes.Count == 3, Describe(level));
-        Assert.All(notes, n => Assert.False(n.LinkNext, $"a ghost note only continues a bend: {Describe(level)}"));
+        // The last tie slides out on its second half only, so it stays two linked sounds.
+        Assert.True(notes.Count == 4, Describe(level));
+        Assert.All(notes.Take(2), n => Assert.False(n.LinkNext, $"a ghost note only continues a bend: {Describe(level)}"));
+        Assert.True(notes[2].LinkNext, $"the held tie links into its slide-out: {Describe(level)}");
     }
 
     private static void AssertLinkedThroughSpacingSaveAndHighway(GpImportResult imported)

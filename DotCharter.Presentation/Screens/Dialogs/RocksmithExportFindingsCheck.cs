@@ -15,9 +15,10 @@ namespace DotCharter.Presentation.Screens.Dialogs;
 ///     too slow for the open path). A newer request makes an older result stale: it is dropped, never applied.
 /// </summary>
 internal sealed class RocksmithExportFindingsCheck(
-    RocksmithExportServices io, IAppLogger logger, Func<bool> isDisposed, Action checkingChanged)
+    RocksmithExportServices io, IAppLogger logger, Func<bool> isDisposed, Action checkingChanged, Func<string?> projectPath)
 {
     private int _request;
+    private SiblingProjectKeys? _siblings;
 
     public bool IsChecking { get; private set; }
 
@@ -25,12 +26,13 @@ internal sealed class RocksmithExportFindingsCheck(
     public Task Ready { get; private set; } = Task.CompletedTask;
 
     /// <summary>Reads nothing on the worker: every input is captured here, on the calling thread (config is cached).</summary>
-    public static Func<IReadOnlyList<ExportValidationFinding>> Work(ChartProject project, AppConfig config, ILibraryIndex library,
-        IReadOnlyList<string> ownPackagePaths, double? audioLengthMs)
+    public Func<IReadOnlyList<ExportValidationFinding>> Work(ChartProject project, AppConfig config, ILibraryIndex library,
+        IReadOnlyList<string> ownPackagePaths, double? audioLengthMs, string typedDlcKey)
     {
         var validator = new ChartExportValidator
         {
-            SixStringProjection = config.RsXmlSixStringProjection, LibraryIndex = library, OwnPackagePaths = ownPackagePaths
+            SixStringProjection = config.RsXmlSixStringProjection, LibraryIndex = library, OwnPackagePaths = ownPackagePaths,
+            SiblingProjects = _siblings ??= new SiblingProjectKeys(projectPath()), TypedDlcKey = typedDlcKey
         };
         return () => validator.Validate(project, audioLengthMs);
     }
@@ -54,7 +56,8 @@ internal sealed class RocksmithExportFindingsCheck(
     {
         if (capture() is not { } work) return;
         var request = ++_request;
-        Set(true);
+        if (IsChecking) checkingChanged();
+        else Set(true);
         Ready = RunAsync(work, apply, request);
     }
 

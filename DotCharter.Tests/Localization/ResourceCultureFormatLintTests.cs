@@ -31,11 +31,11 @@ public sealed class ResourceCultureFormatLintTests
         {
             var directory = Path.Combine(root, project);
             Assert.True(Directory.Exists(directory), $"'{project}' does not exist; the lint is blind.");
-            foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
             {
                 if (IsBuildOutput(file)) continue;
                 scanned++;
-                foreach (var line in ResourceCultureFormatLines(File.ReadAllText(file)))
+                foreach (var line in ResourceCultureFormatLines(RepoSnapshot.ReadAllText(file)))
                     offenders.Add($"{Path.GetRelativePath(root, file).Replace('\\', '/')}:{line}");
             }
         }

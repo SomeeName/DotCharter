@@ -3,6 +3,9 @@ namespace DotCharter.Services.State;
 /// <summary>Sets or clears one bookmark slot, preserving its object and list position on undo.</summary>
 public sealed class SetBookmarkAction : IChartAction, ILinkPolicyAction
 {
+    /// <summary>How many bookmark slots a project has (0 to 9): Edit > Bookmarks' rows and the digit shortcuts.</summary>
+    public const int SlotCount = 10;
+
     private readonly IList<Bookmark> _bookmarks;
     private readonly Bookmark _bookmark;
     private readonly double? _before;

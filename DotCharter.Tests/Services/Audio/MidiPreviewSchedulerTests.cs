@@ -272,10 +272,10 @@ public sealed class MidiPreviewSchedulerTests
     {
         var audio = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone", "Audio");
         var service = string.Concat(PlaybackServiceSourceFiles.All().Select(File.ReadAllText));
-        Assert.Contains("MidiPreviewScheduler.SchedulesOnRenderClock(_instrumentPlugin != null, SandboxInstrumentLoaded, midi)", service);
+        Assert.Contains("MidiPreviewScheduler.SchedulesOnRenderClock(_plugins.HasInProcessInstrument, _plugins.SandboxInstrumentLoaded, midi)", service);
         Assert.DoesNotContain("!SandboxInstrumentLoaded && midi is JuceInstrumentMidiOutput", service);
         Assert.Contains("anchor = new MidiRenderAnchor(frame, sr);", service);
-        Assert.Contains("_midiScheduler.BeginTick(_previewSink, nowMs, _playbackSpeed, anchor)", service);
+        Assert.Contains("_midiScheduler.BeginTick(_previewSink, nowMs, playbackSpeed, anchor)", service);
         Assert.DoesNotContain("_activeMidiNotes", service); // one bookkeeping, the scheduler's
 
         var sink = File.ReadAllText(Path.Combine(audio, "Midi", "JuceInstrumentMidiOutput.cs"));

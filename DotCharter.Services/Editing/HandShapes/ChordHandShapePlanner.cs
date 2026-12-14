@@ -72,7 +72,8 @@ public sealed record PlannedHandShape(
 /// behaviour.</summary>
 /// <param name="SplitRunsOnRests">Break a repeated-strum run wherever a REST separates
 /// two strums, instead of letting the 2-beat merge gap span it — see
-/// <c>GpImportSettings.PreserveShortRests</c>.</param>
+/// <c>GpImportSettings.PreserveShortRests</c>. A rest after a strum marked
+/// <see cref="Chord.Staccato" /> does not break the run: identical staccato strums keep one bar.</param>
 /// <param name="CoverEveryChord">Never plan a bar that leaves its own last chord
 /// outside it. A chord with no sustain and no notated duration has an authored span of
 /// zero, so its bar would end ON its onset and — the span being half-open — cover
@@ -328,8 +329,10 @@ public static class ChordHandShapePlanner
 
         // A REST between two strums ends the run: the bar carries duration, so
         // drawing it across silence tells the player to hold through a rest the tab
-        // explicitly wrote.
-        if (context.Options.SplitRunsOnRests && next.Position.CompareTo(prevEnd) > 0) return HandShapeRunBreak.Rest;
+        // explicitly wrote. Not after a STACCATO strum: the rest is how a staccato is
+        // written, and the hand keeps the grip for the next strum.
+        if (context.Options.SplitRunsOnRests && next.Position.CompareTo(prevEnd) > 0 && !IsMarkedStaccato(prev))
+            return HandShapeRunBreak.Rest;
         if (next.Position.CompareTo(prevEnd + MaxMergeGap) > 0) return HandShapeRunBreak.Gap;
         // A bar someone already placed between the two strums (over nothing, or over
         // notes this level does not have) must not end up inside the merged one...
@@ -408,9 +411,13 @@ public static class ChordHandShapePlanner
         return false;
     }
 
-    /// <summary>A strum written with a value but imported with no sustain: a staccato.</summary>
+    /// <summary>A strum written with a value and either marked staccato or imported with no sustain: a staccato.</summary>
     private static bool IsStaccatoStrike(Chord chord) =>
-        chord.NotationDuration is { Numerator: > 0 } && chord.GetMaxSustain() == FractionalPosition.Zero;
+        chord.NotationDuration is { Numerator: > 0 } && (IsMarkedStaccato(chord) || chord.GetMaxSustain() == FractionalPosition.Zero);
+
+    /// <summary>The strum carries the staccato mark: on the chord, or on every string.</summary>
+    private static bool IsMarkedStaccato(Chord chord) =>
+        chord.Staccato || (chord.ChordNotes.Count > 0 && chord.ChordNotes.All(n => n.Staccato));
 
     /// <summary>
     ///     The chord's authored length: its notated duration (quarter-note units) when
@@ -477,7 +484,8 @@ public static class ChordHandShapePlanner
     {
         foreach (var cn in chord.ChordNotes)
         {
-            if (landings.Contains((chord.Position, cn.StringIndex, cn.Fret)))
+            // A slide-in mark is a landing too: Rocksmith gets a start note that slides into it (RocksmithSlideIns).
+            if (cn.SlideIn != SlideInDirection.None || landings.Contains((chord.Position, cn.StringIndex, cn.Fret)))
                 return true;
         }
 

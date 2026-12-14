@@ -53,8 +53,10 @@ public sealed class WaveformDiskCache
     ///     compares it. The key's signature samples three windows, so a
     ///     same-length edit between them kept serving the old peaks. A version-2
     ///     entry has no hash and reads as a miss, which deletes it.</para>
+    ///     <para>4: the engine drops an MP3's encoder delay, so an MP3's peaks sit
+    ///     39 ms earlier than a version-3 entry for the same file and hash.</para>
     /// </summary>
-    private const int SchemaVersion = 3;
+    internal const int SchemaVersion = 4;
 
     /// <summary>Backstop against a corrupt count field allocating gigabytes:
     /// 16M blocks at <see cref="WaveformSamples.GenerationBlockMs"/> is

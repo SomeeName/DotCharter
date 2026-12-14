@@ -36,6 +36,87 @@
                     <TextBlock Theme="{DynamicResource DlgHintText}" Classes="DlgHint" Margin="{DynamicResource GapTopLg}"
                                Text="{localization:Loc Dialog_GenerateLevels_Hint}" />
 
+                    <!-- Notes / chords per phrase and level, re-read after a run. Fixed
+                         widths keep header and cells in one column; a long ladder scrolls
+                         sideways instead of clipping. -->
+                    <StackPanel x:Name="CountsSection" Margin="{DynamicResource GapTopLg}" Spacing="6">
+                        <TextBlock Theme="{DynamicResource DlgHintText}" Classes="DlgHint"
+                                   Text="{localization:Loc Dialog_GenerateLevels_CountsHint}" />
+                        <TextBlock Theme="{DynamicResource DlgHintText}" Classes="DlgHint" IsVisible="{Binding !HasCounts}"
+                                   Text="{localization:Loc Dialog_GenerateLevels_CountsEmpty}" />
+                        <!-- Phrase names stay put on the left and the level headers on top; only the
+                             cells scroll (CountsScroll), and the code-behind mirrors its offsets into
+                             the other two strips. Rows are a fixed height so the three line up. -->
+                        <Grid x:Name="CountsTable" IsVisible="{Binding HasCounts}" ColumnDefinitions="100,*" RowDefinitions="26,Auto">
+                            <TextBlock Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Theme="{DynamicResource DlgHintText}" Classes="DlgHint"
+                                       Text="{localization:Loc Dialog_GenerateLevels_PhraseColumn}" />
+                            <ScrollViewer x:Name="CountsHeaderScroll" Grid.Row="0" Grid.Column="1" HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding LevelHeaders}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Width="52" Height="26" Padding="0,4,0,0" TextAlignment="Center"
+                                                       Theme="{DynamicResource DlgHintText}" Classes="DlgHint" Text="{Binding}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <ScrollViewer x:Name="CountsNamesScroll" Grid.Row="1" Grid.Column="0" MaxHeight="208"
+                                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+                                <ItemsControl ItemsSource="{Binding CountRows}" Margin="0,0,0,12">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="contracts:ILevelCountRow">
+                                            <TextBlock Height="26" Padding="0,4,6,0" TextTrimming="CharacterEllipsis"
+                                                       Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" Text="{Binding Phrase}"
+                                                       ToolTip.Tip="{Binding Phrase}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <ScrollViewer x:Name="CountsScroll" Grid.Row="1" Grid.Column="1" MaxHeight="208"
+                                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl x:Name="CountsCells" ItemsSource="{Binding CountRows}" Margin="0,0,0,12">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="contracts:ILevelCountRow">
+                                            <ItemsControl ItemsSource="{Binding Cells}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="contracts:ILevelCountCell">
+                                                        <Border Width="52" Height="26" Classes.Marked="{Binding IsMarked}"
+                                                                ToolTip.Tip="{Binding Reason}">
+                                                            <Border.Styles>
+                                                                <Style Selector="Border TextBlock">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+                                                                </Style>
+                                                                <Style Selector="Border.Marked">
+                                                                    <Setter Property="Background" Value="{DynamicResource DlgNoticeFill}" />
+                                                                </Style>
+                                                                <Style Selector="Border.Marked TextBlock">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource WarningColor}" />
+                                                                </Style>
+                                                            </Border.Styles>
+                                                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Text="{Binding Text}" />
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </StackPanel>
+
                     <!-- The dialog STAYS OPEN for the run, so the progress is on
                          screen while the work happens. -->
                     <StackPanel Theme="{DynamicResource DlgBusyPanel}" Classes="DlgBusy" IsVisible="{Binding IsBusy}">
@@ -46,7 +127,7 @@
 
                 <Border Theme="{DynamicResource DialogFooterBorder}" Grid.Row="2" Classes="DialogFooter">
                     <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">
-                        <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
+                        <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{Binding CancelLabel}"
                                 Command="{Binding CancelCommand}" IsCancel="True"
                                 IsEnabled="{Binding !IsBusy}" />
                         <Button Classes="DlgAction Primary" Content="{localization:Loc Action_Generate}"

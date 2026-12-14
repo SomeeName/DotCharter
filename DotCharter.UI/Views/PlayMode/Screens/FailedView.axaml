@@ -48,7 +48,7 @@
                     <TextBlock Theme="{StaticResource ScreenTitleText}" Text="{localization:Loc PlayMode_RockMeter_FailTitle}"
                                Classes="ScreenTitle" Foreground="{DynamicResource DangerColor}" />
                     <Border Theme="{StaticResource HeaderRuleBorder}" Classes="HeaderRule" />
-                    <TextBlock Theme="{StaticResource ScreenSubtitleText}" Text="{Binding FlowSongTitle}" Classes="ScreenSubtitle"
+                    <TextBlock Theme="{StaticResource ScreenSubtitleText}" Text="{Binding GetReady.FlowSongTitle}" Classes="ScreenSubtitle"
                                TextTrimming="CharacterEllipsis"
                                Margin="{StaticResource GapTopXs}" />
                 </StackPanel>
@@ -57,16 +57,16 @@
                            FontSize="{StaticResource FontSizeSm}"
                            Foreground="{DynamicResource TextMuted}" />
                 <Button Theme="{StaticResource FirePrimaryButton}" Classes="PlayMenu FirePrimary Wide" Margin="{StaticResource GapTopSm}"
-                        Command="{Binding RetryFromFailedSectionCommand}"
+                        Command="{Binding Run.RetryFromFailedSectionCommand}"
                         Content="{localization:Loc PlayMode_RockMeter_RetrySection}" />
                 <Grid ColumnDefinitions="*,8,*">
                     <Button Grid.Column="0" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row" HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
-                            Command="{Binding RestartRunCommand}"
+                            Command="{Binding Run.RestartRunCommand}"
                             Content="{localization:Loc PlayMode_RockMeter_RestartSong}" />
                     <Button Grid.Column="2" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row" HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
-                            Command="{Binding AbortToSongSelectCommand}"
+                            Command="{Binding Run.AbortToSongSelectCommand}"
                             Content="{localization:Loc PlayMode_RockMeter_Quit}" />
                 </Grid>
             </StackPanel>

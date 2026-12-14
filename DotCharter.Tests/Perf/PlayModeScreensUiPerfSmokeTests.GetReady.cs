@@ -11,6 +11,7 @@ using DotCharter.Tone.UI.Controls.Fire;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.Views.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf;
 
@@ -26,7 +27,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
         await WithView((view, vm) =>
         {
             EnterGetReady(vm, view);
-            vm.ApplyToneSummary(new RsToneConversionSummary(true, true, 2, 6, 0, [])
+            vm.Tones.ApplyToneSummary(new RsToneConversionSummary(true, true, 2, 6, 0, [])
             { ToneNames = ["clean", "drive"] });
             view.UpdateLayout();
 
@@ -86,8 +87,8 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             AssertLetsTheBackdropThrough(view, "TuningCheckScreenRoot");
 
             // The paths are the chart's, with the chart's own note counts.
-            Assert.Equal(3, vm.FlowArrangements.Count);
-            Assert.All(vm.FlowArrangements, a => Assert.True(a.NoteCount > 0,
+            Assert.Equal(3, vm.GetReady.FlowArrangements.Count);
+            Assert.All(vm.GetReady.FlowArrangements, a => Assert.True(a.NoteCount > 0,
                 $"'{a.Name}' reported {a.NoteCount} notes — the count is not reaching the row"));
 
             var rows = FireRows(Find<ListBox>(view, "GetReadyPathList"));
@@ -96,16 +97,16 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
                 $"a path row laid out as {r.Bounds}"));
 
             // No stems yet ⇒ the amber chip, and no stem rows at all.
-            Assert.False(vm.HasStems);
+            Assert.False(vm.GetReady.HasStems);
             AssertLaidOut(view, "GetReadyNoStemsChip");
             Assert.False(Find(view, "GetReadyStemList").IsVisible);
 
             // Nothing measured on this machine ⇒ NO estimate rather than a guess.
-            Assert.False(vm.HasStemSeparationEstimate);
+            Assert.False(vm.GetReady.HasStemSeparationEstimate);
             Assert.False(Find(view, "GetReadyStemEstimate").IsVisible);
 
             // No approximations ⇒ the amber card is not drawn at all.
-            Assert.False(vm.HasToneApproximations);
+            Assert.False(vm.Tones.HasToneApproximations);
             Assert.False(Find(view, "GetReadyToneWarning").IsVisible);
         }, seedProject: SeedThreeArrangementChart);
     }
@@ -124,20 +125,20 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             EnterGetReady(vm, view);
 
             var audio = new FakeAudioPlaybackService();
-            vm.BackingStems.Add(new StemTrackViewModel(audio, new Stem { Name = "guitar", Volume = 0.8 }, LocalizationService.Instance));
-            vm.BackingStems.Add(new StemTrackViewModel(audio, new Stem { Name = "bass", Volume = 1.0, Muted = true }, LocalizationService.Instance));
-            vm.BackingStems.Add(new StemTrackViewModel(audio, new Stem { Name = "drums", Volume = 1.0 }, LocalizationService.Instance));
-            vm.BackingStems.Add(new StemTrackViewModel(audio, new Stem { Name = "vocals", Volume = 0.6 }, LocalizationService.Instance));
-            vm.HasStems = true;
+            vm.GetReady.BackingStems.Add(new StemTrackViewModel(audio, new Stem { Name = "guitar", Volume = 0.8 }, LocalizationService.Instance));
+            vm.GetReady.BackingStems.Add(new StemTrackViewModel(audio, new Stem { Name = "bass", Volume = 1.0, Muted = true }, LocalizationService.Instance));
+            vm.GetReady.BackingStems.Add(new StemTrackViewModel(audio, new Stem { Name = "drums", Volume = 1.0 }, LocalizationService.Instance));
+            vm.GetReady.BackingStems.Add(new StemTrackViewModel(audio, new Stem { Name = "vocals", Volume = 0.6 }, LocalizationService.Instance));
+            vm.GetReady.HasStems = true;
 
             // A REAL conversion summary, through the real projection.
-            vm.ApplyToneSummary(new RsToneConversionSummary(
+            vm.Tones.ApplyToneSummary(new RsToneConversionSummary(
                     HasTones: true, DspAvailable: true, ToneCount: 2,
                     ApproximatedEffectCount: 6, SkippedEffectCount: 2,
                     Notes: ["clean: phaser folded onto the flanger", "drive: pitch shifter dropped"])
             { ToneNames = ["3doohere_ac", "3doohere_drive"] });
-            vm.ReviewToneApproximationsCommand.Execute(null);
-            vm.StemSeparationEstimateLabel = "~2 MIN";
+            vm.Tones.ReviewToneApproximationsCommand.Execute(null);
+            vm.GetReady.StemSeparationEstimateLabel = "~2 MIN";
             view.UpdateLayout();
 
             AssertLaidOut(view, "GetReadyStemList");
@@ -148,9 +149,9 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             Assert.False(Find(view, "GetReadyNoStemsChip").IsVisible);
 
             // The chips and the review list are the summary's own content.
-            Assert.Equal(2, vm.ToneChips.Count);
-            Assert.Equal(2, vm.ToneApproximationNotes.Count);
-            Assert.True(vm.HasToneApproximations);
+            Assert.Equal(2, vm.Tones.ToneChips.Count);
+            Assert.Equal(2, vm.Tones.ToneApproximationNotes.Count);
+            Assert.True(vm.Tones.HasToneApproximations);
 
             var stemRows = Find(view, "GetReadyStemList").GetVisualDescendants()
                 .OfType<ProgressBar>().ToList();
@@ -172,7 +173,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
         {
             EnterGetReady(vm, view);
 
-            vm.ApplyToneSummary(new RsToneConversionSummary(
+            vm.Tones.ApplyToneSummary(new RsToneConversionSummary(
                     HasTones: true, DspAvailable: true, ToneCount: 2,
                     ApproximatedEffectCount: 0, SkippedEffectCount: 0, Notes: [])
             {
@@ -193,15 +194,15 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
 
             // This host has no tone coordinator, so nothing can take the rig: the
             // chips stay disabled and say nothing.
-            Assert.False(vm.CanEditSongTones);
-            Assert.False(vm.EditSongToneCommand.CanExecute(vm.ToneChips[0]));
+            Assert.False(vm.Tones.CanEditSongTones);
+            Assert.False(vm.Tones.EditSongToneCommand.CanExecute(vm.Tones.ToneChips[0]));
             Assert.False(Find(view, "GetReadyToneEditNote").IsVisible);
 
             // …and with an editor, the hint under the chips lays out.
-            vm.CanEditSongTones = true;
-            vm.SongToneEditNote = "Click a tone to edit it.";
+            vm.Tones.CanEditSongTones = true;
+            vm.Tones.SongToneEditNote = "Click a tone to edit it.";
             view.UpdateLayout();
-            Assert.True(vm.EditSongToneCommand.CanExecute(vm.ToneChips[0]));
+            Assert.True(vm.Tones.EditSongToneCommand.CanExecute(vm.Tones.ToneChips[0]));
             AssertLaidOut(view, "GetReadyToneEditNote");
         }, seedProject: SeedThreeArrangementChart);
     }
@@ -325,7 +326,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             EnterGetReady(vm, view);
 
             var tunerAsked = 0;
-            vm.TunerRequested += () => tunerAsked++;
+            vm.GetReady.TunerRequested += () => tunerAsked++;
 
             view.RaiseEvent(new KeyEventArgs
             {
@@ -353,18 +354,18 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             EnterGetReady(vm, view);
             if (overlay == "rig") vm.ToneRig.IsPedalboardOpen = true;
             else if (overlay == "settings") vm.Settings.IsGameplaySettingsOpen = true;
-            else vm.IsAmpFxOpen = true;
+            else vm.AmpFx.IsOpen = true;
             view.UpdateLayout();
 
             var tunerAsked = 0;
-            vm.TunerRequested += () => tunerAsked++;
+            vm.GetReady.TunerRequested += () => tunerAsked++;
             foreach (var key in new[] { Key.Enter, Key.T })
                 view.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, Source = view });
 
             Assert.Equal(PlayModeScreen.TuningCheck, vm.CurrentScreen);
             Assert.Equal(0, tunerAsked);
             Assert.True(view.Bounds is { Width: > 1, Height: > 1 });
-            Assert.True(vm.TryCloseOverlay());
+            Assert.True(vm.Run.TryCloseOverlay());
             view.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, Source = view });
             Assert.Equal(PlayModeScreen.Countdown, vm.CurrentScreen);
         }, seedProject: SeedThreeArrangementChart);
@@ -442,15 +443,15 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
         {
             EnterGetReady(vm, view);
 
-            var before = vm.GetReadyMeterPolls;
-            vm.PollGetReadyMeters();
-            Assert.Equal(before + 1, vm.GetReadyMeterPolls);
+            var before = vm.GetReady.GetReadyMeterPolls;
+            vm.GetReady.PollGetReadyMeters();
+            Assert.Equal(before + 1, vm.GetReady.GetReadyMeterPolls);
 
             vm.CurrentScreen = PlayModeScreen.SongSelect;
             view.UpdateLayout();
-            var off = vm.GetReadyMeterPolls;
-            vm.PollGetReadyMeters();
-            Assert.Equal(off, vm.GetReadyMeterPolls);
+            var off = vm.GetReady.GetReadyMeterPolls;
+            vm.GetReady.PollGetReadyMeters();
+            Assert.Equal(off, vm.GetReady.GetReadyMeterPolls);
         }, seedProject: SeedThreeArrangementChart);
     }
 
@@ -476,7 +477,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             EnterGetReady(vm, view);
             Assert.False(Find(view, "GetReadyFlowError").IsVisible);
 
-            vm.FlowError = "No input device is open.";
+            vm.GetReady.FlowError = "No input device is open.";
             view.UpdateLayout();
 
             AssertLaidOut(view, "GetReadyFlowError");
@@ -498,7 +499,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
         await WithView((view, vm) =>
         {
             EnterGetReady(vm, view);
-            vm.ApplyToneSummary(new RsToneConversionSummary(
+            vm.Tones.ApplyToneSummary(new RsToneConversionSummary(
                     HasTones: true, DspAvailable: true, ToneCount: 2,
                     ApproximatedEffectCount: 0, SkippedEffectCount: 0, Notes: [])
             { ToneNames = [longTone, "clean"] });
@@ -524,7 +525,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
     /// in, then opens the screen and lays it out.</summary>
     private static void EnterGetReady(PlayModeViewModel vm, PlayModeView view)
     {
-        vm.PreparePrePlay();
+        vm.GetReady.PreparePrePlay();
         vm.CurrentScreen = PlayModeScreen.TuningCheck;
         view.UpdateLayout();
     }

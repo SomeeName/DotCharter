@@ -4,6 +4,7 @@ using DotCharter.Services.Editing.HandShapes;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Tests.Services.Editing.Highway;
 using DotCharter.UI.Input.Tools;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.Input.Tools;
 
@@ -188,7 +189,7 @@ public sealed class HandShapeDrawGestureTests
     {
         public Rig()
         {
-            Gesture = new HandShapeDrawGesture(new FingeringGenerationService(), Mutation.Service);
+            Gesture = new HandShapeDrawGesture(FixedChordNamingPolicy.Default, new FingeringGenerationService(), Mutation.Service);
             Track = new TrackEditorContext(Mutation.Arrangement, Mutation.Selection)
             {
                 Project = Mutation.State.ActiveProject,

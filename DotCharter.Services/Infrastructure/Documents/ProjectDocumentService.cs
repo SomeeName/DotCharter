@@ -110,6 +110,7 @@ public class ProjectDocumentService : IProjectDocumentService
             xml.Warning = message => _logger.Warning(AppLogCategory.Project, message);
             xml.MoverPhrases = config?.RsXmlMoverPhrases ?? false;
             xml.ChordNameOptions = config == null ? DoubleStopNameOptions.Default : NewChordNames.OptionsFor(config);
+            xml.SlideInFretDistance = config?.ExportSlideInFretDistance ?? RocksmithSlideIns.DefaultFretDistance;
         }
         var kind = XmlChartSerializer.GetDocumentKind(destinationPath, project);
         return filePath => WriteChart(filePath, project, audioLengthMs, serializer, kind);
@@ -192,13 +193,13 @@ public class ProjectDocumentService : IProjectDocumentService
         {
             SixStringProjection = config.RsXmlSixStringProjection, MoverPhrases = config.RsXmlMoverPhrases,
             Warning = message => _logger.Warning(AppLogCategory.Project, message),
-            ChordNameOptions = NewChordNames.OptionsFor(config)
+            ChordNameOptions = NewChordNames.OptionsFor(config), SlideInFretDistance = config.ExportSlideInFretDistance
         };
         var otherFormWriter = new RsXmlSongWriter
         {
             SixStringProjection = !config.RsXmlSixStringProjection, MoverPhrases = config.RsXmlMoverPhrases,
             Warning = message => _logger.Warning(AppLogCategory.Project, message),
-            ChordNameOptions = NewChordNames.OptionsFor(config)
+            ChordNameOptions = NewChordNames.OptionsFor(config), SlideInFretDistance = config.ExportSlideInFretDistance
         };
         var fixLowBass = fixLowBassTuning ?? config.ExportFixLowBassTuning;
         var vocalsWriter = new RsXmlVocalsWriter();

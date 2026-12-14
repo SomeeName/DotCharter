@@ -25,7 +25,7 @@
   name" is otherwise completely silent: the marker is placed, it exports, and it
   plays nothing. That was the state of every psarc-opened chart before the loader
   imported tone bodies, and the editor never said a word.
-- **What the chart actually HAS is answered by `Core/Utilities/ChartToneNames`,
+- **What the chart actually HAS is answered by `Core/Labels/ChartToneNames`,
   never re-spelled at the call site.** A tone reaches the rig only when the
   arrangement DECLARES it (`Declared`) and the project owns a BODY for it
   (`HasBody`) — two collections edited in two places whose disagreement fails

@@ -1,6 +1,7 @@
 using AlphaTab;
 using AlphaTab.Importer;
 using DotCharter.Services.Export.Sheet;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
 
@@ -86,7 +87,7 @@ public class AlphaTexIntegrityTests
     private static void AssertBarsSumExactly(
         string because, ChartProject p, Arrangement a, ChartLevel l, IList<BeatMarker> b)
     {
-        var result = AlphaTexExporter.Export(p, a, l, b);
+        var result = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b);
 
         var perBar = new Dictionary<int, int>();
         foreach (var beat in result.BeatMap)
@@ -248,7 +249,7 @@ public class AlphaTexIntegrityTests
         l.Notes.Add(Note(1, 0, 7));
         l.Notes.Add(Note(2, 0, 12));
 
-        var notes = ParseNotes(AlphaTexExporter.Export(p, a, l, b).AlphaTex);
+        var notes = ParseNotes(AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b).AlphaTex);
 
         const int openLowE = 40;
         foreach (var (domainFret, expectedOffset) in new[] { (0, 0), (7, 7), (12, 12) })
@@ -268,7 +269,7 @@ public class AlphaTexIntegrityTests
         l.Notes.Add(Note(0, 0, 3));  // sitting ON the capo -> tab 0
         l.Notes.Add(Note(1, 0, 8));  // five above the capo -> tab 5
 
-        var frets = ParseNotes(AlphaTexExporter.Export(p, a, l, b).AlphaTex).Select(n => n.Fret).ToList();
+        var frets = ParseNotes(AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b).AlphaTex).Select(n => n.Fret).ToList();
 
         Assert.Contains(0d, frets);
         Assert.Contains(5d, frets);
@@ -282,7 +283,7 @@ public class AlphaTexIntegrityTests
         l.Notes.Add(Note(1, 2, 9));
         l.Notes.Add(Note(2, 5, 17));
 
-        var tex = AlphaTexExporter.Export(p, a, l, b).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b).AlphaTex;
 
         Assert.DoesNotContain("\\capo", tex);
         var frets = ParseNotes(tex).Select(n => n.Fret).ToList();
@@ -315,7 +316,7 @@ public class AlphaTexIntegrityTests
         p.Chart.Artist = nasty;
         l.Notes.Add(Note(0, 0, 3));
 
-        var score = Parse(AlphaTexExporter.Export(p, a, l, b).AlphaTex);
+        var score = Parse(AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b).AlphaTex);
 
         Assert.Equal(nasty, score.Title);
         Assert.Equal(nasty, score.SubTitle);
@@ -335,7 +336,7 @@ public class AlphaTexIntegrityTests
         chord.ChordNotes.Add(new ChordNote { StringIndex = 1, Fret = 2 });
         l.Chords.Add(chord);
 
-        var score = Parse(AlphaTexExporter.Export(p, a, l, b).AlphaTex);
+        var score = Parse(AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b).AlphaTex);
 
         var names = (from track in score.Tracks
                      from staff in track.Staves
@@ -367,7 +368,7 @@ public class AlphaTexIntegrityTests
         });
         l.Notes.Add(Note(1, 0, 5));
 
-        var score = Parse(AlphaTexExporter.Export(p, a, l, b).AlphaTex);
+        var score = Parse(AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b).AlphaTex);
 
         var taps = (from track in score.Tracks
                     from staff in track.Staves
@@ -402,7 +403,7 @@ public class AlphaTexIntegrityTests
         chord.ChordNotes.Add(new ChordNote { StringIndex = 4, Fret = 1 });
         l.Chords.Add(chord);
 
-        var score = Parse(AlphaTexExporter.Export(p, a, l, b).AlphaTex);
+        var score = Parse(AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b).AlphaTex);
 
         var fingers = (from track in score.Tracks
                        from staff in track.Staves
@@ -428,7 +429,7 @@ public class AlphaTexIntegrityTests
         p.Chart.SongName = "line one\r\nline two\ttabbed";
         l.Notes.Add(Note(0, 0, 3));
 
-        var score = Parse(AlphaTexExporter.Export(p, a, l, b).AlphaTex);
+        var score = Parse(AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b).AlphaTex);
 
         Assert.Equal("line one  line two tabbed", score.Title);
     }

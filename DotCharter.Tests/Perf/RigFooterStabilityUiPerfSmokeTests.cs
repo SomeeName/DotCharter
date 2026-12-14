@@ -74,7 +74,7 @@ public sealed class RigFooterStabilityUiPerfSmokeTests(ITestOutputHelper output)
         var metadata = new JuceDspChainService();
         metadata.LoadCatalog();
         var catalogue = metadata.Catalog;
-        Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+        NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
 
         var chain = new FakeDspChainService(catalogue);
         using var rig = TestRigBuilders.Pedalboard(chain, new FakeDspTonePresetService(), LocalizationService.Instance);
@@ -535,7 +535,7 @@ public sealed class RigFooterStabilityUiPerfSmokeTests(ITestOutputHelper output)
         // The FOLD half is about the family faces, which a module without a
         // faceplate opens; one with a face is edited on the board and its dock is
         // the inspector (RigDockUnit.EditorFamilyFor), which scrolls by design.
-        DotCharter.Tone.UI.Controls.Dsp.RigFaceplates.SuppressedForTests = true;
+        DotCharter.Tone.UI.Logic.RigFaceplates.SuppressedForTests = true;
         try
         {
             await HeadlessSessionFixture.Dispatch(() => WithRig((view, _, rig, window) =>
@@ -618,7 +618,7 @@ public sealed class RigFooterStabilityUiPerfSmokeTests(ITestOutputHelper output)
         }
         finally
         {
-            DotCharter.Tone.UI.Controls.Dsp.RigFaceplates.SuppressedForTests = false;
+            DotCharter.Tone.UI.Logic.RigFaceplates.SuppressedForTests = false;
         }
     }
 }

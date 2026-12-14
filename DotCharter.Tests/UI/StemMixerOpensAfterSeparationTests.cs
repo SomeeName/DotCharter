@@ -35,7 +35,7 @@ public sealed class StemMixerOpensAfterSeparationTests
         var source = ReadShellSource("MainWindowViewModel.cs");
 
         Assert.Matches(new Regex(@"StemSeparation\.StemsApplied\s*\+=\s*OnStemsApplied;"), source);
-        Assert.Matches(new Regex(@"void\s+OnStemsApplied\(\)\s*(\{\s*IsStemMixerVisible\s*=\s*true;\s*\}|=>\s*IsStemMixerVisible\s*=\s*true;)"), source);
+        Assert.Matches(new Regex(@"void\s+OnStemsApplied\(\)\s*(\{\s*Panels\.IsStemMixerVisible\s*=\s*true;\s*\}|=>\s*Panels\.IsStemMixerVisible\s*=\s*true;)"), source);
     }
 
     private static string ReadShellSource(string fileName)

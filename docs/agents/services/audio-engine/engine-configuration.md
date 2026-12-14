@@ -9,8 +9,8 @@
   enumerates them (0.44).** A fresh engine starts on the native defaults, so
   anything not in `JuceEngineConfig` is gone after a rebuild unless it is
   replayed: MASTER-BUS state in
-  `JuceAudioPlaybackService.ReapplyMasterBusStateLocked`, PER-SEAT state in
-  `AttachPerPlayerStateToEngine`. `EngineRebuildStateReplayTests
+  `JuceAudioPlaybackService.RegisterEngineStateReplays`, PER-SEAT state in
+  `RegisterEngineStateReplays`. `EngineRebuildStateReplayTests
   .EveryEngineSetterTheServiceCalls_IsReplayedByTheRebuild_OrIsExemptWithAReason`
   fails on any that is in neither, unless it is on the exemption list with a
   sentence naming what re-derives it. That list is the thing to extend, never
@@ -36,7 +36,7 @@
     a stem has been grouped onto it, so `LoadStemsCore` writes both from
     `_playbackSpeed`/`_pitchShift` immediately after grouping and the rebuild
     re-issues the whole set through `RestoreStemsAfterEngineRebuild`. Replaying
-    them in `ReapplyMasterBusStateLocked` would write a bus a fresh engine has
+    them in `RegisterEngineStateReplays` would write a bus a fresh engine has
     not got. **A companion test fails on a STALE exemption** — one naming a
     member the service no longer writes, which would sit there excusing the
     write on the day something re-introduces it.
@@ -59,7 +59,7 @@
   `MasterLimiterCeilingDb`, clamped to the native [−24, 0] dBFS; a NON-FINITE
   ceiling is REJECTED native-side rather than clamped, so it falls back to the
   shipped −0.3 dB here) and pushes it through `ApplyMasterLimiter`, and
-  `ReapplyMasterBusStateLocked` replays it on every rebuild. **Anything that
+  `RegisterEngineStateReplays` replays it on every rebuild. **Anything that
   caches `OutputLatencySamples` must re-read after a toggle** — the delay line is
   only in the path while the stage is on — which is why `ApplyMasterLimiter`
   drops `_latencyCache`. `MasterLimiterOptInTests` pins the derivation, the
@@ -81,9 +81,9 @@
   in the recovery log). Pinned by `EngineRebuildStateReplayTests`.
 
 - **Every FALLBACK rung keeps the channel COUNTS, and dropping them is not a
-  shrug (2026-09-04).** `BuildEngineAttempts` (pure, pinned by
+  shrug (2026-09-04).** `AudioEngineHost.BuildEngineAttempts` (pure, pinned by
   `Services/Audio/EngineDeviceWiringTests`) is the ladder
-  `CreateEngineWithFallback` walks: the caller's own config, then default-ASIO,
+  `AudioEngineHost.CreateWithFallback` walks: the caller's own config, then default-ASIO,
   then WASAPI, then Default. Every rung below the first clears BOTH device ids,
   which sends the native side down
   `initialiseWithDefaultDevices(inputChannels, outputChannels)` — and that reads
@@ -110,8 +110,8 @@
   warnings-as-errors, deleting the invoke is now a build failure.
 
 - **The streaming mirror is given a BARE device name, never the dropdown's
-  label** (`ResolveMirrorDeviceName`). The mirror list is filled from
-  `GetWasapiOutputDevices()`, i.e. from `LabelWasapiModes`, so a device JUCE
+  label** (`Engine/EngineConfigPolicy.ResolveMirrorDeviceName`). The mirror list is filled from
+  `GetWasapiOutputDevices()`, i.e. from `Engine/WasapiDeviceLabels.LabelWasapiModes`, so a device JUCE
   registers under several WASAPI types reaches the config as
   `"Speakers (Realtek) (Exclusive)"`. `MirrorOutput::open` assigns that straight
   to `AudioDeviceSetup.outputDeviceName`, so the open failed with "No such
@@ -144,11 +144,12 @@
   still load-bearing. `IDspChainService` raises
   `NodesChanged` after any add/remove (fired off-lock); `JuceAudioPlaybackService`
   subscribes and, when a `namamp` node appears, does ONE best-effort in-place
-  48 kHz request per engine (`CloneWithSampleRate` → `ApplyEngineConfig`, a
+  48 kHz request per engine (`EngineConfigPolicy.CloneWithSampleRate` → `ApplyEngineConfig`, a
   rate-only delta → `engine.Reconfigure`; off the UI thread via `Task.Run`,
   serialized by `_engineConfigGate`, with active configuration read only after
   taking that gate so an earlier device snapshot cannot undo a settings apply.
-  External-insert rate requests use the same gate and read rule. The guard
+  External-insert rate requests use the same gate and read rule. Both live in
+  `Audio/Engine/DeviceRateRequests`, handed the service's gate. The guard
   `_neuralRateAttempted` is reset on every
   engine (re)create). It NEVER tears the engine down and NEVER writes
   `AppConfig.AudioSampleRate` (transient, re-requested when the tone re-adds
@@ -156,7 +157,7 @@
   the INFORMATIONAL `Nam_ResampledBadge` rather than a warning, and
   `rateMismatch` only fires when the converters could not be built at all.
   **"Never tears the engine down" is only true because of
-  `ApplyEngineConfig(cfg, allowReplaceFallback: false)` — do not drop that
+  `_applyEngineConfig(cfg, allowReplaceFallback: false)` — do not drop that
   argument.** With the default fallback, a device pinned to 44.1 kHz makes
   `Reconfigure` THROW, and the catch answers by destroying and rebuilding the
   whole engine — killing playback, dropping the stems and reloading every VST,

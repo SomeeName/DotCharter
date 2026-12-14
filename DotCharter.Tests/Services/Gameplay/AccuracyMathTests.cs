@@ -76,7 +76,7 @@ public class AccuracyMathTests
 
         var offenders = new List<string>();
         foreach (var file in new[] { root, Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone") }
-                     .SelectMany(r => Directory.EnumerateFiles(r, "*.cs", SearchOption.AllDirectories)))
+                     .SelectMany(r => RepoSnapshot.EnumerateFiles(r, "*.cs", SearchOption.AllDirectories)))
         {
             if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") ||
                 file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))

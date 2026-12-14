@@ -9,6 +9,7 @@ using DotCharter.Tests.Services.Package.DcSong;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
 using DotCharter.UI.ViewModels.Shell;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Shell;
 
@@ -99,11 +100,11 @@ public sealed class ProjectMenuDroppedPackageTests : IDisposable
             var selection = new SelectionService();
             var editor = new ChartEditorViewModel(
                 State, transport, new HistoryService(logger), selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), localization);
+                new TempoService(logger), new TrackContextRegistry(State, selection), localization, FixedChordNamingPolicy.Default);
             var browser = new SongBrowserViewModel(
                 new FakeFileStorageService(), new FakeConfigurationService(), library, logger, Session, State, editor, transport,
                 new DotCharter.Presentation.Dialogs.DialogsSlot(), localization, library, playability: library);
-            var (maintenance, _) = RecordingProxy.Create<IChartMaintenanceService>();
+            var (maintenance, _) = RecordingProxy.Create<ITestMaintenance>();
             var (dialogs, _) = RecordingProxy.Create<DotCharter.Presentation.Dialogs.IDialogs>();
             Menu = new ProjectMenuViewModel(Session, State,
                 new ImportMenuViewModel(logger, ImportMenuViewModelTests.Offer(State, logger), ImportMenuViewModelTests.CleanupOffer()),

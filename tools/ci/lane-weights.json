@@ -1,5 +1,5 @@
 {
-  "_comment": "Per lane, from ONE run of the lanes together (tools/agent/Invoke-Gate.ps1 -Gate -Headless -ReleaseLane -UpdateShardWeights, as Merge-Train.ps1 runs them): seconds = the shards' wall times summed, longest = the longest class. Splits the testhosts between the lanes (tools/ci/GateShards.psm1 Get-LaneShardCounts); a stale file costs balance, never coverage.",
+  "_comment": "Per lane, from ONE run of the lanes together (tools/agent/Invoke-Gate.ps1 -Gate -Headless -ReleaseLane -UpdateShardWeights, as Merge-Train.ps1 runs them): seconds = the shards' wall times summed, longest = the longest class; peakGB + peakMeasured = the biggest testhost peak working set, written ONLY by a measured -UpdateShardWeights run and dated (a hand-typed, undated or stale peak is ignored: 9 GB a testhost, #1695). Splits the testhosts between the lanes (tools/ci/GateShards.psm1 Get-LaneShardCounts); a stale file costs balance, never coverage. A lane without peakGB plans 9 GB a testhost.",
   "lanes": {
     "gate": { "seconds": 690, "longest": 100.2 },
     "headless": { "seconds": 1360, "longest": 136.5 },

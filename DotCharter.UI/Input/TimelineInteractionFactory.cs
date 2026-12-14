@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using DotCharter.UI.Controls.Layers;
 using DotCharter.UI.Input.Tools;
 using DotCharter.UI.ViewModels.Shell;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.UI.Input;
 
@@ -38,6 +39,7 @@ public sealed class TimelineInteractionFactory : ITimelineInteractionFactory
     private readonly IConfigurationService _configService;
     private readonly IFingeringGenerationService _fingeringService;
     private readonly PinnedLabelHitRegistry _pinnedRegistry;
+    private readonly IChordNamingPolicy _chordNaming;
 
     public TimelineInteractionFactory(
         IServiceProvider services,
@@ -46,8 +48,10 @@ public sealed class TimelineInteractionFactory : ITimelineInteractionFactory
         IHistoryService history,
         IConfigurationService configService,
         IFingeringGenerationService fingeringService,
-        PinnedLabelHitRegistry pinnedRegistry)
+        PinnedLabelHitRegistry pinnedRegistry,
+        IChordNamingPolicy chordNaming)
     {
+        _chordNaming = chordNaming;
         _services = services;
         _trackContexts = trackContexts;
         _highwayEditing = highwayEditing;
@@ -99,5 +103,5 @@ public sealed class TimelineInteractionFactory : ITimelineInteractionFactory
     }
 
     public TimelineWheelAdjuster CreateWheelAdjuster() =>
-        new(_highwayEditing, History, _configService, _fingeringService);
+        new(_highwayEditing, History, _configService, _fingeringService, _chordNaming);
 }

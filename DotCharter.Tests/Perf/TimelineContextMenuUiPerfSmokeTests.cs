@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using DotCharter.UI.Controls;
 using DotCharter.UI.Input;
 
@@ -26,7 +25,8 @@ public sealed class TimelineContextMenuUiPerfSmokeTests(ITestOutputHelper output
             var invoked = new List<string>();
             var model = TimelineContextMenuBuilder.ForHandShape(() => invoked.Add("grips"), () => invoked.Add("shapes"), null);
             var rows = model.Select(item => Assert.IsType<MenuItem>(ChartRenderer.Realize(item))).ToArray();
-            Assert.Equal(new[] { "Grips from held notes", "Hand shapes from let ring" }, rows.Select(row => row.Header));
+            var loc = DotCharter.Localization.LocalizationService.Instance;
+            Assert.Equal(new[] { loc["Menu_GripsFromHeldNotes"], loc["Menu_HandShapesFromLetRing"] }, rows.Select(row => row.Header));
             var menu = new ContextMenu();
             foreach (var row in rows) menu.Items.Add(row);
             var host = new Border { Width = 40, Height = 20, ContextMenu = menu };
@@ -35,13 +35,52 @@ public sealed class TimelineContextMenuUiPerfSmokeTests(ITestOutputHelper output
             try
             {
                 menu.Open(host);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 foreach (var row in rows)
                 {
                     Assert.True(row.IsEffectivelyVisible && row.Bounds is { Width: > 1, Height: > 1 });
                     row.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
                 }
                 Assert.Equal(new[] { "grips", "shapes" }, invoked);
+            }
+            finally
+            {
+                menu.Close();
+                window.Close();
+            }
+        }, CancellationToken.None);
+
+    /// <summary>The Phrases row's right-click: Place phrase first with its Shift+P, then "More…", both opened and clickable.</summary>
+    [Fact]
+    public Task ThePhrasesRowMenuOpensWithPlacePhraseFirstAndMoreSecond() =>
+        HeadlessSessionFixture.Dispatch(() =>
+        {
+            var invoked = new List<string>();
+            var model = TimelineContextMenuBuilder.ForPhraseRow(() => invoked.Add("place"), () => invoked.Add("more"),
+                new KeybindConfig().PlacePhrase);
+            var rows = model.Select(item => Assert.IsType<MenuItem>(ChartRenderer.Realize(item))).ToArray();
+            var loc = DotCharter.Localization.LocalizationService.Instance;
+            Assert.Equal(new[] { loc["Timeline_Ctx_PlacePhrase"], loc["Timeline_Ctx_PhraseMore"] }, rows.Select(row => row.Header));
+            Assert.NotNull(rows[0].InputGesture);
+            var menu = new ContextMenu();
+            foreach (var row in rows) menu.Items.Add(row);
+            var host = new Border { Width = 40, Height = 20, ContextMenu = menu };
+            var window = new Window
+            {
+                Width = Slot.Width, Height = Slot.Height, Content = host, Background = UiSweepRunner.ShellBackground(),
+            };
+            window.Show();
+            try
+            {
+                menu.Open(host);
+                HeadlessSettle.Settle(window);
+                Capture(window, "timeline-menu-phrase-row.png");
+                foreach (var row in rows)
+                {
+                    Assert.True(row.IsEffectivelyVisible && row.Bounds is { Width: > 1, Height: > 1 });
+                    row.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                }
+                Assert.Equal(new[] { "place", "more" }, invoked);
             }
             finally
             {
@@ -119,9 +158,9 @@ public sealed class TimelineContextMenuUiPerfSmokeTests(ITestOutputHelper output
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 menu.Open(host);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(menu.IsOpen, "the timeline menu did not open");
 
                 var rows = menu.Items.OfType<MenuItem>().ToList();
@@ -139,17 +178,17 @@ public sealed class TimelineContextMenuUiPerfSmokeTests(ITestOutputHelper output
                 {
                     var unavailable = rows.Single(r => r.Header?.ToString() == DotCharter.Localization.LocalizationService.Instance["Menu_Refret"]);
                     ToolTip.SetIsOpen(unavailable, true);
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     Capture(window, "timeline-menu-unavailable-reason.png");
                     ToolTip.SetIsOpen(unavailable, false);
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                 }
 
                 var groupIndex = 0;
                 foreach (var group in rows.Where(r => onSound && r.Items.OfType<MenuItem>().Any()))
                 {
                     group.Open();
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     var children = group.Items.OfType<MenuItem>().ToList();
                     Assert.True(children.Count >= 3, $"the group '{group.Header}' shows {children.Count} rows");
                     foreach (var child in children)
@@ -160,7 +199,7 @@ public sealed class TimelineContextMenuUiPerfSmokeTests(ITestOutputHelper output
 
                     Capture(window, $"timeline-menu-{name}-group-{groupIndex++}.png");
                     group.Close();
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                 }
             }
             finally
@@ -169,16 +208,6 @@ public sealed class TimelineContextMenuUiPerfSmokeTests(ITestOutputHelper output
                 window.Close();
             }
         }, CancellationToken.None);
-
-    private static void Settle(Window window)
-    {
-        for (var round = 0; round < 3; round++)
-        {
-            for (var pass = 0; pass < 3; pass++) window.UpdateLayout();
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-    }
 
     private static void Capture(Window window, string file)
     {

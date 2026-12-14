@@ -217,6 +217,7 @@ internal static class RsXmlSplitChordMerge
                 LinkNext = note.LinkNext,
                 SlideTo = note.SlideTo,
                 UnpitchedSlide = note.UnpitchedSlide,
+                PickScrape = note.PickScrape,
                 Mute = note.Mute,
                 Hopo = note.Hopo,
                 Harmonic = note.Harmonic,
@@ -302,7 +303,7 @@ internal static class RsXmlSplitChordMerge
         {
             foreach (var shape in level.HandShapes)
             {
-                if (position >= shape.Position && position < shape.EndPosition)
+                if (shape.Covers(position))
                     return true;
             }
 

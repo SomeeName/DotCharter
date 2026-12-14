@@ -34,7 +34,7 @@ public sealed class TimelineMiddlePanUiPerfSmokeTests
         }
 
         vm.CommandPalette.Close();
-        vm.IsGameplayPresentation = false;
+        vm.Panels.IsGameplayPresentation = false;
         vm.SelectedMainTabIndex = 0;
         var previousProject = state.ActiveProject;
         var previousArrangement = state.ActiveArrangement;
@@ -44,7 +44,7 @@ public sealed class TimelineMiddlePanUiPerfSmokeTests
         try
         {
             Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             body(window, NarrowWidthLayout.Named<ChartRenderer>(window, "MainChartRenderer"), vm);
         }
         finally
@@ -95,7 +95,7 @@ public sealed class TimelineMiddlePanUiPerfSmokeTests
             var inline = vm.ShellDialogs.InlineEdit;
             if (section) inline.ShowSection(2000, null);
             else inline.ShowFhp(2000, null);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var overlay = window.GetVisualDescendants().OfType<DotCharter.UI.Views.Editor.InlineEditOverlayView>()
                 .First(v => v.IsEffectivelyVisible);
             var box = overlay.FindControl<TextBox>(section ? "SectionNameBox" : "FhpFretBox")!;
@@ -112,8 +112,8 @@ public sealed class TimelineMiddlePanUiPerfSmokeTests
     public Task Minimap_RejectsNonLeftPressesWithoutPinning(MouseButton button) =>
         HeadlessSessionFixture.Dispatch(() => WithShell((window, renderer, vm) =>
         {
-            vm.IsMinimapVisible = true;
-            NarrowWidthLayout.Settle(window);
+            vm.Panels.IsMinimapVisible = true;
+            HeadlessSettle.Settle(window);
             var map = window.FindControl<MinimapOverviewControl>("MinimapOverview")!;
             Assert.True(map.Bounds is { Width: > 1, Height: > 1 });
             var point = map.TranslatePoint(new Point(100, 10), window)!.Value;
@@ -129,8 +129,8 @@ public sealed class TimelineMiddlePanUiPerfSmokeTests
     public Task Minimap_ReleaseOrCaptureLossDropsExactlyOnePin(bool loseCapture) =>
         HeadlessSessionFixture.Dispatch(() => WithShell((window, renderer, vm) =>
         {
-            vm.IsMinimapVisible = true;
-            NarrowWidthLayout.Settle(window);
+            vm.Panels.IsMinimapVisible = true;
+            HeadlessSettle.Settle(window);
             var map = window.FindControl<MinimapOverviewControl>("MinimapOverview")!;
             var host = (Control)map.Parent!;
             IPointer? pointer = null;
@@ -220,7 +220,7 @@ public sealed class TimelineMiddlePanUiPerfSmokeTests
             {
                 if (section) vm.ShellDialogs.InlineEdit.ShowSection(2000, null);
                 else vm.ShellDialogs.InlineEdit.ShowFhp(2000, null);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 foreach (var y in Rows(renderer))
                 {
                     AssertPanOver(window, renderer, y, move: false, "click");

@@ -9,6 +9,7 @@ public sealed class FakeGpImportScreen : FakeDialog<bool>, IGpImportScreen
 {
     private int _mode;
     private bool _replaceTempoMap;
+    private bool _importToneChanges = true;
 
     private FakeGpImportScreen(IReadOnlyList<IGpTrackRow> tracks, int mode = 0, string oldFile = "", bool isBusy = false,
         string error = "", bool replaceTempoMap = false, bool tempoMapLocked = false)
@@ -33,7 +34,8 @@ public sealed class FakeGpImportScreen : FakeDialog<bool>, IGpImportScreen
         new(FakeVariantNames.Full, Full),
         new(FakeVariantNames.Busy, Busy),
         new(FakeVariantNames.Error, Error),
-        new("TempoMapLocked", TempoMapLocked)
+        new("TempoMapLocked", TempoMapLocked),
+        new("ReplaceMeasures", ReplaceMeasures)
     ];
 
     private static readonly IReadOnlyList<string> Arrangements = ["Lead", "Rhythm", "Bass"];
@@ -71,6 +73,13 @@ public sealed class FakeGpImportScreen : FakeDialog<bool>, IGpImportScreen
         error: "Guitar Pro import failed: the file is not a Guitar Pro 3–7 score.");
 
     /// <summary>Add-new over a project whose beat map is locked: the tempo choice shows off, with why.</summary>
+    /// <summary>Replace-measures: one track, the range showing, no per-track targets.</summary>
+    public static FakeGpImportScreen ReplaceMeasures() => new([new Track("Lead", true, Arrangements, 0)], 3)
+    {
+        RangeFrom = 141,
+        RangeTo = 151
+    };
+
     public static FakeGpImportScreen TempoMapLocked() => new([new Track("Lead", true, Arrangements, 0)], tempoMapLocked: true);
 
     public bool IsAddNewMode
@@ -91,20 +100,58 @@ public sealed class FakeGpImportScreen : FakeDialog<bool>, IGpImportScreen
         set => SetMode(2, value);
     }
 
+    public bool IsReplaceMeasuresMode
+    {
+        get => _mode == 3;
+        set => SetMode(3, value);
+    }
+
+    public bool ShowsMeasureRange => _mode == 3;
+
+    public bool IsReplaceNotesMode
+    {
+        get => _mode == 4;
+        set => SetMode(4, value);
+    }
+
+    public bool ShowsReplaceNotesTarget => _mode == 4;
+
+    public IReadOnlyList<string> ArrangementNames { get; } = ["Lead", "Rhythm", "Bass"];
+
+    public int ReplaceNotesTargetIndex { get; set; }
+
+    public double RangeFrom { get; set; } = 1;
+
+    public double RangeTo { get; set; } = 1;
+
     public bool RequiresOldFile => _mode == 2;
 
     public string OldFilePath { get; }
 
     public ICommand PickOldFileCommand { get; }
 
-    public bool RequiresTargetSelection => _mode != 0;
+    public bool RequiresTargetSelection => _mode is 1 or 2;
 
     public bool ShowsTempoMapChoice => _mode == 0;
+
+    public bool ShowsKeepTabCopy => _mode is 0 or 4;
+
+    public bool KeepTabCopy { get; set; } = true;
+
+    public string TabCopyNote => "";
+
+    public bool HasTabCopyNote => false;
 
     public bool ReplaceTempoMap
     {
         get => _replaceTempoMap;
         set => SetProperty(ref _replaceTempoMap, value);
+    }
+
+    public bool ImportToneChanges
+    {
+        get => _importToneChanges;
+        set => SetProperty(ref _importToneChanges, value);
     }
 
     public bool IsTempoMapLocked { get; }
@@ -128,6 +175,10 @@ public sealed class FakeGpImportScreen : FakeDialog<bool>, IGpImportScreen
         OnPropertyChanged(nameof(IsAddNewMode));
         OnPropertyChanged(nameof(IsTechniqueOnlyMode));
         OnPropertyChanged(nameof(IsDiffCompareMode));
+        OnPropertyChanged(nameof(IsReplaceMeasuresMode));
+        OnPropertyChanged(nameof(ShowsMeasureRange));
+        OnPropertyChanged(nameof(IsReplaceNotesMode));
+        OnPropertyChanged(nameof(ShowsReplaceNotesTarget));
         OnPropertyChanged(nameof(RequiresOldFile));
         OnPropertyChanged(nameof(RequiresTargetSelection));
         OnPropertyChanged(nameof(ShowsTempoMapChoice));

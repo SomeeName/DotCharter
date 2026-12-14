@@ -87,7 +87,7 @@ public sealed class GpBendContinuationChordTests
                 writer.Write(gpif);
             }
 
-            var imported = new GpImporter().ImportTracksWithMetadata(path, [0]);
+            var imported = new GpImporter(TestChordNaming.Policy).ImportTracksWithMetadata(path, [0]);
             return Assert.Single(imported.Arrangements).Levels[^1];
         }
         finally

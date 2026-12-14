@@ -203,8 +203,17 @@ public class EventLayer : ITimelineRenderLayer
 
                 var fill = word.IsSelected || word.IsHovered ? LyricFillEmph : LyricFill;
                 DrawChip(batcher, startX, rc.Ribbon.LyricY, width, fill, word.IsSelected || word.IsHovered);
-                if (word.NeedsReview)
+                if (word.IsUnplaced)
+                {
+                    // A stretch the models could not place: a stronger mark on both edges, so the
+                    // charter sees the whole run at a glance among single doubtful syllables.
+                    batcher.AddRect(startX, pillY, width, 3, LyricUnplacedMark);
+                    batcher.AddRect(startX, pillY + height - 3, width, 3, LyricUnplacedMark);
+                }
+                else if (word.NeedsReview)
+                {
                     batcher.AddRect(startX, pillY + height - 3, width, 3, HudEventBadges.PhraseColor);
+                }
                 // Left out when even a tight inset cannot hold it (LyricPillLayout); a
                 // syllable that began off-screen left keeps its text on the part showing.
                 if (pill.ShowText)
@@ -288,6 +297,7 @@ public class EventLayer : ITimelineRenderLayer
     internal static readonly Color LyricFill = Color.FromArgb(215, 64, 76, 96);     // slate, dimmed
     private static readonly Color LyricFillEmph = Color.FromArgb(240, 88, 102, 124);
     private static readonly Color LyricConnector = Color.FromArgb(200, 88, 102, 124);
+    internal static readonly Color LyricUnplacedMark = Color.FromArgb(255, 226, 78, 78);  // rose red
     // Vocal-phrase region: an indigo-leaning wash behind the syllables — a slate
     // band would read as the same colour as the slate pills and vanish;
     // the hue shift makes the gaps between one phrase's
@@ -428,47 +438,39 @@ public class EventLayer : ITimelineRenderLayer
             return;
         }
 
+        if (isPreview && RowHoverGhost.RowOf(ev.Events) is var ghostRow and not EventRow.None)
+        {
+            DrawHoverGhost(batcher, rc, ghostRow, ev.Section, x);
+            return;
+        }
+
         var emph = ev.IsSelected || ev.IsHovered;
 
-        if (!string.IsNullOrEmpty(ev.Section))
+        if (!string.IsNullOrEmpty(ev.Section) && rc.Ribbon.ShowSections)
         {
-            if (isPreview && ev.Section == "+ Add Tone")
+            // Coloured by NAME, like the song map (SectionColors).
+            DrawDashedVerticalLine(batcher, x,
+                rc.Ribbon.BarBottom(rc.Ribbon.SectionY),
+                (float)rc.Height,
+                ChartEditorConstants.RenderMetrics.EventLineThickness,
+                proposal ? Proposal(150) : SectionColors.DropLine());
+            // Active-section emphasis: the section the playhead is inside
+            // gets the brighter fill. It deliberately wears no underline: a 2 px pink
+            // one read as a stray line.
+            var isActive = _polish && !isPreview && ev.Time == _activeSectionTime;
+            var sectionFill = SectionColors.ChipFill(emphasised: false);
+            var bg = proposal ? Proposal(235)
+                : isPreview
+                    ? Color.FromArgb(150, sectionFill.R, sectionFill.G, sectionFill.B)
+                    : SectionColors.ChipFill(emph || isActive);
+            if (ev.SectionIsEditTarget && !proposal) bg = Replaced(bg);
+            if (!pinnedSection) // shown by its pinned chip
             {
-                if (!rc.Ribbon.ShowTones) return;
-                DrawDashedVerticalLine(batcher, x,
-                    rc.Ribbon.BarBottom(rc.Ribbon.ToneY),
-                    (float)rc.Height,
-                    ChartEditorConstants.RenderMetrics.EventLineThickness, ToneLineCol);
-                var previewBg = Color.FromArgb(150, ToneFill.R, ToneFill.G, ToneFill.B);
-                DrawBadge(batcher, ev.Section, x, rc.Ribbon.ToneY, previewBg, OnColorText);
-            }
-            else
-            {
-                if (!rc.Ribbon.ShowSections) goto AfterSection;
-                // Coloured by NAME, like the song map (SectionColors).
-                DrawDashedVerticalLine(batcher, x,
-                    rc.Ribbon.BarBottom(rc.Ribbon.SectionY),
-                    (float)rc.Height,
-                    ChartEditorConstants.RenderMetrics.EventLineThickness,
-                    proposal ? Proposal(150) : SectionColors.DropLine());
-                // Active-section emphasis: the section the playhead is inside
-                // gets the brighter fill. It deliberately wears no underline: a 2 px pink
-                // one read as a stray line.
-                var isActive = _polish && !isPreview && ev.Time == _activeSectionTime;
-                var sectionFill = SectionColors.ChipFill(emphasised: false);
-                var bg = proposal ? Proposal(235)
-                    : isPreview
-                        ? Color.FromArgb(150, sectionFill.R, sectionFill.G, sectionFill.B)
-                        : SectionColors.ChipFill(emph || isActive);
-                if (ev.SectionIsEditTarget && !proposal) bg = Replaced(bg);
-                if (!pinnedSection) // shown by its pinned chip
-                {
-                    DrawBadge(batcher, RenderStringCache.Upper(ev.Section), x, rc.Ribbon.SectionY,
-                        bg, OnColorText, emph && !isPreview);
-                }
+                DrawBadge(batcher, RenderStringCache.Upper(ev.Section), x, rc.Ribbon.SectionY,
+                    bg, OnColorText, emph && !isPreview);
             }
         }
-    AfterSection:
+
 
         if (!string.IsNullOrEmpty(ev.Phrase) && rc.Ribbon.ShowPhrases)
         {
@@ -485,6 +487,29 @@ public class EventLayer : ITimelineRenderLayer
                 DrawBadge(batcher, ev.Phrase, x, rc.Ribbon.PhraseY, bg, proposal ? OnColorText : OnPhraseText, emph && !isPreview);
         }
     }
+
+    /// <summary>
+    ///     A hover ghost (<see cref="RowHoverGhost" />): a dimmed chip with its label on the row the
+    ///     pointer is over, in that row's colour, and its drop-line — where a click there adds an item.
+    ///     Nothing when the row is not shown.
+    /// </summary>
+    private void DrawHoverGhost(TimelineBatcher batcher, ChartRenderContext rc, EventRow row, string label, float x)
+    {
+        if (!rc.Ribbon.TryRowTop(row, out var rowY)) return;
+        var (fill, text, line) = row switch
+        {
+            EventRow.Tone => (ToneFill, OnColorText, ToneLineCol),
+            EventRow.Section => (SectionColors.ChipFill(emphasised: false), OnColorText, SectionColors.DropLine()),
+            EventRow.Phrase => (PhraseFill, OnPhraseText, PhraseLineCol),
+            _ => (LyricFill, OnColorText, LyricConnector)
+        };
+        DrawDashedVerticalLine(batcher, x, rc.Ribbon.BarBottom(rowY), (float)rc.Height,
+            ChartEditorConstants.RenderMetrics.EventLineThickness, line);
+        DrawBadge(batcher, label, x, rowY, Color.FromArgb(GhostAlpha, fill.R, fill.G, fill.B), text);
+    }
+
+    /// <summary>A ghost chip's fill alpha before it is blended onto the lane: about 60 %.</summary>
+    internal const byte GhostAlpha = 150;
 
     /// <summary>
     /// Event drop-line: one gradient quad fading from the badge's color at

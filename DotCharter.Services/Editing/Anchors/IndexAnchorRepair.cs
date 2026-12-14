@@ -3,10 +3,12 @@ using DotCharter.Services.State;
 namespace DotCharter.Services.Editing.Anchors;
 
 /// <summary>
-///     The two ways to end a disagreement between a grip's index finger and the
+///     The ways to end a disagreement between a grip's index finger and the
 ///     FHP anchor under it (rules E04 and I46): RE-FINGER the sound to a grip of
-///     the same frets that agrees with the anchor, or MOVE the anchor to the fret
-///     the fingering states (<see cref="IndexFret.Nearest" />).
+///     the same frets that agrees with the anchor, WIDEN the anchor on its fret
+///     for a stretch, or MOVE the anchor to
+///     the fret the fingering states (<see cref="IndexFret.Nearest" />). Widening
+///     replaces the move whenever it fits.
 ///     <para>
 /// <b>Re-fingering is the default when the arrangement attests it:</b>
 ///         the same frets fingered by another template whose index the anchor
@@ -33,8 +35,9 @@ namespace DotCharter.Services.Editing.Anchors;
 public sealed class IndexAnchorRepair
 {
     private IndexAnchorRepair(FretAnchor anchor, ChordTemplate template, int? moveAnchorTo, ChordTemplate? refinger,
-        int evidence, List<Chord> chords, List<HandShape> handShapes, bool fromHandShape)
+        int evidence, List<Chord> chords, List<HandShape> handShapes, bool fromHandShape, int? widenTo)
     {
+        WidenTo = widenTo;
         FromHandShape = fromHandShape;
         Anchor = anchor;
         Template = template;
@@ -53,6 +56,13 @@ public sealed class IndexAnchorRepair
 
     /// <summary>The nearest fret the fingering allows, or null when it states no index.</summary>
     public int? MoveAnchorTo { get; }
+
+    /// <summary>The width to widen <see cref="Anchor" /> to on its own fret, or null when widening
+    /// does not make the fingering agree or would change another sound under it.</summary>
+    public int? WidenTo { get; }
+
+    /// <summary>True when the anchor fix is a widening rather than a move.</summary>
+    public bool Widens => WidenTo != null;
 
     /// <summary>The attested grip of the same frets that agrees with the anchor, or null.</summary>
     public ChordTemplate? Refinger { get; }
@@ -91,27 +101,29 @@ public sealed class IndexAnchorRepair
         if (template == null) return null;
 
         var index = IndexFingerPosition.Find(template, arrangement.Capo);
-        if (index is { } stated && stated.Allows(anchor.Fret)) return null;
+        if (index is { } stated && stated.Allows(anchor)) return null;
 
         var move = index?.Nearest(anchor.Fret);
-        if (chord != null && handShape == null && ShapeGrip(arrangement, level, chord, template, anchor.Fret) is { } shapeGrip)
-            return new IndexAnchorRepair(anchor, template, move, shapeGrip, 0, [chord], [], true);
+        var widen = AnchorWidening.Width(arrangement, level, anchor, template);
+        if (chord != null && handShape == null && ShapeGrip(arrangement, level, chord, template, anchor) is { } shapeGrip)
+            return new IndexAnchorRepair(anchor, template, move, shapeGrip, 0, [chord], [], true, widen);
 
-        var (grip, evidence) = AgreeingGrip(arrangement, template, anchor.Fret);
+        var (grip, evidence) = AgreeingGrip(arrangement, template, anchor);
         if (grip == null && move == null) return null;
 
         var (chords, handShapes) = Sounds(level, chord, handShape, templateId);
-        return new IndexAnchorRepair(anchor, template, move, grip, evidence, chords, handShapes, false);
+        return new IndexAnchorRepair(anchor, template, move, grip, evidence, chords, handShapes, false, widen);
     }
 
     /// <summary>
     ///     The template of a hand shape on <paramref name="level" /> over <paramref name="chord" /> that plays
-    ///     <paramref name="template" />'s frets (same arpeggio flavour, another id) with an index an anchor on
-    ///     <paramref name="anchorFret" /> allows, or null. E04 names it in its text and offers it first.
+    ///     <paramref name="template" />'s frets (same arpeggio flavour, another id) with an index
+    ///     <paramref name="anchor" /> allows at its width, or null. E04 names it in its text and offers it first.
     /// </summary>
     public static ChordTemplate? ShapeGrip(Arrangement arrangement, ChartLevel level, Chord chord, ChordTemplate template,
-        int anchorFret)
+        FretAnchor anchor)
     {
+        ArgumentNullException.ThrowIfNull(anchor);
         ArgumentNullException.ThrowIfNull(arrangement);
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(chord);
@@ -123,7 +135,7 @@ public sealed class IndexAnchorRepair
             if (shape.TemplateId < 0 || shape.TemplateId == template.Id || !shape.Covers(chord.Position)) continue;
             if (arrangement.FindChordTemplate(shape.TemplateId) is not { } grip) continue;
             if (!flavour.Matches(grip) || !grip.HasFrets(template.Frets)) continue;
-            if (IndexFingerPosition.Find(grip, arrangement.Capo) is { } index && index.Allows(anchorFret)) return grip;
+            if (IndexFingerPosition.Find(grip, arrangement.Capo) is { } index && index.Allows(anchor)) return grip;
         }
 
         return null;
@@ -131,21 +143,23 @@ public sealed class IndexAnchorRepair
 
     /// <summary>
     ///     The template of <paramref name="shape" />'s frets (same arpeggio flavour, another id) whose
-    ///     index an anchor on <paramref name="anchorFret" /> allows, played most often by a chord under an
+    ///     index <paramref name="anchor" /> allows at its width, played most often by a chord under an
     ///     anchor on that fret, with that count; ties go to the lowest id. (null, 0) when no chord attests one.
     /// </summary>
     public static (ChordTemplate? Grip, int Evidence) AgreeingGrip(Arrangement arrangement, ChordTemplate shape,
-        int anchorFret)
+        FretAnchor anchor)
     {
         ArgumentNullException.ThrowIfNull(arrangement);
         ArgumentNullException.ThrowIfNull(shape);
+        ArgumentNullException.ThrowIfNull(anchor);
+        var anchorFret = anchor.Fret;
 
         var flavour = ArpeggioFlavour.Of(shape);
         Dictionary<int, ChordTemplate>? candidates = null;
         foreach (var t in arrangement.ChordTemplates)
         {
             if (t.Id < 0 || t.Id == shape.Id || !flavour.Matches(t) || !t.HasFrets(shape.Frets)) continue;
-            if (IndexFingerPosition.Find(t, arrangement.Capo) is not { } index || !index.Allows(anchorFret)) continue;
+            if (IndexFingerPosition.Find(t, arrangement.Capo) is not { } index || !index.Allows(anchor)) continue;
             candidates ??= [];
             candidates.TryAdd(t.Id, t);
         }
@@ -176,11 +190,29 @@ public sealed class IndexAnchorRepair
         return (best, bestCount);
     }
 
-    /// <summary>The default fix: <see cref="Refingering" /> when attested, else <see cref="AnchorMove" />.</summary>
-    public IChartAction? Default(ChartLevel level) => PrefersRefinger ? Refingering(level) : AnchorMove(level);
+    /// <summary>The default fix: <see cref="Refingering" /> when attested, else <see cref="AnchorFix" />.</summary>
+    public IChartAction? Default(ChartLevel level) => PrefersRefinger ? Refingering(level) : AnchorFix(level);
 
     /// <summary>The other fix, or null when there is only one.</summary>
-    public IChartAction? Alternative(ChartLevel level) => PrefersRefinger ? AnchorMove(level) : null;
+    public IChartAction? Alternative(ChartLevel level) => PrefersRefinger ? AnchorFix(level) : null;
+
+    /// <summary>True when there is a fix on the anchor's side (a widening or a move).</summary>
+    public bool HasAnchorFix => WidenTo != null || MoveAnchorTo != null;
+
+    /// <summary>The anchor's side of the fix: <see cref="AnchorWiden" /> when it fits, else
+    /// <see cref="AnchorMove" />.</summary>
+    public IChartAction? AnchorFix(ChartLevel level) => Widens ? AnchorWiden(level) : AnchorMove(level);
+
+    /// <summary>Widens <see cref="Anchor" /> to <see cref="WidenTo" /> on its own fret as one action;
+    /// null when widening is not on offer.</summary>
+    public IChartAction? AnchorWiden(ChartLevel level)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        if (WidenTo is not { } width) return null;
+        var widened = Anchor.Clone();
+        widened.Width = width;
+        return new MutateAnchorsAction(level.Anchors, [Anchor], [Anchor.Clone()], [widened]);
+    }
 
     /// <summary>Rebinds <see cref="Chords" /> and <see cref="HandShapes" /> on <paramref name="level" /> onto
     /// <see cref="Refinger" /> as one action; null when no grip is attested.</summary>

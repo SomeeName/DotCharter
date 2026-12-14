@@ -33,6 +33,21 @@ public sealed class ToneDesignerReasonMarkupTests
     }
 
     /// <summary>
+    ///     The reason sits UNDER the Preview toggle, in one column of the footer row. Beside it, it
+    ///     took a whole slot of the row's width, and in German "Play bars" then wrapped to a second
+    ///     line: the footer grew and a 1920×1080 window lost 2 px of the 560 px body.
+    /// </summary>
+    [Fact]
+    public void TheReason_StandsUnderThePreviewToggle_InOneColumn()
+    {
+        var column = Named("PreviewColumn");
+        Assert.Equal("StackPanel", column.Name.LocalName);
+        Assert.Null(Attr(column, "Orientation"));
+        Assert.Same(column, Named("PreviewToggle").Parent);
+        Assert.Same(column, Named("ToneActionReason").Parent);
+    }
+
+    /// <summary>
     ///     What Generate / Import / Add just did is printed BESIDE them. It used
     ///     to appear only inside the IMPORTED TONES card, in the far right
     ///     column and inside a scroller, so pressing Generate in the left rail

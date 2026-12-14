@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using DotCharter.Services.Audio.Coordination;
+using DotCharter.Services.Audio.LivePlay;
 using DotCharter.Tests.Audio.Tonelab;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
 using DotCharter.Tone.Audio.Dsp.Tones;
@@ -21,6 +23,8 @@ public sealed class EditorRocksmithTonePreviewTests : IDisposable
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(60);
     private readonly string _dir = Directory.CreateTempSubdirectory("dotcharter-tonelab-editor-").FullName;
     private readonly ManualTonelabScheduler _scheduler = new();
+    private readonly ManualTonelabScheduler _stall = new();
+    private double _nowMs;
     private readonly List<IDisposable> _owned = [];
 
     public void Dispose()
@@ -197,6 +201,11 @@ public sealed class EditorRocksmithTonePreviewTests : IDisposable
     [Theory]
     [InlineData(GameToneLaunchFailure.SteamNotRunning, "Dialog_Tones_InGameSteamNotRunning")]
     [InlineData(GameToneLaunchFailure.StartFailed, "Dialog_Tones_InGameLaunchFailed")]
+    [InlineData(GameToneLaunchFailure.MirrorFailed, "Dialog_Tones_InGameMirrorFailed")]
+    [InlineData(GameToneLaunchFailure.IniRefused, "Dialog_Tones_InGameIniRefused")]
+    [InlineData(GameToneLaunchFailure.InjectFailed, "Dialog_Tones_InGameInjectFailed")]
+    [InlineData(GameToneLaunchFailure.StartTimedOut, "Dialog_Tones_InGameStartTimedOut")]
+    [InlineData(GameToneLaunchFailure.UnknownGameBuild, "Dialog_Tones_InGameUnknownBuild")]
     public void AFailedStart_ShowsWhyInTheTip_AndTheSwitchCanStillRetry(GameToneLaunchFailure failure, string key)
     {
         var session = new FakeTonelabSession { CanLaunch = true, LastLaunchFailure = failure };
@@ -259,6 +268,120 @@ public sealed class EditorRocksmithTonePreviewTests : IDisposable
         Assert.True(controller.IsDriving);   // the DotCharter rig carries on
     }
 
+    // ---- early send (#1233) -------------------------------------------------
+
+    [Fact]
+    public async Task PlayingTowardAToneChange_SendsItsToneOneLeadEarly_AndTheCrossingSendsNothingMore()
+    {
+        using var game = new TonelabGameMock();
+        var (controller, rocksmith, state) = await Build(game, new TonelabSessionTests.FakeInsert());
+        await StartClean(controller, rocksmith);
+
+        PlayTo(state, 3000, 3770);
+        Assert.Equal(0, _scheduler.Pending);   // 3,770 + 200 is still before the change at 4,000
+        PlayTo(state, 3770, 3850);
+        await Flush(rocksmith);
+
+        Assert.True(state.CurrentTimeMs < 4000);
+        Assert.Equal(2, game.AppliedBodies.Count);
+        Assert.Contains("\"heavy\"", game.AppliedBodies.Last(), StringComparison.Ordinal);
+
+        // The crossing: the coordinator applies 'heavy' and the game already has it.
+        PlayTo(state, 3850, 4100);
+        await Flush(rocksmith);
+        Assert.Equal(2, game.AppliedBodies.Count);
+        Assert.DoesNotContain(game.Commands(), c => c.StartsWith("tone knob", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ASeekBackAfterTheEarlySend_PutsThePlayheadToneBack()
+    {
+        using var game = new TonelabGameMock();
+        var (controller, rocksmith, state) = await Build(game, new TonelabSessionTests.FakeInsert());
+        await StartClean(controller, rocksmith);
+        PlayTo(state, 3000, 3850);
+        await Flush(rocksmith);
+
+        Tick(state, 1000);
+        await Flush(rocksmith);
+
+        Assert.Equal(3, game.AppliedBodies.Count);
+        Assert.Contains("\"clean\"", game.AppliedBodies.Last(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AStopBeforeTheChange_PutsThePlayheadToneBack()
+    {
+        using var game = new TonelabGameMock();
+        var (controller, rocksmith, state) = await Build(game, new TonelabSessionTests.FakeInsert());
+        await StartClean(controller, rocksmith);
+        PlayTo(state, 3000, 3850);
+        await Flush(rocksmith);
+        Assert.Equal(1, _stall.Pending);   // the stop check is armed while the early tone waits for its change
+
+        Volatile.Write(ref _nowMs, _nowMs + GameToneLookahead.StallMs);   // paused: no more ticks
+        _stall.Elapse();
+        await Flush(rocksmith);
+
+        Assert.Equal(3, game.AppliedBodies.Count);
+        Assert.Contains("\"clean\"", game.AppliedBodies.Last(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AToneChangeMovedLater_AfterTheEarlySend_PutsThePlayheadToneBack()
+    {
+        using var game = new TonelabGameMock();
+        var (controller, rocksmith, state) = await Build(game, new TonelabSessionTests.FakeInsert());
+        await StartClean(controller, rocksmith);
+        PlayTo(state, 3000, 3850);
+        await Flush(rocksmith);
+
+        state.ActiveArrangement!.ToneChanges[0].Position = new FractionalPosition(6);
+        controller.Refresh();
+        PlayTo(state, 3850, 3900);
+        await Flush(rocksmith);
+
+        Assert.Equal(3, game.AppliedBodies.Count);
+        Assert.Contains("\"clean\"", game.AppliedBodies.Last(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task InsideALoopThatWrapsBeforeTheChange_TheNextToneIsNotSent()
+    {
+        using var game = new TonelabGameMock();
+        var (controller, rocksmith, state) = await Build(game, new TonelabSessionTests.FakeInsert());
+        await StartClean(controller, rocksmith);
+        state.LoopRegion = new LivePlayLoop(2000, 3900);
+        state.LoopEnabled = true;
+
+        PlayTo(state, 3000, 3890);
+        Tick(state, 2000);
+        PlayTo(state, 2000, 2100);
+
+        Assert.Equal(0, _scheduler.Pending);
+        Assert.Single(game.AppliedBodies);
+    }
+
+    private async Task StartClean(ChartTonePreviewController controller, EditorRocksmithTonePreview rocksmith)
+    {
+        Assert.True(rocksmith.Choose(true));
+        Assert.True(controller.TurnOn());
+        await Flush(rocksmith);
+    }
+
+    /// <summary>Plays at normal speed: a tick every 16 ms of the fake clock.</summary>
+    private void PlayTo(ProjectState state, double from, double to)
+    {
+        for (var play = from; play < to; play += 16) Tick(state, play);
+        Tick(state, to);
+    }
+
+    private void Tick(ProjectState state, double playheadMs)
+    {
+        Volatile.Write(ref _nowMs, _nowMs + 16);
+        state.CurrentTimeMs = playheadMs;
+    }
+
     // ---- helpers ------------------------------------------------------------
 
     private Task<(ChartTonePreviewController, EditorRocksmithTonePreview, ProjectState)> Build(TonelabGameMock game,
@@ -292,7 +415,8 @@ public sealed class EditorRocksmithTonePreviewTests : IDisposable
         var tones = new RsTonePlaybackCoordinator(chain, new DcRigApplier(chain), state, new FakeConfigurationService());
         var logger = new FakeAppLogger();
         var inGame = new TonelabTonePreview(session, EditorRocksmithTonePreview.Validate, new TonelabToneFiles(_dir), _scheduler, logger);
-        var rocksmith = new EditorRocksmithTonePreview(tones, session, FakeLocalization.English(), logger, new TestUiDispatcher(), inGame);
+        var rocksmith = new EditorRocksmithTonePreview(tones, session, FakeLocalization.English(), logger, new TestUiDispatcher(), inGame,
+            () => (long)(Volatile.Read(ref _nowMs) * Stopwatch.Frequency / 1000), _stall);
         var controller = new ChartTonePreviewController(tones, state, FakeLocalization.English(), null, logger, null, rocksmith);
         _owned.Add(controller);
         Assert.True(controller.IsAvailable, controller.UnavailableReasonKey);

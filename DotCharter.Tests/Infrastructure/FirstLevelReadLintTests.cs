@@ -37,7 +37,7 @@ public sealed class FirstLevelReadLintTests
         foreach (var file in files)
         {
             var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-            var text = SourceText.StripCommentsKeepingLines(File.ReadAllText(file));
+            var text = SourceText.StripCommentsKeepingLines(RepoSnapshot.ReadAllText(file));
             foreach (Match match in FirstLevelRead.Matches(text))
             {
                 if (Allowed.ContainsKey(relative)) allowedHits.Add(relative);
@@ -48,7 +48,7 @@ public sealed class FirstLevelReadLintTests
         Assert.True(offenders.Count == 0, LintReport.Of(
             "Product code reads the EASIEST level of an arrangement as if it were the chart:",
             offenders,
-            "use ChartLevels.Hardest(arrangement) (DotCharter.Core/Utilities/ChartLevels.cs), or select by DifficultyIndex."));
+            "use ChartLevels.Hardest(arrangement) (DotCharter.Core/Charts/ChartLevels.cs), or select by DifficultyIndex."));
         Assert.True(Allowed.Keys.All(allowedHits.Contains),
             "an allow-list entry no longer matches anything — delete it: " +
             string.Join(", ", Allowed.Keys.Where(k => !allowedHits.Contains(k))));
@@ -67,7 +67,7 @@ public sealed class FirstLevelReadLintTests
     private static IEnumerable<string> ProductSources(string root) =>
         Directory.EnumerateDirectories(root, "DotCharter.*")
             .Where(d => !Path.GetFileName(d).StartsWith("DotCharter.Tests", StringComparison.Ordinal))
-            .SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
+            .SelectMany(d => RepoSnapshot.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
                         !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"));
 }

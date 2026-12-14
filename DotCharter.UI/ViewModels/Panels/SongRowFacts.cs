@@ -25,7 +25,7 @@ namespace DotCharter.UI.ViewModels.Panels;
 public static class SongRowFacts
 {
     /// <summary>The one tuning that needs nothing done to the guitar. Compared
-    /// against <c>DotCharter.Core.Utilities.TuningNameResolver.Resolve</c>'s canonical name, so it
+    /// against <c>DotCharter.Core.Fretboard.TuningNameResolver.Resolve</c>'s canonical name, so it
     /// is an identifier and not a user-visible string.</summary>
     public const string StandardTuningName = "E Standard";
 
@@ -48,7 +48,7 @@ public static class SongRowFacts
     /// an alarm.</summary>
     public static bool IsNonStandardTuning(string? tuningSummary) =>
         !string.IsNullOrWhiteSpace(tuningSummary) &&
-        !string.Equals(DotCharter.Core.Utilities.TuningNameResolver.Resolve(tuningSummary), StandardTuningName, StringComparison.Ordinal);
+        !string.Equals(DotCharter.Core.Fretboard.TuningNameResolver.Resolve(tuningSummary), StandardTuningName, StringComparison.Ordinal);
 
     /// <summary>Amber-worthy: a non-standard tuning or a capo. Colour is
     /// semantic on the Fire layer, and amber means "this needs your attention

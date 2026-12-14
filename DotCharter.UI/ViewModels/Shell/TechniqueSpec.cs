@@ -30,6 +30,7 @@ public sealed record TechniqueSpec(
     public static readonly TechniqueSpec LinkNext = Flag("Technique_LinkNext", s => s.LinkNext);
     public static readonly TechniqueSpec Vibrato = Flag("Technique_Vibrato", s => s.Vibrato);
     public static readonly TechniqueSpec Tremolo = Flag("Technique_Tremolo", s => s.Tremolo);
+    public static readonly TechniqueSpec LeftHandTap = Flag("Technique_LeftHandTap", s => s.LeftHandTap);
 
     public static readonly TechniqueSpec Picking = PerSound("Technique_Picking", s => s.BassPicking switch
     {
@@ -39,6 +40,14 @@ public sealed record TechniqueSpec(
     });
 
     public static readonly TechniqueSpec Accent = WholeChord("Technique_Accent", n => n.Accent, c => c.Accent);
+    public static readonly TechniqueSpec Staccato = WholeChord("Technique_Staccato", n => n.Staccato, c => c.Staccato);
+
+    public static readonly TechniqueSpec SlideIn = PerSound("Technique_SlideIn", s => s.SlideIn switch
+    {
+        SlideInDirection.FromBelow => "Technique_SlideIn_Below",
+        SlideInDirection.FromAbove => "Technique_SlideIn_Above",
+        _ => null
+    });
     public static readonly TechniqueSpec Ignore = WholeChord("Technique_Ignore", n => n.Ignore, c => c.Ignore);
 
     public static readonly TechniqueSpec PassOtherNotes =

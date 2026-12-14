@@ -62,7 +62,7 @@ public sealed class TimelineLaneTests
     {
         var bare = new RibbonContent(DistinctTones: 1, HasSections: false, HasPhrases: false, HasLyrics: false);
         var layout = RibbonLaneRules.Compose(Visibility(), bare);
-        Assert.Equal(RibbonLanes.Sections | RibbonLanes.MeasureMetadata, layout.Lanes);
+        Assert.Equal(RibbonLanes.Sections | RibbonLanes.MeasureMetadata | RibbonLanes.Tempo | RibbonLanes.TempoOpen, layout.Lanes);
         Assert.Equal(RibbonLaneHiddenReason.Empty,
             RibbonLaneRules.HiddenReason(RibbonLanes.Lyrics, RibbonLanes.All, true, bare));
         Assert.Equal(RibbonLaneHiddenReason.Shown,

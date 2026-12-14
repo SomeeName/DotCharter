@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -21,6 +20,7 @@ using DotCharter.UI.Views.Dialogs;
 using DotCharter.UI.Views.Editor;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -98,27 +98,27 @@ public sealed class LowBBassBoardColourUiPerfSmokeTests
                 var view = new InspectorView { DataContext = vm };
                 window = new Window { Width = 1400, Height = 900, Content = view };
                 window.Show();
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 selection.ClearSelections();
                 selection.SelectedNotes.Add(note);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 vm.Sections.ChooseCommand.Execute(SoundSection.Placement);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertLowBGrey((ChordBoxControl)Named(view, "PlacementBoard"), "the Placement board");
 
                 selection.ClearSelections();
                 selection.SelectedHandShapes.Add(shape);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 vm.Sections.ChooseCommand.Execute(SoundSection.Shape);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertLowBGrey((ChordBoxControl)Named(view, "SoundShapeBoard"), "the Shape board");
 
                 selection.ClearSelections();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 vm.Sections.ChooseCommand.Execute(SoundSection.Library);
                 vm.Library.Selected = vm.Library.Entries.First(e => e.Template.Id == template.Id);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertLowBGrey((ChordBoxControl)Named(view, "SoundLibraryBoard"), "the Library grip");
             }
             finally
@@ -168,7 +168,7 @@ public sealed class LowBBassBoardColourUiPerfSmokeTests
                 window.Show();
                 try
                 {
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     var diagrams = dialog.GetVisualDescendants().OfType<ChordDiagramControl>().ToList();
                     Assert.NotEmpty(diagrams);
                     foreach (var diagram in diagrams) AssertLowBGrey(diagram, name);
@@ -193,9 +193,9 @@ public sealed class LowBBassBoardColourUiPerfSmokeTests
         var element = new Regex(@"<ctl:(\w+)\b[^>]*>", RegexOptions.Singleline);
         var missing = new List<string>();
         var seen = 0;
-        foreach (var file in Directory.EnumerateFiles(views, "*.axaml", SearchOption.AllDirectories))
+        foreach (var file in RepoSnapshot.EnumerateFiles(views, "*.axaml", SearchOption.AllDirectories))
         {
-            foreach (Match m in element.Matches(File.ReadAllText(file)))
+            foreach (Match m in element.Matches(RepoSnapshot.ReadAllText(file)))
             {
                 if (!BoardControls.Contains(m.Groups[1].Value)) continue;
                 seen++;
@@ -247,7 +247,7 @@ public sealed class LowBBassBoardColourUiPerfSmokeTests
                     var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, new FakeConfigurationService(),
                         FakeLocalization.KeysOnly());
                     var editor = new ChartEditorViewModel(state, transport, new HistoryService(logger), selection,
-                        new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly());
+                        new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
                     var renderer = new ChartRenderer { Editor = editor, Transport = transport, PixelsPerMs = 0.2 };
                     var window = new Window { Width = 1200, Height = 360, Content = renderer };
                     window.Show();
@@ -347,16 +347,4 @@ public sealed class LowBBassBoardColourUiPerfSmokeTests
     private static Control Named(Control root, string name) =>
         root.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == name)
         ?? throw new Xunit.Sdk.XunitException($"no control named '{name}' — repoint this test.");
-
-    private static void Settle(Window window)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-
-        Dispatcher.UIThread.RunJobs();
-    }
 }

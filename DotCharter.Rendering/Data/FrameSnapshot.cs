@@ -1,8 +1,9 @@
 // FrameSnapshot: the public per-frame state the renderers read, the per-frame settings and the Update entry point.
 using DotCharter.Rendering.Data.Render;
-using BeatMarker = DotCharter.Core.Domain.Events.BeatMarker;
-using FretAnchor = DotCharter.Core.Domain.Events.FretAnchor;
 using DotCharter.Core.Graphics;
+using BeatMarker = DotCharter.Core.Domain.Events.BeatMarker;
+using Chord = DotCharter.Core.Domain.Guitar.Chord;
+using GuitarNote = DotCharter.Core.Domain.Guitar.GuitarNote;
 
 namespace DotCharter.Rendering.Data;
 
@@ -12,30 +13,37 @@ namespace DotCharter.Rendering.Data;
 ///     uploaders can copy contiguous spans without per-element marshalling.
 /// </summary>
 /// <remarks>
-///     The snapshot is split across partial files for readability:
+///     The snapshot holds the data; the work of filling it lives in collaborators, one per job:
 ///     <list type="bullet">
-///         <item><c>FrameSnapshot.cs</c> — public state + entry point</item>
-///         <item><c>FrameSnapshot.Build.cs</c> — visible-range computation and dispatch</item>
-///         <item><c>FrameSnapshot.Notes.cs</c> — note/chord/bend population</item>
-///         <item>
-///             <c>FrameSnapshot.Events.cs</c> — events, lyrics, tones, templates,
-///             anchors, beats, hand-shapes
-///         </item>
+///         <item><see cref="SnapshotWindowBuilder" /> - visible-range computation and the link-landing walk</item>
+///         <item><see cref="SnapshotSoundProjector" /> - note/chord/bend population</item>
+///         <item><see cref="LinkedTailJoiner" /> - joins linked tails to their targets</item>
+///         <item><see cref="SnapshotEventProjector" /> - events, lyrics, tones and the HUD's active tone</item>
+///         <item><see cref="ChordTemplateProjector" /> - the latched chord-template table</item>
+///         <item><see cref="SnapshotTimelineProjector" /> - anchors, beats, hand shapes</item>
+///         <item><see cref="ShowlightProjector" /> - showlights and the show-light chip</item>
 ///     </list>
+///     They share one <see cref="SnapshotPositionCache" /> and one <see cref="SnapshotSelectionSets" />;
+///     every one is built once with the snapshot, so a frame allocates nothing new.
 /// </remarks>
-public partial class FrameSnapshot
+public class FrameSnapshot
 {
-    private readonly Dictionary<FractionalPosition, double> _positionCache = [];
-    private readonly HashSet<FretAnchor> _selAnchorsCache = [];
-    private readonly HashSet<Chord> _selChordsCache = [];
-    private readonly HashSet<EventPoint> _selEventsCache = [];
-    private readonly HashSet<ToneChange> _selTonesCache = [];
-    private readonly HashSet<HandShape> _selHandShapesCache = [];
-    private readonly HashSet<GuitarNote> _selNotesCache = [];
+    private readonly SnapshotPositionCache _positions = new();
+    private readonly SnapshotSelectionSets _selection = new();
+    private readonly SnapshotEventProjector _events;
+    private readonly ChordTemplateProjector _templates = new();
+    private readonly SnapshotTimelineProjector _timeline;
+    private readonly SnapshotSoundProjector _sounds;
+    private readonly LinkedTailJoiner _tailJoiner = new();
+    private readonly ShowlightProjector _showlights;
 
-    /// <summary>Last applied <see cref="SnapshotUpdateContext.SelectionVersion"/>
-    /// (v0.30 leg b). MinValue forces the first Update to build the sets.</summary>
-    private long _lastSelectionVersion = long.MinValue;
+    public FrameSnapshot()
+    {
+        _events = new SnapshotEventProjector(_positions, _selection);
+        _timeline = new SnapshotTimelineProjector(_positions, _selection);
+        _sounds = new SnapshotSoundProjector(_positions, _selection);
+        _showlights = new ShowlightProjector(_positions);
+    }
 
     public int AnchorCount;
     public RenderAnchor[] Anchors = [];
@@ -118,7 +126,6 @@ public partial class FrameSnapshot
     /// <summary><see cref="Environment.TickCount64"/> when the active tone last
     /// changed — the HUD animates a brief emphasis flash off this.</summary>
     public long ActiveToneChangedTick;
-    private string _activeTonePrev = "";
 
     public int ShowlightCount;
     public RenderShowlight[] Showlights = [];
@@ -246,7 +253,7 @@ public partial class FrameSnapshot
         LivePlayFeedback[LivePlayFeedbackCount++] = ev;
     }
 
-    private static void EnsureCapacity<T>(ref T[] array, int requiredSize)
+    internal static void EnsureCapacity<T>(ref T[] array, int requiredSize)
     {
         if (array.Length < requiredSize)
         {
@@ -255,13 +262,28 @@ public partial class FrameSnapshot
         }
     }
 
-    private double GetCachedPositionMs(FractionalPosition pos, IList<BeatMarker> beats)
+    /// <inheritdoc cref="SnapshotWindowBuilder.BuildSnapshot" />
+    public static void BuildSnapshot(double viewStartMs, double viewEndMs,
+        double currentTimeMs, FrameSnapshot snapshot, SnapshotUpdateContext ctx,
+        HashSet<(long timeMs, int stringIdx)> linkedTargetsBuffer,
+        double visibleRangeBufferMs = RenderingConstants.VisibleRangeBufferMs)
+        => SnapshotWindowBuilder.BuildSnapshot(viewStartMs, viewEndMs, currentTimeMs, snapshot, ctx, linkedTargetsBuffer,
+            visibleRangeBufferMs);
+
+    /// <inheritdoc cref="SnapshotWindowBuilder.CollectLinkTargets" />
+    public static void CollectLinkTargets(IList<GuitarNote> notes, IList<Chord> chords, IList<BeatMarker> beats,
+        int noteFrom, int noteTo, int chordFrom, int chordTo, HashSet<(long timeMs, int stringIdx)> buffer)
+        => SnapshotWindowBuilder.CollectLinkTargets(notes, chords, beats, noteFrom, noteTo, chordFrom, chordTo, buffer);
+
+    /// <summary>Test seam for the unversioned template latch's clock; see <see cref="ChordTemplateProjector.Clock" />.</summary>
+    internal Func<long>? TemplateLatchClock
     {
-        if (_positionCache.TryGetValue(pos, out var cachedValue)) return cachedValue;
-        var computed = pos.GetPositionMs(beats);
-        _positionCache[pos] = computed;
-        return computed;
+        get => _templates.Clock;
+        set => _templates.Clock = value;
     }
+
+    /// <inheritdoc cref="LinkedTailJoiner.JoinLinkedTails" />
+    internal void JoinLinkedTails() => _tailJoiner.JoinLinkedTails(this);
 
     /// <summary>
     ///     Repopulates this snapshot from <paramref name="ctx" />. Re-uses backing
@@ -272,50 +294,9 @@ public partial class FrameSnapshot
     {
         // Force recalculate position cache every frame so dragging the BeatMap
         // instantly pushes notes — the cache is only valid for one frame.
-        _positionCache.Clear();
+        _positions.Clear();
 
-        // Indexed copies — foreach through the interface would box one
-        // enumerator per collection per frame (see SnapshotUpdateContext).
-        // Idle skip (v0.30 leg b): with a versioned context (SelectionVersion
-        // ≥ 0) the six lookup sets are only re-hashed when the version moved —
-        // during playback with a live selection that turns an O(selection)
-        // per-frame cost into a long-compare. Unversioned contexts (−1, the
-        // default) rebuild every frame exactly as before.
-        var selectionUnchanged = ctx.SelectionVersion >= 0 &&
-                                 ctx.SelectionVersion == _lastSelectionVersion;
-        _lastSelectionVersion = ctx.SelectionVersion;
-        if (!selectionUnchanged)
-        {
-            _selNotesCache.Clear();
-            var selNotes = ctx.SelectedNotes;
-            for (var i = 0; i < selNotes.Count; i++)
-                _selNotesCache.Add(selNotes[i]);
-
-            _selChordsCache.Clear();
-            var selChords = ctx.SelectedChords;
-            for (var i = 0; i < selChords.Count; i++)
-                _selChordsCache.Add(selChords[i]);
-
-            _selHandShapesCache.Clear();
-            var selHandShapes = ctx.SelectedHandShapes;
-            for (var i = 0; i < selHandShapes.Count; i++)
-                _selHandShapesCache.Add(selHandShapes[i]);
-
-            _selAnchorsCache.Clear();
-            var selAnchors = ctx.SelectedAnchors;
-            for (var i = 0; i < selAnchors.Count; i++)
-                _selAnchorsCache.Add(selAnchors[i]);
-
-            _selEventsCache.Clear();
-            var selEvents = ctx.SelectedEventPoints;
-            for (var i = 0; i < selEvents.Count; i++)
-                _selEventsCache.Add(selEvents[i]);
-
-            _selTonesCache.Clear();
-            var selTones = ctx.SelectedTones;
-            for (var i = 0; i < selTones.Count; i++)
-                _selTonesCache.Add(selTones[i]);
-        }
+        _selection.Refresh(ctx);
 
         CurrentTimeMs = ctx.CurrentTimeMs;
         Capo = ctx.Capo;
@@ -327,26 +308,26 @@ public partial class FrameSnapshot
         DebugText = ctx.DebugText;
         BendValueCount = 0;
 
-        UpdateEventsAndLyrics(ctx);
-        UpdateTemplates(ctx);
-        UpdateCoreTimeline(ctx);
-        UpdateNotes(ctx.ActiveNotes, ctx.NoteStart, ctx.NoteEnd, ref Notes, out NoteCount, ctx.LinkedTargets,
+        _events.UpdateEventsAndLyrics(this, ctx);
+        _templates.UpdateTemplates(this, ctx);
+        _timeline.UpdateCoreTimeline(this, ctx);
+        _sounds.UpdateNotes(this, ctx.ActiveNotes, ctx.NoteStart, ctx.NoteEnd, ref Notes, out NoteCount, ctx.LinkedTargets,
             ctx.ActiveBeats, ctx);
-        UpdateNotes(ctx.PreviewNotes, 0, ctx.PreviewNotes.Count - 1, ref PreviewNotes, out PreviewNoteCount,
+        _sounds.UpdateNotes(this, ctx.PreviewNotes, 0, ctx.PreviewNotes.Count - 1, ref PreviewNotes, out PreviewNoteCount,
             ctx.LinkedTargets, ctx.ActiveBeats, ctx);
-        UpdateChords(ctx.ActiveChords, ctx.ChordStart, ctx.ChordEnd, ref Chords, out ChordCount, ref ChordNotes,
+        _sounds.UpdateChords(this, ctx.ActiveChords, ctx.ChordStart, ctx.ChordEnd, ref Chords, out ChordCount, ref ChordNotes,
             out ChordNoteCount, ctx.LinkedTargets, ctx.ActiveBeats, ctx);
         JoinLinkedTails();
-        UpdateChords(ctx.PreviewChords, 0, ctx.PreviewChords.Count - 1, ref PreviewChords, out PreviewChordCount,
+        _sounds.UpdateChords(this, ctx.PreviewChords, 0, ctx.PreviewChords.Count - 1, ref PreviewChords, out PreviewChordCount,
             ref PreviewChordNotes, out PreviewChordNoteCount, ctx.LinkedTargets, ctx.ActiveBeats, ctx);
 
-        UpdateNotes(ctx.GhostNotes, ctx.GhostNoteStart, ctx.GhostNoteEnd, ref GhostNotes, out GhostNoteCount,
+        _sounds.UpdateNotes(this, ctx.GhostNotes, ctx.GhostNoteStart, ctx.GhostNoteEnd, ref GhostNotes, out GhostNoteCount,
             ctx.LinkedTargets, ctx.ActiveBeats, ctx, true);
-        UpdateChords(ctx.GhostChords, ctx.GhostChordStart, ctx.GhostChordEnd, ref GhostChords, out GhostChordCount,
+        _sounds.UpdateChords(this, ctx.GhostChords, ctx.GhostChordStart, ctx.GhostChordEnd, ref GhostChords, out GhostChordCount,
             ref GhostChordNotes, out GhostChordNoteCount, ctx.LinkedTargets, ctx.ActiveBeats, ctx, true);
 
-        UpdatePreviewHandShapesAndAnchors(ctx);
-        UpdateSuggestedHandShapes(ctx);
-        UpdateShowlights(ctx);
+        _timeline.UpdatePreviewHandShapesAndAnchors(this, ctx);
+        _timeline.UpdateSuggestedHandShapes(this, ctx);
+        _showlights.UpdateShowlights(this, ctx);
     }
 }

@@ -1,6 +1,7 @@
 using DotCharter.Services.Editing.Catalog;
 using DotCharter.Services.Parsing.Rscp;
 using DotCharter.Tone.Infrastructure.Storage;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Catalog;
 
@@ -20,7 +21,7 @@ public class PhraseCatalogServiceTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private PhraseCatalogService NewService() => new(_dir, new RscpChartSerializer(), _logger);
+    private PhraseCatalogService NewService() => new(FixedChordNamingPolicy.Default, _dir, new RscpChartSerializer(), _logger);
 
     private static Arrangement Source()
     {

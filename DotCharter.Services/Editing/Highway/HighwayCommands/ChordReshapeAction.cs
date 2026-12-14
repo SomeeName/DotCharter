@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.Fingering;
 using DotCharter.Services.Editing.HandShapes;
 using DotCharter.Services.State;
@@ -41,6 +42,7 @@ internal static class ChordReshapeAction
     ///     follows <paramref name="project" />'s song-wide style where the arrangement has none.
     /// </summary>
     public static IChartAction Build(
+        IChordNamingPolicy policy,
         ObservableCollection<Chord> placedChords,
         Arrangement? arrangement,
         ChartProject? project,
@@ -56,7 +58,7 @@ internal static class ChordReshapeAction
         if (arrangement == null || target.TemplateId < 0) return mutate;
 
         var created = new List<ChordTemplate>();
-        newState.TemplateId = ChordTemplateResolver.ResolveForChord(arrangement, newState, created,
+        newState.TemplateId = ChordTemplateResolver.ResolveForChord(policy, arrangement, newState, created,
             ArrangementFingeringStyle.OfSong(project, arrangement)).Id;
 
         // The hand shape over the chord follows it onto the new template, in the same undo node.

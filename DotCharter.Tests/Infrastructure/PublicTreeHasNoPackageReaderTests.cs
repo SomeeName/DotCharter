@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace DotCharter.Tests.Infrastructure;
@@ -91,11 +90,11 @@ public sealed class PublicTreeHasNoPackageReaderTests
 
             if (!ScannedExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase) || LintFiles.Contains(relative)) continue;
 
-            var full = Path.Combine(root, relative);
-            if (!File.Exists(full)) continue; // a file deleted in the work tree
+            var text = RepoSnapshot.RawText(relative);
+            if (text is null) continue; // a file deleted in the work tree
 
             scanned++;
-            hits.AddRange(Scan(relative, File.ReadAllText(full, Encoding.UTF8)).Select(h => (relative, h.Rule, h.Where)));
+            hits.AddRange(Scan(relative, text).Select(h => (relative, h.Rule, h.Where)));
         }
 
         Assert.True(scanned > 1000, $"Only {scanned} tracked text files scanned.");

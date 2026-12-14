@@ -117,4 +117,38 @@ public sealed class NewProjectFolderTests : IDisposable
             Assert.DoesNotContain("Directory.CreateDirectory", source, StringComparison.Ordinal);
         }
     }
+
+    /// <summary>
+    ///     Windows drops a trailing dot or space when it creates a folder. The path
+    ///     handed back must name the folder that is really on disk, or the stems
+    ///     audio lookup refuses it and Separate stems finds no audio.
+    /// </summary>
+    [Theory]
+    [InlineData("Yorushika - Say It.", "Yorushika - Say It")]
+    [InlineData("Yorushika - Say It ", "Yorushika - Say It")]
+    [InlineData("Yorushika - Say It. . ", "Yorushika - Say It")]
+    public void ATrailingDotOrSpace_GivesThePathOfTheRealFolder_AndTheStemsLookupFindsTheAudio(
+        string folderName, string onDisk)
+    {
+        var projectDir = NewProjectFolder.Create(_dir, folderName);
+
+        Assert.Equal(Path.Combine(_dir, onDisk), projectDir);
+        var real = Assert.Single(Directory.EnumerateDirectories(_dir));
+        Assert.Equal(Path.GetFileName(projectDir), Path.GetFileName(real));
+
+        File.WriteAllBytes(Path.Combine(projectDir, "song.ogg"), [1]);
+        var projectPath = Path.Combine(projectDir, "project.dcproj");
+        Assert.NotNull(ProjectAudioLocator.TryResolve(projectPath, "song.ogg"));
+    }
+
+    [Theory]
+    [InlineData(". .")]
+    [InlineData("   ")]
+    public void ANameWithNothingLeft_FallsBack(string folderName)
+    {
+        var projectDir = NewProjectFolder.Create(_dir, folderName);
+
+        Assert.Equal(Path.Combine(_dir, NewProjectFolder.FallbackName), projectDir);
+        Assert.True(Directory.Exists(projectDir));
+    }
 }

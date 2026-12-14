@@ -5,6 +5,7 @@ using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Dialogs;
 
@@ -202,12 +203,12 @@ public sealed class ArrangementSettingsTuningRoundTripTests
             var selection = new SelectionService();
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, config, FakeLocalization.KeysOnly());
             var editor = new ChartEditorViewModel(state, transport, history, selection,
-                new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly())
+                new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default)
             {
                 CurrentChart = project.Chart,
                 ActiveArrangement = arrangement
             };
-            _services = new ChartEditDialogServices(editor, history, state, config, FakeLocalization.English(), logger);
+            _services = new ChartEditDialogServices(editor, history, state, config, FakeLocalization.English(), logger, FixedChordNamingPolicy.Default);
         }
 
         public Arrangement Arrangement { get; }

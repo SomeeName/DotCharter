@@ -4,6 +4,7 @@ using AlphaTab.Model;
 using DotCharter.Tests.Rendering.Headless;
 using DotCharter.Services.Export.Sheet;
 using SkiaSharp;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
 
@@ -50,12 +51,12 @@ public class SheetDurationRenderTests
         var note = level.Notes[0];
 
         note.NotationDuration = new Fraction(1, 2); // eighth
-        var eighthTex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var eighthTex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
         var eighth = await Render(eighthTex);
         using var eighthLease = eighth.Result;
 
         note.NotationDuration = new Fraction(4, 1); // whole
-        var wholeTex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var wholeTex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
         var whole = await Render(wholeTex);
         using var wholeLease = whole.Result;
 

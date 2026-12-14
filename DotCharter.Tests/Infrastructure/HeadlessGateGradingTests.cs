@@ -20,13 +20,14 @@ public sealed class HeadlessGateGradingTests : IDisposable
         var clean = Trx("clean", failures: 0);
         var script = Path.Combine(TestPaths.RepoRoot(), "tools", "agent", "Invoke-Gate.ps1");
         var output = HeadlessShardsModule.Run(_scratch, $$$"""
+            Import-Module '{{{Path.Combine(TestPaths.RepoRoot(), "tools", "ci", "GateShards.psm1")}}}' -Force
             $tokens = $null; $errors = $null
             $ast = [Management.Automation.Language.Parser]::ParseFile('{{{script}}}', [ref]$tokens, [ref]$errors)
-            foreach ($name in @('Complete-HeadlessShardedRun', 'Invoke-HeadlessRaceReruns')) {
+            foreach ($name in @('Complete-HeadlessShardedRun', 'Invoke-HeadlessRaceReruns', 'Invoke-LaneFlakeRetry')) {
                 $fn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true)
                 Invoke-Expression $fn.Extent.Text
             }
-            $repoRoot = '{{{TestPaths.RepoRoot()}}}'; $RaceReruns = 2; $UpdateShardWeights = $false; $MaxFailures = 3
+            $repoRoot = '{{{TestPaths.RepoRoot()}}}'; $RaceReruns = 2; $FlakeRetry = $true; $UpdateShardWeights = $false; $MaxFailures = 3
             $global:Attempts = 0; $global:Recoveries = 0
             function Show-ShardLines { }; function Show-TrxResults { 2 }
             function Save-HeadlessFailureEvidence { '' }; function Read-HeadlessShardWeights { @{} }

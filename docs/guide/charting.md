@@ -281,7 +281,7 @@ Select similar and every saved pattern say what they did in the status bar. Exam
 5. **Vibrato.** Turns vibrato on or off.
 6. **Tremolo.** Turns tremolo picking on or off.
 7. **Bass pop / slap.** Steps each selected bass note through pop, slap and off.
-8. **Accent.** Turns the accent on or off.
+8. **Marks.** Opens the written marks: accent, staccato, slide-in and left-hand tap.
 9. **Ignore.** Turns the ignore flag on or off.
 10. **Pass other notes.** Turns the pass-other-notes flag on or off.
 11. **Same for all.** Works out the next value from the first selected note and gives it to every selected note.
@@ -317,7 +317,7 @@ Each row shows its shortcut and is enabled while something is selected. A row re
 3. **Remove beat.** Removes the beat at the playhead. Only that measure shrinks (4/4 becomes 3/4); every other bar line stays.
 4. **Insert measures.** Inserts whole measures before the measure at the playhead. The dialog picks their time signature and tempo; both start as that measure's.
 5. **Set BPM.** Sets one tempo for every measure.
-6. **Align beat grid.** Moves the beat grid so it lines up with the charted notes.
+6. **Align beat grid.** Moves the beat grid so it lines up with the charted notes. "Start M1 at" moves the whole grid so the first beat lands at the time you type; every note keeps its time. Shift+drag on a beat marker in the timeline does the same move with the mouse.
 7. **Fit tempo to recording.** Moves the beats of an imported tab onto the recording by matching its notes to the audio. Disabled while the chart has no notes.
 8. **Lock beat map.** Protects the beats from being moved by accident.
 <!-- /guide:callouts -->

@@ -25,7 +25,7 @@ public sealed class AutoFixPassOtherNotesTests
     private static ArrangementFixResult Fix(Arrangement arr)
     {
         var result = new ArrangementFixResult();
-        new ArrangementAutoFixService().Fix(arr, result);
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, result);
         return result;
     }
 

@@ -26,12 +26,12 @@ public sealed partial class TonelabSessionConstructionLintTests
         var constructing = 0;
         var scanned = 0;
 
-        foreach (var file in Directory.EnumerateFiles(testRoot, "*.cs", SearchOption.AllDirectories))
+        foreach (var file in RepoSnapshot.EnumerateFiles(testRoot, "*.cs", SearchOption.AllDirectories))
         {
             if (IsExcluded(file)) continue;
 
             scanned++;
-            var code = SourceText.StripComments(File.ReadAllText(file));
+            var code = SourceText.StripComments(RepoSnapshot.ReadAllText(file));
             if (AnyConstruction().IsMatch(code)) constructing++;
             if (Construction().IsMatch(code) && !file.StartsWith(sessionTests, StringComparison.Ordinal))
                 offenders.Add(Path.GetRelativePath(testRoot, file));

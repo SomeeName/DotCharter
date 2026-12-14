@@ -24,7 +24,7 @@ and `DotCharter.UI`.
 ## Community language packs
 
 - `LoadCommunityLanguages(folder)` overlays runtime language packs from
-  `<ConfigRoot>/languages/*.json` (called once at startup in `App.axaml.cs`,
+  `<ConfigRoot>/languages/*.json` (called once at startup in `AppCultureSetup.cs`,
   before `SetConfiguredCulture`). Each file is a **flat JSON object** of
   `"Key": "Value"` pairs; the filename (sans `.json`) is the culture code
   (`fr-FR.json`). An optional reserved `"Language_DisplayName"` key names the

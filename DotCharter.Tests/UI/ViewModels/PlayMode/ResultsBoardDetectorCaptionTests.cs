@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Reflection;
 using System.Resources;
 using DotCharter.Localization;
 using DotCharter.Services.Audio.LivePlay;
@@ -8,6 +7,7 @@ using DotCharter.Services.Gameplay.Profiles;
 using DotCharter.Services.Gameplay.Stats;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 
@@ -134,10 +134,7 @@ public sealed class ResultsBoardDetectorCaptionTests : IDisposable
         vm.CurrentScreen = PlayModeScreen.Playing;
         var bests = new PracticeBests(0, 0, 0, 0);
         var report = new LivePlaySessionReport(result, bests, bests, WasRecorded: true, Song, Lead, []);
-        var method = typeof(PlayModeViewModel).GetMethod("OnSessionCompleted",
-            BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.True(method != null, "PlayModeViewModel.OnSessionCompleted is gone — this test was renamed out of its job");
-        method!.Invoke(vm, [report]);
+        vm.Run.OnSessionCompleted(report);
         Assert.Equal(PlayModeScreen.Results, vm.CurrentScreen);
     }
 

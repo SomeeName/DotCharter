@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:DotCharter.UI.ViewModels.Editor.Inspector"
+             xmlns:events="clr-namespace:DotCharter.Core.Domain.Events;assembly=DotCharter.Core"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3AnnotationsView"
+             x:DataType="inspector:AnnotationsInspectorViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}"
+             Background="{DynamicResource V3Bg}">
+    <!-- The v3 Annotations area (the design's list view): a head with the Open / Resolved / All tabs and Add at playhead,
+         then the list card (a resolve box, the time and the text a line) and the current annotation's detail: its time
+         and state, its type, its text (written on Enter or when the box loses focus), Jump, Resolve and Delete. Add at
+         playhead opens a draft in the detail's place. Every edit is one undo step. -->
+    <Grid RowDefinitions="Auto,*">
+        <Border x:Name="V3AnnHead" BorderBrush="{DynamicResource V3Line}" BorderThickness="0,0,0,1" Padding="10,4" MinHeight="36">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <TextBlock x:Name="V3AnnTitle" Text="{localization:Loc InspectorV2_RailLong_Annot}" FontSize="{StaticResource V3Size13}" FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+                <WrapPanel x:Name="V3AnnHeadTools" Grid.Column="1" ItemSpacing="8" LineSpacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Border x:Name="V3AnnTabs" Theme="{StaticResource V3Well}" Classes="V3Well">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="V3AnnOpenTab" Theme="{StaticResource V3Button}" Classes="seg wide" Classes.on="{Binding IsShowingOpen}"
+                                Content="{Binding OpenCaption}" AutomationProperties.Name="{Binding OpenCaption}" Click="OnFilter" Tag="1" />
+                        <Button x:Name="V3AnnResolvedTab" Theme="{StaticResource V3Button}" Classes="seg wide" Classes.on="{Binding IsShowingResolved}"
+                                Content="{Binding ResolvedCaption}" AutomationProperties.Name="{Binding ResolvedCaption}" Click="OnFilter" Tag="2" />
+                        <Button x:Name="V3AnnAllTab" Theme="{StaticResource V3Button}" Classes="seg wide" Classes.on="{Binding IsShowingAll}"
+                                Content="{Binding AllCaption}" AutomationProperties.Name="{Binding AllCaption}" Click="OnFilter" Tag="0" />
+                    </StackPanel>
+                </Border>
+                <Button x:Name="V3AnnAdd" Theme="{StaticResource V3Button}" Classes="bt p" Command="{Binding StartDraftCommand}"
+                        AutomationProperties.Name="{localization:Loc Notes_AddAtPlayhead}">
+                    <TextBlock Text="{localization:Loc InspectorV3_Ann_Add}" />
+                </Button>
+                </WrapPanel>
+            </Grid>
+        </Border>
+        <ScrollViewer x:Name="V3AnnScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <Grid x:Name="V3AnnBand" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="8">
+                <Border x:Name="V3AnnListCard" Theme="{StaticResource V3Card}" Classes="V3Card" Padding="6" VerticalAlignment="Stretch">
+                    <!-- What sits above the list stays put; on the bottom dock the list scrolls on its own (InspectorV3DetailPlacer.SetColumns). -->
+                    <Grid x:Name="V3AnnListColumn" RowDefinitions="Auto,*" RowSpacing="2">
+                        <StackPanel x:Name="V3AnnListTop" Spacing="2">
+                            <!-- The draft, when the detail opens in the list. -->
+                            <ContentControl x:Name="V3AnnDraftHost" Margin="0,0,0,6" Padding="8" Background="{DynamicResource V3InlineFill}"
+                                            CornerRadius="{StaticResource V3PopupRadius}" IsVisible="False" />
+                        </StackPanel>
+                        <ScrollViewer x:Name="V3AnnListScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="2">
+                                <TextBlock IsVisible="{Binding !HasAnnotations}" Text="{localization:Loc Notes_Empty_Hint}" Foreground="{DynamicResource V3Muted}"
+                                           TextWrapping="Wrap" Margin="8,6" />
+                                <TextBlock IsVisible="{Binding FilterHidesAll}" Text="{localization:Loc Notes_NoMatch}" Foreground="{DynamicResource V3Muted}"
+                                           TextWrapping="Wrap" Margin="8,6" />
+                                <ItemsControl x:Name="V3AnnRows" ItemsSource="{Binding VisibleAnnotations}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="2" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="events:ChartAnnotation">
+                                            <StackPanel>
+                                                <Grid ColumnDefinitions="Auto,*">
+                                                    <Button x:Name="V3AnnRow" Grid.Column="0" Grid.ColumnSpan="2" Theme="{StaticResource V3Button}" Classes="li"
+                                                            Padding="36,4,8,4" Height="NaN" MinHeight="30" HorizontalContentAlignment="Stretch" Click="OnRow"
+                                                            AutomationProperties.Name="{Binding Text}">
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                            <TextBlock Text="{Binding TimeLabel}" FontFamily="{StaticResource FireFontMono}" Foreground="{DynamicResource V3Muted}"
+                                                                       VerticalAlignment="Top" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding !Resolved}" FontWeight="Medium" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Resolved}"
+                                                                       TextDecorations="Strikethrough" Foreground="{DynamicResource V3Muted}" />
+                                                        </Grid>
+                                                    </Button>
+                                                    <CheckBox Theme="{StaticResource V3Check}" Margin="4,1,0,0" VerticalAlignment="Top" IsChecked="{Binding Resolved, Mode=OneWay}"
+                                                              Command="{Binding $parent[v3view:InspectorV3AnnotationsView].((inspector:AnnotationsInspectorViewModel)DataContext).ToggleAnnotationResolvedCommand, FallbackValue={x:Null}}"
+                                                              CommandParameter="{Binding}" AutomationProperties.Name="{localization:Loc Notes_Resolved}"
+                                                              ToolTip.Tip="{localization:Loc Notes_Resolved}" />
+                                                </Grid>
+                                                <!-- The current annotation's detail, when it opens under the line. -->
+                                                <ContentControl x:Name="V3AnnInlineHost" Margin="0,2,0,6" Padding="8" Background="{DynamicResource V3InlineFill}"
+                                                                CornerRadius="{StaticResource V3PopupRadius}" IsVisible="False" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+                <Border x:Name="V3AnnDetailCard" Grid.Column="1" Theme="{StaticResource V3Card}" Classes="V3Card" VerticalAlignment="Stretch" Padding="10,8">
+                    <ScrollViewer x:Name="V3AnnDetailScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                        <ContentControl x:Name="V3AnnBesideHost" VerticalContentAlignment="Stretch" />
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

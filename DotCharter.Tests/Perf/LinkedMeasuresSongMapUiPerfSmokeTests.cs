@@ -9,6 +9,7 @@ using DotCharter.UI;
 using DotCharter.UI.Controls;
 using DotCharter.UI.ViewModels.Editor;
 using Microsoft.Extensions.DependencyInjection;
+using DotCharter.Services.Editing.ChordShapes;
 using static DotCharter.Tests.Core.Linking.LinkFixture;
 
 namespace DotCharter.Tests.Perf;
@@ -116,7 +117,7 @@ public sealed class LinkedMeasuresSongMapUiPerfSmokeTests
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, config, FakeLocalization.KeysOnly());
         var tracks = new TrackContextRegistry(state, selection);
         var editor = new ChartEditorViewModel(state, transport, new HistoryService(logger), selection, new TempoService(logger),
-            tracks, FakeLocalization.KeysOnly());
+            tracks, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         return (editor, h);
     }
 }

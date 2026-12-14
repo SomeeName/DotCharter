@@ -24,7 +24,7 @@
             <StackPanel Spacing="{StaticResource SpaceSm}">
                 <TextBlock Theme="{StaticResource EyebrowText}" Text="{localization:Loc PlayMode_Nav_Play}" Classes="Eyebrow"
                            HorizontalAlignment="Center" />
-                <TextBlock Theme="{StaticResource ScreenTitleText}" Text="{Binding FlowSongTitle}" Classes="ScreenTitle"
+                <TextBlock Theme="{StaticResource ScreenTitleText}" Text="{Binding GetReady.FlowSongTitle}" Classes="ScreenTitle"
                            HorizontalAlignment="Center" TextAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
                 <Border Theme="{StaticResource HeaderRuleBorder}" Classes="HeaderRule" HorizontalAlignment="Center" />

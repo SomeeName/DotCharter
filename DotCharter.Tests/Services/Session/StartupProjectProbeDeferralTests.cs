@@ -7,6 +7,7 @@ using DotCharter.Services.Infrastructure.Recovery;
 using DotCharter.Services.Session;
 using DotCharter.Tone.Diagnostics;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Session;
 
@@ -105,7 +106,7 @@ public sealed class StartupProjectProbeDeferralTests
             _history = new HistoryService(_logger);
             Editor = new ChartEditorViewModel(
                 _state, _transport, _history, selection,
-                new TempoService(_logger), new TrackContextRegistry(_state, selection), FakeLocalization.KeysOnly());
+                new TempoService(_logger), new TrackContextRegistry(_state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         }
 
         public ChartEditorViewModel Editor { get; }

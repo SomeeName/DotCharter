@@ -59,7 +59,7 @@ public sealed class StemProviderPickerUiPerfSmokeTests : IDisposable
                 Capture(window, $"stem-models-cpu-{localization.Culture.Name}.png");
 
                 picker.IsDropDownOpen = true;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var directMl = Assert.IsType<ComboBoxItem>(picker.ContainerFromIndex(0));
                 Assert.Equal("DirectML", Assert.IsAssignableFrom<IStemExecutionProviderOption>(directMl.DataContext).Label);
                 Assert.False(directMl.IsEnabled, "DirectML can be picked although no GPU can run it");
@@ -68,10 +68,10 @@ public sealed class StemProviderPickerUiPerfSmokeTests : IDisposable
 
                 // The keyboard walks past the greyed entry: Up from CPU stays on CPU.
                 picker.IsDropDownOpen = false;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(picker.Focus(), "the picker refused focus");
                 window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(StemExecutionProviderOptions.Cpu, backend.PreferredExecutionProvider);
                 Assert.Equal(1, picker.SelectedIndex);
             }
@@ -111,25 +111,25 @@ public sealed class StemProviderPickerUiPerfSmokeTests : IDisposable
                 Capture(window, $"stem-models-two-gpus-{localization.Culture.Name}.png");
 
                 gpu.IsDropDownOpen = true;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var small = Assert.IsType<ComboBoxItem>(gpu.ContainerFromIndex(3));
                 Assert.False(small.IsEnabled, "a GPU too small for the model can be picked");
                 AssertReasonLaidOut(small, localization.Format("Settings_StemModels_GpuTooSmallFmt", "3 GB", "128 MB"));
                 Capture(window, $"stem-gpu-open-{localization.Culture.Name}.png");
 
                 gpu.IsDropDownOpen = false;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(gpu.Focus(), "the GPU picker refused focus");
                 window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal("2:NVIDIA GeForce RTX 5070 Ti", config.AppConfig.StemSeparationGpuAdapter);
                 window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal("1:NVIDIA GeForce RTX 3080", config.AppConfig.StemSeparationGpuAdapter);
 
                 // ...and the keyboard cannot step onto the greyed one.
                 window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal("1:NVIDIA GeForce RTX 3080", config.AppConfig.StemSeparationGpuAdapter);
             }
             finally
@@ -228,7 +228,7 @@ public sealed class StemProviderPickerUiPerfSmokeTests : IDisposable
             Background = new SolidColorBrush(Color.FromRgb(0x08, 0x07, 0x0E))
         };
         window.Show();
-        Settle(window);
+        HeadlessSettle.Settle(window);
         return (window, view);
     }
 
@@ -244,11 +244,6 @@ public sealed class StemProviderPickerUiPerfSmokeTests : IDisposable
         var reason = item.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == text);
         Assert.True(reason.IsEffectivelyVisible && reason.Bounds is { Width: > 1, Height: > 1 },
             $"the greyed entry's reason laid out as {reason.Bounds}");
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var pass = 0; pass < 4; pass++) window.UpdateLayout();
     }
 
     private static void Capture(Window window, string file)

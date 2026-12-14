@@ -41,6 +41,9 @@ public class XmlChartSerializer : IChartSerializer
     /// <summary>The caller's double-stop naming policy for the song XML.</summary>
     public DoubleStopNameOptions ChordNameOptions { get; set; } = DoubleStopNameOptions.Default;
 
+    /// <summary>How many frets away a slide-in starts in the written XML (<see cref="RocksmithSlideIns" />).</summary>
+    public int SlideInFretDistance { get; set; } = RocksmithSlideIns.DefaultFretDistance;
+
     public ChartProject Load(string filePath)
     {
         using var _ = _logger?.BeginTimedOperation(AppLogCategory.Project, "XML Load", filePath);
@@ -116,6 +119,7 @@ public class XmlChartSerializer : IChartSerializer
         var writer = new RsXmlSongWriter
         {
             SixStringProjection = SixStringProjection, MoverPhrases = MoverPhrases, ChordNameOptions = ChordNameOptions,
+            SlideInFretDistance = SlideInFretDistance,
             Warning = Warning ?? (message => _logger?.Warning(AppLogCategory.Project, message))
         };
         var doc = failOnRefusal ? writer.Write(project, audioLengthMs) : writer.TryWrite(project, audioLengthMs);

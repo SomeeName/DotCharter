@@ -43,11 +43,11 @@ public sealed class ShapesPanelPinUiPerfSmokeTests
                 var view = new InspectorView { DataContext = inspector };
                 window = NarrowWidthLayout.NewWindow(530, 370, view);
                 window.Show();
-                Shapes.Settle(window);
+                HeadlessSettle.Settle(window);
                 var tab = view.GetVisualDescendants().OfType<ShapesPanelView>().Single();
                 NarrowWidthLayout.Capture(window, "shapes-pin-list");
                 Shapes.ShowCard(tab, "ShapesShapeCard");
-                Shapes.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, "shapes-pin-shape");
 
                 // The Shape page: Pin grip sits in the card and pins the current shape.
@@ -57,13 +57,13 @@ public sealed class ShapesPanelPinUiPerfSmokeTests
                 Assert.False(pin.IsChecked == true, "an unpinned shape shows Pin grip on");
                 var pinnedBefore = arrangement.ChordTemplates.Count(t => t.Pinned);
                 Shapes.Click(window, pin);
-                Shapes.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(current.IsPinned, "Pin grip did not pin the current shape");
                 Assert.Equal(pinnedBefore + 1, arrangement.ChordTemplates.Count(t => t.Pinned));
 
                 // The list: Pin all grips names its count, pins the rest in one step, then is off with its reason.
                 Shapes.ShowCard(tab, "ShapesListCard");
-                Shapes.Settle(window);
+                HeadlessSettle.Settle(window);
                 var all = NarrowWidthLayout.Named<Button>(tab, "ShapesPinAll");
                 AssertLaidOutInside(all, NarrowWidthLayout.Named<Control>(tab, "ShapesListCard"), "Pin all grips");
                 var left = GripPins.Unpinned(arrangement).Count;
@@ -72,7 +72,7 @@ public sealed class ShapesPanelPinUiPerfSmokeTests
                 Assert.Equal(screen.PinAllLabel, all.GetVisualDescendants().OfType<TextBlock>().Single().Text);
                 Assert.Contains(left.ToString(System.Globalization.CultureInfo.CurrentCulture), screen.PinAllLabel, StringComparison.Ordinal);
                 Shapes.Click(window, all);
-                Shapes.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, "shapes-pin-after");
                 Assert.Empty(GripPins.Unpinned(arrangement));
                 Assert.False(all.IsEffectivelyEnabled, "Pin all grips stayed on with nothing left to pin");

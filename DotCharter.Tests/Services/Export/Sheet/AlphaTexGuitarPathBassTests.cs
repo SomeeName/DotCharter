@@ -1,5 +1,6 @@
 using DotCharter.Services.Export.Sheet;
 using DotCharter.Tests.Core;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
 
@@ -19,7 +20,7 @@ public sealed class AlphaTexGuitarPathBassTests
         var beats = new List<BeatMarker>();
         for (var i = 0; i < 4; i++)
             beats.Add(new BeatMarker { Time = i * 500, Bpm = 120, IsMeasure = i == 0, BeatsInMeasure = 4, NoteDenominator = 4 });
-        return AlphaTexExporter.Export(project, arrangement, level, beats).AlphaTex;
+        return AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arrangement, level, beats).AlphaTex;
     }
 
     [Fact]

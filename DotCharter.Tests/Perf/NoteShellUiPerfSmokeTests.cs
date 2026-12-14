@@ -1,10 +1,12 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Headless;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using DotCharter.Localization;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.UI;
 using DotCharter.UI.Controls;
@@ -62,11 +64,11 @@ public sealed class NoteShellUiPerfSmokeTests
                     else if (one is Chord chord) selection.SelectedChords.Add(chord);
                 }
 
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 foreach (var section in vm.Sections.Sections)
                 {
                     vm.Sections.ChooseCommand.Execute(section);
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     AssertShell(window, sound, $"{at}, {vm.SelectionKind} {section}");
                     // Showing a page stages nothing: Apply has nothing to write until the user edits.
                     Assert.True(vm.Staged.Footer.Count == 0,
@@ -98,11 +100,11 @@ public sealed class NoteShellUiPerfSmokeTests
             void Part(SoundSection section, string name)
             {
                 vm.Sections.ChooseCommand.Execute(section);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var part = Named(sound, name);
                 var card = part.GetVisualAncestors().OfType<ColumnFlowCard>().First();
                 cards.ShowPage(card);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(part.IsEffectivelyVisible && part.Bounds is { Width: > 1, Height: > 1 }, $"{at}: {section} '{name}' laid out as {part.Bounds}");
             }
 
@@ -110,7 +112,7 @@ public sealed class NoteShellUiPerfSmokeTests
             for (var i = 0; i < 40; i++)
                 arrangement.ChordTemplates.Add(new ChordTemplate { Id = 9000 + i, Name = $"T{i}", Frets = { [0] = i % 12 } });
             selection.ClearSelections();
-            Settle(window);
+            HeadlessSettle.Settle(window);
             foreach (var name in new[] { "SoundTaskCard", "SoundTaskReadiness", "SoundTaskPlayhead" }) Part(SoundSection.Task, name);
             foreach (var name in new[] { "SoundLibraryList", "SoundLibraryGrip", "SoundLibraryUses", "SoundLibraryTemplate" })
                 Part(SoundSection.Library, name);
@@ -124,11 +126,11 @@ public sealed class NoteShellUiPerfSmokeTests
             vm.ChordTemplateEditor.ShapeEditor.Dialogs = dialogs;
             var picked = vm.Library.Entries[^1];
             vm.Library.Selected = picked;
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var edit = (Button)Named(sound, "SoundLibraryEdit");
             Assert.True(edit.IsEffectivelyEnabled && edit.Command?.CanExecute(null) == true, $"{at}: Edit template cannot be pressed");
             edit.Command!.Execute(null);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal([typeof(DotCharter.Presentation.Contracts.Editor.IShapeEditScreen)], dialogs.Opened);
             Assert.Same(picked.Template, vm.ChordTemplateEditor.Template);
 
@@ -141,7 +143,7 @@ public sealed class NoteShellUiPerfSmokeTests
                 $"{at}: the library grip draws {board.StringCount} strings {pitch:0.#} px apart in {board.Bounds.Height:0} px");
 
             selection.SelectedChords.Add(level.Chords.First());
-            Settle(window);
+            HeadlessSettle.Settle(window);
             foreach (var name in new[] { "SoundBendsPlot", "ChordBendsBody", "SoundBendsPresets", "SoundBendsScope", "SoundBendsScopePicker" })
                 Part(SoundSection.Bends, name);
             // #751 P5 review M10: the in-card "Bend scope" shows the same rung as the footer's "Apply to".
@@ -161,7 +163,7 @@ public sealed class NoteShellUiPerfSmokeTests
             foreach (var name in new[] { "SoundFindingsOpenIssues", "SoundFindingsDetail", "SoundFindingsReview" }) Part(SoundSection.Findings, name);
 
             vm.Sections.ChooseCommand.Execute(SoundSection.Shape);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             // The whole Save set, each a visible button in the pinned footer (#751 P5 review H4: none behind a menu).
             foreach (var name in new[] { "SoundShapeUndoSave", "SoundShapeSave", "SoundShapeSaveNext", "SoundShapeSaveNextMissing" })
             {
@@ -190,24 +192,24 @@ public sealed class NoteShellUiPerfSmokeTests
             try
             {
                 // 160 lead + 6 + 244 trail = 410: everything fits.
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal((0, 2, false), (rail.Dropped, rail.MaxDroppable, rail.IsStacked));
 
                 // 340: the place goes (356), then the reach (312): one row still.
                 window.Width = 340;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal((2, false), (rail.Dropped, rail.IsStacked));
                 Assert.False(reach.IsVisible);
 
                 // 280: nothing left to drop and still too wide: two rows, and only then; the reach is back.
                 window.Width = 280;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(rail.IsStacked);
                 Assert.Equal(rail.MaxDroppable, rail.DropsBeforeStacking);
                 Assert.True(reach.IsVisible, "stacked, the trailing half's own part stayed dropped");
 
                 window.Width = 500;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal((0, false), (rail.Dropped, rail.IsStacked));
                 Assert.True(place.IsVisible && reach.IsVisible);
             }
@@ -237,7 +239,7 @@ public sealed class NoteShellUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(ColumnFlowTier.Small, panel.Tier);
                 Assert.Equal([cards[0], cards[1]], panel.ShownCards);
                 var pages = panel.Pager.Buttons;
@@ -250,13 +252,13 @@ public sealed class NoteShellUiPerfSmokeTests
                 Assert.All(cards, c => Assert.NotNull(c.Scroller));
 
                 pages[1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal([cards[0], cards[2]], panel.ShownCards);
                 Assert.True(cards[2].IsHitTestVisible && cards[2].Bounds.Width > 1, "the picked page did not come on screen");
                 Assert.Same(pages[1], panel.Pager.Buttons[1]);
 
                 window.Width = 400;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(ColumnFlowTier.Tiny, panel.Tier);
                 Assert.Equal([cards[2]], panel.ShownCards);
                 Assert.Equal(3, panel.Pager.Buttons.Count);
@@ -264,7 +266,7 @@ public sealed class NoteShellUiPerfSmokeTests
                 // Tiny: the pager row stands in for the card's title row and carries its "More below" cue, so the
                 // card's scroller keeps the card's whole height (#751 P4 review); Small: the card draws its own.
                 ((Border)cards[2].Content!).Height = 900;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var cue = panel.PagerCueControl;
                 Assert.True(cards[2].HasMoreBelow, "the tall card has nothing below the fold");
                 Assert.True(cue.IsVisible && cue.Bounds is { Width: > 1, Height: > 1 }, $"the pager row's cue is {cue.Bounds}");
@@ -273,14 +275,14 @@ public sealed class NoteShellUiPerfSmokeTests
                 Assert.False(cards[2].ShowsCue, "the card draws a second cue under the pager row's");
                 Assert.Equal(0, cards[2].Scroller!.Margin.Bottom);
                 window.Width = 514;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(cue.IsVisible, "the pager row's cue stays at the Small tier");
                 Assert.True(cards[2].ShowsCue, "the card lost its own cue at the Small tier");
                 ((Border)cards[2].Content!).Height = 160;
 
                 window.Width = 1000;
                 window.Height = 400; // a short body pages even when Wide
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(ColumnFlowTier.Wide, panel.Tier);
                 Assert.Equal(cards, panel.ShownCards);
                 Assert.False(panel.Pager.IsVisible, "a pager shows where every card has its own column");
@@ -288,7 +290,7 @@ public sealed class NoteShellUiPerfSmokeTests
 
                 // A card whose binding hides it is not a card: the other two stand side by side.
                 cards[1].IsVisible = false;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal([cards[0], cards[2]], panel.ShownCards);
             }
             finally
@@ -311,7 +313,7 @@ public sealed class NoteShellUiPerfSmokeTests
             try
             {
                 // 106 + 4 + 40 + 4 + 50 = 204 lead, + 6 + 260 = 470: everything fits at 500.
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(rail.IsStacked);
                 Assert.Equal(0, rail.Dropped);
                 Assert.Equal(500, trail.Bounds.Right, 0.5);
@@ -319,7 +321,7 @@ public sealed class NoteShellUiPerfSmokeTests
 
                 // 440: the first droppable goes (204 - 54 + 266 = 416), the second stays.
                 window.Width = 440;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(1, rail.Dropped);
                 Assert.False(first.IsVisible);
                 Assert.True(second.IsVisible, "the second droppable went before the first");
@@ -329,18 +331,18 @@ public sealed class NoteShellUiPerfSmokeTests
                 // 300: both gone and the trailing half still does not fit whole beside the rest: two rows, and the
                 // leading half takes back what fits the full width (204 - 54 = 150 <= 300).
                 window.Width = 300;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(rail.IsStacked, "a trailing half that does not fit was squeezed into the row");
                 Assert.True(lead.Bounds.Top >= trail.Bounds.Bottom, "stacked, the leading half is not under the trailing one");
                 Assert.True(second.IsVisible, "stacked, the leading half dropped what fits the full width");
 
                 window.Width = 500;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(0, rail.Dropped);
                 Assert.True(first.IsVisible && second.IsVisible, "a dropped part did not come back once it fits");
 
                 trail.IsVisible = false;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(rail.IsStacked);
                 Assert.Equal(28, rail.Bounds.Height, 0.5);
             }
@@ -369,7 +371,7 @@ public sealed class NoteShellUiPerfSmokeTests
             if (!cards.ShownCards.Contains(card))
             {
                 cards.ShowPage(card);
-                Settle(window);
+                HeadlessSettle.Settle(window);
             }
 
             Assert.True(card.Bounds is { Width: > 1, Height: > 40 }, $"{at} the card '{card.Name}' laid out as {card.Bounds}");
@@ -380,7 +382,7 @@ public sealed class NoteShellUiPerfSmokeTests
         if (cardsOfPage.Count > 0)
         {
             cards.ShowPage(cardsOfPage[0]);
-            Settle(window);
+            HeadlessSettle.Settle(window);
         }
 
         AssertOneRow((OverflowTabStrip)Named(sound, "NoteSectionEntries"), $"{at}: the section strip");
@@ -397,29 +399,60 @@ public sealed class NoteShellUiPerfSmokeTests
             selection.ClearSelections();
             selection.SelectedNotes.Add(level.Notes[0]);
             selection.SelectedChords.Add(level.Chords.First());
-            Settle(window);
+            HeadlessSettle.Settle(window);
             vm.Sections.ChooseCommand.Execute(SoundSection.Selection);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var panel = (ColumnFlowPanel)Named(sound, "NoteCards");
             panel.ShowPage(Named(sound, "NoteSelectionValuesCard"));
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var row = Named(sound, "BulkSourceRow");
             Assert.True(row.IsEffectivelyVisible && row.Bounds is { Width: > 1, Height: > 1 }, $"{at} the Values card's first row is {row.Bounds}");
             AssertNothingSpills(Named(sound, "BulkSourcePicker"), $"{at} the Values card's source picker");
             Assert.True(Named(sound, "BulkSustainField").Bounds.Width >= 56, $"{at} the sustain box is under 56 px");
+
+            // #1422: the Staccato row lays out beside Accent and reads a half-marked selection as mixed.
+            level.Notes[0].Staccato = true;
+            vm.Staged.Refresh();
+            HeadlessSettle.Settle(window);
+            var staccatoName = LocalizationService.Instance["Inspector_Staccato"];
+            var staccato = Named(sound, "BulkFlagButtons").GetVisualDescendants().OfType<ToggleButton>()
+                .Single(b => AutomationProperties.GetName(b) == staccatoName);
+            Assert.True(staccato.IsEffectivelyVisible && staccato.Bounds is { Width: > 1, Height: > 1 }, $"{at} the Staccato row is {staccato.Bounds}");
+            var staccatoFlag = vm.Staged.Selection.Flags.Single(f => f.Flag == BulkFlag.Staccato);
+            Assert.Contains(LocalizationService.Instance["Inspector_Staged_StateMixed"], staccatoFlag.Tip, StringComparison.Ordinal);
+            level.Notes[0].Staccato = false;
+
+            // #1423: the Slide-in picker lays out on the Selection page and stages the mark for Apply.
+            var slideIn = (ComboBox)Named(sound, "BulkSlideInPicker");
+            Assert.True(slideIn.IsEffectivelyVisible && slideIn.Bounds is { Width: > 1, Height: > 1 }, $"{at} the Slide-in picker is {slideIn.Bounds}");
+            vm.Staged.Selection.SlideInIndex = 2;
+            Assert.Equal(SlideInDirection.FromBelow, vm.Staged.Engine.Bulk.SlideIn);
+            vm.Staged.Selection.SlideInIndex = 0;
+            Assert.Null(vm.Staged.Engine.Bulk.SlideIn);
+            // #1425: the left-hand tap row lays out with the others and reads a half-marked selection as mixed.
+            level.Notes[0].LeftHandTap = true;
+            vm.Staged.Refresh();
+            HeadlessSettle.Settle(window);
+            var tapName = LocalizationService.Instance["Inspector_LeftHandTap"];
+            var tap = Named(sound, "BulkFlagButtons").GetVisualDescendants().OfType<ToggleButton>()
+                .Single(b => AutomationProperties.GetName(b) == tapName);
+            Assert.True(tap.IsEffectivelyVisible && tap.Bounds is { Width: > 1, Height: > 1 }, $"{at} the left-hand tap row is {tap.Bounds}");
+            var tapFlag = vm.Staged.Selection.Flags.Single(f => f.Flag == BulkFlag.LeftHandTap);
+            Assert.Contains(LocalizationService.Instance["Inspector_Staged_StateMixed"], tapFlag.Tip, StringComparison.Ordinal);
+            level.Notes[0].LeftHandTap = false;
 
             // A draft on one chord, then a click on another: the strip names it over the footer.
             var chords = level.Chords.Take(2).ToArray();
             selection.ClearSelections();
             selection.SelectedChords.Add(chords[0]);
             selection.SelectedChord = chords[0];
-            Settle(window);
+            HeadlessSettle.Settle(window);
             vm.Sections.ChooseCommand.Execute(SoundSection.Technique);
             vm.Staged.ChordTechnique.Accent = !chords[0].Accent;
             selection.ClearSelections();
             selection.SelectedChords.Add(chords[1]);
             selection.SelectedChord = chords[1];
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var strip = Named(sound, "NoteDraftsElsewhere");
             var button = Named(sound, "NoteDraftsElsewhereButton");
             Assert.True(strip.IsEffectivelyVisible && button.Bounds is { Width: > 1, Height: > 1 }, $"{at} the draft-elsewhere strip is {strip.Bounds}");
@@ -488,7 +521,7 @@ public sealed class NoteShellUiPerfSmokeTests
             var view = new InspectorView { DataContext = vm };
             window = new Window { Width = width, Height = height, Content = view };
             window.Show();
-            Settle(window);
+            HeadlessSettle.Settle(window);
             body(window, view, vm, selection, level);
         }
         finally
@@ -501,18 +534,6 @@ public sealed class NoteShellUiPerfSmokeTests
             state.ActiveArrangement = arrangement;
             Dispatcher.UIThread.RunJobs();
         }
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-
-        Dispatcher.UIThread.RunJobs();
     }
 
     /// <summary>An <see cref="DotCharter.Presentation.Dialogs.IDialogs" /> that records which screen was asked for.</summary>

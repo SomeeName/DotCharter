@@ -3,6 +3,7 @@ using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.UI.Converters;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -66,7 +67,7 @@ public sealed class RiffPasteReadoutsTests
         var history = new HistoryService(logger);
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, new FakeConfigurationService(), FakeLocalization.KeysOnly());
         var editor = new ChartEditorViewModel(state, transport, history, selection, new TempoService(logger),
-            new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly())
+            new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default)
         {
             CurrentChart = project.Chart
         };

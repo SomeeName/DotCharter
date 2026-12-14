@@ -6,17 +6,6 @@ using DotCharter.Services.Audio.Dsp.Tones;
 
 namespace DotCharter.UI.ViewModels.PlayMode;
 
-/// <summary>One of the song's tones on the Get Ready screen: its name as the chart
-/// names it, and whether it plays the player's saved edit.</summary>
-/// <param name="Name">The tone's name as the chart names it.</param>
-/// <param name="IsEdited">The tone plays the player's saved edit.</param>
-/// <param name="AccessibleName">What a screen reader announces for the chip's edit button,
-/// resolved by the screen that builds the chip.</param>
-public sealed record SongToneChip(string Name, bool IsEdited, string AccessibleName)
-{
-    public override string ToString() => Name;
-}
-
 /// <summary>
 ///     Editing one of a song's in-game tones on the rig and saving it for that
 ///     song — the bar over the rig while a song tone is being edited.

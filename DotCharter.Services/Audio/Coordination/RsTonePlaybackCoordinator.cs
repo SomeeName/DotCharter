@@ -1,11 +1,11 @@
-﻿// RsTonePlaybackCoordinator root: ActiveToneInfo and RsToneDriver, the song's tone conversion, the run and editor-preview drivers and the apply worker that switches the rig.
+// RsTonePlaybackCoordinator: the song's tone preparation, the run, the editor-preview and song-tone-edit drivers, and the levelling; RsTone* collaborators do the rest.
 using System.ComponentModel;
 using System.Threading.Channels;
 using DotCharter.Tone.Audio.Dsp;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
 using DotCharter.Services.Library;
-using DotCharter.Tone.Audio.Dsp.Tones;
 using DotCharter.Tone.Parsing.Psarc;
+using static DotCharter.Services.Audio.Coordination.RsToneArrangementTones;
 using ProjectState = DotCharter.Services.State.ProjectState;
 
 namespace DotCharter.Services.Audio.Coordination;
@@ -73,24 +73,26 @@ public enum RsToneDriver
 /// package's tone JSON, and <see cref="BeginPreview"/>/<see cref="EndPreview"/>
 /// drive and restore through the identical snapshot/worker/scanner path. It is
 /// deliberately NOT a second coordinator: there is one manual-chain snapshot and
-/// one <see cref="_runGeneration"/>, so a Play Mode run taking over from a live
+/// one run generation (<see cref="RsToneBoardKeeper"/>), so a Play Mode run taking over from a live
 /// preview (and the still-pending restore of either) is handled by machinery that
 /// already exists. <see cref="Driver"/> names the single owner.</para>
 ///
 /// Never throws; a tone with no converted preset keeps the current rig (logged).
 /// </summary>
-public sealed partial class RsTonePlaybackCoordinator
+public sealed class RsTonePlaybackCoordinator
 {
     private readonly IDspChainService _chain;
     private readonly DcRigApplier _applier;
     private readonly ProjectState _projectState;
     private readonly IConfigurationService _config;
-    private readonly DotCharter.Tone.Audio.Dsp.Presets.IDspTonePresetService? _tonePresets;
+    private readonly RsToneSongPreference _songPreference;
     private readonly IAppLogger? _logger;
     private readonly IGameplayToneHud? _toneHud;
-    private readonly RsToneConverter _converter = new();
     private readonly PropertyChangedEventHandler _onProjectStateChanged;
-    private readonly object _applyGate = new();
+    private readonly RsToneDefinitionConverter _toneConverter;
+    private readonly RsToneSongEditOverlay _songEdits;
+    private readonly RsToneBoardKeeper _board;
+    private readonly RsToneApplyQueue _applyQueue;
 
     // Test seam: how tone definitions are read for a package path. Defaults to the
     // plugin's importer (PackageTones; none in a build without one: no package tones);
@@ -120,7 +122,7 @@ public sealed partial class RsTonePlaybackCoordinator
     /// the closed project becomes collectable the moment it is switched away.</para>
     /// <para>Clearing it at a lifecycle point is NOT the fix: <see cref="EndRun"/>
     /// is reachable from the <c>UseInGameTones</c> toggle
-    /// (<c>PlayModeViewModel.Tones.cs</c>), which turns the tones off and on again
+    /// (<c>PlaySongTonesViewModel</c>), which turns the tones off and on again
     /// mid-run and needs <see cref="BeginRun"/> to still find the prepare.</para>
     /// </summary>
     private WeakReference<Arrangement>? _preparedArrangement;
@@ -185,36 +187,11 @@ public sealed partial class RsTonePlaybackCoordinator
     private volatile Task? _prepareInFlight;
 
     private RsToneScanner? _scanner;
-    private IReadOnlyList<DspNode>? _userChainSnapshot;
-    /// <summary>The player's scenes beside <see cref="_userChainSnapshot" />: they are
-    /// managed state on the chain, the run's tones clear them, and the restore puts
-    /// them back with the board.</summary>
-    private DotCharter.Tone.Audio.Dsp.Scenes.RigSceneSet? _userScenesSnapshot;
-    private string _activeToneKey = "";
-    private DcRigPreset? _lastAppliedPreset;
-
-    private Channel<ApplyRequest>? _applyChannel;
-    private Task? _worker;
-    private CancellationTokenSource? _workerCts;
-
-    // ---- run teardown (see EndRun) ----
-    // EndRun is called on the UI thread from every run-exit path, so it must not
-    // wait on the apply worker and must not take _applyGate: both block for the
-    // length of a native DSP apply. The restore therefore runs on a background
-    // finisher, which opens a window in which a NEW run can begin before the old
-    // chain is back. These three fields close it:
-    private Task? _restoreTask;
-    private int _runGeneration;
-    /// <summary>The manual chain a still-pending restore will put back. A BeginRun
-    /// inside that window adopts it instead of re-snapshotting the live chain,
-    /// which is still the previous run's TONE rig.</summary>
-    private volatile IReadOnlyList<DspNode>? _pendingRestore;
-    private volatile DotCharter.Tone.Audio.Dsp.Scenes.RigSceneSet? _pendingRestoreScenes;
 
     /// <summary>Test seam: completes when the background restore started by the
     /// last <see cref="EndRun"/> has finished (or immediately if none is in
     /// flight). Production code never needs to await it.</summary>
-    internal Task RestoreCompletion => _restoreTask ?? Task.CompletedTask;
+    internal Task RestoreCompletion => _board.RestoreCompletion;
 
     public RsTonePlaybackCoordinator(
         IDspChainService chain,
@@ -232,10 +209,21 @@ public sealed partial class RsTonePlaybackCoordinator
         _applier = applier;
         _projectState = projectState;
         _config = config;
-        _tonePresets = tonePresets;
+        _songPreference = new RsToneSongPreference(config, tonePresets, logger);
         _logger = logger;
         _onProjectStateChanged = OnProjectStatePropertyChanged;
+        _toneConverter = new RsToneDefinitionConverter(logger);
+        _songEdits = new RsToneSongEditOverlay(logger);
+        _board = new RsToneBoardKeeper(chain, applier);
+        _applyQueue = new RsToneApplyQueue(logger);
     }
+
+    /// <summary>The tone timeline the rig is driven from right now (null while nothing drives).
+    /// Read by the Rocksmith preview to send the next tone ahead of its change.</summary>
+    public RsToneSchedule? ActiveSchedule => _scanner?.Schedule;
+
+    /// <summary>The project state whose playhead drives the tones.</summary>
+    internal ProjectState ProjectState => _projectState;
 
     /// <summary>The summary from the last <see cref="PrepareForSong"/>.</summary>
     public RsToneConversionSummary LastSummary { get; private set; } = RsToneConversionSummary.None;
@@ -254,10 +242,6 @@ public sealed partial class RsTonePlaybackCoordinator
     /// <summary>True while the chart editor's tone preview is driving.</summary>
     public bool IsPreviewing => _driver == RsToneDriver.EditorPreview;
 
-    // Set BEFORE a drive's first apply and cleared only once the player's board is
-    // back on the chain. Volatile: the tone session's persist timer reads it.
-    private volatile bool _boardDisplaced;
-
     /// <summary>
     ///     True from the moment a song's tone takes the rig until the player's own
     ///     board is restored onto it — through the background restore after a stop,
@@ -266,7 +250,7 @@ public sealed partial class RsTonePlaybackCoordinator
     ///     (<c>ToneSessionService.BoardDisplaced</c>), so a song tone is never saved
     /// as the player's rig.
     /// </summary>
-    public bool IsPlayersBoardDisplaced => _boardDisplaced;
+    public bool IsPlayersBoardDisplaced => _board.IsBoardDisplaced;
 
     /// <summary>True while the off-UI-thread tone conversion started by
     /// <see cref="PrepareForSongAsync"/> is still running. <see cref="BeginRun"/>
@@ -275,7 +259,7 @@ public sealed partial class RsTonePlaybackCoordinator
     public bool IsPrepareInFlight => _prepareInFlight is { IsCompleted: false };
 
     /// <summary>The tone the rig is currently rebuilt as (for a HUD badge).</summary>
-    public string CurrentToneName => _activeToneKey;
+    public string CurrentToneName => _board.ActiveToneKey;
 
     /// <summary>Raised on each successful tone apply (including the initial
     /// take-over) — optional live HUD badge. Fired on the apply thread.</summary>
@@ -441,7 +425,7 @@ public sealed partial class RsTonePlaybackCoordinator
         EnsureConverted(psarcPath!);
         LevelPackageTones(arrangement, songIdentity);
 
-        return WithSongEdits(
+        return _songEdits.WithSongEdits(
             RsToneSummaryBuilder.Build(System.IO.Path.GetFileName(psarcPath), arrangement, _presets, _reports, dspAvailable, _logger),
             songIdentity);
     }
@@ -472,16 +456,16 @@ public sealed partial class RsTonePlaybackCoordinator
             {
                 _logger?.Warning(AppLogCategory.Audio, $"RsTone: reading tones from '{psarcPath}' failed.", ex);
                 // Publish the (empty) maps + mark converted so we don't re-read every tick.
-                PublishPackage(presets, reports, []);
+                _songEdits.SetBase(presets, reports, []);
                 _packageConverted = presets;
                 _packageVolumes = volumes;
                 _convertedPsarcPath = psarcPath;
                 return;
             }
 
-            ConvertInto(defs, presets, reports, volumes);
+            _toneConverter.ConvertInto(defs, presets, reports, volumes);
 
-            PublishPackage(presets, reports, defs);
+            _songEdits.SetBase(presets, reports, defs);
             _packageConverted = presets;
             _packageVolumes = volumes;
             _convertedPsarcPath = psarcPath;
@@ -489,59 +473,6 @@ public sealed partial class RsTonePlaybackCoordinator
             _logger?.Info(AppLogCategory.Audio,
                 $"RsTone: converted {defs.Count} tone(s) from '{System.IO.Path.GetFileName(psarcPath)}' " +
                 $"→ {presets.Count} preset key(s).");
-        }
-    }
-
-    /// <summary>Tone JSON → <see cref="DcRigPreset"/>, keyed the way every lookup
-    /// in this file expects. Shared by the package cache and the editor preview so
-    /// the two sources cannot drift on key normalization (the one thing that makes
-    /// a tone silently fail to apply).</summary>
-    private void ConvertInto(
-        IReadOnlyList<PsarcToneDefinition> defs,
-        Dictionary<string, DcRigPreset> presets,
-        Dictionary<string, ConversionReport> reports,
-        Dictionary<string, float> volumes)
-    {
-        foreach (var def in defs)
-        {
-            RsTone tone;
-            DcRigPreset preset;
-            ConversionReport report;
-            try
-            {
-                tone = RsToneJsonParser.Parse(def);
-                // ConvertFilled, not Convert: omitted params must be pinned to
-                // catalogue defaults or a mid-song switch inherits the previous
-                // tone's values on reused nodes (see RsToneConverter.ConvertFilled).
-                preset = _converter.ConvertFilled(tone, out report);
-                // The game's own input stage: every tone it plays sits
-                // behind a gate that follows the player's noise floor.
-                preset = RsInputGate.Prepend(preset);
-            }
-            catch (Exception ex)
-            {
-                _logger?.Warning(AppLogCategory.Audio, $"RsTone: converting tone '{def.Key}' failed; skipped.", ex);
-                continue;
-            }
-
-            // Index by both Key and Name (Key wins) so ToneChange.ToneName resolves
-            // whichever the chart used. Keys are trimmed (and the dictionary is
-            // case-insensitive) so a stray space / case difference between the
-            // chart's tone reference and the manifest key still matches.
-            var normKey = NormalizeKey(def.Key);
-            if (normKey.Length > 0)
-            {
-                presets[normKey] = preset;
-                reports[normKey] = report;
-                volumes[normKey] = tone.VolumeDb;
-            }
-
-            var normName = NormalizeKey(def.Name);
-            if (normName.Length > 0)
-            {
-                if (presets.TryAdd(normName, preset)) volumes[normName] = tone.VolumeDb;
-                reports.TryAdd(normName, report);
-            }
         }
     }
 
@@ -569,13 +500,13 @@ public sealed partial class RsTonePlaybackCoordinator
             StopDriving();
         }
 
-        var pref = ResolveSongPreference();
+        var pref = _songPreference.Resolve(_preparedSongIdentity);
         if (pref?.Mode == SongTonePreference.MyToneMode)
         {
             // Per-song "My tone": the player's saved profile IS the tone for
             // this song — apply it once (same as picking it in the pedalboard
             // browser) and do NOT drive switches or touch the snapshot.
-            ApplyMyTonePreset(pref.PresetId);
+            _songPreference.ApplyMyTone(pref.PresetId);
             return false;
         }
 
@@ -618,20 +549,8 @@ public sealed partial class RsTonePlaybackCoordinator
         _activePresets = _preparedFromProject ? _previewPresets : _presets;
         _activeIsProjectSource = _preparedFromProject;
         _activeReports = _preparedFromProject ? _previewReports : _reports;
-        StartDriving(BuildSchedule(arr), RsToneDriver.PlayModeRun);
+        StartDriving(BuildSchedule(arr, _projectState.Beats), RsToneDriver.PlayModeRun);
         return true;
-    }
-
-    /// <summary>The arrangement's tone timeline resolved to ms on the CURRENT beat
-    /// map: base tone (StartingTone / ToneBase / ToneA) plus every ToneChange.</summary>
-    private RsToneSchedule BuildSchedule(Arrangement arr)
-    {
-        var baseKey = FirstNonEmpty(arr.StartingTone, arr.ToneBase, arr.ToneA);
-        var beats = _projectState.Beats;
-        var boundaries = new List<(double, string)>(arr.ToneChanges.Count);
-        foreach (var tc in arr.ToneChanges)
-            boundaries.Add((tc.GetTimeMs(beats), tc.ToneName));
-        return new RsToneSchedule(baseKey, boundaries);
     }
 
     /// <summary>Take the rig over: snapshot the manual chain, start the apply
@@ -643,37 +562,15 @@ public sealed partial class RsTonePlaybackCoordinator
     private void StartDriving(RsToneSchedule schedule, RsToneDriver driver)
     {
         _scanner = new RsToneScanner(schedule);
-        _lastAppliedPreset = null;
 
-        // From here on the chain is the song's, not the player's: the tone session
-        // must not save it. Raised before the first apply below.
-        _boardDisplaced = true;
-
-        // Take over from any still-pending restore of the PREVIOUS run (quit →
-        // immediately re-enter the song): bumping the generation makes that
-        // restore drop out, and its snapshot is the manual chain we want — the
-        // live chain right now would still be the last run's tone rig.
-        Interlocked.Increment(ref _runGeneration);
-
-        // Snapshot the player's manual chain so the stop can restore it verbatim.
-        _userScenesSnapshot = _pendingRestore is not null ? _pendingRestoreScenes : _chain.Scenes;
-        _userChainSnapshot = _pendingRestore ?? _chain.GetNodes();
-        _pendingRestore = null;
-        _pendingRestoreScenes = null;
-        _chain.EngineAttached += OnDrivingEngineAttached;
+        // From here on the chain is the song's, not the player's: snapshot the
+        // player's board (or adopt a still-pending restore's) and replay the driving
+        // tone on every engine rebuild until the stop.
+        _board.TakeOver();
 
         // Start the off-UI-thread apply worker (latest-wins, coalesces rapid
         // ToneChange clusters into one apply).
-        _workerCts = new CancellationTokenSource();
-        _applyChannel = Channel.CreateBounded<ApplyRequest>(new BoundedChannelOptions(1)
-        {
-            FullMode = BoundedChannelFullMode.DropOldest,
-            SingleReader = true,
-            SingleWriter = false
-        });
-        var reader = _applyChannel.Reader;
-        var token = _workerCts.Token;
-        _worker = Task.Run(() => RunApplyWorkerAsync(reader, token));
+        _applyQueue.Start(ApplyToneKey, GlideAsync);
 
         // Prime the scanner to the current playhead, then apply the active tone
         // NOW (pre-roll, on the UI thread) so the rig is armed before the first
@@ -682,7 +579,7 @@ public sealed partial class RsTonePlaybackCoordinator
         _logger?.Info(AppLogCategory.Audio,
             $"RsTone: {driver} driving. baseTone='{schedule.BaseToneKey}', " +
             $"activeAtPlayhead='{_scanner.ActiveKey}', hasToneChanges={!schedule.IsEmpty}, " +
-            $"presetKeys={_activePresets.Count}, manualChainNodes={_userChainSnapshot?.Count ?? 0}.");
+            $"presetKeys={_activePresets.Count}, manualChainNodes={_board.SnapshotNodeCount}.");
         ApplyToneKey(_scanner.ActiveKey);
 
         _projectState.PropertyChanged += _onProjectStateChanged;
@@ -715,26 +612,11 @@ public sealed partial class RsTonePlaybackCoordinator
         if (!IsDriving) return;
         IsDriving = false;
         _driver = RsToneDriver.None;
-        _chain.EngineAttached -= OnDrivingEngineAttached;
         _projectState.PropertyChanged -= _onProjectStateChanged;
 
-        var channel = _applyChannel;
-        var worker = _worker;
-        var workerCts = _workerCts;
-        var snapshot = _userChainSnapshot;
-        var scenes = _userScenesSnapshot;
-        var generation = Interlocked.Increment(ref _runGeneration);
-
-        _worker = null;
-        _workerCts = null;
-        _applyChannel = null;
+        var worker = _applyQueue.Detach();
+        var released = _board.Release();
         _scanner = null;
-        _userChainSnapshot = null;
-        _userScenesSnapshot = null;
-        _pendingRestoreScenes = scenes;
-        _pendingRestore = snapshot;
-        _activeToneKey = "";
-        _lastAppliedPreset = null;
         // Drop the HUD rig override so the tone label falls back to the chart's
         // own tone (or nothing) once the run ends.
         _toneHud?.ClearRig();
@@ -748,39 +630,8 @@ public sealed partial class RsTonePlaybackCoordinator
         }
 
         // Stop the worker before restoring so no apply races the restore.
-        try { channel?.Writer.TryComplete(); } catch { /* already completed */ }
-        try { workerCts?.Cancel(); } catch { /* disposed */ }
-
-        _restoreTask = Task.Run(async () =>
-        {
-            if (worker != null)
-            {
-                try { await worker.ConfigureAwait(false); }
-                catch { /* cancellation / faults are non-fatal */ }
-            }
-
-            workerCts?.Dispose();
-
-            if (snapshot is null || !restoreBoard) return;
-            var restore = SnapshotToPreset(snapshot, scenes);
-
-            // The gate stays HERE, and only here: it makes the generation check
-            // and the restore apply one indivisible step. The applier's own
-            // single-flight (0.62) makes each PLAN atomic but says nothing about
-            // a check taken just before one.
-            lock (_applyGate)
-            {
-                // Checked INSIDE the gate: a BeginRun that already took over has
-                // bumped the generation, and its pre-roll tone apply contends for
-                // this same lock — restoring now would stomp the new run's tone.
-                if (Volatile.Read(ref _runGeneration) != generation) return;
-                _applier.Apply(restore);
-                _pendingRestore = null;
-                _pendingRestoreScenes = null;
-                // The player's board is on the chain again: theirs to save.
-                _boardDisplaced = false;
-            }
-        });
+        worker.Signal();
+        _board.RestoreAfter(worker.Worker, worker.Cts, released, restoreBoard);
     }
 
     // ------------------------------------------------- editor tone preview
@@ -830,7 +681,7 @@ public sealed partial class RsTonePlaybackCoordinator
         var presets = new Dictionary<string, DcRigPreset>(StringComparer.OrdinalIgnoreCase);
         var reports = new Dictionary<string, ConversionReport>(StringComparer.OrdinalIgnoreCase);
         var volumes = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
-        lock (_convertGate) ConvertInto(defs, presets, reports, volumes);
+        lock (_convertGate) _toneConverter.ConvertInto(defs, presets, reports, volumes);
 
         // Published by a single reference assignment, like the package cache: an
         // unsynchronized reader must never see a half-built dictionary. Levelled
@@ -883,7 +734,7 @@ public sealed partial class RsTonePlaybackCoordinator
         _activePresets = _previewPresets;
         _activeIsProjectSource = true;
         _activeReports = _previewReports;
-        StartDriving(BuildSchedule(arr), RsToneDriver.EditorPreview);
+        StartDriving(BuildSchedule(arr, _projectState.Beats), RsToneDriver.EditorPreview);
         return true;
     }
 
@@ -951,7 +802,7 @@ public sealed partial class RsTonePlaybackCoordinator
         _activeIsProjectSource = true;
         _activeReports = _previewReports;
 
-        var scanner = new RsToneScanner(BuildSchedule(arr));
+        var scanner = new RsToneScanner(BuildSchedule(arr, _projectState.Beats));
         _scanner = scanner;
         scanner.TryAdvance(_projectState.CurrentTimeMs, out var key);
 
@@ -960,10 +811,10 @@ public sealed partial class RsTonePlaybackCoordinator
         // scanner's own base key — a new scanner starts at the base tone, so
         // every rebuild would otherwise re-apply while the playhead sits past a
         // tone change.
-        if (!reapplyCurrentTone && string.Equals(key, _activeToneKey, StringComparison.Ordinal))
+        if (!reapplyCurrentTone && string.Equals(key, _board.ActiveToneKey, StringComparison.Ordinal))
             return false;
 
-        RequestApply(key); // latest-wins, same as a boundary crossing
+        _applyQueue.RequestApply(key); // latest-wins, same as a boundary crossing
         return true;
     }
 
@@ -975,45 +826,7 @@ public sealed partial class RsTonePlaybackCoordinator
         if (!string.Equals(e.PropertyName, nameof(ProjectState.CurrentTimeMs), StringComparison.Ordinal)) return;
 
         if (_scanner is { } scanner && scanner.TryAdvance(_projectState.CurrentTimeMs, out var key))
-            RequestApply(key); // latest-wins; superseded requests dropped
-    }
-
-    private async Task RunApplyWorkerAsync(ChannelReader<ApplyRequest> reader, CancellationToken token)
-    {
-        try
-        {
-            await foreach (var request in reader.ReadAllAsync(token).ConfigureAwait(false))
-            {
-                if (request.Glide) await GlideAsync(request.Key, reader, token).ConfigureAwait(false);
-                else ApplyToneKey(request.Key);
-            }
-        }
-        catch (OperationCanceledException) { /* EndRun cancelled us */ }
-        catch (Exception ex)
-        {
-            _logger?.Warning(AppLogCategory.Audio, "RsTone: apply worker faulted.", ex);
-        }
-    }
-
-    private void OnDrivingEngineAttached()
-    {
-        // Inline on the attach thread, like the player-rig restore. A base-only
-        // schedule will never request another tone from a transport tick.
-        lock (_applyGate)
-        {
-            if (_scanner is null) return;
-            var preset = _lastAppliedPreset;
-            if (preset is null && _userChainSnapshot is { } snapshot) preset = SnapshotToPreset(snapshot, _userScenesSnapshot);
-            if (preset is not null) _applier.Apply(preset);
-        }
-    }
-
-    private void RememberAppliedPreset(DcRigPreset preset, DcRigApplyResult result)
-    {
-        // A rejected parameter can still leave an audible rig. Retain what the
-        // chain accepted, rather than falling back to the player's board.
-        var applied = result.FailedOps == 0 ? preset : DcRigSnapshot.FromChain(_chain);
-        if (result.FailedOps == 0 || applied.Modules.Count > 0) _lastAppliedPreset = applied;
+            _applyQueue.RequestApply(key); // latest-wins; superseded requests dropped
     }
 
     internal void ApplyToneKey(string key)
@@ -1032,20 +845,10 @@ public sealed partial class RsTonePlaybackCoordinator
             return;
         }
 
-        // _applyGate is NOT redundant with DcRigApplier's own single-flight
-        // (0.62): it is what ORDERS this apply against StopDriving's
-        // check-then-restore. Dropped, an outgoing run's restore can evaluate its
-        // generation check while this apply is mid-flight and then land AFTER it,
-        // leaving the new run wearing the old run's tone. The applier's lock makes
-        // each PLAN atomic; this gate decides which plan happens first.
-        DcRigApplyResult result;
-        var previousKey = _activeToneKey;
-        lock (_applyGate)
-        {
-            result = _applier.Apply(preset);
-            RememberAppliedPreset(preset, result);
-            _activeToneKey = key;
-        }
+        // Under the board keeper's apply gate, which ORDERS this apply against
+        // StopDriving's check-then-restore (see RsToneBoardKeeper).
+        var previousKey = _board.ActiveToneKey;
+        var result = _board.Apply(preset, key);
         _appliedGainDb = RsToneLevelling.TrailingGainDb(preset);
         _appliedAmpLevelDb = RsToneLevelling.AmpLevelDb(preset);
 
@@ -1079,102 +882,331 @@ public sealed partial class RsTonePlaybackCoordinator
             song == null ? null : ResolvePackageToneKey(key)));
     }
 
-    // -------------------------------------------------------------- helpers
+    // ------------------------------------------------------------ levelling
 
-    /// <summary>The per-song tone preference for the prepared song, or null
-    /// (= follow the global toggle). Unknown modes read as null. Never throws.</summary>
-    private SongTonePreference? ResolveSongPreference()
+    // <summary>
+    // <b>Levelling.</b> A converted tone's trailing master gain starts as the
+    //     converter's ESTIMATE (the static walker plus the per-voicing trim). After a
+    //     prepare, the tones the arrangement plays are levelled by their RENDERED
+    //     loudness (<see cref="RsToneLevelling" />): a tone the session has measured
+    //     before is levelled at once; the rest are measured off every thread that
+    //     matters, and the levelled maps are published when they land.
+    //     <para>
+    //         <b>A song never waits for it.</b> The measurement starts after the prepare
+    //         has published (so <see cref="BeginRun" /> is never held back by it), and a
+    //         tone that is already on the rig when its measurement lands GLIDES to the
+    //         new level (<see cref="GlideDuration" />, small steps through the gain
+    //         module's own per-block ramp) instead of jumping. A tone switch queued
+    //         meanwhile always wins: a glide is only queued onto an EMPTY apply channel,
+    //         and a glide in progress stops at the first newer request.
+    //     </para>
+    //     <para>
+    //         The player's saved song-tone edits are never levelled: they are laid over
+    //         the levelled conversions exactly as before (<see cref="OverlaySongEdits" />).
+    //     </para>
+    // </summary>
+
+    private readonly RsToneLevelling _levelling;
+
+    /// <summary>The levelling (the Rocksmith mix flips its in-game mode).</summary>
+    public RsToneLevelling Levelling => _levelling;
+
+    // The package's UNLEVELLED conversions and each tone's Rocksmith Volume, by
+    // trimmed key and name; written under _convertGate by EnsureConverted.
+    private Dictionary<string, DcRigPreset> _packageConverted = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, float> _packageVolumes = new(StringComparer.OrdinalIgnoreCase);
+
+    // The same for the editor preview's project tones.
+    private Dictionary<string, DcRigPreset> _previewConverted = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, float> _previewVolumes = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The trailing gain (dB) of the preset the worker last applied — where a
+    /// glide starts from. Null before the first apply or for a preset with none.</summary>
+    private float? _appliedGainDb;
+
+    // ...and the output trim of its Rocksmith amp chain, which takes what the
+    // trailing gain's ±24 dB cannot; glided with it.
+    private float? _appliedAmpLevelDb;
+
+    private Task _levellingTask = Task.CompletedTask;
+
+    /// <summary>How long a live tone takes to glide to its measured level. Test seam.</summary>
+    internal TimeSpan GlideDuration { get; set; } = TimeSpan.FromMilliseconds(1200);
+
+    /// <summary>Largest single step of a glide (dB).</summary>
+    internal const float GlideStepDb = 0.5f;
+
+    /// <summary>Test seam: completes when the measurement started by the last prepare
+    /// has landed and its levelled maps are published.</summary>
+    internal Task LevellingCompletion => _levellingTask;
+
+    /// <summary>
+    ///     Levels the package tones <paramref name="arrangement" /> plays from the
+    ///     meter's cache, publishes them (with the song's edits laid over), and starts
+    ///     measuring whatever was not cached. Runs inside the prepare, on whichever
+    ///     thread that is.
+    /// </summary>
+    private void LevelPackageTones(Arrangement arrangement, string? songIdentity)
     {
-        var key = _preparedSongIdentity;
-        if (string.IsNullOrWhiteSpace(key)) return null;
+        Dictionary<string, DcRigPreset> converted;
+        Dictionary<string, float> volumes;
+        List<IReadOnlyList<DcRigModule>> pending;
+        lock (_convertGate)
+        {
+            converted = _packageConverted;
+            volumes = _packageVolumes;
+            _songEdits.BasePresets = LevelIn(converted, volumes, arrangement, out pending);
+        }
 
-        try
+        OverlaySongEdits(songIdentity);
+        if (pending.Count == 0) return;
+
+        _levellingTask = Task.Run(async () =>
         {
-            if (!_config.LoadAppConfig().SongTonePreferences.TryGetValue(key!, out var pref)) return null;
-            return pref?.Mode is SongTonePreference.InGameMode or SongTonePreference.MyToneMode ? pref : null;
-        }
-        catch (Exception ex)
-        {
-            _logger?.Warning(AppLogCategory.Audio, "RsTone: reading the per-song tone preference failed.", ex);
-            return null;
-        }
+            await _levelling.MeasureAsync(pending, CancellationToken.None).ConfigureAwait(false);
+            lock (_convertGate)
+            {
+                // A newer package, or a newer arrangement, owns the maps now.
+                if (!ReferenceEquals(_packageConverted, converted) ||
+                    !ReferenceEquals(PreparedArrangement, arrangement))
+                {
+                    return;
+                }
+
+                _songEdits.BasePresets = LevelIn(converted, volumes, arrangement, out _);
+            }
+
+            OverlaySongEdits(_preparedSongIdentity);
+            _logger?.Info(AppLogCategory.Audio,
+                $"RsTone: {pending.Count} tone(s) measured and levelled by rendered loudness.");
+            if (_driver == RsToneDriver.SongToneEdit || (_driver == RsToneDriver.PlayModeRun && !_preparedFromProject))
+            {
+                _activePresets = _presets;
+                _activeReports = _reports;
+                _applyQueue.RequestGlide(_board.ActiveToneKey);
+            }
+        });
     }
 
-    private void ApplyMyTonePreset(string presetId)
+    /// <summary>The editor preview's half of <see cref="LevelPackageTones" />: the
+    /// project's own tones, published as the preview maps. Called under
+    /// <c>_convertGate</c>, which is also what makes the late publish below one step
+    /// with its staleness check.</summary>
+    private Dictionary<string, DcRigPreset> LevelPreviewTones(
+        Dictionary<string, DcRigPreset> converted, Dictionary<string, float> volumes, Arrangement arrangement)
     {
-        if (_tonePresets is null || string.IsNullOrWhiteSpace(presetId))
+        _previewConverted = converted;
+        _previewVolumes = volumes;
+        var levelled = LevelIn(converted, volumes, arrangement, out var pending);
+        if (pending.Count == 0) return levelled;
+
+        _levellingTask = Task.Run(async () =>
         {
+            await _levelling.MeasureAsync(pending, CancellationToken.None).ConfigureAwait(false);
+            lock (_convertGate)
+            {
+                // A newer prepare of the project's tones owns the preview maps now.
+                if (!ReferenceEquals(_previewConverted, converted)) return;
+                _previewPresets = LevelIn(converted, volumes, arrangement, out _);
+            }
+
             _logger?.Info(AppLogCategory.Audio,
-                "RsTone: per-song 'My tone' preference set but no preset chosen (or no preset service) — keeping the current rig.");
+                $"RsTone: {pending.Count} project tone(s) measured and levelled by rendered loudness.");
+            if (_driver == RsToneDriver.EditorPreview || (_driver == RsToneDriver.PlayModeRun && _preparedFromProject))
+            {
+                _activePresets = _previewPresets;
+                _activeReports = _previewReports;
+                _applyQueue.RequestGlide(_board.ActiveToneKey);
+            }
+        });
+        return levelled;
+    }
+
+    private Dictionary<string, DcRigPreset> LevelIn(
+        Dictionary<string, DcRigPreset> converted, Dictionary<string, float> volumes, Arrangement arrangement,
+        out List<IReadOnlyList<DcRigModule>> pending)
+    {
+        // Only the tones the arrangement plays are levelled (and rendered); every
+        // other tone of the source keeps its converted estimate.
+        var levelled = _levelling.Level(Scope(converted, arrangement), volumes, out pending);
+        foreach (var (key, preset) in converted) levelled.TryAdd(key, preset);
+        return levelled;
+    }
+
+    /// <summary>
+    ///     The tones the arrangement plays — every alias of each — which is the set a
+    ///     tone's intended level is RELATIVE to (a lead part's tones against each other,
+    ///     never against the bass part's), and the only tones worth a render.
+    /// </summary>
+    private static Dictionary<string, DcRigPreset> Scope(Dictionary<string, DcRigPreset> converted, Arrangement arrangement)
+    {
+        var played = new HashSet<DcRigPreset>(ReferenceEqualityComparer.Instance);
+        foreach (var key in ReferencedToneKeys(arrangement))
+        {
+            if (converted.TryGetValue(NormalizeKey(key), out var p)) played.Add(p);
+        }
+
+        return converted.Where(kv => played.Contains(kv.Value))
+            .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///     Steps the live tone's trailing gain from where the last apply left it to its
+    ///     level in the current maps, over <see cref="GlideDuration" />, in steps of at
+    ///     most <see cref="GlideStepDb" />. Each step is an ordinary apply of the same
+    ///     chain with one gain value changed (one native param set), and the gain module
+    ///     ramps each across a block. Stops at the first newer request.
+    /// </summary>
+    private async Task GlideAsync(string key, ChannelReader<RsToneApplyRequest> reader, CancellationToken token)
+    {
+        if (!string.Equals(key, _board.ActiveToneKey, StringComparison.Ordinal)) return;
+        if (!_activePresets.TryGetValue(NormalizeKey(key), out var target)) return;
+
+        if (RsToneGlidePlan.For(target, _appliedGainDb, _appliedAmpLevelDb, GlideStepDb) is not { } plan)
+        {
+            ApplyToneKey(key);
             return;
         }
 
-        var result = _tonePresets.ApplyById(presetId);
-        _logger?.Info(AppLogCategory.Audio, result is null
-            ? $"RsTone: per-song 'My tone' preset '{presetId}' no longer exists — keeping the current rig."
-            : $"RsTone: per-song 'My tone' applied preset '{presetId}' (+{result.Value.Added}/-{result.Value.Removed} nodes, {result.Value.ParamsSet} params); in-game tone switching disabled for this song.");
-    }
-
-    /// <summary>The manual chain as a rig to put back. Goes through the shared
-    /// <see cref="DcRigSnapshot" /> because a restore has to carry the node's
-    /// STRING params and BRANCH tag too: copying only type /
-    /// params / bypass would hand a player whose own board had a NAM capture loaded
-    /// a MODELLESS namamp — a silent amp — back at the end of every run
-    /// whose tones did not happen to contain one, and a split board back
-    /// flattened onto one lane.</summary>
-    private static DcRigPreset SnapshotToPreset(IReadOnlyList<DspNode> nodes,
-        DotCharter.Tone.Audio.Dsp.Scenes.RigSceneSet? scenes)
-    {
-        var rig = DcRigSnapshot.FromNodes(nodes);
-        return rig with { Scenes = DotCharter.Tone.Audio.Dsp.Scenes.RigScenes.Fold(scenes, rig.Modules) };
-    }
-
-    internal static List<string> ReferencedToneKeys(Arrangement arr)
-    {
-        var keys = new List<string>();
-        void Add(string? key)
+        var pause = GlideDuration / plan.Steps;
+        for (var i = 1; i <= plan.Steps; i++)
         {
-            if (!string.IsNullOrWhiteSpace(key) && !keys.Contains(key, StringComparer.OrdinalIgnoreCase))
-                keys.Add(key!);
+            if (reader.TryPeek(out _)) return; // a newer request owns the rig now
+            _board.Apply(plan.PresetAt(target, i), toneKey: null, token);
+            _appliedGainDb = plan.GainAt(i);
+            if (plan.AmpMove != 0f) _appliedAmpLevelDb = plan.AmpAt(i);
+            if (i < plan.Steps) await Task.Delay(pause, token).ConfigureAwait(false);
         }
 
-        Add(arr.StartingTone);
-        Add(arr.ToneBase);
-        Add(arr.ToneA);
-        Add(arr.ToneB);
-        Add(arr.ToneC);
-        Add(arr.ToneD);
-        foreach (var name in arr.ToneNames) Add(name);
-        foreach (var tc in arr.ToneChanges) Add(tc.ToneName);
-        return keys;
+        _logger?.Info(AppLogCategory.Audio,
+            $"RsTone: '{key}' glided to its measured level ({plan.Start:+0.0;-0.0} → {plan.End:+0.0;-0.0} dB).");
     }
 
-    private static string FirstNonEmpty(params string[] candidates)
+    // ------------------------------------------------------ song-tone edit
+
+    // <summary>
+    //     The song-tone EDIT: the pre-play screen hands the rig one of the song's
+    //     tones, the player reshapes it, and the host saves the result for that song
+    //     (<c>SongToneEditStore</c> — DotCharter's data, never the package).
+    //     <para>
+    //         <b>It is a third DRIVER, not a second owner.</b> The edit takes the rig
+    //         exactly the way a run does — through <c>StartDriving</c>, so the
+    //         player's own board is snapshotted ONCE and put back by the same
+    //         generation-checked restore — with a schedule that never changes tone.
+    //         A run that begins mid-edit takes the rig over from it the way it does
+    //         from the editor's preview.
+    //     </para>
+    //     <para>
+    //         <b>Saved edits REPLACE the conversion, per SONG.</b> A package's
+    //         conversions are cached per package path, and one package (a
+    //         shared multi-song archive) can hold hundreds of songs, so the edits
+    //         cannot be baked into that cache: every prepare lays the prepared song's
+    //         edits over a copy of it (<see cref="OverlaySongEdits" />), under the
+    //         tone's key and every name alias that pointed at the converted preset,
+    //         with an empty report — the player built it, so nothing is approximated.
+    //     </para>
+    // </summary>
+
+    private string _editingTone = "";
+
+    /// <summary>True while a song tone is held on the rig for editing.</summary>
+    public bool IsEditingTone => _driver == RsToneDriver.SongToneEdit;
+
+    /// <summary>The tone being edited, as the caller named it; empty when none.</summary>
+    public string EditingTone => IsEditingTone ? _editingTone : "";
+
+    /// <summary>
+    ///     The package's own key for a tone the chart names by key OR by name —
+    ///     what an edit is saved under, so it is found again whichever the chart
+    ///     used. Null when the prepared package has no such tone.
+    /// </summary>
+    public string? ResolvePackageToneKey(string tone) => _songEdits.ResolvePackageToneKey(tone);
+
+    /// <summary>
+    ///     Put one of the prepared song's tones on the rig for editing: the
+    ///     player's board is snapshotted and the tone (its saved edit if it has
+    ///     one, else its conversion) applied. Returns false — and changes nothing —
+    ///     while a run owns the rig, before the song's tones have converted, on a
+    ///     build with no native rig, for an own chart, or for a tone the song does
+    ///     not have. Editing a second tone hands the rig straight across.
+    /// </summary>
+    public bool BeginToneEdit(string tone)
     {
-        foreach (var c in candidates)
+        if (_driver == RsToneDriver.PlayModeRun)
         {
-            if (!string.IsNullOrWhiteSpace(c))
-                return c;
+            _logger?.Info(AppLogCategory.Audio, "RsTone: tone edit refused — a Play Mode run owns the rig.");
+            return false;
+        }
+        if (_chain is NullDspChainService || _prepareInFlight is { IsCompleted: false } ||
+            _preparedFromProject || _convertedPsarcPath is null)
+        {
+            _logger?.Info(AppLogCategory.Audio,
+                "RsTone: tone edit refused — no package tones are prepared (or no native rig).");
+            return false;
         }
 
-        return "";
+        var presets = _presets;
+        if (string.IsNullOrWhiteSpace(tone) || !presets.ContainsKey(NormalizeKey(tone)))
+        {
+            _logger?.Info(AppLogCategory.Audio, $"RsTone: tone edit refused — no converted preset for '{tone}'.");
+            return false;
+        }
+
+        if (_driver is RsToneDriver.EditorPreview or RsToneDriver.SongToneEdit) StopDriving();
+
+        _activePresets = presets;
+        _activeIsProjectSource = false;
+        _activeReports = _reports;
+        _editingTone = tone;
+        StartDriving(new RsToneSchedule(tone, new List<(double, string)>()), RsToneDriver.SongToneEdit);
+        return true;
     }
 
-    // Case-insensitive (dictionary comparer) + whitespace-tolerant tone-key
-    // matching: chart tone references and manifest keys occasionally differ by
-    // a stray leading/trailing space, which would otherwise silently no-op.
-    private static string NormalizeKey(string? key) => key?.Trim() ?? "";
-
-    // Preset keys for diagnostics (the map holds both Key and Name aliases for
-    // the same preset — good enough to eyeball an unmatched-name mismatch).
-    // Capped: a multi-song package (RS1 compatibility disc) converts hundreds
-    // of tones, and listing all of them printed multi-KB log lines per lookup.
-    internal static string DescribeKeys(Dictionary<string, DcRigPreset> presets)
+    /// <summary>Stop editing and put the player's own board back. Idempotent, and
+    /// a no-op while anything else owns the rig.</summary>
+    public void EndToneEdit()
     {
-        const int maxListed = 24;
-        var keys = presets.Keys;
-        return keys.Count <= maxListed
-            ? string.Join(", ", keys)
-            : string.Join(", ", keys.Take(maxListed)) + $", … +{keys.Count - maxListed} more";
+        if (_driver != RsToneDriver.SongToneEdit) return;
+        StopDriving();
+        _editingTone = "";
+    }
+
+    /// <summary>
+    ///     Re-apply the edited tone from the CURRENT maps — after a reset dropped
+    ///     its edit and a re-prepare published the conversion again. Returns true
+    ///     when an apply was queued.
+    /// </summary>
+    public bool ReapplyEditedTone()
+    {
+        if (_driver != RsToneDriver.SongToneEdit || _editingTone.Length == 0) return false;
+        _activePresets = _presets;
+        _activeIsProjectSource = false;
+        _activeReports = _reports;
+        if (!_applyQueue.IsRunning) return false;
+        _applyQueue.RequestApply(_editingTone);
+        return true;
+    }
+
+    /// <summary>The cached conversions with <paramref name="songIdentity" />'s saved
+    /// edits laid over a COPY, published as the maps a run and an edit apply from.</summary>
+    private void OverlaySongEdits(string? songIdentity)
+    {
+        lock (_convertGate)
+        {
+            IReadOnlyDictionary<string, DcRigPreset> edits;
+            try
+            {
+                edits = string.IsNullOrWhiteSpace(songIdentity)
+                    ? new Dictionary<string, DcRigPreset>()
+                    : SongTonesSource(songIdentity!);
+            }
+            catch (Exception ex)
+            {
+                _logger?.Warning(AppLogCategory.Audio, $"RsTone: reading the edited tones of '{songIdentity}' failed.", ex);
+                edits = new Dictionary<string, DcRigPreset>();
+            }
+
+            (_presets, _reports) = _songEdits.Overlay(songIdentity, edits);
+        }
     }
 }

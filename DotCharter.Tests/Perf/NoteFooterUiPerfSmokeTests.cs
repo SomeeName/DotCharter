@@ -51,7 +51,7 @@ public sealed class NoteFooterUiPerfSmokeTests
             Open(pane, SoundSection.Technique);
             panel.ChooseApplyRungCommand.Execute(ChordApplyRung.EveryUse);
             panel.Ladder.ShowsReshapeHint = true;
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Capture(pane, $"footer-{width}-{culture}");
 
             var sound = Sound(pane);
@@ -77,7 +77,8 @@ public sealed class NoteFooterUiPerfSmokeTests
                 Assert.True(above <= top + 0.5, $"{at} {bands[i - 1].Name} ends at {above:0.#}, under {bands[i].Name}'s top at {top:0.#}");
             }
 
-            Assert.DoesNotContain(preview.GetVisualAncestors(), a => a is ScrollViewer);
+            // Outside the card scrollers; only the strips' own scroller (#1190: it scrolls them in a short pane) holds it.
+            Assert.DoesNotContain(preview.GetVisualAncestors(), a => a is ScrollViewer { Name: not "NoteStripsScroll" });
             Assert.Equal(pane.Window.Bounds.Height, Bottom(footer, pane.Window), 1);
             AssertNoTextCut([footer, preview, hint], at);
         })), CancellationToken.None);
@@ -89,12 +90,12 @@ public sealed class NoteFooterUiPerfSmokeTests
             var state = App.Services!.GetRequiredService<ProjectState>();
             var time = Named<TextBlock>(Sound(pane), "NoteFooterTime");
             state.CurrentTimeMs = 84_370;
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.Equal("1:24.37", time.Text);
             Assert.True(time.IsEffectivelyVisible && time.Bounds.Width > 1, $"the playhead time laid out as {time.Bounds}");
 
             state.CurrentTimeMs = 5_020;
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.Equal("0:05.02", time.Text);
         }), CancellationToken.None);
 
@@ -188,19 +189,19 @@ public sealed class NoteFooterUiPerfSmokeTests
                 var sound = Sound(pane);
                 var apply = Named<Button>(sound, "NoteFooterApplyButton");
                 var footer = Named<Border>(sound, "NoteFooter");
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.True(footer.IsEffectivelyVisible && footer.Bounds is { Width: > 1, Height: > 1 }, $"the footer laid out as {footer.Bounds}");
                 Assert.False(apply.IsEffectivelyVisible, "the Apply button shows without the Apply step");
 
                 var technique = pane.Vm.Staged.ChordTechnique;
                 var accent = !technique.Accent;
                 technique.Accent = accent;
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.False(pane.Vm.Staged.Engine.HasAnyDraft, "the toggle was held as a draft");
                 Assert.Equal(accent, technique.Accent);
 
                 state.InspectorApplyStep = true;
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.True(apply.IsEffectivelyVisible && apply.Bounds is { Width: > 1, Height: > 1 }, $"the Apply button laid out as {apply.Bounds}");
             }
             finally
@@ -222,7 +223,7 @@ public sealed class NoteFooterUiPerfSmokeTests
             var card = OpenCard(sound);
             var entry = Named<ToggleButton>(sound, "NoteSectionTechniqueEntry");
             entry.Focus(NavigationMethod.Tab);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.Same(entry, pane.Window.FocusManager?.GetFocusedElement());
             var order = new List<string>();
             int? pickerAt = null, cardAt = null;
@@ -230,7 +231,7 @@ public sealed class NoteFooterUiPerfSmokeTests
             {
                 pane.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
                 pane.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 if (pane.Window.FocusManager?.GetFocusedElement() is not Control control) break;
                 order.Add(control.Name ?? control.GetType().Name);
                 if (ReferenceEquals(control, picker)) pickerAt ??= i;
@@ -255,7 +256,7 @@ public sealed class NoteFooterUiPerfSmokeTests
             var sound = Sound(pane);
             var editor = pane.Vm.ChordTemplateEditor;
             editor.ChooseApplyRungCommand.Execute(ChordApplyRung.EveryUse);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             var strip = Named<Border>(sound, "NoteApplyPreviewStrip");
             Assert.True(editor.Preview.IsActive && strip.IsEffectivelyVisible, "every use reaches past the selection: no preview strip");
             Assert.True(strip.Bounds is { Width: > 1, Height: > 1 }, $"the preview strip laid out as {strip.Bounds}");
@@ -271,9 +272,9 @@ public sealed class NoteFooterUiPerfSmokeTests
             var hint = Named<Border>(sound, "NoteReshapeHint");
             Assert.False(hint.IsEffectivelyVisible);
             pane.Selection.ClearSelections();
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             editor.StringInputs[2].FretText = "9";
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.True(editor.Ladder.ShowsReshapeHint, "the fixture's reshape was not refused - repoint this case");
             Assert.True(hint.IsEffectivelyVisible && hint.Bounds is { Width: > 1, Height: > 1 },
                 $"a refused reshape shows no hint ({pane.Vm.Sections.Section}, laid out as {hint.Bounds})");
@@ -296,7 +297,7 @@ public sealed class NoteFooterUiPerfSmokeTests
             var more = Named<ToggleButton>(sound, "NoteSectionMore");
             var menu = Assert.IsType<MenuFlyout>(more.Flyout);
             menu.ShowAt(more);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             try
             {
                 var row = menu.Items.OfType<MenuItem>().Single(i => Equals(i.Tag, "7"));

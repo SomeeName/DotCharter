@@ -6,7 +6,7 @@ namespace DotCharter.Tests.Services.Editing.Tones;
 
 /// <summary>
 ///     <see cref="RigToneImport" />: a tone from the rig lands as ONE undo step (the definition and
-///     its slot together), goes into Base when Base is empty, replaces a body in place, and a tone
+///     its tick together), becomes the default when there is none, else is ticked for the arrangement, replaces a body in place, and a tone
 ///     the catalogue gate refuses writes nothing.
 /// </summary>
 public sealed class RigToneImportTests
@@ -30,7 +30,7 @@ public sealed class RigToneImportTests
     }
 
     [Fact]
-    public void ASecondTone_GetsAUniqueKey_AndTheFirstFreeLetterSlot()
+    public void ASecondTone_GetsAUniqueKey_AndIsTicked_WithNoSlotWritten()
     {
         var (project, arrangement, history) = Setup(toneBase: "base");
 
@@ -38,9 +38,13 @@ public sealed class RigToneImportTests
         var second = RigToneImport.Apply(project, arrangement, history, Tone(), replaceKey: null);
 
         Assert.NotEqual(RigToneImport.NewKeyStem, second.Key);
-        Assert.Equal(RigToneImport.NewKeyStem, arrangement.ToneA);
-        Assert.Equal(second.Key, arrangement.ToneB);
+        Assert.Equal([RigToneImport.NewKeyStem, second.Key], arrangement.ToneNames);
+        Assert.Equal("", arrangement.ToneA);
+        Assert.Equal("", arrangement.ToneB);
         Assert.Equal("base", arrangement.ToneBase);
+
+        history.Undo();
+        Assert.Equal([RigToneImport.NewKeyStem], arrangement.ToneNames);
     }
 
     [Fact]

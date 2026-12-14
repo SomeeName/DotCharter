@@ -157,7 +157,7 @@ public sealed partial class OptionalDependencyRatchetTests
         {
             foreach (var file in SourceFiles(root, project))
             {
-                foreach (var parameter in ParametersIn(project, Relative(root, file), File.ReadAllText(file)))
+                foreach (var parameter in ParametersIn(project, Relative(root, file), RepoSnapshot.ReadAllText(file)))
                     yield return parameter;
             }
         }
@@ -238,7 +238,7 @@ public sealed partial class OptionalDependencyRatchetTests
 
     private static IEnumerable<string> SourceFiles(string root, string project)
     {
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
+        foreach (var file in RepoSnapshot.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
         {
             var relative = Relative(root, file);
             if (!relative.Contains("/bin/", StringComparison.Ordinal) && !relative.Contains("/obj/", StringComparison.Ordinal))

@@ -52,9 +52,9 @@ public sealed class MediaLoadOrderingTests : IDisposable
         workers[0]();
 
         Assert.Equal("take.wav", _audio.CurrentAudioPath);
-        Assert.Same(take, Field<MediaLoadRequest>("_requestedMediaLoad"));
-        Assert.Same(take, Field<MediaLoadRequest>("_loadedMediaLoad"));
-        Assert.True(Field<JuceAudioSource>("_source").Length > TimeSpan.Zero);
+        Assert.Same(take, _audio.Media.RequestedLoad);
+        Assert.Same(take, _audio.Media.LoadedLoad);
+        Assert.True(_audio.Media.Source!.Length > TimeSpan.Zero);
     }
 
     [Fact]
@@ -69,8 +69,8 @@ public sealed class MediaLoadOrderingTests : IDisposable
         Assert.NotNull(newer);
         Swap(newer, null, CancellationToken.None);
         Assert.Equal("song-c.wav", _audio.CurrentAudioPath);
-        Assert.Same(newer, Field<MediaLoadRequest>("_loadedMediaLoad"));
-        Assert.Same(newer, Field<MediaLoadRequest>("_requestedMediaLoad"));
+        Assert.Same(newer, _audio.Media.LoadedLoad);
+        Assert.Same(newer, _audio.Media.RequestedLoad);
     }
 
     [Fact]
@@ -78,13 +78,12 @@ public sealed class MediaLoadOrderingTests : IDisposable
     {
         var song = Request("unreadable.wav", false, out _);
 
-        var failure = Assert.Throws<TargetInvocationException>(() =>
+        Assert.Throws<IOException>(() =>
             Swap(song, null, CancellationToken.None, () => throw new IOException("synthetic decode failure")));
 
-        Assert.IsType<IOException>(failure.InnerException);
         Assert.Empty(_audio.CurrentAudioPath);
-        Assert.Null(Field<MediaLoadRequest>("_requestedMediaLoad").Identity);
-        Assert.Same(Field<MediaLoadRequest>("_requestedMediaLoad"), Field<MediaLoadRequest>("_loadedMediaLoad"));
+        Assert.Null(_audio.Media.RequestedLoad.Identity);
+        Assert.Same(_audio.Media.RequestedLoad, _audio.Media.LoadedLoad);
     }
 
     [Fact]
@@ -116,7 +115,7 @@ public sealed class MediaLoadOrderingTests : IDisposable
         Assert.NotNull(method);
         Task<bool> restore;
         long seeks;
-        lock (Field<object>("_mediaLoadGate"))
+        lock (_audio.Media.LoadGate)
         {
             restore = (Task<bool>)method.Invoke(_audio,
                 [Path.Combine(_dir, "take.wav"), "take.wav", take.Generation, 321d])!;
@@ -127,7 +126,7 @@ public sealed class MediaLoadOrderingTests : IDisposable
         Assert.False(await restore);
         Assert.Equal("song-c.wav", _audio.CurrentAudioPath);
         Assert.Equal(seeks, _audio.SeekGeneration);
-        Assert.Same(Field<MediaLoadRequest>("_requestedMediaLoad"), Field<MediaLoadRequest>("_loadedMediaLoad"));
+        Assert.Same(_audio.Media.RequestedLoad, _audio.Media.LoadedLoad);
     }
 
     [Fact]
@@ -141,21 +140,20 @@ public sealed class MediaLoadOrderingTests : IDisposable
         vm.OnTakeSaved("take.wav", true);
         await vm.ListenBackToRunCommand.ExecuteAsync(null);
         Assert.True(vm.IsTakePlaying);
-        var take = Field<MediaLoadRequest>("_requestedMediaLoad");
+        var take = _audio.Media.RequestedLoad;
         Task stopping;
         var staleOpens = 0;
-        lock (Field<object>("_mediaLoadGate"))
+        lock (_audio.Media.LoadGate)
         {
             lock (Field<object>("_gate"))
             {
-                typeof(JuceAudioPlaybackService).GetMethod("FreeAudioLocked", BindingFlags.Instance | BindingFlags.NonPublic)!
-                    .Invoke(_audio, null);
+                _audio.Media.FreeLocked();
             }
             Assert.Empty(_audio.CurrentAudioPath);
             stopping = vm.StopAsync();
-            var engine = Field<JuceAudioEngine>("_engine");
-            MediaRebuildReplay.Replay<JuceAudioSource, object>(Field<object>("_mediaLoadGate"), Field<object>("_gate"), take,
-                () => Field<MediaLoadRequest>("_requestedMediaLoad"), engine, () => engine,
+            var engine = _audio.EngineForTesting!;
+            MediaRebuildReplay.Replay<JuceAudioSource, object>(_audio.Media.LoadGate, Field<object>("_gate"), take,
+                () => _audio.Media.RequestedLoad, engine, () => engine,
                 () => { staleOpens++; return engine.OpenMemory(_wave, "wav"); },
                 reopened => reopened.Dispose(), () => true, null, _ => { });
         }
@@ -179,14 +177,13 @@ public sealed class MediaLoadOrderingTests : IDisposable
             () => Swap(take, previous, cancellation.Token)
         };
 
-        var failure = Assert.Throws<TargetInvocationException>(workers[0]);
-        Assert.IsType<IOException>(failure.InnerException);
+        Assert.Throws<IOException>(workers[0]);
         workers[1]();
 
         Assert.Equal("take.wav", _audio.CurrentAudioPath);
-        Assert.Same(take, Field<MediaLoadRequest>("_requestedMediaLoad"));
-        Assert.Same(take, Field<MediaLoadRequest>("_loadedMediaLoad"));
-        Assert.True(Field<JuceAudioSource>("_source").Length > TimeSpan.Zero);
+        Assert.Same(take, _audio.Media.RequestedLoad);
+        Assert.Same(take, _audio.Media.LoadedLoad);
+        Assert.True(_audio.Media.Source!.Length > TimeSpan.Zero);
     }
 
     [Fact]
@@ -206,8 +203,8 @@ public sealed class MediaLoadOrderingTests : IDisposable
         workers[1]();
 
         Assert.Equal("take-2.wav", _audio.CurrentAudioPath);
-        Assert.Same(second, Field<MediaLoadRequest>("_requestedMediaLoad"));
-        Assert.Same(second, Field<MediaLoadRequest>("_loadedMediaLoad"));
+        Assert.Same(second, _audio.Media.RequestedLoad);
+        Assert.Same(second, _audio.Media.LoadedLoad);
     }
 
     [Theory]
@@ -226,16 +223,15 @@ public sealed class MediaLoadOrderingTests : IDisposable
         using var cancellation = new CancellationTokenSource();
         if (cancel) cancellation.Cancel();
 
-        var failure = Assert.Throws<TargetInvocationException>(() => Swap(second, secondPrevious, cancellation.Token,
+        var failure = Assert.ThrowsAny<Exception>(() => Swap(second, secondPrevious, cancellation.Token,
             () => throw new IOException("synthetic decode failure")));
-        if (cancel) Assert.IsAssignableFrom<OperationCanceledException>(failure.InnerException);
-        else Assert.IsType<IOException>(failure.InnerException);
+        if (cancel) Assert.IsAssignableFrom<OperationCanceledException>(failure);
+        else Assert.IsType<IOException>(failure);
         if (teardown)
         {
             lock (Field<object>("_gate"))
             {
-                typeof(JuceAudioPlaybackService).GetMethod("FreeAudioLocked", BindingFlags.Instance | BindingFlags.NonPublic)!
-                    .Invoke(_audio, null);
+                _audio.Media.FreeLocked();
             }
         }
 
@@ -265,7 +261,7 @@ public sealed class MediaLoadOrderingTests : IDisposable
         using var cancellation = new CancellationTokenSource();
         Task take;
         Task<bool> restoration;
-        lock (Field<object>("_mediaLoadGate"))
+        lock (_audio.Media.LoadGate)
         {
             take = _audio.LoadTemporaryAudioAsync(Path.Combine(_dir, "take.wav"), cancellation.Token, out _);
             cancellation.Cancel();
@@ -286,8 +282,8 @@ public sealed class MediaLoadOrderingTests : IDisposable
         _audio.FreeAudio();
 
         Assert.False(_audio.OwnsMedia(take.Identity!, take.Generation));
-        Assert.Null(Field<MediaLoadRequest>("_loadedMediaLoad").Identity);
-        Assert.Equal(Field<MediaLoadRequest>("_requestedMediaLoad"), Field<MediaLoadRequest>("_loadedMediaLoad"));
+        Assert.Null(_audio.Media.LoadedLoad.Identity);
+        Assert.Equal(_audio.Media.RequestedLoad, _audio.Media.LoadedLoad);
     }
 
     private sealed class TakeStore(string directory) : ILiveTakeStore
@@ -300,15 +296,8 @@ public sealed class MediaLoadOrderingTests : IDisposable
         public Task CleanupAsync() => Task.CompletedTask;
     }
 
-    private MediaLoadRequest Request(string identity, bool temporary, out MediaLoadRequest previous)
-    {
-        var args = new object?[] { identity, temporary, null };
-        var request = (MediaLoadRequest)typeof(JuceAudioPlaybackService)
-            .GetMethod("RequestMediaLoad", BindingFlags.Instance | BindingFlags.NonPublic, null,
-                [typeof(string), typeof(bool), typeof(MediaLoadRequest).MakeByRefType()], null)!.Invoke(_audio, args)!;
-        previous = (MediaLoadRequest)args[2]!;
-        return request;
-    }
+    private MediaLoadRequest Request(string identity, bool temporary, out MediaLoadRequest previous) =>
+        _audio.Media.RequestMediaLoad(identity, temporary, out previous);
 
     private void Swap(MediaLoadRequest request, MediaLoadRequest? previous, CancellationToken cancellation, Action? beforeOpen = null)
     {
@@ -317,8 +306,7 @@ public sealed class MediaLoadOrderingTests : IDisposable
             beforeOpen?.Invoke();
             return engine.OpenMemory(_wave, "wav");
         };
-        typeof(JuceAudioPlaybackService).GetMethod("SwapMasterSource", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(_audio, [request.Identity!, request, open, cancellation, previous]);
+        _audio.Media.SwapMasterSource(request.Identity!, request, open, cancellation, previous);
     }
 
     private T Field<T>(string name) => (T)typeof(JuceAudioPlaybackService)

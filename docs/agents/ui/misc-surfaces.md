@@ -17,16 +17,27 @@ left the class: each is a sealed `*ViewModel` under `ViewModels/Editor/Inspector
 a DI singleton injected into the inspector's constructor, exposed as a property
 on it, and bound THROUGH that property (`{Binding Annotations.AddAnnotationAtPlayheadCommand}`).
 
-| File | What lives there |
+`InspectorViewModel` is ONE file since #1761 (it was four partials). It keeps the tab view
+models, the tab strip, the selection it follows (`SelectedNote`/`SelectedChord`, the placement
+board's strings, the chord-bend string picker and the two bend editors, the repeat verdict) and
+the service event handlers, and forwards to four collaborators, each with focused tests:
+
+| Collaborator | Its one job |
 |---|---|
-| `InspectorViewModel.cs` | Every field, the tab strip, the constructor + composed sub-view-models, `Dispose`, the service event handlers, the 150 ms issue debounce (it calls `Issues.RecomputeIssues()`), and `ApplyNoteMutation`/`ApplyChordMutation` — the two history write funnels every other partial goes through |
-| `.SelectionIssues.cs` | The CURRENT SELECTION's field-level findings (the memo, the fold, the pips — bound by the Sound tab), the two "open the Issues tab" commands, and the `IInspectorIssuesHost` implementation the Issues tab calls back through |
-| `.Notes.cs` | `SyncNoteProperties` + `AllSameNullable`, the per-note field handlers, the placement target, the editable length, the provenance badges |
-| `.Chords.cs` | `SyncChordProperties`, the chord-template resolve, the per-string technique handlers, the chord slide field (`SyncChordSlide`, its mixed readout and refusal over the pure `Inspector/ChordSlideScope`), the chord-level flags |
-| `.StringMask.cs` | What the mask TARGETS in the selection: `MaskedChordNotes`, `ActiveTechniqueSource` + `SyncChordNoteTechniques`, the scope sentences (`ChordStringScopeLabel`, `NoteStringIsOutsideMask`) |
-| `.SelectionState.cs` | `SelectionKind` and the card-visibility matrix derived from it, the summaries; it forwards the kind to `Sections` |
-| `.BulkEdits.cs` | The multi-selection verbs: fret/string steps, reset flags, apply-to-all, set finger |
-| `.Bends.cs` | The two `BendEditorViewModel` factories + the chord-bend target rebuild, and `SelectionHasBends` (the Sound rail's Bends dot, #601) |
+| `Inspector/InspectorSelectionState.cs` | What the Sound tab SHOWS: `SelectionKind`, the card matrix, the summaries, read off the three selection lists (`DerivedPropertyNames` are re-raised by the inspector) |
+| `Inspector/SelectionIssuesFeed.cs` | The 150 ms debounce in front of `Issues.RecomputeIssues()` (timer seam `Presentation/Screens/Editor/Inspector/IDebounceTimer`, adapter `UI/Platform/DispatcherDebounceTimer`) and the selection's findings: memo, folded rows, chord-box pips |
+| `Presentation/Screens/Editor/Inspector/NoteReadouts.cs` | The single-note card's read-only provenance badges |
+| `Services/Editing/Highway/SelectionMutationDispatcher.cs` | One undo step per edit: to the selected notes, the selected chords, or the "Apply to" ladder's rung (`ChordTargets` is what `InspectorStagedEdits` writes to) |
+
+The old per-field note and chord observables (`NoteAccent`, `ChordNoteMute`, `ChordStrum`, the slide
+field, the sustain box …) were deleted in #1761: no view bound them, the Note pages bind `Staged.*`.
+
+The pure rules these partials ask moved to `DotCharter.Services/Editing/Selection/` (#1761), each with its own
+tests under `DotCharter.Tests/Services/Editing/Selection/`: `NoteFlagAgreement`, `NoteEnumAgreement` and
+`ChordFlagAgreement` (the tri-state fold over the selection and the apply-to-all write), `TriState.AllSame`,
+`SoundVibrato.Set` (the depth goes with the flag), `StringMaskTargets` (`MaskedChordNotes`, `ExplicitStrings`,
+`Excludes`) and `SelectionIssueHits` (the memoized "findings on the selection" filter; cleared by
+`NotifySelectionIssuesChanged` and `OnSelectionChanged`).
 
 | Collaborator (property) | What lives there |
 |---|---|
@@ -66,7 +77,8 @@ read the queue's counts, so they share the same eligibility and navigation targe
 Behaviour: `SoundQueueViewModelTests`; the filter-menu fixture and capture reuse
 `Perf/NoteSectionStripUiPerfSmokeTests`.
 
-**What stayed, and why.** Each remaining partial was surveyed for the members it
+**What stayed, and why.** (History: #1761 has since removed every partial; this survey from before it folded `.BulkEdits`, `.StringMask`, `.Bends` and
+`.SelectionIssues` into the root and `.Chords`; the reasons below still hold for that code.) Each remaining partial was surveyed for the members it
 shares with the root and its siblings (2026-10-03, comments stripped): `.Notes`
 36, `.Chords` 28, `.BulkEdits` 24, `.StringMask` 18 (after the mask
 verbs left), `.SelectionState` 9 outbound but read by every other partial, and

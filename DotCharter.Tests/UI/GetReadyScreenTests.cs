@@ -3,6 +3,7 @@ using DotCharter.Services.Audio.StemSeparation;
 using DotCharter.Tone.Audio.Tuner;
 using DotCharter.Tone.UI.Controls.Fire;
 using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.UI.Input;
 
 namespace DotCharter.Tests.UI;
 
@@ -278,7 +279,7 @@ public sealed class GetReadyScreenTests
         var claimed = GetReadyKeys.Hints.Where(h => GetReadyKeys.IsClaimedByTheScreen(h.Action)).ToList();
         Assert.Equal(2, claimed.Count);
 
-        var vmType = typeof(PlayModeViewModel);
+        var vmType = typeof(GetReadyViewModel);
         Assert.NotNull(vmType.GetProperty("ConfirmTuningCommand"));
         Assert.NotNull(vmType.GetProperty("OpenTunerCommand"));
 
@@ -288,9 +289,9 @@ public sealed class GetReadyScreenTests
         // The shell's Escape chain really does walk Play Mode back — that is
         // what makes "ESC BACK" true.
         var shell = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI",
-            "ViewModels", "Shell", "MainWindowViewModel.cs")));
+            "Input", "ShellEscapeChain.cs")));
         Assert.Contains("IsPlayModeVisible", shell);
-        Assert.Contains("PlayMode.NavigateBack();", shell);
+        Assert.Contains("playMode.Run.NavigateBack();", shell);
     }
 
     /// <summary>Typing stands the whole set down — a bare "T" has to stay
@@ -461,7 +462,7 @@ public sealed class GetReadyScreenTests
     public void TheSecondsOnScreenFigure_IsDerivedFromTheHighwayGeometry()
     {
         var source = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI",
-            "ViewModels", "PlayMode", "PlayModeViewModel.GetReady.cs")));
+            "ViewModels", "PlayMode", "GetReadyViewModel.cs")));
         Assert.Contains("HighwaySpeedPolicy.HorizonMs", source);
         Assert.Contains("HighwayDrawDistanceZ", source);
 

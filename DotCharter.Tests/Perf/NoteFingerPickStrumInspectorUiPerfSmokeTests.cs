@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using DotCharter.Localization;
 using DotCharter.Services.Editing.Selection;
@@ -56,7 +57,7 @@ public sealed class NoteFingerPickStrumInspectorUiPerfSmokeTests
             {
                 selection.ClearSelections();
                 selection.SelectedNotes.Add(note);
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 // The finger strip is "none", thumb, 1-4: finger N is segment N + 1 (#879).
                 var finger = Named<WrapPanel>(view, "NoteFingerRow");
@@ -68,16 +69,16 @@ public sealed class NoteFingerPickStrumInspectorUiPerfSmokeTests
 
                 Click(window, finger, 1); // the thumb
                 Click(window, pick, (int)PickDirectionType.Down);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(1, CheckedIndex(finger));
                 Assert.Equal(2, note.LeftHandFinger);
                 Assert.True(vm.Staged.Engine.Apply(DotCharter.UI.ViewModels.Editor.Inspector.StagedPage.Technique));
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(0, note.LeftHandFinger);
                 Assert.Equal(PickDirectionType.Down, note.PickDirection);
 
                 history.Undo();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(2, note.LeftHandFinger);
                 Assert.Equal(PickDirectionType.Up, note.PickDirection);
             }
@@ -121,7 +122,7 @@ public sealed class NoteFingerPickStrumInspectorUiPerfSmokeTests
             {
                 selection.ClearSelections();
                 selection.SelectedNotes.Add(note);
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 var rows = new (string Name, int Segments)[]
                 {
@@ -138,14 +139,14 @@ public sealed class NoteFingerPickStrumInspectorUiPerfSmokeTests
                 var staged = vm.Staged.NoteTechnique;
                 // A selection that disagrees on a choice lights none of its segments.
                 selection.SelectedNotes.Add(other);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(-1, staged.Mute);
                 Assert.Equal(-1, CheckedIndex(Named<WrapPanel>(view, "NoteMuteRow")));
                 Assert.Equal(0, CheckedIndex(Named<WrapPanel>(view, "NoteHopoRow")));
 
                 selection.ClearSelections();
                 selection.SelectedNotes.Add(note);
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 // One click per value: each segment stages its own value on the model.
                 for (var i = 0; i < 3; i++)
@@ -171,7 +172,7 @@ public sealed class NoteFingerPickStrumInspectorUiPerfSmokeTests
                 // The highlight follows the value, and a second click on the lit segment keeps it lit.
                 Click(window, Named<WrapPanel>(view, "NoteMuteRow"), 1);
                 Click(window, Named<WrapPanel>(view, "NoteMuteRow"), 1);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(1, CheckedIndex(Named<WrapPanel>(view, "NoteMuteRow")));
                 Click(window, Named<WrapPanel>(view, "NoteMuteRow"), 0);
                 Click(window, Named<WrapPanel>(view, "NoteHopoRow"), 0);
@@ -181,11 +182,84 @@ public sealed class NoteFingerPickStrumInspectorUiPerfSmokeTests
                 // One Apply is one undo step.
                 Click(window, Named<WrapPanel>(view, "NoteMuteRow"), 2);
                 Assert.True(vm.Staged.Engine.Apply(DotCharter.UI.ViewModels.Editor.Inspector.StagedPage.Technique));
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(MuteType.Palm, note.Mute);
                 history.Undo();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(MuteType.None, note.Mute);
+
+                var captureDir = Environment.GetEnvironmentVariable("DOTCHARTER_1422_CAPTURE_DIR");
+                if (captureDir != null)
+                {
+                    Directory.CreateDirectory(captureDir);
+                    using var frame = window.CaptureRenderedFrame();
+                    Assert.NotNull(frame);
+                    frame.Save(Path.Combine(captureDir, "note-technique.png"), new PngBitmapEncoderOptions());
+                }
+
+                // #1422: the Staccato toggle lays out beside Accent and stages the mark, never an accent.
+                var staccato = Named<ToggleButton>(view, "NoteStaccatoToggle");
+                Assert.True(staccato.Bounds is { Width: > 1, Height: > 1 }, $"NoteStaccatoToggle laid out as {staccato.Bounds}");
+                staccato.IsChecked = true;
+                Assert.True(vm.Staged.Engine.Apply(DotCharter.UI.ViewModels.Editor.Inspector.StagedPage.Technique));
+                HeadlessSettle.Settle(window);
+                Assert.True(note.Staccato);
+                Assert.False(note.Accent);
+                Assert.False(other.Staccato, "the note outside the selection keeps no mark");
+                history.Undo();
+                HeadlessSettle.Settle(window);
+                Assert.False(note.Staccato);
+
+                // #1423: the Slide-in row lays out with its three choices, and a click stages the mark on the note.
+                var slideInRow = Named<WrapPanel>(view, "NoteSlideInRow");
+                Assert.True(slideInRow.Bounds is { Width: > 1, Height: > 1 }, $"NoteSlideInRow laid out as {slideInRow.Bounds}");
+                Click(window, slideInRow, 2);
+                Assert.Equal(2, staged.SlideIn);
+                Assert.True(vm.Staged.Engine.Apply(DotCharter.UI.ViewModels.Editor.Inspector.StagedPage.Technique));
+                HeadlessSettle.Settle(window);
+                Assert.Equal(SlideInDirection.FromAbove, note.SlideIn);
+                Assert.Equal(SlideInDirection.None, other.SlideIn);
+                Assert.Equal(2, CheckedIndex(Named<WrapPanel>(view, "NoteSlideInRow")));
+                // #1475: the start fret field lays out beside the choices and writes the charter's start fret.
+                var startFret = Named<NumericUpDown>(view, "NoteSlideInFretField");
+                Assert.True(startFret.IsEnabled && startFret.Bounds is { Width: > 1, Height: > 1 }, $"NoteSlideInFretField laid out as {startFret.Bounds}");
+                startFret.Value = note.Fret + 2;
+                Assert.True(vm.Staged.Engine.Apply(DotCharter.UI.ViewModels.Editor.Inspector.StagedPage.Technique));
+                HeadlessSettle.Settle(window);
+                Assert.Equal(note.Fret + 2, note.SlideInFret);
+                Assert.Null(other.SlideInFret);
+                history.Undo();
+                HeadlessSettle.Settle(window);
+                Assert.Null(note.SlideInFret);
+                history.Undo();
+                HeadlessSettle.Settle(window);
+                Assert.Equal(SlideInDirection.None, note.SlideIn);
+                // #1425: the left-hand tap toggle lays out in the same grid and stages the mark, never a hammer-on.
+                var leftHandTap = Named<ToggleButton>(view, "NoteLeftHandTapToggle");
+                Assert.True(leftHandTap.Bounds is { Width: > 1, Height: > 1 }, $"NoteLeftHandTapToggle laid out as {leftHandTap.Bounds}");
+                leftHandTap.IsChecked = true;
+                Assert.True(vm.Staged.Engine.Apply(DotCharter.UI.ViewModels.Editor.Inspector.StagedPage.Technique));
+                HeadlessSettle.Settle(window);
+                Assert.True(note.LeftHandTap);
+                Assert.Equal(HopoType.None, note.Hopo);
+                Assert.False(other.LeftHandTap, "the note outside the selection keeps no mark");
+                history.Undo();
+                HeadlessSettle.Settle(window);
+                Assert.False(note.LeftHandTap);
+
+                // #1424: the Pick slide toggle lays out and stages the mark alone, no tap or tremolo.
+                var scrape = Named<ToggleButton>(view, "NotePickScrapeToggle");
+                Assert.True(scrape.Bounds is { Width: > 1, Height: > 1 }, $"NotePickScrapeToggle laid out as {scrape.Bounds}");
+                scrape.IsChecked = true;
+                Assert.True(vm.Staged.Engine.Apply(DotCharter.UI.ViewModels.Editor.Inspector.StagedPage.Technique));
+                HeadlessSettle.Settle(window);
+                Assert.True(note.PickScrape);
+                Assert.False(note.Tremolo);
+                Assert.Equal(HopoType.None, note.Hopo);
+                Assert.False(other.PickScrape, "the note outside the selection keeps no mark");
+                history.Undo();
+                HeadlessSettle.Settle(window);
+                Assert.False(note.PickScrape);
             }
             finally
             {
@@ -237,7 +311,7 @@ public sealed class NoteFingerPickStrumInspectorUiPerfSmokeTests
                     {
                         selection.ClearSelections();
                         selection.SelectedNotes.Add(note);
-                        Settle(window);
+                        HeadlessSettle.Settle(window);
                         NarrowWidthLayout.Capture(window, $"inspector-technique-{culture}");
                         foreach (var name in new[] { "NoteMuteRow", "NoteHopoRow", "NoteHarmonicRow", "NotePickingRow" })
                             AssertInside(Named<WrapPanel>(techniques, name), window, floor, $"{name} in {culture}");
@@ -303,21 +377,21 @@ public sealed class NoteFingerPickStrumInspectorUiPerfSmokeTests
             {
                 selection.ClearSelections();
                 selection.SelectedChords.Add(chord);
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 var strum = Named<ComboBox>(view, "ChordStrumPicker");
                 Assert.Equal((int)PickDirectionType.Up, strum.SelectedIndex);
                 Assert.True(strum.Bounds is { Width: > 1, Height: > 1 }, $"the strum picker laid out as {strum.Bounds}");
 
                 strum.SelectedIndex = (int)PickDirectionType.Down;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(PickDirectionType.Up, chord.Strum);
                 Assert.True(vm.Staged.Engine.Apply(DotCharter.UI.ViewModels.Editor.Inspector.StagedPage.Technique));
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(PickDirectionType.Down, chord.Strum);
 
                 history.Undo();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(PickDirectionType.Up, chord.Strum);
             }
             finally
@@ -342,7 +416,7 @@ public sealed class NoteFingerPickStrumInspectorUiPerfSmokeTests
                     ?? throw new Xunit.Sdk.XunitException("the segment is not attached");
         window.MouseDown(point, MouseButton.Left);
         window.MouseUp(point, MouseButton.Left);
-        Settle(window);
+        HeadlessSettle.Settle(window);
     }
 
     private static (ChartProject Project, Arrangement Arrangement, ChartLevel Level) Chart()
@@ -376,14 +450,4 @@ public sealed class NoteFingerPickStrumInspectorUiPerfSmokeTests
     private static T Named<T>(Control root, string name) where T : Control =>
         root.GetLogicalDescendants().OfType<T>().FirstOrDefault(c => c.Name == name)
         ?? throw new Xunit.Sdk.XunitException($"no {typeof(T).Name} named '{name}' in {root.GetType().Name}");
-
-    private static void Settle(Window window)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-    }
 }

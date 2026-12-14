@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Labels;
 
 namespace DotCharter.Core.Domain.Events;
 

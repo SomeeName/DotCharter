@@ -51,7 +51,7 @@ public sealed partial class RepeatChordSourceLintTests
             .ToList();
 
         var only = Assert.Single(writes);
-        Assert.EndsWith("FrameSnapshot.Notes.cs", only.Path, StringComparison.Ordinal);
+        Assert.EndsWith("SnapshotSoundProjector.cs", only.Path, StringComparison.Ordinal);
         Assert.Contains("RepeatChords.Contains(", only.Line, StringComparison.Ordinal);
     }
 
@@ -103,12 +103,12 @@ public sealed partial class RepeatChordSourceLintTests
     private static IEnumerable<(string Path, string Code)> RenderingSources()
     {
         var root = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Rendering");
-        var files = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+        var files = RepoSnapshot.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                         && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .ToList();
         Assert.True(files.Count > 50, $"only {files.Count} Rendering sources found; the scan is broken");
-        return files.Select(f => (Path.GetRelativePath(root, f), File.ReadAllText(f)));
+        return files.Select(f => (Path.GetRelativePath(root, f), RepoSnapshot.ReadAllText(f)));
     }
 
     /// <summary><c>TemplateId ==</c>, <c>TemplateId !=</c>, or either with the

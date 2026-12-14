@@ -1,5 +1,6 @@
 using DotCharter.Services.Audio.LivePlay;
 using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 
@@ -31,7 +32,7 @@ public sealed class ResumeCompletionReviewTests
         PlayModeReviewHarness.Get<LivePlayDetectionPump>(h.Live, "_pump").Stop();
         h.Transport.PlayCommand.Execute(null);
         Assert.True(h.Audio.IsPlaying);
-        Assert.Equal(0, PlayModeReviewHarness.Get<double>(h.Live, "_songEndMs"));
+        Assert.Equal(0, PlayModeReviewHarness.Get<double>(h.Live.Worker, "_songEndMs"));
     }
 
     [Fact]
@@ -58,7 +59,7 @@ public sealed class ResumeCompletionReviewTests
         Assert.True(run.H.Audio.IsPlaying);
         run.H.Tick();
         var currentLoop = run.Session.Loop;
-        Assert.Equal(currentLoop?.EndMs ?? 4000, PlayModeReviewHarness.Get<double>(run.H.Live, "_songEndMs"));
+        Assert.Equal(currentLoop?.EndMs ?? 4000, PlayModeReviewHarness.Get<double>(run.H.Live.Worker, "_songEndMs"));
         Assert.Equal(loop && route is not ("restart" or "results-retry" or "failed-retry"), currentLoop != null);
         if (currentLoop is { } activeLoop)
         {
@@ -67,7 +68,7 @@ public sealed class ResumeCompletionReviewTests
             Assert.Equal(0, run.H.Audio.CurrentTimeMs);
             Assert.True(run.H.Live.IsActive);
             run.H.Tick();
-            run.H.Live.ClearLoopCommand.Execute(null);
+            run.H.Live.Loops.ClearLoopCommand.Execute(null);
         }
         run.H.Audio.PublishPosition(4000);
         run.H.EndWatch();
@@ -78,49 +79,49 @@ public sealed class ResumeCompletionReviewTests
 
     internal static void Resume(PlayModeReviewHarness h, string route, bool loop)
     {
-        h.Vm.PauseGameplay();
+        h.Vm.Run.PauseGameplay();
         h.Config.AppConfig.GameplayResumeRewindMs = 0;
         var session = PlayModeReviewHarness.Get<LivePlaySessionService>(h.Live, "_session");
         if (loop) session.SetLoop(0, 2000);
         switch (route)
         {
-            case "menu": h.Vm.ResumeGameplayCommand.Execute(null); break;
+            case "menu": h.Vm.Run.ResumeGameplayCommand.Execute(null); break;
             case "transport":
-                h.Vm.OpenRiffRepeaterCommand.Execute(null);
+                h.Vm.Run.OpenRiffRepeaterCommand.Execute(null);
                 h.Transport.PlayCommand.Execute(null);
                 break;
             case "space":
                 h.Transport.TogglePlayPauseCommand.Execute(null);
                 break;
             case "riff-space":
-                h.Vm.OpenRiffRepeaterCommand.Execute(null);
+                h.Vm.Run.OpenRiffRepeaterCommand.Execute(null);
                 h.Transport.TogglePlayPauseCommand.Execute(null);
                 break;
             case "riff-section":
-                h.Vm.OpenRiffRepeaterCommand.Execute(null);
-                h.Live.LoopSectionAt(0);
-                if (!loop) h.Live.ClearLoopCommand.Execute(null);
+                h.Vm.Run.OpenRiffRepeaterCommand.Execute(null);
+                h.Live.Loops.LoopSectionAt(0);
+                if (!loop) h.Live.Loops.ClearLoopCommand.Execute(null);
                 break;
             case "punch":
-                h.Vm.OpenRiffRepeaterCommand.Execute(null);
+                h.Vm.Run.OpenRiffRepeaterCommand.Execute(null);
                 h.State.CurrentTimeMs = 0;
-                h.Live.SetLoopStartCommand.Execute(null);
+                h.Live.Loops.SetLoopStartCommand.Execute(null);
                 h.State.CurrentTimeMs = 2000;
-                h.Live.SetLoopEndCommand.Execute(null);
-                if (!loop) h.Live.ClearLoopCommand.Execute(null);
+                h.Live.Loops.SetLoopEndCommand.Execute(null);
+                if (!loop) h.Live.Loops.ClearLoopCommand.Execute(null);
                 break;
             case "audition":
-                h.Vm.OpenRiffRepeaterCommand.Execute(null);
+                h.Vm.Run.OpenRiffRepeaterCommand.Execute(null);
                 Assert.True(h.Transport.AuditionSpan(0, 1000));
-                Assert.Equal(session.Loop?.EndMs ?? 4000, PlayModeReviewHarness.Get<double>(h.Live, "_songEndMs"));
+                Assert.Equal(session.Loop?.EndMs ?? 4000, PlayModeReviewHarness.Get<double>(h.Live.Worker, "_songEndMs"));
                 // An audition normally stops before EOF; finish it before continuing the song.
                 h.Transport.StopCommand.Execute(null);
                 h.Transport.PlayCommand.Execute(null);
                 break;
             case "riff-back":
-                h.Vm.OpenRiffRepeaterCommand.Execute(null);
-                h.Vm.PauseGameplay();
-                Assert.True(h.Vm.NavigateBack());
+                h.Vm.Run.OpenRiffRepeaterCommand.Execute(null);
+                h.Vm.Run.PauseGameplay();
+                Assert.True(h.Vm.Run.NavigateBack());
                 break;
             case "restart":
             case "results-retry":
@@ -128,24 +129,24 @@ public sealed class ResumeCompletionReviewTests
                 // Countdown's final step enters the same BeginGameplay used by initial start.
                 if (route is "results-retry" or "failed-retry")
                 {
-                    h.Vm.EndRunFromPauseCommand.Execute(null);
-                    PlayModeReviewHarness.Set(h.Vm, "_flowSong",
+                    h.Vm.Run.EndRunFromPauseCommand.Execute(null);
+                    PlayModeReviewHarness.Set(h.Vm.GetReady, "_flowSong",
                         PlaySongItem.FromProject(h.State.CurrentProjectPath!, true, Infrastructure.FakeLocalization.English()));
-                    if (route == "results-retry") h.Vm.RetryCommand.Execute(null);
-                    else h.Vm.RetryFromFailedSectionCommand.Execute(null);
+                    if (route == "results-retry") h.Vm.Run.RetryCommand.Execute(null);
+                    else h.Vm.Run.RetryFromFailedSectionCommand.Execute(null);
                 }
                 else
                 {
-                    h.Vm.RestartRunCommand.Execute(null);
+                    h.Vm.Run.RestartRunCommand.Execute(null);
                 }
                 Assert.Equal(PlayModeScreen.Countdown, h.Vm.CurrentScreen);
                 h.Audio.InputSampleRate = PlayModeReviewHarness.SampleRate;
-                for (var i = 0; i < 3; i++) PlayModeReviewHarness.Invoke(h.Vm, "CountdownTick");
+                for (var i = 0; i < 3; i++) h.Vm.Starter.CountdownTick();
                 PlayModeReviewHarness.Get<LivePlayDetectionPump>(h.Live, "_pump").Stop();
                 h.Audio.InputSampleRate = 0;
                 break;
             case "loop-pass":
-                h.Vm.ResumeGameplayCommand.Execute(null);
+                h.Vm.Run.ResumeGameplayCommand.Execute(null);
                 if (loop)
                 {
                     h.Audio.PublishPosition(0);
@@ -156,10 +157,10 @@ public sealed class ResumeCompletionReviewTests
                 break;
             case "count-in":
                 h.Vm.CurrentScreen = PlayModeScreen.Playing;
-                PlayModeReviewHarness.Invoke(h.Vm, "StartGameplayTransport");
+                h.Vm.Starter.StartGameplayTransport();
                 break;
             case "device":
-                h.Vm.OpenRiffRepeaterCommand.Execute(null);
+                h.Vm.Run.OpenRiffRepeaterCommand.Execute(null);
                 h.Audio.RebuildCapture();
                 h.Transport.PlayCommand.Execute(null);
                 break;

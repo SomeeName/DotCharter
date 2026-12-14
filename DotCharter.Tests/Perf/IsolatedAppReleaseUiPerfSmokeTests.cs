@@ -6,6 +6,7 @@ using DotCharter.Presentation.Contracts.Settings;
 using DotCharter.Presentation.Shared;
 using DotCharter.UI;
 using DotCharter.UI.Views;
+using DotCharter.UI.Views.Editor;
 using DotCharter.UI.Views.Editor.Inspector;
 using DotCharter.UI.Views.Shell;
 using DotCharter.UI.ViewModels.Editor;
@@ -112,7 +113,7 @@ public sealed class IsolatedAppReleaseUiPerfSmokeTests
             var services = App.Services ?? throw new InvalidOperationException("the headless app has no services");
             var shell = services.GetRequiredService<MainWindowViewModel>();
             shell.SelectedMainTabIndex = 0;
-            shell.IsInspectorVisible = true;
+            shell.Panels.IsInspectorVisible = true;
             NarrowWidthLayout.SeedSong(services.GetRequiredService<ProjectState>());
             var win = new MainWindow { DataContext = shell };
             win.Show();
@@ -120,8 +121,8 @@ public sealed class IsolatedAppReleaseUiPerfSmokeTests
 
             var inspector = shell.Inspector;
             inspector.SelectedTabIndex = InspectorViewModel.IssuesTabIndex;
-            NarrowWidthLayout.Settle(win);
-            HeadlessIssuePass.Settle(inspector.Issues);
+            HeadlessSettle.Settle(win);
+            HeadlessIssuePass.Await(inspector.Issues);
             ArrangementIssue[] findings =
             [
                 new(ArrangementIssueType.BendStrengthTooHigh, "bend", 4000),
@@ -129,15 +130,19 @@ public sealed class IsolatedAppReleaseUiPerfSmokeTests
             ];
             inspector.Issues.Items.ResetWith(findings);
             inspector.Issues.IssueGroups.ResetWith(IssueGrouping.Build(findings));
-            NarrowWidthLayout.Settle(win);
+            HeadlessSettle.Settle(win);
             var view = win.GetVisualDescendants().OfType<IssuesInspectorView>().Single();
             Assert.True(view.GetVisualDescendants().OfType<Button>().Count(b => b.Name == "IssueRow") > 0, // virtualized: a card paged away realizes one row
                 "the Issues tab realized no finding rows, so nothing of it could move after the release");
 
             // Hidden again: a rewarmer only schedules for a hidden surface.
             inspector.SelectedTabIndex = 0;
-            NarrowWidthLayout.Settle(win);
-            Assert.False(view.IsVisible, "the Issues tab is still showing, so its rewarmer would never schedule");
+            HeadlessSettle.Settle(win);
+            // The rewarmed surface is the tab's panel; its layout slot builds only the classic view here.
+            var tabPanel = Assert.IsType<Panel>(Assert.IsType<InspectorLayoutSlot>(view.Parent).Parent);
+            Assert.Equal("IssuesTabPanel", tabPanel.Name);
+            Assert.False(tabPanel.IsVisible, "the Issues tab is still showing, so its rewarmer would never schedule");
+            Assert.False(view.IsEffectivelyVisible, "the Issues tab is still showing, so its rewarmer would never schedule");
 
             app = new WeakReference(Application.Current);
             window = new WeakReference(win);

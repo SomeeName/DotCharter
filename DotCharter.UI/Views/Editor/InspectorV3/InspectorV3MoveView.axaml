@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3MoveView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The v3 Move section over several sounds: fret, string and length steps, each staged until Apply. -->
+    <Grid x:Name="V3Move" ColumnDefinitions="72,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+        <TextBlock Text="{localization:Loc InspectorV2_Column_Fret}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+        <UniformGrid Grid.Column="1" Rows="1" ColumnSpacing="6">
+            <Button Theme="{StaticResource V3Button}" Classes="bt" FontWeight="SemiBold" Padding="2,0" HorizontalAlignment="Stretch" Content="−12" Command="{Binding Multi.FretDown12Command}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt" FontWeight="SemiBold" Padding="2,0" HorizontalAlignment="Stretch" Content="−1" Command="{Binding Multi.FretDownCommand}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt" FontWeight="SemiBold" Padding="2,0" HorizontalAlignment="Stretch" Content="+1" Command="{Binding Multi.FretUpCommand}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt" FontWeight="SemiBold" Padding="2,0" HorizontalAlignment="Stretch" Content="+12" Command="{Binding Multi.FretUp12Command}" />
+        </UniformGrid>
+        <TextBlock Grid.Row="1" Text="{localization:Loc InspectorV2_Column_String}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+        <UniformGrid Grid.Row="1" Grid.Column="1" Rows="1" ColumnSpacing="6">
+            <Button Theme="{StaticResource V3Button}" Classes="bt" FontWeight="SemiBold" Padding="2,0" HorizontalAlignment="Stretch" Content="{localization:Loc InspectorV2_Move_UpOne}" Command="{Binding Multi.StringUpCommand}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt" FontWeight="SemiBold" Padding="2,0" HorizontalAlignment="Stretch" Content="{localization:Loc InspectorV2_Move_DownOne}" Command="{Binding Multi.StringDownCommand}" />
+        </UniformGrid>
+        <TextBlock Grid.Row="2" Text="{localization:Loc InspectorV2_Field_Length}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+        <UniformGrid Grid.Row="2" Grid.Column="1" Rows="1" ColumnSpacing="6">
+            <Button Theme="{StaticResource V3Button}" Classes="bt" FontWeight="SemiBold" Padding="2,0" HorizontalAlignment="Stretch" Content="{localization:Loc InspectorV2_Move_StepLess}" Command="{Binding Multi.LengthDownCommand}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt" FontWeight="SemiBold" Padding="2,0" HorizontalAlignment="Stretch" Content="{localization:Loc InspectorV2_Move_StepMore}" Command="{Binding Multi.LengthUpCommand}" />
+        </UniformGrid>
+        <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{localization:Loc InspectorV2_Move_ChordsHint}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" />
+    </Grid>
+</UserControl>

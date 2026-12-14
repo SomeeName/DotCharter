@@ -40,7 +40,7 @@
                              there is no such thing as a valid custom section name.
                              An off-list name an import left here is added as a
                              trailing entry rather than being rewritten. -->
-                        <ComboBox VerticalAlignment="Center" Grid.Column="1" dlgv:FocusOnOpen.IsTarget="True"
+                        <ComboBox x:Name="SectionPicker" VerticalAlignment="Center" Grid.Column="1" dlgv:FocusOnOpen.IsTarget="True"
                                   ItemsSource="{Binding SectionOptions}"
                                   AutomationProperties.Name="{localization:Loc Dialog_Section}"
                                   SelectedItem="{Binding SelectedSection}">
@@ -79,7 +79,8 @@
                     <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,240">
                         <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
                                    Text="{localization:Loc Dialog_Phrase}" />
-                        <TextBox VerticalAlignment="Center" Grid.Column="1" Text="{Binding PhraseName}"
+                        <TextBox x:Name="PhraseBox" VerticalAlignment="Center" Grid.Column="1" Text="{Binding PhraseName}"
+                                 dlgv:FocusOnOpen.IsTarget="{Binding FocusesPhrase}"
                                  AutomationProperties.Name="{localization:Loc Dialog_Phrase}"
                                  PlaceholderText="{localization:Loc Dialog_PhrasePlaceholder}" />
                     </Grid>

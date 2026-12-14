@@ -80,6 +80,12 @@ public static class GpTechniqueMerger
                     changed++;
                 }
 
+                if (dstChord.Staccato != srcChord.Staccato)
+                {
+                    dstChord.Staccato = srcChord.Staccato;
+                    changed++;
+                }
+
                 foreach (var srcChordNote in srcChord.ChordNotes)
                 {
                     var dstChordNote = FindChordNote(dstChord, srcChordNote.StringIndex);
@@ -143,6 +149,13 @@ public static class GpTechniqueMerger
                     dstChord.Accent != newChord.Accent)
                 {
                     dstChord.Accent = newChord.Accent;
+                    changed++;
+                }
+
+                if ((oldChord == null || newChord.Staccato != oldChord.Staccato) &&
+                    dstChord.Staccato != newChord.Staccato)
+                {
+                    dstChord.Staccato = newChord.Staccato;
                     changed++;
                 }
 
@@ -214,7 +227,11 @@ public static class GpTechniqueMerger
         if (dst.LinkNext != src.LinkNext) { dst.LinkNext = src.LinkNext; changes++; }
         if (dst.SlideTo != src.SlideTo) { dst.SlideTo = src.SlideTo; changes++; }
         if (dst.UnpitchedSlide != src.UnpitchedSlide) { dst.UnpitchedSlide = src.UnpitchedSlide; changes++; }
+        if (dst.PickScrape != src.PickScrape) { dst.PickScrape = src.PickScrape; changes++; }
         if (dst.Accent != src.Accent) { dst.Accent = src.Accent; changes++; }
+        if (dst.Staccato != src.Staccato) { dst.Staccato = src.Staccato; changes++; }
+        if (dst.SlideIn != src.SlideIn) { dst.SlideIn = src.SlideIn; changes++; }
+        if (dst.LeftHandTap != src.LeftHandTap) { dst.LeftHandTap = src.LeftHandTap; changes++; }
         if (dst.BassPicking != src.BassPicking) { dst.BassPicking = src.BassPicking; changes++; }
         if (!BendsEqual(dst.BendValues, src.BendValues))
         {
@@ -238,7 +255,7 @@ public static class GpTechniqueMerger
         if (newNote.LinkNext != oldNote.LinkNext && dst.LinkNext != newNote.LinkNext) { dst.LinkNext = newNote.LinkNext; changes++; }
         if (newNote.SlideTo != oldNote.SlideTo && dst.SlideTo != newNote.SlideTo) { dst.SlideTo = newNote.SlideTo; changes++; }
         if (newNote.UnpitchedSlide != oldNote.UnpitchedSlide && dst.UnpitchedSlide != newNote.UnpitchedSlide) { dst.UnpitchedSlide = newNote.UnpitchedSlide; changes++; }
-        if (newNote.Accent != oldNote.Accent && dst.Accent != newNote.Accent) { dst.Accent = newNote.Accent; changes++; }
+        changes += CopyChangedMarks(newNote, oldNote, dst);
         if (newNote.BassPicking != oldNote.BassPicking && dst.BassPicking != newNote.BassPicking) { dst.BassPicking = newNote.BassPicking; changes++; }
         if (!BendsEqual(newNote.BendValues, oldNote.BendValues) && !BendsEqual(dst.BendValues, newNote.BendValues))
         {
@@ -246,6 +263,18 @@ public static class GpTechniqueMerger
             foreach (var b in newNote.BendValues) dst.BendValues.Add(b.Clone());
             changes++;
         }
+        return changes;
+    }
+
+    // The musical marks (accent, staccato, slide-in, pick scrape): each one the tab changed since the last import, unless the chart already has it.
+    private static int CopyChangedMarks(IGuitarSound newNote, IGuitarSound oldNote, IGuitarSound dst)
+    {
+        var changes = 0;
+        if (newNote.Accent != oldNote.Accent && dst.Accent != newNote.Accent) { dst.Accent = newNote.Accent; changes++; }
+        if (newNote.Staccato != oldNote.Staccato && dst.Staccato != newNote.Staccato) { dst.Staccato = newNote.Staccato; changes++; }
+        if (newNote.SlideIn != oldNote.SlideIn && dst.SlideIn != newNote.SlideIn) { dst.SlideIn = newNote.SlideIn; changes++; }
+        if (newNote.LeftHandTap != oldNote.LeftHandTap && dst.LeftHandTap != newNote.LeftHandTap) { dst.LeftHandTap = newNote.LeftHandTap; changes++; }
+        if (newNote.PickScrape != oldNote.PickScrape && dst.PickScrape != newNote.PickScrape) { dst.PickScrape = newNote.PickScrape; changes++; }
         return changes;
     }
 

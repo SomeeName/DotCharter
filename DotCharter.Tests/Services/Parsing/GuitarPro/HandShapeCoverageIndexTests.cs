@@ -9,8 +9,8 @@ namespace DotCharter.Tests.Services.Parsing.GuitarPro;
 ///     import was O(C²) in the chord count.
 ///     <para>
 ///         The replacement is only allowed to be faster, never different: it must
-///         answer <c>hs.Position == p || (hs.Position &lt; p &amp;&amp; p &lt;
-///         hs.EndPosition)</c> for every input, NESTED and zero-width shapes
+///         answer <c>hs.Position &lt;= p &amp;&amp; p &lt;
+///         hs.EndPosition</c> for every input, NESTED and zero-width shapes
 ///         included — a naive "furthest end so far" would lose a shape swallowed
 ///         by a longer one. The reference below is the old predicate verbatim;
 ///         keep it dumb.
@@ -23,7 +23,7 @@ public sealed class HandShapeCoverageIndexTests
     {
         foreach (var (start, end) in shapes)
         {
-            if (start == position || (start < position && position < end))
+            if (start <= position && position < end)
                 return true;
         }
 
@@ -80,12 +80,12 @@ public sealed class HandShapeCoverageIndexTests
     }
 
     [Fact]
-    public void AZeroWidthShape_StillMatchesByItsStart()
+    public void AZeroWidthShape_CoversNothing()
     {
         var index = new HandShapeCoverageIndex([]);
         index.Add(Pos(8), Pos(8));
 
-        Assert.True(index.Covers(Pos(8)));
+        Assert.False(index.Covers(Pos(8)));
         Assert.False(index.Covers(Pos(7)));
         Assert.False(index.Covers(Pos(9)));
     }
@@ -108,4 +108,19 @@ public sealed class HandShapeCoverageIndexTests
     }
 
     private static FractionalPosition Pos(int beat) => new(beat);
+
+    /// <summary>#1675: a zero-width shape gives the same answer through the model and the index.</summary>
+    [Fact]
+    public void AZeroWidthShape_CoversNothing_ByTheModelAndTheIndex()
+    {
+        var at = new FractionalPosition(2, new Fraction(0, 1));
+        var after = new FractionalPosition(3, new Fraction(0, 1));
+        var shape = new HandShape { Position = at, EndPosition = at };
+        var index = new HandShapeCoverageIndex([shape]);
+
+        Assert.False(shape.Covers(at));
+        Assert.Equal(shape.Covers(at), index.Covers(at));
+        Assert.False(shape.Covers(after));
+        Assert.Equal(shape.Covers(after), index.Covers(after));
+    }
 }

@@ -23,7 +23,9 @@
                     </StackPanel>
                 </Grid>
 
-                <StackPanel Grid.Row="1">
+                <!-- The tempo point and fermata rows make the body taller than a small window: it scrolls. -->
+                <ScrollViewer Grid.Row="1" Classes="DialogBody" Padding="0,0,16,0" Margin="0,0,-16,0">
+                <StackPanel>
                     <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180">
                         <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
                                    Text="{localization:Loc Dialog_Beat_Bpm}" />
@@ -47,16 +49,71 @@
                                        Minimum="1" Maximum="64" FormatString="0"
                                        ParsingNumberStyle="Integer" Increment="1" />
                     </Grid>
-                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow Last" ColumnDefinitions="*,180">
+                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180">
                         <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
                                    Text="{localization:Loc Dialog_Beat_IsAnchor}" />
                         <CheckBox VerticalAlignment="Center" Grid.Column="1" IsChecked="{Binding IsAnchor}"
                                   AutomationProperties.Name="{localization:Loc Dialog_Beat_IsAnchor}" />
                     </Grid>
+                    <!-- The tempo point: the tempo lane opens this dialog on a point. The constant button is
+                         one-way: checking it unchecks the progressive one, which writes IsProgressive back. -->
+                    <Grid x:Name="TransitionRow" Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180">
+                        <TextBlock VerticalAlignment="Top" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc Dialog_Beat_Transition}" />
+                        <StackPanel Grid.Column="1" Spacing="{DynamicResource SpaceSm}">
+                            <RadioButton GroupName="BeatTempoTransition" IsChecked="{Binding !IsProgressive, Mode=OneWay}"
+                                         AutomationProperties.Name="{localization:Loc Dialog_Beat_Transition_Constant}">
+                                <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel"
+                                           Text="{localization:Loc Dialog_Beat_Transition_Constant}" TextWrapping="Wrap" />
+                            </RadioButton>
+                            <RadioButton GroupName="BeatTempoTransition" IsChecked="{Binding IsProgressive, Mode=TwoWay}"
+                                         AutomationProperties.Name="{localization:Loc Dialog_Beat_Transition_Progressive}">
+                                <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel"
+                                           Text="{localization:Loc Dialog_Beat_Transition_Progressive}" TextWrapping="Wrap" />
+                            </RadioButton>
+                        </StackPanel>
+                    </Grid>
+                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180">
+                        <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc Dialog_Beat_KeepLaterBeats}" TextWrapping="Wrap" />
+                        <CheckBox x:Name="KeepLaterBeatsInput" VerticalAlignment="Center" Grid.Column="1" IsChecked="{Binding KeepLaterBeats}"
+                                  AutomationProperties.Name="{localization:Loc Dialog_Beat_KeepLaterBeats}" />
+                    </Grid>
+                    <TextBlock x:Name="HeldByAnchorText" Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" TextWrapping="Wrap"
+                               Text="{Binding HeldByAnchor}" IsVisible="{Binding HeldByAnchor, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <!-- Fermata: Save also holds this beat longer, in the same undo step. -->
+                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180">
+                        <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc Dialog_Beat_Fermata}" />
+                        <CheckBox x:Name="FermataInput" VerticalAlignment="Center" Grid.Column="1" IsChecked="{Binding HoldFermata}"
+                                  AutomationProperties.Name="{localization:Loc Dialog_Beat_Fermata}" />
+                    </Grid>
+                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180" IsEnabled="{Binding HoldFermata}">
+                        <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc Dialog_Beat_FermataAmount}" />
+                        <NumericUpDown x:Name="FermataAmountInput" VerticalAlignment="Center" Grid.Column="1" Value="{Binding FermataAmount}"
+                                       AutomationProperties.Name="{localization:Loc Dialog_Beat_FermataAmount}"
+                                       Minimum="0.01" Maximum="60000" FormatString="0.###" Increment="0.25" />
+                    </Grid>
+                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180" IsEnabled="{Binding HoldFermata}">
+                        <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc Dialog_Beat_FermataInMs}" />
+                        <CheckBox x:Name="FermataInMsInput" VerticalAlignment="Center" Grid.Column="1" IsChecked="{Binding FermataInMs}"
+                                  AutomationProperties.Name="{localization:Loc Dialog_Beat_FermataInMs}" />
+                    </Grid>
+                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow Last" ColumnDefinitions="*,180" IsEnabled="{Binding HoldFermata}">
+                        <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc Dialog_Beat_FermataKeepLater}" />
+                        <CheckBox x:Name="FermataKeepLaterInput" VerticalAlignment="Center" Grid.Column="1" IsChecked="{Binding KeepLaterBeatsInPlace}"
+                                  AutomationProperties.Name="{localization:Loc Dialog_Beat_FermataKeepLater}" />
+                    </Grid>
                 </StackPanel>
+                </ScrollViewer>
 
                 <Border Theme="{DynamicResource DialogFooterBorder}" Grid.Row="2" Classes="DialogFooter">
                     <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">
+                        <Button x:Name="DeletePointButton" Theme="{DynamicResource DangerButton}" Classes="DlgAction Danger" Content="{localization:Loc Dialog_Beat_DeletePoint}"
+                                Command="{Binding DeletePointCommand}" IsVisible="{Binding CanDeletePoint}" />
                         <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
                                 Command="{Binding CancelCommand}" IsCancel="True" />
                         <Button Classes="DlgAction Primary" Content="{localization:Loc Action_Save}"

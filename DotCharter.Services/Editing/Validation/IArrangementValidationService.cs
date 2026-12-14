@@ -29,4 +29,13 @@ public interface IArrangementValidationService
         IList<BeatMarker> beats,
         double? totalAudioLengthMs = null,
         ChartProject? project = null);
+
+    /// <summary>
+    ///     The project's lyric findings (D13, <see cref="Rules.LyricStyleRule.CheckAll" />). Every list of
+    ///     findings (the Issues tab, the quality report and through it the MCP tools) reads lyrics
+    ///     here, so the Check lyrics setting is applied in this one place. This default reports
+    ///     them all.
+    /// </summary>
+    IReadOnlyList<ArrangementIssue> ValidateLyrics(ChartProject? project, IList<BeatMarker> beats) =>
+        Rules.LyricStyleRule.CheckAll(project, beats);
 }

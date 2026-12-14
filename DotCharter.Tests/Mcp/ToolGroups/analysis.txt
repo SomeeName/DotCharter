@@ -1,0 +1,16 @@
+# The "analysis" tool group, in list order: name, read or change, chart (refused with no chart open) or any, byte budget, a minimal call.
+# Each row's budget: the most bytes that tool may take in the tool list (name, description, input schema as JSON). The group's cap is the sum. A tool that grows raises its own number only.
+arrangement_overview read chart 896 {}
+get_song_form read chart 1408 {}
+get_tab read chart 768 {}
+diff_tab read chart 1024 {"arrangement":{"arrangement":0,"arrangementName":"Lead"}}
+compare_structure read chart 832 {}
+compare_tones read chart 832 {}
+compare_chord_names read chart 832 {}
+compare_arrangements read chart 768 {}
+compare_fhp read chart 832 {}
+diff_arrangements read chart 1088 {"from":{"arrangement":0,"arrangementName":"Lead"},"to":{"arrangement":0,"arrangementName":"Lead"}}
+get_link_groups read chart 576 {}
+find_link_suggestions read chart 960 {}
+find_near_repeats read chart 1088 {}
+preview_sync read chart 1344 {"from":{"arrangement":0,"arrangementName":"Lead"},"to":{"arrangement":0,"arrangementName":"Lead"}}

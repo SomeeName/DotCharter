@@ -38,11 +38,6 @@ public sealed class RigReampUiPerfSmokeTests
         };
     }
 
-    private static void Settle(Window window)
-    {
-        for (var pass = 0; pass < 4; pass++) window.UpdateLayout();
-    }
-
     private static Rect Painted(Control c, Visual root)
         => c.TranslatePoint(new Point(0, 0), root) is { } p ? new Rect(p, c.Bounds.Size) : default;
 
@@ -58,7 +53,7 @@ public sealed class RigReampUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var popover = panel.FindControl<Control>("RigReampPopover")!;
                 Assert.True(popover.Bounds.Width >= 370 && popover.Bounds.Height > 200, $"panel measured {popover.Bounds}");
 
@@ -66,7 +61,7 @@ public sealed class RigReampUiPerfSmokeTests
                                     "RigReampPlayPause", "RigReampStop", "RigReampPosition", "RigReampTime", "RigReampLoop"];
                 Dictionary<string, Rect> Snapshot()
                 {
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     return watched.ToDictionary(n => n, n => Painted(panel.FindControl<Control>(n)!, panel));
                 }
                 foreach (var name in watched)
@@ -141,7 +136,7 @@ public sealed class RigReampUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var reason = panel.FindControl<TextBlock>("RigReampUnavailable")!;
                 Assert.True(reason.IsEffectivelyVisible && reason.Bounds.Height > 0, "the no-engine reason is not drawn");
                 Assert.False(panel.FindControl<Button>("RigReampRecord")!.IsEffectivelyEnabled);
@@ -163,7 +158,7 @@ public sealed class RigReampUiPerfSmokeTests
             var metadata = new JuceDspChainService();
             metadata.LoadCatalog();
             var catalogue = metadata.Catalog;
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
 
             var dir = Path.Combine(Path.GetTempPath(), "dc-reamp-rig-" + Guid.NewGuid().ToString("N"));
             var chain = new FakeDspChainService(catalogue) { SupportsSpillover = engineUp };
@@ -177,7 +172,7 @@ public sealed class RigReampUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var header = view.FindControl<Border>("RigHeader")!;
                 var button = view.FindControl<Button>("RigReampButton")!;
                 Assert.True(button.IsEffectivelyVisible && button.Bounds.Width > 30 && button.Bounds.Height > 20,
@@ -185,7 +180,7 @@ public sealed class RigReampUiPerfSmokeTests
                 Assert.Equal(64, header.Bounds.Height, 1);
 
                 rig.ToggleBrowserCommand.Execute(null); // the Tones mode
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(model.IsTonesMode);
                 // In the Tones VIEW's head (its own name scope since 2026-09-27).
                 var spill = view.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "RigSpilloverToggle");

@@ -143,7 +143,7 @@ public sealed class GpSlideOntoOpenStringTests
         };
         level.Notes.Add(target);
 
-        GpPostProcessor.MaterializeSlideIns(level);
+        SlideInExportTestHelper.MarkAndTranslate(level);
 
         Assert.All(level.Notes, n => Assert.True(n.SlideTo is null or > 0,
             $"a materialized slide target must be a real fret, was {n.SlideTo}"));
@@ -166,7 +166,7 @@ public sealed class GpSlideOntoOpenStringTests
         };
         level.Notes.Add(target);
 
-        GpPostProcessor.MaterializeSlideIns(level);
+        SlideInExportTestHelper.MarkAndTranslate(level);
 
         var origin = Assert.Single(level.Notes, n => !ReferenceEquals(n, target));
         Assert.Equal(5, origin.Fret);
@@ -243,7 +243,7 @@ public sealed class GpSlideOntoOpenStringTests
         ]);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var notes = Assert.Single(importer.ImportTracks(path, [.. importer.GetAvailableTracks(path).Select(t => t.Id)]))
                 .Levels[0].Notes.OrderBy(n => n.Position).ToList();
 

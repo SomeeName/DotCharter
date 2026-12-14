@@ -1,3 +1,4 @@
+
 namespace DotCharter.Tests.Rendering;
 
 /// <summary>
@@ -70,7 +71,7 @@ public sealed class ArpeggioFlagsTests
 
         var offenders = Directory
             .EnumerateFiles(renderingRoot, "*.cs", SearchOption.AllDirectories)
-            .Where(path => StripCommentsAndStrings(File.ReadAllText(path))
+            .Where(path => StripCommentsAndStrings(RepoSnapshot.ReadAllText(path))
                 .Contains("ForceArpeggioInRs", StringComparison.Ordinal))
             .Select(path => Path.GetRelativePath(renderingRoot, path))
             .OrderBy(p => p, StringComparer.Ordinal)
@@ -92,8 +93,8 @@ public sealed class ArpeggioFlagsTests
     [Fact]
     public void NoRendererProjectsTheRawCoreArpeggioFlag()
     {
-        var projection = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Rendering", "Data", "FrameSnapshot.Events.cs");
-        var source = StripCommentsAndStrings(File.ReadAllText(projection));
+        var projection = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Rendering", "Data", "ChordTemplateProjector.cs");
+        var source = StripCommentsAndStrings(RepoSnapshot.ReadAllText(projection));
 
         Assert.DoesNotContain("Arpeggio = t.Arpeggio", source, StringComparison.Ordinal);
         Assert.Contains("Arpeggio = t.IsArpeggio", source, StringComparison.Ordinal);

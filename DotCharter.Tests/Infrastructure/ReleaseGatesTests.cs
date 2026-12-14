@@ -75,17 +75,17 @@ public sealed class ReleaseGatesTests
     }
 
     /// <summary>
-    ///     The release pins itself through the shared CPU plan (CPUs 8-15 unless -AllCores),
-    ///     takes its shard count from it, and hands -AllCores on to every gate it starts.
+    ///     The release pins itself through the shared CPU plan (every core unless -HalfCores),
+    ///     takes its shard count from it, and hands -HalfCores on to every gate it starts.
     /// </summary>
     [Fact]
     public void NewRelease_PinsThroughTheSharedCpuPlan_AndPassesItToEveryGate()
     {
         var script = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "tools", "release", "New-Release.ps1"));
 
-        Assert.Matches(@"(?m)^\$CpuPlan = Set-DevCpuPlan -AllCores:\$AllCores\s*$", script);
+        Assert.Matches(@"(?m)^\$CpuPlan = Set-DevCpuPlan -AllCores:\$AllCores -HalfCores:\$HalfCores\s*$", script);
         Assert.Contains("if ($HeadlessShards -le 0) { $HeadlessShards = $CpuPlan.Shards }", script, StringComparison.Ordinal);
-        Assert.Contains("if ($AllCores) { $GateCpuSwitch = @('-AllCores') }", script, StringComparison.Ordinal);
+        Assert.Contains("if ($HalfCores) { $GateCpuSwitch = @('-HalfCores') }", script, StringComparison.Ordinal);
         Assert.DoesNotContain("ProcessorAffinity", script, StringComparison.Ordinal);
         var gateCalls = System.Text.RegularExpressions.Regex.Matches(script, @"Invoke-Gate\.ps1'\), '-[^\r\n]*");
         Assert.Equal(2, gateCalls.Count);

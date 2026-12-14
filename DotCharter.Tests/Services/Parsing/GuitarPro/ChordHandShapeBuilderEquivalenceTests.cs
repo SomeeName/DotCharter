@@ -36,7 +36,7 @@ public sealed class ChordHandShapeBuilderEquivalenceTests
         var path = root == null ? null : Path.Combine(root, relative);
         Assert.SkipUnless(path != null && File.Exists(path), NoCorpus);
 
-        var importer = new GpImporter();
+        var importer = new GpImporter(TestChordNaming.Policy);
         var tracks = importer.GetAvailableTracks(path);
         var result = importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
 
@@ -108,7 +108,7 @@ public sealed class ChordHandShapeBuilderEquivalenceTests
         // Idempotency: a second pass over a level that already has its bars adds
         // nothing, in both versions.
         var once = ChartProjectCloner.CloneArrangement(arrangement);
-        ChordHandShapeBuilder.BuildAndTrim(once.Levels[0], once);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, once.Levels[0], once);
         Assert.Equal(0, AssertSameOutcome(once, 0, splitRunsOnRests: false));
     }
 
@@ -155,7 +155,7 @@ public sealed class ChordHandShapeBuilderEquivalenceTests
         var shapesBefore = source.Levels[levelIndex].HandShapes.Count;
 
         OldBuildAndTrim(oldArr.Levels[levelIndex], oldArr, splitRunsOnRests);
-        ChordHandShapeBuilder.BuildAndTrim(newArr.Levels[levelIndex], newArr, splitRunsOnRests: splitRunsOnRests);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, newArr.Levels[levelIndex], newArr, splitRunsOnRests: splitRunsOnRests);
 
         var oldLevel = oldArr.Levels[levelIndex];
         var newLevel = newArr.Levels[levelIndex];

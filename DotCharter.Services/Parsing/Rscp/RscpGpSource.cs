@@ -14,6 +14,7 @@ internal static class RscpGpSource
     {
         var node = doc.Root?.Elements(RootElement).FirstOrDefault(Recognizes);
         if (node == null) return;
+        project.GpSourceFile = (string?)node.Attribute("file") ?? "";
         var bars = new List<GpSourceBar>();
         foreach (var bar in node.Elements("bar"))
         {
@@ -50,8 +51,9 @@ internal static class RscpGpSource
 
     public static void Write(XElement root, ChartProject project)
     {
-        if (project.GpSourceBars.Count == 0) return;
-        root.Add(new XElement(RootElement, new XAttribute("v", Version), project.GpSourceBars.Select(WriteBar)));
+        if (project.GpSourceBars.Count == 0 && project.GpSourceFile.Length == 0) return;
+        root.Add(new XElement(RootElement, new XAttribute("v", Version),
+            project.GpSourceFile.Length > 0 ? new XAttribute("file", project.GpSourceFile) : null, project.GpSourceBars.Select(WriteBar)));
     }
 
     private static XElement WriteBar(GpSourceBar bar) =>

@@ -2,14 +2,7 @@ namespace DotCharter.Tests.Services.Tempo;
 
 public class TempoServiceTests
 {
-    private static List<BeatMarker> BuildBeats(int count, double bpm = 120.0, double startMs = 0.0)
-    {
-        var beats = new List<BeatMarker>();
-        var msPerBeat = 60000.0 / bpm;
-        for (var i = 0; i < count; i++)
-            beats.Add(new BeatMarker { Time = startMs + i * msPerBeat, Bpm = bpm });
-        return beats;
-    }
+    private static List<BeatMarker> BuildBeats(int count, double bpm = 120.0, double startMs = 0.0) => BeatGridFixtures.Even(count, bpm, startMs);
 
     [Fact]
     public void GenerateInitialBeats_FillsExpectedCountAndLogs()

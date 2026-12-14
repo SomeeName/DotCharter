@@ -5,6 +5,7 @@ using DotCharter.Services.Editing.Selection;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Targets;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -252,7 +253,7 @@ public sealed class SheetMusicPaneViewModelTests
             var config = Config;
             var scope = new EditingScope(State);
             var highway = new HighwayEditingService(State, Selection, History, collisions, config, scope,
-                new EditTargetService(Selection, scope, config), logger);
+                new EditTargetService(Selection, scope, config), logger, FixedChordNamingPolicy.Default);
             var tempo = new TempoService(logger);
 
             var project = new ChartProject();
@@ -269,7 +270,7 @@ public sealed class SheetMusicPaneViewModelTests
 
             var transport = new TransportViewModel(Audio, State, config, FakeLocalization.KeysOnly());
             var trackContexts = new TrackContextRegistry(State, Selection);
-            var editor = new ChartEditorViewModel(State, transport, History, Selection, tempo, trackContexts, FakeLocalization.KeysOnly());
+            var editor = new ChartEditorViewModel(State, transport, History, Selection, tempo, trackContexts, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
             Pane = new SheetMusicPaneViewModel(State, editor, highway, History, config);
         }
 

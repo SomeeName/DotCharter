@@ -17,9 +17,9 @@ public sealed class DockHomeCardTests
         var docking = UiSourceTree.ReadAllText(Path.Combine(views, "MainWindow.Docking.cs"));
         var window = MainWindowSource.ReadAllText();
 
-        Assert.Contains($"SetFloating = f => vm.{flag} = f", docking);
+        Assert.Contains($"SetFloating = f => vm.Panels.{flag} = f", docking);
         Assert.Contains($"{button}.Click += (_, _) => {controller}?.DockPaneHome(\"{id}\");", docking);
-        Assert.Contains($"IsVisible=\"{{Binding {flag}}}\"", window);
+        Assert.Contains($"IsVisible=\"{{Binding Panels.{flag}}}\"", window);
         Assert.Contains($"x:Name=\"{button}\"", window);
     }
 }

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -28,27 +28,28 @@ public sealed partial class RocksmithKeyLeakLintTests
         Assert.SkipUnless(Path.Exists(Path.Combine(root, ".git")),
             "Not a git checkout (no .git) — the tracked-file list is unknowable here.");
 
-        var tracked = TrackedFiles(root);
+        var tracked = RepoSnapshot.TrackedFiles;
         // The sentinel the scan must reach: a lint that lists no files passes vacuously.
         Assert.Contains("DotCharter.Services/Infrastructure/Psarc/RocksmithKeys.cs", tracked);
         Assert.True(tracked.Count > 1000, $"Only {tracked.Count} tracked files listed.");
 
         var fingerprints = new Fingerprints([.. RealKeyRolling], TestRocksmithKeys.RealKeySha256.ToHashSet(StringComparer.Ordinal));
-        var hits = new List<string>();
+        // The files are independent and the work is CPU-bound: scan them in parallel.
+        var hits = new ConcurrentBag<string>();
         var scanned = 0;
-        foreach (var relative in tracked)
+        Parallel.ForEach(tracked, relative =>
         {
-            var path = Path.Combine(root, relative);
-            if (!File.Exists(path)) continue; // the submodule gitlink, or a file deleted in the work tree
+            var bytes = RepoSnapshot.Bytes(relative);
+            if (bytes is null) return; // the submodule gitlink, or a file deleted in the work tree
 
-            scanned++;
-            if (HoldsKey(File.ReadAllBytes(path), fingerprints)) hits.Add(relative);
-        }
+            Interlocked.Increment(ref scanned);
+            if (HoldsKey(bytes, fingerprints)) hits.Add(relative);
+        });
 
         Assert.True(scanned > 1000, $"Only {scanned} tracked files scanned.");
         Assert.True(hits.Count == 0,
             "A Rocksmith key is in tracked files — DotCharter ships none; the keys come from the user's key file " +
-            "(docs/agents/services/parsing-psarc.md):\n" + string.Join('\n', hits));
+            "(docs/agents/services/parsing-psarc.md):\n" + string.Join('\n', hits.Order(StringComparer.Ordinal)));
     }
 
     /// <summary>The probe twin: a synthetic key is found in every encoding the scan
@@ -169,16 +170,4 @@ public sealed partial class RocksmithKeyLeakLintTests
 
     [GeneratedRegex(@"[A-Za-z0-9+/]{43,}=?")]
     private static partial Regex Base64Run();
-
-    private static List<string> TrackedFiles(string root)
-    {
-        var start = new ProcessStartInfo("git", "ls-files -z")
-        {
-            WorkingDirectory = root,
-            StandardOutputEncoding = Encoding.UTF8
-        };
-        var git = BoundedProcess.Run(start, TimeSpan.FromMinutes(2), "git ls-files");
-        Assert.True(git.ExitCode == 0, $"git ls-files failed ({git.ExitCode}): {git.StandardError}");
-        return [.. git.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries)];
-    }
 }

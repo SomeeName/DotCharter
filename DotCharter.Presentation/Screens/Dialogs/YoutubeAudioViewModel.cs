@@ -13,7 +13,7 @@ namespace DotCharter.Presentation.Screens.Dialogs;
 
 /// <summary>
 ///     File ▸ Audio from YouTube, one instance per open: a link, the one-time rights notice,
-///     then the download. The answer is the mp3 on disk; <c>YoutubeAudioLauncher</c> attaches it
+///     then the download. The answer is the audio file on disk; <c>YoutubeAudioLauncher</c> attaches it
 ///     once the dialog is gone.
 /// </summary>
 public sealed partial class YoutubeAudioViewModel : DialogViewModel<string?>, IYoutubeAudioScreen, ICancelableDialog, IDisposable

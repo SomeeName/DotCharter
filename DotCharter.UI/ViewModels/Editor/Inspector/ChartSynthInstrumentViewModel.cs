@@ -207,6 +207,9 @@ public sealed partial class ChartSynthInstrumentViewModel : ViewModelBase
     /// <summary>The playing song tone sets the instrument: the pickers edit that tone's choice.</summary>
     public bool HasToneOverride => _instruments is { HasToneOverride: true } && _synth != null;
 
+    /// <summary>The playing song tone that sets the instrument, or null when the profile's plays (what the MCP reads).</summary>
+    internal string? OverridingToneName => HasToneOverride ? _instruments!.ActiveToneName ?? string.Empty : null;
+
     /// <summary>Says which tone sets the instrument (empty when none does).</summary>
     public string ToneOverrideText
     {
@@ -248,6 +251,9 @@ public sealed partial class ChartSynthInstrumentViewModel : ViewModelBase
     {
         if (_instruments?.UseProfileInstrument() == true) Refresh();
     }
+
+    /// <summary>What a model offers (its pickups, whether it has a coil split), or null when the list has not loaded.</summary>
+    internal ChartSynthModelInfo? InfoForModel(ChartSynthModel model) => Info is { } map && map.TryGetValue(model, out var info) ? info : null;
 
     private ChartSynthModelInfo? InfoFor(bool bass)
         => Instrument(bass) is { } i && Info is { } map && map.TryGetValue(i.Model, out var info) ? info : null;

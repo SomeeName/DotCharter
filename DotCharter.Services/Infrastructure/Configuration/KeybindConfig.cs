@@ -17,7 +17,7 @@ public partial class KeybindConfig : ObservableObject
     ///     config. Bump it in the same change that adds a wave to
     ///     <c>JsonConfigurationService.NormalizeKeybinds</c>.
     /// </summary>
-    public const int CurrentMigrationVersion = 4;
+    public const int CurrentMigrationVersion = 5;
 
     /// <summary>
     ///     Which migration waves this config has already been through.
@@ -239,9 +239,23 @@ public partial class KeybindConfig : ObservableObject
     ///     choruses among 44 markers, and the hand-finished corpus is 31.8% chorus
     ///     and 19.1% verse — so the second one onward is pure repetition.
     ///     <c>Shift+M</c> because the bare M row is the metronome and the marker
-    ///     rows are what this writes to.
+    ///     rows are what this writes to. Shift+S, which it held for a while, is
+    ///     <see cref="PlaceSection" /> now.
     /// </summary>
-    [ObservableProperty] private KeyChord _stampSection = new(Key.S, KeyModifiers.Shift);
+    [ObservableProperty] private KeyChord _stampSection = new(Key.M, KeyModifiers.Shift);
+
+    /// <summary>
+    ///     EOF's <c>Shift+S</c> "Place RS Section": the Place section dialog for the
+    ///     bar line nearest the playhead, the last section used preselected; on a bar
+    ///     that already has a section, its rename.
+    /// </summary>
+    [ObservableProperty] private KeyChord _placeSection = new(Key.S, KeyModifiers.Shift);
+
+    /// <summary>
+    ///     EOF's <c>Shift+P</c> "Place RS Phrase": the Place phrase dialog for the bar line nearest the playhead, the
+    ///     next automatic name filled in; on a bar that already has a phrase, its rename.
+    /// </summary>
+    [ObservableProperty] private KeyChord _placePhrase = new(Key.P, KeyModifiers.Shift);
 
     [ObservableProperty] private KeyChord _delete = new(Key.Delete);
     [ObservableProperty] private KeyChord _deleteRelated = new(Key.Delete, KeyModifiers.Shift);
@@ -285,6 +299,15 @@ public partial class KeybindConfig : ObservableObject
     [ObservableProperty] private KeyChord _pickSlide = new(Key.L, KeyModifiers.Control | KeyModifiers.Shift);
     [ObservableProperty] private KeyChord _togglePicking = new(Key.P);
     [ObservableProperty] private KeyChord _toggleAccent = new(Key.A, KeyModifiers.Shift);
+
+    /// <summary>The staccato mark (Rocksmith gets it as an accent). <c>Alt+S</c>: S for staccato; <c>Shift+S</c> stamps a section.</summary>
+    [ObservableProperty] private KeyChord _toggleStaccato = new(Key.S, KeyModifiers.Alt);
+
+    /// <summary>The slide-in mark: none, from below, from above. <c>Alt+I</c>: I for "in"; <c>Shift+Alt+I</c> is the group ignore.</summary>
+    [ObservableProperty] private KeyChord _toggleSlideIn = new(Key.I, KeyModifiers.Alt);
+    /// <summary>The left-hand tap mark (Rocksmith gets it as a hammer-on). <c>Alt+L</c>: L for left hand.</summary>
+    [ObservableProperty] private KeyChord _toggleLeftHandTap = new(Key.L, KeyModifiers.Alt);
+
     /// <summary>
     ///     The Rocksmith "ignore" flag. EOF spells it <c>Ctrl+Shift+I</c>
     ///     (<c>EOF_SRC/menu/note.c:722</c>, <c>{"&amp;Ignore	" CTRL_NAME
@@ -499,6 +522,11 @@ public partial class KeybindConfig : ObservableObject
     /// <see cref="InsertBeatAtPlayhead" />, one Shift further.</summary>
     [ObservableProperty]
     private KeyChord _insertMeasuresAtPlayhead = new(Key.Insert, KeyModifiers.Control | KeyModifiers.Shift);
+
+    /// <summary>Opens Tempo map ▸ Tempo ramp on the selection (accel. / rit.). <c>T</c> for tempo; Ctrl+Alt is the
+    /// one row of that letter nothing else takes.</summary>
+    [ObservableProperty]
+    private KeyChord _tempoRamp = new(Key.T, KeyModifiers.Control | KeyModifiers.Alt);
 
     /// <summary>
     ///     Not on <c>Ctrl+Shift+I</c>, which EOF spells for the

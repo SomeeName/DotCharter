@@ -36,7 +36,7 @@ public sealed class InboundListenerPortTests
         // The TONE3000 client (the sanctioned listener) moved to DotCharter.Tone
         // with the rest of the rig; both projects are one service layer here.
         var files = new[] { root, RepoPath("DotCharter.Tone") }
-            .SelectMany(r => Directory.EnumerateFiles(r, "*.cs", SearchOption.AllDirectories))
+            .SelectMany(r => RepoSnapshot.EnumerateFiles(r, "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
                             StringComparison.Ordinal) &&
                         !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
@@ -50,7 +50,7 @@ public sealed class InboundListenerPortTests
         foreach (var file in files)
         {
             var name = Path.GetFileName(file);
-            var src = StripLineComments(File.ReadAllText(file));
+            var src = StripLineComments(RepoSnapshot.ReadAllText(file));
 
             Assert.False(src.Contains("new TcpListener(", StringComparison.Ordinal),
                 $"{name}: opens a TcpListener. Ports outside {First}-{Last} are silently dropped by the " +
@@ -90,7 +90,7 @@ public sealed class InboundListenerPortTests
     public void TheOAuthLoopbackCatcherListensInsideTheAllowRange()
     {
         var src = StripLineComments(
-            File.ReadAllText(RepoPath("DotCharter.Tone/Online/Tone3000/Tone3000AuthService.cs")));
+            RepoSnapshot.ReadAllText(RepoPath("DotCharter.Tone/Online/Tone3000/Tone3000AuthService.cs")));
 
         Assert.Contains("new HttpListener(", src, StringComparison.Ordinal);
         Assert.Contains("Tone3000OAuth.RedirectUri", src, StringComparison.Ordinal);
@@ -118,7 +118,7 @@ public sealed class InboundListenerPortTests
     {
         var roots = new[] { "DotCharter.Services", "DotCharter.Tone", "DotCharter.Mcp", "DotCharter.Presentation", "DotCharter.UI" };
         var files = roots
-            .SelectMany(r => Directory.EnumerateFiles(RepoPath(r), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(r => RepoSnapshot.EnumerateFiles(RepoPath(r), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) &&
                         !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .ToList();
@@ -128,7 +128,7 @@ public sealed class InboundListenerPortTests
         var opening = files
             .Where(f =>
             {
-                var src = StripLineComments(File.ReadAllText(f));
+                var src = StripLineComments(RepoSnapshot.ReadAllText(f));
                 return src.Contains("new NamedPipeServerStream(", StringComparison.Ordinal) ||
                        src.Contains("NamedPipeServerStreamAcl.Create(", StringComparison.Ordinal);
             })
@@ -146,7 +146,7 @@ public sealed class InboundListenerPortTests
     [Fact]
     public void The_mcp_pipe_is_opened_with_its_own_acl_and_claims_the_name()
     {
-        var src = StripLineComments(File.ReadAllText(RepoPath("DotCharter.Mcp/McpPipeHost.cs")));
+        var src = StripLineComments(RepoSnapshot.ReadAllText(RepoPath("DotCharter.Mcp/McpPipeHost.cs")));
 
         Assert.Contains("NamedPipeServerStreamAcl.Create(", src, StringComparison.Ordinal);
         Assert.DoesNotContain("new NamedPipeServerStream(", src, StringComparison.Ordinal);

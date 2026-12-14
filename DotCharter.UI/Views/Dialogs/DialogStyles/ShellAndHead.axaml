@@ -15,7 +15,7 @@
          a dialog view is built before it is parented under the host whose
          Styles hold these). A theme ranks BELOW every style, so the
          descendant rules in this grammar (`Border.DlgStrip TextBlock`,
-         `Border.DlgSection Grid.DlgRow:nth-last-child(1)`, …) beat a family
+         `Border.DlgSection > StackPanel > Grid.DlgRow:nth-last-child(1)`, …) beat a family
          rule whatever their order: each was checked to be the one that won
          before as well. The `SelectableTextBlock` halves stay styles: only
          SelectableTextBlocks carry them. UI/StyleIncludeScopeTests. -->

@@ -90,7 +90,7 @@ internal static class MicArt
             context.DrawEllipse(null, ring, c, coneRadius * f, coneRadius * f);
 
         // The dust cap: a lit dome.
-        var cap = coneRadius * Dsp.MicPlacementMath.DustCapFraction;
+        var cap = coneRadius * Logic.MicPlacementMath.DustCapFraction;
         context.DrawEllipse(Radial(0.36, 0.30, 0.75,
                 (0, Mix(p.Highlight, p.Chrome, 0.2)), (0.45, Mix(p.Edge, p.Grille, 0.5)), (1, p.Shadow)),
             new Pen(new SolidColorBrush(Alpha(p.Shadow, 0.9)), 1.2), c, cap, cap);

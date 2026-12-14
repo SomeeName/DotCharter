@@ -128,13 +128,21 @@ public sealed class GestureDragThresholdTests
     public void TheEventTool_HandsEveryGestureThePressPosition()
     {
         var source = Read("DotCharter.UI/Input/Tools/EventInteractionTool.cs");
-        foreach (var gesture in new[] { "_beatDrag.Start(", "_eventPointDrag.Start(", "_lyricDrag.Start(", "_toneDrag.Start(" })
-        {
-            var start = source.IndexOf(gesture, StringComparison.Ordinal);
-            Assert.True(start >= 0, $"{gesture} has moved — repoint this lint.");
-            var call = source[start..source.IndexOf(';', start)];
-            Assert.Contains("context.Position", call);
-        }
+        foreach (var gesture in new[] { "_beatDrag.Start(", "_eventPointDrag.Start(", "_toneDrag.Start(" })
+            AssertPressPosition(source, gesture);
+
+        // The lyric row's press is in its own class (#1446).
+        var lyrics = Read("DotCharter.UI/Input/Tools/LyricRowInteraction.cs");
+        foreach (var gesture in new[] { " Drag.Start(", " GroupDrag.Start(", " Marquee.Start(" })
+            AssertPressPosition(lyrics, gesture);
+    }
+
+    private static void AssertPressPosition(string source, string gesture)
+    {
+        var start = source.IndexOf(gesture, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"{gesture} has moved — repoint this lint.");
+        var call = source[start..source.IndexOf(';', start)];
+        Assert.Contains("context.Position", call);
     }
 
     /// <summary>Esc while a tool holds the pointer cancels the gesture (its live edit rolls back)

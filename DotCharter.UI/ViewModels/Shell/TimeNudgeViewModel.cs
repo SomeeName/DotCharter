@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Presentation.Screens.Editor;
 
 namespace DotCharter.UI.ViewModels.Shell;
 

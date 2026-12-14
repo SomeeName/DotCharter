@@ -98,7 +98,24 @@ public sealed partial class AnnotationsInspectorViewModel : ViewModelBase
     /// <summary>The details card has nothing to show.</summary>
     public bool ShowsNoSelection => !IsDrafting && !HasSelection;
 
-    partial void OnFilterIndexChanged(int value) => Rebuild();
+    /// <summary>The v3 head's filter tabs: "Open 5", "Resolved 1", "All 6".</summary>
+    public string OpenCaption => _localization.Format("InspectorV3_Ann_Open", (_watched ?? []).Count(a => !a.Resolved));
+
+    public string ResolvedCaption => _localization.Format("InspectorV3_Ann_Resolved", (_watched ?? []).Count(a => a.Resolved));
+
+    public string AllCaption => _localization.Format("InspectorV3_Ann_All", _watched?.Count ?? 0);
+
+    public bool IsShowingOpen => FilterIndex == ShowOpen;
+    public bool IsShowingResolved => FilterIndex == ShowResolved;
+    public bool IsShowingAll => FilterIndex == ShowAll;
+
+    partial void OnFilterIndexChanged(int value)
+    {
+        Rebuild();
+        OnPropertyChanged(nameof(IsShowingOpen));
+        OnPropertyChanged(nameof(IsShowingResolved));
+        OnPropertyChanged(nameof(IsShowingAll));
+    }
 
     partial void OnSelectedAnnotationChanged(ChartAnnotation? oldValue, ChartAnnotation? newValue)
     {
@@ -207,6 +224,9 @@ public sealed partial class AnnotationsInspectorViewModel : ViewModelBase
     /// <summary>Re-reads the Resolved card's list; replaced only when it would read differently.</summary>
     private void RebuildResolved()
     {
+        OnPropertyChanged(nameof(OpenCaption));
+        OnPropertyChanged(nameof(ResolvedCaption));
+        OnPropertyChanged(nameof(AllCaption));
         var resolved = (_watched ?? []).Where(a => a.Resolved).ToList();
         if (ResolvedAnnotations.SequenceEqual(resolved)) return;
         ResolvedAnnotations.Clear();

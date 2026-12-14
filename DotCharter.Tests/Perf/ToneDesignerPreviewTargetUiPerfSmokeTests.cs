@@ -8,6 +8,7 @@ using DotCharter.Tone.Audio.Dsp.Tones;
 using DotCharter.Tone.Audio.Tonelab;
 using DotCharter.UI.Views.Dialogs;
 using DotCharter.UI.Views.Shell;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -79,7 +80,7 @@ public sealed class ToneDesignerPreviewTargetUiPerfSmokeTests
         }, TestContext.Current.CancellationToken);
     }
 
-    private static T Named<T>(Control root, string name) where T : Control
+    internal static T Named<T>(Control root, string name) where T : Control
     {
         var control = root.GetLogicalDescendants().OfType<T>().FirstOrDefault(c => c.Name == name);
         Assert.True(control is not null, $"the Tone Designer has no {name}");
@@ -87,17 +88,17 @@ public sealed class ToneDesignerPreviewTargetUiPerfSmokeTests
     }
 
     /// <summary>Hosted in a real <see cref="DialogContainerView" />, where the dialog grammar's styles live.</summary>
-    private static void WithLaidOutDialog(Control dialog, Action assert)
+    internal static void WithLaidOutDialog(Control dialog, Action assert, double width = HostWidth, double height = HostHeight)
     {
         var host = new DialogContainerView();
         host.DialogPanel.Children.Clear();
         host.DialogPanel.Children.Add(dialog);
-        var window = new Window { Width = HostWidth, Height = HostHeight, Content = host };
+        var window = new Window { Width = width, Height = height, Content = host };
         window.Show();
         try
         {
-            host.Measure(new Size(HostWidth, HostHeight));
-            host.Arrange(new Rect(0, 0, HostWidth, HostHeight));
+            host.Measure(new Size(width, height));
+            host.Arrange(new Rect(0, 0, width, height));
             assert();
         }
         finally
@@ -106,7 +107,7 @@ public sealed class ToneDesignerPreviewTargetUiPerfSmokeTests
         }
     }
 
-    private static ToneDesignerViewModel CreateViewModel(ITonelabSession session)
+    internal static ToneDesignerViewModel CreateViewModel(ITonelabSession session)
     {
         var project = new ChartProject();
         project.Arrangements.Add(new Arrangement { ArrangementType = ArrangementType.Lead, Name = "Lead" });
@@ -117,8 +118,8 @@ public sealed class ToneDesignerPreviewTargetUiPerfSmokeTests
         var history = new HistoryService(logger);
         var loc = DotCharter.Localization.LocalizationService.Instance;
         var services = new ChartEditDialogServices(RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy,
-            history, new ProjectState { ActiveProject = project }, new FakeConfigurationService(), loc, logger);
+            history, new ProjectState { ActiveProject = project }, new FakeConfigurationService(), loc, logger, FixedChordNamingPolicy.Default);
         return new ToneDesignerViewModel(services, new FakeFileStorageService(), FakeTonelabSession.Targets(new TonePreviewSession(chain, new DcRigApplier(chain)), session),
-            new DialogMemory(), DotCharter.Services.Plugins.PackageFeatures.All);
+            new DialogMemory(), DotCharter.Services.Plugins.PackageFeatures.All, DotCharter.Tests.Presentation.Dialogs.NoOfflineRig.Instance);
     }
 }

@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:contracts="using:DotCharter.Presentation.Contracts.Dialogs"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             xmlns:dlgv="clr-namespace:DotCharter.UI.Views.Dialogs;assembly=DotCharter"
+             x:Class="DotCharter.UI.Views.Dialogs.TempoRampDialogView"
+             x:DataType="contracts:ITempoRampScreen"
+             x:CompileBindings="True">
+
+    <!-- Tempo map > Tempo ramp (accel. / rit.). Grammar: Views/Dialogs/DialogStyles.axaml. Hosted by
+         Views/Shell/DialogHost, which focuses `TargetBpmInput` on open (FocusOnOpen); keep the x:Name. -->
+    <Grid x:Name="DialogGrid" Classes="DialogFrame">
+        <Border Theme="{DynamicResource DialogCardBorder}" Classes="DialogCard Sm">
+            <Grid RowDefinitions="Auto,*,Auto">
+
+                <Grid Theme="{DynamicResource DialogHeadGrid}" Grid.Row="0" Classes="DialogHead" ColumnDefinitions="Auto,*">
+                    <Border Theme="{DynamicResource DialogIconBoxBorder}" Grid.Column="0" Classes="DialogIconBox">
+                        <PathIcon Classes="DialogIcon" Data="{DynamicResource IconChartLine}" />
+                    </Border>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Theme="{DynamicResource DialogTitleText}" Classes="DialogTitle" Text="{localization:Loc Dialog_TempoRamp_Title}" />
+                        <TextBlock Theme="{DynamicResource DialogSubtitleText}" Classes="DialogSubtitle" TextWrapping="Wrap"
+                                   Text="{localization:Loc Dialog_TempoRamp_Subtitle}" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Grid.Row="1">
+                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180">
+                        <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc Dialog_TempoRamp_StartMeasure}" />
+                        <NumericUpDown VerticalAlignment="Center" x:Name="StartMeasureInput" Grid.Column="1" Value="{Binding StartMeasure}"
+                                       AutomationProperties.Name="{localization:Loc Dialog_TempoRamp_StartMeasure}"
+                                       Minimum="1" Maximum="9999" FormatString="0"
+                                       ParsingNumberStyle="Integer" Increment="1" />
+                    </Grid>
+                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180">
+                        <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc Dialog_TempoRamp_StartBeat}" />
+                        <NumericUpDown VerticalAlignment="Center" x:Name="StartBeatInput" Grid.Column="1" Value="{Binding StartBeat}"
+                                       AutomationProperties.Name="{localization:Loc Dialog_TempoRamp_StartBeat}"
+                                       Minimum="1" Maximum="64" FormatString="0"
+                                       ParsingNumberStyle="Integer" Increment="1" />
+                    </Grid>
+                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180">
+                        <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc Dialog_TempoRamp_EndMeasure}" />
+                        <NumericUpDown VerticalAlignment="Center" x:Name="EndMeasureInput" Grid.Column="1" Value="{Binding EndMeasure}"
+                                       AutomationProperties.Name="{localization:Loc Dialog_TempoRamp_EndMeasure}"
+                                       Minimum="1" Maximum="9999" FormatString="0"
+                                       ParsingNumberStyle="Integer" Increment="1" />
+                    </Grid>
+                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180">
+                        <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc Dialog_TempoRamp_EndBeat}" />
+                        <NumericUpDown VerticalAlignment="Center" x:Name="EndBeatInput" Grid.Column="1" Value="{Binding EndBeat}"
+                                       AutomationProperties.Name="{localization:Loc Dialog_TempoRamp_EndBeat}"
+                                       Minimum="1" Maximum="64" FormatString="0"
+                                       ParsingNumberStyle="Integer" Increment="1" />
+                    </Grid>
+                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180">
+                        <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc Dialog_TempoRamp_StartBpm}" />
+                        <NumericUpDown VerticalAlignment="Center" x:Name="StartBpmInput" Grid.Column="1"
+                                       Value="{Binding StartBpm}"
+                                       AutomationProperties.Name="{localization:Loc Dialog_TempoRamp_StartBpm}"
+                                       Minimum="1" Maximum="999" FormatString="0.###" Increment="1" />
+                    </Grid>
+                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow Last" ColumnDefinitions="*,180">
+                        <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc Dialog_TempoRamp_TargetBpm}" />
+                        <NumericUpDown VerticalAlignment="Center" x:Name="TargetBpmInput" dlgv:FocusOnOpen.IsTarget="True" Grid.Column="1"
+                                       Value="{Binding TargetBpm}"
+                                       AutomationProperties.Name="{localization:Loc Dialog_TempoRamp_TargetBpm}"
+                                       Minimum="1" Maximum="999" FormatString="0.###" Increment="1" />
+                    </Grid>
+                    <TextBlock x:Name="SummaryNote" Theme="{DynamicResource DlgHintText}" Classes="DlgHint" TextWrapping="Wrap"
+                               Margin="{DynamicResource GapTopLg}" Text="{Binding SummaryText}" />
+                </StackPanel>
+
+                <Border Theme="{DynamicResource DialogFooterBorder}" Grid.Row="2" Classes="DialogFooter">
+                    <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">
+                        <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
+                                Command="{Binding CancelCommand}" IsCancel="True" />
+                        <Button x:Name="ApplyButton" Classes="DlgAction Primary" Content="{localization:Loc Action_Apply}"
+                                Command="{Binding ApplyCommand}" IsEnabled="{Binding CanApply}" IsDefault="True" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

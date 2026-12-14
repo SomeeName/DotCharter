@@ -9,4 +9,8 @@
         <AssemblyName>DotCharter.Core</AssemblyName>
     </PropertyGroup>
 
+    <ItemGroup>
+        <InternalsVisibleTo Include="DotCharter.Tests" />
+    </ItemGroup>
+
 </Project>

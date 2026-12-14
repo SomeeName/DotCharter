@@ -2,6 +2,7 @@ using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Services.Audio.Coordination;
 using DotCharter.Services.Editing;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Presentation.Dialogs;
 
@@ -85,11 +86,11 @@ public sealed class ToneDesignerGearRemoveTests
         var edit = new ChartEditDialogServices(
             RecordingProxy.Create<IChartEditorSurface>().Proxy,
             history, new ProjectState { ActiveProject = project }, new FakeConfigurationService(),
-            FakeLocalization.English(), logger);
+            FakeLocalization.English(), logger, FixedChordNamingPolicy.Default);
         var liveEdit = new RecordingLiveEdit();
         var vm = new ToneDesignerViewModel(edit, new FakeFileStorageService(),
             FakeTonelabSession.Targets(new TonePreviewSession(chain, new DcRigApplier(chain))), new DialogMemory(),
-            DotCharter.Services.Plugins.PackageFeatures.All, liveEdit);
+            DotCharter.Services.Plugins.PackageFeatures.All, DotCharter.Tests.Presentation.Dialogs.NoOfflineRig.Instance, new ToneChartPlayback(liveEdit));
         return (vm, logger, liveEdit);
     }
 

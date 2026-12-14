@@ -1,0 +1,161 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:DotCharter.UI.ViewModels.Editor.Inspector"
+             xmlns:summary="using:DotCharter.Presentation.Screens.Editor.Inspector"
+             xmlns:controls="using:DotCharter.UI.Controls"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3ProposalDetailView"
+             x:DataType="inspector:ChartProposalsViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The picked AI proposal in the v3 Issues detail, where a finding's detail goes and read the same way: its kind,
+         who sent it and when, the changes summed up by kind and measure (a line goes to its measure), "Show all N",
+         then Apply / Reject / Revert / Dismiss, then the reason box. The whole change list opens under the reason box;
+         Choose steps and the pictures stay at the foot. -->
+    <StackPanel x:Name="V3ProposalDetail" Spacing="8" IsVisible="{Binding SelectedRow, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <ContentControl x:Name="V3ProposalHead" Content="{Binding SelectedRow}">
+            <ContentControl.ContentTemplate>
+                <DataTemplate DataType="inspector:ChartProposalRow">
+                    <StackPanel Spacing="8">
+                        <WrapPanel ItemSpacing="6" LineSpacing="4">
+                            <Border Theme="{StaticResource V3Tag}" Classes="V3Tag o">
+                                <TextBlock Text="{Binding KindText}" />
+                            </Border>
+                            <TextBlock Text="{Binding Author.Text}" FontWeight="SemiBold" VerticalAlignment="Center" IsVisible="{Binding Author.IsKnown}" />
+                            <TextBlock Text="{Binding Author.Text}" FontFamily="{StaticResource FireFontMono}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center"
+                                       IsVisible="{Binding IsRawAuthor}" ToolTip.Tip="{localization:Loc Proposals_AuthorRawTip}" />
+                            <TextBlock Text="{Binding WhenText}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                        </WrapPanel>
+                        <TextBlock x:Name="V3ProposalTitle" Text="{Binding Summary}" FontSize="{StaticResource V3Size13}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding StaleText}" IsVisible="{Binding IsStale}" Foreground="{DynamicResource V3TagAmber}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding AppliedText}" IsVisible="{Binding HasAppliedText}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" />
+                        <TextBlock Text="{localization:Loc Proposals_WhatChanges}" Foreground="{DynamicResource V3Muted}" />
+                        <ItemsControl x:Name="V3ProposalGroups" ItemsSource="{Binding Groups}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="summary:ProposalLine">
+                                    <Button x:Name="V3ProposalGroupLine" Theme="{StaticResource V3Button}" Classes="li" Padding="8,4" Height="NaN" MinHeight="26" Margin="0,0,0,2"
+                                            AutomationProperties.Name="{Binding Text}" ToolTip.Tip="{localization:Loc Proposals_LineTip}"
+                                            IsEnabled="{Binding CanJump}" Command="{Binding Jump}" CommandParameter="{Binding}">
+                                        <TextBlock x:Name="V3ProposalGroupText" Text="{Binding Text}" TextWrapping="Wrap" />
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+        <Button x:Name="V3ProposalShowAll" Theme="{StaticResource V3Button}" Classes="bt g" HorizontalAlignment="Left"
+                Content="{Binding SelectedRow.ShowAllText, FallbackValue=''}" AutomationProperties.Name="{Binding SelectedRow.ShowAllText, FallbackValue=''}"
+                ToolTip.Tip="{localization:Loc Proposals_ShowAllTip}" Command="{Binding ToggleAllChangesCommand}">
+            <Button.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="SelectedRow.HasChanges" FallbackValue="False" />
+                    <Binding Path="!ShowAllChanges" />
+                </MultiBinding>
+            </Button.IsVisible>
+        </Button>
+        <ContentControl x:Name="V3ProposalVerbs" Content="{Binding SelectedRow}">
+            <ContentControl.ContentTemplate>
+                <DataTemplate DataType="inspector:ChartProposalRow">
+                    <WrapPanel x:Name="V3ProposalButtons" ItemSpacing="6" LineSpacing="6">
+                        <Button x:Name="V3ProposalApply" Theme="{StaticResource V3Button}" Classes="bt p" Content="{localization:Loc Proposals_Apply}"
+                                AutomationProperties.Name="{localization:Loc Proposals_Apply}" ToolTip.Tip="{localization:Loc Proposals_ApplyTip}"
+                                IsVisible="{Binding CanApply}" Command="{Binding Apply}" CommandParameter="{Binding}" />
+                        <Button x:Name="V3ProposalApplySelected" Theme="{StaticResource V3Button}" Classes="bt p" Content="{Binding Choices.AcceptText}"
+                                AutomationProperties.Name="{Binding Choices.AcceptText}" ToolTip.Tip="{localization:Loc Proposals_AcceptSelectedTip}"
+                                IsVisible="{Binding Choices.IsChoosing, FallbackValue=False}" Command="{Binding ApplySelected}" CommandParameter="{Binding}" />
+                        <Button x:Name="V3ProposalReject" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc Proposals_Reject}"
+                                AutomationProperties.Name="{localization:Loc Proposals_Reject}" ToolTip.Tip="{localization:Loc Proposals_RejectTip}"
+                                IsVisible="{Binding IsWaiting}" Command="{Binding Reject}" CommandParameter="{Binding}" />
+                        <Button x:Name="V3ProposalRevert" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc Proposals_Revert}"
+                                AutomationProperties.Name="{localization:Loc Proposals_Revert}" ToolTip.Tip="{localization:Loc Proposals_RevertTip}"
+                                IsVisible="{Binding IsApplied}" IsEnabled="{Binding CanRevert}" Command="{Binding Revert}" CommandParameter="{Binding}" />
+                        <Button x:Name="V3ProposalDismiss" Theme="{StaticResource V3Button}" Classes="bt g" Content="{localization:Loc Proposals_Dismiss}"
+                                AutomationProperties.Name="{localization:Loc Proposals_Dismiss}" ToolTip.Tip="{localization:Loc Proposals_DismissTip}"
+                                IsVisible="{Binding IsApplied}" Command="{Binding Dismiss}" CommandParameter="{Binding}" />
+                    </WrapPanel>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+        <!-- An optional reason, under the buttons: sent to the AI app with the next Reject or Revert. -->
+        <TextBox x:Name="V3ProposalReason" MaxLength="200" AcceptsReturn="False" MinHeight="30"
+                 IsVisible="{Binding SelectedRow.TakesReason, FallbackValue=False}" Text="{Binding Reason}"
+                 Watermark="{localization:Loc Proposals_Reason}" AutomationProperties.Name="{localization:Loc Proposals_Reason}"
+                 ToolTip.Tip="{localization:Loc Proposals_ReasonTip}" />
+        <StackPanel Spacing="2" IsVisible="{Binding ShowAllChanges}">
+            <Button x:Name="V3ProposalHideAll" Theme="{StaticResource V3Button}" Classes="bt g" HorizontalAlignment="Left" Margin="0,0,0,4"
+                    Content="{localization:Loc Proposals_HideAll}" AutomationProperties.Name="{localization:Loc Proposals_HideAll}"
+                    Command="{Binding ToggleAllChangesCommand}" />
+            <ItemsControl x:Name="V3ProposalChanges" ItemsSource="{Binding SelectedRow.Changes, FallbackValue={x:Null}}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="summary:ProposalLine">
+                        <Button x:Name="V3ProposalChangeLine" Theme="{StaticResource V3Button}" Classes="li" Padding="8,3" Height="NaN" MinHeight="24"
+                                AutomationProperties.Name="{Binding Text}" ToolTip.Tip="{localization:Loc Proposals_LineTip}"
+                                IsEnabled="{Binding CanJump}" Command="{Binding Jump}" CommandParameter="{Binding}">
+                            <TextBlock x:Name="V3ProposalChangeText" Text="{Binding Text}" TextWrapping="Wrap" FontFamily="{StaticResource FireFontMono}" />
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+        <ContentControl x:Name="V3ProposalTools" Content="{Binding SelectedRow}">
+            <ContentControl.ContentTemplate>
+                <DataTemplate DataType="inspector:ChartProposalRow">
+                    <StackPanel Spacing="6">
+                        <!-- Choose steps: one checkbox per step; Accept selected writes only the ticked ones. -->
+                        <StackPanel Spacing="4" IsVisible="{Binding CanChoose}">
+                            <Button x:Name="V3ProposalChooseSteps" Theme="{StaticResource V3Button}" Classes="bt g" HorizontalAlignment="Left"
+                                    Content="{localization:Loc Proposals_ChooseSteps}" AutomationProperties.Name="{localization:Loc Proposals_ChooseSteps}"
+                                    ToolTip.Tip="{localization:Loc Proposals_ChooseStepsTip}" Command="{Binding ToggleSteps}" CommandParameter="{Binding}" />
+                            <ItemsControl x:Name="V3ProposalSteps" ItemsSource="{Binding Choices.Steps}" IsVisible="{Binding Choices.IsChoosing}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="inspector:ProposalStepChoice">
+                                        <StackPanel Margin="0,0,0,1">
+                                            <CheckBox x:Name="V3ProposalStepKept" MinHeight="24" Padding="6,0,0,0" HorizontalAlignment="Stretch" IsChecked="{Binding IsKept}"
+                                                      AutomationProperties.Name="{Binding Text}">
+                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                            </CheckBox>
+                                            <TextBox x:Name="V3ProposalStepNote" MaxLength="200" AcceptsReturn="False" IsVisible="{Binding ShowNote}" Text="{Binding Note}"
+                                                     Watermark="{localization:Loc Proposals_StepNote}" AutomationProperties.Name="{localization:Loc Proposals_StepNote}"
+                                                     ToolTip.Tip="{localization:Loc Proposals_StepNoteTip}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <!-- Show pictures: the measures it changes, now and after, one pair per stretch. -->
+                        <StackPanel Spacing="4" IsVisible="{Binding Pictures, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Button x:Name="V3ProposalShowPictures" Theme="{StaticResource V3Button}" Classes="bt g" HorizontalAlignment="Left"
+                                    Content="{Binding Pictures.ButtonText}" AutomationProperties.Name="{Binding Pictures.ButtonText}"
+                                    ToolTip.Tip="{localization:Loc Proposals_PicturesTip}" Command="{Binding TogglePictures}" CommandParameter="{Binding}" />
+                            <TextBlock Text="{Binding Pictures.Note}" IsVisible="{Binding Pictures.HasNote}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" />
+                            <ItemsControl x:Name="V3ProposalPictures" ItemsSource="{Binding Pictures.Items}" IsVisible="{Binding Pictures.IsOpen}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="inspector:ProposalPictureItem">
+                                        <Button x:Name="V3ProposalPicturePair" Theme="{StaticResource V3Button}" Classes="li" Height="NaN" Padding="6"
+                                                HorizontalContentAlignment="Left" AutomationProperties.Name="{Binding Caption}"
+                                                ToolTip.Tip="{localization:Loc Proposals_PicturesEnlargeTip}" Command="{Binding ToggleCommand}">
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Text="{Binding Caption}" TextTrimming="CharacterEllipsis" />
+                                                <controls:AdaptiveColumnsPanel MinColumnWidth="350" ColumnSpacing="6">
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Text="{Binding BeforeLabel}" Foreground="{DynamicResource V3Muted}" />
+                                                        <Image Source="{Binding Before}" Stretch="Uniform" StretchDirection="Both" HorizontalAlignment="Left" MaxHeight="{Binding ImageHeight}" />
+                                                    </StackPanel>
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Text="{Binding AfterLabel}" Foreground="{DynamicResource V3Muted}" />
+                                                        <Image Source="{Binding After}" Stretch="Uniform" StretchDirection="Both" HorizontalAlignment="Left" MaxHeight="{Binding ImageHeight}" />
+                                                    </StackPanel>
+                                                </controls:AdaptiveColumnsPanel>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+    </StackPanel>
+</UserControl>

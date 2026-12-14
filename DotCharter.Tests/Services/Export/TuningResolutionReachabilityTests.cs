@@ -1,3 +1,4 @@
+
 namespace DotCharter.Tests.Services.Export;
 
 /// <summary>
@@ -82,7 +83,7 @@ public sealed class TuningResolutionReachabilityTests
         string[] patterns = ["*Writer.cs", "*Exporter.cs", "*FromDomainMapper.cs", "*ProjectBuilder.cs"];
         return patterns
             .SelectMany(p => new[] { services, Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone") }
-                .SelectMany(r => Directory.EnumerateFiles(r, p, SearchOption.AllDirectories)))
+                .SelectMany(r => RepoSnapshot.EnumerateFiles(r, p, SearchOption.AllDirectories)))
             .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",
                             StringComparison.Ordinal) &&
                         !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",

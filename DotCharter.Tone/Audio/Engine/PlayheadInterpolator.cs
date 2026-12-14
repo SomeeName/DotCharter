@@ -3,60 +3,61 @@ using System.Diagnostics;
 namespace DotCharter.Tone.Audio.Engine;
 
 /// <summary>
-///     The smoothed, extrapolating playhead behind <c>JuceAudioPlaybackService</c>'s
-///     250 Hz position tick and its per-frame <c>CurrentTimeMs</c> read. Pure:
-///     the clock is passed in as <see cref="Stopwatch.GetTimestamp" /> ticks.
+///     The playhead's audio clock behind <c>JuceAudioPlaybackService</c>'s 250 Hz position
+///     tick and its per-frame <c>CurrentTimeMs</c> read. Pure: the clock is passed in as
+///     <see cref="Stopwatch.GetTimestamp" /> ticks.
 ///     <para>
-///         The native audible position advances only when JUCE pumps a device
-///         buffer (256 frames @ 48 kHz ≈ 5.3 ms of wall time, i.e. 10.7 song-ms at
-///         2×), so a consumer that drew it raw would see a staircase. Every tick
-///         extrapolates the previous report by <c>elapsed × speed</c>, then
-///         low-passes toward the native reading (<see cref="LowPassGain" />) so
-///         the residual quantization error is corrected over ~20 ticks instead
-///         of as a step; a drift beyond <see cref="SnapThresholdMs" /> is a
-///         seek/loop/scrub and snaps.
+///         <b>No smoothing, no filter.</b> Every tick publishes the engine's own reading: the
+///         audible position together with the host time it was true at — the render clock's
+///         timestamp of the block boundary that position belongs to
+///         (<c>JuceAudioEngine.TryGetRenderClock</c>). A read at any later moment is that
+///         position plus the elapsed time since that block × the play rate. So the playhead is
+///         always derived from the audio clock itself: it cannot lag behind it or drift away
+///         from it over a long song, because each new block re-anchors it exactly. When the
+///         engine has no render clock yet, the tick anchors on its own timestamp, which is off
+///         by at most one device block and still never drifts.
 ///     </para>
 ///     <para>
-///         The state is ONE immutable sample published with a volatile write.
-///         The two halves (<c>_lastInterpMs</c>,
-///         <c>_lastSampleTicks</c>) are not kept in separate fields: a render-thread
-///         extrapolation landing between the tick's two writes would pair the NEW
-///         report with the OLD timestamp — one tick period of speed-scaled
-///         overshoot, which the monotonic clamp would then hold for the next frames.
-///         Ticks serialize under a lock (a 4 ms pool timer can overlap itself;
-///         the lock is never taken on an audio thread), and an overlapped tick
-///         whose timestamp predates the published sample extrapolates by zero
-///         rather than backwards.
+///         A stalled device (no new block) does not let the playhead run on: extrapolation stops
+///         <see cref="MaxExtrapolationMs" /> of wall time after the last block.
 ///     </para>
 ///     <para>
-///         Every <see cref="Reset" /> moves <see cref="Epoch" />, and the sample
-/// carries the epoch it was made in. A tick that read the native
-///         position BEFORE a seek and reaches <see cref="TryTick" /> after it is
-///         refused instead of publishing the pre-seek position as the new burst's
-///         start, and <see cref="PlayheadFloor" /> uses the epoch to tell a
-///         render read that straddled a seek from one that did not.
+///         The state is ONE immutable sample published with a volatile write, so a render-thread
+///         read can never pair a fresh position with a stale timestamp. Ticks serialize under a
+///         lock (a 4 ms pool timer can overlap itself; the lock is never taken on an audio
+///         thread), and a tick whose anchor is older than the published one is ignored.
+///     </para>
+///     <para>
+///         Every <see cref="Reset" /> moves <see cref="Epoch" />, and the sample carries the epoch
+///         it was made in. A tick that read the native position BEFORE a seek and reaches
+///         <see cref="TryTick(double, long, long, double, long, out double)" /> after it is
+///         refused instead of publishing the pre-seek position as the new burst's start, and
+///         <see cref="PlayheadFloor" /> uses the epoch to tell a render read that straddled a
+///         seek from one that did not.
 ///     </para>
 /// </summary>
 public sealed class PlayheadInterpolator
 {
-    /// <summary>Drift beyond this is a seek, not quantization: hard-snap.</summary>
-    public const double SnapThresholdMs = 50.0;
-
-    /// <summary>Per-tick fraction of the residual drift that is corrected.</summary>
-    public const double LowPassGain = 0.05;
+    /// <summary>Wall time after the last engine reading beyond which the playhead does not
+    /// extrapolate: a device that stopped calling back must not leave it running.</summary>
+    public const double MaxExtrapolationMs = 100.0;
 
     private sealed record Sample(double Ms, long Ticks, long Epoch);
+
+    // The play rate over wall time: Old before ChangeTicks, New from then on. The song
+    // clock is the integral of it, so a rate change bends the playhead instead of
+    // stepping it, and the latency look-back still uses the rate that audio was made at.
+    private sealed record SpeedLine(long ChangeTicks, double Old, double New);
 
     private readonly object _tickGate = new();
     private readonly double _msPerTick;
     private Sample? _last;
+    private SpeedLine? _speed;
     private long _epoch;
-    private int _snapCount;
 
     public PlayheadInterpolator() : this(Stopwatch.Frequency) { }
 
-    /// <param name="ticksPerSecond">The resolution of the <c>nowTicks</c> values
-    /// passed to <see cref="Tick" /> and <see cref="TryExtrapolate(long, double, out double)" />.</param>
+    /// <param name="ticksPerSecond">The resolution of the tick values passed in.</param>
     public PlayheadInterpolator(long ticksPerSecond)
     {
         if (ticksPerSecond <= 0) throw new ArgumentOutOfRangeException(nameof(ticksPerSecond));
@@ -66,16 +67,12 @@ public sealed class PlayheadInterpolator
     /// <summary>True between the first tick of a play burst and <see cref="Reset" />.</summary>
     public bool IsRunning => Volatile.Read(ref _last) != null;
 
-    /// <summary>Snaps (drift beyond <see cref="SnapThresholdMs" />) since construction.
-    /// Diagnostic; a steady-state play burst must not move it.</summary>
-    public int SnapCount => Volatile.Read(ref _snapCount);
-
     /// <summary>Moves on every <see cref="Reset" />. Read it BEFORE reading the native
-    /// position a tick will feed, and hand it to <see cref="TryTick" />.</summary>
+    /// position a tick will feed, and hand it to <see cref="TryTick(double, long, long, double, long, out double)" />.</summary>
     public long Epoch => Interlocked.Read(ref _epoch);
 
-    /// <summary>Forget the burst — the next tick hard-syncs to native (pause, stop, seek) —
-    /// and move <see cref="Epoch" />, so a tick already in flight cannot publish.</summary>
+    /// <summary>Forget the burst (pause, stop, seek) and move <see cref="Epoch" />, so a
+    /// tick already in flight cannot publish.</summary>
     public void Reset()
     {
         lock (_tickGate)
@@ -86,22 +83,55 @@ public sealed class PlayheadInterpolator
     }
 
     /// <summary>
-    ///     One position tick. Returns the song time to report for
-    ///     <paramref name="nowTicks" />: the native reading on the first tick of
-    ///     a burst, otherwise the extrapolated-then-corrected value, never behind
-    ///     the previous report except across a snap.
+    ///     The play rate changes to <paramref name="newSpeed" /> at <paramref name="nowTicks" />.
+    ///     Reads after it advance at the new rate from the position at that instant, and a
+    ///     look-back across it (the output latency) still uses the old rate.
     /// </summary>
-    public double Tick(double nativeMs, long nowTicks, double speed)
+    public void ChangeSpeed(double newSpeed, long nowTicks)
     {
-        lock (_tickGate) return TickLocked(nativeMs, nowTicks, speed);
+        if (newSpeed <= 0) newSpeed = 1.0;
+        lock (_tickGate)
+        {
+            var line = _speed;
+            var old = line == null ? newSpeed : RateAt(line, nowTicks, newSpeed);
+            Volatile.Write(ref _speed, new SpeedLine(nowTicks, old, newSpeed));
+        }
     }
 
     /// <summary>
-    ///     <see cref="Tick" />, refused (false, nothing published) when a <see cref="Reset" />
-    ///     has happened since <paramref name="epoch" /> was read: the native reading
-    ///     the caller took may predate the seek that reset the burst.
+    ///     The play rate at host time <paramref name="ticks" /> on the speed line: the rate audio
+    ///     rendered then was made at. <paramref name="speed" /> (the current rate) when no change
+    ///     is on the line.
     /// </summary>
-    public bool TryTick(double nativeMs, long nowTicks, double speed, long epoch, out double reportMs)
+    public double SpeedAt(long ticks, double speed)
+    {
+        if (speed <= 0) speed = 1.0;
+        var line = Volatile.Read(ref _speed);
+        if (line == null || Math.Abs(line.New - speed) > 1e-9) return speed;
+        return RateAt(line, ticks, speed);
+    }
+
+    /// <summary>One tick whose reading was taken at <paramref name="nowTicks" /> (no
+    /// render clock): the position to report now.</summary>
+    public double Tick(double nativeMs, long nowTicks, double speed)
+    {
+        lock (_tickGate) return TickLocked(nativeMs, nowTicks, nowTicks, speed);
+    }
+
+    /// <summary><see cref="TryTick(double, long, long, double, long, out double)" /> for a
+    /// reading taken at <paramref name="nowTicks" />.</summary>
+    public bool TryTick(double nativeMs, long nowTicks, double speed, long epoch, out double reportMs) =>
+        TryTick(nativeMs, nowTicks, nowTicks, speed, epoch, out reportMs);
+
+    /// <summary>
+    ///     Publishes the engine reading <paramref name="nativeMs" />, true at host time
+    ///     <paramref name="anchorTicks" />, and returns the position at
+    ///     <paramref name="nowTicks" />. Refused (false, nothing published) when a
+    ///     <see cref="Reset" /> has happened since <paramref name="epoch" /> was read: the
+    ///     reading may predate the seek that reset the burst.
+    /// </summary>
+    public bool TryTick(double nativeMs, long anchorTicks, long nowTicks, double speed, long epoch,
+        out double reportMs)
     {
         lock (_tickGate)
         {
@@ -111,49 +141,23 @@ public sealed class PlayheadInterpolator
                 return false;
             }
 
-            reportMs = TickLocked(nativeMs, nowTicks, speed);
+            reportMs = TickLocked(nativeMs, anchorTicks, nowTicks, speed);
             return true;
         }
     }
 
-    private double TickLocked(double nativeMs, long nowTicks, double speed)
+    private double TickLocked(double nativeMs, long anchorTicks, long nowTicks, double speed)
     {
-        if (speed <= 0) speed = 1.0;
         var last = _last;
-        double reportMs;
-        if (last == null)
-        {
-            reportMs = nativeMs;
-        }
-        else
-        {
-            // An overlapped tick can hold a timestamp older than the sample
-            // the previous tick just published; that is zero elapsed, not
-            // a step backwards.
-            var elapsedMs = (nowTicks - last.Ticks) * _msPerTick;
-            if (elapsedMs < 0) { elapsedMs = 0; nowTicks = last.Ticks; }
-            var extrap = last.Ms + elapsedMs * speed;
-            var drift = nativeMs - extrap;
-            if (Math.Abs(drift) > SnapThresholdMs)
-            {
-                reportMs = nativeMs;
-                Interlocked.Increment(ref _snapCount);
-            }
-            else
-            {
-                reportMs = extrap + LowPassGain * drift;
-                if (reportMs < last.Ms) reportMs = last.Ms;
-            }
-        }
-
-        Volatile.Write(ref _last, new Sample(reportMs, nowTicks, Interlocked.Read(ref _epoch)));
-        return reportMs;
+        // An overlapped tick, or one that read an older block, must not replace a newer reading.
+        if (last == null || anchorTicks >= last.Ticks)
+            Volatile.Write(ref _last, last = new Sample(nativeMs, anchorTicks, Interlocked.Read(ref _epoch)));
+        return At(last, nowTicks, speed);
     }
 
     /// <summary>
-    ///     The song time at <paramref name="nowTicks" /> between ticks: the last
-    ///     report advanced by <c>elapsed × speed</c>, from ONE consistent sample.
-    ///     False while not running.
+    ///     The position at <paramref name="nowTicks" />: the last engine reading advanced by the
+    ///     elapsed time × speed, from ONE consistent sample. False while not running.
     /// </summary>
     public bool TryExtrapolate(long nowTicks, double speed, out double ms) =>
         TryExtrapolate(nowTicks, speed, out ms, out _);
@@ -170,11 +174,59 @@ public sealed class PlayheadInterpolator
             return false;
         }
 
-        if (speed <= 0) speed = 1.0;
-        var elapsedMs = (nowTicks - last.Ticks) * _msPerTick;
-        if (elapsedMs < 0) elapsedMs = 0;
-        ms = last.Ms + elapsedMs * speed;
+        ms = At(last, nowTicks, speed);
         epoch = last.Epoch;
         return true;
     }
+
+    /// <summary>
+    ///     The song time being HEARD at <paramref name="nowTicks" />: the song time the engine
+    ///     was writing <paramref name="latencyWallMs" /> of wall time ago, at the rates it was
+    ///     written at. With a steady rate this is the reading minus latency × rate. False while
+    ///     not running.
+    /// </summary>
+    public bool TryReadAudible(long nowTicks, double speed, double latencyWallMs, out double ms, out long epoch)
+    {
+        var last = Volatile.Read(ref _last);
+        if (last == null)
+        {
+            ms = 0;
+            epoch = Epoch;
+            return false;
+        }
+
+        ms = At(last, nowTicks, speed, -Math.Max(0.0, latencyWallMs));
+        epoch = last.Epoch;
+        return true;
+    }
+
+    /// <summary>The song time that plays out over <paramref name="wallMs" /> of wall time
+    /// starting at the audible instant (now minus <paramref name="latencyWallMs" />): what a
+    /// renderer adds to the heard position to lead it by a presentation latency.</summary>
+    public double AudibleSpanMs(long nowTicks, double speed, double latencyWallMs, double wallMs)
+    {
+        var from = TicksToMs(nowTicks) - Math.Max(0.0, latencyWallMs);
+        return Integral(Volatile.Read(ref _speed), speed, from, from + wallMs);
+    }
+
+    private double At(Sample sample, long nowTicks, double speed, double offsetWallMs = 0.0)
+    {
+        var elapsedMs = Math.Clamp((nowTicks - sample.Ticks) * _msPerTick, 0.0, MaxExtrapolationMs);
+        var from = TicksToMs(sample.Ticks);
+        return sample.Ms + Integral(Volatile.Read(ref _speed), speed, from, from + elapsedMs + offsetWallMs);
+    }
+
+    private double TicksToMs(long ticks) => ticks * _msPerTick;
+
+    // The song ms between two wall instants (ms on the tick axis), b may precede a.
+    private double Integral(SpeedLine? line, double speed, double a, double b)
+    {
+        if (speed <= 0) speed = 1.0;
+        if (line == null || Math.Abs(line.New - speed) > 1e-9) return speed * (b - a);
+        var change = TicksToMs(line.ChangeTicks);
+        return line.New * (b - a) + (line.Old - line.New) * (Math.Min(b, change) - Math.Min(a, change));
+    }
+
+    private double RateAt(SpeedLine line, long ticks, double fallback) =>
+        ticks * _msPerTick < TicksToMs(line.ChangeTicks) ? line.Old : line.New > 0 ? line.New : fallback;
 }

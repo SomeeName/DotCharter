@@ -577,3 +577,74 @@ voicing weight (no change).
 
 - **One apostrophe, every form (#916).** `Lyrics/LyricApostrophes` folds U+2019, U+2018, U+02BC, grave, U+00B4, U+FF07 and U+2032 to ASCII `'` for every decision (tokenizer fold, syllabifier, romaji splitter, function-word detection). The folded copy keeps length and offsets, so syllables are sliced from the ORIGINAL text and the charter's own character is written back. New lyric text paths call it; do not compare against `'` directly.
 - **Look-alike letters fold to Latin (#921).** `Lyrics/LyricHomoglyphs` folds Cyrillic and Greek letters that look Latin (е а о р с у х і …) inside a whitespace word that also holds a Basic Latin letter and no genuinely Cyrillic/Greek letter; `LyricSheetParser.Parse` applies it, so the aligner AND the chart get Latin. `LyricAutoSyncService.Align` counts the folded words and reports `Progress_LyricHomoglyphsFolded_One/_Many` as a warning and progress line. A Russian or Greek word is never touched.
+
+## Unplaced stretches (#1453)
+
+**Why.** A fast song (183 BPM) mixing English and romaji came out with 105 of 287 syllables under
+the low-score line and whole chorus lines seconds off. Measured, not guessed: on the lines the
+models hear, the router's choice does not matter (multilingual alone, the shipped blend with the
+English head at 0.25, and the English-led blend put them within 50 ms of each other), and the fast
+romaji lines score 0.3-0.5. The gross errors were all in the chorus, where the SHEET did not match
+the singing: a 14 s wordless "la la" part was missing from it, and a romaji backing line sung
+inside the English lines was written after them. A forced aligner keeps the sheet's order, so it
+put the chorus into the "la la" part. With the charter's re-formatted sheet (the "la" lines added,
+the backing words in brackets where they are sung) the same audio gave p90 0.14 s instead of 6.9 s
+and 17 syllables more than a beat off instead of 42, against the charter's hand-corrected chart.
+
+**What ships.** The aligner cannot fix a sheet, so it says where it guessed:
+`LyricUnplacedStretch.Mark` flags every syllable of a run of at least 4 that score under 0.02
+(`LyricReviewReason.Unplaced`), after the local repair. On the hand-corrected chart that is 32
+syllables, 13 of them more than a beat off (41 %), against 125 low-score syllables with 14 (11 %);
+it catches 13 of the 17. The row marks them in red on both edges and the status line names their
+lines (`Services/Audio/Lyrics/LyricUnplacedLines`).
+
+**Tried and dropped.** Flagging where the blend's and the pool's paths disagree by more than 1 s:
+it found the chorus on the first sheet but flagged 15 syllables on the corrected one, none of them
+wrong (the pool rescuing English words is exactly that disagreement).
+
+**Limits.** The thresholds come from one song on the shipped two-head blend; a solo head scores on
+its own scale. No romaji or Jamendo corpus run was available to count false alarms there.
+
+## Lines out of place (#1455)
+
+**Why.** A forced path keeps the sheet's order. On the #1453 song the pasted sheet left out a
+14 s wordless "la la" part and wrote a backing line after the English lines it is sung inside.
+The backing line could not be placed where the sheet puts it, so the path moved the whole first
+chorus one line earlier, into the "la la" part. Leaving only that line out of the sheet fixed the
+chorus (measured), so the cause is the out-of-place line, not the wordless part: the `<star>`
+already absorbs singing the sheet leaves out.
+
+**How.** `CtcForcedAligner.Align` takes optional `CtcLineSkip` jumps from the star before a line
+to the star after it, at a cost; a skipped line's tokens come back as `TokenSpan.Skipped`
+(`LyricLineSkipPlan` builds the jumps per anchored part). `LyricAligner.MisplacedLines` runs a
+trial over the blend AND over the pool with every line skippable at
+`LyricAlignmentOptions.LineSkipLogProbPerToken` (-5.5 per token) and leaves out only the lines
+BOTH paths skip. Then both paths run again with exactly those lines left out.
+`LyricSkippedLines.Place` gives each left-out line a best guess in the frames between its placed
+neighbours (the every-line path's spans when they fit there, else its own small alignment), and
+the aligner flags it `Unplaced`. With one head (romaji) nothing is left out.
+
+**Measured** (vocal stem of the #1453 song; starts against the owner's FINAL chart, 300
+syllables, and against the mid-edit 0451 chart, 313; ≤50 ms / >100 ms / >1 beat counts, p90):
+
+| Sheet | Reference | Before | After |
+|---|---|---|---|
+| original (mismatched) | final | 213 / 55 / 43, p90 7.28 s | 237 / 28 / 11, p90 0.10 s |
+| original (mismatched) | 0451 | 221 / 62 / 54, p90 7.50 s | 237 / 44 / 31, p90 0.46 s |
+| re-formatted (matching) | final | 241 / 48 / 28, p90 0.31 s | same |
+| re-formatted (matching) | 0451 | 266 / 38 / 19, p90 0.18 s | same |
+
+**Tried and dropped.**
+- One path with every line skippable at a per-token price: no price separates a misplaced line
+  from a quiet line sung in place. -4 to -6 fixed the original sheet and broke the matching one
+  (p90 0.18 → 0.46-23 s); -8 and below changed neither.
+- Leaving out the line whose removal most helps the OTHER lines (gain in nats after taking off
+  the line's own cost, greedy): on the matching sheet quiet lines show the same gains (50-90 nats)
+  as the misplaced line, and it was 6x slower.
+- The two-head agreement is what works, and only in a band: -4.5 breaks the matching sheet
+  (p90 1.4 s), -5 to -6 fix the original and leave the matching sheet within one syllable, -7
+  fixes nothing.
+
+**Limits.** One song tuned the price. A backing line is not moved out of the sheet's order: it is
+left out and placed between its neighbours, or kept where it is first sung. Romaji (one head)
+is unchanged by construction.

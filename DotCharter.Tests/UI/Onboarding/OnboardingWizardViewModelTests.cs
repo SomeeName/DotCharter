@@ -175,7 +175,7 @@ public sealed class OnboardingWizardViewModelTests
         Assert.Equal(LocalizationService.Instance["LatencyWizard_Next"], rig.Vm.PrimaryCaption);
 
         for (var i = 0; i < OnboardingStepMachine.Order.Count - 1; i++)
-            rig.Vm.PrimaryCommand.Execute(null);      // the footer button = Next until Done
+            rig.PressPrimary();      // the footer button = Next until Done
 
         Assert.Equal(OnboardingStep.Done, rig.Vm.Step);
         Assert.True(rig.Vm.IsDone);
@@ -185,7 +185,7 @@ public sealed class OnboardingWizardViewModelTests
         Assert.Contains(LocalizationService.Instance["Onboarding_Summary_Profile"], rig.Vm.Summary);
         Assert.True(rig.Vm.IsOpen, "Done is a page, not the close — Finish closes");
 
-        rig.Vm.PrimaryCommand.Execute(null);          // the footer button on Done
+        rig.PressPrimary();          // the footer button on Done
         Assert.False(rig.Vm.IsOpen);
         Assert.True(rig.Config.AppConfig.OnboardingCompleted);
     }

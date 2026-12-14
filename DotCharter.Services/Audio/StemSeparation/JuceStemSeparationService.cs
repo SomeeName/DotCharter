@@ -36,6 +36,7 @@ public sealed class JuceStemSeparationService : IStemSeparationService
     private readonly IAppLogger? _logger;
     private readonly StemModelManager? _models;
     private readonly INativeStemSeparator _native;
+    private readonly string? _modelPathOverride;
 
     public JuceStemSeparationService(IAppLogger? logger = null, StemModelManager? models = null)
         : this(logger, models, JuceNativeStemSeparator.Instance)
@@ -44,10 +45,13 @@ public sealed class JuceStemSeparationService : IStemSeparationService
 
     /// <summary>Test seam: the native entry point is an interface so the
     /// handling of what it THROWS — a cancel, a missing model, anything else —
-    /// is reachable without a demucs build and without minutes of inference.</summary>
+    /// is reachable without a demucs build and without minutes of inference.
+    /// <paramref name="modelPathOverride" /> stands in for <c>DOTCHARTER_HTDEMUCS_MODEL</c>, which is
+    /// process-wide and so unusable from tests that run in parallel.</summary>
     internal JuceStemSeparationService(IAppLogger? logger, StemModelManager? models,
-        INativeStemSeparator native)
+        INativeStemSeparator native, string? modelPathOverride = null)
     {
+        _modelPathOverride = modelPathOverride;
         _logger = logger;
         _models = models;
         _native = native ?? throw new ArgumentNullException(nameof(native));
@@ -177,7 +181,7 @@ public sealed class JuceStemSeparationService : IStemSeparationService
                 if (p != null) return p;
             }
         }
-        var env = Environment.GetEnvironmentVariable("DOTCHARTER_HTDEMUCS_MODEL");
+        var env = _modelPathOverride ?? Environment.GetEnvironmentVariable("DOTCHARTER_HTDEMUCS_MODEL");
         if (!string.IsNullOrWhiteSpace(env) && File.Exists(env)) return env;
 
         var roamingModels = RoamingModelsDirectory;

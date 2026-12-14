@@ -1,4 +1,3 @@
-using DotCharter.Localization;
 using DotCharter.Services.Editing.Fingering;
 using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Pen;
@@ -6,8 +5,8 @@ using DotCharter.Services.State;
 
 namespace DotCharter.Services.Editing.ChordShapes;
 
-/// <summary>What a placement did, in the words the user reads.</summary>
-public sealed record ChordShapePlacementResult(ChordShapePlacementRefusal Refusal, string Message, int Placed = 0)
+/// <summary>What a placement did: why it was refused (or not) and the status line to show, as a <see cref="CommandResult" />.</summary>
+public sealed record ChordShapePlacementResult(ChordShapePlacementRefusal Refusal, CommandResult Status, int Placed = 0)
 {
     public bool Succeeded => Refusal == ChordShapePlacementRefusal.None;
 }
@@ -41,33 +40,30 @@ public sealed class ChordShapePlacementService : IChordShapePlacementService
     private readonly IStrictCollisionService _collisions;
     private readonly IHighwayEditingService _highway;
     private readonly IHistoryService _history;
-    private readonly ILocalizationService _localization;
     private readonly IAppLogger _logger;
     private readonly IChartPenService _pen;
+    private readonly IChordNamingPolicy _policy;
     private readonly List<ChordTemplate> _recent = [];
     private readonly IEditingScope _scope;
     private readonly ISelectionService _selection;
-    private readonly ProjectState _state;
 
     public ChordShapePlacementService(
-        ProjectState state,
         IEditingScope scope,
         IHistoryService history,
         ISelectionService selection,
         IStrictCollisionService collisions,
         IHighwayEditingService highway,
         IChartPenService pen,
-        ILocalizationService localization,
-        IAppLogger logger)
+        IAppLogger logger,
+        IChordNamingPolicy policy)
     {
-        _state = state;
+        _policy = policy;
         _scope = scope;
         _history = history;
         _selection = selection;
         _collisions = collisions;
         _highway = highway;
         _pen = pen;
-        _localization = localization;
         _logger = logger;
     }
 
@@ -82,14 +78,14 @@ public sealed class ChordShapePlacementService : IChordShapePlacementService
         {
             var position = _pen.PenPosition(gridDivisor);
             return Commit(ChordShapePlacement.Plan(target, template, [position]), null,
-                (name, _) => _localization.Format("ChordShapes_Status_Placed", name));
+                (name, _) => CommandResult.Done("ChordShapes_Status_Placed", name));
         }
 
         // Selected NOTES become chords, so the selection follows them onto the chords; selected
         // chords are reshaped in place and stay selected as they are.
         var promotesNotes = _selection.SelectedNotes.Any(_scope.Notes.Contains);
         return Commit(ChordShapePlacement.Plan(target, template, selected), promotesNotes ? selected : null,
-            (name, count) => _localization.Plural("ChordShapes_Status_ReshapedOne", "ChordShapes_Status_Reshaped", count, name));
+            (name, count) => CommandResult.Counted(CommandOutcome.Done, "ChordShapes_Status_ReshapedOne", "ChordShapes_Status_Reshaped", count, name));
     }
 
     public ChordShapePlacementResult RepeatPreviousChord(int gridDivisor)
@@ -97,9 +93,9 @@ public sealed class ChordShapePlacementService : IChordShapePlacementService
         if (Target() is not { } target) return Refuse(ChordShapePlacementRefusal.NoChart);
 
         var position = _pen.PenPosition(gridDivisor);
-        return Commit(ChordShapePlacement.PlanRepeatPrevious(target, position,
+        return Commit(ChordShapePlacement.PlanRepeatPrevious(_policy, target, position,
             ArrangementFingeringStyle.OfSong(_scope.Project, target.Arrangement)), null,
-            (name, _) => _localization.Format("ChordShapes_Status_Repeated", name));
+            (name, _) => CommandResult.Done("ChordShapes_Status_Repeated", name));
     }
 
     public IReadOnlyList<ChordTemplate> RecentShapes(Arrangement arrangement)
@@ -133,7 +129,7 @@ public sealed class ChordShapePlacementService : IChordShapePlacementService
     ///     </para>
     /// </summary>
     private ChordShapePlacementResult Commit(
-        ChordShapePlacementPlan plan, IReadOnlyCollection<FractionalPosition>? reselect, Func<string, int, string> describe)
+        ChordShapePlacementPlan plan, IReadOnlyCollection<FractionalPosition>? reselect, Func<string, int, CommandResult> describe)
     {
         if (plan.Action is not { } action || plan.Shape is not { } shape) return Refuse(plan.Refusal);
         if (!_history.Do(action)) return Refuse(ChordShapePlacementRefusal.SameShape);
@@ -141,16 +137,15 @@ public sealed class ChordShapePlacementService : IChordShapePlacementService
         if (reselect != null) SelectChordsAt(reselect);
         Remember(shape);
         var placed = plan.Created + plan.Reshaped;
-        var message = describe(NameOf(shape), placed);
-        _state.MainDisplayMessage = message;
+        var status = describe(NameOf(shape), placed);
         _logger.Info(AppLogCategory.Editing,
             $"Chord shape '{shape.Name}' (id {shape.Id}) placed: {plan.Created} created, {plan.Reshaped} reshaped.");
-        return new ChordShapePlacementResult(ChordShapePlacementRefusal.None, message, placed);
+        return new ChordShapePlacementResult(ChordShapePlacementRefusal.None, status, placed);
     }
 
     private ChordShapePlacementResult Refuse(ChordShapePlacementRefusal refusal)
     {
-        var message = _localization[refusal switch
+        var key = refusal switch
         {
             ChordShapePlacementRefusal.NoChart => "ChordShapes_Refused_NoChart",
             ChordShapePlacementRefusal.EmptyShape => "ChordShapes_Refused_EmptyShape",
@@ -160,10 +155,9 @@ public sealed class ChordShapePlacementService : IChordShapePlacementService
             ChordShapePlacementRefusal.SameShape => "ChordShapes_Refused_SameShape",
             ChordShapePlacementRefusal.NoPreviousChord => "ChordShapes_Refused_NoPreviousChord",
             _ => "ChordShapes_Refused_NotInArrangement"
-        }];
-        _state.MainDisplayMessage = message;
+        };
         _logger.Info(AppLogCategory.Editing, $"Chord shape placement refused: {refusal}.");
-        return new ChordShapePlacementResult(refusal, message);
+        return new ChordShapePlacementResult(refusal, CommandResult.NothingToDo(key));
     }
 
     /// <summary>The chords now at <paramref name="positions" /> become the selection.</summary>

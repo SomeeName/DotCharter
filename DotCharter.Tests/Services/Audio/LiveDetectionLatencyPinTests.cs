@@ -18,7 +18,7 @@ namespace DotCharter.Tests.Services.Audio;
 ///         <c>P</c> and is EMITTED once the stream reaches <c>P + LatencySamples</c>,
 ///         but it still carries <c>P</c> — and the judging path dates an attack
 ///         by mapping <c>P</c> through the capture-sync pair
-///         (<c>LivePlayViewModel.Judging</c>), so the age they subtract is MEASURED
+///         (<c>LiveEventClockMapper</c>), so the age they subtract is MEASURED
 ///         per event and already contains this delay. A static compensation on top
 ///         would double-count it. What DOES move with this number is the fallback
 ///         arm both take when no capture-sync pair is available: it treats the
@@ -51,8 +51,8 @@ public sealed class LiveDetectionLatencyPinTests
     [Fact]
     public void TheSoloJudge_DatesAnEventFromItsOwnStreamPosition()
     {
-        var source = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Editor",
-            "LivePlayViewModel.Judging.cs")));
+        var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Services", "Audio", "LivePlay",
+            "LiveEventClockMapper.cs"));
 
         Assert.Contains("(capturedSamples - ev.StreamSamplePosition)", source, StringComparison.Ordinal);
         // The age is measured against the capture-sync pair, which is what makes

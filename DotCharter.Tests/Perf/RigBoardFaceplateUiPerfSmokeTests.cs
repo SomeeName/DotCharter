@@ -5,7 +5,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using DotCharter.Tone.Audio.Dsp;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.Controls.Fire;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 using DotCharter.Tone.UI.Views.PlayMode;
@@ -37,7 +37,7 @@ public sealed class RigBoardFaceplateUiPerfSmokeTests
         HeadlessSessionFixture.Dispatch(() =>
         {
             var catalogue = Catalogue();
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             var chain = new FakeDspChainService(catalogue);
             using var rig = TestRigBuilders.Pedalboard(chain, new FakeDspTonePresetService(), LocalizationService.Instance);
             foreach (var id in new[] { "compressor", "rat", "namamp", "cab", "delay" })
@@ -140,7 +140,7 @@ public sealed class RigBoardFaceplateUiPerfSmokeTests
         HeadlessSessionFixture.Dispatch(() =>
         {
             var catalogue = Catalogue();
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             var chain = new FakeDspChainService(catalogue);
             using var rig = TestRigBuilders.Pedalboard(chain, new FakeDspTonePresetService(), LocalizationService.Instance);
             rig.AddGear(catalogue.Single(m => m.Id == "overdrive"));
@@ -192,7 +192,7 @@ public sealed class RigBoardFaceplateUiPerfSmokeTests
         HeadlessSessionFixture.Dispatch(() =>
         {
             var catalogue = Catalogue();
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             var chain = new FakeDspChainService(catalogue);
             using var rig = TestRigBuilders.Pedalboard(chain, new FakeDspTonePresetService(), LocalizationService.Instance);
             rig.AddGear(catalogue.Single(m => m.Id == "overdrive"));

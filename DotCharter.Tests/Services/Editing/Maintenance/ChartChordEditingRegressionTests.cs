@@ -4,7 +4,7 @@ namespace DotCharter.Tests.Services.Editing.Maintenance;
 
 /// <summary>
 ///     Regressions for the faults fixed in
-///     <c>ChartMaintenanceService.ChordEditing.cs</c>. They share
+///     <c>ChordEditingMaintenance.cs</c>. They share
 ///     <see cref="ChartPowerToolsTests.Harness" /> because the property under test
 ///     is the same one that file's tests assert: the edit lands in the project
 ///     THROUGH the history service.

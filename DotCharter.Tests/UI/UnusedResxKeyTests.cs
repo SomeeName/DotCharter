@@ -27,12 +27,16 @@ public sealed class UnusedResxKeyTests
         "DcSong_ReadFailure_", "DcSong_WriteFailure_", "DcSong_WriteStage_", "DcSong_WriteWarning_",
         // The event dialog's catalogue labels: Dialog_SectionName_<section> and Dialog_EventName_<code>, English where none.
         "Dialog_EventName_", "Dialog_Export_Stage_", "Dialog_SectionName_",
+        // The export preview's rows: RocksmithExportPreviewSection.Message builds Dialog_ExportPreview_Kind_<ExportChangeKind>.
+        "Dialog_ExportPreview_Kind_",
         // A rig knob or picker entry: DspParamText.KeyOf builds DspLabel_<letters and digits of the engine's name>.
         "DspLabel_",
         // Fix chart lists what each operation changed: FixChartChangeKey builds FixChart_Change_<label> from the operation's label.
         "FixChart_Change_", "History_",
-        "Inspector_EqPreset_", "Inspector_EqTypeName_", "Inspector_EqTypeShort_",
+        "Inspector_EqPreset_", "Inspector_EqTypeName_", "Inspector_EqTypeShort_", "InspectorV3_EqType_",
         "Inspector_Queue_Filter_", "Inspector_RepeatReason_",
+        // Inspector v2's dense table names a column InspectorV2_Field_<pending field> (SoundDenseTable.FieldCaption).
+        "InspectorV2_Field_",
         // A keybind preset's name: KeybindPresetOptionViewModel.LabelKey builds Keybind_Preset_<KeybindPreset>.
         "Keybind_Preset_",
         // Link identical measures shows why it refused: LinkCreate_<LinkCreateRefusal>.
@@ -94,12 +98,12 @@ public sealed class UnusedResxKeyTests
         fileCount = 0;
         var sources = Directory.EnumerateDirectories(root, "DotCharter.*")
             .SelectMany(project => new[] { "*.cs", "*.axaml", "*.json" }
-                .SelectMany(pattern => Directory.EnumerateFiles(project, pattern, SearchOption.AllDirectories)))
+                .SelectMany(pattern => RepoSnapshot.EnumerateFiles(project, pattern, SearchOption.AllDirectories)))
             .Where(file => !IsBuildOutput(file) && !string.Equals(file, self, StringComparison.OrdinalIgnoreCase));
         foreach (var file in sources)
         {
             fileCount++;
-            foreach (Match m in TokenRegex.Matches(File.ReadAllText(file)))
+            foreach (Match m in TokenRegex.Matches(RepoSnapshot.ReadAllText(file)))
             {
                 tokens.Add(m.Value);
                 if (!m.Value.Contains('.')) continue;

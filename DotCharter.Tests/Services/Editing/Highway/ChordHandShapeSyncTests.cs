@@ -3,6 +3,7 @@ using DotCharter.Services.Editing.Collisions;
 using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Highway;
 
@@ -297,7 +298,7 @@ public sealed class ChordHandShapeSyncTests
             var collisions = new StrictCollisionService();
             Scope = new EditingScope(State);
             Service = new HighwayEditingService(State, Selection, History, collisions, Config, Scope,
-                new EditTargetService(Selection, Scope, Config), logger);
+                new EditTargetService(Selection, Scope, Config), logger, FixedChordNamingPolicy.Default);
 
             var project = new ChartProject();
             for (var i = 0; i < 16; i++)

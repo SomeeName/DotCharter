@@ -1,0 +1,168 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- The v3 design's list areas (Song, Lyrics, Issues, Annotations) on top of InspectorV3Theme: the Song
+         timeline's blocks and the names' colours, the grey box a finding sits in, and a place line under a detail.
+         Control themes only, each styling through its own class, as InspectorV3Theme does. -->
+    <Styles.Resources>
+        <!-- The names' colours, in the order the names first sound: a block's fill and text, and the list's swatch. -->
+        <SolidColorBrush x:Key="V3Song0Fill" Color="#24415F" />
+        <SolidColorBrush x:Key="V3Song0Text" Color="#D3E5FF" />
+        <SolidColorBrush x:Key="V3Song0Mark" Color="#6FB3FF" />
+        <SolidColorBrush x:Key="V3Song1Fill" Color="#1D4A2C" />
+        <SolidColorBrush x:Key="V3Song1Text" Color="#BDF2CD" />
+        <SolidColorBrush x:Key="V3Song1Mark" Color="#38C95A" />
+        <SolidColorBrush x:Key="V3Song2Fill" Color="#5A3A12" />
+        <SolidColorBrush x:Key="V3Song2Text" Color="#FFDCAB" />
+        <SolidColorBrush x:Key="V3Song2Mark" Color="#FF9A2E" />
+        <SolidColorBrush x:Key="V3Song3Fill" Color="#45295E" />
+        <SolidColorBrush x:Key="V3Song3Text" Color="#E6CEFF" />
+        <SolidColorBrush x:Key="V3Song3Mark" Color="#C26BFF" />
+        <SolidColorBrush x:Key="V3Song4Fill" Color="#1A4A4A" />
+        <SolidColorBrush x:Key="V3Song4Text" Color="#BFF2EE" />
+        <SolidColorBrush x:Key="V3Song4Mark" Color="#35C9BD" />
+        <SolidColorBrush x:Key="V3Song5Fill" Color="#5A2440" />
+        <SolidColorBrush x:Key="V3Song5Text" Color="#FFCDE4" />
+        <SolidColorBrush x:Key="V3Song5Mark" Color="#FF6BAE" />
+        <SolidColorBrush x:Key="V3Song6Fill" Color="#4F4A16" />
+        <SolidColorBrush x:Key="V3Song6Text" Color="#F6EDB0" />
+        <SolidColorBrush x:Key="V3Song6Mark" Color="#E3CF3A" />
+        <SolidColorBrush x:Key="V3Song7Fill" Color="#5A2626" />
+        <SolidColorBrush x:Key="V3Song7Text" Color="#FFCFCF" />
+        <SolidColorBrush x:Key="V3Song7Mark" Color="#FF6B6B" />
+        <SolidColorBrush x:Key="V3SubFill" Color="#2A303B" />
+        <SolidColorBrush x:Key="V3SubOn" Color="#26344D" />
+        <!-- A text area's placeholder: the browser's dimmed text, as the design shows it. -->
+        <SolidColorBrush x:Key="V3Hint" Color="#757C89" />
+
+        <!-- box: the grey box a finding or a readiness line sits in. -->
+        <ControlTheme x:Key="V3BoxCard" TargetType="Border">
+            <Style Selector="^.V3BoxCard">
+                <Setter Property="Background" Value="{DynamicResource V3Box}" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="8" />
+            </Style>
+        </ControlTheme>
+
+        <!-- sub: one of a name's places in a detail; here = the place on the list's current line. -->
+        <ControlTheme x:Key="V3Sub" TargetType="Border">
+            <Style Selector="^.V3Sub">
+                <Setter Property="Background" Value="{DynamicResource V3SubFill}" />
+                <Setter Property="CornerRadius" Value="5" />
+                <Setter Property="MinHeight" Value="28" />
+                <Setter Property="Padding" Value="8,0" />
+            </Style>
+            <Style Selector="^.here">
+                <Setter Property="Background" Value="{DynamicResource V3SubOn}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- blk: a timeline block, its name on the name's colour; on = the current line's, ringed in the accent. -->
+        <ControlTheme x:Key="V3Block" TargetType="Border">
+            <Style Selector="^.V3Block">
+                <Setter Property="Height" Value="28" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Accent}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Cursor" Value="Hand" />
+            </Style>
+            <Style Selector="^.on">
+                <Setter Property="BorderThickness" Value="2" />
+            </Style>
+        </ControlTheme>
+        <!-- in (select): a full-width drop-down field, its choice at the left and a chevron at the right. -->
+        <ControlTheme x:Key="V3Dropdown" TargetType="ComboBox">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <Border x:Name="PART_Cell" Background="{DynamicResource V3WellFill}" BorderBrush="{DynamicResource V3Line}" BorderThickness="{StaticResource V3Hairline}"
+                                CornerRadius="{StaticResource V3PopupRadius}" Padding="8,0,6,0">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <ContentControl Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding ItemTemplate}"
+                                                Foreground="{DynamicResource V3Text}" VerticalAlignment="Center" />
+                                <Viewbox Grid.Column="1" Width="14" Height="14" VerticalAlignment="Center">
+                                    <Path Theme="{StaticResource V3Icon}" Data="{StaticResource V3IconChevron}" Stroke="{DynamicResource V3Text}" />
+                                </Viewbox>
+                            </Grid>
+                        </Border>
+                        <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}" PlacementTarget="PART_Cell"
+                               MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                               IsLightDismissEnabled="True" InheritsTransform="True" WindowManagerAddShadowHint="False">
+                            <Border Background="{DynamicResource V3CardFill}" BorderBrush="{DynamicResource V3Line2}" BorderThickness="{StaticResource V3Hairline}"
+                                    CornerRadius="{StaticResource V3PopupRadius}" Padding="2">
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:focus-visible /template/ Border#PART_Cell">
+                <Setter Property="BorderBrush" Value="{DynamicResource V3SelLine}" />
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="0.4" />
+            </Style>
+        </ControlTheme>
+        <!-- A tag in the design's blue ("open"): the tag's own look, then the blue. -->
+        <ControlTheme x:Key="V3BlueTag" TargetType="Border">
+            <Style Selector="^.V3Tag">
+                <Setter Property="Background" Value="{DynamicResource V3TagRedBg}" />
+                <Setter Property="CornerRadius" Value="9" />
+                <Setter Property="Padding" Value="6,0" />
+                <Setter Property="Height" Value="18" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource V3TagRed}" />
+                <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+            </Style>
+            <Style Selector="^.bl">
+                <Setter Property="Background" Value="{DynamicResource V3TagBlueBg}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource V3TagBlue}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- A text area: the input's chrome over several wrapped lines, text from the top. -->
+        <ControlTheme x:Key="V3Area" TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource V3WellFill}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V3Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Foreground" Value="{DynamicResource V3Text}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource V3Text}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource V3Sel}" />
+            <Setter Property="FontFamily" Value="{DynamicResource V3Font}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="MinHeight" Value="96" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="PART_Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <Panel>
+                            <TextBlock x:Name="PART_Placeholder" Text="{TemplateBinding PlaceholderText}" Foreground="{DynamicResource V3Hint}"
+                                       TextWrapping="Wrap" IsHitTestVisible="False"
+                                       IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                            <ScrollViewer x:Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                <TextPresenter x:Name="PART_TextPresenter" Text="{TemplateBinding Text, Mode=TwoWay}"
+                                               CaretIndex="{TemplateBinding CaretIndex}"
+                                               SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}"
+                                               TextAlignment="{TemplateBinding TextAlignment}" TextWrapping="{TemplateBinding TextWrapping}"
+                                               SelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                               CaretBrush="{TemplateBinding CaretBrush}" />
+                            </ScrollViewer>
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:focus /template/ Border#PART_Chrome">
+                <Setter Property="BorderBrush" Value="{DynamicResource V3SelLine}" />
+            </Style>
+        </ControlTheme>
+    </Styles.Resources>
+</Styles>

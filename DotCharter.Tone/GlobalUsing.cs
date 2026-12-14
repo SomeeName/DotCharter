@@ -1,7 +1,10 @@
 global using DotCharter.Core.Domain.Events;
 global using DotCharter.Core.Domain.Guitar;
 global using DotCharter.Core.Domain.Project;
-global using DotCharter.Core.Utilities;
+global using DotCharter.Core.Fretboard;
+global using DotCharter.Core.Labels;
+global using DotCharter.Core.Signal;
+global using DotCharter.Core.Timing;
 global using DotCharter.Tone.Infrastructure.Configuration;
 global using DotCharter.Tone.Audio.Abstractions;
 global using DotCharter.Tone.Audio.Vst;

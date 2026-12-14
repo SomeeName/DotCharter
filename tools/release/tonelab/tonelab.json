@@ -1,8 +1,8 @@
 {
-  "commit": "0c62d5e",
+  "commit": "9762e65",
   "files": {
-    "tonelab.dll": "3a7c8048ae3ee2b99021e552cd2768cef249678006be8090cbabe7dcd399a64a",
-    "tonelab-launch.exe": "f6688d41d0f41b07afda168ca7b82f90ca05fea4328ee02935aecd2cdd9b4c37",
-    "tonelab.ini": "f284239d38ac0526034b72eae4ba7740c886d85091ca2b8b9ab1ffc5b7e7a933"
+    "tonelab.dll": "e63bb648105404248e928ee07e9e213fe6173133a8feecdf94b300cf7119ca07",
+    "tonelab-launch.exe": "dea13495c6f35a96ccfd999d8027f85ad60fce08cd0b8a215b46f35161e9d3c0",
+    "tonelab.ini": "7f14695a7dd8772f8fa4129773cca5a96478ec03a3b0ac3359d79b9cd9eec1b1"
   }
 }

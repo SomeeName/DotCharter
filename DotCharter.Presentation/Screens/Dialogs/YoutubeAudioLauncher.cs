@@ -11,7 +11,7 @@ namespace DotCharter.Presentation.Screens.Dialogs;
 
 /// <summary>
 /// File ▸ Audio from YouTube: the no-project guard, the dialog, then — once it has
-///     closed — the same attach as File ▸ Attach audio on the downloaded mp3. A download the
+///     closed — the same attach as File ▸ Attach audio on the downloaded audio. A download the
 ///     attach does not keep (the user declines to replace the song audio) is deleted again.
 /// </summary>
 public sealed class YoutubeAudioLauncher(
@@ -20,10 +20,11 @@ public sealed class YoutubeAudioLauncher(
     IProjectSessionService session,
     ILocalizationService localization,
     IAppLogger logger,
-    ReferencePitchOffer? referencePitchOffer = null)
+    ReferencePitchOffer? referencePitchOffer = null,
+    YoutubeAudioDownload? download = null)
 {
-    /// <summary>True when the download was attached to the open project.</summary>
-    public async Task<bool> OpenAsync()
+    /// <summary>True when the download was attached; <paramref name="url" /> (an MCP proposal) only fills the dialog's address.</summary>
+    public async Task<bool> OpenAsync(string? url = null)
     {
         if (state.ActiveProject == null)
         {
@@ -32,7 +33,7 @@ public sealed class YoutubeAudioLauncher(
             return false;
         }
 
-        if (await dialogs.ShowAsync<IYoutubeAudioScreen, string?>() is not { } path)
+        if (await dialogs.ShowAsync<IYoutubeAudioScreen, string?>(url is null ? null : screen => screen.Url = url) is not { } path)
         {
             state.SetMessage(localization["Dialog_YoutubeAudio_Canceled"], StatusSeverity.Warning);
             return false;
@@ -50,4 +51,11 @@ public sealed class YoutubeAudioLauncher(
         YoutubeAudioDownload.Discard(path);
         return false;
     }
+
+    /// <summary>Why an MCP proposal cannot open the dialog on <paramref name="url" />, in plain English, or null.</summary>
+    public string? Refusal(string url) =>
+        download is null ? "audio from YouTube is not available in this build"
+        : !download.IsAvailable ? "yt-dlp or ffmpeg is not installed; the charter sets them up in Settings"
+        : YoutubeUrl.TryNormalize(url) is null ? "that is not a YouTube video URL"
+        : null;
 }

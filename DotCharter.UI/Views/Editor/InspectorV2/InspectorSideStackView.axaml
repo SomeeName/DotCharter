@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV2.InspectorSideStackView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- Side dock, layout A "Stack": the side head, then the sections in one column (empty ones closed when the panel
+         is short), then the footer bar. -->
+    <Grid x:Name="SideStackRoot" RowDefinitions="Auto,*,Auto" Background="{DynamicResource V3Bg}">
+        <v3view:InspectorV3HeadView Grid.Row="0" IsSide="True" />
+        <Panel Grid.Row="1">
+            <ScrollViewer x:Name="FlowScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+                <v3:InspectorV3FlowPanel x:Name="FlowPanel" Margin="8" MaxColumns="1">
+                    <!-- Nothing selected: what needs work next, the export readiness and the chord library (on the
+                         Inspector's view model). -->
+                    <v3:InspectorV3Section x:Name="FlowNext" Title="{localization:Loc InspectorV2_Section_NextUp}" IsVisible="{Binding IsNothing}"
+                                           Summary="{Binding $parent[ed:InspectorView].((vm:InspectorViewModel)DataContext).NextTask.TaskOf, FallbackValue=''}">
+                        <v3view:InspectorV3NextUpView DataContext="{Binding $parent[ed:InspectorView].DataContext}" />
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="FlowReadiness" Title="{localization:Loc InspectorV2_Section_Readiness}" IsVisible="{Binding IsNothing}">
+                        <v3:InspectorV3Section.Badge>
+                            <Border Theme="{StaticResource V3Tag}" Classes="V3Tag"
+                                    Classes.gn="{Binding !$parent[ed:InspectorView].((vm:InspectorViewModel)DataContext).NextTask.HasBlockers, FallbackValue=False}">
+                                <TextBlock Text="{Binding $parent[ed:InspectorView].((vm:InspectorViewModel)DataContext).NextTask.ReadinessBadge, FallbackValue=''}" />
+                            </Border>
+                        </v3:InspectorV3Section.Badge>
+                        <v3view:InspectorV3ReadinessView DataContext="{Binding $parent[ed:InspectorView].DataContext}" />
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="FlowLibrary" Title="{localization:Loc InspectorV2_Section_Library}" IsVisible="{Binding IsNothing}"
+                                           ElasticCap="{x:Static v3view:InspectorV3LibraryView.BoardGrowth}"
+                                           Summary="{Binding $parent[ed:InspectorView].((vm:InspectorViewModel)DataContext).Library.SelectedSummary, FallbackValue=''}">
+                        <v3view:InspectorV3LibraryView DataContext="{Binding $parent[ed:InspectorView].DataContext}" />
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="FlowMove" Title="{localization:Loc InspectorV2_Section_Move}" Summary="{Binding Multi.MoveSummary}"
+                                           IsVisible="{Binding IsMulti}">
+                        <v3view:InspectorV3MoveView />
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="FlowSetAll" Title="{Binding Multi.SetAllTitle}" ToggleName="{localization:Loc InspectorV3_SetAll_Name}" Summary="{Binding Multi.SetAllSummary}"
+                                           IsVisible="{Binding IsMulti}">
+                        <v3view:InspectorV3SetAllView />
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="FlowSelection" Title="{localization:Loc InspectorV2_Section_Selection}" Summary="{Binding Multi.SoundsText}"
+                                           IsVisible="{Binding IsMulti}">
+                        <v3view:InspectorV3SelectionView />
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="FlowNote" Title="{localization:Loc InspectorV2_Section_PositionFingering}" Summary="{Binding Note.Summary}"
+                                           IsVisible="{Binding IsNote}">
+                        <v3:InspectorV3Section.Action>
+                            <v3view:InspectorV3ImportButton x:Name="FlowNoteImport" />
+                        </v3:InspectorV3Section.Action>
+                        <v3view:InspectorV3NoteView />
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="FlowShape" Title="{localization:Loc InspectorV2_Section_Shape}" Summary="{Binding Shape.Summary}"
+                                           IsVisible="{Binding IsChord}">
+                        <v3view:InspectorV3ShapeView />
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="FlowTechnique" Title="{localization:Loc InspectorV2_Section_Technique}"
+                                           Summary="{Binding Shape.TechniqueSummary}" IsEmpty="{Binding Shape.IsTechniqueEmpty}" IsVisible="{Binding HasSound}">
+                        <v3view:InspectorV3TechniqueView />
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="FlowFindings" Title="{localization:Loc InspectorV2_Section_Findings}" Summary="{Binding Shape.FindingsLine}"
+                                           IsVisible="{Binding IsChord}">
+                        <v3:InspectorV3Section.Badge>
+                            <Border Theme="{StaticResource V3Tag}" Classes="V3Tag" IsVisible="{Binding Shape.HasFindingsBadge}"
+                                    Classes.o="{Binding Shape.FindingsTone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=o}"
+                                    Classes.gn="{Binding Shape.FindingsTone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=gn}">
+                                <TextBlock Text="{Binding Shape.FindingsBadge}" FontWeight="SemiBold" />
+                            </Border>
+                        </v3:InspectorV3Section.Badge>
+                        <v3view:InspectorV3FindingsView />
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="FlowBends" Title="{localization:Loc InspectorV2_Section_Bends}" Summary="{Binding Shape.BendsSummary}"
+                                           IsEmpty="{Binding Shape.IsBendsEmpty}" IsVisible="{Binding HasSound}">
+                        <v3view:InspectorV3BendsView DataContext="{Binding $parent[ed:InspectorView].DataContext}" />
+                    </v3:InspectorV3Section>
+                </v3:InspectorV3FlowPanel>
+            </ScrollViewer>
+            <Border x:Name="FlowThumb" Width="4" CornerRadius="2" Background="{DynamicResource V3Thumb}" HorizontalAlignment="Right"
+                    VerticalAlignment="Top" Margin="0,0,2,0" IsHitTestVisible="False" IsVisible="False" />
+        </Panel>
+        <v3view:InspectorV3FooterView Grid.Row="2" />
+    </Grid>
+</UserControl>

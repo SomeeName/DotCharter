@@ -33,7 +33,7 @@ public sealed class StartupWorkDeferralTests
         var source = ShellSource();
 
         var handlerStart = source.IndexOf(
-            "partial void OnSelectedMainTabIndexChanged(int value)", StringComparison.Ordinal);
+            "private void OnSurfaceChanged(ShellDestination surface)", StringComparison.Ordinal);
         Assert.True(handlerStart >= 0,
             "OnSelectedMainTabIndexChanged is the tab-switch hook; it must still exist.");
 
@@ -47,12 +47,12 @@ public sealed class StartupWorkDeferralTests
         // #154: EVERY tab but the chart editor pauses (the Library and Home used to
         // let the song, and the chart synth, play on), so the gate is "not the editor".
         // The `if` read is the one DIRECTLY guarding the pause: searching back for the
-        // text alone matched an earlier, unrelated `if (value != ChartEditorTabIndex)`
+        // text alone matched an earlier, unrelated `if (value != ShellTabs.Chart)`
         // and passed with the old Play-Mode-only condition back in place.
         var conditionStart = handler.LastIndexOf("if (", pauseIndex, StringComparison.Ordinal);
         Assert.True(conditionStart >= 0, "The pause must be guarded by a condition.");
         Assert.True(
-            handler.AsSpan(conditionStart).StartsWith("if (value != ChartEditorTabIndex", StringComparison.Ordinal),
+            handler.AsSpan(conditionStart).StartsWith("if (value != ShellTabs.Chart", StringComparison.Ordinal),
             "The pause must stay gated on leaving the chart editor tab (any other tab), not on one destination.");
 
         var condition = handler[conditionStart..pauseIndex];
@@ -71,12 +71,12 @@ public sealed class StartupWorkDeferralTests
     [Fact]
     public void TheStartupPhaseLogResolvesTheShellBeforeTheKeybindRegistrar()
     {
-        var source = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "App.axaml.cs")));
+        var source = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "AppStartupSequence.cs")));
 
         var shellIndex = source.IndexOf(
-            "Services.GetRequiredService<MainWindowViewModel>()", StringComparison.Ordinal);
+            "services.GetRequiredService<MainWindowViewModel>()", StringComparison.Ordinal);
         var registrarIndex = source.IndexOf(
-            "Services.GetRequiredService<AppKeybindRegistrar>()", StringComparison.Ordinal);
+            "services.GetRequiredService<AppKeybindRegistrar>()", StringComparison.Ordinal);
 
         Assert.True(shellIndex >= 0, "The composition root must still resolve the shell view model.");
         Assert.True(registrarIndex >= 0, "The composition root must still register the keybinds.");
@@ -96,7 +96,7 @@ public sealed class StartupWorkDeferralTests
     [Fact]
     public void TheToneRigCatalogueIsReadOnAWorkerStartedBeforeTheContainerIsBuilt()
     {
-        var source = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "App.axaml.cs")));
+        var source = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "AppStartupSequence.cs")));
         var audioServices = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "App.AudioServices.cs")));
 
         var prefetchIndex = source.IndexOf("NativeEnginePrefetch.Start()", StringComparison.Ordinal);

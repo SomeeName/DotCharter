@@ -1,6 +1,7 @@
 using AlphaTab;
 using AlphaTab.Importer;
 using DotCharter.Services.Export.Sheet;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
 
@@ -105,7 +106,7 @@ public class AlphaTexEngravedScoreTests
     public void ALevelWithNoSounds_EngravesWholeRests_AndTheLastBarIsNotOverfilled()
     {
         var (p, a, l, b) = Fixture(bars: 2);
-        var result = AlphaTexExporter.Export(p, a, l, b);
+        var result = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b);
 
         AssertEngravedBarsHoldTheirMeter("a level with no sounds", result.AlphaTex);
 
@@ -130,7 +131,7 @@ public class AlphaTexEngravedScoreTests
         project.Arrangements.Add(arr);
         level.Notes.Add(Note(0, 0, 3));
 
-        var result = AlphaTexExporter.Export(project, arr, level, []);
+        var result = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, []);
 
         Assert.Contains(":4 r", result.AlphaTex);
         var score = Parse(result.AlphaTex);
@@ -162,7 +163,7 @@ public class AlphaTexEngravedScoreTests
         l.Notes.Add(Note(0, 0, 3));
         l.Notes.Add(Note(1, 1, 5));
 
-        var result = AlphaTexExporter.Export(p, a, l, b);
+        var result = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b);
 
         // Parses at all — this is the half that used to throw.
         AssertEngravedBarsHoldTheirMeter($"denominator {denominator}", result.AlphaTex);
@@ -183,7 +184,7 @@ public class AlphaTexEngravedScoreTests
         var (p, a, l, b) = Fixture(numerator, denominator, 2);
         l.Notes.Add(Note(0, 0, 3));
 
-        var result = AlphaTexExporter.Export(p, a, l, b);
+        var result = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b);
 
         AssertEngravedBarsHoldTheirMeter($"{numerator}/{denominator}", result.AlphaTex);
         var score = Parse(result.AlphaTex);
@@ -213,7 +214,7 @@ public class AlphaTexEngravedScoreTests
         a.TuningPitches.Clear();
         l.Notes.Add(Note(0, 0, 0));
 
-        var score = Parse(AlphaTexExporter.Export(p, a, l, b).AlphaTex);
+        var score = Parse(AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b).AlphaTex);
 
         // AlphaTab lists staff tuning HIGHEST string first, so the low string is last.
         var tuning = score.Tracks[0].Staves[0].Tuning;
@@ -235,7 +236,7 @@ public class AlphaTexEngravedScoreTests
         foreach (var step in new[] { -2, 0, 0, 0, 0, 0 }) a.TuningPitches.Add(new TuningOffset(step));
         l.Notes.Add(Note(0, 0, 0));
 
-        var score = Parse(AlphaTexExporter.Export(p, a, l, b).AlphaTex);
+        var score = Parse(AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b).AlphaTex);
 
         Assert.Equal(38, score.Tracks[0].Staves[0].Tuning[^1]);
     }
@@ -276,7 +277,7 @@ public class AlphaTexEngravedScoreTests
         level.Notes.Add(Note(2, 0, 2));  // the first real downbeat
         level.Notes.Add(Note(6, 0, 3));  // the next one
 
-        var result = AlphaTexExporter.Export(project, arr, level, beats);
+        var result = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats);
 
         AssertEngravedBarsHoldTheirMeter("a two-beat pickup", result.AlphaTex);
 
@@ -305,7 +306,7 @@ public class AlphaTexEngravedScoreTests
         var (p, a, l, b) = Fixture(4, 4, 4);
         for (var i = 0; i < 16; i++) l.Notes.Add(Note(i, i % 6, 3));
 
-        var result = AlphaTexExporter.Export(p, a, l, b);
+        var result = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b);
 
         Assert.Equal(4, result.MeasureSpans.Count);
         for (var bar = 0; bar < 4; bar++)
@@ -331,7 +332,7 @@ public class AlphaTexEngravedScoreTests
         for (var i = 0; i < b.Count; i++) b[i].IsMeasure = i % flagStride == 0;
         l.Notes.Add(Note(0, 0, 3));
 
-        var result = AlphaTexExporter.Export(p, a, l, b);
+        var result = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b);
 
         Assert.Equal(8, result.MeasureSpans.Count);
         Assert.All(result.MeasureSpans, s => Assert.Equal(4, s.BeatCount));
@@ -344,7 +345,7 @@ public class AlphaTexEngravedScoreTests
     /// <summary>
     ///     Narrowing an arrangement from seven strings to six changes `StringCount`
     ///     and rewrites no notes, so a sound can sit on a string the staff has not
-    ///     got. `StaffMap.String` CLAMPS, which put it on the same alphaTex string
+    ///     got. `AlphaTexStaffMap.String` CLAMPS, which put it on the same alphaTex string
     ///     as the real high-E note beside it: the beat emitted `(3.1 4.1)` — two
     ///     notes on one line, two digits stacked in the tab. There is no honest
     ///     place to draw it, so it is dropped.
@@ -356,7 +357,7 @@ public class AlphaTexEngravedScoreTests
         l.Notes.Add(Note(0, 5, 3)); // the real high-E note
         l.Notes.Add(Note(0, 6, 4)); // left behind on a string this staff has not got
 
-        var score = Parse(AlphaTexExporter.Export(p, a, l, b).AlphaTex);
+        var score = Parse(AlphaTexExporter.Export(FixedChordNamingPolicy.Default, p, a, l, b).AlphaTex);
 
         var beat = score.Tracks[0].Staves[0].Bars[0].Voices[0].Beats[0];
         Assert.Single(beat.Notes);

@@ -14,7 +14,7 @@ namespace DotCharter.Tests.Services.Audio;
 ///         reading into a real fault:
 ///     </para>
 ///     <list type="bullet">
-///         <item>the engine-rebuild snapshot (<c>.EngineLifecycle.cs</c>) and the
+///         <item>the engine-rebuild snapshot (<c>JuceAudioPlaybackService.cs</c>) and the
 ///         sandbox mode-switch snapshot (<c>.Sandbox.cs</c>) wrote
 ///         <c>Bypass = true</c> into the rehydration DTO, so an ACTIVE plugin came
 ///         back bypassed after a device change — the replay-on-rebuild shape the
@@ -47,9 +47,8 @@ public sealed class VstChainBypassIntentTests
     {
         Assert.True(ServiceFiles.Length >= 5,
             $"Only {ServiceFiles.Length} JuceAudioPlaybackService partial(s) found; the glob has gone stale.");
-        Assert.Contains(ServiceFiles, f => f.EndsWith("JuceAudioPlaybackService.VstChain.cs", StringComparison.Ordinal));
-        Assert.Contains(ServiceFiles, f => f.EndsWith("JuceAudioPlaybackService.EngineLifecycle.cs", StringComparison.Ordinal));
-        Assert.Contains(ServiceFiles, f => f.EndsWith("JuceAudioPlaybackService.Sandbox.cs", StringComparison.Ordinal));
+        Assert.Contains(ServiceFiles, f => f.EndsWith("JuceAudioPlaybackService.cs", StringComparison.Ordinal));
+        Assert.Contains(ServiceFiles, f => f.EndsWith("PluginHost.cs", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -126,12 +125,18 @@ public sealed class VstChainBypassIntentTests
     [Fact]
     public void BothRehydrationSnapshots_CarryTheRecordedIntent()
     {
-        foreach (var name in new[] { "EngineLifecycle", "Sandbox" })
+        // Both snapshots (device change: SnapshotLocked; sandbox switch: EntriesLocked)
+        // live in the chain collaborator; the plug-in host must still take each snapshot there.
+        var chainFile = ServiceFiles.Single(f => f.EndsWith("GuitarVstChain.cs", StringComparison.Ordinal));
+        var chain = SourceText.StripComments(File.ReadAllText(chainFile));
+        foreach (var snapshot in new[] { "SnapshotLocked()", "EntriesLocked()" })
         {
-            var file = ServiceFiles.Single(f =>
-                f.EndsWith($"JuceAudioPlaybackService.{name}.cs", StringComparison.Ordinal));
-            var text = SourceText.StripComments(File.ReadAllText(file));
-            Assert.Contains("_guitarSlotBypass", text, StringComparison.Ordinal);
+            var file = ServiceFiles.Single(f => f.EndsWith("PluginHost.cs", StringComparison.Ordinal));
+            Assert.Contains("_guitarVst." + snapshot, File.ReadAllText(file), StringComparison.Ordinal);
+            var start = chain.IndexOf(snapshot + "\n", StringComparison.Ordinal);
+            Assert.True(start >= 0, $"GuitarVstChain no longer declares {snapshot}.");
+            var end = chain.IndexOf(".ToList();", start, StringComparison.Ordinal);
+            Assert.Contains("_guitarSlotBypass", chain[start..end], StringComparison.Ordinal);
         }
     }
 }

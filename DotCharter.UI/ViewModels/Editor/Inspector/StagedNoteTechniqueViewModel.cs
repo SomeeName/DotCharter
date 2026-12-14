@@ -20,6 +20,25 @@ public sealed partial class StagedNoteTechniqueViewModel(InspectorStagedPages ow
 
     public int BassPicking { get => Choice(TechniqueField.BassPicking); set => Stage(TechniqueField.BassPicking, value); }
 
+    /// <summary>The slide-in mark: 0 none, 1 from below, 2 from above.</summary>
+    public int SlideIn { get => Choice(TechniqueField.SlideIn); set => Stage(TechniqueField.SlideIn, value); }
+
+    /// <summary>The start fret field takes an edit only under a slide-in mark.</summary>
+    public bool HasSlideIn => SlideIn > 0;
+
+    /// <summary>The slide-in's start fret; empty lets it follow the hand position before the note. On every selected
+    /// note it keeps the interval, like <see cref="SlideTo" />.</summary>
+    public int? SlideInFret
+    {
+        get => Value(TechniqueField.SlideInFret);
+        set
+        {
+            if (Engine.Source is not GuitarNote || value == SlideInFret) return;
+            Engine.StageTechnique(new StagedKey(TechniqueField.SlideInFret), value is > 0 ? value : null);
+            Staged();
+        }
+    }
+
     public int PickDirection { get => Choice(TechniqueField.PickDirection); set => Stage(TechniqueField.PickDirection, value); }
 
     /// <summary>The finger picker's index: unset, thumb, 1-4.</summary>
@@ -30,8 +49,12 @@ public sealed partial class StagedNoteTechniqueViewModel(InspectorStagedPages ow
     }
 
     public bool Accent { get => On(TechniqueField.Accent); set => Stage(TechniqueField.Accent, Bit(value)); }
+    public bool Staccato { get => On(TechniqueField.Staccato); set => Stage(TechniqueField.Staccato, Bit(value)); }
 
     public bool Tremolo { get => On(TechniqueField.Tremolo); set => Stage(TechniqueField.Tremolo, Bit(value)); }
+    public bool LeftHandTap { get => On(TechniqueField.LeftHandTap); set => Stage(TechniqueField.LeftHandTap, Bit(value)); }
+
+    public bool PickScrape { get => On(TechniqueField.PickScrape); set => Stage(TechniqueField.PickScrape, Bit(value)); }
 
     public bool Vibrato { get => On(TechniqueField.Vibrato); set => Stage(TechniqueField.Vibrato, Bit(value)); }
 
@@ -71,6 +94,9 @@ public sealed partial class StagedNoteTechniqueViewModel(InspectorStagedPages ow
 
     [RelayCommand]
     private void SetHarmonic(string choice) => Pick(v => Harmonic = v, choice);
+
+    [RelayCommand]
+    private void SetSlideIn(string choice) => Pick(v => SlideIn = v, choice);
 
     [RelayCommand]
     private void SetBassPicking(string choice) => Pick(v => BassPicking = v, choice);
@@ -125,6 +151,9 @@ public sealed partial class StagedNoteTechniqueViewModel(InspectorStagedPages ow
         OnPropertyChanged(nameof(Mute));
         OnPropertyChanged(nameof(Hopo));
         OnPropertyChanged(nameof(Harmonic));
+        OnPropertyChanged(nameof(SlideIn));
+        OnPropertyChanged(nameof(HasSlideIn));
+        OnPropertyChanged(nameof(SlideInFret));
         OnPropertyChanged(nameof(BassPicking));
         OnPropertyChanged(nameof(PickDirection));
         OnPropertyChanged(nameof(FingerIndex));

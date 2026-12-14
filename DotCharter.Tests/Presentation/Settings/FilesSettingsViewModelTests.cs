@@ -179,20 +179,20 @@ public sealed class FilesSettingsViewModelTests : IDisposable
     {
         var rig = NewRig(c =>
         {
-            c.GpImportSlideInFretDistance = 3;
+            c.ExportSlideInFretDistance = 3;
             c.GpImportMarkersToSections = true;
             c.OnlineLatinNameLookup = false;
         });
-        Assert.Equal(3, rig.Vm.GpImportSlideInFretDistance);
+        Assert.Equal(3, rig.Vm.ExportSlideInFretDistance);
         Assert.True(rig.Vm.GpImportMarkersToSections);
         Assert.False(rig.Vm.OnlineLatinNameLookup);
 
-        rig.Vm.GpImportSlideInFretDistance = 9;
+        rig.Vm.ExportSlideInFretDistance = 9;
         rig.Vm.GpImportTimeSignatures = false;
         Assert.Contains("files.GpImportTimeSignatures", rig.Vm.UnsavedSettings);
         rig.Vm.Save();
 
-        Assert.Equal(3, rig.Config.AppConfig.GpImportSlideInFretDistance);
+        Assert.Equal(3, rig.Config.AppConfig.ExportSlideInFretDistance);
         Assert.False(rig.Config.AppConfig.GpImportTimeSignatures);
         Assert.Empty(rig.Vm.UnsavedSettings);
     }

@@ -114,7 +114,7 @@ public class ChordTemplate
     ///     "May an automatic flow replace or re-finger this template?" — no, when the user
     ///     pinned it or it holds ghost gems (a grip nothing plays cannot be re-derived from
     ///     the notes). The ONE pin answer: <c>ChordTemplateResolver</c>, the fingering style,
-    ///     Refret, <c>ChordFingeringFollower</c>, <see cref="Utilities.HandShapeAutoTemplate" />
+    ///     Refret, <c>ChordFingeringFollower</c>, <see cref="Chords.HandShapeAutoTemplate" />
     ///     and the chord panel's Generate fingerings all ask it, and
     ///     <c>Services/Editing/TemplatePinReachabilityTests</c> fails a new flow that does not.
     /// </summary>

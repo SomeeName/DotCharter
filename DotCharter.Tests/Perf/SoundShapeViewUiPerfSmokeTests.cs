@@ -69,7 +69,7 @@ public sealed class SoundShapeViewUiPerfSmokeTests
                 {
                     grip.IsFullBoard = full;
                     ShowPage(view, page);
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     var where = $"{at}, page {page}{(full ? ", full board" : "")}";
                     var rows = Named(view, "SoundShapeRows");
                     Assert.True(rows.Bounds is { Width: > 1, Height: > 28 }, $"{where}: the rows laid out as {rows.Bounds}");
@@ -88,7 +88,7 @@ public sealed class SoundShapeViewUiPerfSmokeTests
             if (stretch)
             {
                 ShowPage(view, 0);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var board = (ColumnFlowFretboard)Named(view, "SoundShapeBoard");
                 Assert.True(board.Lanes.MinFret <= 19 && board.Lanes.MaxFret >= 12,
                     $"{at}: the 12-19 window shows {board.WindowLabel}");
@@ -145,7 +145,7 @@ public sealed class SoundShapeViewUiPerfSmokeTests
                 {
                     vm.GripInspector.IsFullBoard = full;
                     ShowPage(view, page);
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     var at = $"{culture} at {width} px, {strings} strings, page {page}{(full ? ", full board" : "")}";
                     var parts = HeaderParts.Where(n => vm.GripInspector.ShowsBoard || !PagerParts.Contains(n))
                         .Select(n => Named(view, n)).ToList();
@@ -195,7 +195,12 @@ public sealed class SoundShapeViewUiPerfSmokeTests
         "SoundShapePageDoubleStop", "SoundShapeFullBoard"
     ];
 
-    /// <summary>The owner's trap, through every input path of the page: a grip edit never changes the chord's notes.</summary>
+    /// <summary>
+    ///     The owner's trap, through every grip input of the page: a grip edit never changes the chord's notes. The
+    ///     board edits here touch only strings the chord does not strike; on a struck string a board edit moves the
+    ///     note with the grip on purpose (#1324, <c>GripInspectorBoardNoteTests</c>), so the board's keys, which start
+    ///     on a struck string, are left out.
+    /// </summary>
     [Fact]
     public async Task WithAChordAndItsHandShapeSelected_NoGripInputOfThePage_ChangesTheChordsNotes() =>
         await HeadlessSessionFixture.Dispatch(() => WithShape(530, 370, 6, false, (window, view, vm) =>
@@ -206,7 +211,7 @@ public sealed class SoundShapeViewUiPerfSmokeTests
             var notes = Notes(chord);
             void Unchanged(string step)
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(notes == Notes(chord), $"{step} changed the chord's notes: {notes} -> {Notes(chord)}");
             }
 
@@ -231,26 +236,22 @@ public sealed class SoundShapeViewUiPerfSmokeTests
             board.SetFretCommand!.Execute(new ChordBoxFretEdit(3, 9, false));
             board.SetFingerCommand!.Execute(new ChordBoxFingerEdit(3, 4));
             board.ClearStringCommand!.Execute(5);
-            Unchanged("clicking and typing on the board");
-            board.Focus();
-            Press(window, Key.Right, PhysicalKey.ArrowRight);
-            Press(window, Key.Enter, PhysicalKey.Enter);
-            Unchanged("the board's keys");
+            Unchanged("clicking and typing on the board's empty strings");
             rows.Focus();
             Press(window, Key.Down, PhysicalKey.ArrowDown);
             Press(window, Key.Right, PhysicalKey.ArrowRight);
             Unchanged("the rows' keys");
 
             ShowPage(view, 1);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             grip.UseTemplateCommand.Execute(grip.TemplateOptions.First(o => o.IsChoice));
             grip.ChordNameText = "G5 test";
             ShowPage(view, 3);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             grip.Arpeggio = true;
             grip.IsPinned = true;
             ShowPage(view, 4);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             if (grip.UseDoubleStopPairCommand.CanExecute(null)) grip.UseDoubleStopPairCommand.Execute(null);
             Unchanged("the Name, Flags and Double-stop pages");
 
@@ -265,10 +266,73 @@ public sealed class SoundShapeViewUiPerfSmokeTests
             noteBox.Text = "4";
             rows.Focus();
             grip.SaveFingeringCommand.Execute(null);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(strings, string.Join(",", chord.ChordNotes.Select(n => n.StringIndex).Order()));
             Assert.Equal(4, chord.ChordNotes.Single(n => n.StringIndex == 0).Fret);
         }, selectChord: true), CancellationToken.None);
+
+    /// <summary>
+    ///     #1198: over a shape that opens on a single note, the Note column shows that note, every empty string's
+    ///     Note cell is enabled and laid out with its own tooltip, and a fret typed there adds a note, making a chord.
+    /// </summary>
+    [Fact]
+    public async Task OverASingleNoteOpening_TheNoteColumnShowsIt_AndAddsANoteFromAnEmptyString() =>
+        await HeadlessSessionFixture.Dispatch(() => WithShape(530, 370, 6, false, (window, view, vm) =>
+        {
+            var level = App.Services!.GetRequiredService<ProjectState>().ActiveLevel!;
+            TextBox NoteBox(int index) => view.GetVisualDescendants().OfType<TextBox>()
+                .Single(b => Grid.GetColumn(b) == 1 && b.DataContext is GripRow row && row.StringIndex == index);
+
+            var played = NoteBox(1);
+            Assert.Equal("5", played.Text);
+            var empty = NoteBox(2);
+            Assert.True(empty.IsEnabled, "an empty string's Note cell is greyed over a single-note opening");
+            Assert.True(empty.Bounds is { Width: > 1, Height: > 1 }, "the Note cell has no size");
+            Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(empty) as string), "the Note cell has no tooltip");
+
+            empty.Focus();
+            empty.Text = "7";
+            Named(view, "SoundShapeRows").Focus();
+            vm.GripInspector.SaveFingeringCommand.Execute(null);
+            HeadlessSettle.Settle(window);
+
+            Assert.Empty(level.Notes);
+            var chord = Assert.Single(level.Chords);
+            Assert.Equal("1=5,2=7", Notes(chord));
+        }, arrange: (lead, chord) =>
+        {
+            var level = lead.Levels[0];
+            level.Chords.Remove(chord);
+            level.Notes.Add(new GuitarNote { Position = new FractionalPosition(2), StringIndex = 1, Fret = 5 });
+        }), CancellationToken.None);
+
+    /// <summary>
+    ///     #1281: a fret-hand muted note's Note cell shows its fret, is enabled, and carries a laid-out mute mark that
+    ///     no other row shows; a fret typed there moves the note and the mute stays.
+    /// </summary>
+    [Fact]
+    public async Task AMutedNote_ShowsItsFretWithAMuteMark_AndReFretsKeepingTheMute() =>
+        await HeadlessSessionFixture.Dispatch(() => WithShape(530, 370, 6, false, (window, view, vm) =>
+        {
+            var level = App.Services!.GetRequiredService<ProjectState>().ActiveLevel!;
+            var box = view.GetVisualDescendants().OfType<TextBox>()
+                .Single(b => Grid.GetColumn(b) == 1 && b.DataContext is GripRow { StringIndex: 2 });
+            Assert.Equal("5", box.Text);
+            Assert.True(box.IsEnabled, "the muted note's Note cell is greyed");
+            var marks = view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Name == "SoundShapeNoteMuteMark" && t.IsEffectivelyVisible).ToArray();
+            var mark = Assert.Single(marks);
+            Assert.Equal(2, Assert.IsType<GripRow>(mark.DataContext).StringIndex);
+            Assert.True(mark.Bounds is { Width: > 1, Height: > 1 }, "the mute mark has no size");
+
+            box.Focus();
+            box.Text = "7";
+            Named(view, "SoundShapeRows").Focus();
+            vm.GripInspector.SaveFingeringCommand.Execute(null);
+            HeadlessSettle.Settle(window);
+
+            var muted = Assert.Single(level.Chords).ChordNotes.Single(n => n.StringIndex == 2);
+            Assert.Equal((7, MuteType.Full), (muted.Fret, muted.Mute));
+        }, arrange: (_, chord) => chord.ChordNotes.Single(n => n.StringIndex == 2).Mute = MuteType.Full), CancellationToken.None);
 
     /// <summary>
     ///     Owner point 4: one place. The page holds ONE grid, ONE board, ONE template list, ONE Pin and ONE Save, never
@@ -299,7 +363,7 @@ public sealed class SoundShapeViewUiPerfSmokeTests
             Assert.Same(vm.SelectionIssuePips, ((ColumnFlowFretboard)Named(view, "SoundShapeBoard")).IssueStrings);
 
             ShowPage(view, 1);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var templates = (ItemsControl)Named(view, "SoundShapeTemplates");
             Assert.True(templates.Bounds is { Width: > 1, Height: > 1 }, $"the template list laid out as {templates.Bounds}");
             var realized = templates.GetRealizedContainers().Count();
@@ -310,7 +374,7 @@ public sealed class SoundShapeViewUiPerfSmokeTests
             Assert.All(suggested, b => Assert.True(b.Bounds is { Width: > 1, Height: > 1 }));
 
             ShowPage(view, 2);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var generate = (Button)Named(view, "SoundShapeGenerateAll");
             Assert.True(generate.IsEffectivelyVisible && generate.Bounds is { Width: > 1, Height: > 1 }, $"Generate all laid out as {generate.Bounds}");
             Assert.Same(vm.ChordTemplateEditor.GenerateAllFingeringsCommand, generate.Command);
@@ -323,7 +387,7 @@ public sealed class SoundShapeViewUiPerfSmokeTests
             var grip = vm.GripInspector;
             var rows = Named(view, "SoundShapeRows");
             Assert.True(rows.Focus(), "the grip rows take focus");
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var start = grip.FocusedRow;
 
             Press(window, Key.Down, PhysicalKey.ArrowDown);
@@ -346,7 +410,7 @@ public sealed class SoundShapeViewUiPerfSmokeTests
             var boxes = GripBoxes(view).OrderBy(b => b.TranslatePoint(default, view)!.Value.Y).ToArray();
             Assert.True(boxes.Length >= 3, $"only {boxes.Length} Grip boxes are enabled");
             Assert.True(boxes[0].Focus(), "the first Grip box takes focus");
-            Settle(window);
+            HeadlessSettle.Settle(window);
 
             Press(window, Key.Down, PhysicalKey.ArrowDown);
             Assert.Same(boxes[1], window.FocusManager?.GetFocusedElement());
@@ -373,19 +437,19 @@ public sealed class SoundShapeViewUiPerfSmokeTests
             Assert.True(box.Bounds is { Width: > 1, Height: > 1 }, $"the ghost box laid out as {box.Bounds}");
             box.IsChecked = true;
             ShowPage(view, 3);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var pin = (ToggleButton)Named(view, "SoundShapePin");
             Assert.True(pin.IsEffectivelyVisible && pin.Bounds is { Width: > 1, Height: > 1 }, $"the Pin chip laid out as {pin.Bounds}");
             Assert.Equal(before, shape.TemplateId); // staged: nothing written yet
 
             grip.SaveFingeringCommand.Execute(null);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var saved = arrangement.FindChordTemplate(shape.TemplateId)!;
             Assert.Equal(ChordTemplate.GhostBit(1), shape.GetGhostMask(saved) & ChordTemplate.GhostBit(1));
             Assert.Equal(5, saved.GetFret(1)); // a ghost string keeps its fret
 
             history.Undo();
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(before, shape.TemplateId);
             Assert.Equal(0, shape.GetGhostMask(arrangement.FindChordTemplate(before)!));
         }), CancellationToken.None);
@@ -408,13 +472,13 @@ public sealed class SoundShapeViewUiPerfSmokeTests
                     {
                         if (strings > 6 && page > 0) break;
                         ShowPage(view, page);
-                        InspectorCapture.InspectorCaptureFixture.Settle(window);
+                        HeadlessSettle.Settle(window);
                         InspectorCapture.InspectorCaptureFixture.Save(window, "", $"shape-{strings}-{PageToggles[page]}");
                     }
 
                     vm.GripInspector.IsFullBoard = true;
                     ShowPage(view, 2);
-                    InspectorCapture.InspectorCaptureFixture.Settle(window);
+                    HeadlessSettle.Settle(window);
                     InspectorCapture.InspectorCaptureFixture.Save(window, "", $"shape-{strings}-full-board");
                 });
             }
@@ -437,7 +501,7 @@ public sealed class SoundShapeViewUiPerfSmokeTests
             Assert.True(row.HasMixedFinger, "string 0's fingers disagree (shape 1, chord 2)");
             if (InspectorCapture.InspectorCaptureFixture.Enabled)
             {
-                InspectorCapture.InspectorCaptureFixture.Settle(window);
+                HeadlessSettle.Settle(window);
                 InspectorCapture.InspectorCaptureFixture.Save(window, "", $"shape-mixed-finger-{culture}");
             }
             var cells = view.GetVisualDescendants().OfType<ToggleButton>()
@@ -528,7 +592,7 @@ public sealed class SoundShapeViewUiPerfSmokeTests
     {
         window.KeyPress(key, RawInputModifiers.None, physical, null);
         window.KeyRelease(key, RawInputModifiers.None, physical, null);
-        Settle(window);
+        HeadlessSettle.Settle(window);
     }
 
     private static Control Named(Control root, string name) =>
@@ -575,13 +639,13 @@ public sealed class SoundShapeViewUiPerfSmokeTests
             var view = new InspectorView { DataContext = vm };
             window = new Window { Width = width, Height = height, Content = view };
             window.Show();
-            Settle(window);
+            HeadlessSettle.Settle(window);
             selection.ClearSelections();
             selection.SelectedHandShapes.Add(shape);
             if (selectChord) selection.SelectedChords.Add(chord);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             vm.Sections.ChooseCommand.Execute(SoundSection.Shape);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.True(vm.GripInspector.IsActive && vm.GripInspector.IsAvailable, "the Shape page is live for a hand shape");
             body(window, view, vm);
         }
@@ -595,17 +659,5 @@ public sealed class SoundShapeViewUiPerfSmokeTests
             state.ActiveLevel = level;
             Dispatcher.UIThread.RunJobs();
         }
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-
-        Dispatcher.UIThread.RunJobs();
     }
 }

@@ -111,18 +111,58 @@
                                       IsChecked="{Binding GpImportDropMidBeatTempoChanges, Mode=TwoWay}" />
                     </Grid>
 
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.gpSlideIn}"
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.gpStaccatoMark}"
                           Classes="FormRow" ColumnDefinitions="*,300">
                         <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_GpSlideInDistance}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_GpSlideInDistance}" />
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_GpStaccatoMark}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_GpStaccatoMark}" />
                         </StackPanel>
-                        <Grid VerticalAlignment="Top" Grid.Column="1" ColumnDefinitions="140,*" ColumnSpacing="12">
-                            <NumericUpDown Grid.Column="0" AutomationProperties.Name="{localization:Loc Settings_GpSlideInDistance}"
-                                           Value="{Binding GpImportSlideInFretDistance, Mode=TwoWay}" Minimum="1" Maximum="3" Increment="1" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Grid.Column="1" Classes="SettingDesc" Margin="0" VerticalAlignment="Center"
-                                       Text="{localization:Loc Settings_GpSlideInDistanceUnit}" />
-                        </Grid>
+                        <ToggleSwitch x:Name="GpStaccatoMarkSwitch" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_GpStaccatoMark}"
+                                      IsChecked="{Binding GpImportStaccatoMark, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.gpAccentMark}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_GpAccentMark}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_GpAccentMark}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="GpAccentMarkSwitch" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_GpAccentMark}"
+                                      IsChecked="{Binding GpImportAccentMark, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.gpLeftHandTapMark}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_GpLeftHandTapMark}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_GpLeftHandTapMark}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="GpLeftHandTapMarkSwitch" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_GpLeftHandTapMark}"
+                                      IsChecked="{Binding GpImportLeftHandTapMark, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.gpPickScrapeMark}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_GpPickScrapeMark}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_GpPickScrapeMark}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="GpPickScrapeMarkSwitch" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_GpPickScrapeMark}"
+                                      IsChecked="{Binding GpImportPickScrapeMark, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.gpSlideIns}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_GpSlideIns}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_GpSlideIns}" />
+                        </StackPanel>
+                        <ComboBox x:Name="GpSlideInsPicker" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_GpSlideIns}"
+                                  SelectedIndex="{Binding GpImportSlideIns, Mode=TwoWay}">
+                            <ComboBoxItem Content="{localization:Loc Settings_GpSlideIns_Mark}" />
+                            <ComboBoxItem Content="{localization:Loc Settings_GpSlideIns_StartNote}" />
+                            <ComboBoxItem Content="{localization:Loc Settings_GpSlideIns_Ignore}" />
+                        </ComboBox>
                     </Grid>
                 </StackPanel>
             </Border>
@@ -230,6 +270,20 @@
                         </StackPanel>
                         <ToggleSwitch x:Name="RsXmlMoverPhrasesSwitch" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_RsXmlMoverPhrases_RowLabel}"
                                       IsChecked="{Binding RsXmlMoverPhrases, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.slideInStart}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_SlideInDistance}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_SlideInDistance}" />
+                        </StackPanel>
+                        <Grid VerticalAlignment="Top" Grid.Column="1" ColumnDefinitions="140,*" ColumnSpacing="12">
+                            <NumericUpDown x:Name="SlideInStartFrets" Grid.Column="0" AutomationProperties.Name="{localization:Loc Settings_SlideInDistance}"
+                                           Value="{Binding ExportSlideInFretDistance, Mode=TwoWay}" Minimum="1" Maximum="3" Increment="1" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Grid.Column="1" Classes="SettingDesc" Margin="0" VerticalAlignment="Center"
+                                       Text="{localization:Loc Settings_SlideInDistanceUnit}" />
+                        </Grid>
                     </Grid>
 
                     <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=files.dlcBuilderFixes}"

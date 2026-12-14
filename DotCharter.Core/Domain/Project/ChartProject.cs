@@ -19,11 +19,41 @@ public class ChartProject
     /// </summary>
     public string ProjectId { get; set; } = ProjectIdentity.NewId();
 
+    private long _revision = ChartRevisionClock.Next();
+
+    /// <summary>
+    ///     A stamp of the whole project, the project-wide twin of <see cref="Arrangement.GetRevision" />: equal
+    ///     values mean no committed edit happened in between. The history bumps it on every do, merged gesture
+    ///     tick, undo and redo (<c>ChartEditRevisions</c>), so an edit anywhere (a note, the beat grid, a link,
+    ///     a tone change) moves it. A proposal of chart steps quotes it and is refused at Apply once it moved.
+    ///     <see cref="Charts.ChartProjectCloner.Clone(ChartProject, bool)" /> copies it, so a scratch copy taken to check a
+    ///     proposal carries the stamp of the state it was taken from; nothing saves it. Every value comes from
+    ///     <see cref="ChartRevisionClock" />, so no other project, no reopened copy and no later app run ever has
+    ///     it. A method, not a property, so the reflection walks over the model never see it.
+    /// </summary>
+    public long GetRevision() => Volatile.Read(ref _revision);
+
+    /// <summary>Records a committed edit to the project: bumps <see cref="GetRevision" />.</summary>
+    public void MarkEdited() => Volatile.Write(ref _revision, ChartRevisionClock.Next());
+
+    /// <summary>A copy takes the stamp of the project it was copied from.</summary>
+    internal void AdoptRevision(long revision) => Volatile.Write(ref _revision, revision);
+
     public string AudioFileName { get; set; } = "";
     public double Bpm { get; set; } = 120.0;
     public ChartData Chart { get; set; } = new();
     public string TextContent { get; set; } = "";
     public bool IsBeatMapLocked { get; set; }
+
+    /// <summary>
+    ///     Which decode of the song the chart is timed against. <see cref="CurrentAudioTiming" /> (1): an MP3
+    ///     starts where its audio starts. 0 (a file without the field): timed against a decode that played
+    ///     a LAME MP3 39 ms late; opening it shifts the chart once and sets 1.
+    /// </summary>
+    public int AudioTiming { get; set; } = CurrentAudioTiming;
+
+    /// <summary>The <see cref="AudioTiming" /> a new or migrated project has.</summary>
+    public const int CurrentAudioTiming = 1;
 
     public ObservableCollection<Stem> Stems { get; set; } = [];
 
@@ -86,9 +116,22 @@ public class ChartProject
     /// <summary>Written Guitar Pro bars on the imported beat grid, saved as <c>dcGpSource</c>.</summary>
     public ObservableCollection<GpSourceBar> GpSourceBars { get; set; } = [];
 
+    /// <summary>The Guitar Pro file the last add-new import read, as it was then; empty when none. Saved with <c>dcGpSource</c>.</summary>
+    public string GpSourceFile { get; set; } = "";
+
+    /// <summary>The tab files kept with the project, one entry per source file and every stored version of it. Saved as <c>dcStoredTabs</c>.</summary>
+    public List<StoredTab> StoredTabs { get; set; } = [];
+
+    /// <summary>Per arrangement, the stored tab version and track its notes came from. Saved with <c>dcStoredTabs</c>.</summary>
+    public List<TabLink> TabLinks { get; set; } = [];
+
     /// <summary>The chart-check warnings the charter ignored in the Issues tab, saved as
     /// <c>dcIgnoredFindings</c> only when non-empty. See <see cref="Validation.IgnoredFinding" />.</summary>
     public ObservableCollection<Validation.IgnoredFinding> IgnoredFindings { get; set; } = [];
+
+    /// <summary>The newest finished proposals (<see cref="ProposalHistoryEntry" />), oldest first, saved as
+    /// <c>dcProposalHistory</c> only when non-empty. Not chart content: nothing undoes it.</summary>
+    public ObservableCollection<ProposalHistoryEntry> ProposalHistory { get; set; } = [];
 
     /// <summary>
     ///     Top-level project nodes a NEWER build wrote that this build does not

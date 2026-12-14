@@ -2,6 +2,7 @@ using AlphaTab;
 using AlphaTab.Importer;
 using AlphaTab.Model;
 using DotCharter.Services.Export.Sheet;
+using DotCharter.Services.Editing.ChordShapes;
 using Chord = DotCharter.Core.Domain.Guitar.Chord;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
@@ -56,7 +57,7 @@ public class AlphaTexBendGraceTests
         note.BendValues.Add(new BendValue(new FractionalPosition(0, new Fraction(1, 2)), 2.0));
         level.Notes.Add(note);
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
         Assert.Contains("b (0 4)", tex);
 
         var parsed = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats[0].Notes[0];
@@ -73,7 +74,7 @@ public class AlphaTexBendGraceTests
         note.BendValues.Add(new BendValue(new FractionalPosition(1), 0.0));
         level.Notes.Add(note);
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
         Assert.Contains("b (0 2 0)", tex);
 
         var parsed = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats[0].Notes[0];
@@ -88,7 +89,7 @@ public class AlphaTexBendGraceTests
         note.BendValues.Add(new BendValue(new FractionalPosition(0), 2.0)); // bent BEFORE the strike
         level.Notes.Add(note);
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
         Assert.Contains("b (4 4)", tex); // held prebend, no leading 0
 
         var parsed = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats[0].Notes[0];
@@ -107,7 +108,7 @@ public class AlphaTexBendGraceTests
         chord.ChordNotes.Add(new ChordNote { StringIndex = 3, Fret = 5, Sustain = new FractionalPosition(1) });
         level.Chords.Add(chord);
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var notes = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats[0].Notes;
         Assert.Equal(2, notes.Count);
@@ -129,7 +130,7 @@ public class AlphaTexBendGraceTests
         }
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(4), StringIndex = 2, Fret = 8 });
 
-        var export = AlphaTexExporter.Export(project, arr, level, beats);
+        var export = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats);
         Assert.Contains("{gr}", export.AlphaTex);
 
         var bars = Parse(export.AlphaTex).Tracks[0].Staves[0].Bars;
@@ -160,7 +161,7 @@ public class AlphaTexBendGraceTests
             level.Notes.Add(n);
         }
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         Assert.Contains(":16 3.4{gr} :4 ", tex);
         Assert.DoesNotContain("({gr}", tex);
@@ -183,7 +184,7 @@ public class AlphaTexBendGraceTests
             level.Notes.Add(new GuitarNote { Position = new FractionalPosition(i), StringIndex = 2, Fret = 5 });
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(4), StringIndex = 2, Fret = 8 });
 
-        var export = AlphaTexExporter.Export(project, arr, level, beats);
+        var export = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats);
         // Domain string 2 → alphaTex string 4, domain 3 → alphaTex 3.
         Assert.Contains("(3.4{gr} 5.3{gr})", export.AlphaTex);
 
@@ -222,7 +223,7 @@ public class AlphaTexBendGraceTests
         for (var i = 1; i < 4; i++)
             level.Notes.Add(new GuitarNote { Position = new FractionalPosition(i), StringIndex = 2, Fret = 5 });
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         Assert.DoesNotContain("{gr}", tex);
         var bar0 = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats;
@@ -250,7 +251,7 @@ public class AlphaTexBendGraceTests
         for (var i = 1; i < 4; i++)
             level.Notes.Add(new GuitarNote { Position = new FractionalPosition(i), StringIndex = 4, Fret = 5 });
 
-        var export = AlphaTexExporter.Export(project, arr, level, beats);
+        var export = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats);
         var bar0 = Parse(export.AlphaTex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats;
 
         Assert.Equal(GraceType.BeforeBeat, bar0[0].GraceType);
@@ -279,7 +280,7 @@ public class AlphaTexBendGraceTests
         voice.Notes.Add(bent);
         arr.NotationVoices.Add(voice);
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var v1 = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[1].Beats;
         Assert.Equal(GraceType.BeforeBeat, v1[0].GraceType);

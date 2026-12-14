@@ -7,6 +7,7 @@ using DotCharter.Services.Parsing.Rscp;
 using DotCharter.Services.Editing.Targets;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Tone.Infrastructure.Storage;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Catalog;
 
@@ -194,7 +195,7 @@ public sealed class PhraseCatalogPasteTests : IDisposable
             var config = new FakeConfigurationService();
             var scope = new EditingScope(State);
             var service = new HighwayEditingService(State, Selection, History, new StrictCollisionService(),
-                config, scope, new EditTargetService(Selection, scope, config), logger);
+                config, scope, new EditTargetService(Selection, scope, config), logger, FixedChordNamingPolicy.Default);
 
             for (var i = 0; i < 64; i++)
                 _project.Beats.Add(new BeatMarker { Time = i * 500, Bpm = 120 });
@@ -204,7 +205,7 @@ public sealed class PhraseCatalogPasteTests : IDisposable
             State.ActiveArrangement = Arrangement;
             State.ActiveLevel = Arrangement.Levels[0];
 
-            Catalog = new PhraseCatalogService(catalogDir, new RscpChartSerializer(), logger);
+            Catalog = new PhraseCatalogService(FixedChordNamingPolicy.Default, catalogDir, new RscpChartSerializer(), logger);
             Clipboard = new EditingClipboardCoordinator(new ClipboardService(logger), config, service,
                 Selection, new TempoService(logger), logger);
         }

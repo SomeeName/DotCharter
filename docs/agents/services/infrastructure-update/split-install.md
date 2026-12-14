@@ -110,7 +110,7 @@ REFUSE a split release that has one at the top (`SplitInstallCleanup.FindShimAtT
 
 The old updater's full-download path deletes nothing, so the flat files stay at
 the top. **`SplitInstallCleanup`** removes them on the app's first start from
-`app/` (`App.StartSplitInstallCleanup`, a background task; every later start is a
+`app/` (`App.StartStartupChores`, a background task; every later start is a
 few `File.Exists`, `NeedsCleanup`). Its plan (`Plan`, pure) deletes a top-level
 file only when the OLD release's manifest (still at the top, because the split
 payload keeps its own in `app/`) lists it, or `app/` has a file at the same

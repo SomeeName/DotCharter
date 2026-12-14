@@ -31,7 +31,7 @@ namespace DotCharter.Services.Export.Rocksmith;
 internal sealed class Rs7Projection
 {
     /// <summary>The longest chord name the shared model allows (the 32-byte field keeps its last byte 0).</summary>
-    public const int MaxChordNameLength = 30;
+    public const int MaxChordNameLength = ChordNameLimit.MaxBytes;
 
     private readonly bool _sixStringOnly;
     private int _droppedChords;
@@ -76,7 +76,7 @@ internal sealed class Rs7Projection
     public static string AsciiChordName(string name)
     {
         var ascii = new string([.. name.Where(c => c is >= ' ' and <= '~')]);
-        return ascii.Length <= MaxChordNameLength ? ascii : ascii[..MaxChordNameLength];
+        return ChordNameLimit.Export(ascii);
     }
 
     private void Renumber(Arrangement source)

@@ -1,5 +1,5 @@
 using DotCharter.Tests.UI.ViewModels.PlayMode;
-using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf;
 

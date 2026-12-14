@@ -48,7 +48,7 @@ namespace DotCharter.UI.ViewModels.PlayMode;
 ///         the AI panel pressing a button.
 ///     </para>
 /// </summary>
-public sealed partial class PlayModeToneRigViewModel : ViewModelBase
+public sealed partial class PlayModeToneRigViewModel : ViewModelBase, DotCharter.Presentation.Screens.PlayMode.IPlayModeOverlay
 {
     private readonly ProjectState _projectState;
     private readonly TransportViewModel? _transport;
@@ -162,6 +162,37 @@ public sealed partial class PlayModeToneRigViewModel : ViewModelBase
             static () => null, static () => null, static () => null, static () => null,
             static () => null, static () => null, static () => null, static () => null,
             static () => null, static () => null, static () => null);
+    }
+
+    bool DotCharter.Presentation.Screens.PlayMode.IPlayModeOverlay.IsOpen => IsPedalboardOpen;
+
+    /// <summary>Esc walks the rig's layers down in the order they were stacked:
+    /// the tone-delete confirmation, the "save as new" modal, the tone browser
+    /// drawer, then the overlay itself.</summary>
+    public bool TryClose()
+    {
+        if (!IsPedalboardOpen) return false;
+        if (Pedalboard?.Browser.IsDeleteConfirmOpen == true)
+        {
+            // Keeps the tone, like its Cancel.
+            Pedalboard.Browser.CancelDelete();
+            return true;
+        }
+
+        if (Pedalboard?.Browser.IsSaveDialogOpen == true)
+        {
+            Pedalboard.Browser.IsSaveDialogOpen = false;
+            return true;
+        }
+
+        if (Pedalboard?.IsBrowserOpen == true)
+        {
+            Pedalboard.IsBrowserOpen = false;
+            return true;
+        }
+
+        IsPedalboardOpen = false;
+        return true;
     }
 
     /// <summary>Opens the overlay over cards that reflect chain state built
@@ -340,6 +371,7 @@ public sealed partial class PlayModeToneRigViewModel : ViewModelBase
         }
 
         actions.Add(new AddToneChangesAction(arrangement.ToneChanges, changes));
+        if (ArrangementToneTicks.TickAction(arrangement, changes.Select(c => c.ToneName)) is { } tick) actions.Add(tick);
         var action = new CompositeAction(actions);
         if (_history is null)
         {

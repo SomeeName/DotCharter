@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Services.Editing.Quality;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.UI.ViewModels.Editor.Inspector;
 
@@ -28,6 +29,7 @@ public sealed partial class ProjectFindingsList : ObservableObject
 {
     private readonly ILocalizationService _localization;
     private readonly ProjectState _projectState;
+    private readonly IChordNamingPolicy _naming;
     private readonly Func<Arrangement?> _active;
     private readonly Action<Arrangement> _activate;
     private IReadOnlyList<QualityFinding> _findings = [];
@@ -41,10 +43,12 @@ public sealed partial class ProjectFindingsList : ObservableObject
     [NotifyPropertyChangedFor(nameof(FixTip))]
     private ProjectFindingRow? _selected;
 
-    public ProjectFindingsList(ILocalizationService localization, ProjectState projectState, Func<Arrangement?> active, Action<Arrangement> activate)
+    public ProjectFindingsList(ILocalizationService localization, ProjectState projectState, IChordNamingPolicy naming,
+        Func<Arrangement?> active, Action<Arrangement> activate)
     {
         _localization = localization;
         _projectState = projectState;
+        _naming = naming;
         _active = active;
         _activate = activate;
         projectState.PropertyChanged += (_, e) =>
@@ -135,7 +139,7 @@ public sealed partial class ProjectFindingsList : ObservableObject
     }
 
     private bool CanFix() => Selected?.Finding is { Rule: { } rule, Arrangement: { } owner } finding && ReferenceEquals(owner, _active())
-        && IssueFixViewModel.CanOffer(rule, owner, finding.Level, _projectState.Beats);
+        && IssueFixViewModel.CanOffer(_naming, rule, owner, finding.Level, _projectState.Beats, _projectState.ActiveProject);
 
     [RelayCommand(CanExecute = nameof(CanFix))]
     private void Fix()

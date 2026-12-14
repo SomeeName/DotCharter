@@ -345,7 +345,7 @@ public sealed class ShapesPanelViewModelTests
         c.IsNoName = false;
 
         Assert.False(_f.C.Unnamed);
-        Assert.Equal(NewChordNames.For(_f.Arrangement, _f.C.Frets), _f.C.Name);
+        Assert.Equal(NewChordNames.For(FixedChordNamingPolicy.Default, _f.Arrangement, _f.C.Frets), _f.C.Name);
         Assert.False(c.IsNoName);
 
         _chart.History.Undo();

@@ -1,5 +1,6 @@
 using DotCharter.Core.Domain.Vocals;
 using DotCharter.UI.ViewModels.Editor.Inspector;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -47,7 +48,7 @@ public sealed class IssueFixViewModelTests
     public void AnAttestedGrip_IsOfferedFirst_AndTheAnchorMoveSecond()
     {
         var (arr, level, flagged, anchor) = Build();
-        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English());
+        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English(), FixedChordNamingPolicy.Default);
 
         vm.Offer(E04(flagged, anchor), arr, level);
 
@@ -63,7 +64,7 @@ public sealed class IssueFixViewModelTests
     public void WithNoEvidence_MovingTheAnchorIsTheOnlyFix()
     {
         var (arr, level, flagged, anchor) = Build(evidence: false);
-        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English());
+        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English(), FixedChordNamingPolicy.Default);
 
         vm.Offer(E04(flagged, anchor), arr, level);
 
@@ -72,12 +73,47 @@ public sealed class IssueFixViewModelTests
         Assert.Equal(FakeLocalization.English().Format("Inspector_IssueFix_MoveAnchor", 1), vm.DefaultLabel);
     }
 
+    /// <summary>
+    ///     a stretch fingered 3 on fret 6 and 4 on fret 7 under a 4-wide hand position on fret 3
+    ///     is fixed by widening it on its fret, and the button says so; pressing it is one undo step.
+    /// </summary>
+    [Fact]
+    public void AStretch_OffersToWidenTheHandPosition()
+    {
+        var arr = new Arrangement();
+        var level = new ChartLevel();
+        arr.Levels.Add(level);
+        arr.ChordTemplates.Add(new ChordTemplate
+        {
+            Id = 0,
+            Frets = new Dictionary<int, int> { [2] = 7, [1] = 6 },
+            Fingers = new Dictionary<int, int> { [2] = 4, [1] = 3 }
+        });
+        var anchor = new FretAnchor(new FractionalPosition(0), 3, 4);
+        level.Anchors.Add(anchor);
+        var flagged = new Chord { Position = new FractionalPosition(2), TemplateId = 0 };
+        level.Chords.Add(flagged);
+        var history = new HistoryService(new FakeAppLogger());
+        var vm = new IssueFixViewModel(history, FakeLocalization.English(), FixedChordNamingPolicy.Default);
+
+        vm.Offer(E04(flagged, anchor), arr, level);
+
+        Assert.False(vm.HasAlternative);
+        Assert.Equal(FakeLocalization.English().Format("Inspector_IssueFix_WidenAnchor", 5), vm.DefaultLabel);
+        Assert.Equal("Widen the hand position to 5 frets", vm.DefaultLabel);
+        vm.ApplyDefaultCommand.Execute(null);
+        Assert.Equal((3, 5), (anchor.Fret, anchor.Width));
+        history.Undo();
+        Assert.False(history.CanUndo);
+        Assert.Equal((3, 4), (anchor.Fret, anchor.Width));
+    }
+
     [Fact]
     public void ApplyingTheDefault_IsOneUndoStep_AndWithdrawsTheOffer()
     {
         var (arr, level, flagged, anchor) = Build();
         var history = new HistoryService(new FakeAppLogger());
-        var vm = new IssueFixViewModel(history, FakeLocalization.English());
+        var vm = new IssueFixViewModel(history, FakeLocalization.English(), FixedChordNamingPolicy.Default);
         vm.Offer(E04(flagged, anchor), arr, level);
 
         vm.ApplyDefaultCommand.Execute(null);
@@ -97,7 +133,7 @@ public sealed class IssueFixViewModelTests
     public void TheAlternative_MovesTheAnchor()
     {
         var (arr, level, flagged, anchor) = Build();
-        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English());
+        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English(), FixedChordNamingPolicy.Default);
         vm.Offer(E04(flagged, anchor), arr, level);
 
         vm.ApplyAlternativeCommand.Execute(null);
@@ -110,7 +146,7 @@ public sealed class IssueFixViewModelTests
     public void ARecomputeWithoutTheFinding_WithdrawsTheOffer_AndOneWithItKeepsIt()
     {
         var (arr, level, flagged, anchor) = Build();
-        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English());
+        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English(), FixedChordNamingPolicy.Default);
         vm.Offer(E04(flagged, anchor), arr, level);
 
         vm.Refresh([E04(flagged, anchor)], arr);
@@ -124,7 +160,7 @@ public sealed class IssueFixViewModelTests
     public void AnotherRule_HasNoFix()
     {
         var (arr, level, flagged, anchor) = Build();
-        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English());
+        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English(), FixedChordNamingPolicy.Default);
 
         vm.Offer(new ArrangementIssue(ArrangementIssueType.ChordOutsideHandShape, "D11", 0, Chord: flagged, Anchor: anchor),
             arr, level);
@@ -148,7 +184,7 @@ public sealed class IssueFixViewModelTests
     {
         var (arr, beats, i30) = ToneOnNote(new FractionalPosition(2));
         var history = new HistoryService(new FakeAppLogger());
-        var vm = new IssueFixViewModel(history, FakeLocalization.English());
+        var vm = new IssueFixViewModel(history, FakeLocalization.English(), FixedChordNamingPolicy.Default);
 
         vm.Offer(i30, arr, arr.Levels[0], beats);
 
@@ -173,7 +209,7 @@ public sealed class IssueFixViewModelTests
     {
         var (arr, beats, i30) = ToneOnNote(new FractionalPosition(0, new Fraction(1, 16)));
         var history = new HistoryService(new FakeAppLogger());
-        var vm = new IssueFixViewModel(history, FakeLocalization.English());
+        var vm = new IssueFixViewModel(history, FakeLocalization.English(), FixedChordNamingPolicy.Default);
 
         vm.Offer(i30, arr, arr.Levels[0], beats);
 
@@ -189,7 +225,7 @@ public sealed class IssueFixViewModelTests
     public void AToneFindingWithoutABeatGrid_HasNoFix()
     {
         var (arr, _, i30) = ToneOnNote(new FractionalPosition(2));
-        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English());
+        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English(), FixedChordNamingPolicy.Default);
 
         vm.Offer(i30, arr, arr.Levels[0]);
 
@@ -203,7 +239,7 @@ public sealed class IssueFixViewModelTests
         // the debounced re-validation runs. The press re-checks the live arrangement and refuses.
         var (arr, beats, i30) = ToneOnNote(new FractionalPosition(2));
         var history = new HistoryService(new FakeAppLogger());
-        var vm = new IssueFixViewModel(history, FakeLocalization.English());
+        var vm = new IssueFixViewModel(history, FakeLocalization.English(), FixedChordNamingPolicy.Default);
         vm.Offer(i30, arr, arr.Levels[0], beats);
         Assert.True(vm.ApplyDefaultCommand.CanExecute(null));
 
@@ -221,7 +257,7 @@ public sealed class IssueFixViewModelTests
     {
         var (arr, beats, i30) = ToneOnNote(new FractionalPosition(2));
         arr.ToneChanges.Add(new ToneChange { Position = new FractionalPosition(2), ToneName = "clean" });
-        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English());
+        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English(), FixedChordNamingPolicy.Default);
 
         vm.Offer(i30, arr, arr.Levels[0], beats);
 
@@ -241,10 +277,10 @@ public sealed class IssueFixViewModelTests
         project.VocalTracks.Add(new VocalTrack { Phrases = [phrase] });
         var issue = Assert.Single(DotCharter.Services.Editing.Validation.Rules.LyricTextRule.Check(project, project.Beats));
         var history = new HistoryService(new FakeAppLogger());
-        var vm = new IssueFixViewModel(history, FakeLocalization.KeysOnly());
+        var vm = new IssueFixViewModel(history, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
-        Assert.False(IssueFixViewModel.CanOffer(issue, null, null, project.Beats));
-        Assert.True(IssueFixViewModel.CanOffer(issue, null, null, project.Beats, project));
+        Assert.False(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, issue, null, null, project.Beats));
+        Assert.True(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, issue, null, null, project.Beats, project));
         vm.Offer(issue, null, null, project.Beats, project);
         Assert.True(vm.HasFix);
         Assert.Equal("Inspector_IssueFix_LyricText(Run...)", vm.DefaultLabel);
@@ -268,9 +304,9 @@ public sealed class IssueFixViewModelTests
         var issue = new ArrangementIssue(ArrangementIssueType.HarmonicVibrato, "", 0, note, null, null, null, 0, null,
             "Validation_HarmonicVibrato", null);
         var history = new HistoryService(new FakeAppLogger());
-        var vm = new IssueFixViewModel(history, FakeLocalization.KeysOnly());
+        var vm = new IssueFixViewModel(history, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
-        Assert.True(IssueFixViewModel.CanOffer(issue, arr, level, null));
+        Assert.True(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, issue, arr, level, null));
         vm.Offer(issue, arr, level);
         Assert.Equal("Inspector_IssueFix_RemoveVibrato", vm.DefaultLabel);
         vm.ApplyDefaultCommand.Execute(null);
@@ -291,9 +327,9 @@ public sealed class IssueFixViewModelTests
         var issue = new ArrangementIssue(ArrangementIssueType.HopoIntoSameNote, "", 0, note, null, null, null, 0, null,
             "Validation_HopoIntoSameNote", null);
         var history = new HistoryService(new FakeAppLogger());
-        var vm = new IssueFixViewModel(history, FakeLocalization.KeysOnly());
+        var vm = new IssueFixViewModel(history, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
-        Assert.True(IssueFixViewModel.CanOffer(issue, arr, level, null));
+        Assert.True(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, issue, arr, level, null));
         vm.Offer(issue, arr, level);
         Assert.Equal("Inspector_IssueFix_RemoveHopo", vm.DefaultLabel);
         Assert.Equal("Inspector_IssueFix_RemoveHopoTip", vm.DefaultTip);
@@ -302,5 +338,45 @@ public sealed class IssueFixViewModelTests
         Assert.Equal(HopoType.None, note.Hopo);
         history.Undo();
         Assert.Equal(HopoType.HammerOn, note.Hopo);
+    }
+
+    /// <summary>The D01 card (issue 1271) offers to tick its tone for the arrangement, names the tone, and the press is
+    /// one undo step; full old A to D slots no longer block it, and once the tone is ticked nothing is offered.</summary>
+    [Fact]
+    public void AnUnusedTone_OffersToTickIt_AsOneUndoStep()
+    {
+        var beats = Enumerable.Range(0, 16).Select(i => new BeatMarker { Time = i * 500, Bpm = 120 }).ToList();
+        var arr = new Arrangement { Name = "Lead", ToneA = "Clean" };
+        arr.Levels.Add(new ChartLevel());
+        arr.ToneChanges.Add(new ToneChange { Position = new FractionalPosition(2), ToneName = "Overdrive" });
+        var d01 = new ArrangementValidationService(new FakeAppLogger()).Validate(arr, beats)
+            .First(i => i.Type == ArrangementIssueType.ToneChangeWithoutMatchingTone);
+        var history = new HistoryService(new FakeAppLogger());
+        var vm = new IssueFixViewModel(history, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
+
+        vm.Offer(d01, arr, arr.Levels[0], beats);
+
+        Assert.True(vm.HasFix);
+        Assert.True(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, d01, arr, arr.Levels[0], beats));
+        Assert.Equal("Inspector_IssueFix_DeclareTone(Overdrive)", vm.DefaultLabel);
+        Assert.Equal("Inspector_IssueFix_DeclareToneTip", vm.DefaultTip);
+
+        vm.ApplyDefaultCommand.Execute(null);
+
+        Assert.Contains("Overdrive", arr.ToneNames);
+        Assert.True(string.IsNullOrEmpty(arr.ToneB));
+        Assert.False(vm.HasFix);
+        history.Undo();
+        Assert.DoesNotContain("Overdrive", arr.ToneNames);
+
+        arr.ToneB = "Two";
+        arr.ToneC = "Three";
+        arr.ToneD = "Four";
+        vm.Offer(d01, arr, arr.Levels[0], beats);
+        Assert.True(vm.HasFix);
+
+        arr.ToneNames.Add("Overdrive");
+        vm.Offer(d01, arr, arr.Levels[0], beats);
+        Assert.False(vm.HasFix);
     }
 }

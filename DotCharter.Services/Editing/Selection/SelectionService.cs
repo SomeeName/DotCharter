@@ -48,6 +48,32 @@ public partial class SelectionService : ObservableObject, ISelectionService
         SelectedShowlights.CollectionChanged += (_, _) => RaiseSelectionChanged();
         SelectedHandShapes.CollectionChanged += (_, e) => { DropLyricIfNoteLaneGained(SelectedHandShapes.Count, e); RaiseSelectionChanged(); };
         SelectedAnchors.CollectionChanged += (_, e) => { DropLyricIfNoteLaneGained(SelectedAnchors.Count, e); RaiseSelectionChanged(); };
+        _selectedLyrics.CollectionChanged += (_, _) => { FollowLyricSet(); RaiseSelectionChanged(); };
+    }
+
+    private readonly BulkObservableCollection<LyricEvent> _selectedLyrics = [];
+    private bool _syncingLyrics;
+
+    /// <inheritdoc />
+    public ObservableCollection<LyricEvent> SelectedLyrics => _selectedLyrics;
+
+    /// <summary>
+    ///     When the set loses the syllable <see cref="SelectedLyric" /> points at, or gains its first one,
+    ///     the scalar moves to the last syllable in the set (or to null when the set is empty).
+    /// </summary>
+    private void FollowLyricSet()
+    {
+        if (_syncingLyrics) return;
+        if (SelectedLyric is { } primary && _selectedLyrics.Contains(primary)) return;
+        _syncingLyrics = true;
+        try
+        {
+            SelectedLyric = _selectedLyrics.Count > 0 ? _selectedLyrics[^1] : null;
+        }
+        finally
+        {
+            _syncingLyrics = false;
+        }
     }
 
     /// <summary>
@@ -72,7 +98,31 @@ public partial class SelectionService : ObservableObject, ISelectionService
 
     // SelectedLyric is set directly (not via a collection), so fold its changes
     // into the same signal.
-    partial void OnSelectedLyricChanged(LyricEvent? value) => RaiseSelectionChanged();
+    // Setting the scalar outside the set makes that syllable the only one; null empties the set.
+    partial void OnSelectedLyricChanged(LyricEvent? value)
+    {
+        if (!_syncingLyrics)
+        {
+            _syncingLyrics = true;
+            try
+            {
+                if (value == null)
+                {
+                    if (_selectedLyrics.Count > 0) _selectedLyrics.Clear();
+                }
+                else if (!_selectedLyrics.Contains(value))
+                {
+                    _selectedLyrics.ResetWith([value]);
+                }
+            }
+            finally
+            {
+                _syncingLyrics = false;
+            }
+        }
+
+        RaiseSelectionChanged();
+    }
 
     public long SelectionVersion { get; private set; }
 

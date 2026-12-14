@@ -11,22 +11,44 @@ namespace DotCharter.Tests.Services.Audio;
 internal static class PlaybackServiceSourceFiles
 {
     /// <summary>Repo-relative paths of the collaborators lifted out of the partials.
-    /// Add a file here in the same change that moves code out of the service.</summary>
+    /// Add a file here in the same change that moves code out of the service.
+    /// <c>EngineRebuildStateReplayTests</c> fails when a Tone/Services file writes engine state and is missing here.</summary>
     public static readonly string[] Collaborators =
     [
         "DotCharter.Tone/Audio/AudioDeviceProbeBuilder.cs",
+        "DotCharter.Tone/Audio/AudioDeviceWatchdog.cs",
         "DotCharter.Tone/Audio/ChartSynth/ChartSynthEngineDriver.cs",
         "DotCharter.Tone/Audio/ChartSynth/IChartSynthBackend.cs",
         "DotCharter.Tone/Audio/ClickLevels.cs",
         "DotCharter.Tone/Audio/Diagnostics/AudioHealthMonitor.cs",
+        "DotCharter.Tone/Audio/Engine/AudioDeviceCatalog.cs",
+        "DotCharter.Tone/Audio/Engine/AudioEngineHost.cs",
         "DotCharter.Tone/Audio/Engine/AudioWaveformGeneration.cs",
+        "DotCharter.Tone/Audio/Engine/DeviceRateRequests.cs",
+        "DotCharter.Tone/Audio/Engine/EngineConfigPolicy.cs",
+        "DotCharter.Tone/Audio/Engine/EngineStateReplay.cs",
+        "DotCharter.Tone/Audio/Engine/LiveInputRouting.cs",
+        "DotCharter.Tone/Audio/Engine/MasterMediaPlayer.cs",
+        "DotCharter.Tone/Audio/Engine/MasterBusMixer.cs",
+        "DotCharter.Tone/Audio/Engine/MasterBusOutputs.cs",
         "DotCharter.Tone/Audio/Engine/MediaRebuildReplay.cs",
         "DotCharter.Tone/Audio/Engine/MediaRebuildRecovery.cs",
         "DotCharter.Tone/Audio/Engine/MediaSourceOwnership.cs",
         "DotCharter.Tone/Audio/Engine/MediaSourceSwap.cs",
         "DotCharter.Tone/Audio/Engine/PlayheadReadback.cs",
+        "DotCharter.Tone/Audio/Engine/StemPlayer.cs",
+        "DotCharter.Tone/Audio/Engine/TransportClock.cs",
+        "DotCharter.Tone/Audio/Engine/WasapiDeviceLabels.cs",
+        "DotCharter.Tone/Audio/Equalizer/MasterBusEq.cs",
         "DotCharter.Tone/Audio/ExternalInsert/ExternalProcessInserts.cs",
+        "DotCharter.Tone/Audio/Midi/ChartMidiPlayback.cs",
+        "DotCharter.Tone/Audio/Midi/ChartMidiPreview.cs",
+        "DotCharter.Tone/Audio/Midi/ChartMidiRoute.cs",
+        "DotCharter.Tone/Audio/Midi/RigMidiInput.cs",
         "DotCharter.Tone/Audio/Reamp/ReampTakes.cs",
+        "DotCharter.Tone/Audio/Vst/GuitarVstChain.cs",
+        "DotCharter.Tone/Audio/Vst/PluginHost.cs",
+        "DotCharter.Tone/Audio/Vst/Sandbox/VstSandboxHosting.cs",
         "DotCharter.Tone/Audio/Vst/Sandbox/VstSandboxChainEdit.cs",
         "DotCharter.Tone/Audio/Vst/Sandbox/VstSandboxLoadRejections.cs",
         "DotCharter.Tone/Audio/Vst/Sandbox/VstSandboxShutdown.cs",
@@ -35,6 +57,8 @@ internal static class PlaybackServiceSourceFiles
         "DotCharter.Tone/Audio/Vst/VstRebuildState.cs",
         "DotCharter.Tone/Audio/Vst/VstInputOrder.cs",
         "DotCharter.Tone/Audio/Vst/VstChainWork.cs",
+        "DotCharter.Tone/Audio/Vst/VstPluginFacts.cs",
+        "DotCharter.Tone/Audio/Vst/VstPluginScanner.cs",
     ];
 
     /// <summary>Absolute paths, partials then collaborators, each group in ordinal order.

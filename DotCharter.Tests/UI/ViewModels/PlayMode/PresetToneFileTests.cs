@@ -129,7 +129,7 @@ public sealed class PresetToneFileTests : IDisposable
         files.NextSaveFile = path;
         var mine = presets.SaveUser("Shelf Tone", DspToneCategory.Lead, "for the solo",
             new DcRigPreset([new DcRigModule("overdrive", new Dictionary<string, float> { ["drive"] = 0.7f })]));
-        browser.SelectedRail = browser.Rail.First(r => r.Kind == DotCharter.Tone.UI.Controls.Dsp.PresetFilterKind.User);
+        browser.SelectedRail = browser.Rail.First(r => r.Kind == DotCharter.Tone.UI.Logic.PresetFilterKind.User);
         var card = browser.Cards.Single(c => c.Id == mine.Id);
         // a DIFFERENT tone is on the rig: the export must not read the live chain
         browser.ApplyPreset(presets.AllPresets[0]);

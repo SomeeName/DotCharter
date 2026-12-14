@@ -36,8 +36,8 @@ public class InspectorSelectionIssueMemoTests
 {
     private static readonly (string File, string Method)[] Handlers =
     [
-        ("InspectorViewModel.Notes.cs", "SyncNoteProperties"),
-        ("InspectorViewModel.Chords.cs", "SyncChordProperties"),
+        ("InspectorViewModel.cs", "SyncNoteProperties"),
+        ("InspectorViewModel.cs", "SyncChordProperties"),
         ("InspectorViewModel.cs", "OnHandShapeEditorSynced")
     ];
 
@@ -66,14 +66,15 @@ public class InspectorSelectionIssueMemoTests
     }
 
     /// <summary>The memo is only safe to keep because exactly one field holds
-    /// it and exactly one method clears it — if a second clear site appears,
-    /// this lint is looking at the wrong thing.</summary>
+    /// it (<c>SelectionIssueHits</c>) and two known methods clear it — if another
+    /// clear site appears, this lint is looking at the wrong thing.</summary>
     [Fact]
     public void TheMemoIsClearedInOnePlaceOnly()
     {
-        var source = ReadUiSource("InspectorViewModel.SelectionIssues.cs");
-        var clears = Regex.Matches(source, @"_selectionIssues\s*=\s*null").Count;
-        Assert.Equal(1, clears);
+        var source = ReadUiSource("InspectorViewModel.cs");
+        var clears = Regex.Matches(source, @"_issuesFeed\.Invalidate\(\)").Count;
+        // Two sites, both in the root file: NotifySelectionIssuesChanged and OnSelectionChanged.
+        Assert.Equal(2, clears);
         Assert.Contains("private void NotifySelectionIssuesChanged()", source, StringComparison.Ordinal);
     }
 

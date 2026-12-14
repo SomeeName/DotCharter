@@ -6,6 +6,7 @@ using DotCharter.Services.Infrastructure.Recovery;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Session;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Session;
 
@@ -162,7 +163,7 @@ public sealed class ProjectSessionRecoveryWiringTests
             var history = new HistoryService(logger);
             var editor = new ChartEditorViewModel(
                 State, transport, history, selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
             Session = new ProjectSessionService(
                 new FakeAudioPlaybackService(), config, logger, new FakeFileStorageService(),

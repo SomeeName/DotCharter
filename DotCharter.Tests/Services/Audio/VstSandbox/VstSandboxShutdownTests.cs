@@ -27,7 +27,7 @@ public sealed class VstSandboxShutdownTests
         }
         else
         {
-            await f.Call("ShutdownSandboxLockedAsync", true).WaitAsync(Detector, TestContext.Current.CancellationToken);
+            await f.Sandbox.ShutdownSandboxLockedAsync(true).WaitAsync(Detector, TestContext.Current.CancellationToken);
         }
 
         Assert.Single(f.StopWait.Bounds);

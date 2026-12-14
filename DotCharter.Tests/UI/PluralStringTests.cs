@@ -45,6 +45,9 @@ public sealed class PluralStringTests
         // 0.51: the FEHLER tab's headline ("14 issues found"). It read
         // "1 Probleme gefunden" for a single finding, which is the tab a
         // charter sees most often once a chart is nearly clean.
+        ("InspectorV3_Issues_BlockOne", "InspectorV3_Issues_BlockMany"),
+        ("InspectorV3_Lyrics_LinesOne", "InspectorV3_Lyrics_LinesMany"),
+        ("InspectorV3_Lyrics_SyllablesOne", "InspectorV3_Lyrics_SyllablesMany"),
         ("Inspector_Issues_CountOne", "Inspector_Issues_Count"),
         ("Inspector_Issues_AutoFixAskOne", "Inspector_Issues_AutoFixAsk"),
         ("Mixer_Stems_ResetLevelsAskOne", "Mixer_Stems_ResetLevelsAsk"),
@@ -155,6 +158,7 @@ public sealed class PluralStringTests
         ("Status_HandShapesGeneratedOne", "Status_HandShapesGenerated"),
         ("Status_SuggestedHandShapesAcceptedOne", "Status_SuggestedHandShapesAccepted"),
         ("Status_HeldGripsChangedOne", "Status_HeldGripsChanged"),
+        ("Status_HeldGripsUnchangedOne", "Status_HeldGripsUnchanged"),
         ("Status_LetRingShapesCreatedOne", "Status_LetRingShapesCreated"),
         ("Status_LetRingShapesSkippedOne", "Status_LetRingShapesSkipped"),
         ("Status_OctaveFingeringSetOne", "Status_OctaveFingeringSet"),
@@ -179,7 +183,9 @@ public sealed class PluralStringTests
         ("Status_RefretAppliedOne", "Status_RefretApplied"),
         ("EofExport_DoneLossyOne", "EofExport_DoneLossy"),
         ("Status_MeasuresAddedAtStartOne", "Status_MeasuresAddedAtStart"),
+        ("Status_FirstBeatMeasuresAddedOne", "Status_FirstBeatMeasuresAdded"),
         ("Status_MeasuresAddedAtEndOne", "Status_MeasuresAddedAtEnd"),
+        ("Status_GpImport_MeasuresAddedOne", "Status_GpImport_MeasuresAdded"),
         ("Status_MeasuresAddedAtEndPastAudioOne", "Status_MeasuresAddedAtEndPastAudio"),
         ("Status_NotesMergedIntoChordsOne", "Status_NotesMergedIntoChords"),
         ("Status_ChordsSplitIntoNotesOne", "Status_ChordsSplitIntoNotes"),
@@ -210,6 +216,8 @@ public sealed class PluralStringTests
         ("LivePlay_Monitor_StringConfidenceOne", "LivePlay_Monitor_StringConfidence"),
         // #618: the Issues tab's fix menu ("Re-finger 1-3, as 4 other chords play it").
         ("Inspector_IssueFix_RefingerOne", "Inspector_IssueFix_Refinger"),
+        ("InspectorV3_Readiness_BlockersOne", "InspectorV3_Readiness_Blockers"),
+        ("InspectorV3_Sel_WarningsOne", "InspectorV3_Sel_Warnings"),
         // #707: the song-package export's stems line.
         ("Dialog_DcSong_Stems_DescOne", "Dialog_DcSong_Stems_Desc"),
         // #646: a Play Mode setlist's song count on Song Select.
@@ -220,6 +228,7 @@ public sealed class PluralStringTests
         ("LinkToast_ChangedOne", "LinkToast_ChangedFmt"),
         ("LinkBanner_AppliesOne", "LinkBanner_AppliesFmt"),
         ("LinkIdentical_DoneOne", "LinkIdentical_DoneFmt"),
+        ("NearRepeat_DoneOne", "NearRepeat_DoneFmt"),
         ("Status_MeasuresInsertedAtPlayheadOne", "Status_MeasuresInsertedAtPlayhead"),
         // Linked measures: the import summary, the manager's suggestion rows and the Link all status.
         ("LinkSuggest_GroupsOne", "LinkSuggest_Groups"),
@@ -227,8 +236,11 @@ public sealed class PluralStringTests
         ("Status_LinkSuggestionsLinkedOne", "Status_LinkSuggestionsLinked"),
         // Clean up shapes: the dialog's summary, its Apply caption and the status after Apply.
         ("Proposals_Change", "Proposals_Changes"),
+        ("Proposals_ShowAllOne", "Proposals_ShowAll"),
         ("Proposals_Tone_UseOne", "Proposals_Tone_Uses"),
         ("Proposals_Tone_MoreOne", "Proposals_Tone_More"),
+        ("Proposals_Step_MoreOne", "Proposals_Step_More"),
+        ("Inspector_Issues_DlcBuilderIgnoredOne", "Inspector_Issues_DlcBuilderIgnoredMany"),
         ("ShapeCleanup_SummaryDuplicatesOne", "ShapeCleanup_SummaryDuplicates"),
         ("ShapeCleanup_ApplyOne", "ShapeCleanup_Apply"),
         ("ShapeCleanup_Status_AppliedOne", "ShapeCleanup_Status_Applied"),

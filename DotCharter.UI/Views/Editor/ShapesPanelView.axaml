@@ -85,6 +85,9 @@
         </DataTemplate>
     </UserControl.Resources>
 
+    <!-- The classic cards, or the v3 Chord area while the inspector shows a v2 layout (ShowsV3): the code-behind
+         builds the v3 area only while ShowsV3 and drops it again for Classic (#1683). -->
+    <Panel x:Name="ShapesBody">
     <ctl:ColumnFlowPanel x:Name="ShapesCards" Margin="8,6">
         <!-- ── the list: pinned head and foot, the lines scroll between them ── -->
         <Border x:Name="ShapesListCard" Theme="{StaticResource ColumnFlowFrame}" Classes="ColumnFlowFrame"
@@ -212,6 +215,7 @@
                                        Foreground="{DynamicResource FireWarning}" Text="{Binding IssueText}" TextWrapping="Wrap" />
                             <Button Grid.Column="1" x:Name="ShapeFix" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
                                     Content="{Binding FixLabel}"
+                                    IsVisible="{Binding FixLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                     AutomationProperties.Name="{Binding FixLabel}"
                                     Command="{Binding FixCommand}" />
                         </Grid>
@@ -402,4 +406,5 @@
             </StackPanel>
         </ctl:ColumnFlowCard>
     </ctl:ColumnFlowPanel>
+    </Panel>
 </UserControl>

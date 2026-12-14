@@ -25,16 +25,17 @@ public sealed class TemplatePinReachabilityTests
         ("DotCharter.Services/Editing/Fingering/ArrangementFingeringStyle.cs", nameof(TemplatePinTests.FingeringStyle_SetSuggestedFingers_LeavesAPinnedGripAlone)),
         ("DotCharter.Services/Editing/Refret/RefretPlanner.cs", nameof(TemplatePinTests.Refret_NeverMovesAChordOnAPinnedTemplate)),
         ("DotCharter.Services/Editing/FretAnchors/ChordFingeringFollower.cs", nameof(TemplatePinTests.Follower_NeverReFingersAPinnedGrip)),
-        ("DotCharter.Core/Utilities/HandShapeAutoTemplate.cs", nameof(TemplatePinTests.HandShapeAutoTemplate_NeverRebuildsAPinnedGrip)),
-        ("DotCharter.UI/Input/TimelineWheelAdjuster.cs", nameof(TemplatePinTests.HandShapeAutoTemplate_NeverRebuildsAPinnedGrip)),
-        ("DotCharter.UI/ViewModels/Panels/ChordTemplateFingeringBackfill.cs", "AutoFill_LeavesAPinnedTemplateAsItIs"),
+        ("DotCharter.Core/Chords/HandShapeAutoTemplate.cs", nameof(TemplatePinTests.HandShapeAutoTemplate_NeverRebuildsAPinnedGrip)),
+        ("DotCharter.Services/Editing/HandShapes/HandShapeResize.cs", nameof(TemplatePinTests.HandShapeAutoTemplate_NeverRebuildsAPinnedGrip)),
+        ("DotCharter.Services/Editing/ChordShapes/ChordTemplateFingeringBackfill.cs", "AutoFill_LeavesAPinnedTemplateAsItIs"),
         ("DotCharter.Services/Editing/Sync/ArrangementRuleSync.cs", nameof(ArrangementRuleSyncTests.APinnedTargetOccurrence_IsNeverOverwritten_AnUnpinnedControlIs))
     ];
 
     /// <summary>Files that call a verb below but never rewrite a template that already exists.</summary>
     private static readonly Dictionary<string, string> NotAFlow = new(StringComparer.Ordinal)
     {
-        ["DotCharter.Core/Utilities/ChordTemplateFingerSetter.cs"] = "the pure setter itself; its callers decide",
+        ["DotCharter.Core/Chords/ChordTemplateFingerSetter.cs"] = "the pure setter itself; its callers decide",
+        ["DotCharter.Services/Editing/Proposals/ChordContentStepPlanners.cs"] = "suggests fingers on a fresh probe template for a new grip; it never rewrites an existing one",
         ["DotCharter.Services/Editing/Fingering/FingeringGenerationService.cs"] = "suggests on a CLONE and returns it; the pin lives in its callers and in ArrangementFingeringStyle.SetSuggestedFingers",
         ["DotCharter.Services/Editing/Fingering/IFingeringGenerationService.cs"] = "the interface",
         ["DotCharter.Services/Editing/Refret/RefretService.cs"] = "fingers only the template it mints for a moved chord group; RefretPlanner fixes every chord on a pinned grip, so none is moved",
@@ -56,7 +57,7 @@ public sealed class TemplatePinReachabilityTests
         ["DotCharter.Core", "DotCharter.Services", "DotCharter.UI", "DotCharter.Presentation", "DotCharter.Tone"];
 
     private static string Code(string relative) =>
-        SourceText.StripComments(File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), relative)));
+        SourceText.StripComments(RepoSnapshot.ReadAllText(Path.Combine(TestPaths.RepoRoot(), relative)));
 
     [Fact]
     public void EveryRegisteredFlow_AsksIsPinned_AndHasItsBehaviourTest()
@@ -82,11 +83,11 @@ public sealed class TemplatePinReachabilityTests
         var seen = 0;
         foreach (var project in ProductProjects)
         {
-            foreach (var path in Directory.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
+            foreach (var path in RepoSnapshot.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
                 if (relative.Contains("/obj/", StringComparison.Ordinal) || relative.Contains("/bin/", StringComparison.Ordinal)) continue;
-                var code = SourceText.StripComments(File.ReadAllText(path));
+                var code = SourceText.StripComments(RepoSnapshot.ReadAllText(path));
                 if (!Verb.IsMatch(code)) continue;
                 seen++;
                 if (code.Contains("IsPinned", StringComparison.Ordinal) || NotAFlow.ContainsKey(relative)) continue;

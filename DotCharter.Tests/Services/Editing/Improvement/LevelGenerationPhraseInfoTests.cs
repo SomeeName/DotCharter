@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.ChordShapes;
 namespace DotCharter.Tests.Services.Editing.Improvement;
 
 /// <summary>
@@ -27,7 +28,7 @@ public sealed class LevelGenerationPhraseInfoTests
     {
         var arrangement = ImportedShapeArrangement();
 
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, LevelCount));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount));
 
         Assert.Equal(LevelCount - 1, arrangement.PhraseInfos["intro"].MaxDifficulty);
         Assert.Equal(LevelCount - 1, arrangement.PhraseInfos["riff"].MaxDifficulty);
@@ -47,7 +48,7 @@ public sealed class LevelGenerationPhraseInfoTests
         arrangement.PhraseInfos["COUNT"] = new PhraseInfo(0, false);
         arrangement.PhraseInfos["END"] = new PhraseInfo(0, false);
 
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, LevelCount));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount));
 
         Assert.Equal(0, arrangement.PhraseInfos["COUNT"].MaxDifficulty);
         Assert.Equal(0, arrangement.PhraseInfos["END"].MaxDifficulty);
@@ -64,7 +65,7 @@ public sealed class LevelGenerationPhraseInfoTests
         arrangement.Levels[0].Notes.Add(new GuitarNote
         { Position = new FractionalPosition(8), StringIndex = 0, Fret = 7 });
 
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, LevelCount));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount));
 
         Assert.Equal(LevelCount - 1, arrangement.PhraseInfos["outro"].MaxDifficulty);
     }

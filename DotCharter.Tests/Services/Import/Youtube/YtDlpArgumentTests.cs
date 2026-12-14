@@ -35,7 +35,7 @@ public sealed partial class YtDlpArgumentTests(YtDlpArgumentTests.BundledHelp bu
         Assert.Equal(
         [
             "-x",
-            "--audio-format", "mp3",
+            "--audio-format", "vorbis",
             "--audio-quality", "0",
             "--no-playlist",
             "--newline",
@@ -101,7 +101,7 @@ public sealed partial class YtDlpArgumentTests(YtDlpArgumentTests.BundledHelp bu
     [Fact]
     public void Options_SkipValuesAndTheTerminator() =>
         Assert.Equal(["-x", "--audio-format", "--no-playlist", "-o"],
-            Options(["-x", "--audio-format", "mp3", "--no-playlist", "-o", "out", "--", "-url"]));
+            Options(["-x", "--audio-format", "vorbis", "--no-playlist", "-o", "out", "--", "-url"]));
 
     /// <summary>The switches in an argument list: stops at the <c>--</c>
     /// terminator (what follows is a positional), and skips option values.</summary>

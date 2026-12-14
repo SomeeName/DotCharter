@@ -4,6 +4,7 @@ using DotCharter.Services.Editing.Selection;
 using DotCharter.UI.Controls.Layers;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Rendering;
 
@@ -109,6 +110,6 @@ public sealed class LaneLayerStringMaskTests
 
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, config, FakeLocalization.KeysOnly());
         var tracks = new TrackContextRegistry(state, selection);
-        return new ChartEditorViewModel(state, transport, history, selection, new TempoService(logger), tracks, FakeLocalization.KeysOnly());
+        return new ChartEditorViewModel(state, transport, history, selection, new TempoService(logger), tracks, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
     }
 }

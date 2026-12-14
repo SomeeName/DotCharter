@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using DotCharter.Tone.Audio;
 using DotCharter.Tone.Audio.Engine;
 using JuceSharp;
 
@@ -43,7 +42,7 @@ public sealed class EngineDeviceWiringTests
     public void ResolveMirrorDeviceName_HandsTheEngineABareDeviceName(string saved, string expected)
     {
         var cfg = new AppConfig { EnableStreamingMirror = true, StreamingMirrorDeviceName = saved };
-        Assert.Equal(expected, JuceAudioPlaybackService.ResolveMirrorDeviceName(cfg));
+        Assert.Equal(expected, EngineConfigPolicy.ResolveMirrorDeviceName(cfg));
     }
 
     /// <summary>"Off" and "nothing picked" are both a CLOSED mirror, and the
@@ -52,9 +51,9 @@ public sealed class EngineDeviceWiringTests
     [Fact]
     public void ResolveMirrorDeviceName_IsNullWhenTheMirrorIsOffOrUnset()
     {
-        Assert.Null(JuceAudioPlaybackService.ResolveMirrorDeviceName(
+        Assert.Null(EngineConfigPolicy.ResolveMirrorDeviceName(
             new AppConfig { EnableStreamingMirror = false, StreamingMirrorDeviceName = "VB-Cable" }));
-        Assert.Null(JuceAudioPlaybackService.ResolveMirrorDeviceName(
+        Assert.Null(EngineConfigPolicy.ResolveMirrorDeviceName(
             new AppConfig { EnableStreamingMirror = true, StreamingMirrorDeviceName = "  " }));
     }
 
@@ -121,7 +120,7 @@ public sealed class EngineDeviceWiringTests
             InputChannelMask = 0b0110,
         };
 
-        var attempts = JuceAudioPlaybackService.BuildEngineAttempts(cfg);
+        var attempts = AudioEngineHost.BuildEngineAttempts(cfg);
 
         Assert.Equal(4, attempts.Count); // requested, default-ASIO, WASAPI, Default
         foreach (var a in attempts)
@@ -151,7 +150,7 @@ public sealed class EngineDeviceWiringTests
             InputChannelMask = 0b0010,
         };
 
-        var attempts = JuceAudioPlaybackService.BuildEngineAttempts(cfg);
+        var attempts = AudioEngineHost.BuildEngineAttempts(cfg);
 
         Assert.Same(cfg, attempts[0]);
         foreach (var a in attempts.Skip(1))
@@ -176,7 +175,7 @@ public sealed class EngineDeviceWiringTests
             InputChannels = 1,
         };
 
-        var attempts = JuceAudioPlaybackService.BuildEngineAttempts(cfg);
+        var attempts = AudioEngineHost.BuildEngineAttempts(cfg);
 
         Assert.Equal(2, attempts.Count);
         Assert.Equal(AudioDriver.Default, attempts[1].PreferredDriver);
@@ -255,8 +254,11 @@ public sealed class EngineDeviceWiringTests
         Assert.Contains("ReportDeviceBufferFrames(engine);",
             MethodBody("private void AfterDeviceChangedInPlace(JuceAudioEngine engine)"),
             StringComparison.Ordinal);
-        Assert.Contains("AfterDeviceChangedInPlace(engine);",
-            MethodBody("private void ApplyEngineConfigGated(JuceEngineConfig cfg, bool allowReplaceFallback)"),
+        Assert.Contains("afterChangedInPlace(engine);",
+            MethodBody("public bool TryReconfigureInPlace(JuceEngineConfig cfg, bool allowReplaceFallback, Action<JuceAudioEngine> afterChangedInPlace)"),
+            StringComparison.Ordinal);
+        Assert.Contains("_host.TryReconfigureInPlace(cfg, allowReplaceFallback, AfterDeviceChangedInPlace)",
+            MethodBody("private void ApplyEngineConfig(JuceEngineConfig cfg, bool allowReplaceFallback = true)"),
             StringComparison.Ordinal);
         Assert.Contains("AfterDeviceChangedInPlace(engine);",
             MethodBody("private JuceDeviceReopenResult TryReopenDeviceInPlace()"),

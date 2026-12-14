@@ -205,6 +205,100 @@ function Get-MergeTrainIdentity([scriptblock]$Git) {
     return @{ Name = ([string]$name.Out).Trim(); Email = ([string]$email.Out).Trim() }
 }
 
+# Append-only registries (#1619): files where parallel PRs each only ADD lines at the same
+# spot (an enum value, a registration, a field-map row, a resx key). A merge conflict in
+# one of these, where every conflicting hunk is pure additions on both sides, is resolved by
+# keeping both sides, the train's (main's) lines first. Number pins (registration counts)
+# live in test files that are NOT listed, so they stay a conflict. The MCP tool-list byte budgets are one per tool row
+# (#1696), so git merges edits to different tools itself; two edits to the SAME row stay a conflict on purpose.
+function Get-MergeTrainAppendOnlyFiles {
+    return @(
+        '^DotCharter\.Core/Domain/Validation/ArrangementIssueType\.cs$',
+        '^DotCharter\.Services/Editing/Validation/ArrangementValidationService\.cs$',
+        '^DotCharter\.UI/App\.ValidationServices\.cs$',
+        '^DotCharter\.UI/ViewModels/Editor/Inspector/InspectorIssueFieldMap\.cs$',
+        '^DotCharter\.Localization/Resources(\.[A-Za-z]{2}-[A-Za-z]{2})?\.resx$'
+    )
+}
+
+# Pure: the text of one file with diff3 conflict markers -> the union, or $null when any
+# hunk is not a pure addition on both sides (its base section holds a line) or the markers
+# are malformed. Line endings are kept as they are.
+function Merge-MergeTrainAppendOnlyText([string]$Text) {
+    $eol = if ($Text.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $lines = [regex]::Split($Text, '(?<=\n)') | Where-Object { $_ -ne '' }
+    $out = New-Object System.Text.StringBuilder
+    $state = 'normal'
+    $ours = @(); $theirs = @(); $baseLines = 0
+    foreach ($line in $lines) {
+        switch ($state) {
+            'normal' {
+                if ($line -match '^<<<<<<< ') { $state = 'ours'; $ours = @(); $theirs = @(); $baseLines = 0 }
+                elseif ($line -match '^(\|\|\|\|\|\|\||=======|>>>>>>>)') { return $null }
+                else { [void]$out.Append($line) }
+            }
+            'ours' {
+                if ($line -match '^\|\|\|\|\|\|\| ?') { $state = 'base' }
+                elseif ($line -match '^(<<<<<<< |=======|>>>>>>> )') { return $null }
+                else { $ours += $line }
+            }
+            'base' {
+                if ($line -match '^=======\r?\n?$') { $state = 'theirs' }
+                elseif ($line -match '^(<<<<<<< |>>>>>>> )') { return $null }
+                else { $baseLines++ }
+            }
+            'theirs' {
+                if ($line -match '^>>>>>>> ') {
+                    if ($baseLines -gt 0) { return $null }
+                    if ($ours.Count -gt 0 -and -not $ours[-1].EndsWith("`n")) { $ours[-1] += $eol }
+                    foreach ($l in $ours) { [void]$out.Append($l) }
+                    foreach ($l in $theirs) { [void]$out.Append($l) }
+                    $state = 'normal'
+                }
+                elseif ($line -match '^(<<<<<<< |\|\|\|\|\|\|\| ?|=======\r?\n?$)') { return $null }
+                else { $theirs += $line }
+            }
+        }
+    }
+    if ($state -ne 'normal') { return $null }
+    return $out.ToString()
+}
+
+# Inside a merge that stopped on conflicts: resolve them all by union, or touch nothing.
+# Resolved = $true only when EVERY conflicted file is allow-listed and every hunk is additive.
+function Resolve-MergeTrainAppendOnlyConflicts {
+    param([scriptblock]$Git)
+    $none = [pscustomobject]@{ Resolved = $false; Files = @() }
+    $u = & $Git @('diff', '--name-only', '--diff-filter=U')
+    if ($u.Code -ne 0) { return $none }
+    $files = @(([string]$u.Out) -split "`r?`n" | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })
+    if ($files.Count -eq 0) { return $none }
+    $allow = Get-MergeTrainAppendOnlyFiles
+    foreach ($f in $files) {
+        if (-not ($allow | Where-Object { $f -match $_ })) { return $none }
+    }
+    $top = & $Git @('rev-parse', '--show-toplevel')
+    if ($top.Code -ne 0) { return $none }
+    $latin1 = [Text.Encoding]::GetEncoding(28591)
+    $merged = @{}
+    foreach ($f in $files) {
+        $co = & $Git @('checkout', '--conflict=diff3', '--', $f)
+        if ($co.Code -ne 0) { return $none }
+        $path = Join-Path ([string]$top.Out).Trim() $f
+        $text = Merge-MergeTrainAppendOnlyText ($latin1.GetString([IO.File]::ReadAllBytes($path)))
+        if ($null -eq $text) {
+            # Put the plain conflict markers back so the caller's abort sees the state it expects.
+            $null = & $Git @('checkout', '--merge', '--', $f)
+            return $none
+        }
+        $merged[$path] = $text
+    }
+    foreach ($path in $merged.Keys) { [IO.File]::WriteAllBytes($path, $latin1.GetBytes($merged[$path])) }
+    $add = & $Git (@('add', '--') + $files)
+    if ($add.Code -ne 0) { return $none }
+    return [pscustomobject]@{ Resolved = $true; Files = $files }
+}
+
 # Make the exact commit that will be gated and pushed, with GitHub's message form.
 function New-MergeTrainCommit {
     param($Pr, [scriptblock]$Git)
@@ -219,9 +313,16 @@ function New-MergeTrainCommit {
     try {
         $message = "Merge pull request #$($Pr.Number) from $($Pr.Owner)/$($Pr.Branch)`n`n$($Pr.Title)"
         $m = & $Git @('-c', 'commit.cleanup=whitespace', 'merge', '--no-ff', '--no-edit', '-m', $message, [string]$Pr.Head)
-        if ($m.Code -ne 0) { return [pscustomobject]@{ Code = $m.Code; Out = $m.Out; Commit = '' } }
+        $resolved = @()
+        if ($m.Code -ne 0) {
+            $r = Resolve-MergeTrainAppendOnlyConflicts $Git
+            if (-not $r.Resolved) { return [pscustomobject]@{ Code = $m.Code; Out = $m.Out; Commit = ''; AutoResolved = @() } }
+            $c = & $Git @('-c', 'commit.cleanup=whitespace', 'commit', '--no-edit', '-m', $message)
+            if ($c.Code -ne 0) { return [pscustomobject]@{ Code = $c.Code; Out = $c.Out; Commit = ''; AutoResolved = @() } }
+            $resolved = @($r.Files)
+        }
         $commit = & $Git @('rev-parse', '--verify', 'HEAD^{commit}')
-        return [pscustomobject]@{ Code = $commit.Code; Out = $commit.Out; Commit = ([string]$commit.Out).Trim() }
+        return [pscustomobject]@{ Code = $commit.Code; Out = $commit.Out; Commit = ([string]$commit.Out).Trim(); AutoResolved = $resolved }
     }
     finally {
         foreach ($key in $saved.Keys) {
@@ -325,6 +426,81 @@ function Invoke-MergeTrainMerges {
     return @($Prs | ForEach-Object { $_.Number })
 }
 
+<#
+    THE FLAKES OF A TRAIN (#1432). Invoke-Gate.ps1 -FlakeRetry re-runs a red
+    lane's failing classes alone, once; when they pass it prints one
+    `flake: <lane> <class> - <test>: <message>` line per class and the lane
+    counts as green. These are the train summary's and the PR comment's list:
+    Lane, Class and Text, in the order printed.
+#>
+function Get-MergeTrainFlakes([string[]]$Lines) {
+    $flakes = @()
+    foreach ($line in @($Lines)) {
+        if ("$line" -match '^\s*flake: (\S+) (\S+) - (.*)$') {
+            $flakes += [pscustomobject]@{ Lane = $Matches[1]; Class = $Matches[2]; Text = $Matches[3].Trim() }
+        }
+    }
+    return $flakes
+}
+
+<#
+    THE SKIPS OF A TRAIN (#1700, #1855). A broken native DLL used to turn its tests into skips and the
+    train stayed green. The train sets DOTCHARTER_REQUIRE_NATIVE=1 (a native skip fails) and compares
+    skipped test NAMES per lane with the last accepted train: a test that ran (passed or failed) there
+    and skips now makes the lane red. A brand-new test that skips (a GPU capture test on a machine
+    without a GPU) is only a note. Invoke-Gate writes <lane>.outcomes.txt next to each TRX (lines
+    `R<TAB>name` ran, `S<TAB>name` skipped) and prints `  outcomes: <lane> <path>`;
+    Get-MergeTrainSkipNames reads those. The baseline file keeps `{ lane: { ran: [...], skipped: [...] } }`;
+    an old count-only file or a lane without a name list is "no baseline yet", which cannot rise.
+#>
+function Get-MergeTrainSkipNames([string[]]$Lines) {
+    $lanes = @{}
+    foreach ($line in $Lines) {
+        $m = [regex]::Match([string]$line, '^\s*outcomes: (gate|headless|release) (.+?)\s*$')
+        if (-not $m.Success -or -not (Test-Path -LiteralPath $m.Groups[2].Value)) { continue }
+        $ran = New-Object System.Collections.Generic.List[string]
+        $skipped = New-Object System.Collections.Generic.List[string]
+        foreach ($l in [System.IO.File]::ReadAllLines($m.Groups[2].Value)) {
+            if ($l.StartsWith("R`t")) { $ran.Add($l.Substring(2)) } elseif ($l.StartsWith("S`t")) { $skipped.Add($l.Substring(2)) }
+        }
+        $lanes[$m.Groups[1].Value] = @{ Ran = $ran.ToArray(); Skipped = $skipped.ToArray() }
+    }
+    return $lanes
+}
+
+function Test-MergeTrainSkipRise([hashtable]$Current, [hashtable]$Baseline) {
+    $found = @()
+    foreach ($lane in @($Current.Keys | Sort-Object)) {
+        if (-not $Baseline -or -not $Baseline.ContainsKey($lane) -or $null -eq $Baseline[$lane].Ran) { continue }
+        $before = New-Object 'System.Collections.Generic.HashSet[string]' (, [string[]]@($Baseline[$lane].Ran))
+        $known = New-Object 'System.Collections.Generic.HashSet[string]' (, [string[]]@($Baseline[$lane].Skipped))
+        $risen = @($Current[$lane].Skipped | Where-Object { $before.Contains($_) })
+        $new = @($Current[$lane].Skipped | Where-Object { -not $before.Contains($_) -and -not $known.Contains($_) })
+        if ($risen.Count -gt 0 -or $new.Count -gt 0) { $found += [pscustomobject]@{ Lane = $lane; Risen = $risen; New = $new } }
+    }
+    return @($found)
+}
+
+function Read-MergeTrainSkipBaseline([string]$Path) {
+    $base = @{}
+    if (-not (Test-Path -LiteralPath $Path)) { return $base }
+    try {
+        foreach ($p in (Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json).PSObject.Properties) {
+            # An old count-only entry has no name list: no baseline for that lane.
+            if ($p.Value -is [psobject] -and $null -ne $p.Value.ran) { $base[$p.Name] = @{ Ran = @($p.Value.ran); Skipped = @($p.Value.skipped) } }
+        }
+    } catch { $base = @{} }
+    return $base
+}
+
+function Save-MergeTrainSkipBaseline([string]$Path, [hashtable]$Baseline, [hashtable]$Current) {
+    $out = [ordered]@{}
+    foreach ($k in @($Baseline.Keys)) { $out[$k] = [ordered]@{ ran = @($Baseline[$k].Ran); skipped = @($Baseline[$k].Skipped) } }
+    foreach ($k in @($Current.Keys)) { $out[$k] = [ordered]@{ ran = @($Current[$k].Ran); skipped = @($Current[$k].Skipped) } }
+    [System.IO.File]::WriteAllText($Path, ($out | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+}
+
 Export-ModuleMember -Function Test-MergeTrainDocsOnly, Test-MergeTrainTouchesViews, Get-MergeTrainDocsOnlyClasses, `
     Select-MergeTrainOwnProcesses, Get-MergeTrainLaneVerdicts, Get-MergeTrainLanePlan, Get-MergeTrainGreenLanes, `
-    Enter-MergeTrainLock, Exit-MergeTrainLock, Invoke-MergeTrainMerges, New-MergeTrainCommit
+    Enter-MergeTrainLock, Exit-MergeTrainLock, Invoke-MergeTrainMerges, New-MergeTrainCommit, Get-MergeTrainFlakes, Get-MergeTrainAppendOnlyFiles, Merge-MergeTrainAppendOnlyText, `
+    Get-MergeTrainSkipNames, Test-MergeTrainSkipRise, Read-MergeTrainSkipBaseline, Save-MergeTrainSkipBaseline

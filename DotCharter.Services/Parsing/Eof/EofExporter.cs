@@ -31,11 +31,16 @@ public static class EofExporter
     /// <param name="project">The saved snapshot.</param>
     /// <param name="includeVocals">Whether PART VOCALS carries the project's
     /// lyrics — see <see cref="VocalsExportPolicy" />.</param>
-    public static EofExportResult Export(ChartProject project, bool includeVocals = true)
+    /// <param name="slideInFretDistance">How many frets away a slide-in starts: EOF has no slide-in mark either, so
+    /// it gets the Rocksmith form (<see cref="RocksmithSlideIns" />).</param>
+    public static EofExportResult Export(ChartProject project, bool includeVocals = true,
+        int slideInFretDistance = RocksmithSlideIns.DefaultFretDistance)
     {
         ArgumentNullException.ThrowIfNull(project);
         PlayOnlyExportGuard.ThrowIfPlayOnly(project, "Editor on Fire export");
-        var session = new EofExportSession(project, includeVocals);
+        project = RocksmithSlideIns.ForRocksmith(project, slideInFretDistance);
+        // EOF charts in Rocksmith's terms: a pick scrape goes over as its convention (RocksmithMarks).
+        var session = new EofExportSession(RocksmithMarkProjection.Apply(project), includeVocals);
         return new EofExportResult { Bytes = session.Write(), Report = session.Report };
     }
 
@@ -50,9 +55,9 @@ public static class EofExporter
     ///     is not regenerable from anything we hold.
     /// </summary>
     public static EofExportResult ExportToFile(ChartProject project, string filePath,
-        bool includeVocals = true)
+        bool includeVocals = true, int slideInFretDistance = RocksmithSlideIns.DefaultFretDistance)
     {
-        var result = Export(project, includeVocals);
+        var result = Export(project, includeVocals, slideInFretDistance);
         AtomicFile.WriteAllBytes(filePath, result.Bytes);
         return result;
     }

@@ -12,7 +12,7 @@
             Width="420">
         <Grid x:Name="SongSelectRailGrid" RowDefinitions="*,Auto">
             <StackPanel VerticalAlignment="Center" Spacing="{StaticResource FireSpaceMd}"
-                        IsVisible="{Binding SelectedSong, Converter={x:Static ObjectConverters.IsNull}}">
+                        IsVisible="{Binding LaunchScreen.SelectedSong, Converter={x:Static ObjectConverters.IsNull}}">
                 <TextBlock Theme="{StaticResource FireEyebrowText}" Classes="FireEyebrow" HorizontalAlignment="Center"
                            Text="{localization:Loc PlayMode_Nav_Play}" />
                 <TextBlock Theme="{StaticResource FireSubtitleText}" Classes="FireSubtitle" TextAlignment="Center"
@@ -20,7 +20,7 @@
             </StackPanel>
 
             <Grid x:Name="SongSelectDetailBody" RowDefinitions="*,Auto"
-                  IsVisible="{Binding SelectedSong, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  IsVisible="{Binding LaunchScreen.SelectedSong, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="{StaticResource FireSpaceXl}">
@@ -31,25 +31,25 @@
                                 <PathIcon Data="{DynamicResource IconMusicNote}" Width="34" Height="34"
                                           Foreground="{DynamicResource FireTextFaint}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                <Image AutomationProperties.AccessibilityView="Raw" Source="{Binding SelectedSong.Inner.CoverImage}"
+                                <Image AutomationProperties.AccessibilityView="Raw" Source="{Binding LaunchScreen.SelectedSong.Inner.CoverImage}"
                                        Stretch="UniformToFill" />
                             </Panel>
                         </Border>
 
                         <StackPanel Spacing="{StaticResource FireSpaceXs}">
                             <TextBlock Theme="{StaticResource FirePanelTitleText}" Classes="FirePanelTitle" TextWrapping="Wrap"
-                                       Text="{Binding SelectedSong.Title}" />
+                                       Text="{Binding LaunchScreen.SelectedSong.Title}" />
                             <!-- "3 Doors Down · 2002" — the year is
                                  the library index's own field. -->
                             <TextBlock Theme="{StaticResource FireSubtitleText}" Classes="FireSubtitle"
-                                       Text="{Binding SelectedSong.DetailSubtitle}" />
+                                       Text="{Binding LaunchScreen.SelectedSong.DetailSubtitle}" />
                         </StackPanel>
 
                         <!-- ARRANGEMENT SELECTOR, with the real note
                              count per path. Picking one here picks
                              the path the run opens on. -->
                         <ItemsControl x:Name="SongSelectArrangementTiles"
-                                      ItemsSource="{Binding SelectedSongArrangements}">
+                                      ItemsSource="{Binding LaunchScreen.SelectedSongArrangements}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <UniformGrid Rows="1" />
@@ -59,7 +59,7 @@
                                 <DataTemplate x:DataType="vm:SongArrangementFact">
                                     <ToggleButton AutomationProperties.Name="{Binding Label}" Theme="{StaticResource FireChoiceToggle}" Classes="FireChoice Card" Margin="0,0,7,0"
                                                   IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                                  Command="{Binding $parent[ItemsControl].((vm:PlayModeViewModel)DataContext).SelectArrangementCommand}"
+                                                  Command="{Binding $parent[ItemsControl].((vm:PlayModeViewModel)DataContext).LaunchScreen.SelectArrangementCommand}"
                                                   CommandParameter="{Binding}">
                                         <StackPanel Spacing="{StaticResource FireSpaceXs}">
                                             <TextBlock Theme="{StaticResource FireStatLabelText}" Classes="FireStatLabel" Text="{Binding Label}" />
@@ -88,45 +88,45 @@
                              unlike the results board, which ranks one
                              detector; the tooltip says so (#642). -->
                         <Border x:Name="SongSelectBestPanel" Theme="{StaticResource FirePanelBorder}" Classes="FirePanel"
-                                IsVisible="{Binding SelectedSong.HasBest}"
+                                IsVisible="{Binding LaunchScreen.SelectedSong.HasBest}"
                                 ToolTip.Tip="{localization:Loc PlayMode_SongSelect_YourBest_Tip}">
                             <StackPanel Spacing="{StaticResource FireSpaceLg}">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <TextBlock Grid.Column="0" Theme="{StaticResource FireEyebrowText}" Classes="FireEyebrow"
                                                Text="{localization:Loc PlayMode_SongSelect_YourBest}" />
                                     <TextBlock Grid.Column="1" Theme="{StaticResource FireMonoText}" Classes="FireMono Faint"
-                                               Text="{Binding SelectedSong.LastPlayedLabel}" />
+                                               Text="{Binding LaunchScreen.SelectedSong.LastPlayedLabel}" />
                                 </Grid>
                                 <Grid ColumnDefinitions="*,*,Auto">
                                     <StackPanel Grid.Column="0" Spacing="{StaticResource FireSpaceXxs}">
                                         <TextBlock Theme="{StaticResource FireFigureText}" Classes="FireFigure"
-                                                   Text="{Binding SelectedSong.AccuracyLabel}" />
+                                                   Text="{Binding LaunchScreen.SelectedSong.AccuracyLabel}" />
                                         <TextBlock Theme="{StaticResource FireStatLabelText}" Classes="FireStatLabel"
                                                    Text="{localization:Loc PlayMode_SongSelect_Accuracy}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Spacing="{StaticResource FireSpaceXxs}">
                                         <TextBlock Theme="{StaticResource FireFigureText}" Classes="FireFigure"
-                                                   Text="{Binding SelectedSong.BestLabel}" />
+                                                   Text="{Binding LaunchScreen.SelectedSong.BestLabel}" />
                                         <TextBlock Theme="{StaticResource FireStatLabelText}" Classes="FireStatLabel"
                                                    Text="{localization:Loc LivePlay_Score}" />
                                     </StackPanel>
                                     <Border Grid.Column="2" Theme="{StaticResource FireGradeBadgeBorder}" Classes="FireGradeBadge Small"
                                             VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding SelectedSong.GradeLabel}" />
+                                        <TextBlock Text="{Binding LaunchScreen.SelectedSong.GradeLabel}" />
                                     </Border>
                                 </Grid>
                                 <Grid ColumnDefinitions="*,Auto"
                                       ColumnSpacing="{StaticResource FireSpaceLg}">
                                     <ProgressBar Grid.Column="0" Classes="FireMeter" Maximum="1"
                                                  VerticalAlignment="Center"
-                                                 Value="{Binding SelectedSong.MasteryFraction}" />
+                                                 Value="{Binding LaunchScreen.SelectedSong.MasteryFraction}" />
                                     <TextBlock Grid.Column="1" Theme="{StaticResource FireMonoText}" Classes="FireMono Accent"
                                                VerticalAlignment="Center"
                                                ToolTip.Tip="{localization:Loc PlayMode_SongSelect_Mastery_Tip}"
-                                               Text="{Binding SelectedSong.MasteryLabel}" />
+                                               Text="{Binding LaunchScreen.SelectedSong.MasteryLabel}" />
                                 </Grid>
                                 <Border Theme="{StaticResource FireTagBorder}" Classes="FireTag Accent" HorizontalAlignment="Left"
-                                        IsVisible="{Binding SelectedSong.IsFullCombo}"
+                                        IsVisible="{Binding LaunchScreen.SelectedSong.IsFullCombo}"
                                         ToolTip.Tip="{localization:Loc PlayMode_FullCombo_Tip}">
                                     <TextBlock Text="{localization:Loc PlayMode_FullCombo_Badge}" />
                                 </Border>
@@ -147,44 +147,44 @@
                                     Spacing="{StaticResource FireSpaceMd}">
                             <Border Theme="{StaticResource FireStatusPillBorder}" Classes="FireStatusPill Success"
                                     HorizontalAlignment="Left"
-                                    IsVisible="{Binding SelectedTuningIsVerified}">
+                                    IsVisible="{Binding LaunchScreen.SelectedTuningIsVerified}">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                                             Spacing="{StaticResource FireSpaceMd}">
                                     <Border Theme="{StaticResource FireDotBorder}" Classes="FireDot Success" />
                                     <TextBlock Theme="{StaticResource FireStatusText}" Classes="FireStatusText Success"
-                                               Text="{Binding SelectedTuningCheckLabel}" />
+                                               Text="{Binding LaunchScreen.SelectedTuningCheckLabel}" />
                                 </StackPanel>
                             </Border>
                             <Border Theme="{StaticResource FireStatusPillBorder}" Classes="FireStatusPill"
                                     HorizontalAlignment="Left"
-                                    IsVisible="{Binding SelectedTuningIsUnverified}">
+                                    IsVisible="{Binding LaunchScreen.SelectedTuningIsUnverified}">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                                             Spacing="{StaticResource FireSpaceMd}">
                                     <Border Theme="{StaticResource FireDotBorder}" Classes="FireDot" />
                                     <TextBlock Theme="{StaticResource FireStatusText}" Classes="FireStatusText"
-                                               Text="{Binding SelectedTuningCheckLabel}" />
+                                               Text="{Binding LaunchScreen.SelectedTuningCheckLabel}" />
                                 </StackPanel>
                             </Border>
                             <Border Theme="{StaticResource FireStatusPillBorder}" Classes="FireStatusPill Warn"
                                     HorizontalAlignment="Left"
-                                    IsVisible="{Binding SelectedTuningNeedsChange}">
+                                    IsVisible="{Binding LaunchScreen.SelectedTuningNeedsChange}">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                                             Spacing="{StaticResource FireSpaceMd}">
                                     <Border Theme="{StaticResource FireDotBorder}" Classes="FireDot Warn" />
                                     <TextBlock Theme="{StaticResource FireStatusText}" Classes="FireStatusText Warn"
-                                               Text="{Binding SelectedTuningCheckLabel}" />
+                                               Text="{Binding LaunchScreen.SelectedTuningCheckLabel}" />
                                 </StackPanel>
                             </Border>
                             <StackPanel Orientation="Horizontal"
                                         Spacing="{StaticResource FireSpaceLg}">
                                 <TextBlock Theme="{StaticResource FireMonoText}" Classes="FireMono Warn"
-                                           IsVisible="{Binding SelectedSong.HasCapo}"
-                                           Text="{Binding SelectedSong.CapoLabel}" />
+                                           IsVisible="{Binding LaunchScreen.SelectedSong.HasCapo}"
+                                           Text="{Binding LaunchScreen.SelectedSong.CapoLabel}" />
                                 <TextBlock Theme="{StaticResource FireMonoText}" Classes="FireMono Faint"
-                                           IsVisible="{Binding !SelectedSong.HasCapo}"
+                                           IsVisible="{Binding !LaunchScreen.SelectedSong.HasCapo}"
                                            Text="{localization:Loc PlayMode_SongSelect_NoCapo}" />
                                 <TextBlock Theme="{StaticResource FireMonoText}" Classes="FireMono"
-                                           Text="{Binding SelectedSong.SongLengthFormatted}" />
+                                           Text="{Binding LaunchScreen.SelectedSong.SongLengthFormatted}" />
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>
@@ -202,9 +202,9 @@
                     <Button AutomationProperties.Name="{localization:Loc PlayMode_Menu_Play}" x:Name="SongSelectPlayButton" Theme="{StaticResource FirePrimaryButton}" Classes="FirePrimary"
                             Height="56"
                             HorizontalAlignment="Stretch"
-                            IsEnabled="{Binding SelectedSong.CanPlay}"
-                            Command="{Binding PlaySongCommand}"
-                            CommandParameter="{Binding SelectedSong}">
+                            IsEnabled="{Binding LaunchScreen.SelectedSong.CanPlay}"
+                            Command="{Binding LaunchScreen.PlaySongCommand}"
+                            CommandParameter="{Binding LaunchScreen.SelectedSong}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                                     HorizontalAlignment="Center"
                                     Spacing="{StaticResource FireSpaceLg}">

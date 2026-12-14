@@ -53,7 +53,7 @@ public sealed class DcRigTargetCatalogTests
     public void ManagedCatalog_MatchesNativeCatalogue_WhenTheNativeAbiIsLoadable()
     {
         var native = TryLoadNativeCatalog();
-        Assert.SkipWhen(native.Count == 0,
+        NativeRequirement.SkipWhenUnavailable(native.Count == 0,
             "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
 
         // Collect EVERY mismatch before failing — a drifted catalogue usually

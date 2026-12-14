@@ -77,6 +77,7 @@ public partial class PhraseCatalogViewModel : ViewModelBase
         Readouts = chartEditor is not null && transport is not null
             ? new RiffPasteReadouts(state, chartEditor, transport, localization, searchPost ?? (action => action()))
             : null;
+        Readouts?.PropertyChanged += OnReadoutsChanged;
 
         _catalog.CatalogChanged += RefreshEntries;
         // The verdict is against the arrangement a paste would land in: another one (or a
@@ -90,7 +91,9 @@ public partial class PhraseCatalogViewModel : ViewModelBase
         // not on screen at boot and may never be opened at all. Same treatment as
         // the Menu's plan-card library scan: Background priority, i.e. once the
         // window is up. See EnsureLoaded.
-        Dispatcher.UIThread.Post(EnsureLoaded, DispatcherPriority.Background);
+        // Through the injected post (the product's is the dispatcher's Background post), never
+        // the process-wide UI dispatcher: another test's pump could run it mid-assertion.
+        searchPost?.Invoke(EnsureLoaded);
     }
 
     /// <summary>Fills <see cref="Entries" /> from the library. Posted once from
@@ -428,6 +431,7 @@ public partial class PhraseCatalogViewModel : ViewModelBase
 
         SelectedEntry = Entries.FirstOrDefault(e => e.Id == previous) ?? Entries.FirstOrDefault();
         OnPropertyChanged(nameof(HasEntries));
+        OnPropertyChanged(nameof(LibraryCount));
     }
 
     partial void OnSearchTextChanged(string value)
@@ -446,6 +450,7 @@ public partial class PhraseCatalogViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectedSummary));
         OnPropertyChanged(nameof(SelectedSourceSummary));
+        NotifyV3Selection();
         NotifyCompatibility();
     }
 
@@ -459,5 +464,6 @@ public partial class PhraseCatalogViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(CompatibilityMessage));
         OnPropertyChanged(nameof(CompatibilityIsProblem));
+        OnPropertyChanged(nameof(FitText));
     }
 }

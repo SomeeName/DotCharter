@@ -1,3 +1,5 @@
+using DotCharter.Services.Import.Audio;
+
 namespace DotCharter.Services.Audio.StemSeparation.Cache;
 
 /// <summary>
@@ -20,11 +22,27 @@ public sealed class StemCacheCoordinator
 {
     private readonly StemCacheStore _store;
     private readonly IAppLogger? _logger;
+    private readonly Func<string, double?> _probeSeconds;
 
-    public StemCacheCoordinator(StemCacheStore store, IAppLogger? logger = null)
+    public StemCacheCoordinator(StemCacheStore store, IAppLogger? logger = null,
+        Func<string, double?>? probeSeconds = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _logger = logger;
+        _probeSeconds = probeSeconds ?? StemLengthCheck.ProbeSeconds;
+    }
+
+    /// <summary>
+    ///     The archive file on disk for this song and audio (its current or its legacy library name), or null when there is
+    ///     none. Unlike <see cref="HasArchive" /> it does not care whether the archive is marked stale or can be read at all:
+    ///     any file there counts, so a caller that must never replace an archive can refuse.
+    /// </summary>
+    public string? ArchiveFileFor(StemCacheIdentity identity, string inputAudioPath)
+    {
+        if (StemCacheSource.ResolveForStore(_store, identity, inputAudioPath) is not { } source) return null;
+        var path = _store.ArchivePath(source.Key);
+        if (File.Exists(path)) return path;
+        return source.Key.LegacyLibraryForm is { } legacy && File.Exists(_store.ArchivePath(legacy)) ? _store.ArchivePath(legacy) : null;
     }
 
     /// <summary>After a failed load, an archive left on disk still forbids
@@ -33,6 +51,9 @@ public sealed class StemCacheCoordinator
     {
         var source = StemCacheSource.ResolveForStore(_store, identity, inputAudioPath);
         if (source == null) return false;
+        // An archive whose stems do not match their audio forbids nothing: the run
+        // that follows replaces it through the normal save.
+        if (_store.IsMarkedStale(source.Key)) return false;
         return File.Exists(_store.ArchivePath(source.Key)) ||
                source.Key.LegacyLibraryForm is { } legacy && File.Exists(_store.ArchivePath(legacy));
     }
@@ -160,7 +181,7 @@ public sealed class StemCacheCoordinator
         try
         {
             var cached = await _store.ExtractAsync(key, playbackDir, ct).ConfigureAwait(false);
-            return AcceptCacheHit(identity, key, cached);
+            return WithLegacyMp3Offset(key, AcceptCacheHit(identity, key, cached, inputAudioPath), inputAudioPath);
         }
         catch (OperationCanceledException)
         {
@@ -204,10 +225,41 @@ public sealed class StemCacheCoordinator
         }
     }
 
+    /// <summary>
+    ///     Stems an archive separated from an MP3 decode that kept the encoder delay play that much
+    ///     late against the song, so they get an offset that moves them back onto it.
+    /// </summary>
+    private IReadOnlyList<StemTrack>? WithLegacyMp3Offset(StemCacheKey key, IReadOnlyList<StemTrack>? cached, string inputAudioPath)
+    {
+        var legacy = cached != null && _store.TryGetManifest(key, out var manifest) &&
+                     manifest.AudioTiming < StemCacheManifest.CurrentAudioTiming;
+        if (!legacy) return cached;
+        var lead = Mp3Priming.Read(inputAudioPath)?.SkipMs ?? 0;
+        return lead <= 0 ? cached : [.. cached!.Select(s => new StemTrack { Name = s.Name, Path = s.Path, OffsetMs = s.OffsetMs - lead })];
+    }
+
     private IReadOnlyList<StemTrack>? AcceptCacheHit(
-        StemCacheIdentity identity, StemCacheKey key, IReadOnlyList<StemTrack> cached)
+        StemCacheIdentity identity, StemCacheKey key, IReadOnlyList<StemTrack> cached, string inputAudioPath)
     {
         if (cached.Count == 0) return null;
+
+        // An entry holding stems of another length than its audio was written from a
+        // mixed set (old stems kept beside fresh ones). Serving it would bring the
+        // wrong stems back forever, so it is a miss; the archive stays until the run that
+        // follows replaces it.
+        var mismatched = StemLengthCheck.FindMismatches(
+            cached.Select(s => (s.Name, s.Path)), inputAudioPath, _probeSeconds);
+        if (mismatched.Count > 0)
+        {
+            _store.MarkStale(key);
+            _logger?.Warning(AppLogCategory.Audio,
+                $"Stem cache entry for '{identity.LogicalId ?? identity.SourceLabel}' (token={key.DirectoryToken}) " +
+                $"holds stems that do not match the audio ({StemLengthCheck.Describe(mismatched)}); " +
+                "treating it as a miss so the next separation replaces it.");
+            return null;
+        }
+
+        _store.ClearStale(key);
 
         _logger?.Info(AppLogCategory.Audio,
             $"Stem cache HIT for '{identity.LogicalId ?? identity.SourceLabel}' " +

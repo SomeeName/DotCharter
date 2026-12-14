@@ -10,6 +10,10 @@ public sealed partial class FakeEditorSettingsScreen : ObservableObject, IEditor
     [ObservableProperty] private bool _syncHandShapeToChordTemplate = true;
     [ObservableProperty] private bool _syncAnchorToChordFingering;
     [ObservableProperty] private bool _inspectorApplyStep;
+    [ObservableProperty] private bool _keepRocksmithRunning;
+    [ObservableProperty] private int _inspectorDockIndex;
+    [ObservableProperty] private int _inspectorBottomLayoutIndex;
+    [ObservableProperty] private int _inspectorSideLayoutIndex;
     [ObservableProperty] private bool _autoNameNewChords = true;
     [ObservableProperty] private bool _suppressDoubleStopChordNames = true;
     [ObservableProperty] private bool _keepPowerChordNames;
@@ -18,6 +22,7 @@ public sealed partial class FakeEditorSettingsScreen : ObservableObject, IEditor
     [ObservableProperty] private int _tappedHarmonicFretOffset = 12;
     [ObservableProperty] private bool _lyricSpanWordGap = true;
     [ObservableProperty] private bool _lyricSpanPhraseGap;
+    [ObservableProperty] private bool _checkLyrics;
     [ObservableProperty] private int _stringOrderIndex;
     [ObservableProperty] private bool _timeline2DPolish = true;
     [ObservableProperty] private bool _timeline2DLaneTint;
@@ -88,9 +93,13 @@ public sealed partial class FakeEditorSettingsScreen : ObservableObject, IEditor
         UseFastChartingInput = true,
         SyncAnchorToChordFingering = true,
         InspectorApplyStep = true,
+        KeepRocksmithRunning = true,
+        InspectorDockIndex = 1,
+        InspectorBottomLayoutIndex = 3,
         KeepPowerChordNames = true,
         NameOnlyFirstChordInHandShape = true,
         LyricSpanPhraseGap = true,
+        CheckLyrics = true,
         StringOrderIndex = 1,
         Timeline2DLaneTint = true,
         DefaultCharterName = "Alex"
@@ -100,6 +109,10 @@ public sealed partial class FakeEditorSettingsScreen : ObservableObject, IEditor
     public static FakeEditorSettingsScreen Milliseconds() => new() { MinNoteDistanceModeIndex = 0, MinNoteDistanceMs = 25 };
 
     public bool IsMinNoteDistanceInMilliseconds => MinNoteDistanceModeIndex == 0;
+
+    public IReadOnlyList<string> InspectorBottomLayoutNames { get; } = ["Classic", "A · Flow", "B · Split", "C · Dense table", "D · Hybrid"];
+
+    public IReadOnlyList<string> InspectorSideLayoutNames { get; } = ["Classic", "A · Stack"];
 
     public IReadOnlySet<string> HiddenKeys { get; } = new HashSet<string>();
 }

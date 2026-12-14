@@ -3,6 +3,7 @@ using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Panels;
 
@@ -27,7 +28,7 @@ public sealed class ChordTemplateEditPlannerTests
         var config = new FakeConfigurationService();
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), _state, config, FakeLocalization.KeysOnly());
         var editor = new ChartEditorViewModel(_state, transport, _history, _selection, new TempoService(logger),
-            new TrackContextRegistry(_state, _selection), FakeLocalization.KeysOnly());
+            new TrackContextRegistry(_state, _selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         _planner = new ChordTemplateEditPlanner(editor, _history, new FingeringGenerationService(), config, logger);
     }
 

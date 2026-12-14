@@ -76,7 +76,7 @@ public sealed class LiveTuningDriftMonitor
             return double.NaN;
         }
 
-        var midi = 69.0 + 12.0 * Math.Log2(frequencyHz / 440.0);
+        var midi = DbMath.HzToMidi(frequencyHz);
         return (midi - Math.Round(midi)) * 100.0;
     }
 
@@ -100,6 +100,17 @@ public sealed class LiveTuningDriftMonitor
     /// <returns>The offset folded into −50..+50 ¢.</returns>
     public static double NearestSemitoneResidual(double centOffset) =>
         centOffset - 100.0 * Math.Round(centOffset / 100.0, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    ///     Both halves of a check in one call, for a caller that owns the capture
+    ///     tap: when a check is due at <paramref name="nowMs" /> it fills the window
+    ///     from <paramref name="capture" /> and answers with the new hint, or null
+    ///     when no check was due or nothing changed. The windowed read is
+    ///     non-destructive: any number of them can coexist with the single
+    ///     streaming detection consumer, so this never starves it.
+    /// </summary>
+    public string? Poll(double nowMs, int sampleRate, ILiveInputCapture capture) =>
+        BeginCheck(nowMs, sampleRate) is { } window ? CompleteCheck(capture.ReadInputCaptureWindow(window)) : null;
 
     /// <summary>
     ///     First half of a check. Null when no check is due at <paramref name="nowMs" />

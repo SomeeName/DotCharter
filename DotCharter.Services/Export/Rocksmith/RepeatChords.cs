@@ -57,7 +57,8 @@ public static class RepeatChords
     public static Dictionary<Chord, RepeatChordVerdict> Explain(IEnumerable<ChordTemplate> templates,
         IList<GuitarNote> notes, IList<Chord> chords, IList<HandShape> handShapes, IList<BeatMarker> beats)
     {
-        var ids = RsChordTemplateExport.Build(templates, [chords], handShapes);
+        var list = templates as IReadOnlyList<ChordTemplate> ?? [.. templates];
+        var ids = RsChordTemplateExport.Build(list, [chords], handShapes);
         var verdicts = RsChordDensity.Explain(notes, chords, handShapes, beats, ids.IndexFor);
         var landed = LinkLandingBreakup.LandedChords(notes, chords);
 
@@ -76,6 +77,38 @@ public static class RepeatChords
                 verdicts[chord] = new RepeatChordVerdict(RepeatChordReason.ForcedNoNotes);
         }
 
+        NameOnlyDifferences(list, chords, verdicts);
         return verdicts;
+    }
+
+    /// <summary>
+    ///     A <see cref="RepeatChordReason.DifferentTemplate" /> whose two templates are the same grip under two names
+    ///     becomes <see cref="RepeatChordReason.SameGripOtherName" />, so the inspector says why.
+    /// </summary>
+    private static void NameOnlyDifferences(IReadOnlyList<ChordTemplate> templates, IList<Chord> chords,
+        Dictionary<Chord, RepeatChordVerdict> verdicts)
+    {
+        var byId = new Dictionary<int, ChordTemplate>();
+        foreach (var template in templates) byId.TryAdd(template.Id, template);
+        Chord? previous = null;
+        foreach (var chord in chords.Where(c => !LinkLandingBreakup.IsSplit(c)).OrderBy(c => c.Position))
+        {
+            if (previous != null && verdicts.TryGetValue(chord, out var verdict) && verdict.Reason == RepeatChordReason.DifferentTemplate
+                && byId.TryGetValue(chord.TemplateId, out var mine) && byId.TryGetValue(previous.TemplateId, out var theirs)
+                && SameGripOtherName(mine, theirs))
+            {
+                verdicts[chord] = new RepeatChordVerdict(RepeatChordReason.SameGripOtherName);
+            }
+
+            previous = chord;
+        }
+    }
+
+    private static bool SameGripOtherName(ChordTemplate a, ChordTemplate b)
+    {
+        if (string.Equals(a.Name, b.Name, StringComparison.Ordinal)) return false;
+        var renamed = a.Clone();
+        renamed.Name = b.Name;
+        return renamed.Equals(b);
     }
 }

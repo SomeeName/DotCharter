@@ -4,7 +4,6 @@ using DotCharter.Presentation.Dialogs;
 using DotCharter.Services.Diagnostics;
 using DotCharter.UI.ViewModels.Dialogs;
 using DotCharter.UI.ViewModels.Onboarding;
-using DotCharter.UI.Views.Shell;
 
 namespace DotCharter.UI.ViewModels.Shell;
 
@@ -36,12 +35,10 @@ public sealed class AppDialogService : ObservableObject, IAppDialogService
         OnboardingWizardViewModel onboarding,
         MessageDialogViewModel message,
         IUsageTracker? usage = null,
-        IDialogs? hosted = null,
-        ScreenCatalog? catalog = null)
+        IDialogs? hosted = null)
     {
         _usage = usage;
         Hosted = hosted ?? new DialogsSlot();
-        _hostedIds = catalog?.Entries.Where(e => e.Kind == ScreenKind.Dialog).Select(e => e.UsageId).ToList() ?? [];
         Hosted.Changed += OnHostedDialogChanged;
         Onboarding = onboarding;
         Message = message;
@@ -98,7 +95,7 @@ public sealed class AppDialogService : ObservableObject, IAppDialogService
     private readonly Dictionary<string, long> _openedAtUtcTicks = new(StringComparer.Ordinal);
 
     /// <summary>The report needs what EXISTS to name what was never opened.</summary>
-    public IReadOnlyList<string> KnownDialogIds => [.. AllDialogs.Select(DialogId), .. _hostedIds];
+    public IReadOnlyList<string> KnownDialogIds => [.. AllDialogs.Select(DialogId)];
 
     private static string DialogId(IDialogViewModel dialog)
     {
@@ -132,8 +129,6 @@ public sealed class AppDialogService : ObservableObject, IAppDialogService
         legacy.RequestClose();
         return DialogId(legacy);
     }
-
-    private readonly IReadOnlyList<string> _hostedIds;
 
     /// <summary>The hosted dialogs' opens and closes, counted like the legacy ones' IsOpen edges.</summary>
     private void OnHostedDialogChanged(object? sender, DialogChange change)

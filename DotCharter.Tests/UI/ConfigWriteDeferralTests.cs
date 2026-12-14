@@ -140,7 +140,7 @@ public sealed class ConfigWriteDeferralTests
         Assert.Contains("GetService<IConfigurationService>())?.Flush()", terminate, StringComparison.Ordinal);
 
         var clean = BodyAfter(source,
-            source.IndexOf("private void ShutdownServices()", StringComparison.Ordinal));
+            source.IndexOf("internal static void ShutdownServices(IDisposable? container)", StringComparison.Ordinal));
         Assert.NotNull(clean);
         Assert.Contains("GetService<IConfigurationService>()", clean, StringComparison.Ordinal);
         Assert.Contains("config?.Flush()", clean, StringComparison.Ordinal);
@@ -160,16 +160,16 @@ public sealed class ConfigWriteDeferralTests
         var terminate = BodyAfter(source,
             source.IndexOf("public static void TerminateNow()", StringComparison.Ordinal));
         Assert.NotNull(terminate);
-        Assert.Contains("FlushChartSynthInstruments(_chartSynthInstruments,", terminate, StringComparison.Ordinal);
+        Assert.Contains("FlushChartSynthInstruments(ChartSynthInstruments,", terminate, StringComparison.Ordinal);
 
         var clean = BodyAfter(source,
-            source.IndexOf("private void ShutdownServices()", StringComparison.Ordinal));
+            source.IndexOf("internal static void ShutdownServices(IDisposable? container)", StringComparison.Ordinal));
         Assert.NotNull(clean);
         Assert.Contains("FlushChartSynthInstruments(instruments,", clean, StringComparison.Ordinal);
 
         var start = StripCommentsAndStrings(UiSourceTree.ReadAllText(
-            UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "App.axaml.cs"))));
-        Assert.Contains("_chartSynthInstruments = Services.GetRequiredService<", start, StringComparison.Ordinal);
+            UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "AppStartupSequence.cs"))));
+        Assert.Contains("AppShutdown.ChartSynthInstruments = services.GetRequiredService<", start, StringComparison.Ordinal);
     }
 
     // ---- helpers ---------------------------------------------------------------

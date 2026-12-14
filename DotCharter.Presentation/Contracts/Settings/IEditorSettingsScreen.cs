@@ -21,6 +21,24 @@ public interface IEditorSettingsScreen : INotifyPropertyChanged
     /// <summary>The note inspector's edits wait for its Apply (a draft) instead of being written at once. Off by default.</summary>
     bool InspectorApplyStep { get; set; }
 
+    /// <summary>The Rocksmith started for the tone preview keeps running when DotCharter closes, so the next preview starts in about a second. Off by default.</summary>
+    bool KeepRocksmithRunning { get; set; }
+
+    /// <summary>Where the Inspector sits: 0 the bottom dock, 1 the side. Saving moves it there.</summary>
+    int InspectorDockIndex { get; set; }
+
+    /// <summary>The bottom dock's layout, an index into <see cref="InspectorBottomLayoutNames" /> (0 is Classic).</summary>
+    int InspectorBottomLayoutIndex { get; set; }
+
+    /// <summary>The side dock's layout, an index into <see cref="InspectorSideLayoutNames" /> (0 is Classic).</summary>
+    int InspectorSideLayoutIndex { get; set; }
+
+    /// <summary>Classic, then each Inspector v2 layout built for the bottom dock, as the picker names them.</summary>
+    IReadOnlyList<string> InspectorBottomLayoutNames { get; }
+
+    /// <summary>Classic, then each Inspector v2 layout built for the side dock.</summary>
+    IReadOnlyList<string> InspectorSideLayoutNames { get; }
+
     bool AutoNameNewChords { get; set; }
 
     bool SuppressDoubleStopChordNames { get; set; }
@@ -44,6 +62,9 @@ public interface IEditorSettingsScreen : INotifyPropertyChanged
     bool LyricSpanWordGap { get; set; }
 
     bool LyricSpanPhraseGap { get; set; }
+
+    /// <summary>Check lyrics: off (the default) leaves the lyric style warnings out of every list of findings.</summary>
+    bool CheckLyrics { get; set; }
 
     /// <summary>0 milliseconds, 1 a fraction of a measure, 2 a fraction of a beat.</summary>
     int MinNoteDistanceModeIndex { get; set; }

@@ -51,6 +51,7 @@ public static class GhostGems
     ///     hand shape covering it (one is added over the sound when none does).
     /// </summary>
     public static GhostGemPlan Ghost(
+        IChordNamingPolicy policy,
         Arrangement arrangement,
         ChartLevel level,
         IReadOnlyCollection<GuitarNote> notes,
@@ -102,7 +103,7 @@ public static class GhostGems
             var next = chord.Clone();
             next.ChordNotes = [.. kept.Select(cn => cn.Clone())];
             var current = arrangement.FindChordTemplate(chord.TemplateId);
-            next.TemplateId = ChordTemplateResolver.Resolve(arrangement, ChordTemplateResolver.FretsOf(next),
+            next.TemplateId = ChordTemplateResolver.Resolve(policy, arrangement, ChordTemplateResolver.FretsOf(next),
                 ArpeggioFlavour.Of(current), null, work.Minted, songStyle).Id;
             chordTargets.Add(chord);
             chordNew.Add(next);

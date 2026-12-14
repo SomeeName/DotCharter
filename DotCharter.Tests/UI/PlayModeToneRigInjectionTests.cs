@@ -27,20 +27,23 @@ public sealed class PlayModeToneRigInjectionTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "DotCharterTests", Guid.NewGuid().ToString("N"));
 
-    /// <summary>The whole class (every <c>PlayModeViewModel*.cs</c> partial) and the
-    /// extracted collaborators — the rig, the settings modal, Song Select's list and the results board and listen-back: a lookup
+    /// <summary>The class and its collaborators — the run start and control, the rig, the settings modal, Song Select's list and the results board and listen-back: a lookup
     /// through the locator is a hidden dependency.</summary>
     [Fact]
     public void PlayMode_NeverReachesForTheServiceLocator()
     {
         var folder = UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "PlayMode"));
         var files = UiSourceTree.GetFiles(folder, "PlayModeViewModel*.cs")
+            .Append(Path.Combine(folder, "LaunchScreenViewModel.cs"))
+            .Append(Path.Combine(folder, "GetReadyViewModel.cs"))
             .Append(Path.Combine(folder, "PlayModeToneRigViewModel.cs"))
             .Append(Path.Combine(folder, "PlayModeSettingsViewModel.cs"))
             .Append(Path.Combine(folder, "SongSelectViewModel.cs"))
             .Append(Path.Combine(folder, "RunResultsViewModel.cs"))
             .Append(Path.Combine(folder, "RunListenBackViewModel.cs"))
             .Append(Path.Combine(folder, "IPlayModeSettingsHost.cs"))
+            .Append(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Presentation", "Screens", "PlayMode", "RunStarter.cs"))
+            .Append(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Presentation", "Screens", "PlayMode", "RunController.cs"))
             .OrderBy(f => f, StringComparer.Ordinal)
             .ToArray();
 
@@ -166,7 +169,7 @@ public sealed class PlayModeToneRigInjectionTests : IDisposable
         vm.ToneRig.UseRigForTests(TestRigBuilders.Pedalboard(new FakeDspChainService(), new FakeDspTonePresetService(), FakeLocalization.English()));
         vm.ToneRig.IsPedalboardOpen = true;
 
-        Assert.True(vm.TryCloseOverlay());
+        Assert.True(vm.Run.TryCloseOverlay());
         Assert.False(vm.ToneRig.IsPedalboardOpen);
     }
 

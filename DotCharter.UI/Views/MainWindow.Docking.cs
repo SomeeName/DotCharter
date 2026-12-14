@@ -56,21 +56,22 @@ public partial class MainWindow
                 Id = "Inspector",
                 Title = LocalizationService.Instance["Menu_PanelInspector"],
                 Context = vm.Inspector,
-                IsVisible = () => vm.IsInspectorVisible,
-                SetVisible = v => vm.IsInspectorVisible = v,
-                SetFloating = f => vm.IsInspectorFloating = f
+                IsVisible = () => vm.Panels.IsInspectorVisible,
+                SetVisible = v => vm.Panels.IsInspectorVisible = v,
+                SetFloating = f => vm.Panels.IsInspectorFloating = f
             },
             // Stem Mixer and Riff Library are not panes here. They are
             // INSPECTOR TABS (a second tab strip is pointless) - the Stem Mixer pane would duplicate the Mixer tab
             // outright, and the riff library is the same kind of surface as the
             // other tabs. The View-menu items, the palette entries and the
             // keybind all SELECT the tab instead of showing
-            // a pane. See MainWindowViewModel.IsStemMixerVisible /
+            // a pane. See EditorPanelLayout.IsStemMixerVisible /
             // IsPhraseCatalogVisible and InspectorViewModel.RiffLibraryTabIndex.
         };
 
         _dockController = new DockLayoutController(BottomDock, bottomPanes) { FloatingWindowCreated = PrepareDockWindow };
         _dockController.Rebuild();
+        InspectorChromeLayoutMenu.Wire(_dockController, vm.Panels.SideInspector);
 
         var topPanes = new List<DockPaneDefinition>
         {
@@ -79,9 +80,9 @@ public partial class MainWindow
                 Id = "SheetMusic",
                 Title = LocalizationService.Instance["Menu_PanelSheetMusic"],
                 Context = vm.SheetMusicPane,
-                IsVisible = () => vm.IsSheetMusicVisible,
-                SetVisible = v => vm.IsSheetMusicVisible = v,
-                SetFloating = f => vm.IsSheetMusicFloating = f
+                IsVisible = () => vm.Panels.IsSheetMusicVisible,
+                SetVisible = v => vm.Panels.IsSheetMusicVisible = v,
+                SetFloating = f => vm.Panels.IsSheetMusicFloating = f
             }
         };
 
@@ -161,7 +162,7 @@ public partial class MainWindow
     private void PersistDockLayout()
     {
         if (DataContext is not MainWindowViewModel vm) return;
-        if (!Layout.ShellGeometryPersistPolicy.MayPersistDockPanes(vm.IsGameplayPresentation)) return;
+        if (!Layout.ShellGeometryPersistPolicy.MayPersistDockPanes(vm.Panels.IsGameplayPresentation)) return;
         var state = new DockLayoutState();
         _dockController?.CaptureState(state);
         _topDockController?.CaptureState(state);

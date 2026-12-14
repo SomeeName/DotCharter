@@ -63,8 +63,10 @@ public sealed class StemIsolatorTests : IDisposable
             for (var i = 0; i < stemNames.Length; i++)
             {
                 var path = Path.Combine(outputDirectory, stemNames[i] + ".wav");
-                // Each stem gets its own pitch so a test can tell which one it got.
-                WriteWav(path, Tone(220 * (i + 1), 6.0), 48_000);
+                // Each stem gets its own pitch so a test can tell which one it got, and the
+                // input's length, as a real separator's stems have: a cache entry whose stems
+                // disagree in length with their audio is a miss.
+                WriteWav(path, Tone(220 * (i + 1), StemLengthCheck.ProbeSeconds(inputAudioPath) ?? 6.0), 48_000);
                 tracks.Add(new StemTrack { Name = stemNames[i], Path = path });
             }
 

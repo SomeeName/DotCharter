@@ -199,7 +199,7 @@ public sealed class LiveInputRoutingWiringTests
             .OrderBy(f => f, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(["JuceAudioPlaybackService.PlayerRouting.cs"], writers);
+        Assert.Equal(["LiveInputRouting.cs"], writers);
     }
 
     /// <summary>
@@ -221,7 +221,7 @@ public sealed class LiveInputRoutingWiringTests
     public void TheConfigApplyIsWhatSetsTheBaseline()
     {
         var source = SourceText.StripComments(UiSourceTree.ReadAllText(Path.Combine(
-            TestPaths.RepoRoot(), "DotCharter.Tone", "Audio", "JuceAudioPlaybackService.EngineConfig.cs")));
+            TestPaths.RepoRoot(), "DotCharter.Tone", "Audio", "JuceAudioPlaybackService.cs")));
 
         Assert.Contains("SetLiveInputBaseline(LiveInputSeatLayout.FromInputConfig(config, inputCount))", source);
     }

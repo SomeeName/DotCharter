@@ -69,7 +69,7 @@ public sealed class CuratedSettingsViewModelTests
     }
 
     [Fact]
-    public void Edits_WaitForSave_AndCancelPutsThemBack()
+    public async Task Edits_WaitForSave_AndCancelPutsThemBack()
     {
         using var provider = SettingsModuleTests.Build();
         using var scope = provider.CreateScope();
@@ -79,7 +79,7 @@ public sealed class CuratedSettingsViewModelTests
         window.Closed += (_, _) => closed++;
         var before = config.LoadAppConfig().GameplayMetronomeEnabled;
 
-        window.Open();
+        await OpenSettledAsync(window);
         var play = (PlaySettingsViewModel)window.PlayTab!;
         play.GameplayMetronomeEnabled = !before;
         Assert.True(window.HasUnsavedChanges);
@@ -90,7 +90,7 @@ public sealed class CuratedSettingsViewModelTests
         Assert.Equal(before, play.GameplayMetronomeEnabled);
         Assert.Equal(before, config.LoadAppConfig().GameplayMetronomeEnabled);
 
-        window.Open();
+        await OpenSettledAsync(window);
         play.GameplayMetronomeEnabled = !before;
         window.SaveCommand.Execute(null);
         Assert.Equal(2, closed);
@@ -146,6 +146,19 @@ public sealed class CuratedSettingsViewModelTests
         localization.SwitchTo("de-DE");
 
         Assert.Contains(nameof(CuratedSettingsViewModel.UnsavedChangesText), raised);
+    }
+
+    /// <summary>
+    ///     Opens the window and waits for the Audio tab's device probe to land. The test dispatcher runs posted work
+    ///     inline, so the probe's landing runs on a pool thread and moves the device rows while this thread reads the
+    ///     unsaved count: Save could rebaseline mid-landing and still count the rows as an edit (#1214). The real app
+    ///     lands the probe on the UI thread, so only the test needs to wait.
+    /// </summary>
+    private static async Task OpenSettledAsync(CuratedSettingsViewModel window)
+    {
+        window.Open();
+        var audio = (AudioSettingsViewModel)window.AudioTab!;
+        await BoundedWait.ForAsync(audio.DeviceProbe, "the Audio tab's device probe", TestContext.Current.CancellationToken);
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

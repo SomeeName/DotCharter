@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3NextUpView"
+             x:DataType="vm:InspectorViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The v3 Next up section with nothing selected: the next task as a headline, why it matters, then Show first
+         problem (the queue's own triage for it) and Auto-fill fingerings & names. -->
+    <StackPanel x:Name="V3NextUp" Spacing="6">
+        <TextBlock x:Name="V3NextUpTitle" Text="{Binding NextTask.Title}" FontSize="{StaticResource V3Size13}" FontWeight="Bold" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding NextTask.Detail}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" />
+        <WrapPanel ItemSpacing="6" LineSpacing="6">
+            <Button x:Name="V3NextUpShow" Theme="{StaticResource V3Button}" Classes="bt p" Content="{localization:Loc InspectorV3_NextUp_Show}"
+                    AutomationProperties.Name="{localization:Loc InspectorV3_NextUp_Show}" ToolTip.Tip="{localization:Loc Inspector_Task_FixNextTip}"
+                    Command="{Binding NextTask.FixNextCommand}" IsEnabled="{Binding NextTask.HasTask}" />
+            <Button x:Name="V3NextUpAutoFill" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV3_NextUp_AutoFill}"
+                    AutomationProperties.Name="{localization:Loc InspectorV3_NextUp_AutoFill}"
+                    ToolTip.Tip="{localization:Loc ChordTemplate_GenerateAllFingeringsTip}"
+                    Command="{Binding ChordTemplateEditor.GenerateAllFingeringsCommand}" />
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

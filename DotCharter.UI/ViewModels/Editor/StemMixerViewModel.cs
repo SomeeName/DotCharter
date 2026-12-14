@@ -587,10 +587,14 @@ public partial class StemMixerViewModel : ViewModelBase, IDisposable
         // twice unless guarded — and an engine load is the expensive half (six 183 s stems
         // measured at ~37 s per pass, so the whole project
         // would wait 75 s). The tracks above are rebuilt regardless (cheap); the
-        // engine is asked only when the resolved (name, path, offset) sequence differs
+        // engine is asked only when the resolved (name, path, offset, file stamp) sequence differs
         // from what it already holds for this project.
+        // The file's size and write time are part of it: a re-separation rewrites the
+        // same paths, and the engine must load the new files.
+        var stamps = probe.Stamps;
         var signature = string.Join("\n", requests.Select(r =>
-            r.Name + "\0" + r.Path + "\0" + r.OffsetMs.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
+            r.Name + "\0" + r.Path + "\0" + r.OffsetMs.ToString("R", System.Globalization.CultureInfo.InvariantCulture) +
+            "\0" + (stamps != null && stamps.TryGetValue(r.Path, out var stamp) ? stamp : string.Empty)));
         var engineHasThisSet = ReferenceEquals(_loadedStemsProject, project) &&
                                _loadedStemsSignature == signature;
 

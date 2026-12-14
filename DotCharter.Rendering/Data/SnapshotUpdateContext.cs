@@ -96,6 +96,8 @@ public class SnapshotUpdateContext
     public ToneChange? HoveredTone;
     public LyricEvent? HoveredLyric;
     public LyricEvent? SelectedLyric;
+    /// <summary>Every selected syllable (the lyric row's multi-selection); <see cref="SelectedLyric"/> is one of them.</summary>
+    public IReadOnlyList<LyricEvent> SelectedLyrics = Array.Empty<LyricEvent>();
     public HashSet<(long timeMs, int stringIdx)> LinkedTargets = [];
     /// <summary>
     /// (timeMs, stringIdx) coordinates where there is an incoming note that

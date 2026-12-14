@@ -26,9 +26,12 @@ namespace DotCharter.Tests.Services.Editing.FretAnchors;
 public sealed class ChartStyleFloorTests(ITestOutputHelper output)
 {
     // Measured 2026-10-09 on the #502 tree (fixture of the same commit); fingering raised by #511's style, 571 -> 581;
-    // guitar FHP raised when a slide into a shape began starting on the finger that lands, 998 -> 1004.
-    private const int GuitarFhpFloor = 1004;
-    private const int BassFhpFloor = 992;
+    // guitar FHP raised when a slide into a shape began starting on the finger that lands, 998 -> 1004; both raised when
+    // a pitched slide always moves the generated FHP (#1417), guitar 1004 -> 1005 and bass 992 -> 999;
+    // no generated FHP change lands on a hammer-on or pull-off any more (#1546, LegatoShiftPass): guitar 1005 -> 996 (the
+    // reference charts shift on a few legato notes; the D53 rule wins), bass 999 -> 1003.
+    private const int GuitarFhpFloor = 996;
+    private const int BassFhpFloor = 1003;
     private const int GuitarFingeringFloor = 581;
 
     private static readonly Lazy<Totals> Measured = new(Measure);

@@ -30,13 +30,13 @@ Part of the Play Mode reference. Router: [../play-mode.md](../play-mode.md).
   countdown** by either route (`CancelCountdown` for Esc, `NavigateBack` for
   Back) — a countdown is reached from Retry / Restart / retry-from-section
   INSIDE a run chain, with the previous run's effects live.
-  **The drop-tuner restore is keyed on `_runAppliedPitchShift`, never on
+  **The drop-tuner restore is keyed on what the chain applied (`RunSideEffects`), never on
   `DropTuner.IsOn`** — that switch is a pre-play control `PreparePrePlay` reloads on
   every song pick, so a refused run (which lands the player straight back on the
   pre-play screen) stranded the shift the moment they picked another song.
   The tuning-match song shift follows the same shape on its own flag,
-  `_runAppliedSongTranspose`, with `_preRunSongPitchShift` captured once per run
-  chain (`UI/ViewModels/PlayMode/PlayModeTuningMatchTests`).
+  kept inside `DotCharter.Presentation/Screens/PlayMode/RunSideEffects`, with the
+  song's pre-run pitch shift captured once per run chain (`UI/ViewModels/PlayMode/PlayModeTuningMatchTests`).
 - **Play in my tuning (#312) shifts the SONG, never the frets.**
   `TuningMatchViewModel` (Get Ready's row, `GetReadyTuningMatch`) asks the pure
   `DotCharter.Tone/Audio/Tuning/TuningMatchTranspose` whether EVERY string of the

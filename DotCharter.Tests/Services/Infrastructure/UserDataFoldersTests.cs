@@ -74,8 +74,8 @@ public sealed class UserDataFoldersTests : IDisposable
     /// (<see cref="UserDataFolders.OtherProgramsLocalAppData" />), read-only.</summary>
     private static readonly string[] ReadOnlyProbes =
     [
-        "DotCharter.Tone/Ai/CodexCliToneModel.cs",
-        "DotCharter.Tone/Audio/JuceAudioPlaybackService.VstChain.cs",
+        "DotCharter.Tone.Ai/CodexCliToneModel.cs",
+        "DotCharter.Tone/Audio/Vst/VstPluginScanner.cs",
     ];
 
     [Fact]
@@ -100,21 +100,6 @@ public sealed class UserDataFoldersTests : IDisposable
         }
 
         Assert.Null(TestScopedRootOrNull());
-    }
-
-    [Fact]
-    public void WithoutTheOverride_ThePathsAreExactlyTheUserFolders()
-    {
-        if (Environment.GetEnvironmentVariable(UserDataFolders.DataRootVariable) is { Length: > 0 }) return;
-
-        Assert.False(UserDataFolders.IsRedirected);
-        Assert.Null(UserDataFolders.DescribeOverride());
-        Assert.Null(WritablePaths.RedirectedConfigRoot());
-        Assert.Null(WritablePaths.RedirectedLogRoot());
-        Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), UserDataFolders.RoamingAppData);
-        Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), UserDataFolders.LocalAppData);
-        Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DotCharter", "StemCache"),
-            StemCacheStore.DefaultRoot());
     }
 
     [Fact]
@@ -197,10 +182,14 @@ public sealed class UserDataFoldersTests : IDisposable
         Assert.Equal(ReadOnlyProbes.Order(StringComparer.Ordinal), usingProbe);
     }
 
+    // The root a test scope set, or null: the test process always runs under its
+    // own data root (TestProcessIsolation), so that one does not count.
     private static string? TestScopedRootOrNull() =>
-        Environment.GetEnvironmentVariable(UserDataFolders.DataRootVariable) is { Length: > 0 }
-            ? null
-            : UserDataFolders.DataRoot;
+        UserDataFolders.DataRoot is { } root && !string.Equals(root,
+            UserDataFolders.Normalize(Environment.GetEnvironmentVariable(UserDataFolders.DataRootVariable)),
+            StringComparison.OrdinalIgnoreCase)
+            ? root
+            : null;
 
     private sealed class NoYtDlp : IYtDlpAudioDownloader
     {
@@ -208,7 +197,7 @@ public sealed class UserDataFoldersTests : IDisposable
         public string? YtDlpPath => null;
         public string? FfmpegPath => null;
 
-        public Task<YtDlpDownloadResult> DownloadMp3Async(string videoUrl, string outputBasePathNoExtension,
+        public Task<YtDlpDownloadResult> DownloadAudioAsync(string videoUrl, string outputBasePathNoExtension,
             IProgress<double>? progress = null, CancellationToken cancellationToken = default, TimeSpan? timeout = null) =>
             throw new NotSupportedException();
     }

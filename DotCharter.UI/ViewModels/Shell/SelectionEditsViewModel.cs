@@ -105,6 +105,15 @@ public sealed partial class SelectionEditsViewModel : ObservableObject
     private void ToggleAccent() => Toggle(TechniqueSpec.Accent, h => h.ToggleSelectedAccent());
 
     [RelayCommand]
+    private void ToggleStaccato() => Toggle(TechniqueSpec.Staccato, h => h.ToggleSelectedStaccato());
+
+    [RelayCommand]
+    private void ToggleSlideIn() => Toggle(TechniqueSpec.SlideIn, h => h.ToggleSelectedSlideIn());
+
+    [RelayCommand]
+    private void ToggleLeftHandTap() => Toggle(TechniqueSpec.LeftHandTap, h => h.ToggleSelectedLeftHandTap());
+
+    [RelayCommand]
     private void ToggleIgnore() => Toggle(TechniqueSpec.Ignore, h => h.ToggleSelectedIgnore());
 
     [RelayCommand]

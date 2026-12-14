@@ -1,4 +1,6 @@
-﻿using System.Text;
+﻿using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Text;
 using LyricPhrase = DotCharter.Core.Domain.Vocals.LyricPhrase;
 using DotCharter.Services.Editing;
 using DotCharter.Tone.Audio.ChartSynth;
@@ -28,6 +30,7 @@ public class AudioPlaybackCoordinator
     private int _chordClapScanIndex;
     private int _clapScanIndex;
     private double _lastPlayheadMs;
+    private PlaybackChartSnapshot? _scanChart;
 
     // Playback-context cursors. UI-thread state, touched ONLY from
     // UpdatePlaybackContext (which the coalescing dispatcher Post runs). Nothing
@@ -125,6 +128,17 @@ public class AudioPlaybackCoordinator
     // thread that owns it.
     private double _clickScanSpeed = double.NaN;
 
+    // The chart the timer thread reads. The editor's lists belong to the
+    // UI thread, which edits them in place; reading them from the timer thread
+    // tears on an edit that lands mid-scan. The UI thread copies them into a
+    // frozen snapshot after each edit (RefreshChartSnapshot) and the timer thread
+    // reads only that copy: the copy is made once per edit, never per tick.
+    private PlaybackChartSnapshot _chart = PlaybackChartSnapshot.Empty;
+    private int _chartRefreshQueued;
+    private readonly Action _refreshQueuedChart;
+    private readonly NotifyCollectionChangedEventHandler _onChartListChanged;
+    private PlaybackChartKey _watchedLists;
+
     public AudioPlaybackCoordinator(
         IAudioPlaybackService audioService,
         IEditorTransport transport,
@@ -140,7 +154,77 @@ public class AudioPlaybackCoordinator
         _projectState = projectState;
         _loop = loop;
         _publishUiTime = PublishUiTime;
+        _refreshQueuedChart = RefreshQueuedChart;
+        _onChartListChanged = (_, _) => QueueChartRefresh();
+        _projectState.PropertyChanged += OnProjectStateChanged;
+        RefreshChartSnapshot();
         _audioService.PositionChanged += OnAudioPositionChanged;
+    }
+
+    /// <summary>The chart the timer thread reads now. Any thread.</summary>
+    public PlaybackChartSnapshot ChartSnapshot => Volatile.Read(ref _chart);
+
+    /// <summary>
+    ///     Copies the editor's chart lists for the timer thread when they changed after the last copy. UI thread only:
+    ///     it reads the lists the UI thread edits. Runs after every list change (one coalesced post), on every playhead
+    ///     publish (which catches an edit inside a list, through the chart revision) and from the constructor.
+    /// </summary>
+    public void RefreshChartSnapshot()
+    {
+        var key = PlaybackChartKey.Of(_editor);
+        if (key == Volatile.Read(ref _chart).Key) return;
+        WatchLists(key);
+        Volatile.Write(ref _chart, PlaybackChartSnapshot.Take(_editor));
+    }
+
+    // A list edit or a list swap (level or arrangement switch) queues ONE refresh
+    // behind the edit, so a bulk edit of a thousand notes copies the chart once.
+    private void QueueChartRefresh()
+    {
+        if (Interlocked.Exchange(ref _chartRefreshQueued, 1) == 0)
+            _ui.PostNormal(_refreshQueuedChart);
+    }
+
+    // Only the properties that swap a chart list: CurrentTimeMs changes 60 times a
+    // second and must not queue a copy each time.
+    private void OnProjectStateChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(ProjectState.ActiveProject):
+            case nameof(ProjectState.ActiveArrangement):
+            case nameof(ProjectState.ActiveLevel):
+            case nameof(ProjectState.PlacedNotes):
+            case nameof(ProjectState.PlacedChords):
+            case nameof(ProjectState.HandShapes):
+            case nameof(ProjectState.Anchors):
+            case nameof(ProjectState.Beats):
+                QueueChartRefresh();
+                break;
+        }
+    }
+
+    private void RefreshQueuedChart()
+    {
+        Interlocked.Exchange(ref _chartRefreshQueued, 0);
+        RefreshChartSnapshot();
+    }
+
+    private void WatchLists(PlaybackChartKey key)
+    {
+        var old = _watchedLists;
+        if (!ReferenceEquals(old.Notes, key.Notes)) Swap(old.Notes, key.Notes);
+        if (!ReferenceEquals(old.Chords, key.Chords)) Swap(old.Chords, key.Chords);
+        if (!ReferenceEquals(old.Beats, key.Beats)) Swap(old.Beats, key.Beats);
+        if (!ReferenceEquals(old.HandShapes, key.HandShapes)) Swap(old.HandShapes, key.HandShapes);
+        if (!ReferenceEquals(old.Anchors, key.Anchors)) Swap(old.Anchors, key.Anchors);
+        _watchedLists = key;
+    }
+
+    private void Swap(INotifyCollectionChanged? from, INotifyCollectionChanged? to)
+    {
+        from?.CollectionChanged -= _onChartListChanged;
+        to?.CollectionChanged += _onChartListChanged;
     }
 
     // Re-entrancy latch for the loop wrap. IAudioPlaybackService.SeekTo raises
@@ -172,28 +256,24 @@ public class AudioPlaybackCoordinator
         if (!_inLoopSeek)
             ApplyLoopStep(_loop.Tick(_audioService.RawPlayheadMs, _audioService.IsPlaying));
 
-        try
+        // One snapshot for the whole tick: every list below comes from the same edit.
+        var chart = Volatile.Read(ref _chart);
+        if ((_transport.PreviewsMidiToExternalDevice || _transport.VstEnabled || _audioService.IsVstInstrumentEnabled) &&
+            chart.Arrangement != null)
         {
-            if ((_transport.PreviewsMidiToExternalDevice || _transport.VstEnabled || _audioService.IsVstInstrumentEnabled) &&
-                _editor.ActiveArrangement != null)
-            {
-                // RAW, for the same reason as ScheduleClicks above — a MIDI NoteOn is a
-                // trigger-NOW sink, so it lands in the block the engine is WRITING, and
-                // that block carries the song audio for RawPlayheadMs. Handing it
-                // `newTime` (compensated) fired every previewed note only once raw had
-                // reached chartTime + latency, so the VSTi was heard one full output
-                // latency behind its own song — inaudible on a tight ASIO buffer,
-                // grotesque on the ~50 ms Steam-mirror device the compensation exists
-                // for. This was the last scheduling path still on the compensated axis
-                // after v0.18 converted the metronome; MidiOffsetMs let users dial the
-                // bias out by hand, which is how it survived.
-                _audioService.UpdateMidiNotes(_audioService.RawPlayheadMs, _editor.PlacedNotes, _editor.PlacedChords,
-                    _editor.ActiveArrangement, _transport.Bpm, _editor.Beats, _editor.HandShapes);
-            }
+            // RAW, for the same reason as ScheduleClicks above — a MIDI NoteOn is a
+            // trigger-NOW sink, so it lands in the block the engine is WRITING, and
+            // that block carries the song audio for RawPlayheadMs. Handing it
+            // `newTime` (compensated) fired every previewed note only once raw had
+            // reached chartTime + latency, so the VSTi was heard one full output
+            // latency behind its own song — inaudible on a tight ASIO buffer,
+            // grotesque on the ~50 ms Steam-mirror device the compensation exists
+            // for. This was the last scheduling path still on the compensated axis
+            // after v0.18 converted the metronome; MidiOffsetMs let users dial the
+            // bias out by hand, which is how it survived.
+            _audioService.UpdateMidiNotes(_audioService.RawPlayheadMs, chart.Notes, chart.Chords,
+                chart.Arrangement, _transport.Bpm, chart.Beats, chart.HandShapes);
         }
-        catch (ArgumentOutOfRangeException) { }
-        catch (IndexOutOfRangeException) { }
-        catch (InvalidOperationException) { }
 
         // The built-in chart synth (ABI v38). NOT a per-tick note feed like the
         // MIDI preview above: the feeder uploads the whole arrangement once per
@@ -201,15 +281,9 @@ public class AudioPlaybackCoordinator
         // every note natively against the song clock.
         if (_audioService is IChartSynthEngine chartSynth && chartSynth.IsChartSynthEnabled)
         {
-            try
-            {
-                _chartSynthFeeder.Tick(Environment.TickCount64, chartSynth, _editor.ActiveArrangement,
-                    _editor.PlacedNotes, _editor.PlacedChords, _editor.Beats, _editor.HandShapes, _transport.Bpm,
-                    _projectState.ActiveProject?.SynthPlayStyle);
-            }
-            catch (ArgumentOutOfRangeException) { /* chart edited mid-scan; the next check re-reads */ }
-            catch (IndexOutOfRangeException) { }
-            catch (InvalidOperationException) { }
+            _chartSynthFeeder.Tick(Environment.TickCount64, chartSynth, chart.Arrangement, chart.Notes, chart.Chords,
+                chart.Beats, chart.HandShapes, _transport.Bpm, _projectState.ActiveProject?.SynthPlayStyle,
+                chart.Anchors);
         }
 
         // Throttle UI-binding updates to ~60 Hz. The audio engine is allowed
@@ -251,20 +325,9 @@ public class AudioPlaybackCoordinator
             _audioService.ClearScheduledClicks();
         }
 
-        // Everything below indexes chart collections that the UI thread owns and
-        // mutates (ObservableCollection). We are on the audio service's timer
-        // thread: an edit landing mid-scan can invalidate a Count/indexer pair,
-        // and System.Timers.Timer SWALLOWS the resulting exception — which would
-        // abort the whole tick, so the click was dropped AND _lastPlayheadMs never
-        // advanced. Contain the damage to the scan that
-        // hit the edit: the playhead bookkeeping and the UI publish below still run.
-        try
-        {
-            ScheduleClicks(_audioService.RawPlayheadMs);
-        }
-        catch (ArgumentOutOfRangeException) { /* chart edited mid-scan; next tick re-reads */ }
-        catch (IndexOutOfRangeException) { }
-        catch (InvalidOperationException) { }
+        // Reads the frozen chart snapshot, never the editor's live lists, so an edit
+        // landing mid-scan cannot tear it.
+        ScheduleClicks(_audioService.RawPlayheadMs);
 
         // Written BEFORE anything below can re-enter this method. ApplyLoopStep's
         // seek does exactly that, and the inner frame — which is the one that
@@ -355,7 +418,8 @@ public class AudioPlaybackCoordinator
         var from = _clickScanToMs;   // exclusive: already scheduled up to here
         _clickScanToMs = horizon;
 
-        var beats = _editor.Beats;
+        var chart = ScanChart();
+        var beats = chart.Beats;
 
         if (metronome)
         {
@@ -372,8 +436,8 @@ public class AudioPlaybackCoordinator
 
         if (!claps) return;
 
-        var notes = _editor.PlacedNotes;
-        var chords = _editor.PlacedChords;
+        var notes = chart.Notes;
+        var chords = chart.Chords;
 
         while (_clapScanIndex < notes.Count &&
                notes[_clapScanIndex].Position.GetPositionMs(beats) <= from)
@@ -410,6 +474,20 @@ public class AudioPlaybackCoordinator
         }
     }
 
+    // A new snapshot (the chart was edited) holds new lists: the cursors index
+    // the old ones, so walk again from the start. The skip loops in
+    // ScheduleClicks put each cursor back past the horizon in one pass, once per edit.
+    private PlaybackChartSnapshot ScanChart()
+    {
+        var chart = Volatile.Read(ref _chart);
+        if (ReferenceEquals(chart, _scanChart)) return chart;
+        _scanChart = chart;
+        _beatScanIndex = 0;
+        _clapScanIndex = 0;
+        _chordClapScanIndex = 0;
+        return chart;
+    }
+
     private void PublishUiTime()
     {
         Interlocked.Exchange(ref _uiUpdateQueued, 0);
@@ -419,7 +497,15 @@ public class AudioPlaybackCoordinator
         // the UI-thread publish, so it is the right place to put the two back in
         // step; see TransportViewModel.SyncPlayingStateFromEngine.
         _transport.SyncPlayingStateFromEngine();
+        // An edit inside a list (a note moved) changes no list, only the chart
+        // revision: this is where the UI thread notices it during playback.
+        RefreshChartSnapshot();
         var timeMs = Volatile.Read(ref _pendingUiTimeMs);
+        // Paused, the transport's own position wins over the queued tick value: a
+        // position tick that was already running when Space paused raises its
+        // reading AFTER the pause parked the playhead, and publishing that stale
+        // value moved the stopped playhead a few ms after it had stopped.
+        if (!_audioService.IsPlaying) timeMs = _audioService.CurrentTimeMs;
         _projectState.CurrentTimeMs = timeMs;
         UpdatePlaybackContext(timeMs);
     }

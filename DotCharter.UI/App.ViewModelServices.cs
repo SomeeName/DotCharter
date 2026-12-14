@@ -21,9 +21,9 @@ using SongBrowserViewModel = DotCharter.UI.ViewModels.Panels.SongBrowserViewMode
 
 namespace DotCharter.UI;
 
-public partial class App
+internal static class AppViewModelServices
 {
-    private static void AddViewModelServices(IServiceCollection services)
+    internal static void AddViewModelServices(IServiceCollection services)
     {
         // Main UI Panels (Singletons are fine here because they exist permanently)
         services.AddSingleton<StemSeparationViewModel>();
@@ -141,12 +141,7 @@ public partial class App
         services.AddSingleton<SheetMusicPaneViewModel>();
         services.AddSingleton<MultiTrackOverlayViewModel>();
         ViewModels.Panels.ChordShapeEditingModule.Register(services);
-        services.AddSingleton<ViewModels.Editor.Inspector.AnnotationsInspectorViewModel>();
-        services.AddSingleton<ViewModels.Editor.Inspector.ExportReadinessViewModel>();
-        services.AddSingleton<ViewModels.Editor.Inspector.InspectorIssuesViewModel>();
-        services.AddSingleton<ViewModels.Editor.Inspector.HandShapeEditorViewModel>();
-        services.AddSingleton<ViewModels.Editor.Inspector.StringMaskViewModel>();
-        services.AddSingleton<InspectorViewModel>();
+        services.AddInspector();
         services.AddSingleton<SongOverviewViewModel>();
         services.AddSingleton<SongBrowserViewModel>();
 
@@ -204,7 +199,7 @@ public partial class App
     // File > New project: the hosted dialog's tag + name sources, the silence bake
     // (a delegate so tests fake it without the CLI tools), the creator that runs on
     // the dialog's answer, and the launcher that chains the two.
-    private static void AddNewProjectServices(IServiceCollection services)
+    internal static void AddNewProjectServices(IServiceCollection services)
     {
         services.AddSingleton<DotCharter.Services.Session.CoverArt.ICoverImages, DotCharter.Services.Session.CoverArt.CoverImages>();
         services.AddSingleton<DotCharter.Services.Session.INewProjectSources, DotCharter.Services.Session.NewProjectSources>();
@@ -223,9 +218,10 @@ public partial class App
         });
         services.AddSingleton<DotCharter.Services.Session.NewProjectCreator>();
         services.AddSingleton<NewProjectLauncher>();
+        services.AddSingleton<AudioAttachFlow>();
     }
 
-    private static void AddKeybindServices(IServiceCollection services)
+    internal static void AddKeybindServices(IServiceCollection services)
     {
         // Keybinds
         services.AddSingleton<ChartKeybindHandler>(sp =>
@@ -255,7 +251,7 @@ public partial class App
     }
 
     /// <summary>Play Mode, its settings modal and setlists, and the live settings Settings ▸ Play shares with it.</summary>
-    private static void AddPlayModeViewModels(IServiceCollection services)
+    internal static void AddPlayModeViewModels(IServiceCollection services)
     {
         // The Play Mode settings modal: one per process, like Play Mode,
         // which takes it as `Settings` and attaches itself as its host.
@@ -286,7 +282,7 @@ public partial class App
     }
 
     /// <summary>The chart editor's tone surfaces: the rig overlay, Preview tones (and its Rocksmith target), the tuner readout.</summary>
-    private static void AddToneRigViewModel(IServiceCollection services) =>
+    internal static void AddToneRigViewModel(IServiceCollection services) =>
         services.AddSingleton<ToneRigViewModel>(sp => new ToneRigViewModel(
             sp.GetRequiredService<ProjectState>(),
             sp.GetRequiredService<TransportViewModel>(),

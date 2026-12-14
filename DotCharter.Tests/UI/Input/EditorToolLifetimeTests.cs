@@ -2,6 +2,7 @@
 using DotCharter.UI.Input;
 using DotCharter.UI.Input.Tools;
 using Microsoft.Extensions.DependencyInjection;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.Input;
 
@@ -122,7 +123,7 @@ public sealed class EditorToolLifetimeTests
         using var provider = services.BuildServiceProvider();
         // Only _services is exercised here; the rest of the factory's graph is
         // not reachable from CreateToolScope.
-        var factory = new TimelineInteractionFactory(provider, null!, null!, history, null!, null!, new DotCharter.UI.Controls.Layers.PinnedLabelHitRegistry());
+        var factory = new TimelineInteractionFactory(provider, null!, null!, history, null!, null!, new DotCharter.UI.Controls.Layers.PinnedLabelHitRegistry(), FixedChordNamingPolicy.Default);
 
         var scoped = ResolveThroughDisposedScopes(factory, 100);
         var rooted = ResolveFromRoot(provider);

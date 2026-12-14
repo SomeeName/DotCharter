@@ -9,9 +9,10 @@
 /// </summary>
 internal interface IDspNativeInterop
 {
-    /// <summary>The native <c>dca_engine*</c> the chain ops target. Zero until
-    /// the audio engine is attached at integration time; while zero every
-    /// engine-scoped op fails safely (the static catalogue still works).</summary>
+    /// <summary>The attached engine's identity token
+    /// (<see cref="IDspChainService.EngineToken" />), never a native pointer.
+    /// Zero until the audio engine is attached at integration time; while zero
+    /// every engine-scoped op fails safely (the static catalogue still works).</summary>
     nint EngineHandle { get; set; }
 
     /// <summary>
@@ -23,9 +24,8 @@ internal interface IDspNativeInterop
     ///     through freed native memory.
     ///     <para>
     ///         It does not replace <see cref="EngineHandle" />: the handle is
-    ///         still the IDENTITY token the chain service compares to decide
-    ///         whether its managed mirror survives a re-attach, and it is still
-    ///         what the metering facade addresses. Both are written together,
+    ///         the IDENTITY token the chain service compares to decide whether
+    ///         its managed mirror survives a re-attach. Both are written together,
     ///         under the chain service's gate. A handle with no engine behind it
     ///         means "not attached" to every engine-scoped op.
     ///     </para>

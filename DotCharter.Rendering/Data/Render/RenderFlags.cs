@@ -1,7 +1,7 @@
 namespace DotCharter.Rendering.Data.Render;
 
 [Flags]
-public enum NoteFlags : ushort
+public enum NoteFlags : uint
 {
     None = 0,
     HasSlide = 1 << 0,
@@ -29,7 +29,22 @@ public enum NoteFlags : ushort
     RampIn = 1 << 12,
     /// <summary>A sound whose vibrato / tremolo the linked note after it does not
     /// have: the wobble eases out so the tails join.</summary>
-    RampOut = 1 << 13
+    RampOut = 1 << 13,
+    /// <summary>The sound (or its chord) carries the staccato mark. The 2D timeline draws it; the 3D preview shows
+    /// only the accent Rocksmith gets for it (<see cref="Accent" />).</summary>
+    Staccato = 1 << 14,
+    /// <summary>The note (or, on a chord note, its chord) carries the accent mark as written. <see cref="Accent" /> is
+    /// the accent Rocksmith gets, which a staccato also turns on: the 3D preview draws that one, the 2D timeline this
+    /// one, so the editor shows a staccato-only note without an accent ring.</summary>
+    WrittenAccent = 1 << 15,
+    /// <summary>The sound carries the left-hand tap mark. The 2D timeline draws it; the 3D preview shows the hammer-on
+    /// Rocksmith gets for it (the snapshot's <c>Hopo</c> is Rocksmith's, <c>RocksmithMarks.Hopo</c>).</summary>
+    LeftHandTap = 1 << 16,
+
+    /// <summary>The sound carries the pick-scrape mark. The snapshot's other fields already hold what Rocksmith gets
+    /// for it (tap, tremolo, an unpitched slide, no mute) for the 3D preview; the 2D timeline draws the mark instead
+    /// of the tap and the tremolo.</summary>
+    PickScrape = 1 << 17
 }
 
 [Flags]

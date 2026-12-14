@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using DotCharter.Localization;
+using DotCharter.Services.Editing.ChordShapes;
 using SkiaSharp;
 
 namespace DotCharter.Services.Export.Sheet;
@@ -19,7 +20,7 @@ public enum SheetPageFormat
 /// strip uses (rendered here in PAGE layout so systems wrap at barlines), drawn
 /// into a <see cref="SKDocument"/> PDF via SkiaSharp — no extra dependency.
 /// </summary>
-public sealed class SheetPdfExporter(ILocalizationService localization)
+public sealed class SheetPdfExporter(ILocalizationService localization, IChordNamingPolicy policy)
 {
     // 1 pt = 1/72 inch. Half-inch margins; a slightly deeper top margin on page 1
     // is added by the title block itself.
@@ -120,7 +121,7 @@ public sealed class SheetPdfExporter(ILocalizationService localization)
         // well as into the body, so an export cancelled before it starts does no
         // work at all.
         var export = await Task.Run(
-            () => AlphaTexExporter.Export(project, arrangement, level, beats), cancellationToken)
+            () => AlphaTexExporter.Export(policy, project, arrangement, level, beats), cancellationToken)
             .ConfigureAwait(false);
         var result = await new SheetMusicRenderer()
             .RenderPagedAsync(export.AlphaTex, contentW * RenderOversample, 1.1, staves, cancellationToken,

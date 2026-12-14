@@ -1,6 +1,6 @@
 using System.Globalization;
 using DotCharter.Services.Editing.Highway;
-using DotCharter.UI.ViewModels.Shell;
+using DotCharter.Presentation.Screens.Editor;
 
 namespace DotCharter.Tests.UI;
 

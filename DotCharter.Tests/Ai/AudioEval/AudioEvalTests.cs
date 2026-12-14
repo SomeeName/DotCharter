@@ -170,7 +170,7 @@ public sealed class AudioEvalTests
         }
 
         using var host = new NullDeviceRigHost();
-        Assert.SkipUnless(host.IsAvailable, "native DSP ABI not loadable: " + host.Describe());
+        NativeRequirement.SkipWhenUnavailable(!host.IsAvailable, "native DSP ABI not loadable: " + host.Describe());
 
         var renderer = new RigRenderer(host);
         var similarity = new ToneSimilarity();

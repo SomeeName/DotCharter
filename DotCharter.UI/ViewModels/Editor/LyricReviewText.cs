@@ -10,7 +10,8 @@ internal static class LyricReviewText
         (LyricReviewReason.CapHit, "Inspector_Lyrics_ReviewCapHit"),
         (LyricReviewReason.Compressed, "Inspector_Lyrics_ReviewCompressed"),
         (LyricReviewReason.Gap, "Inspector_Lyrics_ReviewGap"),
-        (LyricReviewReason.Repaired, "Inspector_Lyrics_ReviewRepaired")
+        (LyricReviewReason.Repaired, "Inspector_Lyrics_ReviewRepaired"),
+        (LyricReviewReason.Unplaced, "Inspector_Lyrics_ReviewUnplaced")
     ];
 
     internal static string Format(LyricEvent? lyric, ILocalizationService localization)

@@ -31,7 +31,7 @@ public sealed class SandboxNonBlockingCallTests
         // Call on a thread of our own: a blocking implementation parks THAT
         // thread, and the detector below fails instead of hanging the run.
         var caller = Task.Factory.StartNew(
-            () => svc.SendSandboxEditorToggleAsync(child, "slot-1", open: false),
+            () => svc.Plugins.SendSandboxEditorToggleAsync(child, "slot-1", open: false),
             Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         var returned = await Task.WhenAny(caller, Task.Delay(Detector, Ct));
         Assert.True(returned == caller,
@@ -68,7 +68,7 @@ public sealed class SandboxNonBlockingCallTests
         var child = new FakeChannel();
         child.Reply.SetException(new IOException("VST sandbox process exited."));
 
-        await svc.SendSandboxEditorToggleAsync(child, "slot-2", open: false).WaitAsync(Detector, Ct);
+        await svc.Plugins.SendSandboxEditorToggleAsync(child, "slot-2", open: false).WaitAsync(Detector, Ct);
 
         Assert.Contains(logger.Entries, e =>
             e.Message.Contains("Sandbox editor hide(slot-2) failed", StringComparison.Ordinal)

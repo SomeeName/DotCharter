@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3SetAllView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The v3 "Set on all" section: which sounds it reaches, then a value per technique or Keep, then the flags. -->
+    <UserControl.DataTemplates>
+        <!-- A row: its label beside the choices, the choices under it when the line is too short, as the design's
+             wrapping rows do; every choice keeps its whole caption. -->
+        <DataTemplate x:DataType="v2:SoundChoiceRow">
+            <v3:InspectorV3WrapRow MinHeight="28">
+                <TextBlock Width="64" Text="{Binding Caption}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                <Border v3:InspectorV3WrapRow.Grows="True" MaxWidth="440" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0">
+                    <ItemsControl ItemsSource="{Binding Choices}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><v3:InspectorV3SegPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="v2:SoundChoice">
+                                <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsSelected}" HorizontalAlignment="Stretch"
+                                        Content="{Binding Caption}" Command="{Binding ChooseCommand}" CommandParameter="{Binding Value}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </v3:InspectorV3WrapRow>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+    <StackPanel x:Name="V3SetAll" Spacing="6">
+        <ContentControl x:Name="V3SetAllTarget" Content="{Binding Multi.Target}" />
+        <ItemsControl x:Name="V3SetAllRows" ItemsSource="{Binding Multi.Techniques}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+        <TextBlock Text="{localization:Loc InspectorV2_All_Flags}" Foreground="{DynamicResource V3Muted}" />
+        <ItemsControl x:Name="V3SetAllFlags" ItemsSource="{Binding Multi.Flags}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Columns="{Binding $parent[v3view:InspectorV3SetAllView].FlagColumns}" RowSpacing="6" ColumnSpacing="12" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="v2:SoundChoiceRow">
+                    <Grid ColumnDefinitions="72,Auto" MinHeight="28">
+                        <TextBlock Text="{Binding Caption}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <Border Grid.Column="1" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0">
+                            <ItemsControl ItemsSource="{Binding Choices}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="v2:SoundChoice">
+                                        <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsSelected}" MinWidth="34"
+                                                Content="{Binding Caption}" Command="{Binding ChooseCommand}" CommandParameter="{Binding Value}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

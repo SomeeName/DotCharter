@@ -17,29 +17,38 @@ namespace DotCharter.Presentation.Screens.Dialogs;
 /// <summary>Tempo map ▸ Align beat grid to notes. One instance per open: the notes are measured when it opens.</summary>
 public sealed class AlignBeatGridViewModel : DialogViewModel<bool>, IAlignBeatGridScreen, ICancelableDialog
 {
+    /// <summary>How far EARLIER the ms box goes when the first beat is closer than this to 0:00.</summary>
     public const double MaxOffsetMs = 1000;
 
-    private readonly IChartMaintenanceService _maintenance;
+    /// <summary>"Start M1 at" has no ±1000 ms limit; this only keeps a typo of extra zeros sane.</summary>
+    public const double MaxStartSeconds = 24 * 60 * 60;
+
+    private readonly ITempoMapMaintenance _maintenance;
+    private readonly ProjectState _state;
     private readonly ILocalizationService _localization;
     private readonly IAppLogger _logger;
     private readonly IReadOnlyList<double> _onsets;
     private readonly List<BeatMarker> _beats;
+    private readonly double _firstBeatMs;
     private double _offsetMs;
     private string _offAfterText = "";
 
-    public AlignBeatGridViewModel(ProjectState state, IChartMaintenanceService maintenance,
+    public AlignBeatGridViewModel(ProjectState state, ITempoMapMaintenance maintenance,
         ILocalizationService localization, IAppLogger logger)
     {
         _maintenance = maintenance;
+        _state = state;
         _localization = localization;
         _logger = logger;
         var started = Stopwatch.GetTimestamp();
         _beats = state.ActiveProject?.Beats.ToList() ?? [];
+        _firstBeatMs = _beats.Count > 0 ? Math.Max(0, _beats[0].Time) : 0;
+        MinOffsetMs = -Math.Max(MaxOffsetMs, _firstBeatMs);
         _onsets = state.ActiveProject is { } project ? BeatGridOffsetEstimator.Onsets(project, _beats) : [];
         var estimate = BeatGridOffsetEstimator.Estimate(_onsets, _beats);
 
         HasEstimate = estimate != null;
-        _offsetMs = estimate == null ? 0 : Math.Clamp(Math.Round(estimate.OffsetMs, 1), -MaxOffsetMs, MaxOffsetMs);
+        _offsetMs = estimate == null ? 0 : ClampOffset(Math.Round(estimate.OffsetMs, 1));
         OffNowText = MedianText(0);
         EstimateText = estimate == null
             ? localization["Dialog_AlignBeatGrid_NoEstimate"]
@@ -60,8 +69,18 @@ public sealed class AlignBeatGridViewModel : DialogViewModel<bool>, IAlignBeatGr
         get => _offsetMs;
         set
         {
-            if (SetProperty(ref _offsetMs, Math.Clamp(value, -MaxOffsetMs, MaxOffsetMs))) RefreshAfter();
+            if (!SetProperty(ref _offsetMs, ClampOffset(value))) return;
+            RefreshAfter();
+            OnPropertyChanged(nameof(StartSeconds));
         }
+    }
+
+    public double MinOffsetMs { get; }
+
+    public double StartSeconds
+    {
+        get => Math.Max(0, (_firstBeatMs + OffsetMs) / 1000.0);
+        set => OffsetMs = Math.Clamp(value, 0, MaxStartSeconds) * 1000.0 - _firstBeatMs;
     }
 
     public string OffNowText { get; }
@@ -90,8 +109,10 @@ public sealed class AlignBeatGridViewModel : DialogViewModel<bool>, IAlignBeatGr
     private void Apply()
     {
         _logger.Info(AppLogCategory.Events, $"Align-beat-grid dialog apply. Offset={OffsetMs:0.0}ms.");
-        Close(_maintenance.AlignBeatGridToNotes(OffsetMs));
+        Close(_state.Show(_maintenance.AlignBeatGridToNotes(OffsetMs), _localization).Succeeded);
     }
+
+    private double ClampOffset(double ms) => Math.Clamp(ms, MinOffsetMs, MaxStartSeconds * 1000.0);
 
     private void RefreshAfter() => OffAfterText = MedianText(OffsetMs);
 

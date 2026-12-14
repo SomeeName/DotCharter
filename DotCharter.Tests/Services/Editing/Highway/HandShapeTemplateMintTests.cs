@@ -1,4 +1,5 @@
 using DotCharter.Services.Editing;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Highway;
 
@@ -19,7 +20,7 @@ public sealed class HandShapeTemplateMintTests
         var h = new ChordKeyboardMutationTests.Harness();
         var created = new List<ChordTemplate>();
         var template = ChordTemplateResolver.Resolve(
-            h.Arrangement, new Dictionary<int, int> { [0] = 3, [1] = 5 },
+            FixedChordNamingPolicy.Default, h.Arrangement, new Dictionary<int, int> { [0] = 3, [1] = 5 },
             ArpeggioFlavour.Plain, preferredName: null, created);
         var hs = new HandShape
         {

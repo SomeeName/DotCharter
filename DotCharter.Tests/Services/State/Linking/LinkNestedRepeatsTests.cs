@@ -7,7 +7,7 @@ namespace DotCharter.Tests.Services.State.Linking;
 ///     Identical repeats inside a part are linked too. A long unison run of two parts no longer
 ///     hides the section it shares with a later bar range, short repeats are linked nested inside
 ///     the section groups, and an edit in any of those bars reaches every identical bar. An anchor
-///     on the downbeat right after a placement, used first by the next notes, belongs to the placement.
+///     on the downbeat right after a placement belongs to the next bar, never to the placement.
 /// </summary>
 public sealed class LinkNestedRepeatsTests
 {
@@ -89,7 +89,7 @@ public sealed class LinkNestedRepeatsTests
     }
 
     [Fact]
-    public void An_anchor_on_the_downbeat_after_a_placement_that_the_next_notes_use_is_propagated_with_it()
+    public void An_anchor_on_the_downbeat_after_a_placement_is_not_propagated_even_when_the_next_notes_use_it()
     {
         var h = TwoParts();
         var level = LinkHarness.Hardest(h.Lead);
@@ -112,7 +112,8 @@ public sealed class LinkNestedRepeatsTests
 
         Assert.True(h.History.Do(new MutateAnchorsAction(level.Anchors, [anchor], [anchor.Clone()], [moved])));
 
-        Assert.Equal(7, level.Anchors.Single(a => a.Position == LinkFixture.At(21, 0)).Fret);
+        Assert.Equal(7, level.Anchors.Single(a => a.Position == LinkFixture.At(2, 0)).Fret);
+        Assert.Equal(2, level.Anchors.Single(a => a.Position == LinkFixture.At(21, 0)).Fret);
         Assert.Equal(2, group.Placements.Count);
     }
 

@@ -34,6 +34,8 @@ public static class UserDataFolders
 
     private static readonly AsyncLocal<string?> TestRoot = new();
 
+    private static volatile bool _realFoldersForbidden;
+
     /// <summary>
     ///     The override root, full path, or null when the user's real folders are
     ///     in use. Read on every call: nothing caches a path here, so a test scope
@@ -84,6 +86,61 @@ public static class UserDataFolders
         return new Restore(previous);
     }
 
+    /// <summary>
+    ///     Test-only, one way: from now on this process may not resolve the user's
+    ///     real folders. <see cref="RoamingAppData" /> and <see cref="LocalAppData" />
+    ///     throw when no data root is set, and <see cref="GuardAgainstRealFolders" />
+    ///     throws for any path inside the real <c>%APPDATA%\DotCharter*</c> or
+    ///     <c>%LOCALAPPDATA%\DotCharter*</c> folders. The test executable turns it on
+    ///     at start, so a test that would read or write the user's config,
+    ///     logs or caches fails instead.
+    /// </summary>
+    public static void ForbidRealFoldersForTesting() => _realFoldersForbidden = true;
+
+    /// <summary>Whether <see cref="ForbidRealFoldersForTesting" /> is in force.</summary>
+    public static bool RealFoldersForbidden => _realFoldersForbidden;
+
+    /// <summary>
+    ///     Returns <paramref name="path" /> unchanged, or throws
+    ///     <see cref="InvalidOperationException" /> when the guard is on and the path
+    ///     lies inside one of the user's real DotCharter folders. Call it BEFORE
+    ///     creating, reading or writing anything at the path.
+    /// </summary>
+    public static string GuardAgainstRealFolders(string path)
+    {
+        if (!_realFoldersForbidden) return path;
+        var realRoaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var realLocal = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return IsInsideRealAppFolder(path, realRoaming, realLocal) ? throw RealFolderRefused(path) : path;
+    }
+
+    /// <summary>
+    ///     The guard's rule, pure: whether <paramref name="path" /> lies inside a
+    ///     folder named <c>DotCharter*</c> directly under either real root (this
+    ///     covers <c>DotCharter</c> and <c>DotCharter RigLab</c>). The rest of the
+    ///     roots stays allowed: the temp folder lives under <c>%LOCALAPPDATA%</c>.
+    /// </summary>
+    internal static bool IsInsideRealAppFolder(string path, string realRoaming, string realLocal)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        var full = Path.GetFullPath(path);
+        return IsInsideAppFolderOf(full, realRoaming) || IsInsideAppFolderOf(full, realLocal);
+    }
+
+    private static bool IsInsideAppFolderOf(string full, string root)
+    {
+        if (string.IsNullOrWhiteSpace(root)) return false;
+        var prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
+        if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
+        var rest = full[prefix.Length..];
+        var first = rest.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+        return first.StartsWith("DotCharter", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static InvalidOperationException RealFolderRefused(string what) =>
+        new($"This test process tried to use the user's real folder ({what}). Tests run under " +
+            $"{DataRootVariable}; use the process's data root or a test override instead.");
+
     /// <summary>A usable override, or null: blank is "not set", a relative path is made absolute.</summary>
     internal static string? Normalize(string? value)
     {
@@ -92,11 +149,15 @@ public static class UserDataFolders
         return trimmed.Length == 0 ? null : Path.TrimEndingDirectorySeparator(Path.GetFullPath(trimmed));
     }
 
-    private static string Resolve(string? root, string folderName, Environment.SpecialFolder folder)
+    internal static string Resolve(string? root, string folderName, Environment.SpecialFolder folder)
     {
-        if (root == null) return Environment.GetFolderPath(folder);
+        if (root == null)
+        {
+            if (_realFoldersForbidden) throw RealFolderRefused(folder.ToString());
+            return Environment.GetFolderPath(folder);
+        }
 
-        var redirected = Path.Combine(root, folderName);
+        var redirected = GuardAgainstRealFolders(Path.Combine(root, folderName));
         try
         {
             Directory.CreateDirectory(redirected);

@@ -26,7 +26,7 @@ public sealed class LayoutResetConfirmTests
     {
         var applied = 0;
 
-        await MainWindowViewModel.ResetLayoutAsync(null, () => applied++);
+        await EditorPanelLayout.ResetLayoutAsync(null, () => applied++);
 
         // "No way to ask" must mean "do not do it" for a destructive verb —
         // never "do it silently", which is what shipped.
@@ -39,7 +39,7 @@ public sealed class LayoutResetConfirmTests
         var applied = 0;
         var asked = 0;
 
-        await MainWindowViewModel.ResetLayoutAsync(
+        await EditorPanelLayout.ResetLayoutAsync(
             () => { asked++; return Task.FromResult(false); },
             () => applied++);
 
@@ -52,7 +52,7 @@ public sealed class LayoutResetConfirmTests
     {
         var applied = 0;
 
-        await MainWindowViewModel.ResetLayoutAsync(() => Task.FromResult(true), () => applied++);
+        await EditorPanelLayout.ResetLayoutAsync(() => Task.FromResult(true), () => applied++);
 
         Assert.Equal(1, applied);
     }
@@ -66,7 +66,7 @@ public sealed class LayoutResetConfirmTests
     public void TheResetLayoutCommand_GoesThroughTheGate_AndTheShellWiresTheModalPrompt()
     {
         var layout = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI",
-            "ViewModels", "Shell", "MainWindowViewModel.Layout.cs")));
+            "ViewModels", "Shell", "EditorPanelLayout.cs")));
         var shell = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI",
             "ViewModels", "Shell", "MainWindowViewModel.cs")));
 

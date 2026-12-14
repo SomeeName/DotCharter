@@ -12,7 +12,7 @@ Two types, one helper:
 | `Prior/ToneDesignPriorSource.cs` | `IToneMatchPriorSource` over `IToneDesignService` — the guess, as a `ToneMatchPrior` the matcher takes |
 | `Prior/ToneNarrator.cs` | `IToneNarrator` over `IToneDesignModelFactory` — the matched rig, back into a name and a rationale |
 | `Prior/DcRigPresetDescriber.cs` | a rig as readable text: the arrow-joined chain, and every knob it sets in the param's own unit |
-| `Ai/AiProviderResolution.cs` | the ONE answer to "which provider is in force, and can this build mint it" — shared with `ToneDesignService` |
+| `DotCharter.Tone.Ai/AiProviderResolution.cs` | the ONE answer to "which provider is in force, and can this build mint it" — shared with `ToneDesignService` |
 
 The contract is `Ai/Match/SectionContracts.cs` (`IToneMatchPriorSource`,
 `IToneNarrator`, `ToneSection`, `ToneNarration`), which three lanes share and

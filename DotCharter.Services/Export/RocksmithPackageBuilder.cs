@@ -133,6 +133,9 @@ public sealed record RocksmithBuildOptions
     /// <summary>The double-stop naming policy for both the build steps and SNG.</summary>
     public DoubleStopNameOptions ChordNameOptions { get; init; } = DoubleStopNameOptions.Default;
 
+    /// <summary>How many frets away a slide-in starts when no DLC Builder steps carry the setting (<see cref="RocksmithSlideIns" />).</summary>
+    public int SlideInFretDistance { get; init; } = RocksmithSlideIns.DefaultFretDistance;
+
     /// <summary>
     /// Test seam: pins every id and time stamp the build would otherwise
     ///     draw at random, so a rebuild of a reference package can be compared byte
@@ -160,8 +163,8 @@ public sealed record RocksmithBuildOptions
     public double SongLengthMs { get; init; }
 
     /// <summary>Per-arrangement tone slot overrides keyed by arrangement name;
-    /// value = (base tone, up to four slot tones A-D). When absent the
-    /// arrangement's own ToneBase/ToneA-D and tone changes are used.</summary>
+    /// value = (base tone, slot tones A, B, C and on, up to Z). When absent the
+    /// slot planner picks them from the arrangement's tones and tone changes.</summary>
     public Dictionary<string, (string ToneBase, string[] Slots)> ToneMap { get; init; } = [];
 
     /// <summary>Full tone definitions (raw manifest "Tones" entry JSON bodies)
@@ -549,7 +552,34 @@ public sealed partial class RocksmithPackageBuilder
         "flatmodels/rs/rsenumerable_song.flat", "flatmodels/rs/rsenumerable_root.flat", "toolkit.version", "appid.appid"
     };
 
-    private List<RsPackageArrangement> ConvertArrangements(
+    /// <summary>
+    ///     Everything the package does to one arrangement's chart before the SNG is built: the refusal of a layout
+    ///     it cannot carry, the generated phrase structure when none is authored, DLC Builder's fixes and levels,
+    ///     and the low bass tuning fix. The export preview (<see cref="Preview.RocksmithExportPreview" />) runs this
+    ///     same method on a copy, so what it lists cannot drift from what ships.
+    ///     <paramref name="arrangement" /> must be a copy: the phrase generator writes into it in place.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The export refuses the arrangement.</exception>
+    internal static Arrangement PrepareArrangement(ChartProject project, Arrangement arrangement, RocksmithBuildOptions options,
+        double songLengthMs, IAppLogger logger, List<string> warnings)
+    {
+        if (RsxrStringLayout.ExportRefusal(arrangement) is { } refusal)
+            throw new InvalidDataException(refusal);
+        // Charts with no authored phrase/section structure would otherwise
+        // export the SNG mapper's degenerate one-riff stub; generate a
+        // proper COUNT/p0…pN/END structure first (in place — this
+        // arrangement belongs to an already-cloned snapshot).
+        PhraseSectionGenerator.GenerateIfAbsent(arrangement, project.Beats, songLengthMs);
+        if (options.DlcBuilderSteps is { } steps)
+        {
+            arrangement = DlcBuilderBuildSteps.ApplyOrKeep(project, arrangement, songLengthMs > 0 ? songLengthMs : null,
+                steps with { ChordNameOptions = options.ChordNameOptions }, logger, warnings, requireLevels: true);
+        }
+
+        return LowBassTuningFix.ForPackage(arrangement, options.FixLowBassTuning);
+    }
+
+    internal List<RsPackageArrangement> ConvertArrangements(
         ChartProject project,
         RocksmithBuildOptions options,
         double songLengthMs,
@@ -586,35 +616,23 @@ public sealed partial class RocksmithPackageBuilder
 
             try
             {
-                if (RsxrStringLayout.ExportRefusal(arrangement) is { } refusal)
-                    throw new InvalidDataException(refusal);
-                // Charts with no authored phrase/section structure would otherwise
-                // export the SNG mapper's degenerate one-riff stub; generate a
-                // proper COUNT/p0…pN/END structure first (in place — this
-                // arrangement belongs to an already-cloned snapshot).
-                PhraseSectionGenerator.GenerateIfAbsent(arrangement, project.Beats, songLengthMs);
-                if (options.DlcBuilderSteps is { } steps)
-                {
-                    arrangement = DlcBuilderBuildSteps.ApplyOrKeep(project, arrangement, songLengthMs > 0 ? songLengthMs : null,
-                        steps with { ChordNameOptions = options.ChordNameOptions }, _logger, warnings, requireLevels: true);
-                }
-
-                arrangement = LowBassTuningFix.ForPackage(arrangement, options.FixLowBassTuning);
+                arrangement = PrepareArrangement(project, arrangement, options, songLengthMs, _logger, warnings);
 
                 // Resolve the slot table BEFORE the SNG: a tone-change event in
                 // the SNG is an INDEX into the very list the manifest declares as
-                // Tone_A..Tone_D, so the mapper has to be handed the same list.
+                // Tone_A..Tone_Z, so the mapper has to be handed the same list.
                 // Letting it resolve its own from the arrangement made every tone
                 // change in an override build (the tone designer's, and the one
                 // this builder's ToneMap option exists for) select whatever tone
                 // sat at that index in the other list.
                 var (toneBase, slots) = options.ToneMap.TryGetValue(arrangement.Name, out var overrideTones)
                     ? overrideTones
-                    : RsToneSlots.Resolve(arrangement);
+                    : RsToneSlots.ResolveAll(arrangement);
 
                 var build = SngFromDomainMapper.BuildInstrumental(
                     arrangement, project.Beats, songLengthMs, options.Identity?.ConversionTime,
-                    chordNameOptions: options.ChordNameOptions, toneSlots: slots);
+                    chordNameOptions: options.ChordNameOptions, toneSlots: slots,
+                    slideInFretDistance: options.DlcBuilderSteps?.SlideInFretDistance ?? options.SlideInFretDistance);
                 // The game needs a non-empty Tone_Base to resolve the arrangement's
                 // tone at song load, even when no tone definitions are shipped (it
                 // then falls back to its default tone BY NAME). DLC Builder always

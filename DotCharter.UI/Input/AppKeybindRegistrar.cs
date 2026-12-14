@@ -21,6 +21,7 @@ public class AppKeybindRegistrar
     private readonly IChartPenService _pen;
     private readonly IProjectSessionService _projectSession;
     private readonly ProjectState _projectState;
+    private readonly ILocalizationService _localization;
     private readonly IKeybindRegistry _registry;
     private readonly TransportViewModel _transport;
     private readonly LyricsInspectorViewModel _lyrics;
@@ -44,8 +45,10 @@ public class AppKeybindRegistrar
         LyricsInspectorViewModel lyrics,
         MainWindowViewModel shell,
         InspectorViewModel inspector,
-        MatchPatternStore patternStore)
+        MatchPatternStore patternStore,
+        ILocalizationService localization)
     {
+        _localization = localization;
         _patternStore = patternStore;
         _registry = registry;
         _projectState = projectState;
@@ -74,17 +77,26 @@ public class AppKeybindRegistrar
     private void RegisterToolsVerbs()
     {
         _registry.Register(() => _projectState.Keybinds.ApplyHandShapeTemplateToChords,
-            () => _shell.ApplyHandShapeTemplateToChordsCommand.Execute(null));
+            () => _shell.ChordTools.ApplyHandShapeTemplateToChordsCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.GenerateFhp,
             () => _shell.FhpGeneration.GenerateFhpForScopeCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.MergeNotesIntoChord,
-            () => _shell.MergeNotesIntoChordCommand.Execute(null));
+            () => _shell.ChordTools.MergeNotesIntoChordCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.SplitChordsIntoNotes,
-            () => _shell.SplitChordsIntoNotesCommand.Execute(null));
+            () => _shell.ChordTools.SplitChordsIntoNotesCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.FixChart,
             () => _shell.ShellDialogs.FixChartCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.SaveAndNextFingering,
             () => _inspector.GripInspector.SaveAndNextFingeringCommand.Execute(null));
+    }
+
+    /// <summary>Tempo map's beat verbs: insert and remove a beat, insert measures at the playhead, and the tempo ramp.</summary>
+    private void RegisterTempoMapBeatVerbs()
+    {
+        _registry.Register(() => _projectState.Keybinds.InsertBeatAtPlayhead, () => _shell.TempoMap.InsertBeatAtPlayheadCommand.Execute(null));
+        _registry.Register(() => _projectState.Keybinds.RemoveBeatAtPlayhead, () => _shell.TempoMap.RemoveBeatAtPlayheadCommand.Execute(null));
+        _registry.Register(() => _projectState.Keybinds.InsertMeasuresAtPlayhead, () => _shell.ShellDialogs.OpenInsertMeasuresAtPlayheadDialogCommand.Execute(null));
+        _registry.Register(() => _projectState.Keybinds.TempoRamp, () => _shell.ShellDialogs.OpenTempoRampDialogCommand.Execute(null));
     }
 
     public void RegisterAll()
@@ -104,11 +116,11 @@ public class AppKeybindRegistrar
         // were registered the caps were left blank rather than printed — the
         // panels now print them LIVE, so a rebind moves the legend with it.
         _registry.Register(() => _projectState.Keybinds.OpenMixPopover,
-            () => _shell.RequestPopover(TransportPopover.Mix));
+            () => _shell.Panels.RequestPopover(TransportPopover.Mix));
         _registry.Register(() => _projectState.Keybinds.OpenToolsPopover,
-            () => _shell.RequestPopover(TransportPopover.Tools));
+            () => _shell.Panels.RequestPopover(TransportPopover.Tools));
         _registry.Register(() => _projectState.Keybinds.OpenTracksPopover,
-            () => _shell.RequestPopover(TransportPopover.Tracks));
+            () => _shell.Panels.RequestPopover(TransportPopover.Tracks));
 
         _registry.Register(() => _projectState.Keybinds.ToggleMetronome,
             () => _transport.MetronomeEnabled = !_transport.MetronomeEnabled);
@@ -227,8 +239,8 @@ public class AppKeybindRegistrar
             _configService.SaveAppConfig(cfg);
             FingeringRenderer.Enabled = cfg.Show3DFingering;
         });
-        _registry.Register(() => _projectState.Keybinds.ToggleInspector, () => _shell.ToggleInspectorCommand.Execute(null));
-        _registry.Register(() => _projectState.Keybinds.TogglePreview3D, () => _shell.TogglePreviewCommand.Execute(null));
+        _registry.Register(() => _projectState.Keybinds.ToggleInspector, () => _shell.Panels.ToggleInspectorCommand.Execute(null));
+        _registry.Register(() => _projectState.Keybinds.TogglePreview3D, () => _shell.Panels.TogglePreviewCommand.Execute(null));
 
         // === Global Editing ===
         _registry.Register(() => _projectState.Keybinds.Undo, () => _globalEditing.Undo());
@@ -239,10 +251,10 @@ public class AppKeybindRegistrar
             _globalEditing.CopySelected(_chartEditor.FocusArea);
             _globalEditing.DeleteSelected(_chartEditor.FocusArea);
         });
-        _registry.Register(() => _projectState.Keybinds.Paste,
-            () => _globalEditing.Paste(_projectState.CurrentTimeMs, _transport.GridDivisor));
+        // Through the shell so a Guitar Pro copy on the system clipboard is pasted too.
+        _registry.Register(() => _projectState.Keybinds.Paste, () => _shell.EditCommands.PasteCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.PasteAtMouse,
-            () => _globalEditing.Paste(_projectState.LastPointerTimeMs, _transport.GridDivisor));
+            () => _shell.EditCommands.PasteAt(_shell.ChartEditor.TimelineView.LastPointerTimeMs));
         _registry.Register(() => _projectState.Keybinds.PasteSpecial, () => _shell.ShellDialogs.OpenPasteSpecialCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.SelectAll, () =>
         {
@@ -251,14 +263,16 @@ public class AppKeybindRegistrar
             else
                 _globalEditing.SelectAllNotes();
         });
-        _registry.Register(() => _projectState.Keybinds.SelectLike, () => _shell.SelectLikePatternCommand.Execute(null));
+        _registry.Register(() => _projectState.Keybinds.SelectLike, () => _shell.EditCommands.SelectLikePatternCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.PatternBuilder, () => _shell.ShellDialogs.OpenPatternBuilderCommand.Execute(null));
 
         // Drop the last section again at the playhead without the dialog. 44
         // markers in one session, 18 of them 'chorus' — everything after the
         // first of a repeat is pure repetition. Routed through the shell so the
         // key and the command palette run ONE implementation.
-        _registry.Register(() => _projectState.Keybinds.StampSection, () => _shell.StampSectionCommand.Execute(null));
+        _registry.Register(() => _projectState.Keybinds.StampSection, () => _shell.EditCommands.StampSectionCommand.Execute(null));
+        _registry.Register(() => _projectState.Keybinds.PlaceSection, () => _shell.EditCommands.PlaceSectionCommand.Execute(null));
+        _registry.Register(() => _projectState.Keybinds.PlacePhrase, () => _shell.EditCommands.PlacePhraseCommand.Execute(null));
 
         // Every user-authored match pattern, re-enumerated on each RefreshBinds.
         // This is the one registration whose SIZE is data rather than code — see
@@ -270,7 +284,7 @@ public class AppKeybindRegistrar
         // position. The verb lives on the view model so the timeline context
         // menu's "Duplicate" and this keybind stay one code path.
         _registry.Register(() => _projectState.Keybinds.DuplicateSelection,
-            () => _shell.DuplicateSelectionAt(_projectState.LastPointerTimeMs));
+            () => _shell.EditCommands.DuplicateSelectionAt(_shell.ChartEditor.TimelineView.LastPointerTimeMs));
         _registry.Register(() => _projectState.Keybinds.SnapSelected, () => _globalEditing.SnapSelectedNotes(_transport.GridDivisor));
         _registry.Register(() => _projectState.Keybinds.SnapAll, () => _globalEditing.SnapAllNotes(_transport.GridDivisor));
 
@@ -311,6 +325,9 @@ public class AppKeybindRegistrar
         _registry.Register(() => _projectState.Keybinds.PickSlide, () => _shell.SelectionEdits.PickSlideCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.TogglePicking, () => _shell.SelectionEdits.TogglePickingCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.ToggleAccent, () => _shell.SelectionEdits.ToggleAccentCommand.Execute(null));
+        _registry.Register(() => _projectState.Keybinds.ToggleStaccato, () => _shell.SelectionEdits.ToggleStaccatoCommand.Execute(null));
+        _registry.Register(() => _projectState.Keybinds.ToggleSlideIn, () => _shell.SelectionEdits.ToggleSlideInCommand.Execute(null));
+        _registry.Register(() => _projectState.Keybinds.ToggleLeftHandTap, () => _shell.SelectionEdits.ToggleLeftHandTapCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.ToggleIgnore, () => _shell.SelectionEdits.ToggleIgnoreCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.TogglePassOtherNotes, () => _shell.SelectionEdits.TogglePassOtherNotesCommand.Execute(null));
 
@@ -337,9 +354,9 @@ public class AppKeybindRegistrar
         // The two accept verbs of the suggested bars: the same coordinator call the
         // Tools menu's rows and the palette reach through the shell's commands.
         _registry.Register(() => _projectState.Keybinds.AcceptSuggestedHandShapes,
-            () => _globalEditing.AcceptSuggestedHandShapesInSelection(arpeggio: false));
+            () => _projectState.Show(_globalEditing.AcceptSuggestedHandShapesInSelection(arpeggio: false), _localization));
         _registry.Register(() => _projectState.Keybinds.AcceptSuggestedArpeggios,
-            () => _globalEditing.AcceptSuggestedHandShapesInSelection(arpeggio: true));
+            () => _projectState.Show(_globalEditing.AcceptSuggestedHandShapesInSelection(arpeggio: true), _localization));
         // The chord-shape palette's keyboard half: one verb, owned by the Chord shapes pane.
         _registry.Register(() => _projectState.Keybinds.RepeatPreviousChord,
             () => _inspector.ChordShapes?.RepeatPreviousChordCommand.Execute(null));
@@ -350,15 +367,15 @@ public class AppKeybindRegistrar
         // Viewport-center anchored while Follow is off (0.16 6.6);
         // zoom-around-playhead as ever while Follow is on.
         _registry.Register(() => _projectState.Keybinds.ZoomIn,
-            () => TimelineNavigation.ApplyZoom(_projectState, ChartEditorConstants.ZoomInFactor));
+            () => TimelineNavigation.ApplyZoom(_projectState, _shell.ChartEditor, ChartEditorConstants.ZoomInFactor));
         _registry.Register(() => _projectState.Keybinds.ZoomOut,
-            () => TimelineNavigation.ApplyZoom(_projectState, ChartEditorConstants.ZoomOutFactor));
+            () => TimelineNavigation.ApplyZoom(_projectState, _shell.ChartEditor, ChartEditorConstants.ZoomOutFactor));
         // Through the shell's command, so the key, the menu and the palette share one target
         // rule (selected sounds, then hand shapes, then the lyric — TimelineWheelAdjuster).
         _registry.Register(() => _projectState.Keybinds.IncreaseLength,
-            () => _shell.IncreaseLengthCommand.Execute(null));
+            () => _shell.EditCommands.IncreaseLengthCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.DecreaseLength,
-            () => _shell.DecreaseLengthCommand.Execute(null));
+            () => _shell.EditCommands.DecreaseLengthCommand.Execute(null));
 
         // === File Ops ===
         _registry.Register(() => _projectState.Keybinds.SaveProject, () => { _ = _projectSession.SaveProjectAsync(SaveInitiator.User); });
@@ -448,27 +465,25 @@ public class AppKeybindRegistrar
         _registry.Register(() => _projectState.Keybinds.ToggleLyricWordPart, () => _lyrics.ToggleSelectedWordPart());
         _registry.Register(() => _projectState.Keybinds.ToggleLyricPhraseEnd, () => _lyrics.ToggleSelectedPhraseEnd());
         RegisterToolsVerbs();
-        _registry.Register(() => _projectState.Keybinds.InsertBeatAtPlayhead, () => _shell.InsertBeatAtPlayheadCommand.Execute(null));
-        _registry.Register(() => _projectState.Keybinds.RemoveBeatAtPlayhead, () => _shell.RemoveBeatAtPlayheadCommand.Execute(null));
-        _registry.Register(() => _projectState.Keybinds.InsertMeasuresAtPlayhead, () => _shell.ShellDialogs.OpenInsertMeasuresAtPlayheadDialogCommand.Execute(null));
+        RegisterTempoMapBeatVerbs();
         _registry.Register(() => _projectState.Keybinds.InsertVocalAtPlayhead,
-            () => _shell.InsertVocalAtPlayheadCommand.Execute(null));
+            () => _shell.ChordTools.InsertVocalAtPlayheadCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.ToggleChordSplit,
-            () => _shell.ToggleChordSplitCommand.Execute(null));
+            () => _shell.ChordTools.ToggleChordSplitCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.ToggleChordOnlyBox,
-            () => _shell.ToggleChordOnlyBoxCommand.Execute(null));
+            () => _shell.ChordTools.ToggleChordOnlyBoxCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.ToggleChordPassOtherNotes,
-            () => _shell.ToggleChordPassOtherNotesCommand.Execute(null));
+            () => _shell.ChordTools.ToggleChordPassOtherNotesCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.ConvertToPowerChordSmall,
-            () => _shell.ConvertToPowerChordSmallCommand.Execute(null));
+            () => _shell.ChordTools.ConvertToPowerChordSmallCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.ConvertToPowerChordBig,
-            () => _shell.ConvertToPowerChordBigCommand.Execute(null));
+            () => _shell.ChordTools.ConvertToPowerChordBigCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.MutedStrumsToChord,
-            () => _shell.MutedStrumsToChordCommand.Execute(null));
+            () => _shell.ChordTools.MutedStrumsToChordCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.ToggleGhostGems,
-            () => _shell.ToggleGhostGemsCommand.Execute(null));
+            () => _shell.ChordTools.ToggleGhostGemsCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.TappedHarmonic,
-            () => _shell.TappedHarmonicCommand.Execute(null));
+            () => _shell.ChordTools.TappedHarmonicCommand.Execute(null));
 
         _registry.Register(() => _projectState.Keybinds.SetFingerNone,
             () => _inspector.SetFingerOnSelectedStringsCommand.Execute(-1));
@@ -487,13 +502,13 @@ public class AppKeybindRegistrar
         // Routed through the shell so this block needs no new constructor
         // parameter — the catalog pane VM hangs off MainWindowViewModel.
         _registry.Register(() => _projectState.Keybinds.TogglePhraseCatalog,
-            () => _shell.TogglePhraseCatalogCommand.Execute(null));
+            () => _shell.Panels.TogglePhraseCatalogCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.PhraseCatalogAdd,
             () => _shell.PhraseCatalog.CaptureSelectionCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.PhraseCatalogPaste,
             () => _shell.PhraseCatalog.PasteSelectedCommand.Execute(null));
         _registry.Register(() => _projectState.Keybinds.PhraseCatalogPasteByName,
-            () => _shell.FocusPhraseCatalogSearchCommand.Execute(null));
+            () => _shell.Panels.FocusPhraseCatalogSearchCommand.Execute(null));
     }
 
     /// <summary>Time nudges: ONE history node each; the shell's <c>TimeNudge</c> says the outcome on the status rail.</summary>

@@ -1,7 +1,7 @@
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Project;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Fretboard;
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Editor;
 using DotCharter.Presentation.Dialogs;

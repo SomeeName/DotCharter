@@ -137,9 +137,9 @@ internal static class HistoryLabelKeys
     public static IEnumerable<string> LabelKeyLiterals() =>
         new[] { "DotCharter.Services", "DotCharter.Presentation", "DotCharter.UI" }
             .Select(d => Path.Combine(TestPaths.RepoRoot(), d))
-            .SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
+            .SelectMany(d => RepoSnapshot.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .SelectMany(f => LabelKeyLiteral.Matches(File.ReadAllText(f)).Select(m => m.Groups["key"].Value))
+            .SelectMany(f => LabelKeyLiteral.Matches(RepoSnapshot.ReadAllText(f)).Select(m => m.Groups["key"].Value))
             .Distinct(StringComparer.Ordinal);
 }

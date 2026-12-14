@@ -29,11 +29,13 @@ public sealed class StackedTrackRibbonTests
         Assert.False(stacked.ShowLyrics);
         // Showlights are song-wide too (#1065): with auto-hide off the active ribbon keeps their empty row.
         Assert.False(stacked.ShowShowlights);
-        Assert.Equal(active.Lanes & ~(RibbonLanes.Lyrics | RibbonLanes.Showlights), stacked.Lanes);
+        // The tempo lane (#1488) is song-wide as well: only the active timeline has it.
+        Assert.Equal(active.Lanes & ~(RibbonLanes.Lyrics | RibbonLanes.Showlights | RibbonLanes.Tempo | RibbonLanes.TempoOpen), stacked.Lanes);
+        Assert.False(stacked.ShowTempoLane);
         Assert.Equal(lyrics, active.ShowLyrics);
         Assert.Equal(!autoHide, active.ShowShowlights);
         var songWideRows = (lyrics ? 1 : 0) + (active.ShowShowlights ? 1 : 0);
-        Assert.Equal(songWideRows * active.RowPitch, active.TotalHeight - stacked.TotalHeight);
+        Assert.Equal(songWideRows * active.RowPitch + active.TempoHeight, active.TotalHeight - stacked.TotalHeight);
         Assert.Equal(lyrics, visibility.ShowLyrics);
     }
 

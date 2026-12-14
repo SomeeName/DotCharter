@@ -95,7 +95,7 @@
         <Grid x:Name="SongSelectHeader" Grid.Row="0" ColumnDefinitions="Auto,20,*,Auto"
               Margin="{StaticResource FirePadHeader}">
             <Button AutomationProperties.Name="{localization:Loc PlayMode_Back}" Grid.Column="0" Theme="{StaticResource FireBackButton}" Classes="FireBack" VerticalAlignment="Center"
-                    Command="{Binding BackCommand}">
+                    Command="{Binding Run.BackCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource FireSpaceMd}">
                     <PathIcon Data="{DynamicResource IconChevronLeft}" Width="11" Height="11"
                               Foreground="{DynamicResource FireTextSecondary}"
@@ -277,8 +277,8 @@
 
                         <StackPanel Margin="10,0,0,0" Orientation="Horizontal" VerticalAlignment="Center"
                                     Spacing="{StaticResource FireSpaceLg}">
-                            <TextBlock Theme="{StaticResource FireStatusText}" Classes="FireStatusText Danger" Text="{Binding FlowError}"
-                                       IsVisible="{Binding FlowError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock Theme="{StaticResource FireStatusText}" Classes="FireStatusText Danger" Text="{Binding GetReady.FlowError}"
+                                       IsVisible="{Binding GetReady.FlowError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock Theme="{StaticResource FireStatusText}" Classes="FireStatusText" Text="{Binding SongSelect.SongSelectHint}"
                                        IsVisible="{Binding SongSelect.SongSelectHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <ProgressBar IsIndeterminate="True" Width="110" Classes="FireMeter"
@@ -524,7 +524,7 @@
             <ListBox x:Name="SongListBox" Grid.Row="1" Classes="FireList"
                      AutomationProperties.Name="{localization:Loc PlayMode_SongSelect_Title}"
                      ItemsSource="{Binding SongSelect.SongList}"
-                     SelectedItem="{Binding SelectedSong, Mode=TwoWay}"
+                     SelectedItem="{Binding LaunchScreen.SelectedSong, Mode=TwoWay}"
                      appControls:SelectionScroll.Coalesced="True"
                      ScrollViewer.VerticalScrollBarVisibility="Visible"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">

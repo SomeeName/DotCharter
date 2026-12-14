@@ -140,9 +140,10 @@ public sealed class SettingsShellViewModelTests
         Assert.Equal(new[] { "Settings_Section_Workspace", "Settings_Section_FilesOnline", "Settings_Section_Controls" }
                 .Select(k => FakeLocalization.English()[k]),
             shell.Sections.Select(s => s.Title));
-        // General's tab also draws Import & Export and Advanced: a page shows when any tab it draws is registered.
-        Assert.Equal([SettingsPageKeys.General, SettingsPageKeys.Editor, SettingsPageKeys.ImportExport, SettingsPageKeys.Keybinds,
-                SettingsPageKeys.Advanced],
+        // General's tab also draws Import & Export and Advanced, and Editor's draws Charting rules: a page shows
+        // when any tab it draws is registered.
+        Assert.Equal([SettingsPageKeys.General, SettingsPageKeys.Editor, SettingsPageKeys.ChartingRules, SettingsPageKeys.ImportExport,
+                SettingsPageKeys.Keybinds, SettingsPageKeys.Advanced],
             shell.Sections.SelectMany(s => s.Items).Cast<SettingsRailItemViewModel>().Select(i => i.Key));
         Assert.Equal([typeof(IEditorSettingsScreen), typeof(IKeybindsSettingsScreen)], shell.TabScreens);
         Assert.All(shell.Sections.SelectMany(s => s.Items), i =>
@@ -151,6 +152,22 @@ public sealed class SettingsShellViewModelTests
             Assert.False(string.IsNullOrWhiteSpace(i.Description));
             Assert.StartsWith("Icon", i.IconKey, StringComparison.Ordinal);
         });
+    }
+
+    /// <summary>#1410: a tab's link row (Charting rules' import options) opens the page it names.</summary>
+    [Fact]
+    public void ATabsPageLink_SelectsThatPage()
+    {
+        var rig = new Rig();
+        var rules = new ChartingRulesSettingsViewModel(new FakeConfigurationService(), FakeLocalization.English(), new ProjectState());
+        ISettingsTab[] tabs = [.. rig.Tabs, rules];
+        using var shell = new SettingsShellViewModel(tabs, tabs.OfType<ISettingsChangeSource>(), rig.Session,
+            FakeLocalization.English(), rig.Ui, rig.Dialogs);
+        shell.Select(SettingsPageKeys.ChartingRules);
+
+        rules.OpenImportOptionsCommand.Execute(null);
+
+        Assert.Equal(SettingsPageKeys.ImportExport, shell.SelectedPage);
     }
 
     [Fact]

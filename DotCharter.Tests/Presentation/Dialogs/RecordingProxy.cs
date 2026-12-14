@@ -1,4 +1,7 @@
 using System.Reflection;
+using DotCharter.Services.Editing;
+using DotCharter.Services.Editing.Maintenance;
+using DotCharter.Services.Editing.Sync;
 
 namespace DotCharter.Tests.Presentation.Dialogs;
 
@@ -28,6 +31,10 @@ public class RecordingProxy : DispatchProxy
         var type = method.ReturnType;
         if (type == typeof(void)) return null;
         if (type == typeof(Task)) return Task.CompletedTask;
+        if (type == typeof(CommandResult)) return CommandResult.NothingToDo("Status_TempoMapOperationNoChange");
+        if (type == typeof(ArrangementSyncOutcome))
+            return new ArrangementSyncOutcome(ArrangementSyncSummary.Empty, CommandResult.NothingToDo("Status_ArrangementSyncNothingToDo"));
+        if (type == typeof(Task<CommandResult>)) return Task.FromResult(CommandResult.NothingToDo("Status_TempoMapOperationNoChange"));
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>))
         {
             var value = type.GetGenericArguments()[0] is { IsValueType: true } inner ? Activator.CreateInstance(inner) : null;

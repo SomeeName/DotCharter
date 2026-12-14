@@ -11,7 +11,7 @@ Part of the Amp & FX rig reference. Router: [../pedalboard.md](../pedalboard.md)
 > **Still true:** the ROUTING commands it drives
 > (`Routing{Serial,Split2,Split3}Command`, `DropToRow`/`MoveTo`, `SelectNodeAt`)
 > are all still on `PedalboardViewModel`, and the rig tuner's math
-> (`Controls/Dsp/RigTunerMath.cs`, `UI/RigTunerMathTests`) survives unchanged.
+> (`Logic/RigTunerMath.cs`, `UI/RigTunerMathTests`) survives unchanged.
 > The live tuner and routing controls are in
 > `Views/PlayMode/AmpFxRigView.axaml`.
 

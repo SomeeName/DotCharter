@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text;
 using DotCharter.Tone.Audio.Dsp.Tones;
 
 namespace DotCharter.Tone.Audio.Tonelab;
@@ -12,9 +14,11 @@ namespace DotCharter.Tone.Audio.Tonelab;
 ///         <item>Every <see cref="Apply" /> is checked against the gear catalogue FIRST (the
 ///         validator is handed in: it lives above this assembly) and a tone that fails is
 ///         never sent; <see cref="Completed" /> reports it as <see cref="TonelabOutcome.Invalid" />.</item>
-///         <item>Applies are debounced (latest wins). A flush that only moves knobs sends
-///         <c>tone knob</c> per moved knob; anything else writes a temp file and sends
-///         <c>apply-file</c>.</item>
+///         <item>Applies are debounced (latest wins). The flush compares the tone with the one the
+///         GAME holds (whichever preview sent it, kept by <see cref="TonelabPreviewOwnership" />):
+///         nothing changed sends nothing, only knobs moved sends <c>tone knob</c> per moved knob,
+///         anything else writes a temp file and sends <c>apply-file</c>. Each send logs one line
+///         with its kind and size.</item>
 ///         <item>All pipe I/O runs on the scheduler's thread and the thread pool, one command
 ///         at a time, never on the caller's (UI) thread.</item>
 ///     </list>
@@ -33,7 +37,6 @@ public sealed class TonelabTonePreview : ITonePreviewTarget, IDisposable
     private readonly SemaphoreSlim _io = new(1, 1);
     private readonly object _sync = new();
     private RsTone? _wanted;
-    private RsTone? _sent;
     private string? _sentFile;
     private bool _active;
     private bool _flushing;
@@ -188,16 +191,16 @@ public sealed class TonelabTonePreview : ITonePreviewTarget, IDisposable
             }
 
             if (wanted is null) return;
-            var result = await _ownership.ApplyAsync(this, () => CanSend(generation), async current =>
+            var result = await _ownership.ApplyAsync(this, wanted, () => CanSend(generation), async gameTone =>
             {
-                var knobs = current && _sent is not null ? TonelabToneDiff.KnobChanges(_sent, wanted) : null;
-                return knobs is null ? await ApplyFileAsync(wanted).ConfigureAwait(false) : await MoveKnobsAsync(knobs).ConfigureAwait(false);
+                var knobs = gameTone is not null ? TonelabToneDiff.KnobChanges(gameTone, wanted) : null;
+                return knobs is null
+                    ? await ApplyFileAsync(wanted).ConfigureAwait(false)
+                    : await MoveKnobsAsync(wanted, knobs).ConfigureAwait(false);
             }, _logger).ConfigureAwait(false);
             if (result is null) return;
-            _sent = result.IsOk ? wanted : null;
             if (!result.IsOk)
             {
-                _sent = null;
                 _sentFile = null;
                 _files.ReleaseAllBut(null);
                 lock (_sync)
@@ -221,7 +224,6 @@ public sealed class TonelabTonePreview : ITonePreviewTarget, IDisposable
             {
                 _logger.Error(AppLogCategory.Audio, "tonelab: failed preview cleanup failed.", restoreError);
             }
-            _sent = null;
             _sentFile = null;
             _files.ReleaseAllBut(null);
             lock (_sync)
@@ -243,25 +245,36 @@ public sealed class TonelabTonePreview : ITonePreviewTarget, IDisposable
 
     private async Task<TonelabResult> ApplyFileAsync(RsTone tone)
     {
-        var path = _files.Write(RsToneJsonWriter.Write(tone));
+        var json = RsToneJsonWriter.Write(tone);
+        var path = _files.Write(json);
+        var started = Stopwatch.GetTimestamp();
         var result = await _session.ApplyToneFileAsync(path).ConfigureAwait(false);
+        LogSend("apply-file", tone, $"{Encoding.UTF8.GetByteCount(json)} bytes", started, result);
         if (result.IsOk) _sentFile = path;
         _files.ReleaseAllBut(_sentFile);
         return result;
     }
 
     /// <summary>Null when nothing the game hears changed.</summary>
-    private async Task<TonelabResult?> MoveKnobsAsync(IReadOnlyList<TonelabKnobChange> knobs)
+    private async Task<TonelabResult?> MoveKnobsAsync(RsTone tone, IReadOnlyList<TonelabKnobChange> knobs)
     {
+        if (knobs.Count == 0) return null;
+        var started = Stopwatch.GetTimestamp();
         TonelabResult? last = null;
         foreach (var knob in knobs)
         {
             last = await _session.SetKnobAsync(knob.GearSlot, knob.KnobKey, knob.Value).ConfigureAwait(false);
-            if (!last.IsOk) return last;
+            if (!last.IsOk) break;
         }
 
+        LogSend("tone knob", tone, knobs.Count == 1 ? "1 knob" : $"{knobs.Count} knobs", started, last!);
         return last;
     }
+
+    /// <summary>One line per send: what went (a whole file or knob moves), how big, how long the game took to answer.</summary>
+    private void LogSend(string kind, RsTone tone, string size, long started, TonelabResult result) =>
+        _logger.Info(AppLogCategory.Audio,
+            $"tonelab: sent {kind} for '{tone.Key}' ({size}): {result.Outcome} after {Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms.");
 
     private bool CanSend(int generation)
     {
@@ -284,7 +297,6 @@ public sealed class TonelabTonePreview : ITonePreviewTarget, IDisposable
         }
         finally
         {
-            _sent = null;
             _sentFile = null;
             _files.ReleaseAllBut(null);
             _io.Release();
@@ -319,7 +331,6 @@ public sealed class TonelabTonePreview : ITonePreviewTarget, IDisposable
                 await turn.ConfigureAwait(false);
                 try
                 {
-                    _sent = null;
                     _sentFile = null;
                     _files.ReleaseAllBut(null);
                 }

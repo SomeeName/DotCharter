@@ -14,7 +14,7 @@ tuning, naming).
   the value-type foundation for musical timing).
 - `Domain/Project/` — the aggregate: `ChartProject` (root), `ChartData`,
   `ChartLevel` (one difficulty, and ALWAYS the whole song at it — the hardest
-  level is "the chart", `Utilities/ChartLevels.Hardest`; an imported Rocksmith
+  level is "the chart", `Charts/ChartLevels.Hardest`; an imported Rocksmith
   ladder is filled to that shape, see [parsing-psarc.md](../services/parsing-psarc.md)),
   `Arrangement` (+ `ArrangementType/Subtype`, `TuningOffset`),
   `ArrangementProperties`, `PhraseInfo`, `PhraseIteration`, `Stem`,

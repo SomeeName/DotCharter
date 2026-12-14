@@ -61,6 +61,9 @@ public sealed class RscpDeepValueRoundTripTests : IDisposable
         // regenerated in place.
         var expected = ChartProjectCloner.Clone(original);
         foreach (var arr in expected.Arrangements) new RscpTemplateManager().RegenerateTemplates(arr);
+        // Loading ticks every tone an arrangement names (default, A to D, tone changes), so none is lost; the
+        // expectation gets the same ticks. Every other value must come back unchanged.
+        foreach (var arr in expected.Arrangements) ToneSlotPlanner.TickNamedTones(arr);
 
         var diffs = DeepCompare.Diff("project", expected, loaded, Ignored);
         Assert.True(diffs.Count == 0,
@@ -107,6 +110,10 @@ internal static class RichProjectFactory
         project.Chart.TitleSort = "Title, The";
         project.Chart.AlbumSort = "Album, The";
         project.Chart.DlcKey = "DeepRoundTrip";
+        project.Chart.ExportPreviewAudioPath = "D:/deep/preview.wav";
+        project.Chart.ExportAlbumArtPath = "D:/deep/art.png";
+        project.Chart.ExportOutputPath = "D:/deep/out_p.psarc";
+        project.Chart.ExportTestFolder = "D:/deep/test";
         project.Chart.BeatsPerMinute = 137.5;
         project.Chart.ChartFormatVersion = 3;
         // NOT "GUITAR" — that is the class default, and a fixture value equal to
@@ -143,18 +150,32 @@ internal static class RichProjectFactory
                 Bpm = i < 16 ? 137.5 : 68.75,
                 IsMeasure = i % 4 == 0,
                 IsAnchor = i % 8 == 0,
+                HasFermata = i % 5 == 3,
                 BeatsInMeasure = i < 16 ? 4 : 7,
                 NoteDenominator = i < 16 ? 4 : 8
             });
         }
 
+        project.GpSourceFile = "tabs/fixture-song.gp";
+        project.StoredTabs.Add(new StoredTab
+        {
+            Id = "a1b2c3d4", SourcePath = "tabs/fixture-song.gp",
+            Versions = [new StoredTabVersion(2, "a1b2c3d4/2026-12-12_101500_v2.gp", new DateTime(2026, 12, 12, 10, 15, 0, DateTimeKind.Utc), 4096, true)]
+        });
+        project.TabLinks.Add(new TabLink("arr-lead-0001", "a1b2c3d4", 2, 3, "Lead guitar"));
         project.GpSourceBars.Add(new GpSourceBar
         {
             StartBeat = 4, BeatCount = 4, BeatsInMeasure = 4, NoteDenominator = 4,
             WrittenBar = 3, Pass = 2, EndingMask = 3, StartsBlock = true, EndsBlock = true, Marker = "Verse"
         });
 
-        project.IgnoredFindings.Add(new IgnoredFinding("D13", "The word “baddy” puts 2 syllables on one note", "0123456789abcdef"));
+        project.IgnoredFindings.Add(new IgnoredFinding("D13", "The word “baddy” puts 2 syllables on one note", "0123456789abcdef")
+        {
+            By = IgnoredFindingSource.Mcp, At = new DateTimeOffset(2026, 12, 10, 13, 2, 0, TimeSpan.Zero), Reason = "the tab has it"
+        });
+
+        project.ProposalHistory.Add(new ProposalHistoryEntry("p7-k2qz", "steps: set-tempo", new DateTimeOffset(2026, 12, 11, 9, 0, 0, TimeSpan.Zero),
+            ProposalOutcome.Superseded, new DateTimeOffset(2026, 12, 11, 9, 5, 0, TimeSpan.Zero), ProposalActor.Mcp));
 
         project.Stems.Add(new Stem
         {
@@ -276,6 +297,7 @@ internal static class RichProjectFactory
             Capo = 2,
             CentOffset = -10.5,
             Name = "Rhythm Guitar",
+            Id = "arr-lead-0001",
             PickedBass = true,
             StartingTone = "dc_clean",
             StringCount = 6,
@@ -375,6 +397,11 @@ internal static class RichProjectFactory
             Harmonic = HarmonicType.Pinch,
             BassPicking = BassPickingType.Slap,
             Accent = true,
+            Staccato = true,
+            SlideIn = SlideInDirection.FromAbove,
+            SlideInFret = 15,
+            LeftHandTap = true,
+            PickScrape = true,
             Ignore = true,
             IgnoreDerived = true,
             PassOtherNotes = true,
@@ -395,6 +422,7 @@ internal static class RichProjectFactory
             SplitIntoNotes = true,
             ForceNoNotes = true,
             Accent = true,
+            Staccato = true,
             Ignore = true,
             IgnoreDerived = true,
             PassOtherNotes = true,
@@ -404,7 +432,8 @@ internal static class RichProjectFactory
         chord.ChordNotes.Add(new ChordNote
         {
             StringIndex = 3, Fret = 12, Sustain = new FractionalPosition(0, new Fraction(1, 6)),
-            Accent = true, BassPicking = BassPickingType.Pop, GraceFret = 10,
+            Accent = true, Staccato = true, SlideIn = SlideInDirection.FromBelow, SlideInFret = 9, LeftHandTap = true, PickScrape = true,
+            BassPicking = BassPickingType.Pop, GraceFret = 10,
             Harmonic = HarmonicType.Normal, Hopo = HopoType.PullOff, LinkNext = true,
             Mute = MuteType.Full, SlideTo = 14, Tremolo = true, UnpitchedSlide = true,
             Vibrato = true, VibratoStrength = 60, Ignore = true, ExplicitSustain = true

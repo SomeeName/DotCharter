@@ -5,6 +5,7 @@ using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Presentation.Screens.Editor;
 using DotCharter.Localization;
 using DotCharter.Services.Editing;
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.Events;
 using DotCharter.Services.Infrastructure.Configuration;
 using DotCharter.Services.State;
@@ -37,7 +38,7 @@ public static class DialogsModule
             var edit = new ChartEditDialogServices(sp.GetRequiredService<IChartEditorSurface>(),
                 sp.GetRequiredService<IHistoryService>(), sp.GetRequiredService<ProjectState>(),
                 sp.GetRequiredService<IConfigurationService>(), sp.GetRequiredService<ILocalizationService>(),
-                sp.GetRequiredService<IAppLogger>());
+                sp.GetRequiredService<IAppLogger>(), sp.GetRequiredService<IChordNamingPolicy>());
             return new InlineEditViewModel(new FhpInlineEditorViewModel(edit),
                 new SectionQuickAddViewModel(edit, sp.GetRequiredService<IEventEditingService>()),
                 new LyricInlineEditorViewModel(edit),
@@ -71,9 +72,11 @@ public static class DialogsModule
             ActivatorUtilities.CreateInstance<DotCharter.Services.Editing.Tempo.RecordingAlignment.RecordingAlignmentService>(sp));
         services.AddScoped<IUpdateAvailableScreen, UpdateAvailableViewModel>();
         services.AddScoped<IFhpScreen, FhpViewModel>();
+        services.AddScoped<IPlaceMarkerScreen, PlaceMarkerViewModel>();
         services.AddScoped<IFixChartScreen, FixChartViewModel>();
         services.AddScoped<ILevelGenerationScreen, LevelGenerationViewModel>();
         services.AddScoped<IBeatScreen, BeatViewModel>();
+        services.AddScoped<ITempoRampScreen, TempoRampViewModel>();
         services.AddScoped<IShapeEditScreen, ShapeEditViewModel>();
         services.AddScoped<IShapeCleanupScreen, ShapeCleanupViewModel>();
         // A factory: the offer outlives any one dialog scope, and its chart-edit bundle is singletons only.
@@ -81,6 +84,8 @@ public static class DialogsModule
             ActivatorUtilities.CreateInstance<ChartEditDialogServices>(sp)));
 
         services.AddSingleton<DialogMemory>();
+        // Paste Special reads the 2D view's pointer time. A host that owns the live view (the app) registers its own after this.
+        services.AddSingleton<TimelineViewState>();
         services.AddScoped<IPasteSpecialScreen, PasteSpecialViewModel>();
         services.AddScoped<IArrangementSyncScreen, ArrangementSyncViewModel>();
         services.AddScoped<IKeyboardShortcutsScreen, KeyboardShortcutsViewModel>();
@@ -104,6 +109,9 @@ public static class DialogsModule
         services.AddSingleton(sp => new GpLinkSuggestionOffer(sp.GetRequiredService<IDialogs>(),
             sp.GetRequiredService<DotCharter.Services.Import.GuitarPro.GpImportApplier>(),
             ActivatorUtilities.CreateInstance<ChartEditDialogServices>(sp)));
+        services.AddSingleton<GpFilePicker>();
+        services.AddSingleton<GpImporterFactory>();
+        services.AddSingleton<GpTabUpdater>();
         services.AddScoped<IAboutScreen, AboutViewModel>();
         services.AddScoped<ITextDocumentScreen, TextDocumentViewModel>();
         services.AddScoped<ISongMetadataScreen, SongMetadataViewModel>();
@@ -116,6 +124,10 @@ public static class DialogsModule
         services.AddScoped<ILatencyWizardScreen, LatencyWizardViewModel>();
         services.AddScoped<IToneDesignerScreen, ToneDesignerViewModel>();
         services.AddScoped<TonePreviewSession>();
+        // A factory: the engine takes the app's transport, which a dialog-only container lacks.
+        services.AddScoped<ITonePlayBarsEngine>(sp => new TonePlayBarsEngine(sp.GetRequiredService<DotCharter.Tone.Audio.Abstractions.IPlaybackTransport>()));
+        services.AddScoped<TonePlayBars>();
+        services.AddScoped<ToneChartPlayback>();
         // The public Rocksmith launcher, only when the install carries tools/tonelab/ (the DLL and its 32-bit helper).
         DotCharter.Tone.Audio.Tonelab.TonelabGameLauncher.Register(services, DotCharter.Tone.Infrastructure.Storage.InstallLocation.InstallRoot);
         // The in-game Preview target (tonelab): one session per app, attached to a game side already running.
@@ -126,7 +138,11 @@ public static class DialogsModule
                 // The audio path: seat 0 through the native insert, null without an audio engine (a dialog-only container).
                 sp.GetService<DotCharter.Tone.Audio.Abstractions.IAudioPlaybackService>() is { } audio
                     ? DotCharter.Tone.Audio.ExternalInsert.JuceExternalProcessInsert.ForTonelab(audio)
-                    : null));
+                    : null)
+            {
+                // Settings > Editor: keep the game DotCharter started running when DotCharter closes (read at exit).
+                KeepGameOnExit = () => sp.GetService<IConfigurationService>()?.LoadAppConfig().KeepRocksmithRunning == true
+            });
         services.AddScoped<TonePreviewTargets>();
         services.AddScoped<IRocksmithExportScreen, RocksmithExportViewModel>();
         services.AddSingleton<DotCharter.Services.Export.Rocksmith.IRocksmithGameProbe, DotCharter.Services.Export.Rocksmith.RocksmithGameProbe>();

@@ -81,6 +81,17 @@ public sealed class UserSettingsState
     /// mirrored here so a Settings save takes effect at once) — default OFF: each edit is written at once.</summary>
     public bool InspectorApplyStep { get; set; }
 
+    /// <summary>Whether the lyric style warnings are listed (<c>AppConfig.CheckLyrics</c>, mirrored here so a
+    /// Settings save re-runs the Issues tab at once) — default OFF.</summary>
+    public bool CheckLyrics { get; set; }
+
+    /// <summary>Counts the saves of Settings ▸ Charting rules this session; the Issues tab re-checks when it moves.
+    /// The rules themselves live in <c>AppConfig.ChartingRules</c>.</summary>
+    public int ChartingRulesRevision { get; set; }
+
+    /// <summary>Moves on each save of the Inspector dock and layout rows of Settings ▸ Editor.</summary>
+    public int InspectorLayoutRevision { get; set; }
+
     /// <summary>The 3D highway's string order this frame: Play Mode's during a run, the editor's otherwise.</summary>
     public bool HighwayInvertStrings => GameplayPresentation ? PlayModeInvertStrings : InvertStrings;
 

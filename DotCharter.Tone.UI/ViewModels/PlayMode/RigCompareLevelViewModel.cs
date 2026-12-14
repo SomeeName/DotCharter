@@ -4,7 +4,7 @@ using DotCharter.Tone.Audio.Dsp;
 using DotCharter.Tone.Audio.Dsp.Loudness;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
 using DotCharter.Tone.Audio.Dsp.Scenes;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 
 namespace DotCharter.Tone.UI.ViewModels.PlayMode;
 

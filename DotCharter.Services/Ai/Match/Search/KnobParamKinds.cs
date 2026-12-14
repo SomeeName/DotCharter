@@ -86,7 +86,7 @@ internal static class KnobParamKinds
 
     /// <summary>
     ///     Whether the coordinate is log-scaled. This MIRRORS the UI's taper rule
-    ///     (<c>DotCharter.UI/Controls/Dsp/KnobMath.TaperFor</c>): an id ending in
+    ///     (<c>DotCharter.Tone.UI/Logic/KnobMath.TaperFor</c>): an id ending in
     ///     <c>Hz</c>/<c>KHz</c> is a frequency and frequency is heard in ratios, and
     ///     any range spanning <see cref="LogDecades" /> decades or more gets it too.
     ///     It is a MIRROR and not a call because <c>Services</c> may never reference

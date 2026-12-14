@@ -5,7 +5,7 @@ namespace DotCharter.Services.Editing.Maintenance;
 
 /// <summary>
 ///     One refret pass over a COPY of a live arrangement: the before/after clones and the engine
-///     result, plus the log line. A collaborator <see cref="ChartMaintenanceService" /> owns.
+///     result, plus the log line. A collaborator <see cref="PowerToolMaintenance" /> owns.
 /// </summary>
 internal sealed class RefretRun
 {

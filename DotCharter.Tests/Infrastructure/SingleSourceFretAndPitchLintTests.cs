@@ -13,9 +13,9 @@ public sealed partial class SingleSourceFretAndPitchLintTests
     /// <summary>Files that may name <c>GuitarLowEMidi</c>. The list only shrinks.</summary>
     private static readonly Dictionary<string, string> PitchFormulaAllowed = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["DotCharter.Core/Utilities/SoundingPitch.cs"] = "THE pitch rule.",
-        ["DotCharter.Core/Utilities/StandardOpenStrings.cs"] = "Defines the constant.",
-        ["DotCharter.Core/Utilities/TuningUtilities.cs"] = "Derives tuning NAMES and offsets from the table, not a played pitch.",
+        ["DotCharter.Core/Fretboard/SoundingPitch.cs"] = "THE pitch rule.",
+        ["DotCharter.Core/Fretboard/StandardOpenStrings.cs"] = "Defines the constant.",
+        ["DotCharter.Core/Fretboard/TuningUtilities.cs"] = "Derives tuning NAMES and offsets from the table, not a played pitch.",
     };
 
     private static readonly string[] AllProjects =
@@ -29,16 +29,16 @@ public sealed partial class SingleSourceFretAndPitchLintTests
         var root = TestPaths.RepoRoot();
         var sep = Path.DirectorySeparatorChar;
         return AllProjects
-            .SelectMany(p => Directory.EnumerateFiles(Path.Combine(root, p), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(p => RepoSnapshot.EnumerateFiles(Path.Combine(root, p), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{sep}obj{sep}", StringComparison.Ordinal) && !f.Contains($"{sep}bin{sep}", StringComparison.Ordinal))
-            .Select(f => (Path.GetRelativePath(root, f).Replace(sep, '/'), SourceText.StripCommentsKeepingLines(File.ReadAllText(f))))
+            .Select(f => (Path.GetRelativePath(root, f).Replace(sep, '/'), SourceText.StripCommentsKeepingLines(RepoSnapshot.ReadAllText(f))))
             .ToList();
     }
 
     [Fact]
     public void No_product_file_re_declares_the_last_fret_as_a_literal()
     {
-        var files = ProductFiles().Where(f => f.Path != "DotCharter.Core/Utilities/FretLimits.cs").ToList();
+        var files = ProductFiles().Where(f => f.Path != "DotCharter.Core/Fretboard/FretLimits.cs").ToList();
         Assert.True(files.Count > 500, "the scan stopped seeing the code.");
         var offenders = new List<string>();
         foreach (var (path, text) in files)

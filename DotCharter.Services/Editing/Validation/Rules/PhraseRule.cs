@@ -29,7 +29,7 @@ public sealed class PhraseRule : IArrangementRule
     /// <summary>Reports a missing END phrase. Split out so it can run BEFORE the
     /// two-phrase guard the rest of this rule needs — see the call site.</summary>
     private static void ReportMissingEndPhrase(
-        IReadOnlyList<DotCharter.Core.Utilities.PhraseMarkers.PhraseMarker> phrases, ICollection<ArrangementIssue> issues)
+        IReadOnlyList<DotCharter.Core.Timing.PhraseMarkers.PhraseMarker> phrases, ICollection<ArrangementIssue> issues)
     {
         foreach (var phrase in phrases)
         {
@@ -99,7 +99,7 @@ public sealed class PhraseRule : IArrangementRule
     ///     over the distinct names, so a de-duplicated <c>Riff 2</c> reads as such.
     /// </summary>
     private static void ReportRewrittenNames(
-        IReadOnlyList<DotCharter.Core.Utilities.PhraseMarkers.PhraseMarker> phrases, IList<BeatMarker> beats,
+        IReadOnlyList<DotCharter.Core.Timing.PhraseMarkers.PhraseMarker> phrases, IList<BeatMarker> beats,
         ICollection<ArrangementIssue> issues)
     {
         var names = new List<string>();

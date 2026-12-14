@@ -3,6 +3,7 @@ using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing;
 
@@ -95,7 +96,7 @@ public sealed class SetPhraseSoloActionTests
 
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, config, FakeLocalization.KeysOnly());
         var editor = new ChartEditorViewModel(state, transport, history, selection, new TempoService(logger),
-            new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly())
+            new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default)
         {
             CurrentChart = project.Chart,
             ActiveArrangement = arrangement
@@ -104,7 +105,7 @@ public sealed class SetPhraseSoloActionTests
         var eventEditing = new DotCharter.Services.Editing.Events.EventEditingService(state, selection, history,
             new DotCharter.Services.Editing.EditingScope(state), logger);
         var services = new ChartEditDialogServices(editor, history, state, config,
-            FakeLocalization.English(), logger);
+            FakeLocalization.English(), logger, FixedChordNamingPolicy.Default);
         var dialog = new EventViewModel(services, eventEditing);
         dialog.Configure(new EventRequest(1000, arrangement));
         dialog.PhraseName = "solo1";

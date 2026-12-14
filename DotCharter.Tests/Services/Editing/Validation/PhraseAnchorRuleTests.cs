@@ -182,7 +182,7 @@ public sealed class PhraseAnchorRuleTests
             [(0, 12)],
             [(1, 12), (9, 13)]);
 
-        new ArrangementAutoFixService().Fix(arr, new ArrangementFixResult());
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, new ArrangementFixResult());
 
         var added = arr.Levels[0].Anchors.Single(a => a.Position == new FractionalPosition(8));
         Assert.Equal(12, added.Fret);
@@ -201,7 +201,7 @@ public sealed class PhraseAnchorRuleTests
             [(0, 12)],
             [(1, 12)]);
 
-        new ArrangementAutoFixService().Fix(arr, new ArrangementFixResult());
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, new ArrangementFixResult());
 
         Assert.DoesNotContain(arr.Levels[0].Anchors, a => a.Position == new FractionalPosition(8));
     }
@@ -216,7 +216,7 @@ public sealed class PhraseAnchorRuleTests
             [(0, 12), (9, 12)],
             [(1, 12), (10, 13)]);
 
-        new ArrangementAutoFixService().Fix(arr, new ArrangementFixResult());
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, new ArrangementFixResult());
 
         Assert.Equal(2, arr.Levels[0].Anchors.Count);
     }

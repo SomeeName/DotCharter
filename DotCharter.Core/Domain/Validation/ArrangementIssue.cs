@@ -25,6 +25,10 @@ namespace DotCharter.Core.Domain.Validation;
 ///         <paramref name="Lyric" /> names the syllable a lyric finding is about by its place in
 ///         the project's vocal tracks, which survives the copy the Issues tab validates.
 ///     </para>
+///     <para>
+///         <paramref name="Spacing" /> is the minimum note distance setting a fix must honour, set by the checks
+///         whose fix trims a hand shape (I20, E06); null means the app default. Not part of the identity.
+///     </para>
 /// </summary>
 public sealed record ArrangementIssue(
     ArrangementIssueType Type,
@@ -38,7 +42,8 @@ public sealed record ArrangementIssue(
     IReadOnlyList<HandShape>? HandShapes = null,
     string? MessageKey = null,
     IReadOnlyList<object>? MessageArgs = null,
-    LyricPlace? Lyric = null)
+    LyricPlace? Lyric = null,
+    DotCharter.Core.Linking.SpacingGap? Spacing = null)
 {
     /// <summary>Translation metadata renders the existing English sentence; finding identity
     /// remains its original domain fields, including across independent validation passes.</summary>

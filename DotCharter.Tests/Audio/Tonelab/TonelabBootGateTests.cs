@@ -80,7 +80,7 @@ public sealed class TonelabBootGateTests
         using var session = Session(launcher, log, clock);
 
         await session.LaunchAsync(Ct);
-        await Settle(session);
+        await AwaitReadyPoll(session);
 
         Assert.Equal(TonelabBootGate.Timeout, TimeSpan.FromSeconds(45));
         Assert.Equal(TonelabSessionState.Disconnected, session.State);
@@ -106,7 +106,7 @@ public sealed class TonelabBootGateTests
         session = Session(launcher, log, clock);
 
         await session.LaunchAsync(Ct);
-        await Settle(session);
+        await AwaitReadyPoll(session);
 
         Assert.Equal(["launch", "launch"], launcher.Calls);
         Assert.Equal([1, 2], attemptsSeen);
@@ -135,7 +135,7 @@ public sealed class TonelabBootGateTests
         using var session = Session(launcher, log, clock);
 
         await session.LaunchAsync(Ct);
-        await Settle(session);
+        await AwaitReadyPoll(session);
 
         Assert.Equal(["launch", "launch", "launch"], launcher.Calls);
         Assert.Equal(GameToneLaunchFailure.StartTimedOut, session.LastLaunchFailure);
@@ -155,7 +155,7 @@ public sealed class TonelabBootGateTests
     }
 
     /// <summary>Awaits the ready poll until no retry replaced it.</summary>
-    private static async Task Settle(TonelabSession session)
+    private static async Task AwaitReadyPoll(TonelabSession session)
     {
         Task seen;
         do

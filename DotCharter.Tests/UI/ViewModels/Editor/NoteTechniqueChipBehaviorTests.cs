@@ -1,5 +1,5 @@
+using DotCharter.Services.Editing.Selection;
 using System.Collections.ObjectModel;
-using DotCharter.UI.ViewModels.Editor;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -23,21 +23,21 @@ public sealed class NoteTechniqueChipBehaviorTests
     public void Projection_AllOn_IsChecked()
     {
         var notes = new[] { Note(accent: true), Note(accent: true) };
-        Assert.True(InspectorViewModel.AllSameNullable(notes, n => n.Accent));
+        Assert.True(TriState.AllSame(notes, n => n.Accent));
     }
 
     [Fact]
     public void Projection_AllOff_IsUnchecked()
     {
         var notes = new[] { Note(accent: false), Note(accent: false) };
-        Assert.False(InspectorViewModel.AllSameNullable(notes, n => n.Accent));
+        Assert.False(TriState.AllSame(notes, n => n.Accent));
     }
 
     [Fact]
     public void Projection_Mixed_IsIndeterminate()
     {
         var notes = new[] { Note(accent: true), Note(accent: false) };
-        Assert.Null(InspectorViewModel.AllSameNullable(notes, n => n.Accent));
+        Assert.Null(TriState.AllSame(notes, n => n.Accent));
     }
 
     // --- Click-from-mixed applies to ALL selected, in a single undoable
@@ -54,14 +54,14 @@ public sealed class NoteTechniqueChipBehaviorTests
         var history = new HistoryService(new FakeAppLogger());
 
         // Precondition: the chip is showing indeterminate.
-        Assert.Null(InspectorViewModel.AllSameNullable(selected, n => n.Accent));
+        Assert.Null(TriState.AllSame(selected, n => n.Accent));
 
         // Clicking an indeterminate chip commits `true` to every selected note.
         var applied = history.Do(new MutateNotesAction(placed, selected, n => n.Accent = true));
 
         Assert.True(applied);
         Assert.All(selected, n => Assert.True(n.Accent));
-        Assert.True(InspectorViewModel.AllSameNullable(selected, n => n.Accent)); // now all-on
+        Assert.True(TriState.AllSame(selected, n => n.Accent)); // now all-on
         Assert.True(history.CanUndo);
         Assert.False(history.CanRedo);
     }

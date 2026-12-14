@@ -28,6 +28,12 @@ public sealed record ArrangementSyncSummary(
     /// <summary>Source sounds the target plays differently or not at all (pitch matching only).</summary>
     public int UnmatchedSounds { get; init; }
 
+    /// <summary>
+    ///     Source sounds skipped because the two arrangements have a different capo and the sound uses an open string
+    ///     (or a fret on the capo) in one of them, so it sounds a different pitch there.
+    /// </summary>
+    public int OpenStringsSkipped { get; init; }
+
     /// <summary>Source hand shapes that stay behind because the target plays their span differently.</summary>
     public int HandShapesLeft { get; init; }
 
@@ -72,23 +78,34 @@ public sealed record ArrangementSyncSummary(
 ///         6-string twin), a string index means nothing across the pair and
 ///         <see cref="ArrangementPitchSync" /> matches by pitch and fret instead.
 ///     </para>
+///     <para>
+///         A different capo is allowed: frets are absolute, so a fretted note is the same
+///         pitch and the same hand on both. A sound on an open string (or on the capo fret)
+///         rings at the capo instead, so it is skipped and counted
+///         (<see cref="ArrangementSyncSummary.OpenStringsSkipped" />), and an anchor on or
+///         below the target's capo stays behind.
+///     </para>
 /// </summary>
 public static class ArrangementSoundSync
 {
     /// <summary>What <see cref="Apply" /> would do, without touching anything.</summary>
-    public static ArrangementSyncSummary Preview(Arrangement? source, Arrangement? target) =>
-        Run(source, target, apply: false);
+    public static ArrangementSyncSummary Preview(Arrangement? source, Arrangement? target,
+        ArrangementSyncOptions? options = null) =>
+        Run(source, target, options ?? ArrangementSyncOptions.Everything, apply: false);
 
     /// <summary>
     ///     Copies the source's expression onto every sound the target plays
     ///     identically, then the hand shapes and anchors that govern only shared
     ///     ground. OVERWRITES: a shared sound the target had charted differently
-    ///     takes the source's answer.
+    ///     takes the source's answer. <paramref name="options" /> pick which kinds of work are copied and over which
+    ///     range; left out, everything over the whole song.
     /// </summary>
-    public static ArrangementSyncSummary Apply(Arrangement? source, Arrangement? target) =>
-        Run(source, target, apply: true);
+    public static ArrangementSyncSummary Apply(Arrangement? source, Arrangement? target,
+        ArrangementSyncOptions? options = null) =>
+        Run(source, target, options ?? ArrangementSyncOptions.Everything, apply: true);
 
-    private static ArrangementSyncSummary Run(Arrangement? source, Arrangement? target, bool apply)
+    private static ArrangementSyncSummary Run(Arrangement? source, Arrangement? target, ArrangementSyncOptions options,
+        bool apply)
     {
         if (source == null || target == null || ReferenceEquals(source, target))
             return ArrangementSyncSummary.Empty;
@@ -102,7 +119,7 @@ public static class ArrangementSoundSync
 
         var strings = ArrangementStringMap.Between(source, target);
         if (!strings.IsIdentity)
-            return ArrangementPitchSync.Run(source, target, sourceLevel, targetLevel, strings, apply);
+            return ArrangementPitchSync.Run(source, target, sourceLevel, targetLevel, strings, options, apply);
 
         var targetNotes = new Dictionary<string, GuitarNote>(StringComparer.Ordinal);
         foreach (var note in targetLevel.Notes) targetNotes.TryAdd(KeyOf(note), note);
@@ -112,6 +129,7 @@ public static class ArrangementSoundSync
 
         var shared = 0;
         var changed = 0;
+        var openSkipped = 0;
         var minted = new List<ChordTemplate>();
         // Positions the two arrangements agree on, which is what decides whether
         // a hand shape or an anchor may travel.
@@ -121,41 +139,43 @@ public static class ArrangementSoundSync
         foreach (var note in sourceLevel.Notes)
         {
             if (!targetNotes.TryGetValue(KeyOf(note), out var twin)) continue;
+            // A different capo: an open string sounds a different pitch on the other neck.
+            if (strings.OpenUnderDifferentCapo(note.Fret))
+            {
+                openSkipped++;
+                continue;
+            }
+
             shared++;
             sharedPositions.Add(twin.Position);
             sourceSharedPositions.Add(note.Position);
-            if (ChartActionStateComparer.GuitarNotesEqual(note, twin)) continue;
+            if (!options.Covers(note.Position) || !CopyNote(note, twin, options, apply)) continue;
             changed++;
-            if (apply) twin.CopyFrom(note);
         }
 
         foreach (var chord in sourceLevel.Chords)
         {
             if (!targetChords.TryGetValue(KeyOf(chord), out var twin)) continue;
+            if (chord.ChordNotes.Any(n => strings.OpenUnderDifferentCapo(n.Fret)))
+            {
+                openSkipped++;
+                continue;
+            }
+
             shared++;
             sharedPositions.Add(twin.Position);
             sourceSharedPositions.Add(chord.Position);
 
-            var differs = !ChartActionStateComparer.ChordsEqual(chord, twin);
-            if (differs)
-            {
-                changed++;
-                if (apply) twin.CopyFrom(chord);
-            }
-
-            // TemplateId is arrangement-LOCAL: id 7 in Lead is a different grip
-            // from id 7 in Rhythm, so a copied id has to be resolved into the
-            // target by SHAPE. Doing it even when nothing else differed is what
-            // carries a fingering-only edit across.
-            if (apply)
-            {
-                var resolved = ResolveTemplate(source, target, chord.TemplateId, minted);
-                if (resolved != null) twin.TemplateId = resolved.Id;
-            }
+            if (!options.Covers(chord.Position)) continue;
+            if (CopyChord(source, target, chord, twin, options, minted, apply)) changed++;
         }
 
-        var handShapes = SyncHandShapes(source, target, sourceLevel, targetLevel, sourceSharedPositions, minted, apply);
-        var anchors = SyncAnchors(sourceLevel, targetLevel, sharedPositions, apply);
+        var handShapes = options.Copies(ArrangementSyncFeatures.HandShapes)
+            ? SyncHandShapes(source, target, sourceLevel, targetLevel, sourceSharedPositions, minted, options, apply)
+            : 0;
+        var (anchors, anchorsLeft) = options.Copies(ArrangementSyncFeatures.Anchors)
+            ? SyncAnchors(sourceLevel, targetLevel, sharedPositions, strings, options, apply)
+            : (0, 0);
 
         if (apply)
         {
@@ -166,7 +186,64 @@ public static class ArrangementSoundSync
             }
         }
 
-        return new ArrangementSyncSummary(shared, changed, handShapes, anchors, minted.Count);
+        return new ArrangementSyncSummary(shared, changed, handShapes, anchors, minted.Count)
+        {
+            OpenStringsSkipped = openSkipped, AnchorsLeft = anchorsLeft
+        };
+    }
+
+    /// <summary>
+    ///     Copies what <paramref name="options" /> pick of a shared note onto its twin: the techniques (everything the
+    ///     note carries but its finger) and / or the finger. True when the twin changes (or would).
+    /// </summary>
+    private static bool CopyNote(GuitarNote note, GuitarNote twin, ArrangementSyncOptions options, bool apply)
+    {
+        var fingers = options.Copies(ArrangementSyncFeatures.Fingerings);
+        var techniques = options.Copies(ArrangementSyncFeatures.Techniques);
+        var candidate = twin.Clone();
+        if (techniques)
+        {
+            var finger = candidate.LeftHandFinger;
+            candidate.CopyFrom(note);
+            if (!fingers) candidate.LeftHandFinger = finger;
+        }
+        else if (fingers)
+        {
+            candidate.LeftHandFinger = note.LeftHandFinger;
+        }
+
+        if (ChartActionStateComparer.GuitarNotesEqual(candidate, twin)) return false;
+        if (apply) twin.CopyFrom(candidate);
+        return true;
+    }
+
+    /// <summary>
+    ///     Copies what <paramref name="options" /> pick of a shared chord onto its twin: the techniques (everything but
+    ///     the grip) and / or the fingering (the grip, found or minted in the target). True when the twin changes (or
+    ///     would).
+    ///     <para>
+    ///         TemplateId is arrangement-LOCAL: id 7 in Lead is a different grip from id 7 in Rhythm, so a copied id has
+    ///         to be resolved into the target by SHAPE. Doing it even when nothing else differed is what carries a
+    ///         fingering-only edit across.
+    ///     </para>
+    /// </summary>
+    private static bool CopyChord(Arrangement source, Arrangement target, Chord chord, Chord twin,
+        ArrangementSyncOptions options, List<ChordTemplate> minted, bool apply)
+    {
+        var templateId = twin.TemplateId;
+        if (options.Copies(ArrangementSyncFeatures.Fingerings))
+        {
+            // A source chord with no grip leaves the twin with none, as a whole copy always did.
+            templateId = chord.TemplateId < 0 ? -1
+                : ResolveTemplate(source, target, chord.TemplateId, minted)?.Id ?? twin.TemplateId;
+        }
+
+        var candidate = twin.Clone();
+        if (options.Copies(ArrangementSyncFeatures.Techniques)) candidate.CopyFrom(chord);
+        candidate.TemplateId = templateId;
+        var differs = !ChartActionStateComparer.ChordsEqual(candidate, twin);
+        if (apply && differs) twin.CopyFrom(candidate);
+        return differs;
     }
 
     /// <summary>
@@ -177,12 +254,14 @@ public static class ArrangementSoundSync
     /// </summary>
     private static int SyncHandShapes(
         Arrangement source, Arrangement target, ChartLevel sourceLevel, ChartLevel targetLevel,
-        HashSet<FractionalPosition> sourceSharedPositions, List<ChordTemplate> minted, bool apply)
+        HashSet<FractionalPosition> sourceSharedPositions, List<ChordTemplate> minted, ArrangementSyncOptions options,
+        bool apply)
     {
         var copied = 0;
 
         foreach (var shape in sourceLevel.HandShapes.OrderBy(h => h.Position))
         {
+            if (!InRange(targetLevel, shape, options)) continue;
             var covered = 0;
             var allShared = true;
             foreach (var position in PositionsIn(sourceLevel, shape.Position, shape.EndPosition))
@@ -224,23 +303,32 @@ public static class ArrangementSoundSync
     ///     An anchor travels when the target has at least one shared sound in the
     ///     region it governs — its own position up to the next source anchor.
     ///     An anchor over ground the target does not play says nothing there, and
-    ///     copying it would move a hand that is not playing.
+    ///     copying it would move a hand that is not playing. Under a different capo, an anchor
+    ///     on or below the target's capo stays behind: the target's hand cannot go there.
     /// </summary>
-    private static int SyncAnchors(
+    private static (int Copied, int Left) SyncAnchors(
         ChartLevel sourceLevel, ChartLevel targetLevel,
-        HashSet<FractionalPosition> sharedPositions, bool apply)
+        HashSet<FractionalPosition> sharedPositions, ArrangementStringMap strings, ArrangementSyncOptions options,
+        bool apply)
     {
         var copied = 0;
+        var left = 0;
         var ordered = sourceLevel.Anchors.OrderBy(a => a.Position).ToList();
 
         for (var i = 0; i < ordered.Count; i++)
         {
             var anchor = ordered[i];
+            if (!options.Covers(anchor.Position)) continue;
             var regionEnd = i + 1 < ordered.Count ? ordered[i + 1].Position : (FractionalPosition?)null;
 
             var governsSharedGround = sharedPositions.Any(p =>
                 p >= anchor.Position && (regionEnd == null || p < regionEnd.Value));
             if (!governsSharedGround) continue;
+            if (!strings.AnchorFitsTarget(anchor.Fret))
+            {
+                left++;
+                continue;
+            }
 
             copied++;
             if (!apply) continue;
@@ -260,7 +348,7 @@ public static class ArrangementSoundSync
             foreach (var a in sorted) targetLevel.Anchors.Add(a);
         }
 
-        return copied;
+        return (copied, left);
     }
 
     /// <summary>
@@ -297,6 +385,15 @@ public static class ArrangementSoundSync
         minted.Add(resolved);
         return resolved;
     }
+
+    /// <summary>
+    ///     True when copying <paramref name="shape" /> stays inside the range: the bar lies wholly in it and so does
+    ///     every bar of <paramref name="targetLevel" /> it would replace.
+    /// </summary>
+    internal static bool InRange(ChartLevel targetLevel, HandShape shape, ArrangementSyncOptions options) =>
+        options.CoversSpan(shape.Position, shape.EndPosition) && targetLevel.HandShapes
+            .Where(h => h.Position < shape.EndPosition && h.EndPosition > shape.Position)
+            .All(h => options.CoversSpan(h.Position, h.EndPosition));
 
     /// <summary>Every note and chord position of <paramref name="level" /> in [start, end).</summary>
     internal static IEnumerable<FractionalPosition> PositionsIn(

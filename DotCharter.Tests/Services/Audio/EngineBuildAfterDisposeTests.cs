@@ -45,10 +45,10 @@ public sealed class EngineBuildAfterDisposeTests
             svc.ApplyAudioConfiguration(new AppConfig());
             sw.Stop();
 
-            Assert.Null(Field(svc, "_engine"));
+            Assert.Null(svc.EngineForTesting);
             // …and it did not re-arm the watchdog on the way out, which would
             // hand a disposed service a recovery target.
-            Assert.Null(Field(svc, "_watchdogConfig"));
+            Assert.Null(Field(Field(svc, "_watchdog")!, "_watchdogConfig"));
             Assert.True(sw.ElapsedMilliseconds < 60_000,
                 $"The disposing bail must be immediate; took {sw.ElapsedMilliseconds} ms.");
         }
@@ -66,14 +66,14 @@ public sealed class EngineBuildAfterDisposeTests
     [Fact]
     public void ReplaceEngineGatedRefusesToPublishAnEngineOnceDisposeHasStarted()
     {
-        var body = MethodBody("DotCharter.Tone/Audio/JuceAudioPlaybackService.EngineLifecycle.cs",
+        var body = MethodBody("DotCharter.Tone/Audio/JuceAudioPlaybackService.cs",
             "private void ReplaceEngineGated(JuceEngineConfig cfg)");
 
         var entry = body.IndexOf("if (IsDisposing) return;", StringComparison.Ordinal);
         Assert.True(entry >= 0, "ReplaceEngineGated must stand down when dispose has started.");
 
-        var create = body.IndexOf("CreateEngineWithFallback", StringComparison.Ordinal);
-        var publish = body.IndexOf("_engine = engine;", StringComparison.Ordinal);
+        var create = body.IndexOf("_host.CreateWithFallback", StringComparison.Ordinal);
+        var publish = body.IndexOf("_host.PublishLocked(engine, activeCfg);", StringComparison.Ordinal);
         Assert.True(create >= 0 && publish > create, "Expected the create-then-publish shape.");
 
         var recheck = body.IndexOf("if (IsDisposing)", create, StringComparison.Ordinal);
@@ -92,12 +92,12 @@ public sealed class EngineBuildAfterDisposeTests
         var body = MethodBody("DotCharter.Tone/Audio/JuceAudioPlaybackService.cs",
             "public void Dispose()");
 
-        var stop = body.IndexOf("_watchdogTimer.Stop();", StringComparison.Ordinal);
+        var stop = body.IndexOf("_watchdog.StopTimer();", StringComparison.Ordinal);
         var wait = body.IndexOf("WaitForWatchdogIdle(", StringComparison.Ordinal);
         Assert.True(stop >= 0, "Dispose must stop the watchdog timer.");
         Assert.True(wait > stop, "Dispose must wait for the in-flight tick AFTER stopping the timer.");
 
-        var core = body.IndexOf("DisposeCore();", StringComparison.Ordinal);
+        var core = body.IndexOf("DisposeCore(destroyEngine:", StringComparison.Ordinal);
         Assert.True(core > wait, "The wait must happen before DisposeCore destroys the engine.");
     }
 
@@ -108,9 +108,7 @@ public sealed class EngineBuildAfterDisposeTests
         var svc = new JuceAudioPlaybackService(FakeLocalization.English());
         try
         {
-            typeof(JuceAudioPlaybackService)
-                .GetField("_watchdogBusy", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(svc, 1); // pretend a tick is stuck inside the handler
+            WatchdogBusy().SetValue(Field(svc, "_watchdog"), 1); // pretend a tick is stuck inside the handler
 
             var sw = Stopwatch.StartNew();
             var idle = svc.WaitForWatchdogIdle(TimeSpan.FromMilliseconds(120));
@@ -122,9 +120,7 @@ public sealed class EngineBuildAfterDisposeTests
         }
         finally
         {
-            typeof(JuceAudioPlaybackService)
-                .GetField("_watchdogBusy", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .SetValue(svc, 0);
+            WatchdogBusy().SetValue(Field(svc, "_watchdog"), 0);
             svc.Dispose();
         }
     }
@@ -139,6 +135,9 @@ public sealed class EngineBuildAfterDisposeTests
     }
 
     // ----- helpers -----------------------------------------------------------
+
+    private static FieldInfo WatchdogBusy() =>
+        typeof(AudioDeviceWatchdog).GetField("_watchdogBusy", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
     private static object? Field(object target, string name) =>
         target.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(target);

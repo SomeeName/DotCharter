@@ -108,7 +108,7 @@ back does the most damage.
   The bundled log tail goes through `Diagnostics/LogTailReader` like every other
   log read (0.45) — `CrashReportService.ReadLogTail` was a fourth hand-rolled
   copy of the seek-then-drop-the-partial-line dance and had drifted from the
-  other three. Wired from `App.axaml.cs`'s existing AppDomain/TaskScheduler
+  other three. Wired from `AppCrashHandlers.cs`'s existing AppDomain/TaskScheduler
   handlers AFTER `logger.LogUnhandledException`), `Documents/`,
   `Psarc/` (low-level archive read/write),
   `Backup/` (whole-install backup & migrate: `ConfigBackupService` zips the

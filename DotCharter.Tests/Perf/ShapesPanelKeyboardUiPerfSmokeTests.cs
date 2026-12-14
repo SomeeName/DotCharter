@@ -56,11 +56,11 @@ public sealed class ShapesPanelKeyboardUiPerfSmokeTests
                 var source = name == "ShapeCard" ? card : card.GetVisualDescendants().OfType<Control>().Single(b => b.Name == name);
                 Watch(source, handled => atSource = handled);
                 Assert.True(source.Focus(), $"{name} did not take the focus");
-                ShapesPanelCards.Settle(view);
+                HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
                 var offset = view.Scroll.Offset;
                 (atSource, pastList, atWindow) = (false, false, false);
                 press();
-                ShapesPanelCards.Settle(view);
+                HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
                 if (pastList && !atSource) offenders.Add($"{name}: {what} was handled by the list");
                 if (atWindow && !pastList && !ScrollsThePane(what)) offenders.Add($"{name}: {what} was handled above the list");
                 if (!ReferenceEquals(source, window.FocusManager?.GetFocusedElement())) offenders.Add($"{name}: {what} moved the focus");
@@ -83,7 +83,7 @@ public sealed class ShapesPanelKeyboardUiPerfSmokeTests
     {
         rig.Screen.CurrentRow = rig.Screen.Rows[8];
         view.Cards.ShowPage(view.FindControl<Control>("ShapesShapeCard")!);
-        ShapesPanelCards.Settle(view);
+        HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
         var box = view.FindControl<TextBox>("ShapeName")!;
         Assert.True(box.Focus());
         box.Text = "Shape";
@@ -125,7 +125,7 @@ public sealed class ShapesPanelKeyboardUiPerfSmokeTests
         for (var press = 0; press < rowCount * 16 + 16; press++)
         {
             window.KeyPressQwerty(PhysicalKey.Tab, modifiers);
-            ShapesPanelCards.Settle(view);
+            HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
             var row = (window.FocusManager?.GetFocusedElement() as Visual)?.GetSelfAndVisualAncestors().OfType<Border>()
                 .FirstOrDefault(b => b.Name == "ShapeCard")?.DataContext as IShapePanelRow;
             if (row is null && visited.Count > 0) return visited;
@@ -184,7 +184,7 @@ public sealed class ShapesPanelKeyboardUiPerfSmokeTests
         var view = new ShapesPanelView { DataContext = rig.Screen };
         var window = NarrowWidthLayout.NewWindow(600, 524, view);
         window.Show();
-        ShapesPanelCards.Settle(view);
+        HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
         try { check(rig, view, window); }
         finally { window.Close(); }
     }, TestContext.Current.CancellationToken);

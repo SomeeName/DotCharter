@@ -223,6 +223,17 @@ public sealed class ChartProjectRestorerCoverageTests
             // An immutable record: a fresh instance per seed, its three strings distinct.
             if (underlying == typeof(IgnoredFinding))
                 return new IgnoredFinding($"{path}.Code#{seed}", $"{path}.Message#{seed}", $"{path}.Subject#{seed}");
+            if (underlying == typeof(StoredTabVersion))
+                return new StoredTabVersion(1 + seed, $"{path}.File#{seed}", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(seed), 100 + seed, true);
+            if (underlying == typeof(TabLink))
+                return new TabLink($"{path}.Arrangement#{seed}", $"{path}.Tab#{seed}", 1 + seed, 2 + seed, $"{path}.Track#{seed}");
+            if (underlying == typeof(ProposalHistoryEntry))
+            {
+                var at = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddMinutes(seed);
+                return new ProposalHistoryEntry($"{path}.Id#{seed}", $"{path}.Title#{seed}", at, ProposalOutcome.Superseded, at.AddMinutes(1),
+                    ProposalActor.Mcp);
+            }
+
             if (underlying.IsEnum)
             {
                 // Anything but the default, so a restorer that never assigns is caught.

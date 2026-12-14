@@ -61,7 +61,7 @@ public sealed class StatusRailNarrowWidthUiPerfSmokeTests
                 // below 1600), which the rail's narrow-width rules key off (#213).
                 UiBreakpointController.Apply(window, UiBreakpointController.For(width));
                 window.Show();
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, $"statusbar-{width}");
 
                 var message = NarrowWidthLayout.Named<TextBlock>(view, "StatusMessageText");
@@ -85,7 +85,7 @@ public sealed class StatusRailNarrowWidthUiPerfSmokeTests
                 // 2. …and with a task running: the chip and the message share the column, neither
                 // reaches the metrics, and they do not overlap each other.
                 statusBar.BeginTask("narrow-width-test", LongTaskLabel, indeterminate: false, cancel: () => { });
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, $"statusbar-task-{width}");
                 Assert.True(vm.HasActiveTask, "the task never reached the rail — the case would test nothing");
 
@@ -129,7 +129,7 @@ public sealed class StatusRailNarrowWidthUiPerfSmokeTests
                 // once the task ends the chip carries no tooltip at all, so hovering where it
                 // was cannot open an empty box.
                 statusBar.CompleteTask("narrow-width-test");
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Null(ToolTip.GetTip(chip));
 
                 // Where the rail has room for both (a 1920 px window), both show.
@@ -173,7 +173,7 @@ public sealed class StatusRailNarrowWidthUiPerfSmokeTests
                 window = NarrowWidthLayout.NewWindow(width, 120, view);
                 UiBreakpointController.Apply(window, UiBreakpointController.For(width));
                 window.Show();
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, $"statusbar-verb-{width}-{(longMessage ? "long" : "short")}");
 
                 var message = NarrowWidthLayout.Named<TextBlock>(view, "StatusMessageText");
@@ -194,7 +194,7 @@ public sealed class StatusRailNarrowWidthUiPerfSmokeTests
                     Assert.True(message.TextLayout.TextLines.Any(l => l.HasCollapsed), "the long message was not trimmed to make room for its verb");
 
                 state.SetMessage("Project saved", StatusSeverity.Success);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(verb.IsVisible, "the verb outlived its message");
             }
             finally
@@ -226,7 +226,7 @@ public sealed class StatusRailNarrowWidthUiPerfSmokeTests
             window.Show();
             try
             {
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, "library-footer-1204");
                 var footer = NarrowWidthLayout.Named<Border>(view, "LibraryFooter");
                 var load = NarrowWidthLayout.Named<Button>(view, "LibraryLoad");

@@ -57,6 +57,16 @@ public sealed class ChordShapeIssuesTests
     }
 
     [Fact]
+    public void AUsedShapeWithNoName_NamesNoName_UnlessItIsMarkedNameless()
+    {
+        _f.Am.Name = "";
+        Assert.Equal(ChordShapeIssueKind.NoName, Issues().For(_f.Am).Kind);
+
+        _f.Am.Unnamed = true;
+        Assert.Equal(ChordShapeIssueKind.None, Issues().For(_f.Am).Kind);
+    }
+
+    [Fact]
     public void ACopyThatIsAlsoUnfingered_NamesTheCopy()
     {
         _f.AmAlt.Fingers.Clear();

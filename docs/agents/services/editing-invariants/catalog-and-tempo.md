@@ -87,10 +87,12 @@ after non-cancellable decode/CQT stages and during supported analysis loops.
 Timing invariants, all of them shipped broken and all of them now in the default
 gate. The verbs live in two places: `Services/Editing/Tempo/` (`TempoService`,
 `BeatScaleService`, `BeatResyncService`) and
-`DotCharter.Services/Editing/Maintenance/ChartMaintenanceService.TempoMap.cs` (the Tempo Map
+`DotCharter.Services/Editing/Maintenance/TempoMapMaintenance.cs` (the Tempo Map
 menu: each verb records one project snapshot; the grid arithmetic it runs on the
 AFTER copy is `Services/Editing/Tempo/TempoMapBeats`, pure and static, and Add
-silence is `Editing/Maintenance/ProjectSilencePadder`). Position re-anchoring is `Core/Utilities/ChartProjectPositions` — never a
+silence is `Editing/Maintenance/ProjectSilencePadder`; so is Put the first beat at, whose pad / cut / add-measures
+rule is the pure `Editing/Maintenance/FirstBeatPlacement`, shared with new projects' leading silence. It cuts only
+silence the app added (`MainAudioOffsetAdded`); a negative lead is a cut all the way down `AudioSilenceSplicer`). Position re-anchoring is `Core/Charts/ChartProjectPositions` — never a
 hand-written walk (`BeatScaleService` is the one sanctioned copy, held to the
 same inventory).
 
@@ -136,7 +138,7 @@ same inventory).
   which beat carries the line, not what it means.
   (`BeatScaleServiceTests`)
 - **"Lock beat map" is a promise, and every grid writer must check it.**
-  `ChartMaintenanceService.ApplyMidiDraft` CLEARS `project.Beats`, so a locked
+  `PowerToolMaintenance.ApplyMidiDraft` CLEARS `project.Beats`, so a locked
   chart lost the grid every position is relative to. The lock covers the grid,
   not the import: skip the grid half and keep the draft, as
   `GpImportApplier.ApplyTempoAndKey` does. Grep `IsBeatMapLocked` before
@@ -146,7 +148,7 @@ same inventory).
 - **The lock flag is PERSISTED** (`RscpWriter` emits `dcBeatMapLocked`), so
   toggling it is a document change and marks the project dirty. It cannot take a
   history node — the menu checkmark reads the flag directly and an undo would
-  leave the tick stale — so `ChartMaintenanceService.ToggleBeatMapLock` uses
+  leave the tick stale — so `TempoMapMaintenance.ToggleBeatMapLock` uses
   `IProjectSessionService.MarkProjectDirty`, the "a change the history cannot
   represent" case. (`BeatMapLockDirtyTests`)
 
@@ -160,8 +162,14 @@ same inventory).
   prepended at the first interval (the last one clamped to 0:00, never before
   it) or appended at the last — and a beat pushed before 0:00 is dropped; the
   first beat stays a bar line, a short leading bar says so in `BeatsInMeasure`.
-  The verb is `ChartMaintenanceService.AlignBeatGridToNotes` (one
-  `ProjectSnapshotAction`, refused on a locked map); the suggested offset is
+  The verb is `TempoMapMaintenance.AlignBeatGridToNotes` (one
+  `ProjectSnapshotAction`, refused on a locked map); its sibling
+  `MoveBeatGrid` (Shift+drag on a beat, #1173) is the same move after the one
+  whole-grid check, `BeatGridShift.LimitAtZero`: a move that would put the
+  first beat before 0:00 stops there and says so, instead of dropping beats.
+  Both live in the collaborator `Editing/Maintenance/BeatGridMoveCommands`. The dialog's "Start M1 at"
+  field is the same offset typed as a time, with no ±1000 ms limit
+  (`MoveBeatGridTests`, `AlignBeatGridViewModelTests`); the suggested offset is
   `Editing/Tempo/BeatGridOffsetEstimator` — the median distance of the onsets
   to the nearest 1/4- or 1/3-beat line, and of the near-equal shifts the one
   with the most onsets ON a beat (a quarter-beat shift aligns straight
@@ -209,6 +217,22 @@ same inventory).
   chosen signature and tempo (`MeasureInsertTempo`, default `TempoMapBeats.BarTempo` of the
   playhead bar); the bar after them keeps its own signature on its beat.
   (`TempoMapMeasureReflowTests`, `TempoMapInsertAtFirstBeatTests`, `LinkedMeasuresToolPolicyTests`)
+- **Tempo ramp writes one tempo per beat, linear over the music** (`TempoRampEdit`, #1476): beat i of the
+  range plays at `start + (target - start) * quarters-so-far / quarters-in-range`; only the beats inside
+  the range move (an anchor inside follows the ramp), and the end beat goes through `ITempoService.UpdateBpm`,
+  so the beats after it play at the target as after a Beat dialog edit. A Guitar Pro linear tempo automation
+  imports as the same glide, so both read as one "accel." label on the measure row.
+  (`TempoRampEditTests`, `TempoRampViewModelTests`, `GpLinearTempoTests`)
+- **A fermata holds one beat; "Keep later beats in place" holds the next anchor, else the next bar line**
+  (`FermataEdit`, #1489): without it every later beat moves by the extra time; with it only the beats up to the
+  held one close up (refused when they would get shorter than `TempoMapRecalculator.MinSegmentDurationMs`). The
+  held beat and the one after it become anchors so a later drag keeps the hold, and `HasFermata` marks the beat
+  for the beat strip's sign. It is part of the Beat dialog's one undo step. (`FermataEditTests`, `BeatViewModelTests`)
+- **A beat drag stretches the beats between the neighbouring anchors as a whole** (`TempoMapRecalculator.ScaleStretch`,
+  #1512): every interval and every tempo on each side of the dragged beat changes by one factor, so tempo steps and
+  ramps keep their shape and a small drag changes each tempo a little. It used to spread them evenly at one average
+  tempo, which flattened a stepped accelerando. The tempo lane uses the same stretch when beats slide up to an anchor.
+  A side squeezed below `MinSegmentDurationMs` falls back to the even spread. (`TempoMapRecalculatorShapeTests`)
 
 **Still open, deliberately** (measured 2026-09-04, not fixed here):
 `AddMeasuresAtStart` prepends beats at NEGATIVE times when the grid already

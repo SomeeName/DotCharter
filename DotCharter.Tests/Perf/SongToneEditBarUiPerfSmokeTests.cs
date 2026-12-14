@@ -18,6 +18,7 @@ using DotCharter.Tone.Parsing.Psarc;
 using DotCharter.Tone.UI.Views.PlayMode;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.Views.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf;
 

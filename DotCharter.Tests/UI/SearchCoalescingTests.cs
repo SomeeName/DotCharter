@@ -56,6 +56,7 @@ public sealed class SearchCoalescingTests
         catalog.Store.Add(Entry("chorus-stab", "Chorus stab"));
         var queue = new List<Action>();
         var vm = new PhraseCatalogViewModel(catalog, null!, null!, null!, new ProjectState(), FakeLocalization.English(), queue.Add);
+        queue.Clear(); // the constructor's own deferred load
         vm.EnsureLoaded();
 
         vm.SearchText = "c";

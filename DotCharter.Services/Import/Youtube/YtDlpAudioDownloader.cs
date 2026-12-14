@@ -10,14 +10,14 @@ public interface IYtDlpAudioDownloader
 {
     /// <summary>True when both yt-dlp and ffmpeg are resolvable (configured, next
     /// to the app, in the app <c>tools/</c> folder, or on PATH) — YouTube audio
-    /// import needs ffmpeg to transcode to the app-decodable mp3.</summary>
+    /// import needs ffmpeg to transcode to the app-decodable Ogg Vorbis.</summary>
     bool IsAvailable { get; }
 
     string? YtDlpPath { get; }
     string? FfmpegPath { get; }
 
-    /// <summary>Downloads a YouTube video's audio and transcodes it to mp3 at
-    /// <paramref name="outputBasePathNoExtension" />.mp3. Reports [0..1]
+    /// <summary>Downloads a YouTube video's audio and transcodes it to Ogg Vorbis at
+    /// <paramref name="outputBasePathNoExtension" />.ogg (see <see cref="YtDlpAudioDownloader.AudioFormat" />). Reports [0..1]
     /// progress.
     /// <para>
     /// Bounded on BOTH axes: <paramref name="timeout" /> (default
@@ -29,7 +29,7 @@ public interface IYtDlpAudioDownloader
     /// everything else comes back on the result.
     /// </para>
     /// </summary>
-    Task<YtDlpDownloadResult> DownloadMp3Async(
+    Task<YtDlpDownloadResult> DownloadAudioAsync(
         string videoUrl, string outputBasePathNoExtension,
         IProgress<double>? progress = null, CancellationToken cancellationToken = default,
         TimeSpan? timeout = null);
@@ -45,6 +45,17 @@ public interface IYtDlpAudioDownloader
 /// </summary>
 public sealed partial class YtDlpAudioDownloader : IYtDlpAudioDownloader
 {
+    /// <summary>
+    ///     The format the download is converted to. Ogg Vorbis, not MP3: the engine's
+    ///     MP3 reader plays a LAME file 1,729 samples late (39 ms at 44.1 kHz), so a chart
+    ///     timed on a downloaded MP3 was that far off the same song as WAV or FLAC. Vorbis
+    ///     decodes in place in the editor and in ffmpeg alike.
+    /// </summary>
+    internal const string AudioFormat = "vorbis";
+
+    /// <summary>The extension yt-dlp gives an <see cref="AudioFormat" /> file.</summary>
+    internal const string OutputExtension = ".ogg";
+
     private readonly IConfigurationService _config;
     private readonly IAppLogger? _logger;
     private readonly string _exeDir;
@@ -86,13 +97,13 @@ public sealed partial class YtDlpAudioDownloader : IYtDlpAudioDownloader
     /// used, and yt-dlp can emit megabytes of warnings.</summary>
     private const int MaxStderrChars = 8192;
 
-    public async Task<YtDlpDownloadResult> DownloadMp3Async(
+    public async Task<YtDlpDownloadResult> DownloadAudioAsync(
         string videoUrl, string outputBasePathNoExtension,
         IProgress<double>? progress = null, CancellationToken cancellationToken = default,
         TimeSpan? timeout = null)
     {
         // An already-cancelled call must do NOTHING observable. Without this the
-        // method went on to delete the expected mp3 and start a child process
+        // method went on to delete the expected file and start a child process
         // before the token was ever looked at, so whether it threw or returned a
         // failure result was a race with the child — which also made the caller's
         // "cancel aborts the import" contract depend on process scheduling.
@@ -109,12 +120,12 @@ public sealed partial class YtDlpAudioDownloader : IYtDlpAudioDownloader
         var ytDlp = YtDlpPath;
         var ffmpeg = FfmpegPath;
         if (ytDlp == null) return new YtDlpDownloadResult(false, null, "yt-dlp not found.");
-        if (ffmpeg == null) return new YtDlpDownloadResult(false, null, "ffmpeg not found (needed to convert YouTube audio to mp3).");
+        if (ffmpeg == null) return new YtDlpDownloadResult(false, null, "ffmpeg not found (needed to convert YouTube audio to Ogg Vorbis).");
 
         var ffmpegDir = Path.GetDirectoryName(ffmpeg) ?? "";
         var outputTemplate = outputBasePathNoExtension + ".%(ext)s";
-        var expectedMp3 = outputBasePathNoExtension + ".mp3";
-        BestEffortDelete.File(expectedMp3);
+        var expectedAudio = outputBasePathNoExtension + OutputExtension;
+        BestEffortDelete.File(expectedAudio);
 
         var psi = new ProcessStartInfo
         {
@@ -165,7 +176,7 @@ public sealed partial class YtDlpAudioDownloader : IYtDlpAudioDownloader
                 // re-creating the file we are about to delete, potentially past
                 // app exit.
                 KillTree(process);
-                BestEffortDelete.File(expectedMp3);
+                BestEffortDelete.File(expectedAudio);
 
                 if (!cancellationToken.IsCancellationRequested)
                 {
@@ -187,7 +198,7 @@ public sealed partial class YtDlpAudioDownloader : IYtDlpAudioDownloader
         }
         catch (OperationCanceledException)
         {
-            BestEffortDelete.File(expectedMp3);
+            BestEffortDelete.File(expectedAudio);
             throw;
         }
         catch (Exception ex)
@@ -206,12 +217,12 @@ public sealed partial class YtDlpAudioDownloader : IYtDlpAudioDownloader
             }
         }
 
-        if (!File.Exists(expectedMp3) || new FileInfo(expectedMp3).Length == 0)
-            return new YtDlpDownloadResult(false, null, "yt-dlp reported success but produced no mp3.");
+        if (!File.Exists(expectedAudio) || new FileInfo(expectedAudio).Length == 0)
+            return new YtDlpDownloadResult(false, null, "yt-dlp reported success but produced no audio file.");
 
         progress?.Report(1.0);
-        _logger?.Info(AppLogCategory.Import, $"YouTube audio downloaded to '{expectedMp3}'.");
-        return new YtDlpDownloadResult(true, expectedMp3, null);
+        _logger?.Info(AppLogCategory.Import, $"YouTube audio downloaded to '{expectedAudio}'.");
+        return new YtDlpDownloadResult(true, expectedAudio, null);
     }
 
     /// <summary>
@@ -226,7 +237,7 @@ public sealed partial class YtDlpAudioDownloader : IYtDlpAudioDownloader
         return
         [
             "-x",
-            "--audio-format", "mp3",
+            "--audio-format", AudioFormat,
             "--audio-quality", "0",
             "--no-playlist",
             "--newline", // one progress line per update

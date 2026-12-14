@@ -61,14 +61,14 @@ public sealed partial class RsGameDataLintTests
         const string mbSection = "// ---------------------------------------------------- Bass_Pedal_MBComp\n";
         Assert.NotEmpty(Violations(ConversionFolder + "/X.cs", "static readonly RsMbCompModel M = new RsMbCompModel([], [], 1.5f,"));
         Assert.NotEmpty(Violations(ConversionFolder + "/X.cs", "new RsMbCompModel(\n    [WwiseCurve.Plain(a, b, c, d, s)], o, -3f,"));
-        Assert.NotEmpty(Violations(ConversionFolder + "/RsToneConverter.GameCurveGear.cs",
+        Assert.NotEmpty(Violations(ConversionFolder + "/RsDynamicsMapper.cs",
             mbSection + "p.Set(\"thresholdDb\", -21.5f - 0.3f * compress);"));
         Assert.NotEmpty(Violations(ConversionFolder + "/RsMbCompModel.cs", "Set(\"ratio\", 3.2f, \"the ratio\");"));
         Assert.NotEmpty(Violations(ConversionFolder + "/RsMbCompModel.cs", "p[\"kneeDb\"] = 6f;"));
         Assert.Empty(Violations(ConversionFolder + "/RsMbCompModel.cs", "Set(\"ratio\", ratio, \"the ratio\");"));
         Assert.Empty(Violations(ConversionFolder + "/X.cs", "return new RsMbCompModel(input, output, (float)fixedDb, (float)t, (float)r,"));
         Assert.Empty(Violations(ConversionFolder + "/X.cs", "new RsMbCompModel(CurvesOf(c), CurvesOf(d), f[0], f[1], f[2],"));
-        Assert.Empty(Violations(ConversionFolder + "/RsToneConverter.GameCurveGear.cs",
+        Assert.Empty(Violations(ConversionFolder + "/RsDynamicsMapper.cs",
             mbSection + "p.Set(\"thresholdDb\", model.ThresholdAt(compress));\n// ---------- Pedal_LoFiFilter\np.Set(\"ratio\", 4f);"));
     }
 
@@ -91,7 +91,7 @@ public sealed partial class RsGameDataLintTests
         if (LiteralMbComp().IsMatch(text)) yield return "an MB Comp model written out as literals (#167)";
         var mbCompText = Path.GetFileName(relative) switch
         {
-            "RsToneConverter.GameCurveGear.cs" => MbCompSection(text),
+            "RsDynamicsMapper.cs" => MbCompSection(text),
             "RsMbCompModel.cs" => text,
             _ => ""
         };

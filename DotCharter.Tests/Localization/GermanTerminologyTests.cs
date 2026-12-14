@@ -20,7 +20,7 @@ public sealed class GermanTerminologyTests
         { "Settings_PasteIncludeHandShapes", "Griffbilder einfügen" },
         { "Menu_ToggleGhostGems_Tip", "Macht die ausgewählten Noten zu Geisternoten ihres Griffbilds: gegriffen und im Akkordkasten gezeigt, nie als Noten gespielt, gewertet oder exportiert. Mit ausgewähltem Griffbild werden seine Geisternoten wieder normale Bünde." },
         { "Menu_TappedHarmonic_Tip", "Macht jede ausgewählte Note zu einem getappten Flageolett und legt den Greiffinger, die eingestellte Zahl Bünde tiefer (standardmäßig 12, Einstellungen ▸ Editor), als Geisternote in ihr Griffbild." },
-        { "Settings_Tip_TappedHarmonicFretOffset", "Wie viele Bünde unter der getappten Note die Hand greift, wenn die Tastenkombination für getappte Flageoletts das Griffbild anlegt. 12 ist die Oktave." },
+        { "Settings_Tip_TappedHarmonicFretOffset", "Wie viele Bünde unter einem getappten Flageolett die Greifhand liegt, wobei 12 die Oktave ist." },
         { "Status_GhostGems_None", "Nichts zu ghosten: Noten oder Akkordsaiten auswählen (oder ein Griffbild, um seine Geisternoten zurückzuwandeln)." },
         { "Picker_SelectGpFile", "Guitar-Pro-Datei auswählen (.gp, .gpx, .gp7, .gp5, .gp4, .gp3, .gpa)" },
         { "Keybind_InsertVocalAtPlayhead", "Gesangssilbe an Abspielposition einfügen" },
@@ -57,7 +57,6 @@ public sealed class GermanTerminologyTests
         { "Inspector_Harmonic", "Flageolett" },
         { "Keybind_ToggleHarmonic", "Flageolett ein/aus" },
         { "Nav_Settings", "Einstellungen" },
-        { "Nav_Settings_Rail", "Optionen" },
         { "Keybind_Redo", "Wiederholen" },
         { "PlayMode_BackingTrack_Title", "Begleitspur" },
         { "SongBrowser_Col_Paths", "Parts" },
@@ -109,6 +108,8 @@ public sealed class GermanTerminologyTests
         ("Klänge", "ChordShapes_Place_Tip", "Klängen"),
         ("Klänge", "ChordShapes_Status_Reshaped", "Klänge"),
         ("Klänge", "Inspector_Task_Blockers", "Klänge"),
+        ("Klänge", "InspectorV2_QueueTip", "Klänge"),
+        ("Klänge", "InspectorV2_Sel_Sounds", "Klänge"),
         ("Klänge", "Validation_SongEndUnverifiedNoAudio_One", "Klänge"),
         ("Klänge", "Validation_SongEndUnverifiedNoAudio_Many", "Klänge"),
         // These Töne are musical pitches, chart notes or chords, rather than rig presets.
@@ -123,8 +124,6 @@ public sealed class GermanTerminologyTests
         ("Tone", "Settings_Graphics_FilmicTonemap", "Tone-Mapping"),
         // Pane and chord options describe choices within controls.
         ("Optionen", "Dock_Pane_Menu", "optionen"),
-        // The rail caption slot is 63 px; Einstellungen needs about 75 px.
-        ("Optionen", "Nav_Settings_Rail", "Optionen"),
         // These actions restore files, snapshots, stems, profiles or built-in patterns.
         ("Wiederherstellen", "Dialog_StemRegenerate_Message", "wiederherstellen"),
         ("Wiederherstellen", "Profile_Import_Tip", "wiederherstellen"),
@@ -143,13 +142,10 @@ public sealed class GermanTerminologyTests
         ("Pfad", "Settings_StemModels_Desc_BsRoformerFp16", "pfad"),
         ("Pfad", "Settings_StemModels_Desc_HtDemucs6sOnnx", "pfad"),
         ("Pfad", "History_Note", "Pfad"),
-        ("Pfad", "Settings_CrashReportOptIn_Hint", "pfade"),
         ("Pfad", "Ai_CodexPathLabel", "Pfad"),
         ("Pfad", "Ai_CliPathLabel", "Pfad"),
-        ("Pfad", "Ai_BaseUrlDesc", "Pfad"),
         ("Pfad", "DcSong_ReadFailure_UnsafePath", "pfad"),
         // These pronouns refer to models, runs, chart objects, files or messages in the third person.
-        ("Formelle Anrede", "Settings_StemModels_Subtitle", "Sie werden"),
         ("Formelle Anrede", "PlayMode_Results_Leaderboard_Detector_Tip", "Sie stehen"),
         ("Formelle Anrede", "PhraseCatalog_Issue_StringOutOfRange", "Sie spielt"),
         ("Formelle Anrede", "PhraseCatalog_Issue_FretOutOfRange", "Sie spielt"),

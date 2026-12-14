@@ -7,7 +7,7 @@ namespace DotCharter.Tests.UI;
 /// <summary>
 ///     The boot-path GC hold (0.49.6): never throws, tolerates a blown budget,
 ///     reports what it did, and is actually wired around the boot in
-///     <c>App.OnFrameworkInitializationCompleted</c>.
+///     <c>AppStartupSequence</c> (AppStartupSequence.cs).
 /// </summary>
 [Collection("CwdSerialized")] // a real no-GC region is process-wide state
 public sealed class StartupGcHoldTests
@@ -38,7 +38,7 @@ public sealed class StartupGcHoldTests
     [Fact]
     public void TheBoot_BeginsTheHold_AndEndsItAtInteractive_AndSaysSoOnThePhaseLine()
     {
-        var app = SourceText.StripComments(UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "App.axaml.cs"))));
+        var app = SourceText.StripComments(UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "AppStartupSequence.cs"))));
         var begin = app.IndexOf("StartupGcHold.Begin();", StringComparison.Ordinal);
         var ctor = app.IndexOf("new MainWindow()", StringComparison.Ordinal);
         var end = app.IndexOf("StartupGcHold.End();", StringComparison.Ordinal);

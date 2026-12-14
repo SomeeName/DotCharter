@@ -36,7 +36,7 @@ internal sealed class NoteLegatoIndex
             {
                 var s = n.StringIndex;
                 if (s is < 0 or >= StringCount) continue;
-                entries[s].Add((n.GetTimeMs(beats), n.Hopo != HopoType.None));
+                entries[s].Add((n.GetTimeMs(beats), RocksmithMarks.Hopo(n) != HopoType.None));
             }
         }
         if (chords != null)
@@ -48,7 +48,7 @@ internal sealed class NoteLegatoIndex
                 {
                     var s = cn.StringIndex;
                     if (s is < 0 or >= StringCount) continue;
-                    entries[s].Add((startMs, cn.Hopo != HopoType.None));
+                    entries[s].Add((startMs, RocksmithMarks.Hopo(cn) != HopoType.None));
                 }
             }
         }

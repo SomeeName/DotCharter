@@ -47,7 +47,7 @@ public sealed partial class RocksmithPackageBuilderTests
                     : GpifFile();
                 try
                 {
-                    var importer = new GpImporter();
+                    var importer = new GpImporter(TestChordNaming.Policy);
                     var ids = importer.GetAvailableTracks(path).Select(t => t.Id).Take(1).ToList();
                     return importer.ImportTracksWithMetadata(path, ids).Arrangements[0];
                 }

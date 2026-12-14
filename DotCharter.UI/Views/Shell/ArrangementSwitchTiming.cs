@@ -1,3 +1,4 @@
+using DotCharter.UI.Diagnostics;
 using Avalonia.Threading;
 
 namespace DotCharter.UI.Views.Shell;

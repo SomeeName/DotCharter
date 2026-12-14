@@ -141,7 +141,7 @@ public sealed partial class RunListenBackViewModel : ObservableObject
         _takeRestorePositionMs = _audio.CurrentTimeMs;
         // Stems ride the same transport as the master source, so they would play
         // the SONG underneath the take. Run-scoped mutes only (never the domain
-        // Stem.Muted flag — see ApplyBackingTrackMutes).
+        // Stem.Muted flag — see RunSideEffects.Apply).
         try
         {
             var pending = _audio.LoadTemporaryAudioAsync(path, load.Token, out var owner);

@@ -60,7 +60,7 @@ public partial class MainWindow
                     anchorScreenX = e.GetPosition(renderer).X;
                 }
 
-                TimelineNavigation.ApplyZoom(vm.ProjectState,
+                TimelineNavigation.ApplyZoom(vm.ProjectState, vm.ChartEditor,
                     notches > 0 ? ChartEditorConstants.ZoomInFactor : ChartEditorConstants.ZoomOutFactor,
                     anchorScreenX);
                 RequestTimelineRedraw(sender);
@@ -230,7 +230,7 @@ public partial class MainWindow
         // down for a focused Button so the screen stays arrow-key navigable.
         if (e.Key == Key.Enter && !ctrl && !shift && !alt && GlobalChordGate.AllowsLaunchStart(gate))
         {
-            vm.PlayMode.EnterHomeCommand.Execute(null);
+            vm.PlayMode.Run.EnterHomeCommand.Execute(null);
             e.Handled = true;
             return;
         }

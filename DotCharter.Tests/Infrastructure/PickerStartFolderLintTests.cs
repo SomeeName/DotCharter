@@ -71,11 +71,11 @@ public sealed partial class PickerStartFolderLintTests
         foreach (var project in Projects)
         {
             var root = Path.Combine(TestPaths.RepoRoot(), project);
-            foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(root, file);
                 if (relative.StartsWith("obj", StringComparison.Ordinal) || relative.StartsWith("bin", StringComparison.Ordinal)) continue;
-                yield return (file, SourceText.StripCommentLines(File.ReadAllText(file)));
+                yield return (file, SourceText.StripCommentLines(RepoSnapshot.ReadAllText(file)));
             }
         }
     }

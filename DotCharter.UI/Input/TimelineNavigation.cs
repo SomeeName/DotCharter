@@ -1,3 +1,5 @@
+using DotCharter.UI.ViewModels.Editor;
+
 namespace DotCharter.UI.Input;
 
 /// <summary>
@@ -30,7 +32,7 @@ public static class TimelineNavigation
     ///     steady — the pointer position for Ctrl+wheel, else the viewport
     ///     center — instead of the (possibly far off-screen) playhead.
     /// </summary>
-    public static void ApplyZoom(ProjectState ps, double factor, double? anchorScreenX = null)
+    public static void ApplyZoom(ProjectState ps, ChartEditorViewModel editor, double factor, double? anchorScreenX = null)
     {
         var oldPpm = ps.PixelsPerMs;
         var newPpm = oldPpm * factor;
@@ -39,7 +41,7 @@ public static class TimelineNavigation
         if (!ps.TimelineFollowsPlayhead)
         {
             var screenX = anchorScreenX
-                          ?? TimelineViewMath.DefaultZoomAnchorScreenX(ps.EditorUi.TimelineViewportWidthPx);
+                          ?? TimelineViewMath.DefaultZoomAnchorScreenX(editor.TimelineView.TimelineViewportWidthPx);
             ps.TimelineViewAnchorMs = TimelineViewMath.ZoomKeepingScreenX(
                 ps.TimelineViewAnchorMs, screenX, oldPpm, newPpm, ps.EffectiveTimelineLengthMs);
         }

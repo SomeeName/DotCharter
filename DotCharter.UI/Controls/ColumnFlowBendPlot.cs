@@ -28,6 +28,9 @@ public sealed class ColumnFlowBendPlot : Control
     public static readonly StyledProperty<double> RangeProperty =
         AvaloniaProperty.Register<ColumnFlowBendPlot, double>(nameof(Range), 2);
 
+    public static readonly StyledProperty<bool> IsCompactProperty =
+        AvaloniaProperty.Register<ColumnFlowBendPlot, bool>(nameof(IsCompact));
+
     /// <summary>A handle's hit radius (px): the design's 28 px target.</summary>
     internal const double HandleRadius = 14;
 
@@ -37,7 +40,7 @@ public sealed class ColumnFlowBendPlot : Control
     private INotifyCollectionChanged? _points;
     private BendEditorViewModel.ControlPoint? _dragged;
 
-    static ColumnFlowBendPlot() => AffectsRender<ColumnFlowBendPlot>(RangeProperty);
+    static ColumnFlowBendPlot() => AffectsRender<ColumnFlowBendPlot>(RangeProperty, IsCompactProperty);
 
     public ColumnFlowBendPlot()
     {
@@ -50,6 +53,31 @@ public sealed class ColumnFlowBendPlot : Control
         get => GetValue(EditorProperty);
         set => SetValue(EditorProperty, value);
     }
+
+    /// <summary>The compact plot of a dense note: the axis names only its top and its floor ("+2", "0").</summary>
+    public bool IsCompact
+    {
+        get => GetValue(IsCompactProperty);
+        set => SetValue(IsCompactProperty, value);
+    }
+
+    /// <summary>The axis captions the grid draws, top first.</summary>
+    internal IReadOnlyList<string> AxisCaptions()
+    {
+        var step = ShownRange > 2 ? 2 : 1;
+        var captions = new List<string>();
+        for (var pitch = 0; pitch <= ShownRange; pitch += step)
+        {
+            if (ShowsCaption(pitch, step)) captions.Insert(0, Caption(pitch));
+        }
+        return captions;
+    }
+
+    private bool ShowsCaption(int pitch, int step) => !IsCompact || pitch == 0 || pitch + step > ShownRange;
+
+    private string Caption(int pitch) => IsCompact
+        ? pitch == 0 ? "0" : string.Format(CultureInfo.CurrentCulture, "+{0}", pitch)
+        : pitch == 0 ? "0 st" : string.Format(CultureInfo.CurrentCulture, "+{0} st", pitch);
 
     /// <summary>The semitones the plot shows (2, 4 or 6).</summary>
     public double Range
@@ -157,7 +185,8 @@ public sealed class ColumnFlowBendPlot : Control
         {
             var y = PitchY(pitch);
             context.DrawLine(gridPen, new Point(area.Left, y), new Point(area.Right, y));
-            var caption = Text(pitch == 0 ? "0 st" : string.Format(CultureInfo.CurrentCulture, "+{0} st", pitch), labelInk);
+            if (!ShowsCaption(pitch, step)) continue;
+            var caption = Text(Caption(pitch), labelInk);
             context.DrawText(caption, new Point(2, y - caption.Height / 2));
         }
     }

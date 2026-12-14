@@ -89,7 +89,7 @@ public static class ReferenceDi
         foreach (var v in buffer) peak = Math.Max(peak, Math.Abs(v));
         // A real DI sits well under full scale; −6 dBFS leaves a drive room to be
         // driven without the take itself being what clips.
-        var gain = peak > 1e-9 ? Math.Pow(10.0, -6.0 / 20.0) / peak : 0;
+        var gain = peak > 1e-9 ? DbMath.FromDb(-6.0) / peak : 0;
         for (var i = 0; i < length; i++) samples[i] = (float)(buffer[i] * gain);
 
         return new MonoAudio(samples, SampleRate);

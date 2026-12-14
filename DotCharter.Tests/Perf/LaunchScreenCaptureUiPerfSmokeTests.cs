@@ -57,7 +57,7 @@ public sealed class LaunchScreenCaptureUiPerfSmokeTests : IDisposable
                 // snapshot and shows nothing (the same drain the front-door test does).
                 Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
                 for (var pass = 0; pass < 3; pass++) window.UpdateLayout();
-                Assert.NotSame(LaunchFacts.Empty, vm.Launch);
+                Assert.NotSame(LaunchFacts.Empty, vm.LaunchScreen.Launch);
                 var root = Named<Grid>(view, "StartScreenRoot");
                 Assert.True(root.IsVisible && root.Bounds.Height > 400, $"the launch screen measured {root.Bounds}");
 

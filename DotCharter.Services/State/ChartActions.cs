@@ -1047,6 +1047,7 @@ public class MutateBeatsAction(
             _beats[i].Time = states[i].Time;
             _beats[i].Bpm = states[i].Bpm;
             _beats[i].IsAnchor = states[i].IsAnchor;
+            _beats[i].HasFermata = states[i].HasFermata;
             _beats[i].IsMeasure = states[i].IsMeasure;
             _beats[i].BeatsInMeasure = states[i].BeatsInMeasure;
             _beats[i].NoteDenominator = states[i].NoteDenominator;
@@ -1153,7 +1154,7 @@ public static class ChartActionStateComparer
                a.LinkNext == b.LinkNext &&
                a.SlideTo == b.SlideTo &&
                a.UnpitchedSlide == b.UnpitchedSlide &&
-               a.Accent == b.Accent &&
+               WrittenMarksEqual(a, b) &&
                a.Ignore == b.Ignore &&
                // The PROVENANCE half of Ignore, and it must be compared for the
                // same reason Ignore is: MutateNotesAction transfers it (CopyFrom
@@ -1194,6 +1195,7 @@ public static class ChartActionStateComparer
             a.SplitIntoNotes != b.SplitIntoNotes ||
             a.ForceNoNotes != b.ForceNoNotes ||
             a.Accent != b.Accent ||
+            a.Staccato != b.Staccato ||
             a.Ignore != b.Ignore ||
             // Ignore's provenance discriminator — see GuitarNotesEqual. Same
             // trap: MutateChordsAction transfers it, so leaving it out made an
@@ -1245,10 +1247,17 @@ public static class ChartActionStateComparer
         return a.Time.Equals(b.Time) &&
                a.Bpm.Equals(b.Bpm) &&
                a.IsAnchor == b.IsAnchor &&
+               a.HasFermata == b.HasFermata &&
                a.IsMeasure == b.IsMeasure &&
                a.BeatsInMeasure == b.BeatsInMeasure &&
                a.NoteDenominator == b.NoteDenominator;
     }
+
+    /// <summary>The written marks a sound carries: accent, staccato, slide-in, left-hand tap and pick scrape.</summary>
+    private static bool WrittenMarksEqual(IGuitarSound a, IGuitarSound b) =>
+        a.Accent == b.Accent && a.Staccato == b.Staccato && a.SlideIn == b.SlideIn &&
+        a.SlideInFret == b.SlideInFret && a.LeftHandTap == b.LeftHandTap &&
+        a.PickScrape == b.PickScrape;
 
     private static bool ChordNotesEqual(ChordNote a, ChordNote b)
     {
@@ -1261,7 +1270,7 @@ public static class ChartActionStateComparer
                // one of them read as a no-op and MutateElementsAction.HasEffect
                // dropped the whole edit with no history node. Same trap the
                // GraceFret comment below records.
-               a.Accent == b.Accent &&
+               WrittenMarksEqual(a, b) &&
                a.Ignore == b.Ignore &&
                // Notation-only, but it MUST be compared: MutateElementsAction
                // .HasEffect uses this to decide whether an edit changed

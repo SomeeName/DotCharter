@@ -9,6 +9,7 @@ using DotCharter.Tone.Diagnostics;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Editor.Inspector;
 using DotCharter.UI.ViewModels.Panels;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Panels;
 
@@ -39,7 +40,7 @@ internal sealed class ChordLadderFixture
 
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), State, Config, FakeLocalization.KeysOnly());
         Editor = new ChartEditorViewModel(State, transport, History, Selection, new TempoService(logger),
-            new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly());
+            new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
         var a5 = Template(0, "A5", 5);
         var sameFrets = Template(1, "A5 (alt)", 5);
@@ -67,7 +68,7 @@ internal sealed class ChordLadderFixture
 
         var scope = new EditingScope(State);
         Keys = new HighwayEditingService(State, Selection, History, new StrictCollisionService(), Config, scope,
-            new EditTargetService(Selection, scope, Config), logger);
+            new EditTargetService(Selection, scope, Config), logger, FixedChordNamingPolicy.Default);
         if (keyboardReach)
         {
             // The inspector's wiring, with the panel's own TechniqueTargets in place of the inspector's

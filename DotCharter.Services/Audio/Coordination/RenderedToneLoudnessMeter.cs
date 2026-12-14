@@ -179,9 +179,8 @@ public sealed class RenderedToneLoudnessMeter : IToneLoudnessMeter
                 if (!float.IsFinite(wet[i])) wet[i] = 0f;
             }
 
-            return new ToneLoudness(
-                IntegratedLoudness.Measure(wet, CalibrationPhrase.SampleRate),
-                IntegratedLoudness.PeakDbfs(wet));
+            var lufs = IntegratedLoudness.Measure(wet, CalibrationPhrase.SampleRate);
+            return new ToneLoudness(lufs, IntegratedLoudness.PeakDbfs(wet)) { TruePeakDbtp = TruePeak.Dbtp(wet) };
         }
         finally
         {

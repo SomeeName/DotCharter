@@ -35,6 +35,9 @@ public sealed partial class MixerSectionsViewModel : ObservableObject
         stems.PropertyChanged += OnStemsChanged;
     }
 
+    /// <summary>The v3 Mixer's readouts over the same state; absent where only the classic tab is built.</summary>
+    public MixerV3ViewModel? V3 { get; init; }
+
     public MixerSection Section => _section;
 
     public bool IsStems => _section == MixerSection.Stems;

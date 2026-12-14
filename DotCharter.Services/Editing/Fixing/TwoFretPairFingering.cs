@@ -1,3 +1,5 @@
+using DotCharter.Services.State;
+
 namespace DotCharter.Services.Editing.Fixing;
 
 /// <summary>The two-string grips whose fingering is a per-song choice.</summary>
@@ -126,6 +128,33 @@ public static class TwoFretPairFingering
         return SuggesterDefault(pair);
     }
 
+    /// <summary>
+    ///     The edit one press makes, shared by the editor's toggle and the pair-fingering step: every
+    ///     <see cref="Targets" /> template set to <paramref name="fingering" /> (null: <see cref="Next" />, what the
+    ///     toggle sets). Null when the arrangement has no such grip; no actions when every target already has it.
+    /// </summary>
+    public static PairFingeringPlan? Plan(Arrangement arrangement, TwoFretPair pair, PairFingering? fingering, IChartEditorSurface? editor)
+    {
+        ArgumentNullException.ThrowIfNull(arrangement);
+        var targets = Targets(arrangement, pair);
+        if (targets.Count == 0) return null;
+
+        var next = fingering ?? Next(arrangement, pair, targets);
+        var actions = new List<IChartAction>();
+        var changedIds = new HashSet<int>();
+        foreach (var template in targets)
+        {
+            Classify(arrangement, template, out var low, out var high);
+            var action = new SetTemplateFingersAction(template, new Dictionary<int, int>(template.Fingers),
+                FingersFor(next, low, high), editor);
+            if (!action.HasEffect) continue;
+            actions.Add(action);
+            changedIds.Add(template.Id);
+        }
+
+        return new PairFingeringPlan(next, actions, changedIds);
+    }
+
     /// <summary>The finger map for <paramref name="fingering" /> on the two strings.</summary>
     public static Dictionary<int, int> FingersFor(PairFingering fingering, int low, int high) =>
         new() { [low] = 1, [high] = fingering == PairFingering.IndexRing ? 3 : 4 };
@@ -146,3 +175,6 @@ public static class TwoFretPairFingering
     private static bool HasAnyFinger(ChordTemplate template, int low, int high) =>
         template.Fingers.TryGetValue(low, out var a) && a >= 0 || template.Fingers.TryGetValue(high, out var b) && b >= 0;
 }
+
+/// <summary>What <see cref="TwoFretPairFingering.Plan" /> sets, the template edits (not run yet) and the templates they change.</summary>
+public sealed record PairFingeringPlan(PairFingering Fingering, IReadOnlyList<IChartAction> Actions, IReadOnlySet<int> ChangedTemplateIds);

@@ -50,7 +50,7 @@ public sealed class RigRendererNativeTests : IDisposable
     [Fact]
     public async Task SameDiAndRig_AreBitIdentical_EvenAfterAnotherRigHasBeenRendered()
     {
-        Assert.SkipUnless(_host.IsAvailable, "native DSP ABI (juce_sharp.dll) not loadable: " + _host.Describe());
+        NativeRequirement.SkipWhenUnavailable(!_host.IsAvailable, "native DSP ABI (juce_sharp.dll) not loadable: " + _host.Describe());
         var renderer = new RigRenderer(_host);
         var di = Di();
         var ct = TestContext.Current.CancellationToken;
@@ -65,7 +65,7 @@ public sealed class RigRendererNativeTests : IDisposable
     [Fact]
     public async Task AFuzzAndACleanAmp_AreFarApartOnTheMetric()
     {
-        Assert.SkipUnless(_host.IsAvailable, "native DSP ABI (juce_sharp.dll) not loadable: " + _host.Describe());
+        NativeRequirement.SkipWhenUnavailable(!_host.IsAvailable, "native DSP ABI (juce_sharp.dll) not loadable: " + _host.Describe());
         var renderer = new RigRenderer(_host);
         var similarity = new ToneSimilarity();
         var di = Di();
@@ -91,7 +91,7 @@ public sealed class RigRendererNativeTests : IDisposable
     [Fact]
     public async Task ARenderIsAudible()
     {
-        Assert.SkipUnless(_host.IsAvailable, "native DSP ABI (juce_sharp.dll) not loadable: " + _host.Describe());
+        NativeRequirement.SkipWhenUnavailable(!_host.IsAvailable, "native DSP ABI (juce_sharp.dll) not loadable: " + _host.Describe());
         var renderer = new RigRenderer(_host);
 
         var wet = await renderer.RenderAsync(Di(), Dirty(), TestContext.Current.CancellationToken);

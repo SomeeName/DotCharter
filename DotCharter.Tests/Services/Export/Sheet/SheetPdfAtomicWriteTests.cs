@@ -1,5 +1,6 @@
 ﻿using DotCharter.Services.Export.Sheet;
 using DotCharter.Tone.Infrastructure.Storage;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
 
@@ -55,7 +56,7 @@ public class SheetPdfAtomicWriteTests : IDisposable
         File.WriteAllText(planted, "someone else's file");
         using var held = new FileStream(planted, FileMode.Open, FileAccess.Read, FileShare.Read);
 
-        await new SheetPdfExporter(FakeLocalization.English()).ExportToFileAsync(
+        await new SheetPdfExporter(FakeLocalization.English(), FixedChordNamingPolicy.Default).ExportToFileAsync(
             project, arr, level, beats, staves: 2, SheetPageFormat.A4, path,
             TestContext.Current.CancellationToken);
 
@@ -82,7 +83,7 @@ public class SheetPdfAtomicWriteTests : IDisposable
         await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new SheetPdfExporter(FakeLocalization.English()).ExportToFileAsync(
+            new SheetPdfExporter(FakeLocalization.English(), FixedChordNamingPolicy.Default).ExportToFileAsync(
                 project, arr, level, beats, staves: 2, SheetPageFormat.A4, path, cts.Token));
 
         Assert.Equal(previous, await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
@@ -99,7 +100,7 @@ public class SheetPdfAtomicWriteTests : IDisposable
         await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new SheetPdfExporter(FakeLocalization.English()).ExportToFileAsync(
+            new SheetPdfExporter(FakeLocalization.English(), FixedChordNamingPolicy.Default).ExportToFileAsync(
                 project, arr, level, beats, staves: 2, SheetPageFormat.A4, path, cts.Token));
 
         Assert.False(File.Exists(path), "a failed export must not leave a file behind");
@@ -112,7 +113,7 @@ public class SheetPdfAtomicWriteTests : IDisposable
         var (project, arr, level, beats) = Fixture(bars: 4);
         var path = Path.Combine(_dir, "ok.pdf");
 
-        await new SheetPdfExporter(FakeLocalization.English()).ExportToFileAsync(
+        await new SheetPdfExporter(FakeLocalization.English(), FixedChordNamingPolicy.Default).ExportToFileAsync(
             project, arr, level, beats, staves: 2, SheetPageFormat.A4, path,
             TestContext.Current.CancellationToken);
 
@@ -142,7 +143,7 @@ public class SheetPdfAtomicWriteTests : IDisposable
         await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new SheetPdfExporter(FakeLocalization.English()).ExportToFileAsync(
+            new SheetPdfExporter(FakeLocalization.English(), FixedChordNamingPolicy.Default).ExportToFileAsync(
                 project, arr, level, beats, staves: 2, SheetPageFormat.A4, path, cts.Token));
 
         Assert.False(Directory.Exists(folder), "a cancelled export must not create its output folder");
@@ -156,7 +157,7 @@ public class SheetPdfAtomicWriteTests : IDisposable
         var (project, arr, level, _) = Fixture();
         var path = Path.Combine(_dir, "empty.pdf");
 
-        await new SheetPdfExporter(FakeLocalization.English()).ExportToFileAsync(
+        await new SheetPdfExporter(FakeLocalization.English(), FixedChordNamingPolicy.Default).ExportToFileAsync(
             project, arr, level, [], staves: 2, SheetPageFormat.A4, path,
             TestContext.Current.CancellationToken);
 

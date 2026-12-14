@@ -1,3 +1,4 @@
+
 namespace DotCharter.Tests.Core.Utilities;
 
 /// <summary>
@@ -33,7 +34,7 @@ public sealed class NoteToPitchClassTests
         foreach (var project in Directory.EnumerateDirectories(root, "DotCharter.*"))
         {
             if (Path.GetFileName(project) == "DotCharter.Tests") continue;
-            foreach (var file in Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
             {
                 if (Path.GetFileName(file) == "TuningNameResolver.cs") continue;
                 var lines = File.ReadAllLines(file);
@@ -46,6 +47,6 @@ public sealed class NoteToPitchClassTests
         }
 
         Assert.True(offenders.Count == 0, LintReport.Of("a note letter is parsed by TuningNameResolver.NoteToPitchClass",
-            offenders, "call DotCharter.Core.Utilities.TuningNameResolver.NoteToPitchClass"));
+            offenders, "call DotCharter.Core.Fretboard.TuningNameResolver.NoteToPitchClass"));
     }
 }

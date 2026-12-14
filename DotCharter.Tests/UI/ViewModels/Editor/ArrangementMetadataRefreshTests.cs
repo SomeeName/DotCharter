@@ -5,6 +5,7 @@ using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -57,12 +58,12 @@ public sealed class ArrangementMetadataRefreshTests
                 State, Registry, config, logger);
 
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), State, config, FakeLocalization.KeysOnly());
-            Editor = new ChartEditorViewModel(State, transport, history, Selection, tempo, Registry, FakeLocalization.KeysOnly())
+            Editor = new ChartEditorViewModel(State, transport, history, Selection, tempo, Registry, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default)
             {
                 CurrentChart = project.Chart
             };
             Settings = new ArrangementSettingsViewModel(
-                new ChartEditDialogServices(Editor, history, State, config, FakeLocalization.English(), logger),
+                new ChartEditDialogServices(Editor, history, State, config, FakeLocalization.English(), logger, FixedChordNamingPolicy.Default),
                 new DotCharter.Tests.Infrastructure.FakeReferencePitchService());
         }
 

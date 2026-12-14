@@ -179,7 +179,7 @@ public sealed class GpExporterCapoTests
         try
         {
             File.WriteAllBytes(path, bytes);
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var track = Assert.Single(importer.GetAvailableTracks(path));
             result = importer.ImportTracksWithMetadata(path, [track.Id]);
         }

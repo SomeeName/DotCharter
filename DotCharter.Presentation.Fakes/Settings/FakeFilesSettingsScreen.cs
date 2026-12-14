@@ -30,7 +30,12 @@ public sealed partial class FakeFilesSettingsScreen : ObservableObject, IFilesSe
     [ObservableProperty] private bool _gpImportMarkersToSections;
     [ObservableProperty] private bool _gpImportTimeSignatures = true;
     [ObservableProperty] private bool _gpImportDropMidBeatTempoChanges;
-    [ObservableProperty] private int _gpImportSlideInFretDistance = 2;
+    [ObservableProperty] private bool _gpImportStaccatoMark = true;
+    [ObservableProperty] private bool _gpImportAccentMark = true;
+    [ObservableProperty] private bool _gpImportLeftHandTapMark = true;
+    [ObservableProperty] private bool _gpImportPickScrapeMark = true;
+    [ObservableProperty] private int _gpImportSlideIns;
+    [ObservableProperty] private int _exportSlideInFretDistance = 2;
     [ObservableProperty] private bool _recoveryEnabled = true;
     [ObservableProperty] private int _recoveryAutosaveSeconds = 60;
     [ObservableProperty] private string _ytDlpPath = "";

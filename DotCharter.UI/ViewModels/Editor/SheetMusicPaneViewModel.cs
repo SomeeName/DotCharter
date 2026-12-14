@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Tone.UI.ViewModels.Shell;
 using DotCharter.UI.Controls.Sheet;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.UI.ViewModels.Editor;
 
@@ -95,6 +96,9 @@ public sealed partial class SheetMusicPaneViewModel : ViewModelBase
     /// <summary>The shared undo history, bound into the strip so committed
     /// edits (from any view) re-render the notation.</summary>
     public IHistoryService History { get; }
+
+    /// <summary>The policy the sheet's tab export names new chords by.</summary>
+    public IChordNamingPolicy ChordNaming => _chartEditor.ChordNaming;
 
     public void Seek(double ms) => _chartEditor.ExecuteSeek(ms);
 

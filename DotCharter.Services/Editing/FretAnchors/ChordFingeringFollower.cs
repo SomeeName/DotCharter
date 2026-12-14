@@ -250,6 +250,69 @@ public static class ChordFingeringFollower
         return new FingeringFollowPlan(minted, chords, shapes);
     }
 
+    /// <summary>
+    ///     Re-fingers a grip a generator has just suggested (not yet in any arrangement) so its index finger sits on
+    ///     <paramref name="anchor" />'s fret, when the suggestion puts it higher: a hand shape minted under an FHP below
+    ///     its grip must not state a finger 1 that E04 then reports.
+    ///     <list type="number">
+    ///         <item>
+    ///             The suggestion moved up the hand, the shift <see cref="Plan" /> gives a free chord: a
+    ///             <see cref="ChordTemplate.FollowedFingering" /> variant, free to move again.
+    ///         </item>
+    ///         <item>
+    ///             When that pushes a finger past the pinky (a suggested 1·3 on frets 5 and 6), one finger per fret
+    ///             from the anchor, the fingering Rocksmith itself derives from the FHP (3·4), if it is a playable
+    ///             grip.
+    ///         </item>
+    ///     </list>
+    ///     Returns false and leaves <paramref name="grip" /> alone with no anchor, an anchor at or above the index, or
+    ///     a grip no finger of the anchor's hand can reach.
+    /// </summary>
+    public static bool FollowAnchor(ChordTemplate grip, FretAnchor? anchor, int capo)
+    {
+        capo = Math.Max(0, capo);
+        if (anchor == null || IndexFingerPosition.Of(grip, capo) is not { } index) return false;
+        var shift = index - anchor.Fret;
+        if (shift <= 0) return false;
+        if (FitsShift(grip, shift, capo))
+        {
+            foreach (var (stringIndex, fret) in grip.Frets)
+            {
+                if (fret > capo) grip.Fingers[stringIndex] += shift;
+            }
+
+            grip.FollowedFingering = true;
+            return true;
+        }
+
+        var derived = grip.Clone();
+        foreach (var (stringIndex, fret) in grip.Frets)
+        {
+            if (fret <= capo) continue;
+            var finger = 1 + fret - anchor.Fret;
+            if (finger is < 1 or > 4) return false;
+            derived.Fingers[stringIndex] = finger;
+        }
+
+        if (GripPlayability.HasFingerFault(derived, capo)) return false;
+        grip.Fingers.Clear();
+        foreach (var (stringIndex, finger) in derived.Fingers) grip.Fingers[stringIndex] = finger;
+        return true;
+    }
+
+    // True when every finger on a fretted string above the capo stays on the hand moved `shift` frets up.
+    private static bool FitsShift(ChordTemplate grip, int shift, int capo)
+    {
+        foreach (var (stringIndex, fret) in grip.Frets)
+        {
+            if (fret <= capo) continue;
+            var finger = grip.GetFinger(stringIndex);
+            if (finger < 1 || finger + shift > 4) return false;
+        }
+
+        return true;
+    }
+
     // The frets of `template` with the suggester's fingering: the base grip.
     private static ChordTemplate SuggestedGrip(ChordTemplate template, int stringCount, PairFingering? twoFretPair)
     {

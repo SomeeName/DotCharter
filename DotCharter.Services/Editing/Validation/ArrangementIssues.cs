@@ -1,3 +1,5 @@
+using DotCharter.Core.Linking;
+
 namespace DotCharter.Services.Editing.Validation;
 
 /// <summary>
@@ -11,9 +13,10 @@ internal static class ArrangementIssues
 {
     public static ArrangementIssue Make(ArrangementIssueType type, string key, double? timeMs = null,
         GuitarNote? note = null, Chord? chord = null, HandShape? handShape = null, FretAnchor? anchor = null,
-        int? stringIndex = null, IReadOnlyList<HandShape>? handShapes = null, object[]? args = null) =>
+        int? stringIndex = null, IReadOnlyList<HandShape>? handShapes = null, object[]? args = null,
+        SpacingGap? spacing = null) =>
         new(type, ArrangementIssueText.English(key, args), timeMs, note, chord, handShape, anchor, stringIndex,
-            handShapes, key, args);
+            handShapes, key, args, null, spacing);
 
     public static ArrangementIssue Note(ArrangementIssueType type, GuitarNote note, double timeMs, string key,
         int? stringIndex = null, object[]? args = null) =>

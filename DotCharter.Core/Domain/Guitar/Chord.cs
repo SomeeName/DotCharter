@@ -1,13 +1,18 @@
 ﻿using System.Collections.ObjectModel;
 using DotCharter.Core.Domain.Events;
 using DotCharter.Core.Domain.Primitives;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Charts;
+using DotCharter.Core.Timing;
 
 namespace DotCharter.Core.Domain.Guitar;
 
 public class Chord : ITimedElement
 {
     public bool Accent { get; set; }
+
+    /// <summary>The whole strum is marked staccato; see <see cref="IGuitarSound.Staccato" />.</summary>
+    public bool Staccato { get; set; }
+
     public bool ForceNoNotes { get; set; }
     public bool Ignore { get; set; }
 
@@ -16,6 +21,18 @@ public class Chord : ITimedElement
     /// only ever clears a flag it set itself. See
     /// <see cref="GuitarNote.IgnoreDerived" />.</summary>
     public bool IgnoreDerived { get; set; }
+
+    /// <summary>
+    /// The user's Ignore on the WHOLE chord: the chord and every one of its strings take <paramref name="on" />, so
+    /// ignoring a chord ignores all its strings and un-ignoring it clears them all. The enforcer's derived
+    /// mark goes in the same write, because a flag the user set is theirs, not the enforcer's.
+    /// </summary>
+    public void AuthorWholeIgnore(bool on)
+    {
+        Ignore = on;
+        IgnoreDerived = false;
+        foreach (var strand in ChordNotes) strand.Ignore = on;
+    }
     public bool PassOtherNotes { get; set; }
     public FractionalPosition Position { get; set; } = FractionalPosition.Zero;
     public bool SplitIntoNotes { get; set; }
@@ -145,6 +162,7 @@ public class Chord : ITimedElement
         SplitIntoNotes = other.SplitIntoNotes;
         ForceNoNotes = other.ForceNoNotes;
         Accent = other.Accent;
+        Staccato = other.Staccato;
         Ignore = other.Ignore;
         IgnoreDerived = other.IgnoreDerived;
         PassOtherNotes = other.PassOtherNotes;

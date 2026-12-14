@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewModels="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:ctl="using:DotCharter.UI.Controls"
+             xmlns:conv="using:DotCharter.UI.Converters"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3BendsView"
+             x:DataType="viewModels:InspectorViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The v3 Bends section body: the curve (drag a point, click to add one) over the eight presets, "No bend" last.
+         A chord's curve is drawn on the string named above it (the Strings filter picks another). It edits the
+         Inspector's staged bend, which waits in the footer and is written by Apply with the rest. The compact form
+         (a dense note) adds the "Bends  <preset>" line and shows the presets as one row of icons. -->
+    <StackPanel x:Name="V3Bends" Spacing="4">
+        <StackPanel x:Name="V3BendsHead" Orientation="Horizontal" Spacing="6" IsVisible="False" Background="Transparent"
+                    ToolTip.Tip="{Binding Staged.Bends.ChordString}">
+            <TextBlock Text="{localization:Loc InspectorV2_Section_Bends}" FontWeight="SemiBold" />
+            <TextBlock x:Name="V3BendsPresetName" Text="{Binding Staged.Bends.PresetName}" Foreground="{DynamicResource V3Muted}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <!-- A compact row has no room for the string line: its head carries the string as a tooltip. -->
+        <Panel x:Name="V3BendsStringHost">
+            <TextBlock x:Name="V3BendsString" Text="{Binding Staged.Bends.ChordString}" Foreground="{DynamicResource V3Muted}" TextTrimming="CharacterEllipsis"
+                       IsVisible="{Binding Staged.Bends.ChordString, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </Panel>
+        <Border x:Name="V3BendsPlotWell" Background="{DynamicResource V3WellFill}" CornerRadius="6" Height="84">
+            <ctl:ColumnFlowBendPlot x:Name="V3BendsPlot" Focusable="True" Editor="{Binding Staged.Bends.Editor}" Range="{Binding Staged.Bends.Range}"
+                                    AutomationProperties.Name="{localization:Loc Inspector_Bends_Curve}" ToolTip.Tip="{localization:Loc Inspector_Bends_PlotTip}" />
+        </Border>
+        <UniformGrid x:Name="V3BendsPresets" Columns="2" RowSpacing="4" ColumnSpacing="4">
+            <Button Theme="{StaticResource V3Button}" Classes="ps" Classes.on="{Binding Staged.Bends.Editor.ActivePreset, Converter={x:Static conv:EnumNameEqualsConverter.Instance}, ConverterParameter=Bend, FallbackValue=False}"
+                    Command="{Binding Staged.Bends.Editor.PresetBendCommand, FallbackValue={x:Null}}" AutomationProperties.Name="{localization:Loc Inspector_Bends_PresetBend}">
+                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <ctl:ColumnFlowBendPreview Preset="Bend" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="{localization:Loc Inspector_Bends_PresetBend}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Button>
+            <Button Theme="{StaticResource V3Button}" Classes="ps" Classes.on="{Binding Staged.Bends.Editor.ActivePreset, Converter={x:Static conv:EnumNameEqualsConverter.Instance}, ConverterParameter=Release, FallbackValue=False}"
+                    Command="{Binding Staged.Bends.Editor.PresetReleaseCommand, FallbackValue={x:Null}}" AutomationProperties.Name="{localization:Loc Inspector_Bends_PresetRelease}">
+                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <ctl:ColumnFlowBendPreview Preset="Release" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="{localization:Loc Inspector_Bends_PresetRelease}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Button>
+            <Button Theme="{StaticResource V3Button}" Classes="ps" Classes.on="{Binding Staged.Bends.Editor.ActivePreset, Converter={x:Static conv:EnumNameEqualsConverter.Instance}, ConverterParameter=BendRelease, FallbackValue=False}"
+                    Command="{Binding Staged.Bends.Editor.PresetBendReleaseCommand, FallbackValue={x:Null}}" AutomationProperties.Name="{localization:Loc Inspector_Bends_PresetBendRelease}">
+                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <ctl:ColumnFlowBendPreview Preset="BendRelease" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="{localization:Loc Inspector_Bends_PresetBendRelease}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Button>
+            <Button Theme="{StaticResource V3Button}" Classes="ps" Classes.on="{Binding Staged.Bends.Editor.ActivePreset, Converter={x:Static conv:EnumNameEqualsConverter.Instance}, ConverterParameter=Hold, FallbackValue=False}"
+                    Command="{Binding Staged.Bends.Editor.PresetHoldCommand, FallbackValue={x:Null}}" AutomationProperties.Name="{localization:Loc Inspector_Bends_PresetHold}">
+                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <ctl:ColumnFlowBendPreview Preset="Hold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="{localization:Loc Inspector_Bends_PresetHold}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Button>
+            <Button Theme="{StaticResource V3Button}" Classes="ps" Classes.on="{Binding Staged.Bends.Editor.ActivePreset, Converter={x:Static conv:EnumNameEqualsConverter.Instance}, ConverterParameter=Prebend, FallbackValue=False}"
+                    Command="{Binding Staged.Bends.Editor.PresetPrebendCommand, FallbackValue={x:Null}}" AutomationProperties.Name="{localization:Loc Inspector_Bends_PresetPrebend}">
+                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <ctl:ColumnFlowBendPreview Preset="Prebend" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="{localization:Loc Inspector_Bends_PresetPrebend}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Button>
+            <Button Theme="{StaticResource V3Button}" Classes="ps" Classes.on="{Binding Staged.Bends.Editor.ActivePreset, Converter={x:Static conv:EnumNameEqualsConverter.Instance}, ConverterParameter=PrebendBend, FallbackValue=False}"
+                    Command="{Binding Staged.Bends.Editor.PresetPrebendBendCommand, FallbackValue={x:Null}}" AutomationProperties.Name="{localization:Loc Inspector_Bends_PresetPrebendBend}">
+                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <ctl:ColumnFlowBendPreview Preset="PrebendBend" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="{localization:Loc Inspector_Bends_PresetPrebendBend}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Button>
+            <Button Theme="{StaticResource V3Button}" Classes="ps" Classes.on="{Binding Staged.Bends.Editor.ActivePreset, Converter={x:Static conv:EnumNameEqualsConverter.Instance}, ConverterParameter=PrebendRelease, FallbackValue=False}"
+                    Command="{Binding Staged.Bends.Editor.PresetPrebendReleaseCommand, FallbackValue={x:Null}}" AutomationProperties.Name="{localization:Loc Inspector_Bends_PresetPrebendRelease}">
+                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <ctl:ColumnFlowBendPreview Preset="PrebendRelease" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="{localization:Loc Inspector_Bends_PresetPrebendRelease}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="V3BendsNoBend" Theme="{StaticResource V3Button}" Classes="ps"
+                    Command="{Binding Staged.Bends.Editor.ResetCommand, FallbackValue={x:Null}}" AutomationProperties.Name="{localization:Loc InspectorV3_Bends_NoBend}">
+                <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <ctl:ColumnFlowBendPreview Preset="None" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="{localization:Loc InspectorV3_Bends_NoBend}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Button>
+        </UniformGrid>
+    </StackPanel>
+</UserControl>

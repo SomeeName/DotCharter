@@ -145,7 +145,7 @@ public sealed class ToneDesignManualRouteUiPerfSmokeTests(ITestOutputHelper outp
         var metadata = new JuceDspChainService();
         metadata.LoadCatalog();
         var catalogue = metadata.Catalog;
-        Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+        NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
 
         var service = new ManualDesignService(configured);
         var clipboard = new MemoryClipboard();
@@ -181,7 +181,7 @@ public sealed class ToneDesignManualRouteUiPerfSmokeTests(ITestOutputHelper outp
         try
         {
             rig.IsBrowserOpen = true;
-            Settle(window);
+            HeadlessSettle.Settle(window);
             await body(view, design, clipboard, window);
         }
         finally
@@ -203,17 +203,6 @@ public sealed class ToneDesignManualRouteUiPerfSmokeTests(ITestOutputHelper outp
         }
 
         await task;
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var round = 0; round < 3; round++)
-        {
-            for (var pass = 0; pass < 3; pass++) window.UpdateLayout();
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        window.UpdateLayout();
     }
 
     private static Control Find(Visual root, string name) =>
@@ -266,7 +255,7 @@ public sealed class ToneDesignManualRouteUiPerfSmokeTests(ITestOutputHelper outp
                 design.IsManualOpen = true;
                 await Run(design.CopyPromptCommand.ExecuteAsync(null));
                 design.ReplyText = PastedAnswer;
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 Assert.NotNull(clipboard.Text);
                 AssertMeasured(view, "ToneDesignManual", "ToneDesignCopyPrompt", "ToneDesignReply",
@@ -303,7 +292,7 @@ public sealed class ToneDesignManualRouteUiPerfSmokeTests(ITestOutputHelper outp
                 await Run(design.CopyPromptCommand.ExecuteAsync(null));
                 design.ReplyText = PastedAnswer;
                 await Run(design.ImportReplyCommand.ExecuteAsync(null));
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 Assert.Equal("Texas Flood Rhythm", design.Result?.ToneName);
                 Assert.Equal(LocalizationService.Instance["ToneDesign_Manual_Meta"], design.Status);
@@ -327,7 +316,7 @@ public sealed class ToneDesignManualRouteUiPerfSmokeTests(ITestOutputHelper outp
                 design.ReplyText = "I'm sorry, but I can't browse your rig. Could you tell me which amp models "
                                    + "you have? Then I can suggest settings for each one.";
                 await Run(design.ImportReplyCommand.ExecuteAsync(null));
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 Assert.True(design.HasManualError);
                 Assert.Equal("Texas Flood Crunch", design.Result?.ToneName);
@@ -355,7 +344,7 @@ public sealed class ToneDesignManualRouteUiPerfSmokeTests(ITestOutputHelper outp
                 design.OpenManualCommand.Execute(null);
                 design.Description = Description;
                 design.ReplyText = PastedAnswer;
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 AssertMeasured(view, "ToneDesignBody", "ToneDesignManual", "ToneDesignCopyPrompt",
                     "ToneDesignReply", "ToneDesignImport", "ToneDesignPrompt");

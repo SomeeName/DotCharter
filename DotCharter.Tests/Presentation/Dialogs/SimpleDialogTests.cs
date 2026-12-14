@@ -103,8 +103,8 @@ public sealed class SimpleDialogTests
 
     private static (TempoMapOperationViewModel Vm, RecordingProxy Recorder) OpenTempoMap(TempoMapOperation operation)
     {
-        var (maintenance, recorder) = RecordingProxy.Create<IChartMaintenanceService>();
-        var vm = new TempoMapOperationViewModel(maintenance, new FakeConfigurationService(), FakeLocalization.English(),
+        var (maintenance, recorder) = RecordingProxy.Create<ITestMaintenance>();
+        var vm = new TempoMapOperationViewModel(maintenance, new ProjectState(), new FakeConfigurationService(), FakeLocalization.English(),
             new FakeAppLogger());
         vm.Configure(new TempoMapOperationRequest(operation));
         return (vm, recorder);

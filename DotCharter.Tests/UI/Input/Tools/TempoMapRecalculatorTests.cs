@@ -1,4 +1,5 @@
-using DotCharter.UI.Input.Tools;
+
+using DotCharter.Tests.Services.Tempo;
 
 namespace DotCharter.Tests.UI.Input.Tools;
 
@@ -8,14 +9,7 @@ public class TempoMapRecalculatorTests
     private const double Ms120 = 500.0;
     private const double Ms60 = 1000.0;
 
-    private static List<BeatMarker> MakeBeats(int count, double bpm, double startMs = 0.0)
-    {
-        var msPerBeat = 60000.0 / bpm;
-        var list = new List<BeatMarker>(count);
-        for (var i = 0; i < count; i++)
-            list.Add(new BeatMarker { Time = startMs + i * msPerBeat, Bpm = bpm, IsAnchor = false });
-        return list;
-    }
+    private static List<BeatMarker> MakeBeats(int count, double bpm, double startMs = 0.0) => BeatGridFixtures.Even(count, bpm, startMs);
 
     [Fact]
     public void Recalculate_DraggingBeatZero_ShiftsEntireTimelineByDelta()
@@ -182,24 +176,22 @@ public class TempoMapRecalculatorTests
     }
 
     [Fact]
-    public void Recalculate_ZeroBpmAfterLastAnchor_UsesFallbackTempo()
+    public void Recalculate_ZeroBpmAfterLastAnchor_KeepsTheOriginalSpacing()
     {
-        // Original beat tempos: 60, 60, 0, 0, 0. Drag beat 1 → +250 ms
-        // promotes it to last-anchor. The extrude loop reads
-        // originalBeats[i-1].Bpm to price the gap to beat i — so:
-        //   beat 2 spacing uses original[1].Bpm = 60 ⇒ +1000 ms.
-        //   beat 3 spacing uses original[2].Bpm = 0  ⇒ fallback ⇒ +500 ms.
-        //   beat 4 spacing uses original[3].Bpm = 0  ⇒ fallback ⇒ +500 ms.
+        // Original beat tempos: 60, 60, 0, 0, 0. Dragging beat 1 by +250 ms with no
+        // anchor after it slides beats 2 to 4 by the same 250 ms. Their saved
+        // tempo of 0 is never used to rebuild their spacing.
         var beats = MakeBeats(5, bpm: 60.0);
         for (var i = 2; i < beats.Count; i++) beats[i].Bpm = 0.0;
         var snap = TempoMapRecalculator.Snapshot(beats);
 
         TempoMapRecalculator.Recalculate(beats, snap, dragIndex: 1, newTime: snap[1].Time + 250.0);
 
-        var msPerFallbackBeat = 60000.0 / TempoMapRecalculator.FallbackBpm;
-        Assert.Equal(beats[1].Time + Ms60, beats[2].Time, 6);
-        Assert.Equal(beats[2].Time + msPerFallbackBeat, beats[3].Time, 6);
-        Assert.Equal(beats[3].Time + msPerFallbackBeat, beats[4].Time, 6);
+        for (var i = 2; i < beats.Count; i++)
+        {
+            Assert.Equal(snap[i].Time + 250.0, beats[i].Time, 6);
+            Assert.Equal(0.0, beats[i].Bpm, 6);
+        }
     }
 
     [Fact]

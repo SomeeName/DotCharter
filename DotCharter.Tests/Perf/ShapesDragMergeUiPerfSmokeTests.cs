@@ -65,7 +65,7 @@ public sealed class ShapesDragMergeUiPerfSmokeTests
             Assert.False(bar.IsEffectivelyVisible, "the bar stayed after the merge");
 
             p.History.Undo();
-            p.Settle();
+            HeadlessSettle.Settle(p.Window);
             Assert.Equal(6, p.Arrangement.ChordTemplates.Count);
             Assert.Equal(6, p.Screen.Rows.Count);
         });
@@ -94,9 +94,9 @@ public sealed class ShapesDragMergeUiPerfSmokeTests
             Assert.True(p.Screen.IsChoosingMergeTarget);
             var away = search.TranslatePoint(new Point(4, 4), p.Window)!.Value;
             p.Window.MouseMove(away, RawInputModifiers.LeftMouseButton);
-            p.Settle();
+            HeadlessSettle.Settle(p.Window);
             p.Window.MouseUp(away, MouseButton.Left);
-            p.Settle();
+            HeadlessSettle.Settle(p.Window);
             Assert.False(p.Screen.IsChoosingMergeTarget);
             Assert.False(p.Screen.HasPending);
 
@@ -105,7 +105,7 @@ public sealed class ShapesDragMergeUiPerfSmokeTests
             p.MoveTo(source, 14, 0);
             p.MoveTo(0, 0, 0);
             p.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-            p.Settle();
+            HeadlessSettle.Settle(p.Window);
             Assert.False(p.Screen.IsChoosingMergeTarget);
             p.Release(0);
             Assert.False(p.Screen.HasPending);
@@ -126,19 +126,19 @@ public sealed class ShapesDragMergeUiPerfSmokeTests
             for (var step = 0; step < 6; step++)
             {
                 p.Window.MouseMove(new Point(edge.X + step, edge.Y), RawInputModifiers.LeftMouseButton);
-                p.Settle();
+                HeadlessSettle.Settle(p.Window);
             }
 
             Assert.True(scroll.Offset.Y > 1, $"the list did not follow the drag ({scroll.Offset.Y})");
             p.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-            p.Settle();
+            HeadlessSettle.Settle(p.Window);
             Assert.False(p.Screen.IsChoosingMergeTarget);
             p.Window.MouseUp(edge, MouseButton.Left);
-            p.Settle();
+            HeadlessSettle.Settle(p.Window);
 
             // No movement: no drag, no pick.
             scroll.Offset = default;
-            p.Settle();
+            HeadlessSettle.Settle(p.Window);
             p.Press(0);
             p.Release(0);
             Assert.False(p.Screen.IsChoosingMergeTarget);
@@ -165,7 +165,7 @@ public sealed class ShapesDragMergeUiPerfSmokeTests
             };
             p.Arrangement.ChordTemplates.Add(distant);
             p.Screen.Refresh();
-            p.Settle();
+            HeadlessSettle.Settle(p.Window);
             var sourceRow = p.Screen.AllRows.Single(r => ReferenceEquals(r.Template, source));
             var moved = p.Arrangement.Levels[0].Chords.Single(c => c.TemplateId == source.Id);
             var target = p.Arrangement.ChordTemplates.Count - 1;
@@ -208,7 +208,7 @@ public sealed class ShapesDragMergeUiPerfSmokeTests
                 window = NarrowWidthLayout.NewWindow(Width, height, view);
                 window.Show();
                 var rig = new Rig(window, view.GetVisualDescendants().OfType<ShapesPanelView>().Single(), screen, arrangement, state, history);
-                rig.Settle();
+                HeadlessSettle.Settle(rig.Window);
                 body(rig);
             }
             finally
@@ -247,15 +247,6 @@ public sealed class ShapesDragMergeUiPerfSmokeTests
             return ShapesPanelCards.Card(Tab, row);
         }
 
-        internal void Settle()
-        {
-            for (var pass = 0; pass < 3; pass++)
-            {
-                Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-                Window.UpdateLayout();
-            }
-        }
-
         /// <summary>A point on the line's frets stamp: blank card, so a press there arms a drag.</summary>
         private Point DiagramOf(Border card, double dx, double dy)
         {
@@ -266,11 +257,11 @@ public sealed class ShapesDragMergeUiPerfSmokeTests
         internal void Press(int index)
         {
             var card = Card(index);
-            Settle();
+            HeadlessSettle.Settle(Window);
             var at = DiagramOf(card, 0, 0);
             Window.MouseMove(at);
             Window.MouseDown(at, MouseButton.Left);
-            Settle();
+            HeadlessSettle.Settle(Window);
         }
 
         /// <summary>Moves the held pointer to <paramref name="index" />'s frets, offset by the given pixels, and lets the layout settle.</summary>
@@ -278,14 +269,14 @@ public sealed class ShapesDragMergeUiPerfSmokeTests
         {
             var card = Card(index);
             Window.MouseMove(DiagramOf(card, dx, dy), RawInputModifiers.LeftMouseButton);
-            Settle();
+            HeadlessSettle.Settle(Window);
         }
 
         internal void Release(int index)
         {
             var card = Card(index);
             Window.MouseUp(DiagramOf(card, 0, 0), MouseButton.Left);
-            Settle();
+            HeadlessSettle.Settle(Window);
         }
 
         internal void Click(Control control)
@@ -294,7 +285,7 @@ public sealed class ShapesDragMergeUiPerfSmokeTests
             Window.MouseMove(at);
             Window.MouseDown(at, MouseButton.Left);
             Window.MouseUp(at, MouseButton.Left);
-            Settle();
+            HeadlessSettle.Settle(Window);
         }
     }
 

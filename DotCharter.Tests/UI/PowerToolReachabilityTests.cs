@@ -114,7 +114,7 @@ public sealed class PowerToolReachabilityTests
         Assert.Contains("PropagatePhraseCommand", menu);
 
         // The maintenance verbs are the shell view model's Editing.cs partial.
-        var vm = Read("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Editing.cs");
+        var vm = Read("DotCharter.UI", "ViewModels", "Shell", "EditorCommands.cs");
         Assert.Contains("private void PropagatePhrase()", vm);
         Assert.Contains("PropagatePhraseAtPlayhead()", vm);
 
@@ -128,9 +128,9 @@ public sealed class PowerToolReachabilityTests
         Assert.Contains("Loc Menu_Refret", menu);
         Assert.Contains("RefretCommand", menu);
 
-        var vm = Read("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Editing.cs");
+        var vm = Read("DotCharter.UI", "ViewModels", "Shell", "EditorCommands.cs");
         Assert.Contains("private void Refret()", vm);
-        Assert.Contains("_chartMaintenance.Refret()", vm);
+        Assert.Contains("_chartMaintenance.PowerTools.Refret()", vm);
 
         // The status message keys the coordinator reports through.
         AssertMenuKeyInBothResx("Menu_Refret");
@@ -152,18 +152,18 @@ public sealed class PowerToolReachabilityTests
         Assert.Contains("Loc Menu_GenerateHandShapesArrangement", menu);
         Assert.Contains("GenerateHandShapesForArrangementCommand", menu);
 
-        var vm = Read("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Editing.cs");
+        var vm = Read("DotCharter.UI", "ViewModels", "Shell", "EditorCommands.cs");
         Assert.Contains("private void GenerateHandShapesForArrangement()", vm);
-        Assert.Contains("_chartMaintenance.GenerateHandShapesForArrangement()", vm);
+        Assert.Contains("_chartMaintenance.Generation.GenerateHandShapesForArrangement()", vm);
 
-        var verb = Read("DotCharter.Services", "Editing", "Maintenance", "ChartMaintenanceService.Generation.cs");
-        Assert.Contains("ArrangementHandShapeGenerator.Plan(arrangement,", verb);
-        Assert.Contains("ArrangementHandShapeGenerator.BuildActions(arrangement, plan)", verb);
+        var verb = Read("DotCharter.Services", "Editing", "Maintenance", "ChartGenerationMaintenance.cs");
+        Assert.Contains("ArrangementHandShapeGenerator.Plan(_policy, arrangement,", verb);
+        Assert.Contains("ArrangementHandShapeGenerator.BuildActions(_policy, arrangement, plan)", verb);
         Assert.Contains("_historyService.Do(", verb);
 
         // …and the D11 auto-fix drives the same planner.
         var fixer = Read("DotCharter.Services", "Editing", "Fixing", "ArrangementAutoFixService.cs");
-        Assert.Contains("CoverChordsOutsideHandShapes(arrangement, songStyle)", fixer);
+        Assert.Contains("CoverChordsOutsideHandShapes(policy, arrangement, songStyle)", fixer);
         Assert.Contains("ArrangementHandShapeGenerator.ApplyInPlace(", fixer);
 
         AssertMenuKeyInBothResx("Menu_GenerateHandShapesArrangement");
@@ -189,7 +189,11 @@ public sealed class PowerToolReachabilityTests
         // Project + audio-file lifecycle is the shell's ProjectMenuViewModel.
         var vm = Read("DotCharter.UI", "ViewModels", "Shell", "ProjectMenuViewModel.cs");
         Assert.Contains("private async Task AttachAudio()", vm);
-        Assert.Contains("_projectSession.AttachAudioAsync(path)", vm);
+        Assert.Contains("new AudioAttachFlow(_projectSession", vm);
+
+        // The flow the menu and the v3 Mixer's song strip share is what writes the audio reference.
+        var flow = Read("DotCharter.UI", "ViewModels", "Shell", "AudioAttachFlow.cs");
+        Assert.Contains("session.AttachAudioAsync(path)", flow);
 
         // The session API the command drives — an audition (LoadAudioFile) would
         // play the file but never write the project's audio reference.
@@ -223,7 +227,8 @@ public sealed class PowerToolReachabilityTests
     [InlineData("IRefretService, RefretService")]
     public void The_power_tool_services_are_registered_in_the_composition_root(string registration)
     {
-        var app = CompositionRootSource();
+        // The composition root registers the power tools through AddChartingPowerTools.
+        var app = CompositionRootSource() + Read("DotCharter.Services", "Editing", "ChartingPowerToolsServiceCollectionExtensions.cs");
         Assert.Contains(registration, app);
     }
 

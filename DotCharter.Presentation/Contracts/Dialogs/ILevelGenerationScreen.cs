@@ -29,6 +29,18 @@ public interface ILevelGenerationScreen : IDialogScreen<bool>
     /// <summary>"Level 3 of 8"; empty when idle.</summary>
     string ProgressLabel { get; }
 
+    /// <summary>"Cancel" before a run, "Close" once one has finished and the table shows its result.</summary>
+    string CancelLabel { get; }
+
+    /// <summary>One header per level, lowest first; empty when the arrangement has no phrases.</summary>
+    IReadOnlyList<string> LevelHeaders { get; }
+
+    /// <summary>One row per phrase with its notes and chords per level; re-read after every run.</summary>
+    IReadOnlyList<ILevelCountRow> CountRows { get; }
+
+    /// <summary>False when there are no phrases to count; the table gives way to a one-line note.</summary>
+    bool HasCounts { get; }
+
     ICommand ApplyCommand { get; }
 
     ICommand CancelCommand { get; }

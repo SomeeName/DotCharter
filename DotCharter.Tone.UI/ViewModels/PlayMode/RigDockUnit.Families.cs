@@ -1,5 +1,5 @@
 // RigDockUnit: the five SPECIALISED editor families' projections - graphic EQ faders, parametric bands, the treadle, the vocal device and the dynamics rack.
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 
 namespace DotCharter.Tone.UI.ViewModels.PlayMode;
 

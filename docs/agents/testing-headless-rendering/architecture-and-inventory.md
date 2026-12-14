@@ -94,9 +94,9 @@ seed scenes, ported unchanged onto the Vulkan facade at the GL removal):
   `drawOutline` LOD gate (`stepWidthPx >= 3`) flips the layer's output: the
   silhouette ribbon appears/disappears across the threshold (same shape/zoom,
   same LOD level).
-- `MeasurePills_BpmChangeDedup_ChangesTextRegion` — the measure-pill dedup
-  (`MeasurePillPolicy`): a BPM-change chart draws extra "BPM" pill text vs a
-  constant-BPM chart (more content in the metadata band).
+- `MeasurePills_BpmChange_DrawsTheTempoInTheChangeAccent` — every pill prints
+  its tempo (#81), so a tempo change shows as colour: the changed measures'
+  tempo is drawn in the change accent, a steady tempo draws none (#1438).
 
 ## CI: the software lane
 

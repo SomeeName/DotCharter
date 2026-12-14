@@ -108,7 +108,7 @@ public sealed class GpImportSustainGapTests : IDisposable
             writer.Write(gpif);
         }
 
-        var importer = new GpImporter();
+        var importer = new GpImporter(TestChordNaming.Policy);
         var result = importer.ImportTracksWithMetadata(path, [.. importer.GetAvailableTracks(path).Select(t => t.Id)]);
         return (result, Assert.Single(result.Arrangements));
     }

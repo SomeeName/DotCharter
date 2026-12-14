@@ -21,9 +21,10 @@ public static class BridgeExitCode
 }
 
 /// <summary>
-///     Copies bytes between the AI app (stdin/stdout) and DotCharter's pipe. It connects on the
-///     client's first message; with no pipe to reach, it answers that message with a JSON-RPC
-///     error in plain words and exits. When either side closes, it exits.
+///     Connects the AI app (stdin/stdout) to DotCharter's pipe. It connects on the client's first
+///     message; with no pipe to reach, it answers that message with a JSON-RPC error in plain words
+///     and exits. After that <see cref="BridgeSession" /> relays the messages until the client closes
+///     stdin or the app says goodbye; an app that just closed is waited for.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal static class McpBridgeRunner
@@ -62,12 +63,8 @@ internal static class McpBridgeRunner
             return code;
         }
 
-        await pipe.WriteAsync(first.Value.Bytes);
-        await pipe.FlushAsync();
-        var up = input.CopyToAsync(pipe);
-        var down = CopyAndFlushAsync(pipe, output);
-        await Task.WhenAny(up, down);
-        return BridgeExitCode.Ok;
+        BridgeExeRelease.DeleteLeftovers(Environment.ProcessPath);
+        return await new BridgeSession(input, output, log, pipeName).RunAsync(pipe, first.Value.Bytes);
     }
 
     private static async Task<(int Code, string Message)?> ConnectAsync(NamedPipeClientStream pipe, TimeSpan timeout)
@@ -115,9 +112,11 @@ internal static class McpBridgeRunner
     }
 
     /// <summary>A JSON-RPC error for the request in <paramref name="request" />, one line.</summary>
-    internal static byte[] ErrorFor(ReadOnlyMemory<byte> request, string message)
+    internal static byte[] ErrorFor(ReadOnlyMemory<byte> request, string message) => ErrorWithId(RequestId(request), message);
+
+    /// <summary>A JSON-RPC error for the request whose raw JSON id is <paramref name="id" />, one line.</summary>
+    internal static byte[] ErrorWithId(string? id, string message)
     {
-        var id = RequestId(request);
         var answer = new MemoryStream();
         using (var json = new Utf8JsonWriter(answer))
         {
@@ -159,17 +158,6 @@ internal static class McpBridgeRunner
         catch (JsonException)
         {
             return null;
-        }
-    }
-
-    private static async Task CopyAndFlushAsync(Stream from, Stream to)
-    {
-        var buffer = new byte[64 * 1024];
-        int read;
-        while ((read = await from.ReadAsync(buffer)) > 0)
-        {
-            await to.WriteAsync(buffer.AsMemory(0, read));
-            await to.FlushAsync();
         }
     }
 }

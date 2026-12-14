@@ -38,7 +38,7 @@ public sealed class StemPublicationTransportTests : IDisposable
         Assert.NotNull(_audio.EngineForTesting);
         _audio.PlaybackSpeed = 1.0;
         _audio.PitchShift = 0.0;
-        _audio.StemSetOpenedHook = () =>
+        _audio.StemPlayer.OpenedHook = () =>
         {
             _audio.PlaybackSpeed = 1.5;
             _audio.PitchShift = 3.0;
@@ -55,7 +55,7 @@ public sealed class StemPublicationTransportTests : IDisposable
     [Fact]
     public async Task AClearDuringTheDecode_DiscardsTheOpenedSet()
     {
-        _audio.StemSetOpenedHook = _audio.ClearStems;
+        _audio.StemPlayer.OpenedHook = _audio.ClearStems;
 
         await _audio.LoadStemsAsync([new StemLoadRequest("drums", Path.Combine(_dir, "drums.wav"))]);
 

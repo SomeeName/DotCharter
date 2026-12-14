@@ -77,7 +77,12 @@ owner; the shared restore obligation survives other owners leaving and is consum
 by the final release. Timeouts and malformed replies may have changed the game, so a
 reachable session gets one best-effort restore. Loss of the session clears claims/routes
 and invalidates late replies without restoring into a later session. A returning owner
-sends its whole tone if another owner replaced its cached baseline. Stop/Apply generations
+diffs against the tone the GAME holds, which the ownership keeps (`_gameTone`, set by every accepted
+send, cleared by a refusal, a timeout, the final restore, an offline lease and session loss), never
+against its own last send: a knob edit after another preview sent the tone is still `tone knob`, and a
+preview asking for the tone the game already has sends nothing yet still claims the route (#1233, so
+the Tone Designer and the editor no longer both send each edit). Every send logs one line
+(`tonelab: sent apply-file|tone knob for '<key>' (<n> bytes|<n> knobs): <outcome> after <ms> ms.`). Stop/Apply generations
 retain their local ordering: an already-reserved Stop turn finishes before a later
 application by the same target. A queued write checks that generation again when its
 turn arrives, so Stop/Dispose skips work that has not started. None of these operations
@@ -144,6 +149,20 @@ quits a game.
   flag (manager `+0x82`) stays set and every later request only queues, so the game keeps the old
   (clean) tone while the approximated rig switches. tonelab 0c62d5e clears a flag that stays set
   over 2 s and queues the slot again, up to 3 times (log `tone: load pending > 2000 ms; cleared it`).
+- **A tone the game never loads (#1816).** `ok applied` only means the pipe took the file. After each accepted
+  `apply-file` the session follows the tone (`TonelabToneLoadReports.WatchAsync`, every 500 ms) until the game reports it
+  active. It asks `tone state` first (`ok active <key>` / `ok pending <key> <ms>` / `ok failed <key>` / `ok idle`); a
+  tonelab without that command answers `err unknown-command`, and then the session reads `tonelab.log` of a game it started
+  (`tone: apply OK key=`, `tone: active key=`, `tone: load pending > 10000 ms key=`, newest line after this pid's load line).
+  Pending past `LoadTimeout` (8 s, past tonelab's three 2-s kicks) or failed sets `ITonelabSession.ToneLoadFailed`; the next
+  active report clears it. A game nobody can ask (attached, older tonelab) raises no alarm. Recovery restarts a game
+  DotCharter started the way the boot retry does (quit, launch as attempt 1): automatically at most once per
+  `TonelabSession.RecoveryInterval` (5 min), never while the game window has the focus, and always on Reconnect.
+  `RecoveringToneLoad` is true from the quit until the new game is ready or its start fails. The designer's panel shows
+  `Dialog_Tones_InGameLoadFailed` / `…LoadRecovering` with Reconnect, keeps Rocksmith chosen through the restart and sends
+  the last tone again. **tonelab still needs `tone state`** (game side, its own repository): answer from `g_pending` and
+  the slot state its tone tick already checks (`Tl_ToneTick`); until then the log is the only source. Tests: `TonelabToneLoadTests`,
+  `TonePreviewTargetsTests`, `Perf/TonePreviewLoadFailureUiPerfSmokeTests`.
 
 Tests (all in the default gate except the headless one): `TonelabProtocolTests`,
 `TonelabPipeClientTests`, `TonelabSessionTests`, `TonelabDebouncerTests`,
@@ -194,14 +213,24 @@ beside it (`ToolbarView.axaml`, `ToneRigViewModel.ToggleTonePreviewRocksmithComm
   choosing it once the session is ready (see Lifecycle). The target probes (off the UI thread) when the
   toolbar builds the controller, when Preview tones turns on and on return to the editor;
   the Tone Designer's Reconnect reaches it too (one session).
-- **Tone-switch lag (documented, not compensated).** A switch reaches the game after the
-  playhead tick (≤ 60 Hz), the clone apply, the 40 ms debounce, the pipe round trip and
-  the game's own tone tick, which follows its main-loop rate while hidden. That rate is the
-  game side's (the `perf hidden_fps` cap, and tonelab's renderer changes), so no number is
-  hard-coded here or in the UI ("a moment after"). Sending early would need a lead time
-  measured from `apply-file` round trips, in ONE place, as a clock-injected pure unit.
-- Tests: `EditorRocksmithTonePreviewTests` (the loopback mock + a real session: a crossed
-  tone change sends `apply-file`, off restores and un-routes, designer + editor routes,
+- **The next tone goes early (#1233).** A switch reaches the game after the debounce, the
+  pipe round trip and the game's build, which follows its main-loop rate while hidden. The
+  game applies a tone the moment it arrives (no scheduled time in protocol v1), so the lead
+  may not exceed the FASTEST measured send-to-heard time, or the new tone is heard before
+  its change. `GameToneLookahead` (`Audio/Coordination/`, pure, the caller's clock passed in)
+  holds the ONE lead, `LeadMs` = 200 ms (measured: 40 ms debounce + 187 ms fastest build;
+  ~0.8 s median at the 10 frames/s hidden cap). `EditorRocksmithTonePreview` feeds it every
+  `ProjectState.CurrentTimeMs` tick and the coordinator's `ActiveSchedule`; the play rate
+  comes from the ticks (chart ms per wall ms). A seek or loop wrap asks for the playhead
+  tone at once; inside a repeating loop the look-ahead wraps to the loop start; no tick for
+  `StallMs` (150 ms) after an early send (a stop or pause) sends the playhead tone again
+  through a one-shot `ITonelabScheduler` check; a moved tone change is picked up on the next
+  tick. While the next tone is out early, the coordinator's re-apply of the CURRENT tone (an
+  edit, a level glide) is not sent. The clone rig still switches on the crossing.
+- Tests: `GameToneLookaheadTests` (lead, half speed, seek, stall, loop wrap, short sections),
+  `EditorRocksmithTonePreviewTests` (the loopback mock + a real session: a crossed
+  tone change sends `apply-file`, the next tone goes one lead early and the crossing sends
+  nothing more, seek / stop / a moved change put the playhead tone back, off restores and un-routes, designer + editor routes,
   disabled with reason, session end), `TonelabSessionTests` (route owners),
   `TonePreviewReachabilityTests` (the switch, the shell hop, the verbs, the strings).
 
@@ -265,17 +294,34 @@ The native insert is JuceSharp ABI v47 (`dca_engine_extproc_*`, `JuceSharp/docs/
 ## Offline renders (#12)
 
 Renders a DI through the game itself. `IGameToneRenderer` (`DotCharter.Tone/Audio/Tonelab/IGameToneRenderer.cs`) is the
-seam and `TonelabOfflineRenderer` the implementation. Its only caller, the AI song-tone check, was removed (#1152), so
-nothing in the app registers or calls it today.
+seam and `TonelabOfflineRenderer` the implementation. Its caller is the MCP tool `measure_game_tone` (#1600, #1863,
+#1864; `Services/Audio/Dsp/Tones/GameToneCheck`).
+
+- **A live preview is paused, not refused (#1864).** The renderer takes `ITonelabSession.TakeOverAudioAsync`: with no
+  preview it is `TryLeaseAudio`; with one, `TonelabPausedPreview` waits for the previews' I/O turn and holds it, takes
+  their route back, keeps the tone they last sent (`TonelabPreviewOwnership.PauseAsync`; unknown: a `tone dump` copy), and
+  after the render's own `tone restore` `ITonelabAudioLease.ResumeAsync` sends that tone again and gives the route back.
+  A preview edit during the render waits, and bumps the revision, so the render reads `Interrupted`.
+- **Only a confirmed tone is measured (#1863).** After `tone apply-file` the renderer awaits
+  `ITonelabSession.LastToneLoadAsync` (the session's own load watch, `tone state` or `tonelab.log`). Anything but
+  `Active` is `tone-not-loaded`: a real take showed the game playing the riff through a quiet linear path for 2.5 to
+  3 s after `ok applied` before the tone switched in (those takes were made while the clip went in right after
+  `ok applied`, in parallel with the load). After `Active` the renderer also waits `TonelabOfflineRenderer.SwitchSettle`
+  (250 ms, injected clock) before the first input block, and `GameToneCheck` measures only from where the take leaves
+  that quiet path (`GameToneSwitch`: 100 ms windows at -12.3 dB +/- 2.5 dB against the dry clip, drive under 0.15); a
+  take that never leaves it is `tone-not-heard`, one with under 1 s left after the switch `tone-heard-too-late`. On `Failed` the automatic restart is started before the waiting
+  render hears of it, so `GameToneCheck` waits (`WaitUntilReadyAsync`, up to `GameToneCheck.RestartWait`) and plays the
+  clip once more.
 
 - **One user of the game at a time.** The game has one tone and one exchange. `ITonelabSession.TryLeaseAudio`
   answers null while any owner routes the live input (a live preview), and one lease at a time. While a lease
   is held a route claim is RECORDED but the insert stays closed (queued) and the lease reads `Interrupted`;
   ending the lease opens the insert for the waiting claim. A render that saw the claim is discarded
   (`GameRenderRefusals.Interrupted`), the rest of its batch is not sent.
-- **Refusals are codes:** `game-not-ready`, `live-preview-routing`, `game-own-device`
+- **Refusals are codes:** `game-not-ready`, `live-preview-routing` (another lease holds the exchange), `game-own-device`
   (a game the user started holds RS ASIO's device, so its input is that device and not the exchange; only a game
-  DotCharter launched opens none), `no-audio-ring`, `tone-refused`, `interrupted-by-live-preview`, `game-stalled`.
+  DotCharter launched opens none), `no-audio-ring`, `tone-refused`, `tone-not-loaded`, `tone-not-heard`, `tone-heard-too-late`, `interrupted-by-live-preview`,
+  `game-stalled`.
 - **Per batch:** take the lease, open the exchange (`TonelabAudioRing.TryOpen`: magic, version 1, 48 kHz, waits
   up to 2 s for a non-zero block size), then per tone `tone apply-file` (a refusal skips that tone) and
   `TonelabAudioRing.Render`: the DI with 500 ms of silence before it (the previous tone's tails die out, the game's
@@ -321,18 +367,32 @@ and the editor's Rocksmith switch: with a launcher and no game it starts one
 (`EditorRocksmithTonePreview.StartAsync`, tip `Toolbar_TonePreviewRocksmith_Start`) and picks
 Rocksmith once the session is ready. Both go through `ITonelabSession.LaunchAsync`.
 
+**Build check (#1092).** tonelab supports two `Rocksmith2014.exe` builds: September 2022 and
+Learn & Play. Before anything starts or is injected, the launcher reads the exe's PE header
+`OptionalHeader.CheckSum` (the first 4 KB only, read-only, through `IRocksmithBuildProbe` /
+`RocksmithBuildClassifier` in `RocksmithBuildCheck.cs`): `0x00B13D7C` is September 2022 and
+`0x0176EC34` is Learn & Play; both go on, and the build is logged at Info. Anything else, or a header
+it cannot read, fails with `UnknownGameBuild`. A start checks the game folder's exe (the mirror
+hardlinks it); an attach checks the running process's image (`QueryFullProcessImageNameW`). When no
+game folder is known, the started process is checked before injection and ended uninjected if
+it is an unknown build. The UI says so with `Dialog_Tones_InGameUnknownBuild`. Charting and export do not care: both builds read the same charts.
+
 **Start** (`TonelabGameLauncher.LaunchAsync`, tonelab's HANDOVER § "What DotCharter implements (M10)"):
 
 1. **A game is running** (`Rocksmith2014.exe`, the user's): inject into it, nothing else.
    RS_ASIO.ini is NOT touched (never while the game runs), `StartedByApp` is false, and the game
    keeps RS ASIO's device (`GameOpensNoAudioDevice` false, so the ASIO note can show).
-2. **No game:** the `IRocksmithStarter`s in order (`TonelabGameLauncher.Create`): the mirror's
+2. **No game:** first the Steam check (`TonelabGameLauncher.SteamRunning`, the real `steam.exe`
+   in the app, injected in tests): without Steam nothing starts and the reason is `SteamNotRunning`
+   at once, for the Steam fallback too (#1230). Then the `IRocksmithStarter`s in order (`TonelabGameLauncher.Create`): the mirror's
    direct start first, Steam on the live folder only when that strategy answers `Unavailable`.
    A start that FAILS (`Failed`, e.g. Steam not running) is not retried another way. Then inject
    AT ONCE (the window is created ~50 ms after the game's entry point; tonelab patches before),
    then the session's ready poll. The reason of a failed launch is kept
-   (`IGameToneLauncher.LastFailure` → `ITonelabSession.LastLaunchFailure`, reset by Reconnect) and
-   the Tone Designer prints it (`Dialog_Tones_InGameSteamNotRunning`, `…InGameLaunchFailed`).
+   (`IGameToneLauncher.LastFailure` → `ITonelabSession.LastLaunchFailure`, reset by Reconnect; a
+   launcher that throws or gives no reason counts as `StartFailed`, logged with the exception) and
+   the Tone Designer and the toolbar print it through `GameToneLaunchFailureText.ResourceKey`
+   (one `Dialog_Tones_InGame…` string per failure).
 3. **Mirror + direct start (the default, `MirrorRocksmithStarter`).** The upkeep
    (`TonelabGameMirror.Prepare`, pure over `IGameMirrorFileSystem`; the real one is
    `Win32GameMirrorFileSystem`) runs at every start into `TonelabGameMirror.DefaultRoot` =
@@ -341,6 +401,13 @@ Rocksmith once the session is ready. Both go through `ITonelabSession.LaunchAsyn
      each checked by identity (`GetFileInformationByHandle` volume serial + file index, on a
      handle opened with NO access) and dropped + relinked when stale (a game update writes new
      files); a vanished psarc leaves the mirror;
+   - `cache.psarc` decides the boot time: the stock file plays the full intro (about 23 s more).
+     The mirror links the game's own one when its SHA-256 is in `TonelabGameMirror.FastCaches`
+     (a known Fast Load copy), else a known copy beside it (`cache*.psarc`, then `cache*.bak`),
+     else the stock file; `GameMirrorResult.CacheNote` says which and why, and
+     `MirrorRocksmithStarter` logs it. Hashes go through `IGameMirrorFileSystem.Sha256` and are
+     kept per path while size and write time (`Stamp`) stay the same. The game folder is only read;
+     nothing there is written or renamed (#1316);
    - junctions (mount-point reparse points, no admin) for `base`, `guitarcade`, `venues`,
      `UPlay`; a wrong one is removed with `RemoveDirectoryW` alone, never recursively; a REAL
      folder in a junction's place fails the upkeep (`Failed`) and is left alone;
@@ -408,7 +475,24 @@ an "is the game running" probe; the game folder comes from Steam's uninstall key
 - **A game the user started is only DETACHED:** nothing is sent, nothing is ended.
 - **App exit** ends a game DotCharter started, on both exit paths (`MainWindow.OnClosing` runs it before either is chosen; it
   calls `TonelabGameLauncher.EndStartedGameOnExit`, bounded at `ExitCap` (15 s, past the quit grace), and never builds the
-  session when no launch is live).
+  session when no launch is live). With the setting **Keep Rocksmith running after DotCharter closes** (Settings > Editor,
+  `AppConfig.KeepRocksmithRunning`, default off; the session reads it through `TonelabSession.KeepGameOnExit`) a game started
+  from the MIRROR is left running, put back to the idle frame cap; a live-folder game still ends (its RS_ASIO.ini must go back).
+- **Adopting a kept game (#1233).** A Start that finds `Rocksmith2014.exe` running from one of DotCharter's mirrors
+  (`IRocksmithProcesses.ImagePathOf` + `TonelabGameMirror.IsMirrorExe`) adopts it: the helper answers ok (tonelab is loaded),
+  `StartedByApp` and `GameOpensNoAudioDevice` are true, there is no boot log to wait for, so the first `status` decides (about a
+  second instead of a ~40 s boot). Quit still ends it. A game from anywhere else is attached as the user's.
+- **One start at a time (#1233).** `TonelabSession.LaunchAsync` is single-flight: a second Start while one runs gets the same
+  task, and a session already Starting or Ready answers its state without calling the launcher or resetting the attempt count.
+- **A boot that exits (#1233).** A game DotCharter started that exits before its ready line, without a quit, is a failed boot:
+  the session first copies the last `TonelabBootGate.TailLines` lines of `tonelab.log` and the exit code into DotCharter's log
+  (the next launch rewrites that file), then starts once more by itself (`ITonelabSession.RestartingAfterExit`, resx
+  `Dialog_Tones_InGameStartingAgain`). A second such exit gives up with `ExitedDuringStart`. A game that closes or crashes
+  mid-session drops the session at once (#599) and, with a launcher, sets `GameExited` so the preview says so and offers Start.
+- **The hidden frame cap follows the preview (#1233).** tonelab ships `hidden_fps=10`, and a tone change becomes audible on a
+  later game frame (~0.7 s median at 10 frames/s against ~0.2 s at ~90). `TonelabSession.ApplyToneFileAsync` sends
+  `perf hidden_fps 60` (`PreviewHiddenFps`) before the first tone on each game process; `RestoreToneAsync` (the last owner's
+  restore) and a refused tone with no route owner send `perf hidden_fps 10` (`IdleHiddenFps`). The preview targets do not know.
 
 Tests: `RsAsioIniGuardTests`, `TonelabInjectHelperTests`, `TonelabGameLauncherTests` (fakes for
 the processes, the starters and the helper: mirror first, the Steam fallback, the Steam-not-running
@@ -417,6 +501,7 @@ memory: fresh, stale relink, psarc churn, junctions, left-out, no write through 
 cross-volume), `Win32GameMirrorFileSystemTests` (the real Win32 calls in a temp folder, and a
 hidden `CreateProcessW` that carries its environment), `MirrorRocksmithStarterTests`,
 `TonelabSessionTests` (quit vs detach, the 250 ms launch poll, the kept failure),
+`TonelabGameStartSturdyTests` (the frame cap, a boot that exits, single-flight Start, a game closed mid-session),
 `EditorRocksmithTonePreviewTests` (the switch starts), `TonelabReleaseLintTests` (the release
 step, the hash pin, no tonelab source in the repository).
 

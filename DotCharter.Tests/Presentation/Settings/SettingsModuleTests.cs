@@ -83,13 +83,14 @@ public sealed class SettingsModuleTests
         var sources = sp.GetServices<ISettingsChangeSource>().ToList();
 
         Assert.Equal(
-            [SettingsTabKeys.Ai, SettingsTabKeys.AiApps, SettingsTabKeys.Appearance, SettingsTabKeys.Audio, SettingsTabKeys.Editor, SettingsTabKeys.Files, SettingsTabKeys.General,
+            [SettingsTabKeys.Ai, SettingsTabKeys.AiApps, SettingsTabKeys.Appearance, SettingsTabKeys.Audio, SettingsTabKeys.ChartingRules, SettingsTabKeys.Editor, SettingsTabKeys.Files, SettingsTabKeys.General,
                 SettingsTabKeys.Graphics, SettingsTabKeys.Keybinds, SettingsTabKeys.LyricModels, SettingsTabKeys.Play, SettingsTabKeys.StemModels,
                 SettingsTabKeys.Tone3000, SettingsTabKeys.Updates],
             tabs.Select(t => t.Key).Order(StringComparer.Ordinal));
         Assert.Same(sp.GetRequiredService<IGeneralSettingsScreen>(), tabs.Single(t => t.Key == SettingsTabKeys.General));
         Assert.Same(sp.GetRequiredService<IEditorSettingsScreen>(), tabs.Single(t => t.Key == SettingsTabKeys.Editor));
         Assert.Same(sp.GetRequiredService<IPlaySettingsScreen>(), tabs.Single(t => t.Key == SettingsTabKeys.Play));
+        Assert.Same(sp.GetRequiredService<IChartingRulesSettingsScreen>(), tabs.Single(t => t.Key == SettingsTabKeys.ChartingRules));
         Assert.Same(sp.GetRequiredService<IAppearanceSettingsScreen>(), tabs.Single(t => t.Key == SettingsTabKeys.Appearance));
         Assert.Same(sp.GetRequiredService<IFilesSettingsScreen>(), tabs.Single(t => t.Key == SettingsTabKeys.Files));
         Assert.Same(sp.GetRequiredService<IGraphicsSettingsScreen>(), tabs.Single(t => t.Key == SettingsTabKeys.Graphics));
@@ -112,13 +113,31 @@ public sealed class SettingsModuleTests
         var shell = (SettingsShellViewModel)scope.ServiceProvider.GetRequiredService<ISettingsShellScreen>();
 
         Assert.Equal(
-            [typeof(IGeneralSettingsScreen), typeof(IUpdatesSettingsScreen), typeof(IEditorSettingsScreen), typeof(IPlaySettingsScreen),
+            [typeof(IGeneralSettingsScreen), typeof(IUpdatesSettingsScreen), typeof(IEditorSettingsScreen), typeof(IChartingRulesSettingsScreen),
+                typeof(IChartingRulesNotesScreen),
+                typeof(IPlaySettingsScreen),
                 typeof(IAppearanceSettingsScreen), typeof(IGraphicsSettingsScreen), typeof(IAudioSettingsScreen), typeof(IFilesSettingsScreen),
                 typeof(IAiSettingsScreen), typeof(IAiAppsSettingsScreen), typeof(ITone3000SettingsScreen), typeof(IKeybindsSettingsScreen)],
             shell.TabScreens);
         foreach (var tab in scope.ServiceProvider.GetServices<ISettingsTab>())
             Assert.NotNull(SettingsRail.Find(SettingsRail.PageOf(tab.Key)));
         Assert.Same(provider.GetRequiredService<SettingsSession>(), scope.ServiceProvider.GetRequiredService<SettingsSession>());
+    }
+
+    [Fact]
+    public void TheChartingRulesPage_DrawsTheNotesLast_BelowTheEditorConventions()
+    {
+        using var provider = Build();
+        using var scope = provider.CreateScope();
+        var shell = (SettingsShellViewModel)scope.ServiceProvider.GetRequiredService<ISettingsShellScreen>();
+
+        shell.Select(SettingsPageKeys.ChartingRules);
+
+        Assert.Equal(
+            [typeof(IChartingRulesSettingsScreen), typeof(IEditorSettingsScreen), typeof(IChartingRulesNotesScreen)],
+            shell.CurrentScreens);
+        Assert.Same(scope.ServiceProvider.GetRequiredService<IChartingRulesSettingsScreen>(),
+            scope.ServiceProvider.GetRequiredService<IChartingRulesNotesScreen>());
     }
 
     [Fact]
@@ -159,7 +178,7 @@ public sealed class SettingsModuleTests
     [Fact]
     public void EverySetting_IsShownOnExactlyOnePage()
     {
-        Assert.Equal(["general", "editor", "play", "display", "colors", "audio", "importExport", "library", "onlineAi", "keybinds", "advanced"],
+        Assert.Equal(["general", "editor", "chartingRules", "play", "display", "colors", "audio", "importExport", "library", "onlineAi", "keybinds", "advanced"],
             SettingsRail.Entries.Select(e => e.Key));
 
         var (expected, shownOn) = ShownOn();

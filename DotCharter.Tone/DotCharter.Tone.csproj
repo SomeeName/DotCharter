@@ -22,10 +22,6 @@
         <ProjectReference Include="..\JuceSharp\src\JuceSharp.Dsp\JuceSharp.Dsp.csproj" />
     </ItemGroup>
     <ItemGroup>
-        <!-- The AI tone designer's Claude provider (Ai/ClaudeToneModel). The
-             other providers (OpenAI-compatible, the Claude Code and Codex CLIs)
-             need nothing beyond HttpClient and a child process. -->
-        <PackageReference Include="Anthropic" />
         <PackageReference Include="CommunityToolkit.Mvvm" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
         <!-- DPAPI (CurrentUser) encryption of the persisted TONE3000 session. -->
@@ -39,6 +35,7 @@
         <!-- The AI tone matcher (Services/Ai/Match) reads the internal
              DcRigTargetCatalog; it lived in the same assembly until the split. -->
         <InternalsVisibleTo Include="DotCharter.Services" />
+        <InternalsVisibleTo Include="DotCharter.Tone.Ai" />
         <InternalsVisibleTo Include="DotCharter.RigLab" />
         <InternalsVisibleTo Include="DotCharter.Tests" />
     </ItemGroup>

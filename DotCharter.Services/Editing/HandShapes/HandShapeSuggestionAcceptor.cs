@@ -21,7 +21,7 @@ namespace DotCharter.Services.Editing.HandShapes;
 ///         verb's resolver), never by flagging a shared template.
 ///     </para>
 /// </summary>
-public sealed class HandShapeSuggestionAcceptor(IHistoryService history, IAppLogger logger)
+public sealed class HandShapeSuggestionAcceptor(IChordNamingPolicy policy, IHistoryService history, IAppLogger logger)
 {
     /// <summary>The history label of an accept.</summary>
     public const string HistoryLabelKey = "History_AcceptSuggestedHandShapes";
@@ -47,6 +47,7 @@ public sealed class HandShapeSuggestionAcceptor(IHistoryService history, IAppLog
     ///     the bar is the grip, the chord is what it strikes.
     /// </summary>
     public static ArrangementHandShapePlan Plan(
+        IChordNamingPolicy policy,
         Arrangement arrangement, ChartLevel level, IEnumerable<SuggestedHandShape> picks, bool arpeggio,
         ArrangementFingeringStyle? songStyle = null)
     {
@@ -60,23 +61,40 @@ public sealed class HandShapeSuggestionAcceptor(IHistoryService history, IAppLog
         {
             var frets = pick.Existing?.Frets ?? pick.Frets;
             var template = arpeggio
-                ? HandShapeFromSelectionGenerator.ResolveArpeggio(arrangement, frets, minted, songStyle)
-                : pick.Existing ?? ChordTemplateResolver.Resolve(arrangement, frets, ArpeggioFlavour.Plain, null, minted, songStyle);
+                ? HandShapeFromSelectionGenerator.ResolveArpeggio(policy, arrangement, frets, minted, songStyle)
+                : pick.Existing ?? ChordTemplateResolver.Resolve(policy, arrangement, frets, ArpeggioFlavour.Plain, null, minted, songStyle);
             bars.Add(new PlannedHandShape(pick.Position, pick.EndPosition, template, [], [], null));
         }
 
         return new ArrangementHandShapePlan(minted, bars.Count == 0 ? [] : [new LevelHandShapePlan(level, bars)]);
     }
 
+    /// <summary>
+    ///     "Accept suggested hand shapes in selection" as a plan: the suggestions of <paramref name="level" /> that hold one
+    ///     of <paramref name="positions" />. The editor's verb (the selection's sounds) and the accept step (the sounds of a
+    ///     measure range) both plan here, so both write the same edit.
+    /// </summary>
+    public static ArrangementHandShapePlan PlanHolding(
+        IChordNamingPolicy policy,
+        Arrangement arrangement, ChartLevel level, IEnumerable<FractionalPosition> positions, bool arpeggio,
+        ArrangementFingeringStyle? songStyle = null) =>
+        Plan(policy, arrangement, level, Holding(HandShapeSuggester.Suggest(arrangement, level), positions), arpeggio, songStyle);
+
     /// <summary>Accepts <paramref name="picks" /> as ONE undo node and returns the number of bars
     /// added (0 when there was nothing to accept or the history refused the step).</summary>
     public int Accept(Arrangement arrangement, ChartLevel level, IReadOnlyList<SuggestedHandShape> picks, bool arpeggio,
         ArrangementFingeringStyle? songStyle = null)
     {
-        var plan = Plan(arrangement, level, picks, arpeggio, songStyle);
+        var plan = Plan(policy, arrangement, level, picks, arpeggio, songStyle);
+        return Commit(arrangement, plan, arpeggio);
+    }
+
+    /// <summary>Commits <paramref name="plan" /> as ONE undo node and returns the number of bars added.</summary>
+    public int Commit(Arrangement arrangement, ArrangementHandShapePlan plan, bool arpeggio)
+    {
         if (plan.IsEmpty) return 0;
 
-        var actions = ArrangementHandShapeGenerator.BuildActions(arrangement, plan);
+        var actions = ArrangementHandShapeGenerator.BuildActions(policy, arrangement, plan);
         if (!history.Do(new CompositeAction(actions) { LabelKey = HistoryLabelKey })) return 0;
 
         logger.Info(AppLogCategory.Editing,
@@ -88,11 +106,11 @@ public sealed class HandShapeSuggestionAcceptor(IHistoryService history, IAppLog
     /// <summary>The bar a rendered suggestion stands for: its span, its template's id when it reuses
     /// one, and its label — the template's name, else the name the grip would be minted with, else
     /// its frets (a grip the namer leaves unnamed still says what it is).</summary>
-    public static HandShape ToPreview(Arrangement arrangement, SuggestedHandShape suggestion)
+    public static HandShape ToPreview(IChordNamingPolicy policy, Arrangement arrangement, SuggestedHandShape suggestion)
     {
         var name = suggestion.Existing is { Name.Length: > 0 } existing
             ? existing.Name
-            : NewChordNames.For(arrangement, suggestion.Frets);
+            : NewChordNames.For(policy, arrangement, suggestion.Frets);
         if (string.IsNullOrEmpty(name))
         {
             var shape = new ChordTemplate();

@@ -80,13 +80,13 @@ public sealed partial class LintClassSummaryLintTests
     {
         var all = new Dictionary<string, (string Summary, string Where)>(StringComparer.Ordinal);
         var tests = Path.Combine(root, "DotCharter.Tests");
-        foreach (var file in Directory.EnumerateFiles(tests, "*.cs", SearchOption.AllDirectories))
+        foreach (var file in RepoSnapshot.EnumerateFiles(tests, "*.cs", SearchOption.AllDirectories))
         {
             var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
             if (relative.Contains("/bin/", StringComparison.Ordinal) || relative.Contains("/obj/", StringComparison.Ordinal)) continue;
             // A class named ...LintTests needs that word in its own file, so a file without
             // it is not parsed.
-            var source = File.ReadAllText(file);
+            var source = RepoSnapshot.ReadAllText(file);
             if (!source.Contains("LintTests", StringComparison.Ordinal)) continue;
             foreach (var (name, found) in Summaries(relative, source))
             {

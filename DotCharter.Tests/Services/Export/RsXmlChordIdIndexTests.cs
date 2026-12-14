@@ -1,5 +1,6 @@
 ﻿using System.Xml.Linq;
 using DotCharter.Services.Parsing.Xml.Song;
+using DotCharter.Tests.Services.Tempo;
 
 namespace DotCharter.Tests.Services.Export;
 
@@ -14,18 +15,10 @@ namespace DotCharter.Tests.Services.Export;
 /// </summary>
 public sealed class RsXmlChordIdIndexTests
 {
-    private const double MsPerBeat = 500.0; // 120 BPM
-
     private static ChartProject BuildProject(int beatCount = 16)
     {
-        var project = new ChartProject();
-        for (var i = 0; i < beatCount; i++)
-            project.Beats.Add(new BeatMarker { Time = i * MsPerBeat, Bpm = 120, IsMeasure = i % 4 == 0 });
-
-        var arr = new Arrangement { ArrangementType = ArrangementType.Lead, StringCount = 6 };
-        for (var s = 0; s < 6; s++) arr.TuningPitches.Add(new TuningOffset(0));
-        arr.Levels.Add(new ChartLevel { DifficultyIndex = 0 });
-        project.Arrangements.Add(arr);
+        var project = ProjectFixtures.LeadProject(beatCount);
+        project.Arrangements[0].Levels.Add(new ChartLevel { DifficultyIndex = 0 });
         return project;
     }
 

@@ -65,7 +65,7 @@ public sealed class InspectorNarrowWidthUiPerfSmokeTests
 
     /// <summary>
     ///     #964: the Chord techniques card (#957) at the narrowest inspector widths — its four label +
-    ///     segmented rows and the Accent / Tremolo pair stay inside the card, a row's choices clear its
+    ///     segmented rows and the Accent / Staccato / Tremolo toggles stay inside the card, a row's choices clear its
     ///     label, and no text is cut off. Seeded with a templated chord from the fixture, culture-swept.
     /// </summary>
     [Theory]
@@ -77,11 +77,11 @@ public sealed class InspectorNarrowWidthUiPerfSmokeTests
             NoteSectionStripUiPerfSmokeTests.Select(pane, NoteSectionStripUiPerfSmokeTests.MostUsedShapeChord(pane));
             NoteSectionStripUiPerfSmokeTests.Open(pane, SoundSection.Technique);
             pane.Vm.ChordTemplateEditor.ChooseApplyRungCommand.Execute(ChordApplyRung.Selected);
-            NarrowWidthLayout.Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             var sound = NoteSectionStripUiPerfSmokeTests.Sound(pane);
             var card = NarrowWidthLayout.Named<ColumnFlowCard>(sound, "NoteChordAllStringsCard");
             NarrowWidthLayout.Named<ColumnFlowPanel>(sound, "NoteCards").ShowPage(card);
-            NarrowWidthLayout.Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             NarrowWidthLayout.Capture(pane.Window, $"chord-techniques-{width}");
 
             var group = NarrowWidthLayout.Named<StackPanel>(sound, "ChordAllTechniqueGroup");
@@ -108,7 +108,7 @@ public sealed class InspectorNarrowWidthUiPerfSmokeTests
                 }
             }
 
-            foreach (var name in new[] { "ChordAccentChip", "ChordAllTremoloToggle" })
+            foreach (var name in new[] { "ChordAccentChip", "ChordStaccatoChip", "ChordAllTremoloToggle", "ChordAllPickScrapeToggle" })
             {
                 var toggle = NarrowWidthLayout.Named<ToggleButton>(sound, name);
                 var (left, right) = NarrowWidthLayout.Span(toggle, pane.Window);
@@ -147,10 +147,10 @@ public sealed class InspectorNarrowWidthUiPerfSmokeTests
             var view = new InspectorView { DataContext = vm };
             window = NarrowWidthLayout.NewWindow(width, PaneHeight, view);
             window.Show();
-            NarrowWidthLayout.Settle(window);
-            HeadlessIssuePass.Settle(vm.Issues);
+            HeadlessSettle.Settle(window);
+            HeadlessIssuePass.Await(vm.Issues);
             Assert.Contains(vm.Issues.Items, issue => issue.Type == ArrangementIssueType.NoteOutsideAnchorRange);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, $"inspector-{width}");
             body(view);
         }

@@ -3,7 +3,6 @@ using DotCharter.Services.Editing.Anchors;
 using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.HandShapes;
 using DotCharter.Services.Editing.Lyrics;
-using DotCharter.UI.Input.Actions;
 using DotCharter.UI.Input.Tools.EventInteractionGestures;
 using DotCharter.UI.ViewModels.Shell;
 
@@ -47,10 +46,12 @@ public sealed class TimelineWheelAdjuster
     private readonly IHistoryService _history;
     private readonly IConfigurationService _configService;
     private readonly IFingeringGenerationService _fingeringService;
+    private readonly IChordNamingPolicy _chordNaming;
 
     public TimelineWheelAdjuster(IHighwayEditingService highwayEditing, IHistoryService history,
-        IConfigurationService configService, IFingeringGenerationService fingeringService)
+        IConfigurationService configService, IFingeringGenerationService fingeringService, IChordNamingPolicy chordNaming)
     {
+        _chordNaming = chordNaming;
         _highwayEditing = highwayEditing;
         _history = history;
         _configService = configService;
@@ -218,10 +219,16 @@ public sealed class TimelineWheelAdjuster
 
         var delta = new FractionalPosition(new Fraction(deltaSteps, vm.Transport.GridDivisor));
         var oldStates = targets.Select(h => h.Clone()).ToList();
+        // A lengthen step the spacing pass would pull straight back keeps going past the note.
+        var editor = vm.ChartEditor;
+        var config = _configService.LoadAppConfig();
+        List<FractionalPosition> onsets =
+            [.. editor.Notes.Select(n => n.Position).Concat(editor.Chords.Select(c => c.Position)).Order()];
         var newStates = targets.Select(h =>
         {
             var clone = h.Clone();
-            clone.EndPosition = FractionalPosition.Max(clone.Position, clone.EndPosition + delta);
+            clone.EndPosition = HandShapeLengthStep.NextEnd(clone.Position, clone.EndPosition, delta, onsets,
+                ChartSpacingEnforcer.GetMinDistance(clone.Position, editor.Beats, config));
             return clone;
         }).ToList();
         var changed = oldStates.Count != newStates.Count;
@@ -236,7 +243,7 @@ public sealed class TimelineWheelAdjuster
         var arrangement = vm.ChartEditor.ActiveArrangement;
         if (arrangement != null)
         {
-            RebuildGrips(_fingeringService, arrangement, _configService.LoadAppConfig().SyncHandShapeToChordTemplate,
+            RebuildGrips(_chordNaming, _fingeringService, arrangement, config.SyncHandShapeToChordTemplate,
                 vm.ChartEditor.Notes, vm.ChartEditor.Chords, vm.ChartEditor.HandShapes, targets, newStates, grips,
                 minted);
         }
@@ -253,120 +260,18 @@ public sealed class TimelineWheelAdjuster
             : WheelAdjustmentResult.NoChange;
     }
 
-    /// <summary>
-    ///     The action one wheel tick commits. A bar that takes the template of the chord it now covers
-    ///     leaves its own private one with no user, and that template leaves in the same node. The removal
-    ///     renumbers ids, so the tick that does it is a node of its own and does not merge with the run
-    ///     around it. Visible for testing.
-    /// </summary>
+    /// <summary>The action one wheel tick commits (<see cref="HandShapeResize.Build" />). Visible for testing.</summary>
     public static IChartAction BuildResize(
         ObservableCollection<HandShape> collection, Arrangement? arrangement, IReadOnlyList<HandShape> targets,
         IReadOnlyList<HandShape> oldStates, IReadOnlyList<HandShape> newStates,
         List<ResizeHandShapesAction.GripRewrite> grips, List<ChordTemplate> minted, Action? onPostExecute) =>
-        StrandedShapes.Wrap(arrangement, new ResizeHandShapesAction(collection, targets, oldStates, newStates,
-            arrangement?.ChordTemplates ?? [], grips, minted, onPostExecute));
+        HandShapeResize.Build(collection, arrangement, targets, oldStates, newStates, grips, minted, onPostExecute);
 
-    /// <summary>
-    ///     Derives each resized bar's new grip and, for a bar that has no
-    ///     template at all, mints the one it needs. <paramref name="newStates" />
-    ///     is REPOINTED at a minted template, so the span action carries the id
-    ///     change and undo takes it back with everything else.
-    ///     <para>
-    ///         With <paramref name="syncToChords" /> on, a bar whose new span plays exactly one chord's notes
-    ///         is repointed at THAT chord's template instead of getting a private copy of the same grip.
-    ///         Visible for testing.
-    ///     </para>
-    /// </summary>
+    /// <summary>The grips a resize rebuilds (<see cref="HandShapeResize.RebuildGrips" />). Visible for testing.</summary>
     public static void RebuildGrips(
-        IFingeringGenerationService fingeringService, Arrangement arrangement, bool syncToChords,
+        IChordNamingPolicy policy, IFingeringGenerationService fingeringService, Arrangement arrangement, bool syncToChords,
         IEnumerable<GuitarNote> notes, IEnumerable<Chord> chords, IEnumerable<HandShape> shapes,
         IReadOnlyList<HandShape> targets, IReadOnlyList<HandShape> newStates,
-        List<ResizeHandShapesAction.GripRewrite> grips, List<ChordTemplate> minted)
-    {
-        var stringCount = StringDigitTargeting.StringCountOf(arrangement);
-
-        for (var i = 0; i < targets.Count; i++)
-        {
-            var shape = targets[i];
-            var next = newStates[i];
-            var current = arrangement.FindChordTemplate(shape.TemplateId);
-
-            if (current != null && (current.IsPinned || shape.GetGhostMask(current) != 0)) continue;
-
-            // A note the grip cannot play (the same string at another fret, a stretch past one
-            // hand) leaves the grip alone: the bar grows, the grip stays.
-            var covered = HandShapeGripFit.SoundsIn(notes, chords, next.Position, next.EndPosition).ToList();
-            if (HandShapeGripFit.Grow(new Dictionary<int, int>(), covered) == null) continue;
-
-            var owned = shape.TemplateId < 0 ||
-                        (HandShapeAutoTemplate.OwnsItsTemplateAlone(shape, chords, shapes) &&
-                         HandShapeAutoTemplate.OwnsItsTemplateAloneInArrangement(shape, arrangement));
-            if (!owned)
-            {
-                if (current != null)
-                    GrowSharedGrip(fingeringService, arrangement, current, covered, next, stringCount, minted);
-                continue;
-            }
-
-            var seed = fingeringService.BuildTemplateForRange(arrangement, notes, chords,
-                next.Position, next.EndPosition);
-
-            if (syncToChords && seed != null &&
-                ChordHandShapeSync.TemplateOfChordPlaying(arrangement, chords, next.Position, next.EndPosition, seed)
-                    is { } playing)
-            {
-                next.TemplateId = playing.Id;
-                continue;
-            }
-
-            var rebuilt = ArrangementFingeringStyle.RebuildHandShapeGrip(arrangement, current, seed, stringCount);
-            if (rebuilt == null) continue;
-
-            if (current != null)
-            {
-                grips.Add(new ResizeHandShapesAction.GripRewrite(current, current.Clone(), rebuilt));
-                continue;
-            }
-
-            // No template yet — one mint for the whole gesture, because every
-            // later tick finds the bar owning the template this one created.
-            rebuilt.Id = fingeringService.NextTemplateId(arrangement) + minted.Count;
-            minted.Add(rebuilt);
-            next.TemplateId = rebuilt.Id;
-        }
-    }
-
-    /// <summary>
-    ///     A bar on a SHARED grip grown over a note that grip does not hold yet (an imported
-    ///     arpeggio bar ending one note early). The shared template is never edited: the grown grip
-    ///     resolves to a plain template with those frets, or is minted, and the bar is repointed —
-    ///     inside the same resize action, so it is one undo step with the length. A bar that only
-    ///     shrinks, or covers nothing new, keeps its grip.
-    /// </summary>
-    private static void GrowSharedGrip(IFingeringGenerationService fingeringService, Arrangement arrangement,
-        ChordTemplate current, List<(int StringIndex, int Fret)> covered, HandShape next, int stringCount,
-        List<ChordTemplate> minted)
-    {
-        if (HandShapeGripFit.Grow(current.Frets, covered) is not { } frets || frets.Count == current.Frets.Count) return;
-        var rebuilt = ArrangementFingeringStyle.RebuildHandShapeGrip(arrangement, current,
-            new ChordTemplate { Frets = frets }, stringCount);
-        if (rebuilt == null) return;
-
-        // Resolve by FRETS within the grip's own arpeggio flavour, so a resize of an arpeggio grip
-        // reuses its twin instead of minting a template per gesture.
-        var flavour = ArpeggioFlavour.Of(current);
-        var resolved = minted.FirstOrDefault(t => flavour.Matches(t) && t.HasFrets(frets)) ??
-                       ChordTemplateResolver.FindByShape(arrangement, frets, flavour);
-        if (resolved != null)
-        {
-            next.TemplateId = resolved.Id;
-            return;
-        }
-
-        // The grown grip holds other frets, so it takes the name suggested for them, not the old grip's.
-        rebuilt.Name = NewChordNames.For(arrangement, rebuilt.Frets);
-        rebuilt.Id = fingeringService.NextTemplateId(arrangement) + minted.Count;
-        minted.Add(rebuilt);
-        next.TemplateId = rebuilt.Id;
-    }
+        List<ResizeHandShapesAction.GripRewrite> grips, List<ChordTemplate> minted) =>
+        HandShapeResize.RebuildGrips(policy, fingeringService, arrangement, syncToChords, notes, chords, shapes, targets, newStates, grips, minted);
 }

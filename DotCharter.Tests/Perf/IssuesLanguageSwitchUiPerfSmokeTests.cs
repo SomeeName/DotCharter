@@ -48,12 +48,12 @@ public sealed class IssuesLanguageSwitchUiPerfSmokeTests
                 window = NarrowWidthLayout.NewWindow(width, 600, view);
                 window.Show();
                 vm.SelectedTabIndex = InspectorViewModel.IssuesTabIndex;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 // Seeding the song queued the inspector's 150 ms debounced Issues refresh. Left on its
                 // timer it lands whenever the box gets to it, under load after the findings below are
                 // seeded, and replaces them with the song's own: run it now and wait for its pass.
                 vm.FlushIssueRefresh();
-                HeadlessIssuePass.Settle(vm.Issues);
+                HeadlessIssuePass.Await(vm.Issues);
 
                 ArrangementIssue[] findings =
                 [
@@ -63,14 +63,14 @@ public sealed class IssuesLanguageSwitchUiPerfSmokeTests
                 vm.Issues.Items.ResetWith(findings);
                 vm.Issues.IssueGroups.ResetWith(IssueGrouping.Build(findings));
                 vm.Issues.IssueCount = findings.Length;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
 
                 var issues = view.GetVisualDescendants().OfType<IssuesInspectorView>().Single();
                 Assert.True(issues.Bounds is { Width: > 1, Height: > 1 }, $"the Issues tab laid out as {issues.Bounds}");
                 Assert.Equal(findings.Select(f => f.Message), RowTexts(issues));
 
                 localization.SetConfiguredCulture("de-DE");
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
 
                 var german = findings.Select(f => ArrangementIssueText.Of(f, localization)).ToArray();
                 Assert.All(german.Zip(findings), pair => Assert.NotEqual(pair.Second.Message, pair.First));

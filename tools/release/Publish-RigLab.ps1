@@ -63,7 +63,7 @@ if ($LASTEXITCODE -ne 0) { throw 'dotnet publish (RigLab) failed.' }
 Get-ChildItem $publishDir -Recurse -Include '*.pdb', '*.xml' -File | Remove-Item -Force
 
 # What RigLab needs to run.
-foreach ($file in 'DotCharter.RigLab.exe', 'DotCharter.RigLab.dll', 'DotCharter.Tone.dll',
+foreach ($file in 'DotCharter.RigLab.exe', 'DotCharter.RigLab.dll', 'DotCharter.Tone.dll', 'DotCharter.Tone.Ai.dll',
                   'DotCharter.Tone.UI.dll', 'juce_sharp.dll', 'juce_vst_host.exe',
                   'hostfxr.dll', 'coreclr.dll', 'DotCharter.RigLab.runtimeconfig.json') {
     if (-not (Test-Path (Join-Path $publishDir $file))) {

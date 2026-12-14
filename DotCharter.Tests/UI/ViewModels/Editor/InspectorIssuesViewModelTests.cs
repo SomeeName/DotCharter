@@ -1,5 +1,6 @@
 using DotCharter.Tests.Presentation.Dialogs;
 using DotCharter.UI.ViewModels.Editor.Inspector;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -265,6 +266,24 @@ public sealed class InspectorIssuesViewModelTests
     }
 
     [Fact]
+    public void WithCheckLyricsOff_ALyricStyleWarning_IsNotListed_UntilTheSettingIsOn()
+    {
+        var config = new FakeConfigurationService();
+        var (harness, _, vm) = Create(validation: new ArrangementValidationService(new FakeAppLogger(),
+            ArrangementValidationService.DefaultRules(), config));
+        AddVocals(harness, "Hold", "on to");
+        harness.State.ActiveArrangement = null;
+
+        vm.RecomputeIssues();
+        Assert.Empty(vm.IssueGroups.SelectMany(group => group.Issues));
+
+        config.AppConfig.CheckLyrics = true;
+        vm.RecomputeIssues();
+        var finding = Assert.Single(vm.IssueGroups.SelectMany(group => group.Issues));
+        Assert.Equal("Validation_LyricUnsplitSyllable", finding.MessageKey);
+    }
+
+    [Fact]
     public void AToneChangeOnANote_OffersTheThirtySecondEarlierFix_WhichClearsTheFinding()
     {
         var (harness, _, vm) = Create(validation: new ArrangementValidationService(new FakeAppLogger()));
@@ -330,10 +349,10 @@ public sealed class InspectorIssuesViewModelTests
         var anchor = new FretAnchor { Position = new FractionalPosition(1), Fret = 5 };
         level.Anchors.Add(anchor);
 
-        Assert.False(IssueFixViewModel.CanOffer(null, arrangement, level, harness.State.Beats));
-        Assert.False(IssueFixViewModel.CanOffer(new ArrangementIssue(ArrangementIssueType.ToneChangeOnNote, "m"), arrangement, level, harness.State.Beats));
-        Assert.False(IssueFixViewModel.CanOffer(new ArrangementIssue(ArrangementIssueType.IndexFingerNotOnAnchorFret, "m"), arrangement, level, harness.State.Beats));
-        Assert.False(IssueFixViewModel.CanOffer(new ArrangementIssue(ArrangementIssueType.IndexFingerNotOnAnchorFret, "m", 1000, Anchor: anchor),
+        Assert.False(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, null, arrangement, level, harness.State.Beats));
+        Assert.False(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, new ArrangementIssue(ArrangementIssueType.ToneChangeOnNote, "m"), arrangement, level, harness.State.Beats));
+        Assert.False(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, new ArrangementIssue(ArrangementIssueType.IndexFingerNotOnAnchorFret, "m"), arrangement, level, harness.State.Beats));
+        Assert.False(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, new ArrangementIssue(ArrangementIssueType.IndexFingerNotOnAnchorFret, "m", 1000, Anchor: anchor),
             arrangement, level, harness.State.Beats));
     }
 
@@ -425,12 +444,12 @@ public sealed class InspectorIssuesViewModelTests
         harness.State.ActiveLevel = hard;
 
         var rules = new FakeRules();
-        var (maintenance, recorder) = RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>();
+        var (maintenance, recorder) = RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>();
         _lastMaintenance = recorder;
         var vm = new InspectorIssuesViewModel(harness.State, harness.Editor, validation ?? rules, maintenance,
             new ExportReadinessViewModel(harness.State, new CheckpointsViewModelTests.FakeDocumentService(),
                 harness.Transport, harness.Editor, FakeLocalization.KeysOnly(),
-                RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>().Proxy,
+                RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>().Proxy,
                 new DotCharter.Presentation.Dialogs.DialogsSlot(), new FakeAppLogger(),
                 new DotCharter.Services.Editing.Quality.ChartQualityReporter(new DotCharter.Services.Editing.Validation.ArrangementValidationService(new FakeAppLogger())),
                 new DotCharter.Tests.Infrastructure.TestUiDispatcher()),

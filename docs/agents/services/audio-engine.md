@@ -18,7 +18,7 @@ must not build on them until the owner approves.** All five live in
 five (members moved verbatim, no new behaviour), so `JuceAudioPlaybackService`,
 `NullAudioPlaybackService` and the tests' `FakeAudioPlaybackService` implement
 them with no new code. Each registered seam is a forwarding singleton onto the
-one instance (`App.AddAudioSeams`); none is `IDisposable` itself.
+one instance (`AppAudioServices.AddAudioSeams`); none is `IDisposable` itself.
 
 | Seam (members) | Members (signatures) | Uses it today / will use it | Threading |
 |---|---|---|---|
@@ -73,7 +73,7 @@ member it inherits from a seam — measured with a probe class in
 so `ServiceProvider.Dispose` may call `Dispose` on it more than once.
 `JuceAudioPlaybackService.Dispose` is idempotent (an `Interlocked` flag), and the
 clean-shutdown path disposes the audio service explicitly BEFORE the container
-(`App.RunCleanShutdown`), so the engine's teardown order is unchanged.
+(`AppShutdown.RunCleanShutdown`), so the engine's teardown order is unchanged.
 
 Decoded project master loads and stale-load compensation use `FreeMasterAudio`: the mixer
 can finish loading the current project's stems independently of the queued master.
@@ -109,8 +109,10 @@ device channel count as the engine mask, so a discarded mask keeps default order
   requested order through `Vst/VstInputOrder`, retaining plugin instances and state.
   Rebuild snapshots preserve that order separately from dictionary insertion order.
 
-- Lock order is `_engineConfigGate` -> `_vstGate` -> `_mediaLoadGate` -> `_stemLoadGate` ->
-  `_mediaOperationGate` -> playback `_gate` -> `_midiGate`. Decoding holds only its
+- Lock order is `_engineConfigGate` -> `_vstGate` -> the media `LoadGate` -> `_stemLoadGate` ->
+  the media `OperationGate` -> playback `_gate` -> the MIDI route's `Gate` (`Midi/ChartMidiRoute`). The first and the playback gate
+  belong to `Engine/AudioEngineHost` (the engine slot); the service locks the host's `Gate` as `_gate`. The two media gates
+  belong to `Engine/MasterMediaPlayer` (the song source, #1755). Decoding holds only its
   load gate (song or stem set). Ownership changes and publication take the operation lock before
   the playback gate, including cancellation, hand-back, rebuild and teardown.
   `RunIfOwned` checks ownership briefly under `_gate`, then runs synchronous transport
@@ -138,9 +140,16 @@ device channel count as the engine mask, so a discarded mask keeps default order
 - `VstRebuildState` restores state before attachment and merges captured state into
   queued slots only when ID and plugin path still match. Queued order, player, bypass
   and explicit state remain authoritative; new or changed plugins inherit nothing.
+- Stateless helpers live outside the service partials (#1686): `Vst/VstPluginScanner`
+  (the VST3 folder scan behind `ScanVstPlugins`), `Vst/VstPluginFacts` (editor
+  bring-to-front, instrument latency in ms, the Ample Sound path check),
+  `Engine/EngineConfigPolicy` (device ids per driver, the mirror's bare name,
+  `CloneWithSampleRate`, `CanReconfigureInPlace`, the neural-amp check) and
+  `Engine/WasapiDeviceLabels` (the WASAPI mode labels and `ParseWasapiLabel`). They
+  hold no engine state, so nothing of theirs needs a rebuild replay.
 - MIDI frame bookkeeping belongs to one engine. Only explicit `ResetForEngine` on
   replacement clears held notes, parked events and release guards. Render anchors
-  are sampled under `_midiGate`; a delayed tick is not evidence of an engine restart.
+  are sampled under the MIDI route's gate; a delayed tick is not evidence of an engine restart.
 - Chart-synth uploads and rebuild replay share a publication lock through the native
   write and fingerprint publication. `IChartSynthBackend` provides an injectable
   chart-source boundary; its native adapter retains the engine's identity.
@@ -150,7 +159,7 @@ device channel count as the engine mask, so a discarded mask keeps default order
   `EngineReplaceStemRestoreTests` checks the real mix snapshot; `MidiPreviewSchedulerTests`
   exercises explicit replacement and delayed ticks without a device.
 
-## MIDI chart preview (`JuceAudioPlaybackService.Midi.cs`)
+## MIDI chart preview (`Audio/Midi/ChartMidiPreview.cs`, driven from `Audio/Midi/ChartMidiPlayback.cs`)
 
 - **Pitch is `SoundingPitch`'s rule, never a table of its own.** `UpdateMidiNotes`
   prices every (string, fret) through `Audio/Midi/MidiStringPitches`, which caches
@@ -198,7 +207,7 @@ device channel count as the engine mask, so a discarded mask keeps default order
 
 ## VST sandbox (out-of-process host)
 
-`JuceAudioPlaybackService.Sandbox.cs` owns a fixed array of four
+`Vst/Sandbox/VstSandboxHosting` (built by `Vst/PluginHost`) owns a fixed array of four
 `Vst/Sandbox/VstSandboxSeat` contexts (ABI v50). Each context owns one
 `juce_vst_host.exe` child, its live slots, desired state, recovery policy and
 state capture/replay. `IVstSandboxHost` extends the control-channel seam with
@@ -235,7 +244,7 @@ the child lifecycle and its unique shared-memory/event names.
   Empty-child teardown waits until both chain and instrument replay finish,
   so one failed chain load cannot discard a recovered instrument.
   `VstSandboxPerSeatTests` exercises these paths with injected hosts and engine.
-- **Rebuild:** `RearmSandboxAfterEngineSwapLocked` re-arms every surviving
+- **Rebuild:** `PluginHost.RearmSandboxAfterEngineSwapLocked` re-arms every surviving
   child's bridge with `SetRemoteBridge(player, ...)` and its own object names.
   Preparation visits every surviving child behind `_vstGate`; the instrument's
   MIDI sink is rebound to the new engine on seat 0. A failed re-arm kills that
@@ -249,11 +258,11 @@ Every pipe round trip is awaited through `VstSandboxCalls.TrySendAsync`,
 bounded by both the host timeout and an outer timeout covering pipe writes.
 `StopAsync` kills on overrun; `StopForDispose` provides bounded synchronous
 teardown. `_vstGate` remains a `SemaphoreSlim` held across awaited control
-calls. No Monitor (`_gate`, `_sandboxGate`, `_midiGate`) crosses an await.
+calls. No Monitor (`_gate`, `_sandboxGate`, the MIDI route's gate) crosses an await.
 The public `IVstChainHost` members return before loading finishes and report
 the result through their load events.
 
-- **Two places stay synchronous, both bounded.** `RearmSandboxAfterEngineSwapLocked`
+- **Two places stay synchronous, both bounded.** `PluginHost.RearmSandboxAfterEngineSwapLocked`
   runs inside `ReplaceEngineGated` under the `_engineConfigGate` Monitor, so it
   only re-arms the bridges (one native call per live seat) and QUEUES the `prepare` round trip
   via `NotifySandboxEngineReconfigured` behind the `_vstGate` it already holds
@@ -283,7 +292,7 @@ the result through their load events.
   natively by `JuceSharp.Tests` `SpilloverOfflineTests` + the RT gate's
   `RtSpilloverTailRingsAfterRemovalWithoutAllocating`.
 - **Re-amp**: `Audio/Reamp/` — `IReampEngine` (implemented by
-  `JuceAudioPlaybackService.Reamp.cs`, which forwards the take half to
+  `JuceAudioPlaybackService`, whose one-line forwards send the capture read and the take half to
   `Audio/Reamp/ReampTakes`, reached with an `as` cast like
   `IRigMidiInputSource`, so the null transport has none and the UI shows the
   panel disabled with its reason), `DiTakeRecorder` (follows the capture ring
@@ -292,7 +301,7 @@ the result through their load events.
   `DiTakeLibrary` (`<per-user folder>/DI Takes`, list/rename/delete/import/decode
   to mono) and `DiTakeResampler` (Kaiser-windowed sinc, band-limited both ways).
   A take is REMEMBERED by the service and replayed onto a rebuilt engine
-  (`ReampTakes.ReplayTakesTo` from `AttachPerPlayerStateToEngine`, through the same
+  (`ReampTakes.ReplayTakesTo` from `RegisterEngineStateReplays`, through the same
   `PushTakeTo` a live load uses, resampled to the new rate, at its last
   position and play state); a take that cannot be replayed is dropped and the
   panel says so (`Rig_Reamp_Lost`). Pinned by `EngineRebuildStateReplayTests`,
@@ -329,7 +338,7 @@ the result through their load events.
   `allowReplaceFallback: false`, never persisted) and open again; a device that
   cannot leaves the open refused and `LastOpenResult` says why.
 - **Rebuild replay.** `ExternalProcessInserts.ReplayTo` from
-  `AttachPerPlayerStateToEngine`: a seat the engine reports CLOSED (a replaced
+  `RegisterEngineStateReplays`: a seat the engine reports CLOSED (a replaced
   engine) is re-opened; a reconfigured engine kept its session. A rate refusal in
   the replay defers the rate request to the thread pool (the replay runs under
   `_gate`); a block that is gone is forgotten. Pinned by
@@ -476,7 +485,7 @@ step 0 the plumbing, step 1 + the bass step the voice; #50 the instrument models
   switch (#7) the same preview also goes to the game through tonelab, synth included
   ([tonelab-bridge.md](tonelab-bridge.md) § The editor's playhead preview).
 - **Seam:** `Audio/ChartSynth/IChartSynthEngine` — implemented by
-  `JuceAudioPlaybackService.ChartSynth.cs`, which forwards the request and its
+  `JuceAudioPlaybackService`, whose one-line forwards send the request and its
   engine writes to `Audio/ChartSynth/ChartSynthEngineDriver` (#838), reached with an `as` cast like
   `IReampEngine`, so `NullAudioPlaybackService` has none and the toggles read
   unavailable. Seat 0 only (the editor and a solo run).
@@ -514,13 +523,22 @@ step 0 the plumbing, step 1 + the bass step the voice; #50 the instrument models
   pause and speed need no managed help (contrast the MIDI preview above, which
   re-derives a frame per event from a render anchor every tick). Do not add a
   per-tick note feed here.
+- **The coordinator's timer thread reads only a frozen chart** (#1673): the
+  click scan, the MIDI preview and the chart synth take their notes, chords,
+  beats, hand shapes and anchors from `PlaybackChartSnapshot`, which the UI thread
+  copies after each edit (`AudioPlaybackCoordinator.RefreshChartSnapshot`: one
+  coalesced post per list change or list swap, plus a check of
+  `PlaybackChartKey` — list references, counts and chart revisions — on every
+  playhead publish). Never read the editor's live lists from the tick and never
+  catch index exceptions there. Pinned by
+  `AudioPlaybackCoordinatorTests.ChartEditedWhileTicking_TickSeesWholeChartsOnly`.
 - **The song clock** is the master song source, bound by `BindSongClock`
   wherever `_source` is PUBLISHED (`SwapMasterSource` and the rebuild's
   re-open). A disposed source unbinds natively. Pinned by
   `EngineRebuildStateReplayTests.TheSongClock_IsBoundWhereverTheSongIsPublished`.
 - **Rebuild:** enabled / voice / gain / the last upload / the instrument route /
   the seat route / both instrument selections are the REQUEST, held by `ChartSynthEngineDriver`, written by its one `PushTo` and replayed by
-  its `ReplayTo` from `AttachPerPlayerStateToEngine`; an upload the engine
+  its `ReplayTo` from `RegisterEngineStateReplays`; an upload the engine
   refused is not remembered. Pinned by
   `EngineRebuildStateReplayTests.TheChartSynth_IsReplayedByThePerPlayerAttach`
   and behaviourally by `ChartSynthNullDeviceTests` (a real rebuild on the JUCE
@@ -531,7 +549,7 @@ step 0 the plumbing, step 1 + the bass step the voice; #50 the instrument models
   processed chart and live guitar together. The final mix still goes through
   the master limiter. Rebuild replays the full chart gain through
   `ChartSynthEngineDriver.ReplayTo` and the instrument gain through
-  `ReapplyMasterBusStateLocked`. The callback derives the boost from those
+  `RegisterEngineStateReplays`. The callback derives the boost from those
   requests. MIDI Out off caps a loaded plugin at unity.
 - **Isolation:** the generator enters the rig after the capture ring, so live
   detection, scoring and the tuner never hear it — `ChartSynthNullDeviceTests`
@@ -565,7 +583,8 @@ step 0 the plumbing, step 1 + the bass step the voice; #50 the instrument models
   `UI/ChartSoundRoutingTransportTests`.
 - **UI:** the editor's Mixer ▸ MIDI synth toggle (`ChartSynthToggle`; the instrument route is the Routing
   card's Sound source value "Instrument + rig") and Play Mode's Amp/FX
-  instrument card (`AmpFx…` twins), bound to `TransportViewModel.ChartSynth.cs` (the switch and the route),
+  instrument card (`AmpFx…` twins), bound to `TransportViewModel` (the switch and the route; the saved settings and the route decision are
+  `Services/Audio/ChartSynth/ChartSoundSettings`),
   and between them ONE shared view, `Views/Editor/Inspector/ChartSynthInstrumentView`
   (guitar and bass model + pickup pickers, the coil split, a line saying whether
   the choice is real recordings or simulated, the song-tone override) over its own
@@ -575,6 +594,66 @@ step 0 the plumbing, step 1 + the bass step the voice; #50 the instrument models
   `Perf/ChartSynthInstrumentUiPerfSmokeTests` lays the view out alone and in the
   Amp/FX panel.
 
+
+## Rocksmith mix (#1801)
+
+The charting toolbar's "Rocksmith mix" switch plays the balance the game plays, from the owner's
+measurements in the game (September 2022 build). It REPLACES the editor mix and never changes it:
+
+- **Math** (`Services/Audio/Coordination/RocksmithMix`, pure): song gain dB = bank volume - 2 +
+  20·log10(Music / 100), with the bank volume the export writes (`ProjectVolumes.AudioOrDefault`; the
+  preview uses `PreviewOrDefault`). The tone path is scaled by Instrument / 100 only when it is not 100;
+  tonelab's output passes through untouched. Master is fixed at 0 dB.
+- **State** (`RocksmithMixState`, a DI singleton, persisted as `AppConfig.RocksmithMix*`): the transport's
+  `TransportGainStage.Resolve` asks it for the mix while it is on; `RocksmithMixStemGate` (the app's
+  `IStemMixer`) holds every stem silent and the original mix audible, remembering what the user sets, and
+  replays it on off; the master limiter is an OVERRIDE (`IAudioDeviceControl.SetMasterLimiterOverride`,
+  kept by `MasterBusOutputs` beside the user's setting and replayed on every rebuild): `RocksmithMix.Limiter`,
+  -0.4 dBFS with the engine's fastest release (1 ms), because the game lets dense material into its
+  ceiling come back almost at once (#1808).
+- **Tones**: on the own rig, `RsToneLevelling.InGameVolumes` levels each tone to its in-game level:
+  `RsToneLoudnessPolicy.InGameTargetLufs` (the game's default bass tone, measured) plus the tone's Volume
+  inverted 1:1 against `RsToneAuthoring.DefaultVolumeDb` (more negative is louder, from -0.5 down; 0 or
+  above plays at the loudest). The game's -1.7 dBFS tone ceiling is a `limiter` module after the trailing
+  gain, a PEAK ceiling, never a cap on the gain (#1808). `RocksmithMixGameLevelsTests` holds the game's
+  measured levels as a frozen fixture. The chart sound follows
+  the guitar's level (it stands in for the player's notes).
+- **Clip warning**: the toolbar polls `MasterLimiterReductionDb` (native, poll-only) while the switch is
+  on; a reduction over 0.1 dB lights the dot and the tooltip for 2 s.
+- **True peaks** (#1813): both limiters (`MasterLimiter.h` and the rig's `limiter` module) detect the
+  4x oversampled TRUE peak (JuceSharp `dcdsp_truepeak.h`), so the song and a tone hold their ceilings
+  between the samples too (before: about +1.6 dBTP and -1.2 dBTP). The test's `MasterLimiterModel`
+  repeats that detector; change both together.
+- **Unknown, not guessed**: a new Rocksmith profile's slider defaults (the switch starts at 100/100, the
+  owner's profile), and the game limiter's exact shape (attack/release; one limiter on the master or one
+  per path). The engine's look-ahead soft limiter stands in for it; the switch matches the in-game
+  BALANCE, not absolute speaker loudness.
+
+## Encoder delay (#1496, #1503)
+
+Measured with a click track (`DotCharter.Tests/Services/Export/Audio/ClickTrack.cs`): WAV, FLAC,
+Vorbis, MP3, Opus and AAC all land within 1 ms of the WAV on every path. **The engine drops an
+MP3's encoder delay** (#1503): Windows Media played the LAME info frame as silence and kept the
+priming, 1,729 samples late at 32-48 kHz (1,153 at 22.05 kHz). Every native decode opens files
+through `JuceSharp.Native/src/EngineAudioFormats.h` (playback, waveform, decode export, stem
+separation, render): its Windows Media reader reads the LAME tag or an iTunes `iTunSMPB` comment
+(`Mp3Priming.h`), decodes the priming from the start (a Windows Media seek lands a few samples
+off) and hands out an `AudioSubsectionReader` with the padding cut too. A file with no tag is
+unchanged. The app has the same parse in `Import/Audio/Mp3Priming.cs`: change both together.
+- **Old charts move once.** A project saved without `<dcAudioTiming>` whose song is such an MP3
+  moves everything timed earlier by the dropped lead on open (`Parsing/Rscp/Mp3PrimingMigration`,
+  through `SilenceSpliceTimeline.Move`); each stem's `offset` keeps it on the song. Charter's own
+  `.rscp` and a missing song are left alone. A save writes `dcAudioTiming` for an `.mp3` song
+  (or a value other than 1) only, so every other project file keeps its bytes.
+- **Old stem archives** (manifest `AudioTiming` 0) separated from an MP3 come back from the stem
+  cache with `StemTrack.OffsetMs` set, so a new project stem plays on the song.
+- **The waveform cache** is schema 4, which retires MP3 peaks cached from the old decode.
+- **Opus and AAC** are not engine formats: an Opus song opens as ffmpeg's 48 kHz WAV (pre-skip
+  honoured); an `.m4a` cannot play in the editor at all and every derived path hands it to
+  ffmpeg (edit list honoured).
+ffmpeg still never decodes a lossy song or stem the editor plays: it encodes the editor's decode
+(`Export/Audio/EditorTimedInput`). Pinned by `EncoderDelayMainPathTests` (default gate),
+`Mp3PrimingMigrationTests`, and `EncoderDelayPathTests` (release lane).
 
 ## Audio architecture (JUCE): root-guide rules (moved verbatim from the root AGENTS.md)
 
@@ -640,7 +719,7 @@ generic `cmake -G "Visual Studio 17 2022"` line does not work there.
   goes through a coalescing `Dispatcher.UIThread.Post` (see `AudioPlaybackCoordinator`).
 - **Any master-bus or per-seat state must be replayed on engine REBUILD** (device
   change, NAM 48 kHz request, watchdog recovery), or it is dropped silently.
-- **Device watchdog (unplug/replug).** `JuceAudioPlaybackService.DeviceWatchdog.cs`
+- **Device watchdog (unplug/replug).** `AudioDeviceWatchdog` (owned by the service, #1755)
   probes every 3 s; `AudioDeviceProbeBuilder` builds each probe (liveness, presence,
   device-list changes, the thinned healthy-tick scan). An unplugged ASIO interface stays listed (registry) and its
   driver's reset request makes JUCE re-open and restart the absent device: the
@@ -674,12 +753,27 @@ generic `cmake -G "Visual Studio 17 2022"` line does not work there.
   through the dead engine, and logs how long the rebuild took. In the owner's
   log the dead engine's own destroy and the new engine's create took about
   225 ms together, so the time before them is the part to watch.
+- **A stuck device that stays open is caught too.** Under heavy load an ASIO
+  USB interface can stop calling back while it stays open and its driver never
+  asks for a reset (JUCE reopens only on `kAsioResetRequest`,
+  `kAsioResyncRequest` and `kAsioBufferSizeChange`; it ignores
+  `kAsioLatenciesChanged`). `AudioCallbackSilenceDetector` (health monitor's
+  20 ms poll) reports an open device whose running clock stopped for 500 ms; the
+  watchdog then marks the engine dead and runs the same reopen/rebuild as after an
+  unplug. After two failed attempts `AudioDeviceRecoveryStateMachine.GaveUp`
+  stops the timed retries (a replug still starts one) and `DeviceRecoveryGaveUp`
+  makes the status rail offer Retry (`RetryDeviceRecovery`) and, when one USB
+  sound device matches the configured name, "Restart audio device"
+  (`AudioDeviceRestartPlan`: `pnputil /restart-device "<id>"` through one admin
+  prompt, only on the click, then a Retry).
+  `StuckDeviceRecoveryTests`, `AudioDeviceRestartPlanTests`.
 - **Replug starts the rebuild at once (#1055).** The loss path pauses all
   native sources at the same time (`ParallelSourcePause`): one after another
   they held the watchdog for about seven seconds, so it could not see the
-  replug. The state machine has no settle wait: the rebuild starts on the first
-  probe that sees the device back (`SawDeviceReturn`, logged as "first probe
-  that sees ... again"). For ASIO, whose name never leaves the list, "back"
+  replug. The device must be seen back on `DeviceReopenGuard.ReplugSettleProbes`
+  (3) one-second probes in a row before the reopen starts (the first sighting is
+  logged as "first probe that sees ... again"): a reopen started a quarter second
+  after an ASIO driver reset once never returned from the driver. For ASIO, whose name never leaves the list, "back"
   means the device list gained an entry (`AudioDeviceProbe.DeviceAdded`). If
   that first attempt fails because the driver was not ready, one quick retry
   follows two probes later before the normal back-off.
@@ -709,6 +803,19 @@ generic `cmake -G "Visual Studio 17 2022"` line does not work there.
   leaves the device closed with the setup remembered for the next try.
   `DeviceReopenRecoveryTests`, JuceSharp `AbiV52Tests`. Not tested on real
   hardware.
+- **A reopen that never returns is abandoned, not waited on.**
+  `DeviceReopenGuard.Run` gives the reopen its own background thread and 15 s.
+  On expiry the thread stays parked in the driver (holding the config gate),
+  recovery stops for the session with one ERROR (every device call needs the
+  same native message thread, which the stuck call holds), and `Dispose`
+  leaves the engine alive instead of waiting out the 60 s handle drain. The
+  same happens when the dispose's 5 s wait for a watchdog tick runs out.
+  `INativeTeardownOutcome.TeardownLeftNativeCallRunning` then tells the app's
+  clean shutdown to skip the container and `TerminateNow`; the app's exit
+  watchdog (`DotCharter.UI/Diagnostics/ExitWatchdog`) ends any process still
+  alive 10 s after the shutdown finished. `DeviceReopenHangTests`. The native
+  side has no escape: `JuceHost::callSync` waits for the message thread with no
+  timeout.
 - **The live seat count follows the input configuration, and exactly one place
   writes it**: `LiveInputSeatLayout.FromInputConfig` (recorded from
   `ApplyAudioConfigurationCore`). A temporary override (the latency wizard's

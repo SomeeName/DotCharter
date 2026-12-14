@@ -1,4 +1,3 @@
-using System.Reflection;
 using DotCharter.Presentation.Dialogs;
 using DotCharter.Presentation.Screens.Settings;
 using DotCharter.Services.Audio.LivePlay;
@@ -11,6 +10,7 @@ using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.Core.Graphics;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 
@@ -19,8 +19,8 @@ namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 ///     or retry-from-section — reaches <c>BeginGameplay</c> again WITHOUT
 ///     passing through <c>EndRunSideEffects</c>.
 ///     <para>
-///         The bug: <c>BeginGameplay</c> re-captured <c>_preRunSpeed</c>,
-///         <c>_preRunScrollSpeed</c> and <c>_preRunPitchShift</c> on every entry.
+///         The bug: <c>BeginGameplay</c> re-captured the pre-run speed,
+///         scroll-speed and pitch-shift baselines on every entry.
 ///         On the second run those reads see the FIRST run's own applied values,
 ///         so the "before" state becomes the run state — and the eventual
 ///         <c>EndRunSideEffects</c> then "restores" the practice speed and the
@@ -55,7 +55,7 @@ public sealed class PlayModeRunChainStateTests : IDisposable
         BeginGameplay(vm);
 
         Assert.Same(hardest, state.ActiveLevel);
-        vm.BackToSongSelectCommand.Execute(null);
+        vm.Run.BackToSongSelectCommand.Execute(null);
     }
 
     [Fact]
@@ -68,8 +68,8 @@ public sealed class PlayModeRunChainStateTests : IDisposable
         state.HighwayScrollSpeed = HighwaySpeedPolicy.DefaultScrollSpeed;
 
         // The per-playthrough picks on the pre-song card.
-        vm.PracticeSpeedPercent = 50;
-        vm.RunScrollSpeed = 2.5;
+        vm.GetReady.PracticeSpeedPercent = 50;
+        vm.GetReady.RunScrollSpeed = 2.5;
 
         BeginGameplay(vm);
         Assert.Equal(0.5, transport.PlaybackSpeed, 3);
@@ -80,7 +80,7 @@ public sealed class PlayModeRunChainStateTests : IDisposable
         BeginGameplay(vm);
 
         // …and now the player leaves for Song Select, which unwinds the run.
-        vm.BackToSongSelectCommand.Execute(null);
+        vm.Run.BackToSongSelectCommand.Execute(null);
 
         Assert.Equal(1.0, transport.PlaybackSpeed, 3);
         Assert.Equal(HighwaySpeedPolicy.DefaultScrollSpeed, state.HighwayScrollSpeed, 3);
@@ -94,12 +94,12 @@ public sealed class PlayModeRunChainStateTests : IDisposable
         var vm = NewVm(out var state, out var transport, out _);
         transport.PlaybackSpeed = 1.0;
         state.HighwayScrollSpeed = HighwaySpeedPolicy.DefaultScrollSpeed;
-        vm.PracticeSpeedPercent = 70;
-        vm.RunScrollSpeed = 0.9;
+        vm.GetReady.PracticeSpeedPercent = 70;
+        vm.GetReady.RunScrollSpeed = 0.9;
 
         BeginGameplay(vm);
         Assert.Equal(0.7, transport.PlaybackSpeed, 3);
-        vm.BackToSongSelectCommand.Execute(null);
+        vm.Run.BackToSongSelectCommand.Execute(null);
 
         Assert.Equal(1.0, transport.PlaybackSpeed, 3);
         Assert.Equal(HighwaySpeedPolicy.DefaultScrollSpeed, state.HighwayScrollSpeed, 3);
@@ -112,17 +112,17 @@ public sealed class PlayModeRunChainStateTests : IDisposable
     {
         var vm = NewVm(out _, out var transport, out _);
         transport.PlaybackSpeed = 1.0;
-        vm.PracticeSpeedPercent = 50;
+        vm.GetReady.PracticeSpeedPercent = 50;
         BeginGameplay(vm);
-        vm.BackToSongSelectCommand.Execute(null);
+        vm.Run.BackToSongSelectCommand.Execute(null);
         Assert.Equal(1.0, transport.PlaybackSpeed, 3);
 
         // The player then changes the editor speed and plays again.
         transport.PlaybackSpeed = 0.8;
-        vm.PracticeSpeedPercent = 60;
+        vm.GetReady.PracticeSpeedPercent = 60;
         BeginGameplay(vm);
         Assert.Equal(0.6, transport.PlaybackSpeed, 3);
-        vm.BackToSongSelectCommand.Execute(null);
+        vm.Run.BackToSongSelectCommand.Execute(null);
         Assert.Equal(0.8, transport.PlaybackSpeed, 3);
     }
 
@@ -139,13 +139,13 @@ public sealed class PlayModeRunChainStateTests : IDisposable
         var vm = NewVm(out var state, out var transport, out _);
         transport.PlaybackSpeed = 1.0;
         state.HighwayScrollSpeed = HighwaySpeedPolicy.DefaultScrollSpeed;
-        vm.PracticeSpeedPercent = 50;
-        vm.RunScrollSpeed = 2.5;
+        vm.GetReady.PracticeSpeedPercent = 50;
+        vm.GetReady.RunScrollSpeed = 2.5;
 
         BeginGameplay(vm);
         vm.CurrentScreen = PlayModeScreen.Paused;
         _runs[^1].Live.IsActive = false;
-        vm.EndRunFromPauseCommand.Execute(null);
+        vm.Run.EndRunFromPauseCommand.Execute(null);
 
         Assert.Equal(PlayModeScreen.SongSelect, vm.CurrentScreen);
         Assert.Equal(1.0, transport.PlaybackSpeed, 3);
@@ -162,15 +162,15 @@ public sealed class PlayModeRunChainStateTests : IDisposable
         var vm = NewVm(out var state, out var transport, out _);
         transport.PlaybackSpeed = 1.0;
         state.HighwayScrollSpeed = HighwaySpeedPolicy.DefaultScrollSpeed;
-        vm.PracticeSpeedPercent = 60;
-        vm.RunScrollSpeed = 2.0;
+        vm.GetReady.PracticeSpeedPercent = 60;
+        vm.GetReady.RunScrollSpeed = 2.0;
 
         BeginGameplay(vm);
         vm.CurrentScreen = PlayModeScreen.Paused;
         _runs[^1].Live.IsActive = false;
-        var property = typeof(PlayModeViewModel).GetProperty(command);
-        Assert.True(property != null, $"PlayModeViewModel has no {command} — this test was renamed out of its job");
-        ((System.Windows.Input.ICommand)property!.GetValue(vm)!).Execute(null);
+        var property = typeof(RunController).GetProperty(command);
+        Assert.True(property != null, $"RunController has no {command} — this test was renamed out of its job");
+        ((System.Windows.Input.ICommand)property!.GetValue(vm.Run)!).Execute(null);
 
         Assert.Equal(PlayModeScreen.SongSelect, vm.CurrentScreen);
         Assert.Equal(1.0, transport.PlaybackSpeed, 3);
@@ -220,7 +220,7 @@ public sealed class PlayModeRunChainStateTests : IDisposable
         vm.Settings.OpenGameplaySettingsCommand.Execute(null);
         play.GameplayMetronomeEnabled = true;
         play.GameplayClapsEnabled = true;
-        Assert.True(vm.TryCloseOverlay());
+        Assert.True(vm.Run.TryCloseOverlay());
 
         Assert.False(vm.Settings.IsGameplaySettingsOpen);
         Assert.False(play.GameplayMetronomeEnabled, "Esc left the unsaved edit on the page");
@@ -303,19 +303,13 @@ public sealed class PlayModeRunChainStateTests : IDisposable
     /// <summary>Drives the private run start. It is private because nothing but
     /// the countdown tick may call it in the app; the countdown is a
     /// <c>DispatcherTimer</c>, which never fires on a plain test thread.</summary>
-    private static void BeginGameplay(PlayModeViewModel vm)
-    {
-        var method = typeof(PlayModeViewModel).GetMethod("BeginGameplay",
-            BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(method);
-        method!.Invoke(vm, null);
-    }
+    private static void BeginGameplay(PlayModeViewModel vm) => vm.Starter.BeginGameplay();
 
     public void Dispose()
     {
         foreach (var (vm, live) in _runs)
         {
-            vm.BackToSongSelectCommand.Execute(null);
+            vm.Run.BackToSongSelectCommand.Execute(null);
             live.IsActive = false;
         }
 

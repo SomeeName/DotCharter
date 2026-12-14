@@ -84,7 +84,10 @@
                                     ToolTip.Tip="{localization:Loc Mixer_Playback_SeparateTip}"
                                     Command="{Binding StemSeparation.SeparateStemsCommand}" />
                         </StackPanel>
-                        <ItemsControl x:Name="StemRows" ItemsSource="{Binding StemMixer.Tracks}">
+                        <TextBlock x:Name="StemRocksmithMixReason" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowMuted" TextWrapping="Wrap"
+                                   IsVisible="{Binding Transport.RocksmithMix.IsOn}" Text="{Binding Transport.RocksmithMix.MixerTip}" />
+                        <ItemsControl x:Name="StemRows" ItemsSource="{Binding StemMixer.Tracks}"
+                                      IsEnabled="{Binding !Transport.RocksmithMix.IsOn}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="viewModels:StemTrackViewModel">
                                     <!-- The shared level row, the same control the Mix popover's rows are:

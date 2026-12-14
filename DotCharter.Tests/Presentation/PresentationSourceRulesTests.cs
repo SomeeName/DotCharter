@@ -20,8 +20,8 @@ namespace DotCharter.Tests.Presentation;
 /// </summary>
 public sealed class PresentationSourceRulesTests
 {
-    internal const int MaxFileLines = 400;
-    internal const int MaxTypeLines = 600;
+    internal const int MaxFileLines = 345;
+    internal const int MaxTypeLines = 500;
     internal const int MaxFilesPerType = 2;
     internal const double MaxCommentShare = 0.20;
 
@@ -35,16 +35,44 @@ public sealed class PresentationSourceRulesTests
         Assert.Contains(files, f => f.Contains("DotCharter.Presentation.Fakes", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    ///     Pins for a type split over partial files whose files together pass <see cref="MaxFileLines" />, measured
+    ///     2026-12-13 (#1754). Shrink-only: a pin above today's count fails until it is lowered.
+    /// </summary>
+    private static readonly Dictionary<string, int> SplitTypeLinePins = new(StringComparer.Ordinal)
+    {
+        ["DotCharter.Presentation/Screens/Dialogs/DcSongExportViewModel.cs"] = 408,
+        ["DotCharter.Presentation/Screens/Dialogs/LatencyWizardViewModel.cs"] = 508,
+        ["DotCharter.Presentation/Screens/Dialogs/RocksmithExportViewModel.cs"] = 527,
+        ["DotCharter.Presentation/Screens/Dialogs/ToneDesignerViewModel.cs"] = 472,
+        ["DotCharter.Presentation/Screens/Editor/InspectorV2/InspectorSoundViewModel.cs"] = 508,
+        ["DotCharter.Presentation/Screens/Editor/ShapesPanelViewModel.cs"] = 525,
+        ["DotCharter.Presentation/Screens/Settings/AiSettingsViewModel.cs"] = 353,
+        ["DotCharter.Presentation/Screens/Settings/AudioSettingsViewModel.cs"] = 467,
+    };
+
     [Fact]
     public void No_file_is_longer_than_the_limit()
     {
-        var offenders = PresentationSourceFiles()
-            .Select(f => (File: Relative(f), Lines: CountLines(UiSourceTree.ReadAllText(f))))
-            .Where(x => x.Lines > MaxFileLines)
-            .Select(x => $"{x.File}: {x.Lines} lines")
-            .ToList();
+        var root = TestPaths.RepoRoot();
+        var offenders = new List<string>();
+        var units = PresentationSourceFiles()
+            .Select(f => PartialTypeIndex.UnitFiles(Relative(f)))
+            .DistinctBy(PartialTypeIndex.UnitName)
+            .Select(files => (Unit: PartialTypeIndex.UnitName(files), Files: files.Length,
+                Lines: files.Sum(f => CodeSize.Lines(UiSourceTree.ReadAllText(Path.Combine(root, f))))));
+
+        foreach (var (unit, files, lines) in units)
+        {
+            var limit = SplitTypeLinePins.GetValueOrDefault(unit, MaxFileLines);
+            if (lines > limit) offenders.Add($"{unit}: {lines} lines" + (files > 1 ? $" (one type over {files} partial files)" : "") + $", limit {limit}");
+            else if (limit > MaxFileLines && lines < limit) offenders.Add($"{unit}: {lines} lines against a pin of {limit}, lower the pin");
+        }
+
         Assert.True(offenders.Count == 0,
-            $"C# files over {MaxFileLines} lines (target-architecture.md § 4) — split by responsibility:\n  " +
+            $"C# files over {MaxFileLines} lines (target-architecture.md § 4); a type split over partial files counts " +
+            "as one file. Extract a collaborator with its own job and tests that gets the data it needs, never its " +
+            "parent; never split the file:\n  " +
             string.Join("\n  ", offenders));
     }
 
@@ -229,8 +257,7 @@ public sealed class PresentationSourceRulesTests
             var root = CSharpSyntaxTree.ParseText(source).GetRoot();
             foreach (var type in root.DescendantNodes().OfType<BaseTypeDeclarationSyntax>())
             {
-                var span = type.GetLocation().GetLineSpan();
-                var lines = span.EndLinePosition.Line - span.StartLinePosition.Line + 1;
+                var lines = CodeSize.Lines(type);
                 var name = FullName(type);
                 if (!spans.TryGetValue(name, out var entry))
                     entry = (0, new HashSet<string>(StringComparer.Ordinal));
@@ -333,9 +360,6 @@ public sealed class PresentationSourceRulesTests
         parts.Reverse();
         return string.Join(".", parts);
     }
-
-    private static int CountLines(string text) =>
-        text.Length == 0 ? 0 : text.Count(c => c == '\n') + (text.EndsWith('\n') ? 0 : 1);
 
     // ── the source set ───────────────────────────────────────────────────
 

@@ -31,7 +31,7 @@ through `UiSourceTree.UiNamespace`.
 - **The design system**: `Styles/` (`ColorTokens`, `Resources/`, `FireTokens/`,
   `Fire/`, `Fire.axaml`, `Icons`, `Typography`, `Buttons`, `Inputs`,
   `Containers`, `ControlThemes`, `FireMenuChrome`, `FireControls`,
-  `FireHardwareTokens`), `Controls/Fire/`, `Controls/Dsp/`, `Controls/FirePopover`,
+  `FireHardwareTokens`), `Controls/Fire/`, `Logic/` (pure rig helpers, no controls), `Controls/FirePopover`,
   `Controls/MasonryPanel`, `Controls/EffectiveVisibilityWatcher`, the chunked
   panels (`Controls/IChunkedPanel`, `HiddenChunkGate`, `ChunkedWrapPanel`,
   `ChunkedStackPanel` — a hidden first layout paid a chunk per prewarm turn,

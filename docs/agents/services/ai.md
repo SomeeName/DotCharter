@@ -1,4 +1,4 @@
-# AI tone design (`DotCharter.Tone/Ai/`, namespace `DotCharter.Tone.Ai`)
+# AI tone design (`DotCharter.Tone.Ai/`, namespace `DotCharter.Tone.Ai`; `AiProviderSettings`, `AiProviderKind` and `AiReasoningEffort` stay in `DotCharter.Tone` because `RigConfig` stores them)
 
 The designer moved with the rig into `DotCharter.Tone` (2026-09-26) so the
 standalone RigLab can ship it; the namespace did not change. What needs the psarc
@@ -14,7 +14,7 @@ Three halves, built in parallel against one contract:
 
 | Half | Owns |
 |---|---|
-| **the contract** — `Ai/ToneDesignContracts.cs` | every interface and record below. Landed FIRST so the three could be built at once. Add to it; never rename or remove. |
+| **the contract** — `DotCharter.Tone.Ai/ToneDesignContracts.cs` | every interface and record below. Landed FIRST so the three could be built at once. Add to it; never rename or remove. |
 | **the core** — everything else under `Ai/` | the secret store, the two providers, the prompt, the validator, the service |
 | **the UI** — `DotCharter.UI/ViewModels/**`, `Views/**` | the "Design a tone" panel in the tone drawer and the Settings → AI tab |
 
@@ -605,7 +605,7 @@ installed, headless, as a child process. **No API key**: it answers under that
 user's own Claude Code login. **Its default model is Claude Haiku 5.5**
 (`ClaudeCliToneModel.DefaultModelId`, owner's call 2026-10-07); Opus 5.5 and
 Sonnet 5.5 are fill-in presets. The default model of every kind is ONE table,
-`DotCharter.Tone/Ai/AiDefaultModels` (`AiDefaultModelsTests`).
+`DotCharter.Tone.Ai/AiDefaultModels` (`AiDefaultModelsTests`).
 
 **The terms, stated once and repeated in the UI.** This is personal use of the
 user's OWN Claude Code installation under their OWN login, so **every design
@@ -797,7 +797,7 @@ passed, and each design spends that user's own usage.
 
 Settings ▸ AI ▸ **Reasoning** (Default / Low / Medium / High) is
 `AiProviderSettings.Effort` (`AiReasoningEffort`, additive: an older config reads as
-Default, persisted by NAME). **`AiReasoning` (`Ai/AiReasoning.cs`) is the ONE rule** —
+Default, persisted by NAME). **`AiReasoning` (`DotCharter.Tone.Ai/AiReasoning.cs`) is the ONE rule** —
 `Support(kind, modelId)` and `WireValue(effort, kind, modelId)` — that every provider
 applies to the model it is about to call, and that the Settings row
 (`Presentation/Screens/Settings/AiReasoningPart`) reads, so a level the UI shows as live is exactly the

@@ -60,7 +60,8 @@ $script:StructuralLints = @(
     'SourceFileSizeBudgetTests',
     'MethodComplexityBudgetTests',
     'AssemblyLayeringTests',
-    'SplitTypePartialRatchetTests'
+    'SplitTypePartialRatchetTests',
+    'PartialTypeRatchetTests'
 )
 
 # Added when a .resx changes, besides every class under DotCharter.Tests/Localization.
@@ -104,6 +105,23 @@ function Get-AffectedLeaf([string]$Path) { return $Path.Substring($Path.LastInde
 # ---- the full-gate fallback ----------------------------------------------------
 
 # The reason a change needs the full gate, or $null when a selection is honest.
+# The release-lane classes that start a PowerShell process to test tools/ scripts (#1702). They
+# left the default gate; a diff under tools/ still runs them: the full-gate fallback adds them.
+$script:ToolingClasses = @(
+    'DotCharter.Tests.Infrastructure.AffectedTestsModuleTests',
+    'DotCharter.Tests.Infrastructure.NativeRuntimeFetchTests',
+    'DotCharter.Tests.Infrastructure.ReleaseCacheTests',
+    'DotCharter.Tests.Ai.Eval.ToneEvalCompareScriptTests'
+)
+
+# The tooling classes a diff must run besides the default gate: all of them when any path is under tools/.
+function Get-AffectedToolingClasses([string[]]$Paths) {
+    foreach ($raw in @($Paths | Where-Object { $_ -and $_.Trim() })) {
+        if ((ConvertTo-AffectedPath $raw).StartsWith('tools/', [StringComparison]::OrdinalIgnoreCase)) { return $script:ToolingClasses }
+    }
+    return @()
+}
+
 function Get-AffectedFallbackReason([string[]]$Paths) {
     foreach ($raw in @($Paths | Where-Object { $_ -and $_.Trim() })) {
         $p = ConvertTo-AffectedPath $raw
@@ -454,6 +472,6 @@ function Format-AffectedSelection($Selection, [string]$BaseLabel, [int]$IndexedC
     return $lines
 }
 
-Export-ModuleMember -Function Get-AffectedFallbackReason, Get-AffectedChangedPaths, New-AffectedTestIndex, `
+Export-ModuleMember -Function Get-AffectedFallbackReason, Get-AffectedToolingClasses, Get-AffectedChangedPaths, New-AffectedTestIndex, `
     Get-AffectedMirrorFolder, Get-AffectedSelection, Get-AffectedClassNames, Get-AffectedEstimateSeconds, `
     Get-AffectedShardCount, Format-AffectedSelection

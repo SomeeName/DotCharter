@@ -2,24 +2,7 @@
 
 public class BeatScaleServiceTests
 {
-    private static ChartProject BuildProject(int beatCount, double bpm, double startMs = 0.0)
-    {
-        var project = new ChartProject { Bpm = bpm };
-        var msPerBeat = 60000.0 / bpm;
-        for (var i = 0; i < beatCount; i++)
-        {
-            project.Beats.Add(new BeatMarker
-            {
-                Time = startMs + i * msPerBeat,
-                Bpm = bpm,
-                BeatsInMeasure = 4,
-                NoteDenominator = 4,
-                IsMeasure = i % 4 == 0
-            });
-        }
-
-        return project;
-    }
+    private static ChartProject BuildProject(int beatCount, double bpm, double startMs = 0.0) => ProjectFixtures.WithBeats(beatCount, bpm, startMs);
 
     private static Arrangement AddArrangement(ChartProject project)
     {
@@ -372,7 +355,7 @@ public class BeatScaleServiceTests
     public void BuildScaleAction_WalksEveryCollectionChartProjectPositionsWalks()
     {
         var root = TestPaths.RepoRoot();
-        var shared = File.ReadAllText(Path.Combine(root, "DotCharter.Core", "Utilities", "ChartProjectPositions.cs"));
+        var shared = File.ReadAllText(Path.Combine(root, "DotCharter.Core", "Charts", "ChartProjectPositions.cs"));
         var scale = File.ReadAllText(Path.Combine(root, "DotCharter.Services", "Editing", "Tempo", "BeatScaleService.cs"));
 
         // Every `foreach (var x in <expr>.Member)` in the shared walk — the

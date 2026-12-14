@@ -22,6 +22,7 @@ public sealed record TonelabInstall(string HelperPath, string DllPath)
 ///     The public <see cref="IGameToneLauncher" />: DotCharter starts (or attaches to) Rocksmith and
 ///     ends it; the 32-bit helper only injects.
 ///     <list type="number">
+///         <item>First the build check (<see cref="IRocksmithBuildProbe" />): only the September 2022 exe goes on. Learn &amp; Play or an unknown exe is refused before anything starts or is injected.</item>
 ///         <item>A running game (the user's): inject into it; RS_ASIO.ini is not touched (never while the game runs), and the game is only ever detached.</item>
 ///         <item>Otherwise the start strategies in order: the mirror's direct start (<see cref="MirrorRocksmithStarter" />), and only when no mirror is possible Steam on the live folder, around which <see cref="RsAsioIniGuard.Apply" /> swaps the ini. Then inject at once.</item>
 ///         <item>A game DotCharter started on the live folder is watched: when it exits, by <c>quit</c> or otherwise, the ini is put back. A mirror game restores nothing.</item>
@@ -37,12 +38,14 @@ public sealed class TonelabGameLauncher : IGameToneLauncher
     private readonly IRocksmithProcesses _processes;
     private readonly RsAsioIniGuard _ini;
     private readonly IAppLogger _logger;
+    private readonly IRocksmithBuildProbe _builds;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private IGameToneLaunch? _current;
 
     public TonelabGameLauncher(TonelabInjectHelper helper, IReadOnlyList<IRocksmithStarter> starters, IRocksmithProcesses processes,
-        RsAsioIniGuard ini, IAppLogger logger, Func<TimeSpan, CancellationToken, Task> delay)
+        RsAsioIniGuard ini, IAppLogger logger, IRocksmithBuildProbe builds, Func<TimeSpan, CancellationToken, Task> delay)
     {
+        _builds = builds;
         _helper = helper;
         _starters = starters;
         _processes = processes;
@@ -63,6 +66,20 @@ public sealed class TonelabGameLauncher : IGameToneLauncher
     /// <summary>The start strategies, in the order they are tried.</summary>
     public IReadOnlyList<IRocksmithStarter> Starters => _starters;
 
+    /// <summary>
+    ///     Whether the Steam client runs. Every start needs it (the direct start passes Steam's check,
+    ///     the fallback asks Steam itself), so a start without it is refused at once with that reason.
+    ///     Attaching to a game that already runs does not ask. The app's launcher reads the real processes.
+    /// </summary>
+    public Func<bool> SteamRunning { get; init; } = () => true;
+
+    /// <summary>
+    ///     Whether a running game's exe is one of DotCharter's mirrors (<see cref="TonelabGameMirror.IsMirrorExe" />):
+    ///     such a game was started by DotCharter earlier and kept running, so it is adopted as DotCharter's own.
+    ///     The default knows no mirror; the app's launcher checks the real folders.
+    /// </summary>
+    public Func<string, bool> IsMirrorExe { get; init; } = _ => false;
+
     public GameToneLaunchFailure LastFailure { get; private set; }
 
     /// <summary>The launch now running, when DotCharter started its game; null otherwise.</summary>
@@ -77,7 +94,11 @@ public sealed class TonelabGameLauncher : IGameToneLauncher
         var processes = RocksmithProcesses.Instance;
         return new TonelabGameLauncher(new TonelabInjectHelper(install.HelperPath, install.DllPath, HiddenHelperProcessRunner.Instance),
             [CreateMirrorStarter(TonelabGameMirror.DefaultRoot, logger), new SteamRocksmithStarter(logger)], processes, IniGuardFor(processes, logger), logger,
-            Task.Delay);
+            new RocksmithBuildProbe(FileExeHeaderReader.Instance, () => RocksmithGame.FindGameDirectory(logger), ProcessImagePath.Of), Task.Delay)
+        {
+            SteamRunning = RocksmithGame.IsSteamRunning,
+            IsMirrorExe = exe => TonelabGameMirror.IsMirrorExe(exe, RocksmithGame.FindGameDirectory())
+        };
     }
 
     /// <summary>The direct start over the real disk, Steam and processes, mirroring into <paramref name="mirrorRoot" />.</summary>
@@ -141,6 +162,15 @@ public sealed class TonelabGameLauncher : IGameToneLauncher
         try
         {
             if (!launchers.OfType<TonelabGameLauncher>().Any(l => l.Current is not null) || session() is not { } tonelab) return;
+            if (tonelab.KeepGameRunningOnExit && launchers.OfType<TonelabGameLauncher>().All(l => l.Current is null or { UsesLiveGameFolder: false }))
+            {
+                // The user's setting: the game stays up hidden, back at its idle frame cap, and the next preview adopts it.
+                logger?.Info(AppLogCategory.Audio, "tonelab: keeping the Rocksmith DotCharter started running (setting); the next preview attaches to it.");
+                if (!Task.Run(() => tonelab.SetFrameCapAsync(true, TonelabSession.IdleHiddenFps)).Wait(cap))
+                    logger?.Warning(AppLogCategory.Audio, "tonelab: the kept game did not take its idle frame cap in time.");
+                return;
+            }
+
             if (!Task.Run(() => tonelab.QuitAsync()).Wait(cap))
                 logger?.Warning(AppLogCategory.Audio, $"tonelab: the game DotCharter started did not end within {cap.TotalSeconds:0} s of exit.");
         }
@@ -161,8 +191,22 @@ public sealed class TonelabGameLauncher : IGameToneLauncher
             // The game this launcher started is still up (its boot timed out and the session gave up):
             // it stays OUR launch, already injected, so a later quit still ends it.
             if (_current is { } own && own.ProcessId == running) return own;
+            if (_processes.ImagePathOf(running) is { } exe && IsMirrorExe(exe)) return await AdoptAsync(running, ct).ConfigureAwait(false);
             return await AttachAsync(running, ct).ConfigureAwait(false);
         }
+
+        // The exe a start runs: the mirror hardlinks the game folder's, Steam runs it in place. When no game
+        // folder is known the start may still find the game through Steam, so the check then waits for the process.
+        var folderBuild = _builds.ForGameFolder();
+        if (folderBuild.ExePath is not null)
+        {
+            if (RefuseBuild(folderBuild) is { } refused) return Fail(refused, $"not starting {folderBuild}");
+            _logger.Info(AppLogCategory.Audio, $"tonelab: starting {folderBuild}.");
+        }
+
+        // Without Steam the direct start fails Steam's check and the fallback only wakes Steam, which
+        // can sit at its sign-in for minutes: say so now instead of waiting for a game that never comes.
+        if (!SteamRunning()) return Fail(GameToneLaunchFailure.SteamNotRunning, "Steam is not running; start Steam, then start Rocksmith again");
 
         foreach (var starter in _starters)
         {
@@ -175,7 +219,8 @@ public sealed class TonelabGameLauncher : IGameToneLauncher
             }
 
             var start = await starter.StartAsync(ct).ConfigureAwait(false);
-            if (start.Status != RocksmithStartStatus.Unavailable) return await RunAsync(starter.UsesLiveGameFolder, ini, start, ct).ConfigureAwait(false);
+            if (start.Status != RocksmithStartStatus.Unavailable)
+                return await RunAsync(starter.UsesLiveGameFolder, ini, start, folderBuild.ExePath is null, ct).ConfigureAwait(false);
             _logger.Info(AppLogCategory.Audio, $"tonelab: {starter.GetType().Name} is not possible here ({start.Detail}); trying the next start.");
             if (starter.UsesLiveGameFolder) LogRestore(_ini.Restore(), _logger, "after a start that was not possible");
         }
@@ -184,7 +229,7 @@ public sealed class TonelabGameLauncher : IGameToneLauncher
     }
 
     /// <summary>A start went out: find the process (a direct start knows it), inject AT ONCE, watch it.</summary>
-    private async Task<IGameToneLaunch?> RunAsync(bool liveFolder, RsAsioIniOutcome? ini, RocksmithStart start, CancellationToken ct)
+    private async Task<IGameToneLaunch?> RunAsync(bool liveFolder, RsAsioIniOutcome? ini, RocksmithStart start, bool checkProcessBuild, CancellationToken ct)
     {
         var pid = start.Status == RocksmithStartStatus.Started ? start.ProcessId ?? await WaitForGameAsync(ct).ConfigureAwait(false) : null;
         if (pid is not { } processId)
@@ -198,6 +243,17 @@ public sealed class TonelabGameLauncher : IGameToneLauncher
         var opensNoDevice = !liveFolder || ini is RsAsioIniOutcome.Applied or RsAsioIniOutcome.NoIni;
         var launch = new TonelabGameLaunch(processId, true, opensNoDevice, liveFolder, this, TonelabBootGate.LogPathFor(_helper.DllPath));
         _current = launch;
+        var started = checkProcessBuild ? _builds.ForProcess(processId) : null;
+        if (started is not null && RefuseBuild(started) is { } refused)
+        {
+            // No game folder was known before the start, so this is the first look at the exe: end it uninjected.
+            launch.WatchExit();
+            Fail(refused, $"not injecting {started}; ending the game it was for");
+            await launch.EndAsync(_ => Task.FromResult(false), ct).ConfigureAwait(false);
+            return null;
+        }
+
+        if (started is not null) _logger.Info(AppLogCategory.Audio, $"tonelab: the started game is {started}.");
         var inject = await _helper.InjectAsync(processId, ct).ConfigureAwait(false);
         launch.WatchExit();
         if (inject.IsOk) return launch;
@@ -215,11 +271,33 @@ public sealed class TonelabGameLauncher : IGameToneLauncher
         return null;
     }
 
+    /// <summary>The failure for a build tonelab cannot patch, or null for a build it supports (September 2022, Learn &amp; Play).</summary>
+    private static GameToneLaunchFailure? RefuseBuild(RocksmithBuildCheck check) =>
+        check.IsSupported ? null : GameToneLaunchFailure.UnknownGameBuild;
+
     private async Task<IGameToneLaunch?> AttachAsync(int pid, CancellationToken ct)
     {
+        var build = _builds.ForProcess(pid);
+        if (RefuseBuild(build) is { } refused) return Fail(refused, $"not injecting into the running game: {build}");
+        _logger.Info(AppLogCategory.Audio, $"tonelab: attaching to the running game, {build}.");
         var inject = await _helper.InjectAsync(pid, ct).ConfigureAwait(false);
         if (inject.IsOk) return new TonelabGameLaunch(pid, false, false, true, this, null);
         return Fail(GameToneLaunchFailure.InjectFailed, $"injection into the running game failed ({inject.Outcome}, {inject.Reason})");
+    }
+
+    /// <summary>
+    ///     A game running from DotCharter's mirror (kept running by the setting): tonelab is loaded already, so the
+    ///     helper only answers ok; it is DotCharter's own again (quit ends it, it opens no audio device) and needs no boot wait.
+    /// </summary>
+    private async Task<IGameToneLaunch?> AdoptAsync(int pid, CancellationToken ct)
+    {
+        var inject = await _helper.InjectAsync(pid, ct).ConfigureAwait(false);
+        if (!inject.IsOk) return Fail(GameToneLaunchFailure.InjectFailed, $"tonelab is not answering in the kept game ({inject.Outcome}, {inject.Reason})");
+        _logger.Info(AppLogCategory.Audio, $"tonelab: Rocksmith pid {pid} runs from DotCharter's mirror; adopting it instead of starting another.");
+        var launch = new TonelabGameLaunch(pid, true, true, false, this, null);
+        _current = launch;
+        launch.WatchExit();
+        return launch;
     }
 
     private async Task<int?> WaitForGameAsync(CancellationToken ct)
@@ -255,6 +333,8 @@ public sealed class TonelabGameLauncher : IGameToneLauncher
         private static readonly TimeSpan ExitSettle = TimeSpan.FromMilliseconds(500);
 
         public string? BootLogPath => bootLogPath;
+
+        public bool UsesLiveGameFolder => liveFolder;
 
         public int ProcessId => processId;
 

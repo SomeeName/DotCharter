@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Screens.Dialogs;
+using DotCharter.Services.Editing;
 using DotCharter.Services.Editing.Maintenance;
 using DotCharter.Services.Editing.Sync;
+using DotCharter.Tests.Services.Editing.Proposals;
 using DotCharter.Tone.Diagnostics;
 
 namespace DotCharter.Tests.Presentation.Dialogs;
@@ -18,7 +20,7 @@ namespace DotCharter.Tests.Presentation.Dialogs;
 public sealed class LevelGenerationViewModelTests
 {
     [Fact]
-    public async Task Apply_StaysOpenWhileGenerating_AndClosesOnlyWhenTheWorkIsDone()
+    public async Task Apply_StaysOpenWhileGenerating_AndStaysOpenAfterwardsForTheTable()
     {
         var maintenance = new GatedMaintenance();
         var vm = CreateViewModel(maintenance, out _);
@@ -34,8 +36,61 @@ public sealed class LevelGenerationViewModelTests
         maintenance.Release.Set();
         await apply;
 
+        // The run is done, but the refreshed table is the point: Close answers true.
         Assert.False(vm.IsBusy);
+        Assert.False(vm.Result.IsCompleted);
+        Assert.True(vm.TryCancel());
         Assert.True(ChartEditHarness.Answer(vm.Result));
+    }
+
+    /// <summary>one row per phrase, one cell per level, and the uneven steps (a level that adds nothing, a jump past
+    /// half of the top level) are the marked cells, each with its reason.</summary>
+    [Fact]
+    public void The_table_has_a_row_per_phrase_and_marks_the_uneven_steps()
+    {
+        var vm = WithArrangement(ChartLevelNoteCountsTests.WithLevels((1, 2), (1, 5), (12, 8)).Arrangement, new GatedMaintenance());
+
+        Assert.Equal(["L1", "L2", "L3"], vm.LevelHeaders);
+        Assert.True(vm.HasCounts);
+        Assert.Equal(2, vm.CountRows.Count);
+        var intro = vm.CountRows[0];
+        Assert.Equal([false, true, true], intro.Cells.Select(c => c.IsMarked));
+        Assert.All(intro.Cells.Where(c => c.IsMarked), c => Assert.False(string.IsNullOrWhiteSpace(c.Reason)));
+        Assert.Null(intro.Cells[0].Reason);
+        Assert.Equal("1 / 0", intro.Cells[0].Text);
+    }
+
+    [Fact]
+    public async Task The_table_is_read_again_after_a_run_has_replaced_the_levels()
+    {
+        var arrangement = ChartLevelNoteCountsTests.WithLevels((12, 8)).Arrangement;
+        var added = ChartLevelNoteCountsTests.WithLevels((1, 2), (6, 4)).Arrangement.Levels;
+        var maintenance = new GatedMaintenance { OnGenerate = () => added.ToList().ForEach(arrangement.Levels.Add) };
+        maintenance.Release.Set();
+        var vm = WithArrangement(arrangement, maintenance);
+        Assert.Single(vm.LevelHeaders);
+        Assert.Equal("Cancel", vm.CancelLabel);
+
+        await Apply(vm);
+
+        Assert.Equal(3, vm.LevelHeaders.Count);
+        Assert.Equal(3, vm.CountRows[0].Cells.Count);
+        Assert.Equal("Close", vm.CancelLabel);
+    }
+
+    [Fact]
+    public void Without_phrases_there_is_no_table()
+    {
+        var vm = WithArrangement(new Arrangement { Name = "Lead" }, new GatedMaintenance());
+
+        Assert.False(vm.HasCounts);
+        Assert.Empty(vm.CountRows);
+    }
+
+    private static LevelGenerationViewModel WithArrangement(Arrangement arrangement, ITestMaintenance maintenance)
+    {
+        var state = new ProjectState { ActiveArrangement = arrangement };
+        return new LevelGenerationViewModel(maintenance, state, FakeLocalization.English(), new FakeAppLogger());
     }
 
     /// <summary>The pill is the surface that carries the work OUTSIDE the
@@ -147,7 +202,7 @@ public sealed class LevelGenerationViewModelTests
         ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)vm.ApplyCommand).ExecuteAsync(null);
 
     private static LevelGenerationViewModel CreateViewModel(
-        IChartMaintenanceService maintenance, out RecordingStatusBar statusBar)
+        ITestMaintenance maintenance, out RecordingStatusBar statusBar)
     {
         statusBar = new RecordingStatusBar();
         return new LevelGenerationViewModel(maintenance, new ProjectState(), FakeLocalization.English(),
@@ -175,36 +230,38 @@ public sealed class LevelGenerationViewModelTests
 
     /// <summary>Blocks inside the async tool so the test can look at the dialog
     /// mid-run — the whole point of the change is what is on screen then.</summary>
-    private sealed class GatedMaintenance : IChartMaintenanceService
+    private sealed class GatedMaintenance : ITestMaintenance
     {
         public ManualResetEventSlim Started { get; } = new();
         public ManualResetEventSlim Release { get; } = new();
         public int RequestedLevels { get; private set; }
         public bool Throw { get; init; }
+        public Action? OnGenerate { get; init; }
         public bool ReportsProgress { get; init; } = true;
 
-        public async Task<bool> GenerateLevelsAsync(int levelCount,
+        public async Task<CommandResult> GenerateLevelsAsync(int levelCount,
             IProgress<LevelGenerationProgress>? progress = null)
         {
             RequestedLevels = levelCount;
             Started.Set();
             await Task.Run(() => Release.Wait(TimeSpan.FromSeconds(60)));
             if (Throw) throw new InvalidOperationException("level generation exploded");
+            OnGenerate?.Invoke();
             if (ReportsProgress) progress?.Report(new LevelGenerationProgress(levelCount, levelCount));
-            return true;
+            return CommandResult.Done("Status_GenerateLevelsApplied", levelCount, "Lead");
         }
 
         // Nothing else on the coordinator is reachable from this dialog.
-        public bool GenerateLevels(int levelCount) => throw new NotSupportedException();
-        public void FixChart(DotCharter.Services.Editing.Maintenance.FixChartGroups groups) => throw new NotSupportedException();
+        public CommandResult GenerateLevels(int levelCount) => throw new NotSupportedException();
+        public CommandResult FixChart(DotCharter.Services.Editing.Maintenance.FixChartGroups groups) => throw new NotSupportedException();
         public Task<DotCharter.Services.Editing.Maintenance.FixChartPreview> PreviewFixChartAsync(DotCharter.Services.Editing.Maintenance.FixChartGroups groups) => throw new NotSupportedException();
-        public void RemoveDoubleStopChordNames() => throw new NotSupportedException();
+        public CommandResult RemoveDoubleStopChordNames() => throw new NotSupportedException();
         public bool RunAsSingleUndoStep(Action mutate) => throw new NotSupportedException();
-        public void DeleteActiveArrangement() => throw new NotSupportedException();
-        public void DeleteActiveVocalTrack() => throw new NotSupportedException();
-        public void AutoFixChart() => throw new NotSupportedException();
-        public void SquashLevels() => throw new NotSupportedException();
-        public int ApplyDlcBuilderFixes(IReadOnlyList<Arrangement>? arrangements = null) => throw new NotSupportedException();
+        public CommandResult DeleteActiveArrangement() => throw new NotSupportedException();
+        public CommandResult DeleteActiveVocalTrack() => throw new NotSupportedException();
+        public CommandResult AutoFixChart() => throw new NotSupportedException();
+        public CommandResult SquashLevels() => throw new NotSupportedException();
+        public CommandResult ApplyDlcBuilderFixes(IReadOnlyList<Arrangement>? arrangements = null) => throw new NotSupportedException();
         public int FixExportFinding(DotCharter.Services.Export.Validation.ExportFixKind kind, Arrangement arrangement) =>
             throw new NotSupportedException();
         public int GenerateShowlights() => throw new NotSupportedException();
@@ -213,41 +270,46 @@ public sealed class LevelGenerationViewModelTests
         public int CreateMissingToneDefinitions(Arrangement arrangement) => throw new NotSupportedException();
         public DotCharter.Services.Editing.Tones.ToneKeyRepairProposal? RepairUndefinedToneKey(string undefinedKey) =>
             throw new NotSupportedException();
-        public int PropagatePhraseAtPlayhead() => throw new NotSupportedException();
-        public bool ApplyMidiDraft(DotCharter.Services.Parsing.Midi.MidiChartDraft draft, bool replaceBeatGrid)
+        public CommandResult PropagatePhraseAtPlayhead() => throw new NotSupportedException();
+        public CommandResult ApplyMidiDraft(DotCharter.Services.Parsing.Midi.MidiChartDraft draft, bool replaceBeatGrid)
             => throw new NotSupportedException();
-        public bool Refret() => throw new NotSupportedException();
-        public void GenerateFhp() => throw new NotSupportedException();
-        public void GenerateFhpForSelection() => throw new NotSupportedException();
-        public void GenerateHandShapesForArrangement() => throw new NotSupportedException();
-        public void ApplyHandShapeTemplateToSelectedChords() => throw new NotSupportedException();
-        public void SetDefaultStartSilence(double seconds) => throw new NotSupportedException();
-        public Task AddSilenceAtBeginningAsync(double seconds) => throw new NotSupportedException();
-        public Task AddSilenceAtEndAsync(double seconds) => throw new NotSupportedException();
-        public void AddMeasuresAtStart(int measureCount) => throw new NotSupportedException();
-        public int CopyStructureToOtherArrangements() => throw new NotSupportedException();
-        public ArrangementSyncSummary SyncArrangement(Arrangement source, Arrangement target) =>
+        public CommandResult Refret() => throw new NotSupportedException();
+        public CommandResult GenerateFhp() => throw new NotSupportedException();
+        public CommandResult GenerateFhpForSelection() => throw new NotSupportedException();
+        public CommandResult GenerateHandShapesForArrangement() => throw new NotSupportedException();
+        public CommandResult ApplyHandShapeTemplateToSelectedChords() => throw new NotSupportedException();
+        public CommandResult SetDefaultStartSilence(double seconds) => throw new NotSupportedException();
+        public Task<CommandResult> AddSilenceAtBeginningAsync(double seconds) => throw new NotSupportedException();
+        public Task<CommandResult> AddSilenceAtEndAsync(double seconds) => throw new NotSupportedException();
+        public CommandResult AddMeasuresAtStart(int measureCount) => throw new NotSupportedException();
+        public Task<CommandResult> PutFirstBeatAtAsync(double seconds) => throw new NotSupportedException();
+        public CommandResult CopyStructureToOtherArrangements(bool fitToTarget = false) => throw new NotSupportedException();
+        public ArrangementSyncOutcome SyncArrangement(Arrangement source, Arrangement target,
+            ArrangementSyncOptions? options = null) =>
             throw new NotSupportedException();
-        public void AddMeasuresAtEnd(int measureCount) => throw new NotSupportedException();
-        public void InsertBeatAtPlayhead() => throw new NotSupportedException();
-        public void InsertMeasuresAtPlayhead(int measureCount, MeasureInsertTempo? tempo = null) =>
+        public CommandResult AddMeasuresAtEnd(int measureCount) => throw new NotSupportedException();
+        public CommandResult InsertBeatAtPlayhead() => throw new NotSupportedException();
+        public CommandResult InsertMeasuresAtPlayhead(int measureCount, MeasureInsertTempo? tempo = null) =>
             throw new NotSupportedException();
 
         public MeasureInsertTempo? PlayheadBarTempo() => throw new NotSupportedException();
-        public void RemoveBeatAtPlayhead() => throw new NotSupportedException();
-        public bool AlignBeatGridToNotes(double offsetMs) => throw new NotSupportedException();
-        public bool ToggleBeatMapLock() => throw new NotSupportedException();
-        public void InsertVocalAtPlayhead() => throw new NotSupportedException();
-        public void ToggleSelectedChordSplit() => throw new NotSupportedException();
-        public void ToggleSelectedChordOnlyBox() => throw new NotSupportedException();
-        public void ToggleSelectedChordPassOtherNotes() => throw new NotSupportedException();
-        public void ConvertSelectedNotesToPowerChord(bool big) => throw new NotSupportedException();
-        public void ToggleTwoFretOctaveFingering() => throw new NotSupportedException();
-        public void TogglePowerChordFingering() => throw new NotSupportedException();
-        public void MergeSelectedNotesIntoChords() => throw new NotSupportedException();
-        public void ConvertMutedStrumsToChords() => throw new NotSupportedException();
-        public void SplitSelectedChordsIntoNotes() => throw new NotSupportedException();
-        public void ToggleGhostGems() => throw new NotSupportedException();
-        public void MakeTappedHarmonic() => throw new NotSupportedException();
+        public CommandResult RemoveBeatAtPlayhead() => throw new NotSupportedException();
+        public CommandResult AnchorEveryMeasure() => throw new NotSupportedException();
+        public CommandResult RemoveAllAnchors() => throw new NotSupportedException();
+        public CommandResult AlignBeatGridToNotes(double offsetMs) => throw new NotSupportedException();
+        public CommandResult MoveBeatGrid(double offsetMs) => throw new NotSupportedException();
+        public CommandResult ToggleBeatMapLock() => throw new NotSupportedException();
+        public CommandResult InsertVocalAtPlayhead() => throw new NotSupportedException();
+        public CommandResult ToggleSelectedChordSplit() => throw new NotSupportedException();
+        public CommandResult ToggleSelectedChordOnlyBox() => throw new NotSupportedException();
+        public CommandResult ToggleSelectedChordPassOtherNotes() => throw new NotSupportedException();
+        public CommandResult ConvertSelectedNotesToPowerChord(bool big) => throw new NotSupportedException();
+        public CommandResult ToggleTwoFretOctaveFingering() => throw new NotSupportedException();
+        public CommandResult TogglePowerChordFingering() => throw new NotSupportedException();
+        public CommandResult MergeSelectedNotesIntoChords() => throw new NotSupportedException();
+        public CommandResult ConvertMutedStrumsToChords() => throw new NotSupportedException();
+        public CommandResult SplitSelectedChordsIntoNotes() => throw new NotSupportedException();
+        public CommandResult ToggleGhostGems() => throw new NotSupportedException();
+        public CommandResult MakeTappedHarmonic() => throw new NotSupportedException();
     }
 }

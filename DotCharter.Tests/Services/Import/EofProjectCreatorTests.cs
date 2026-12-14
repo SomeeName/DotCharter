@@ -8,6 +8,7 @@ using DotCharter.Services.Session;
 using DotCharter.Tests.Services.Parsing.Eof;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Import;
 
@@ -179,7 +180,7 @@ internal sealed class CreatorHarness
         Transport = new TransportViewModel(new FakeAudioPlaybackService(), State, Config, FakeLocalization.KeysOnly());
         var selection = new SelectionService();
         Editor = new ChartEditorViewModel(State, Transport, new HistoryService(logger), selection,
-            new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+            new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         Creator = new EofProjectCreator(Editor, Transport, State, Session, Storage, Config, Documents,
             new ExportTargetWriter(), logger,
             FakeLocalization.English());

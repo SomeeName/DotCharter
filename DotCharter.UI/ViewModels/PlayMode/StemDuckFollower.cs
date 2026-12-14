@@ -11,7 +11,7 @@ namespace DotCharter.UI.ViewModels.PlayMode;
 ///     <see cref="StemDuckMath"/> off the live streak; a ~50 Hz timer eases the
 ///     applied gain toward it so the ramp never zippers.
 ///     <para>
-///     It is deliberately NOT the per-run MUTE path (<c>ApplyBackingTrackMutes</c>)
+///     It is deliberately NOT the per-run MUTE path (<c>RunSideEffects.Apply</c>)
 ///     and it NEVER writes <c>Stem.Muted</c> or <c>Stem.Volume</c> — it only pushes
 ///     an engine gain through <see cref="IStemMixer.SetStemVolume"/> on
 ///     top of the stem's live base volume, and <see cref="Stop"/> restores that

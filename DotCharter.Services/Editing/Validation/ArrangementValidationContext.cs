@@ -56,6 +56,9 @@ public sealed class ArrangementValidationContext
     public IReadOnlyList<PhraseMarkers.PhraseMarker> PlayablePhrases { get; }
 
     private readonly Dictionary<ChartLevel, LevelAnchorIndex> _anchorIndexes = [];
+    private readonly Dictionary<ChartLevel, LevelAnchorIndex> _chartAnchorIndexes = [];
+    private readonly Dictionary<ChartLevel, EffectiveAnchors> _effectiveAnchors = [];
+    private readonly Dictionary<FretAnchor, FretAnchor> _impliedSources = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<int, ChordTemplate> _templatesById = [];
 
     /// <summary>Per-pass memo for <see cref="ChordTemplateFor" />'s shape
@@ -319,10 +322,34 @@ public sealed class ArrangementValidationContext
     public FretAnchor? AnchorAt(ChartLevel level, FractionalPosition time) =>
         AnchorIndexFor(level).At(time);
 
+    /// <summary>The level's anchors as the export writes them: the chart's plus the implied phrase-start
+    /// ones (see <see cref="EffectiveAnchors" />). Built once per level.</summary>
+    internal EffectiveAnchors EffectiveAnchorsFor(ChartLevel level)
+    {
+        if (_effectiveAnchors.TryGetValue(level, out var effective)) return effective;
+        effective = EffectiveAnchors.Build(level, this);
+        foreach (var (implied, source) in effective.Implied) _impliedSources[implied] = source;
+        _effectiveAnchors[level] = effective;
+        return effective;
+    }
+
+    /// <summary>The chart anchor an implied phrase-start anchor was copied from; any other anchor as it is.</summary>
+    internal FretAnchor? ChartAnchorOf(FretAnchor anchor) =>
+        _impliedSources.TryGetValue(anchor, out var source) ? source : anchor;
+
+    /// <summary>The anchor in force at <paramref name="time" /> among the chart's OWN anchors, without the implied
+    /// phrase-start copies (what <see cref="ActiveAnchor" /> read before those existed).</summary>
+    internal FretAnchor? ChartActiveAnchor(ChartLevel level, FractionalPosition time)
+    {
+        if (!_chartAnchorIndexes.TryGetValue(level, out var index))
+            _chartAnchorIndexes[level] = index = new LevelAnchorIndex(level.Anchors);
+        return index.Active(time);
+    }
+
     private LevelAnchorIndex AnchorIndexFor(ChartLevel level)
     {
         if (_anchorIndexes.TryGetValue(level, out var index)) return index;
-        index = new LevelAnchorIndex(level);
+        index = new LevelAnchorIndex(EffectiveAnchorsFor(level).All);
         _anchorIndexes[level] = index;
         return index;
     }
@@ -387,11 +414,11 @@ public sealed class ArrangementValidationContext
         private readonly FretAnchor[] _sorted;
         private readonly Dictionary<FractionalPosition, FretAnchor> _byPosition;
 
-        public LevelAnchorIndex(ChartLevel level)
+        public LevelAnchorIndex(IReadOnlyList<FretAnchor> anchors)
         {
-            _sorted = level.Anchors.OrderBy(a => a.Position).ToArray();
+            _sorted = anchors.OrderBy(a => a.Position).ToArray();
             _byPosition = new Dictionary<FractionalPosition, FretAnchor>(_sorted.Length);
-            foreach (var anchor in level.Anchors)
+            foreach (var anchor in anchors)
                 _byPosition.TryAdd(anchor.Position, anchor);
         }
 

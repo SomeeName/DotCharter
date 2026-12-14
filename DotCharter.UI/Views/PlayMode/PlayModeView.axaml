@@ -175,7 +175,7 @@
              (Views/PlayMode/AmpFxOverlayView) — the shared AmpFxPanel in a Fire
              modal card. A root child gated on IsVisible, so the shell's prewarm
              realizes it with the other hidden screens. -->
-        <playModeViews:AmpFxOverlayView x:Name="AmpFxOverlay" IsVisible="{Binding IsAmpFxOpen}" />
+        <playModeViews:AmpFxOverlayView x:Name="AmpFxOverlay" IsVisible="{Binding AmpFx.IsOpen}" />
 
         <!-- ══ AMP & FX RIG (§6.8, Amp and FX Rig.dc.html) ══════════════════
              The tone rig, on the Fire layer. It is its OWN view now

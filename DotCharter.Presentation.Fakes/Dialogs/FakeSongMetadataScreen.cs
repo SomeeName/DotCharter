@@ -61,9 +61,12 @@ public sealed partial class FakeSongMetadataScreen : FakeDialog<bool>, ISongMeta
             ? $"Estimated from the notes: {SongMetadataViewModel.KeyName(accidentals, minor)} {(minor ? "minor" : "major")} (63%)"
             : "Key unknown";
         UseKeyEstimateCommand = new RelayCommand(() => KeyLocked = true);
+        Tabs.Set([new StoredTabRow("Tab.gp: 2 stored, newest is version 2", "Used by Guitar v2, Bass v1", new RelayCommand(() => { }))]);
         SaveCommand = Answer(true);
         CancelCommand = Answer(false);
     }
+
+    public StoredTabsPart Tabs { get; } = new();
 
     public static IReadOnlyList<FakeVariant<ISongMetadataScreen>> Variants { get; } =
     [

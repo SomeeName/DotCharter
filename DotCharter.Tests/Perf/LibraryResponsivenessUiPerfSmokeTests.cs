@@ -1,3 +1,4 @@
+using DotCharter.UI.Diagnostics;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using Avalonia.Controls;
@@ -21,8 +22,26 @@ namespace DotCharter.Tests.Perf;
 ///     that STRUCTURE, never a millisecond.
 /// </summary>
 [Collection("HeadlessUI")]
-public sealed class LibraryResponsivenessUiPerfSmokeTests(ITestOutputHelper output)
+public sealed class LibraryResponsivenessUiPerfSmokeTests(ITestOutputHelper output) : IDisposable
 {
+    /// <summary>
+    ///     Every browser a case built. The browser listens to the app-wide localization service, so one
+    ///     nobody disposes stays reachable (with its 1,800 songs) for the rest of the host (#1721).
+    /// </summary>
+    private readonly List<Harness> _owned = [];
+
+    public void Dispose()
+    {
+        foreach (var h in _owned) h.Vm.Dispose();
+        _owned.Clear();
+    }
+
+    private Harness Own(Harness h)
+    {
+        _owned.Add(h);
+        return h;
+    }
+
     /// <summary>Typed one key at a time, each settling: narrow, widen back, a second query, clear.</summary>
     private static readonly string[] Steps =
     [
@@ -45,15 +64,15 @@ public sealed class LibraryResponsivenessUiPerfSmokeTests(ITestOutputHelper outp
         {
             // A fresh browser per run: each run starts on the full list with the first song
             // selected, and no earlier run's adapter is still subscribed to it.
-            Run(await Scanned(), coalesced: true); // JIT warm, discarded
+            Run(Own(await Scanned()), coalesced: true); // JIT warm, discarded
             var runs = new Dictionary<bool, List<RunResult>> { [true] = [], [false] = [] };
             for (var round = 0; round < 3; round++)
             {
-                runs[false].Add(Run(await Scanned(), coalesced: false));
-                runs[true].Add(Run(await Scanned(), coalesced: true));
+                runs[false].Add(Run(Own(await Scanned()), coalesced: false));
+                runs[true].Add(Run(Own(await Scanned()), coalesced: true));
             }
 
-            var h = await Scanned();
+            var h = Own(await Scanned());
 
             foreach (var (coalesced, results) in runs.OrderBy(r => r.Key))
             {
@@ -101,13 +120,13 @@ public sealed class LibraryResponsivenessUiPerfSmokeTests(ITestOutputHelper outp
     {
         await HeadlessSessionFixture.Dispatch(async () =>
         {
-            var h = await Scanned();
+            var h = Own(await Scanned());
             WithLibrary(h, (screen, view, list) =>
             {
-                foreach (var q in new[] { "m", "me", "met" }) Settle(h, screen, view, q);
+                foreach (var q in new[] { "m", "me", "met" }) ApplyQuery(h, screen, view, q);
                 // The LAST row selected: relaxing the query inserts rows above it, each one moving its index.
                 h.Vm.SelectedSong = h.Vm.Songs[^1];
-                Settle(h, screen, view, "met");
+                ApplyQuery(h, screen, view, "met");
                 var inserts = 0;
                 h.Vm.Songs.CollectionChanged += (_, e) =>
                 {
@@ -116,7 +135,7 @@ public sealed class LibraryResponsivenessUiPerfSmokeTests(ITestOutputHelper outp
                 var prepared = 0;
                 list.ContainerPrepared += (_, _) => prepared++;
 
-                Settle(h, screen, view, "me");
+                ApplyQuery(h, screen, view, "me");
 
                 Assert.True(inserts > 10, $"relaxing the query inserted {inserts} rows — the fixture no longer exercises the insert path");
                 var onScreen = list.GetRealizedContainers().Count();
@@ -138,7 +157,7 @@ public sealed class LibraryResponsivenessUiPerfSmokeTests(ITestOutputHelper outp
     {
         await HeadlessSessionFixture.Dispatch(async () =>
         {
-            var h = await Scanned();
+            var h = Own(await Scanned());
             WithLibrary(h, (screen, view, list) =>
             {
                 var before = RowTitles(list);
@@ -148,7 +167,7 @@ public sealed class LibraryResponsivenessUiPerfSmokeTests(ITestOutputHelper outp
                     if (e.Action == NotifyCollectionChangedAction.Reset) resets++;
                 };
 
-                Settle(h, screen, view, "the");
+                ApplyQuery(h, screen, view, "the");
 
                 Assert.Equal(1, resets);
                 var after = RowTitles(list);
@@ -166,7 +185,7 @@ public sealed class LibraryResponsivenessUiPerfSmokeTests(ITestOutputHelper outp
     {
         await HeadlessSessionFixture.Dispatch(async () =>
         {
-            var h = await Scanned();
+            var h = Own(await Scanned());
             WithLibrary(h, (_, view, list) =>
             {
                 list.SelectedIndex = 1;
@@ -192,10 +211,10 @@ public sealed class LibraryResponsivenessUiPerfSmokeTests(ITestOutputHelper outp
     {
         await HeadlessSessionFixture.Dispatch(async () =>
         {
-            var h = await Scanned();
-            var before = DotCharter.UI.Views.Shell.SurfaceShowTiming.Sink;
+            var h = Own(await Scanned());
+            var before = SurfaceShowTiming.Sink;
             var seen = new List<string>();
-            DotCharter.UI.Views.Shell.SurfaceShowTiming.Sink = (name, _) => seen.Add(name);
+            SurfaceShowTiming.Sink = (name, _) => seen.Add(name);
             try
             {
                 WithLibrary(h, (_, view, list) =>
@@ -213,7 +232,7 @@ public sealed class LibraryResponsivenessUiPerfSmokeTests(ITestOutputHelper outp
             }
             finally
             {
-                DotCharter.UI.Views.Shell.SurfaceShowTiming.Sink = before;
+                SurfaceShowTiming.Sink = before;
             }
         }, CancellationToken.None);
     }
@@ -236,7 +255,7 @@ public sealed class LibraryResponsivenessUiPerfSmokeTests(ITestOutputHelper outp
         }
     }
 
-    private static void Settle(Harness h, LibraryScreen screen, LibraryView view, string query)
+    private static void ApplyQuery(Harness h, LibraryScreen screen, LibraryView view, string query)
     {
         screen.SearchText = query;
         h.Drain();

@@ -55,7 +55,7 @@ public sealed class ToolTipChurnUiPerfSmokeTests
     /// </summary>
     [Theory]
     [InlineData("toolbar")]
-    [InlineData("activity rail")]
+    [InlineData("title bar places")]
     [InlineData("status rail")]
     public Task EveryTippedControlInTheEditorChrome_CannotOpenAChainedTooltipInstantly(string rail) =>
         HeadlessSessionFixture.Dispatch(() =>
@@ -150,12 +150,10 @@ public sealed class ToolTipChurnUiPerfSmokeTests
         Control view = rail switch
         {
             "toolbar" => new ToolbarView(),
-            // The menu bar was this case until 0.62. Its own tooltips live on
-            // MenuItems inside CLOSED popups, so the only ones a layout pass
-            // ever reached were the nav switcher's — and the switcher is the
-            // activity rail now, which is where the chrome's tipped controls
-            // went with it.
-            "activity rail" => new ActivityRailView(),
+            // The menu bar's own tooltips live on MenuItems inside CLOSED
+            // popups, so the chrome's tipped controls a layout pass reaches are
+            // the title bar's places.
+            "title bar places" => new TitleBarPlacesView(),
             "status rail" => new StatusBar(),
             _ => throw new ArgumentOutOfRangeException(nameof(rail), rail, "unknown rail")
         };

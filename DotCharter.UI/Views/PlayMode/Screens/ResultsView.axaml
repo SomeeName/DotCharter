@@ -71,7 +71,7 @@
                         <TextBlock Theme="{StaticResource EyebrowText}" Text="{localization:Loc PlayMode_Nav_Play}" Classes="Eyebrow" />
                         <TextBlock Theme="{StaticResource ScreenTitleText}" Text="{localization:Loc PlayMode_Results_Title}" Classes="ScreenTitle" />
                         <Border Theme="{StaticResource HeaderRuleBorder}" Classes="HeaderRule" />
-                        <TextBlock Theme="{StaticResource ScreenSubtitleText}" Text="{Binding FlowSongTitle}" Classes="ScreenSubtitle"
+                        <TextBlock Theme="{StaticResource ScreenSubtitleText}" Text="{Binding GetReady.FlowSongTitle}" Classes="ScreenSubtitle"
                                    TextTrimming="CharacterEllipsis"
                                    Margin="{StaticResource GapTopXs}" />
                     </StackPanel>
@@ -215,7 +215,7 @@
                 <Grid x:Name="ResultsActions" ColumnDefinitions="*,10,*,10,*">
                     <Button Grid.Column="0" Theme="{StaticResource FirePrimaryButton}" Classes="PlayMenu FirePrimary Wide"
                             IsVisible="{Binding !#ResultsSetlistNext.IsVisible}"
-                            Command="{Binding RetryCommand}"
+                            Command="{Binding Run.RetryCommand}"
                             Content="{localization:Loc PlayMode_Results_Retry}" />
                     <Button Grid.Column="0" x:Name="ResultsSetlistNext" Theme="{StaticResource FirePrimaryButton}" Classes="PlayMenu FirePrimary Wide"
                             DataContext="{Binding Setlists}" x:DataType="contracts:IResultsSetlist"
@@ -227,14 +227,14 @@
                     </Button>
                     <Button Grid.Column="2" Classes="PlayMenu"
                             IsVisible="{Binding !#ResultsSetlistNext.IsVisible}"
-                            Command="{Binding BackToSongSelectCommand}"
+                            Command="{Binding Run.BackToSongSelectCommand}"
                             Content="{localization:Loc PlayMode_Results_SongSelect}" />
                     <Button Grid.Column="2" Classes="PlayMenu"
                             IsVisible="{Binding #ResultsSetlistNext.IsVisible}"
-                            Command="{Binding RetryCommand}"
+                            Command="{Binding Run.RetryCommand}"
                             Content="{localization:Loc PlayMode_Results_Retry}" />
                     <Button Grid.Column="4" Classes="PlayMenu"
-                            Command="{Binding OpenInEditorCommand}"
+                            Command="{Binding Run.OpenInEditorCommand}"
                             Content="{localization:Loc PlayMode_Results_OpenEditor}" />
                 </Grid>
                 <Button x:Name="ResultsSetlistEnd" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"

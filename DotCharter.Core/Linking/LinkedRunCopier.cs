@@ -3,6 +3,7 @@ using DotCharter.Core.Domain.Guitar;
 using DotCharter.Core.Domain.Primitives;
 using DotCharter.Core.Domain.Project;
 using DotCharter.Core.Utilities;
+using DotCharter.Core.Timing;
 
 namespace DotCharter.Core.Linking;
 
@@ -255,45 +256,42 @@ public static class LinkedRunCopier
     }
 
     /// <summary>
-    ///     The anchor on the downbeat right after a run that belongs to it: one stored exactly at
-    ///     <paramref name="end" /> that is the first anchor the next sounds use (a sound starts at or
-    ///     after <paramref name="end" /> before any later anchor). Null when there is none.
+    ///     Swaps single sounds inside one level: takes out <paramref name="remove" /> and puts in a copy of each of
+    ///     <paramref name="add" /> moved by <paramref name="delta" /> whole beats. Both lists are sounds of
+    ///     <paramref name="level" />'s own arrangement, so chord templates keep their ids. It carries only the
+    ///     edited notes of a bar to its near repeats (<see cref="NearRepeatFinder" />).
     /// </summary>
-    public static FretAnchor? EndAnchor(ChartLevel level, FractionalPosition end)
+    public static LinkedRunCopy PlanSounds(Arrangement target, ChartLevel level, IEnumerable<ITimedElement> remove,
+        IEnumerable<ITimedElement> add, int delta)
     {
+        ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(level);
-        var anchor = level.Anchors.FirstOrDefault(a => a.Position == end);
-        return anchor != null && UsedFirstAfter(level, end) ? anchor : null;
-    }
+        var copy = new LinkedRunCopy(target, level);
+        foreach (var sound in remove)
+        {
+            if (sound is GuitarNote note) copy.Notes.Removed.Add(note);
+            else if (sound is Chord chord) copy.Chords.Removed.Add(chord);
+        }
 
-    /// <summary>
-    ///     <paramref name="hand" /> stored at <paramref name="end" /> as the anchor that belongs to
-    ///     the run ending there (<see cref="EndAnchor" />), planned as a copy step of its own: it
-    ///     replaces the anchor stored there. Null when the level already stores that hand there, or
-    ///     when the next sounds would not use an anchor at <paramref name="end" /> first.
-    /// </summary>
-    public static LinkedRunCopy? PlanEndAnchor(Arrangement target, ChartLevel targetLevel, FractionalPosition end,
-        FretAnchor hand)
-    {
-        ArgumentNullException.ThrowIfNull(targetLevel);
-        ArgumentNullException.ThrowIfNull(hand);
-        var stored = targetLevel.Anchors.Where(a => a.Position == end).ToList();
-        if (stored.Any(a => a.Fret == hand.Fret && a.Width == hand.Width) || !UsedFirstAfter(targetLevel, end)) return null;
-        var copy = new LinkedRunCopy(target, targetLevel);
-        copy.Anchors.Removed.AddRange(stored);
-        copy.Anchors.Added.Add(new FretAnchor(end, hand.Fret, hand.Width));
+        foreach (var sound in add)
+        {
+            if (sound is GuitarNote note)
+            {
+                var clone = note.Clone();
+                clone.Position = note.Position + delta;
+                ShiftBends(clone.BendValues, delta);
+                copy.Notes.Added.Add(clone);
+            }
+            else if (sound is Chord chord)
+            {
+                var clone = chord.Clone();
+                clone.Position = chord.Position + delta;
+                foreach (var chordNote in clone.ChordNotes) ShiftBends(chordNote.BendValues, delta);
+                copy.Chords.Added.Add(clone);
+            }
+        }
+
         return copy;
-    }
-
-    /// <summary>Whether a sound starts at or after <paramref name="end" /> before any anchor after <paramref name="end" />.</summary>
-    private static bool UsedFirstAfter(ChartLevel level, FractionalPosition end)
-    {
-        var notes = level.Notes.Where(n => n.Position >= end).Select(n => n.Position);
-        var chords = level.Chords.Where(c => c.Position >= end).Select(c => c.Position);
-        var sounds = notes.Concat(chords).ToList();
-        if (sounds.Count == 0) return false;
-        var first = sounds.Min();
-        return !level.Anchors.Any(a => a.Position > end && a.Position <= first);
     }
 
     private static bool Inside(FractionalPosition position, FractionalPosition start, FractionalPosition end) =>

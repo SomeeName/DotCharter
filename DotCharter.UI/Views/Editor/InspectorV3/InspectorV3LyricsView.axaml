@@ -1,0 +1,166 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:inspector="using:DotCharter.UI.ViewModels.Editor.Inspector"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3LyricsView"
+             x:DataType="inspector:LyricsV3ViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}"
+             Background="{DynamicResource V3Bg}">
+    <!-- The v3 Lyrics area (the design's flow view, three steps): 1 the raw text (paste, auto-sync, import, export,
+         apply), 2 the syllables to review (all or the unreviewed ones, previous / next, mark reviewed, close gaps),
+         3 the syllable picked (its text, word part, phrase end, pitch, tap at playhead, delete). The raw text spans the
+         top; from 500 px the other two stand side by side. Every verb is the Lyrics tab's own. -->
+    <Grid RowDefinitions="Auto,*">
+        <Border x:Name="V3LyricsHead" BorderBrush="{DynamicResource V3Line}" BorderThickness="0,0,0,1" Padding="10,4" MinHeight="36">
+            <StackPanel x:Name="V3LyricsHeadText" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Text="{localization:Loc Inspector_Tab_Lyrics}" FontSize="{StaticResource V3Size13}" FontWeight="SemiBold" />
+                <TextBlock x:Name="V3LyricsState" Text="{Binding HeadText}" Foreground="{DynamicResource V3Muted}" />
+            </StackPanel>
+        </Border>
+        <ScrollViewer x:Name="V3LyricsScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <v3:InspectorV3FlowPanel x:Name="V3LyricsFlow" Margin="8">
+                <!-- 1 · Raw text -->
+                <v3:InspectorV3Section x:Name="V3LyricsRaw" Title="{localization:Loc InspectorV3_Lyrics_RawTitle}" Summary="{Binding RawSummary}">
+                    <StackPanel Spacing="8">
+                        <TextBox x:Name="V3LyricsRawText" Theme="{StaticResource V3Area}" AcceptsReturn="True"
+                                 Text="{Binding Lyrics.RawLyrics, Mode=TwoWay}" PlaceholderText="{localization:Loc InspectorV3_Lyrics_Placeholder}"
+                                 AutomationProperties.Name="{localization:Loc InspectorV3_Lyrics_RawTitle}" />
+                        <WrapPanel ItemSpacing="6" LineSpacing="6">
+                            <Button x:Name="V3LyricsAutoSync" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV3_Lyrics_AutoSync}"
+                                    Command="{Binding Lyrics.AutoSyncCommand}" ToolTip.Tip="{localization:Loc Inspector_Lyrics_AutoSyncHelp}" ToolTip.ShowOnDisabled="True" />
+                            <Button x:Name="V3LyricsImport" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV3_Lyrics_ImportFile}">
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                        <MenuItem Header="{localization:Loc Inspector_Lyrics_ImportLrc}" Command="{Binding Lyrics.ImportLrcCommand}" />
+                                        <MenuItem Header="{localization:Loc Inspector_Lyrics_ImportUltraStar}" Command="{Binding Lyrics.ImportUltraStarCommand}" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                            <Button x:Name="V3LyricsExport" Theme="{StaticResource V3Button}" Classes="bt g" Content="{localization:Loc InspectorV3_Lyrics_Export}"
+                                    IsEnabled="{Binding HasSyllables}">
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                        <MenuItem Header="{localization:Loc Inspector_Lyrics_ExportLrc}" Command="{Binding Lyrics.ExportLrcCommand}" />
+                                        <MenuItem Header="{localization:Loc Inspector_Lyrics_ExportUltraStar}" Command="{Binding Lyrics.ExportUltraStarCommand}" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </WrapPanel>
+                        <ProgressBar IsIndeterminate="True" Height="4" IsVisible="{Binding Lyrics.IsAutoSyncing}" />
+                        <TextBlock Text="{Binding Lyrics.StatusText}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" IsVisible="{Binding HasRawText}" />
+                        <TextBlock Text="{localization:Loc InspectorV3_Lyrics_ApplyNote}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap"
+                                   IsVisible="{Binding !HasRawText}" />
+                        <WrapPanel x:Name="V3LyricsApplyRow" ItemSpacing="6" LineSpacing="6" IsVisible="{Binding HasRawText}">
+                            <Button x:Name="V3LyricsApply" Theme="{StaticResource V3Button}" Classes="bt p" Content="{localization:Loc Inspector_Lyrics_Apply}"
+                                    Command="{Binding Lyrics.ApplyCommand}" />
+                            <Button Theme="{StaticResource V3Button}" Classes="bt g" Content="{localization:Loc Inspector_Lyrics_Reset}" Command="{Binding Lyrics.ResetCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </v3:InspectorV3Section>
+                <!-- 2 · Review syllables -->
+                <v3:InspectorV3Section x:Name="V3LyricsReview" Title="{localization:Loc InspectorV3_Lyrics_ReviewTitle}" Summary="{Binding ReviewSummary}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{localization:Loc InspectorV3_Lyrics_NothingToReview}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap"
+                                   IsVisible="{Binding !HasSyllables}" />
+                        <Grid ColumnDefinitions="72,*">
+                            <TextBlock Text="{localization:Loc InspectorV3_Lyrics_Show}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                            <Border Grid.Column="1" Theme="{StaticResource V3Well}" Classes="V3Well" HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="V3LyricsShowAll" Theme="{StaticResource V3Button}" Classes="seg wide" Classes.on="{Binding IsShowingAll}"
+                                            Content="{localization:Loc InspectorV3_Lyrics_AllSyllables}" Click="OnFilter" Tag="0" />
+                                    <Button x:Name="V3LyricsShowUnreviewed" Theme="{StaticResource V3Button}" Classes="seg wide" Classes.on="{Binding IsShowingUnreviewed}"
+                                            Content="{localization:Loc InspectorV3_Lyrics_Unreviewed}" Click="OnFilter" Tag="1" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <TextBlock Text="{Binding Lyrics.ReviewCountText}" Foreground="{DynamicResource V3TagAmber}" TextWrapping="Wrap"
+                                   IsVisible="{Binding Lyrics.HasReviews}" />
+                        <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                      IsVisible="{Binding Lyrics.Syllables.HasRows}">
+                            <ItemsControl x:Name="V3LyricsRows" ItemsSource="{Binding Lyrics.Syllables.Rows}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:LyricSyllableRow">
+                                        <Button x:Name="V3LyricsRow" Theme="{StaticResource V3Button}" Classes="li" Padding="8,0" Click="OnRow"
+                                                AutomationProperties.Name="{Binding Text}">
+                                            <Grid ColumnDefinitions="64,*,Auto" ColumnSpacing="8">
+                                                <TextBlock Text="{Binding TimeLabel}" FontFamily="{StaticResource FireFontMono}" Foreground="{DynamicResource V3Muted}"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <Border Grid.Column="2" Width="6" Height="6" CornerRadius="3" Background="{DynamicResource V3TagAmber}"
+                                                        IsVisible="{Binding NeedsReview}" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <WrapPanel ItemSpacing="6" LineSpacing="6">
+                            <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV3_Lyrics_Previous}"
+                                    AutomationProperties.Name="{localization:Loc Inspector_Lyrics_PreviousReview}" Command="{Binding Lyrics.PreviousReviewCommand}" />
+                            <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV3_Lyrics_Next}"
+                                    AutomationProperties.Name="{localization:Loc Inspector_Lyrics_NextReview}" Command="{Binding Lyrics.NextReviewCommand}" />
+                            <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc Inspector_Lyrics_MarkReviewed}"
+                                    Command="{Binding Lyrics.MarkReviewedCommand}" />
+                            <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV3_Lyrics_CloseGaps}"
+                                    Command="{Binding Lyrics.CloseGapsCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </v3:InspectorV3Section>
+                <!-- 3 · Edit syllable -->
+                <v3:InspectorV3Section x:Name="V3LyricsEdit" Title="{localization:Loc InspectorV3_Lyrics_EditTitle}" Summary="{Binding EditSummary}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{localization:Loc InspectorV3_Lyrics_PickSyllable}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap"
+                                   IsVisible="{Binding !Lyrics.HasSelectedLyric}" />
+                        <StackPanel x:Name="V3LyricsEditor" Spacing="8" IsVisible="{Binding Lyrics.HasSelectedLyric}">
+                            <Grid ColumnDefinitions="72,*" MinHeight="28">
+                                <TextBlock Text="{localization:Loc Inspector_Lyrics_Syllable}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                                <TextBox x:Name="V3LyricsSyllableText" Grid.Column="1" Theme="{StaticResource V3Input}" Text="{Binding Lyrics.SelectedLyricText, Mode=TwoWay}"
+                                         AutomationProperties.Name="{localization:Loc Inspector_Lyrics_Selected}">
+                                    <TextBox.KeyBindings>
+                                        <KeyBinding Gesture="Enter" Command="{Binding Lyrics.CommitSelectedLyricTextCommand}" />
+                                    </TextBox.KeyBindings>
+                                </TextBox>
+                            </Grid>
+                            <TextBlock Text="{Binding Lyrics.SelectedLyricReviewDetails}" Foreground="{DynamicResource V3TagAmber}" TextWrapping="Wrap"
+                                       IsVisible="{Binding Lyrics.SelectedLyricReviewDetails, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                                <CheckBox Theme="{StaticResource V3Check}" IsChecked="{Binding Lyrics.SelectedLyricIsWordPart, Mode=TwoWay}"
+                                          AutomationProperties.Name="{localization:Loc Inspector_Lyrics_WordPart}" />
+                                <TextBlock Grid.Column="1" Text="{localization:Loc Inspector_Lyrics_WordPart}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <CheckBox Theme="{StaticResource V3Check}" IsChecked="{Binding Lyrics.SelectedLyricIsPhraseEnd, Mode=TwoWay}"
+                                          AutomationProperties.Name="{localization:Loc Inspector_PhraseEnd}" ToolTip.Tip="{localization:Loc Inspector_Lyrics_PhraseEndTip}" />
+                                <TextBlock Text="{localization:Loc Inspector_PhraseEnd}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="4">
+                                <CheckBox Theme="{StaticResource V3Check}" IsChecked="{Binding Lyrics.SelectedLyricHasPitch, Mode=TwoWay}"
+                                          AutomationProperties.Name="{localization:Loc Inspector_Lyrics_HasPitch}" ToolTip.Tip="{localization:Loc Inspector_Lyrics_HasPitch}" />
+                                <TextBlock Grid.Column="1" Text="{localization:Loc Inspector_Lyrics_Pitch}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <NumericUpDown x:Name="V3LyricsPitch" Grid.Column="2" Value="{Binding Lyrics.SelectedLyricNote, Mode=TwoWay}" MinHeight="28"
+                                               Minimum="0" Maximum="127" Increment="1" FormatString="0" IsEnabled="{Binding Lyrics.SelectedLyricHasPitch}"
+                                               AutomationProperties.Name="{localization:Loc Inspector_Lyrics_Pitch}" ToolTip.Tip="{localization:Loc Inspector_Lyrics_Pitch}" />
+                                <TextBlock Grid.Column="3" Text="{Binding Lyrics.SelectedLyricNoteName}" MinWidth="32" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </Grid>
+                            <WrapPanel ItemSpacing="6" LineSpacing="6">
+                                <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc Inspector_Lyrics_TapAtPlayhead}"
+                                        ToolTip.Tip="{localization:Loc Inspector_Lyrics_TapHint}" Command="{Binding Lyrics.TapAtPlayheadCommand}" />
+                                <Button Theme="{StaticResource V3Button}" Classes="bt dz" Content="{localization:Loc Action_Delete}"
+                                        Command="{Binding Lyrics.DeleteSelectedLyricCommand}" />
+                            </WrapPanel>
+                        </StackPanel>
+                        <TextBlock IsVisible="{Binding Lyrics.IsArmed}" Text="{Binding Lyrics.NextPreview}" Foreground="{DynamicResource V3Accent}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </v3:InspectorV3Section>
+            </v3:InspectorV3FlowPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

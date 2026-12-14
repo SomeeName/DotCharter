@@ -1,5 +1,5 @@
 using System.Reflection;
-using DotCharter.Tone.Audio;
+using DotCharter.Tone.Audio.Engine;
 using JuceSharp;
 
 namespace DotCharter.Tests.Services.Audio;
@@ -41,7 +41,7 @@ public sealed class EngineConfigPolicyTests
 
     /// <summary>
     /// The clone must carry EVERY property except the rate. A field it forgets
-    /// reads as a delta to <see cref="JuceAudioPlaybackService.CanReconfigureInPlace"/>,
+    /// reads as a delta to <see cref="EngineConfigPolicy.CanReconfigureInPlace"/>,
     /// which turns the best-effort 48 kHz request into a full engine replace the
     /// moment anyone drops the `allowReplaceFallback: false` guard. Enumerated by
     /// reflection so a new field on the submodule's config cannot slip past.
@@ -50,7 +50,7 @@ public sealed class EngineConfigPolicyTests
     public void CloneWithSampleRate_CarriesEveryPropertyExceptTheRate()
     {
         var source = Distinctive();
-        var clone = JuceAudioPlaybackService.CloneWithSampleRate(source, 48_000);
+        var clone = EngineConfigPolicy.CloneWithSampleRate(source, 48_000);
 
         Assert.Equal(48_000, clone.SampleRate);
 
@@ -71,9 +71,9 @@ public sealed class EngineConfigPolicyTests
     public void ARateOnlyDelta_StaysEligibleForTheInPlaceReconfigure()
     {
         var active = Distinctive();
-        var wanted = JuceAudioPlaybackService.CloneWithSampleRate(active, 48_000);
+        var wanted = EngineConfigPolicy.CloneWithSampleRate(active, 48_000);
 
-        Assert.True(JuceAudioPlaybackService.CanReconfigureInPlace(active, wanted));
+        Assert.True(EngineConfigPolicy.CanReconfigureInPlace(active, wanted));
     }
 
     /// <summary>Anything that re-inits the JUCE device TYPE needs a full replace.</summary>
@@ -100,7 +100,7 @@ public sealed class EngineConfigPolicyTests
             _ => throw new ArgumentOutOfRangeException(nameof(changed)),
         };
 
-        Assert.False(JuceAudioPlaybackService.CanReconfigureInPlace(active, incoming),
+        Assert.False(EngineConfigPolicy.CanReconfigureInPlace(active, incoming),
             $"A change to {changed} re-inits the JUCE device type and must force a full engine replace.");
     }
 
@@ -109,8 +109,8 @@ public sealed class EngineConfigPolicyTests
     public void ABufferOrDeviceNameChange_StaysInPlace()
     {
         var active = Distinctive();
-        Assert.True(JuceAudioPlaybackService.CanReconfigureInPlace(active, With(active, bufferFrames: 128)));
-        Assert.True(JuceAudioPlaybackService.CanReconfigureInPlace(active, With(active, outputDevice: "Other device")));
+        Assert.True(EngineConfigPolicy.CanReconfigureInPlace(active, With(active, bufferFrames: 128)));
+        Assert.True(EngineConfigPolicy.CanReconfigureInPlace(active, With(active, outputDevice: "Other device")));
     }
 
     /// <summary>
@@ -123,7 +123,7 @@ public sealed class EngineConfigPolicyTests
     {
         var body = MethodBody("private void RequestNeuralAmpSampleRate()");
 
-        Assert.Contains("ApplyEngineConfig(cfg, allowReplaceFallback: false)", body, StringComparison.Ordinal);
+        Assert.Contains("_applyEngineConfig(cfg, allowReplaceFallback: false)", body, StringComparison.Ordinal);
         Assert.DoesNotContain("ReplaceEngine(", body, StringComparison.Ordinal);
     }
 
@@ -136,22 +136,22 @@ public sealed class EngineConfigPolicyTests
     [Fact]
     public void ApplyEngineConfig_NeverReplacesTheEngineWhenTheFallbackIsForbidden()
     {
-        var body = MethodBody("private void ApplyEngineConfigGated(");
+        // The service replaces the engine only when the host says the change is not handled…
+        var apply = MethodBody("private void ApplyEngineConfig(JuceEngineConfig cfg, bool allowReplaceFallback = true)");
+        Assert.Contains("if (!_host.TryReconfigureInPlace(cfg, allowReplaceFallback, AfterDeviceChangedInPlace)) ReplaceEngine(cfg);",
+            apply, StringComparison.Ordinal);
 
-        Assert.Contains("if (!allowReplaceFallback) return;", body, StringComparison.Ordinal);
-
-        // The generic catch must return rather than fall through to the replace.
+        // …and the host calls a failure handled whenever the fallback is forbidden.
+        var body = MethodBody("public bool TryReconfigureInPlace(");
         var genericCatch = body.IndexOf("catch (Exception ex)", StringComparison.Ordinal);
         Assert.True(genericCatch >= 0);
         var guardInCatch = body.IndexOf("if (!allowReplaceFallback)", genericCatch, StringComparison.Ordinal);
-        var replaceCall = body.IndexOf("ReplaceEngine(cfg)", StringComparison.Ordinal);
-        Assert.True(guardInCatch >= 0 && guardInCatch < replaceCall,
+        var handled = body.IndexOf("return true;", guardInCatch, StringComparison.Ordinal);
+        Assert.True(guardInCatch >= 0 && handled > guardInCatch,
             "The generic reconfigure-failure catch must honour allowReplaceFallback before falling through.");
 
-        // The single ReplaceEngine call must be preceded by the unconditional guard.
-        var lastGuard = body.LastIndexOf("if (!allowReplaceFallback) return;", StringComparison.Ordinal);
-        Assert.True(lastGuard >= 0 && lastGuard < replaceCall,
-            "The fall-through to ReplaceEngine must be guarded by allowReplaceFallback.");
+        // Not reconfigurable in place: handled (a no-op) exactly when the fallback is forbidden.
+        Assert.Contains("return !allowReplaceFallback;", body, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -165,22 +165,21 @@ public sealed class EngineConfigPolicyTests
     [Fact]
     public void EveryEngineConfigChangeTakesTheConfigGate()
     {
-        foreach (var signature in new[]
-                 {
-                     "private void ApplyEngineConfig(JuceEngineConfig cfg, bool allowReplaceFallback = true)",
-                     "private void ReplaceEngineCore(JuceEngineConfig cfg)",
-                 })
-        {
-            var body = MethodBody(signature);
-            Assert.Contains("_engineConfigGate", body, StringComparison.Ordinal);
-        }
+        Assert.Contains("_host.RunConfigGated(",
+            MethodBody("private void ApplyEngineConfig(JuceEngineConfig cfg, bool allowReplaceFallback = true)"), StringComparison.Ordinal);
+        Assert.Contains("private void ReplaceEngineCore(JuceEngineConfig cfg) =>\n        _host.RunConfigGated(",
+            ServiceSource().ReplaceLineEndings("\n"), StringComparison.Ordinal);
+
+        // …and the host's runner is what takes the gate.
+        Assert.Contains("Monitor.TryEnter(_engineConfigGate", MethodBody("public void RunConfigGated(string what, Action body)"),
+            StringComparison.Ordinal);
     }
 
     // ----- helpers -----------------------------------------------------------
 
     [Theory]
     [InlineData("private void RequestNeuralAmpSampleRate()")]
-    [InlineData("private bool RequestExternalInsertSampleRate(int sampleRate)")]
+    [InlineData("public bool RequestExternalInsertSampleRate(int sampleRate)")]
     public void RateRequests_ReadTheActiveDeviceUnderTheConfigurationGate(string signature)
     {
         var body = MethodBody(signature);

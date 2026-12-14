@@ -15,7 +15,7 @@ internal static class RsToneSummaryBuilder
         Dictionary<string, ConversionReport> reports,
         bool dspAvailable, IAppLogger? logger)
     {
-        var referenced = RsTonePlaybackCoordinator.ReferencedToneKeys(arrangement);
+        var referenced = RsToneArrangementTones.ReferencedToneKeys(arrangement);
         var resolved = new List<string>();
         foreach (var key in referenced)
         {
@@ -26,7 +26,7 @@ internal static class RsToneSummaryBuilder
             else
             {
                 logger?.Info(AppLogCategory.Audio,
-                    $"RsTone: chart tone '{key}' has no converted preset (available: {RsTonePlaybackCoordinator.DescribeKeys(presets)}).");
+                    $"RsTone: chart tone '{key}' has no converted preset (available: {RsToneArrangementTones.DescribeKeys(presets)}).");
             }
         }
 

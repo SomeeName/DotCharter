@@ -1,0 +1,17 @@
+# The "tempo-reads" tool group, in list order: name, read or change, chart (refused with no chart open) or any, byte budget, a minimal call.
+# Each row's budget: the most bytes that tool may take in the tool list (name, description, input schema as JSON). The group's cap is the sum. A tool that grows raises its own number only.
+get_beat_grid_alignment read chart 768 {}
+estimate_bpm read chart 768 {}
+get_recording_alignment read chart 960 {}
+get_audio_features read chart 1280 {}
+get_tempo_curve read chart 1344 {}
+get_audio_offsets read chart 1408 {"arrangement":0,"arrangementName":"Lead"}
+check_stem_notes read chart 1600 {"arrangement":0,"arrangementName":"Lead","stem":"bass"}
+probe_stem_pitch read chart 1100 {"stem":"bass","ms":0}
+find_stem_gaps read chart 1216 {"arrangement":0,"arrangementName":"Lead","stem":"bass"}
+suggest_stem_sustains read chart 1312 {"arrangement":0,"arrangementName":"Lead","stem":"bass"}
+find_stem_mutes read chart 1100 {"arrangement":0,"arrangementName":"Lead","stem":"bass"}
+stem_technique_hints read chart 1100 {"arrangement":0,"arrangementName":"Lead","stem":"bass"}
+check_stem_rhythm read chart 1152 {"arrangement":0,"arrangementName":"Lead"}
+get_stem_sound read chart 1000 {"arrangement":0,"arrangementName":"Lead"}
+match_tone_to_recording read chart 1216 {"key":"clean","arrangement":0,"arrangementName":"Lead"}

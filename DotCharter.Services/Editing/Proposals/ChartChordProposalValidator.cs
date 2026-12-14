@@ -4,22 +4,27 @@ namespace DotCharter.Services.Editing.Proposals;
 
 /// <summary>
 ///     The structural check of a fingering or chord-name proposal: every listed chord must quote the
-///     position and frets the chart has now. A bad proposal is rejected, never repaired. Ported from
+///     position and frets the chart has now. A bad proposal is rejected with every bad chord listed, never repaired. Ported from
 ///     the AI chart pass's validator.
 /// </summary>
 public static class ChartChordProposalValidator
 {
     /// <summary>The longest chord name a proposal may set.</summary>
-    public const int MaxNameLength = 64;
+    public const int MaxNameLength = ChordNameLimit.MaxBytes;
 
-    /// <summary>Checks a fingering or chord-name request against the level; a plan, or why not.</summary>
+    /// <summary>
+    ///     Checks a fingering or chord-name request against the level: a plan, or null with a rejection in
+    ///     <paramref name="rejections" /> for every bad chord (each at its own position), not only the first.
+    /// </summary>
     public static bool TryPlan(ChartProposalRequest request, Arrangement arrangement, ChartLevel level,
-        out ChartSoundPlan? plan, out ChartProposalRejection? rejection)
+        out ChartSoundPlan? plan, List<ChartProposalRejection> rejections)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(arrangement);
         ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(rejections);
         plan = null;
+        var failed = rejections.Count;
         var templates = new Dictionary<int, ChordTemplate>();
         foreach (var t in arrangement.ChordTemplates) templates.TryAdd(t.Id, t);
         var byPosition = new Dictionary<FractionalPosition, int>();
@@ -28,24 +33,21 @@ public static class ChartChordProposalValidator
         var changes = new List<ChartChordChange>();
         foreach (var pc in request.Chords!)
         {
-            if (!TryChord(request.Kind, pc, arrangement, level, templates, byPosition, seen, out var change,
-                    out rejection))
-            {
-                return false;
-            }
-
-            if (change is not null) changes.Add(change);
+            if (!TryChord(request.Kind, pc, arrangement, level, templates, byPosition, seen, out var change, out var rejection))
+                rejections.Add(rejection!);
+            else if (change is not null)
+                changes.Add(change);
         }
 
+        if (rejections.Count > failed) return false;
         if (changes.Count == 0)
         {
-            rejection = new ChartProposalRejection(ChartProposalRejectionCodes.NoChange,
-                "every listed chord already has what the proposal sets");
+            rejections.Add(new ChartProposalRejection(ChartProposalRejectionCodes.NoChange,
+                "every listed chord already has what the proposal sets"));
             return false;
         }
 
         plan = PlanFor(request.Kind, level, changes);
-        rejection = null;
         return true;
     }
 
@@ -135,7 +137,7 @@ public static class ChartChordProposalValidator
         change = null;
         rejection = null;
         var name = pc.Name!;
-        if (name.Length > MaxNameLength || name.Any(char.IsControl) || name != name.Trim())
+        if (ChordNameLimit.Exceeds(name) || name.Any(char.IsControl) || name != name.Trim())
         {
             rejection = new(ChartProposalRejectionCodes.NameInvalid, $"\"{name}\" is not a usable chord name", pc.Position);
             return false;

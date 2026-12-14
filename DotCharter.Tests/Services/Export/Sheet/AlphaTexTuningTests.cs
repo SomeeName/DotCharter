@@ -1,4 +1,5 @@
 using DotCharter.Services.Export.Sheet;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
 
@@ -35,7 +36,7 @@ public class AlphaTexTuningTests
         for (var i = 0; i < 4; i++)
             beats.Add(new BeatMarker { Time = i * 500, Bpm = 120, BeatsInMeasure = 4, NoteDenominator = 4 });
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
         var start = tex.IndexOf("\\tuning", StringComparison.Ordinal);
         Assert.True(start >= 0, "the export must carry a tuning line");
         var end = tex.IndexOf("\\instrument", start, StringComparison.Ordinal);

@@ -1,5 +1,6 @@
 using Avalonia;
 using DotCharter.Services.Editing.HandShapes;
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.UI.Input.Tools.EventInteractionGestures;
 
 namespace DotCharter.UI.Input.Tools;
@@ -20,7 +21,7 @@ namespace DotCharter.UI.Input.Tools;
 ///     <c>ToolContext</c> so the default gate can drive it.
 /// </summary>
 public sealed class HandShapeDrawGesture(
-    IFingeringGenerationService fingering, IHighwayEditingService editing)
+    IChordNamingPolicy naming, IFingeringGenerationService fingering, IHighwayEditingService editing)
 {
     private readonly GestureDragThreshold _threshold = new();
     private FractionalPosition _anchor;
@@ -46,7 +47,7 @@ public sealed class HandShapeDrawGesture(
         if (HandShapeLaneSpan.DragSpan(track.HandShapes, _anchor, current) is not { } span) return null;
 
         var minted = new List<ChordTemplate>();
-        var bar = HandShapeLaneSpan.BuildBar(track.Arrangement, fingering, track.Notes, track.Chords,
+        var bar = HandShapeLaneSpan.BuildBar(naming, track.Arrangement, fingering, track.Notes, track.Chords,
             span.Start, span.End, minted,
             ArrangementFingeringStyle.OfSong(track.Project, track.Arrangement));
         var grip = minted.FirstOrDefault(t => t.Id == bar.TemplateId)
@@ -77,7 +78,7 @@ public sealed class HandShapeDrawGesture(
         }
 
         var minted = new List<ChordTemplate>();
-        var bar = HandShapeLaneSpan.BuildBar(track.Arrangement, fingering, track.Notes, track.Chords,
+        var bar = HandShapeLaneSpan.BuildBar(naming, track.Arrangement, fingering, track.Notes, track.Chords,
             span.Value.Start, span.Value.End, minted,
             ArrangementFingeringStyle.OfSong(track.Project, track.Arrangement));
         editing.AddHandShape(bar, minted);

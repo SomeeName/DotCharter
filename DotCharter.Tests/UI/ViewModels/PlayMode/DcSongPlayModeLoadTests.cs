@@ -13,7 +13,9 @@ using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.Tests.Services.Library;
+using DotCharter.Services.Editing.ChordShapes;
 using static DotCharter.Tests.Services.Package.DcSong.DcSongTestKit;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 
@@ -48,10 +50,10 @@ public sealed class DcSongPlayModeLoadTests : IDisposable
         var play = PlayMode(state, browser, session);
         play.SongSelect.SetLibraryForTest([PlaySongItem.FromPsarc(item)]);
 
-        Assert.True(await play.OpenSongAsync("lib:MyOwnSummer", "Lead"));
+        Assert.True(await play.LaunchScreen.OpenSongAsync("lib:MyOwnSummer", "Lead"));
 
         Assert.Equal(PlayModeScreen.TuningCheck, play.CurrentScreen);
-        Assert.Empty(play.FlowError);
+        Assert.Empty(play.GetReady.FlowError);
         var project = state.ActiveProject!;
         Assert.Equal("My Own Summer", project.Chart.SongName);
         Assert.Equal(DcSongLibraryKit.Sections,
@@ -133,9 +135,9 @@ public sealed class DcSongPlayModeLoadTests : IDisposable
 
         var play = PlayMode(state, browser, session);
         play.SongSelect.SetLibraryForTest([PlaySongItem.FromPsarc(item)]);
-        Assert.True(await play.OpenSongAsync("lib:MyOwnSummer", "Lead"));
+        Assert.True(await play.LaunchScreen.OpenSongAsync("lib:MyOwnSummer", "Lead"));
         Assert.Equal(PlayModeScreen.TuningCheck, play.CurrentScreen);
-        Assert.Empty(play.FlowError);
+        Assert.Empty(play.GetReady.FlowError);
         Assert.Equal("My Own Summer", state.ActiveProject!.Chart.SongName);
         Assert.Single(session.LoadedAudio);
     }
@@ -147,7 +149,7 @@ public sealed class DcSongPlayModeLoadTests : IDisposable
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, config, FakeLocalization.KeysOnly());
         var selection = new SelectionService();
         var editor = new ChartEditorViewModel(
-            state, transport, new HistoryService(logger), selection, new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly());
+            state, transport, new HistoryService(logger), selection, new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         return new SongBrowserViewModel(
             new FakeFileStorageService(), config, library, logger, session, state, editor, transport,
             new DotCharter.Presentation.Dialogs.DialogsSlot(), FakeLocalization.English(), new DotCharter.Tests.UI.ViewModels.Panels.StubPackageFileReader(), playability: playability);

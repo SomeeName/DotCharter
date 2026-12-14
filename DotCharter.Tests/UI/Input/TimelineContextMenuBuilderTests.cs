@@ -53,12 +53,12 @@ public sealed class TimelineContextMenuBuilderTests
             "Menu_Cut", "Menu_Copy", "Timeline_Ctx_Duplicate", "Timeline_Ctx_Delete", "(separator)",
             "Timeline_Ctx_SetFret", "Menu_GroupTechnique", "Menu_GroupChords", "Menu_GroupMoveResize", "(separator)",
             "Timeline_Ctx_AddHandShape", "Menu_HandShapesFromLetRing", "Menu_Generate_Arpeggio", "Timeline_Ctx_AddFhpAnchor", "(separator)",
-            "Menu_Refret", "LinkIdentical_Title", "Timeline_Ctx_OpenInspector"
+            "Menu_Refret", "Menu_TempoRamp", "LinkIdentical_Title", "NearRepeat_Title", "Timeline_Ctx_OpenInspector"
         ], Keys(items));
     }
 
     [Fact]
-    public void TheTechniqueSubmenu_HasTheTenTogglesOfEditTechnique()
+    public void TheTechniqueSubmenu_HasEveryToggleOfEditTechnique()
     {
         var technique = TimelineContextMenuBuilder.ForSound(new Recorder().Actions)
             .Single(i => i.LocKey == "Menu_GroupTechnique");
@@ -66,9 +66,14 @@ public sealed class TimelineContextMenuBuilderTests
         Assert.Equal(
         [
             "Menu_Tech_Hopo", "Menu_Tech_Harmonic", "Menu_Tech_Mute", "Menu_Tech_LinkNext", "Menu_Tech_Vibrato",
-            "Menu_Tech_Tremolo", "Menu_PickSlide", "Menu_Tech_Picking", "Menu_Tech_Accent", "Menu_Tech_Ignore",
+            "Menu_Tech_Tremolo", "Menu_Tech_Picking", "Menu_GroupMarks", "Menu_Tech_Ignore",
             "Menu_Tech_PassOtherNotes"
         ], Keys(technique.Children!));
+
+        // The written marks share one submenu, as in Edit > Technique > Marks.
+        var marks = technique.Children!.Single(i => i.LocKey == "Menu_GroupMarks");
+        Assert.Equal(["Menu_Tech_Accent", "Menu_Tech_Staccato", "Menu_Tech_SlideIn", "Menu_Tech_LeftHandTap", "Menu_PickSlide"],
+            Keys(marks.Children!));
     }
 
     [Fact]
@@ -108,7 +113,7 @@ public sealed class TimelineContextMenuBuilderTests
         // Even a group with no enabled commands stays discoverable.
         var none = TimelineContextMenuBuilder.ForSound(new Recorder(canRun: id => !id.StartsWith("note.")).Actions);
         var technique = none.Single(i => i.LocKey == "Menu_GroupTechnique");
-        Assert.All(technique.Children!, i => Assert.False(i.IsEnabled));
+        Assert.All(Flatten(technique.Children!).Where(i => i.Children == null), i => Assert.False(i.IsEnabled));
         var noRefret = TimelineContextMenuBuilder.ForSound(new Recorder(canRun: id => id != "tools.refret").Actions)
             .Single(i => i.LocKey == "Menu_Refret");
         Assert.False(noRefret.IsEnabled);
@@ -163,7 +168,8 @@ public sealed class TimelineContextMenuBuilderTests
         [
             "run:edit.cut", "run:edit.copy", "duplicate", "delete",
             "run:note.toggleHopo", "run:note.toggleHarmonic", "run:note.toggleMute", "run:note.toggleLinkNext",
-            "run:note.toggleVibrato", "run:note.toggleTremolo", "run:note.pickSlide", "run:note.togglePicking", "run:note.toggleAccent",
+            "run:note.toggleVibrato", "run:note.toggleTremolo", "run:note.togglePicking", "run:note.toggleAccent", "run:note.toggleStaccato",
+            "run:note.cycleSlideIn", "run:note.toggleLeftHandTap", "run:note.pickSlide",
             "run:note.toggleIgnore", "run:note.togglePassOtherNotes",
             "run:tools.powerChordSmall", "run:tools.powerChordBig", "run:tools.mergeNotesIntoChord",
             "run:tools.splitChordsIntoNotes", "run:tools.toggleOctaveFingering",
@@ -173,7 +179,7 @@ public sealed class TimelineContextMenuBuilderTests
             "run:note.nudgeEarlier", "run:note.nudgeLater", "run:note.nudgeEarlier10Ms", "run:note.nudgeLater10Ms",
             "run:note.nudgeEarlier1Ms", "run:note.nudgeLater1Ms",
             "run:tools.generateHandShape", "run:tools.handShapesFromLetRing", "run:tools.generateArpeggio", "fhp",
-            "run:tools.refret", "run:edit.linkIdentical", "inspector",
+            "run:tools.refret", "run:tempo.ramp", "run:edit.linkIdentical", "run:edit.copyToNearRepeats", "inspector",
             "addnote", "paste", "selectview", "event"
         ], recorder.Invoked);
     }
@@ -183,19 +189,20 @@ public sealed class TimelineContextMenuBuilderTests
     [Theory]
     [InlineData("edit.cut", "CutCommand", "Views/Shell/Menus/EditMenu.axaml")]
     [InlineData("edit.copy", "CopyCommand", "Views/Shell/Menus/EditMenu.axaml")]
-    [InlineData("tools.powerChordSmall", "ConvertToPowerChordSmallCommand", "Views/Shell/Menus/EditMenu.axaml")]
-    [InlineData("tools.powerChordBig", "ConvertToPowerChordBigCommand", "Views/Shell/Menus/EditMenu.axaml")]
-    [InlineData("tools.mergeNotesIntoChord", "MergeNotesIntoChordCommand", "Views/Shell/Menus/EditMenu.axaml")]
-    [InlineData("tools.splitChordsIntoNotes", "SplitChordsIntoNotesCommand", "Views/Shell/Menus/EditMenu.axaml")]
-    [InlineData("tools.toggleOctaveFingering", "ToggleOctaveFingeringCommand", "Views/Shell/Menus/EditMenu.axaml")]
-    [InlineData("tools.togglePowerChordFingering", "TogglePowerChordFingeringCommand", "Views/Shell/Menus/EditMenu.axaml")]
-    [InlineData("tools.mutedStrumsToChord", "MutedStrumsToChordCommand", "Views/Shell/Menus/EditMenu.axaml")]
-    [InlineData("tools.toggleGhostGems", "ToggleGhostGemsCommand", "Views/Shell/Menus/EditMenu.axaml")]
-    [InlineData("tools.tappedHarmonic", "TappedHarmonicCommand", "Views/Shell/Menus/EditMenu.axaml")]
+    [InlineData("tools.powerChordSmall", "ChordTools.ConvertToPowerChordSmallCommand", "Views/Shell/Menus/EditMenu.axaml")]
+    [InlineData("tools.powerChordBig", "ChordTools.ConvertToPowerChordBigCommand", "Views/Shell/Menus/EditMenu.axaml")]
+    [InlineData("tools.mergeNotesIntoChord", "ChordTools.MergeNotesIntoChordCommand", "Views/Shell/Menus/EditMenu.axaml")]
+    [InlineData("tools.splitChordsIntoNotes", "ChordTools.SplitChordsIntoNotesCommand", "Views/Shell/Menus/EditMenu.axaml")]
+    [InlineData("tools.toggleOctaveFingering", "ChordTools.ToggleOctaveFingeringCommand", "Views/Shell/Menus/EditMenu.axaml")]
+    [InlineData("tools.togglePowerChordFingering", "ChordTools.TogglePowerChordFingeringCommand", "Views/Shell/Menus/EditMenu.axaml")]
+    [InlineData("tools.mutedStrumsToChord", "ChordTools.MutedStrumsToChordCommand", "Views/Shell/Menus/EditMenu.axaml")]
+    [InlineData("tools.toggleGhostGems", "ChordTools.ToggleGhostGemsCommand", "Views/Shell/Menus/EditMenu.axaml")]
+    [InlineData("tools.tappedHarmonic", "ChordTools.TappedHarmonicCommand", "Views/Shell/Menus/EditMenu.axaml")]
     [InlineData("tools.generateHandShape", "GenerateHandShapeCommand", "Views/Shell/Menus/ToolsMenu.axaml")]
     [InlineData("tools.handShapesFromLetRing", "HandShapesFromLetRingCommand", "Views/Shell/Menus/EditMenu.axaml")]
     [InlineData("tools.generateArpeggio", "GenerateArpeggioCommand", "Views/Shell/Menus/ToolsMenu.axaml")]
     [InlineData("tools.refret", "RefretCommand", "Views/Shell/Menus/ToolsMenu.axaml")]
+    [InlineData("tempo.ramp", "ShellDialogs.OpenTempoRampDialogCommand", "Views/Shell/Menus/TempoMapMenu.axaml")]
     [InlineData("edit.linkIdentical", "ChartEditor.LinkedMeasures.LinkIdenticalCommand", "Views/Shell/Menus/ToolsMenu.axaml")]
     [InlineData("edit.delete", "DeleteSelectionCommand", "Views/Shell/Menus/EditMenu.axaml")]
     public void ARowRunsTheSameCommandTheMenuBarBinds(string paletteId, string menuCommand, string menuFile)
@@ -203,7 +210,7 @@ public sealed class TimelineContextMenuBuilderTests
         var catalog = UiSourceTree.ReadAllText(RepoPath("DotCharter.UI/ViewModels/CommandPalette/CommandCatalog.cs"));
         Assert.Contains($"\"{paletteId}\"", catalog);
         var menu = UiSourceTree.ReadAllText(RepoPath("DotCharter.UI/" + menuFile));
-        Assert.Contains("Command=\"{Binding " + menuCommand, menu);
+        Assert.Matches("Command=\"\\{Binding (EditCommands\\.)?" + menuCommand, menu);
 
         var builder = UiSourceTree.ReadAllText(RepoPath("DotCharter.UI/Input/TimelineContextMenu.cs"));
         Assert.Contains($"\"{paletteId}\"", builder);
@@ -214,7 +221,9 @@ public sealed class TimelineContextMenuBuilderTests
     {
         var menu = UiSourceTree.ReadAllText(RepoPath("DotCharter.UI/Views/Shell/Menus/EditMenu.axaml"));
         var catalog = UiSourceTree.ReadAllText(RepoPath("DotCharter.UI/ViewModels/CommandPalette/CommandCatalog.cs"));
-        foreach (var (locKey, id) in TimelineContextMenuBuilder.TechniqueRows)
+        var rows = TimelineContextMenuBuilder.TechniqueRows.Where(r => r.Id != null).Select(r => (r.LocKey, Id: r.Id!))
+            .Concat(TimelineContextMenuBuilder.MarkRows);
+        foreach (var (locKey, id) in rows)
         {
             Assert.Contains($"\"{id}\"", catalog);
             var row = menu.IndexOf($"Loc {locKey}}}\" Command=\"{{Binding SelectionEdits.", StringComparison.Ordinal);
@@ -230,7 +239,7 @@ public sealed class TimelineContextMenuBuilderTests
         Assert.DoesNotContain("Timeline_Ctx_ApplyDlcBuilderFixes", all);
 
         var tools = UiSourceTree.ReadAllText(RepoPath("DotCharter.UI/Views/Shell/Menus/ToolsMenu.axaml"));
-        Assert.Contains("Command=\"{Binding ApplyDlcBuilderFixesCommand}\"", tools);
+        Assert.Contains("Command=\"{Binding EditCommands.ApplyDlcBuilderFixesCommand}\"", tools);
     }
 
     /// <summary>The Set-fret submenu spans the same 0..24 clamp every fret verb
@@ -321,4 +330,19 @@ public sealed class TimelineContextMenuBuilderTests
 
     private static string RepoPath(string relative) =>
         Path.Combine(TestPaths.RepoRoot(), relative.Replace('/', Path.DirectorySeparatorChar));
+
+    [Fact]
+    public void ThePhrasesRowMenu_OffersPlacePhraseFirst_WithItsKey_ThenTheFullDialogAsMore()
+    {
+        var invoked = new List<string>();
+        var chord = new KeyChord(Key.P, KeyModifiers.Shift);
+        var menu = TimelineContextMenuBuilder.ForPhraseRow(() => invoked.Add("place"), () => invoked.Add("more"), chord);
+
+        Assert.Equal(new[] { "Timeline_Ctx_PlacePhrase", "Timeline_Ctx_PhraseMore" }, menu.Select(i => i.LocKey));
+        Assert.Equal(chord, menu[0].Chord);
+        Assert.Null(menu[1].Chord);
+        foreach (var item in menu) item.Invoke!();
+        Assert.Equal(new[] { "place", "more" }, invoked);
+        Assert.Null(TimelineContextMenuBuilder.ForPhraseRow(() => { }, () => { }, KeyChord.None)[0].Chord);
+    }
 }

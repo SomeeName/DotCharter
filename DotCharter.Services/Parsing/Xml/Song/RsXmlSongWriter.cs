@@ -42,6 +42,9 @@ internal sealed class RsXmlSongWriter
     /// </summary>
     public bool SixStringProjection { get; init; }
 
+    /// <summary>How many frets below or above its note a slide-in starts (Settings ▸ Files, "slide-in start"); see <see cref="RocksmithSlideIns" />.</summary>
+    public int SlideInFretDistance { get; init; } = RocksmithSlideIns.DefaultFretDistance;
+
 
     public Action<string>? Warning { get; init; }
 
@@ -91,7 +94,9 @@ internal sealed class RsXmlSongWriter
             Warning?.Invoke(refusal);
             throw new InvalidDataException(refusal);
         }
-        var chartArr = project.Arrangements.Count > 0 ? project.Arrangements[0] : new Arrangement();
+        // The chart keeps its slide-in marks; Rocksmith gets them as short start notes (one place: RocksmithSlideIns).
+        var chartArr = RocksmithSlideIns.ForRocksmith(project.Arrangements.Count > 0 ? project.Arrangements[0] : new Arrangement(),
+            SlideInFretDistance);
         // A 7-/8-string guitar is spelled in the rs7string layout (indices 0..5 = E A D G B e,
         // then the extra strings) with its chords projected to the package's rules, so the
         // XML and the SNG built from one chart agree. Everything below reads this copy.
@@ -161,17 +166,17 @@ internal sealed class RsXmlSongWriter
         song.Add(WriteArrangementProperties(arrangementProperties));
 
         // Tone names (header tone slots). Resolved through the SAME helper the SNG
-        // export uses, so the two artifacts built from one chart agree. Writing the
+        // export uses (the slot planner), so the two artifacts built from one chart agree. Writing the
         // A-D slots raw dropped everything an importer had put in StartingTone /
         // ToneNames — EofProGuitarTrackParser fills those and the ToneChanges but
         // never the slots, so an EOF-imported arrangement exported <tone> changes
         // referencing names declared in no <tonebase>/<tonea> element at all.
         var (toneBase, toneSlots) = RsToneSlots.Resolve(arr);
         WriteNotEmpty(song, E.Tonebase, toneBase);
-        WriteNotEmpty(song, E.Tonea, toneSlots.Length > 0 ? toneSlots[0] : arr.ToneA);
-        WriteNotEmpty(song, E.Toneb, toneSlots.Length > 1 ? toneSlots[1] : arr.ToneB);
-        WriteNotEmpty(song, E.Tonec, toneSlots.Length > 2 ? toneSlots[2] : arr.ToneC);
-        WriteNotEmpty(song, E.Toned, toneSlots.Length > 3 ? toneSlots[3] : arr.ToneD);
+        WriteNotEmpty(song, E.Tonea, toneSlots.Length > 0 ? toneSlots[0] : "");
+        WriteNotEmpty(song, E.Toneb, toneSlots.Length > 1 ? toneSlots[1] : "");
+        WriteNotEmpty(song, E.Tonec, toneSlots.Length > 2 ? toneSlots[2] : "");
+        WriteNotEmpty(song, E.Toned, toneSlots.Length > 3 ? toneSlots[3] : "");
 
         // phrases — the chart keeps the charter's names; Rocksmith gets a legal,
         // unique spelling of each (RsPhraseName). PhraseInfos stay keyed by the
@@ -663,7 +668,7 @@ internal sealed class RsXmlSongWriter
         if (sustainMs > 0) el.Add(new XAttribute(E.Sustain, Fmt.Time(sustainMs)));
         if (note.Vibrato) el.Add(new XAttribute(E.VibratoAttr, VibratoStrength(note)));
         if (note.Tremolo) el.Add(new XAttribute(E.TremoloAttr, 1));
-        if (note.Accent) el.Add(new XAttribute(E.Accent, 1));
+        if (RocksmithMarks.Accent(note)) el.Add(new XAttribute(E.Accent, 1));
 
         // mute
         if (note.Mute == MuteType.Full) el.Add(new XAttribute(E.Mute, 1));
@@ -673,10 +678,11 @@ internal sealed class RsXmlSongWriter
         if (note.BassPicking == BassPickingType.Pop) el.Add(new XAttribute(E.Pluck, 1));
         else if (note.BassPicking == BassPickingType.Slap) el.Add(new XAttribute(E.Slap, 1));
 
-        // hopo / tap
-        if (note.Hopo == HopoType.HammerOn) { el.Add(new XAttribute(E.HopoAttr, 1)); el.Add(new XAttribute(E.HammerOn, 1)); }
-        else if (note.Hopo == HopoType.PullOff) { el.Add(new XAttribute(E.HopoAttr, 1)); el.Add(new XAttribute(E.PullOff, 1)); }
-        else if (note.Hopo == HopoType.Tap)
+        // hopo / tap (a left-hand tap goes over as a hammer-on: RocksmithMarks.Hopo)
+        var rsHopo = RocksmithMarks.Hopo(note);
+        if (rsHopo == HopoType.HammerOn) { el.Add(new XAttribute(E.HopoAttr, 1)); el.Add(new XAttribute(E.HammerOn, 1)); }
+        else if (rsHopo == HopoType.PullOff) { el.Add(new XAttribute(E.HopoAttr, 1)); el.Add(new XAttribute(E.PullOff, 1)); }
+        else if (rsHopo == HopoType.Tap)
         {
             el.Add(new XAttribute(E.Tap, 1));
         }
@@ -727,7 +733,7 @@ internal sealed class RsXmlSongWriter
         // RsChordDensity for why the attribute alone does nothing.
         var withoutChordNotes = isCompactRepeat || chord.ForceNoNotes;
 
-        if (chord.Accent) el.Add(new XAttribute(E.Accent, 1));
+        if (RocksmithMarks.Accent(chord)) el.Add(new XAttribute(E.Accent, 1));
         if (chord.HasLinkNext()) el.Add(new XAttribute(E.LinkNext, 1));
         if (chord.Ignore) el.Add(new XAttribute(E.Ignore, 1));
         if (chord.Strum != PickDirectionType.None)
@@ -771,7 +777,7 @@ internal sealed class RsXmlSongWriter
 
         if (cn.Vibrato) el.Add(new XAttribute(E.VibratoAttr, VibratoStrength(cn)));
         if (cn.Tremolo) el.Add(new XAttribute(E.TremoloAttr, 1));
-        if (cn.Accent) el.Add(new XAttribute(E.Accent, 1));
+        if (RocksmithMarks.Accent(cn)) el.Add(new XAttribute(E.Accent, 1));
 
         AddBendAndValues(el, cn.BendValues.ToList(), beats);
 
@@ -793,9 +799,10 @@ internal sealed class RsXmlSongWriter
         if (cn.BassPicking == BassPickingType.Pop) el.Add(new XAttribute(E.Pluck, 1));
         else if (cn.BassPicking == BassPickingType.Slap) el.Add(new XAttribute(E.Slap, 1));
 
-        if (cn.Hopo == HopoType.HammerOn) { el.Add(new XAttribute(E.HopoAttr, 1)); el.Add(new XAttribute(E.HammerOn, 1)); }
-        else if (cn.Hopo == HopoType.PullOff) { el.Add(new XAttribute(E.HopoAttr, 1)); el.Add(new XAttribute(E.PullOff, 1)); }
-        else if (cn.Hopo == HopoType.Tap)
+        var rsHopo = RocksmithMarks.Hopo(cn);
+        if (rsHopo == HopoType.HammerOn) { el.Add(new XAttribute(E.HopoAttr, 1)); el.Add(new XAttribute(E.HammerOn, 1)); }
+        else if (rsHopo == HopoType.PullOff) { el.Add(new XAttribute(E.HopoAttr, 1)); el.Add(new XAttribute(E.PullOff, 1)); }
+        else if (rsHopo == HopoType.Tap)
         {
             el.Add(new XAttribute(E.Tap, 1));
         }

@@ -10,7 +10,7 @@ namespace DotCharter.Tests.Services.Audio;
 /// <para><c>SaveAsync</c> stages a full copy of every encoded stem PLUS the
 /// finished archive under <c>&lt;cache&gt;/.staging-&lt;token&gt;-&lt;guid&gt;/</c>,
 /// removed only by that call's own <c>finally</c> — and the app's normal exit path
-/// is <c>App.TerminateNow</c> → <c>TerminateProcess</c>, which runs no
+/// is <c>AppShutdown.TerminateNow</c> → <c>TerminateProcess</c>, which runs no
 /// <c>finally</c>. Quitting during a cache save therefore left hundreds of MB (GB,
 /// on the WAV fallback) behind permanently. It was invisible in BOTH directions:
 /// <c>MeasureUsage()</c> and <c>Clear()</c> each enumerated <c>*.dcstems</c>

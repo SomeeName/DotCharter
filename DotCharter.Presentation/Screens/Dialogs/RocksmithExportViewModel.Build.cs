@@ -3,7 +3,7 @@ using DotCharter.Services.Export.Audio;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DotCharter.Core.Domain.Project;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Charts;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Shared;
 using DotCharter.Services.Export;
@@ -44,8 +44,8 @@ public sealed partial class RocksmithExportViewModel
     /// <summary>The same check on the calling thread: the Export click only, so the gate decides on current findings.</summary>
     private void RevalidateNow() => _check.RunNow(ValidationWork, ApplyFindings);
 
-    private Func<IReadOnlyList<ExportValidationFinding>>? ValidationWork() => _project is not { } project ? null : RocksmithExportFindingsCheck.Work(
-        project, _edit.Config.LoadAppConfig(), _io.Library, RocksmithExportOwnPackages.For(OutputPath, BuildPlatform, HasPsxrSelection), _edit.State.TotalAudioLengthMs);
+    private Func<IReadOnlyList<ExportValidationFinding>>? ValidationWork() => _project is not { } project ? null : _check.Work(
+        project, _edit.Config.LoadAppConfig(), _io.Library, RocksmithExportOwnPackages.For(OutputPath, BuildPlatform, HasPsxrSelection), _edit.State.TotalAudioLengthMs, DlcKey);
 
     private void ApplyFindings(IReadOnlyList<ExportValidationFinding> found)
     {
@@ -113,7 +113,7 @@ public sealed partial class RocksmithExportViewModel
             await EnsureProjectVolumesAsync(project, keepAudio, keepPreview, continuation).WaitAsync(continuation.Token);
             if (!continuation.IsCurrent || !ReferenceEquals(_edit.State.ActiveProject, project)) return;
             if (volumeInput != (AudioPath, PreviewAudioPath, PreviewStartText)) return;
-            if (!test) RocksmithExportSupport.CommitVersion(_edit.History, _project?.Chart, PackageVersion, PreviewStartText);
+            if (!test) CommitProjectFields();
             var buildProject = ChartProjectCloner.Clone(project);
             var testBuild = test ? _pickers.PlanTestBuild(this, project, buildProject, _names.Key) : null;
             RocksmithExportSupport.PrepareOutputName(this, HasPsxrSelection);
@@ -201,7 +201,7 @@ public sealed partial class RocksmithExportViewModel
         BuildOptions(project, OutputPath, BuildPlatform, DlcKey.Trim(), PackageVersion);
 
     /// <summary>The version the package carries: the field, "1" when blank.</summary>
-    private string PackageVersion => string.IsNullOrWhiteSpace(Version) ? "1" : Version.Trim();
+    internal string PackageVersion => string.IsNullOrWhiteSpace(Version) ? "1" : Version.Trim();
 
     private RocksmithBuildOptions BuildOptions(ChartProject project, string outputPath, ExportPlatform platform, string dlcKey,
         string version, bool test = false)

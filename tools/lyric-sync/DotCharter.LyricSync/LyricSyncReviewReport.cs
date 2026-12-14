@@ -19,7 +19,7 @@ internal static class LyricSyncReviewReport
     private static readonly LyricReviewReason[] Reasons =
     [
         LyricReviewReason.LowScore, LyricReviewReason.Interpolated, LyricReviewReason.CapHit,
-        LyricReviewReason.Compressed, LyricReviewReason.Gap, LyricReviewReason.Repaired
+        LyricReviewReason.Compressed, LyricReviewReason.Gap, LyricReviewReason.Repaired, LyricReviewReason.Unplaced
     ];
 
     public static void Append(StringBuilder sb, IReadOnlyList<LyricSyncSyllable> syllables)

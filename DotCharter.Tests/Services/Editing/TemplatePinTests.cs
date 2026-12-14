@@ -44,11 +44,11 @@ public sealed class TemplatePinTests
         arrangement.ChordTemplates.Add(authored);
         var chord = ChordOn(authored, 2);
 
-        Assert.Same(authored, ChordTemplateResolver.ResolveForChord(arrangement, chord, []));
+        Assert.Same(authored, ChordTemplateResolver.ResolveForChord(FixedChordNamingPolicy.Default, arrangement, chord, []));
 
         // Control: unpinned, the frets-only key hands the chord the FIRST equal grip.
         authored.Pinned = false;
-        Assert.Same(earlier, ChordTemplateResolver.ResolveForChord(arrangement, chord, []));
+        Assert.Same(earlier, ChordTemplateResolver.ResolveForChord(FixedChordNamingPolicy.Default, arrangement, chord, []));
     }
 
     // ── ArrangementFingeringStyle ───────────────────────────────────────

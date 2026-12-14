@@ -44,7 +44,8 @@ public class RscpBeatsParser
                     BeatsInMeasure = num,
                     NoteDenominator = den,
                     IsMeasure = isMeasure,
-                    IsAnchor = isAnchor
+                    IsAnchor = isAnchor,
+                    HasFermata = b.Attribute("fermata")?.Value == "T"
                 });
             }
         }

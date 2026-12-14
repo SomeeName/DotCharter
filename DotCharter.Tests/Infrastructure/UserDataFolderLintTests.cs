@@ -36,7 +36,7 @@ public sealed class UserDataFolderLintTests
         foreach (var project in Directory.EnumerateDirectories(root, "DotCharter.*"))
         {
             if (Path.GetFileName(project) is "DotCharter.Tests") continue;
-            foreach (var file in Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") ||
                     file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
@@ -61,7 +61,7 @@ public sealed class UserDataFolderLintTests
         foreach (var file in ProductSources())
         {
             scanned++;
-            if (!ReachesAUserFolderDirectly(File.ReadAllText(file))) continue;
+            if (!ReachesAUserFolderDirectly(RepoSnapshot.ReadAllText(file))) continue;
             var relative = Relative(file);
             if (relative == Resolver) resolverMatched = true;
             else offenders.Add(relative);

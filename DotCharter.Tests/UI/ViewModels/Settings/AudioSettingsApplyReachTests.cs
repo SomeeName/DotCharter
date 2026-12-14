@@ -78,7 +78,7 @@ public sealed class AudioSettingsApplyReachTests
     }
 
     /// <summary>
-    ///     <c>ApplyMidiDevice</c> is reached from
+    ///     <c>ChartMidiRoute.ApplyDevice</c> is reached from
     ///     <c>JuceAudioPlaybackService.ApplyAudioConfigurationCore</c> and from
     ///     nowhere else, so a Save whose only change was the MIDI output port left
     ///     the previous port open for the rest of the session.

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using DotCharter.Presentation;
 using DotCharter.Services.Editing.Fixing;
 using DotCharter.Tests.Services.Editing.Maintenance;
 
@@ -121,14 +122,14 @@ public sealed class TwoFretPairFingeringTests
 
         level.Chords.Add(new Chord { Position = new FractionalPosition(12), TemplateId = octaveAG.Id });
 
-        h.Maintenance.ToggleTwoFretOctaveFingering();
+        var result = h.Maintenance.ToggleTwoFretOctaveFingering();
 
         Assert.Equal(3, octaveAG.Fingers[3]);
         Assert.Equal(3, octaveED.Fingers[2]);
         Assert.Equal(1, octaveAG.Fingers[1]);
         Assert.Equal(4, octaveDB.Fingers[4]); // three-fret octave: never touched
         Assert.Equal(3, powerChord.Fingers[1]); // not an octave
-        Assert.Equal("3 octave chords are now fingered 1·3.", h.State.MainDisplayMessage);
+        Assert.Equal("3 octave chords are now fingered 1·3.", CommandResultText.Format(result, FakeLocalization.English()));
 
         // One gesture, one undo node: a single Ctrl+Z restores both templates.
         h.History.Undo();
@@ -149,9 +150,9 @@ public sealed class TwoFretPairFingeringTests
         var h = new ChartPowerToolsTests.Harness();
         h.State.ActiveArrangement!.ChordTemplates.Add(Shape(10, [(0, 5), (1, 7)], (0, 1), (1, 3)));
 
-        h.Maintenance.ToggleTwoFretOctaveFingering();
+        var result = h.Maintenance.ToggleTwoFretOctaveFingering();
 
-        Assert.Equal("No two-fret octave shape in this arrangement.", h.State.MainDisplayMessage);
+        Assert.Equal("No two-fret octave shape in this arrangement.", CommandResultText.Format(result, FakeLocalization.English()));
         Assert.False(h.History.CanUndo);
     }
 
@@ -237,12 +238,12 @@ public sealed class TwoFretPairFingeringTests
         var untouched = new[] { middlePinky, thumb, gb, full, octave }
             .Select(t => new Dictionary<int, int>(t.Fingers)).ToList();
 
-        h.Maintenance.TogglePowerChordFingering();
+        var result = h.Maintenance.TogglePowerChordFingering();
 
         Assert.Equal(new Dictionary<int, int> { [0] = 1, [1] = 4 }, lowE.Fingers);
         Assert.Equal(new Dictionary<int, int> { [1] = 1, [2] = 4 }, onA.Fingers);
         Assert.Equal(untouched, new[] { middlePinky, thumb, gb, full, octave }.Select(t => t.Fingers));
-        Assert.Equal("3 power chords are now fingered 1·4.", h.State.MainDisplayMessage);
+        Assert.Equal("3 power chords are now fingered 1·4.", CommandResultText.Format(result, FakeLocalization.English()));
 
         // One gesture, one undo node: a single Ctrl+Z restores both templates.
         h.History.Undo();
@@ -264,9 +265,9 @@ public sealed class TwoFretPairFingeringTests
         var h = new ChartPowerToolsTests.Harness();
         h.State.ActiveArrangement!.ChordTemplates.Add(Shape(10, [(0, 3), (2, 5)], (0, 1), (2, 4)));
 
-        h.Maintenance.TogglePowerChordFingering();
+        var result = h.Maintenance.TogglePowerChordFingering();
 
-        Assert.Equal("No two-string power chord in this arrangement.", h.State.MainDisplayMessage);
+        Assert.Equal("No two-string power chord in this arrangement.", CommandResultText.Format(result, FakeLocalization.English()));
         Assert.False(h.History.CanUndo);
     }
 }

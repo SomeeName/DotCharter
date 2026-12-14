@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.UI;
@@ -35,13 +34,13 @@ public sealed class FloatingPaneShellUiPerfSmokeTests
             window.PopOutTimelineWindow();
             var pop = window.TimelinePopOutWindow;
             Assert.NotNull(pop);
-            Settle(pop!);
+            HeadlessSettle.Settle(pop!);
             Assert.Same(pop, TopLevel.GetTopLevel(timeline));
             Assert.Same(pop, TopLevel.GetTopLevel(overlay));
             Assert.True(overlay.Bounds is { Width: > 0, Height: > 0 }, $"the floated overlay laid out as {overlay.Bounds}");
 
             pop!.Close();
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Same(window, TopLevel.GetTopLevel(timeline));
             Assert.Same(window, TopLevel.GetTopLevel(overlay));
         }), CancellationToken.None);
@@ -52,13 +51,13 @@ public sealed class FloatingPaneShellUiPerfSmokeTests
         {
             window.PopOutTimelineWindow();
             var pop = window.TimelinePopOutWindow!;
-            Settle(pop);
+            HeadlessSettle.Settle(pop);
 
             AssertScaled(pop);
             var timeline = Named<Control>(window, "TimelineGrid");
             Assert.True(timeline.Bounds is { Width: > 0, Height: > 0 }, $"the floated timeline laid out as {timeline.Bounds}");
             pop.Close();
-            Settle(window);
+            HeadlessSettle.Settle(window);
         }), CancellationToken.None);
 
     /// <summary>The wrapper on a plain templated window: the scaler goes around the content presenter, the content is measured inside it, and the window takes the shell root's flow direction.</summary>
@@ -73,7 +72,7 @@ public sealed class FloatingPaneShellUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertScaled(window);
                 Assert.True(content.Bounds is { Width: > 0, Height: > 0 }, $"the content laid out as {content.Bounds}");
                 Assert.Contains(content.GetVisualAncestors(), a => a is LayoutTransformControl { Name: WindowUiScale.ScalerName });
@@ -100,13 +99,13 @@ public sealed class FloatingPaneShellUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertScaled(window);
                 var template = window.Template;
                 window.Template = null;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 window.Template = template;
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 AssertScaled(window);
                 Assert.Contains(content.GetVisualAncestors(), a => a is LayoutTransformControl { Name: WindowUiScale.ScalerName });
@@ -130,13 +129,6 @@ public sealed class FloatingPaneShellUiPerfSmokeTests
 
     private static T Named<T>(MainWindow window, string name) where T : Control =>
         window.FindControl<T>(name) ?? throw new InvalidOperationException($"{name} is not in the shell");
-
-    private static void Settle(TopLevel window)
-    {
-        Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-        window.UpdateLayout();
-        Dispatcher.UIThread.RunJobs(DispatcherPriority.Render);
-    }
 
     /// <summary>Manual 150 % for the body, put back to manual 100 % inside the same dispatch (see <c>InterfaceScaleUiPerfSmokeTests</c>).</summary>
     private static void WithScale(Action body)
@@ -164,10 +156,10 @@ public sealed class FloatingPaneShellUiPerfSmokeTests
         }
 
         vm.CommandPalette.Close();
-        vm.IsGameplayPresentation = false;
+        vm.Panels.IsGameplayPresentation = false;
         vm.SelectedMainTabIndex = 0;
-        vm.IsInspectorVisible = true;
-        vm.IsPreviewVisible = true;
+        vm.Panels.IsInspectorVisible = true;
+        vm.Panels.IsPreviewVisible = true;
         var previous = (state.ActiveProject, state.ActiveArrangement);
         NarrowWidthLayout.SeedSong(state);
         services.GetRequiredService<ISelectionService>().ClearSelections();
@@ -177,7 +169,7 @@ public sealed class FloatingPaneShellUiPerfSmokeTests
         window.Show();
         try
         {
-            Settle(window);
+            HeadlessSettle.Settle(window);
             body(window, vm);
         }
         finally

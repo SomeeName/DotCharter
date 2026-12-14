@@ -43,6 +43,8 @@ public sealed class RocksmithPackageBytePinTests : IDisposable
         ["tone_order"] = "2680a86abb4d4089bca31816fc9b6fb574f2d31ebdd1a3fb5f4c50f535fa8d00",
         // .Arrangement_without_any_tone_gets_a_default_base_tone_name
         ["no_tone"] = "846c4bc1d569a3ae6980d143e607ffb319d7d2806ee5ea6e04468d4d82919832",
+        // #1276: a chart with a default and four more tones (no mod needed) builds the same bytes as before Tone_E..Tone_Z existed
+        ["four_slots"] = "d339dcb8fd5fc5a049dc4acfb9ad703f0c5a748de8fc8706e9c5e5436db77a4a",
         // .Charter_flows_into_toolkit_version_with_options_fallback (both halves)
         ["charter"] = "4115a796638f64f267ac28b45a052e38f0a37530c7690eb43cfad2c2c1f10b21",
         ["charter_fallback"] = "22ff24fcaa5d80583667f2c251eab5ebb243a963f9005a50c5b7c19018f97bae",
@@ -197,6 +199,12 @@ public sealed class RocksmithPackageBytePinTests : IDisposable
                 return new Spec(1) { ToneMap = new() { ["Lead"] = ("dist", ["dist", "clean"]) } };
             case "no_tone":
                 ClearTones(lead);
+                return new Spec(1);
+            case "four_slots":
+                ClearTones(lead);
+                lead.ToneBase = "t_base";
+                foreach (var (ms, tone) in new[] { (4000, "t_one"), (8000, "t_two"), (16000, "t_three"), (20000, "t_four") })
+                    lead.ToneChanges.Add(new ToneChange { Position = Pos(project.Beats, ms), ToneName = tone });
                 return new Spec(1);
             case "charter":
                 project.Chart.Charter = "ChartCharter";

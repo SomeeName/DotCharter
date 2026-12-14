@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 using DotCharter.Services.Diagnostics;
 
@@ -88,14 +87,11 @@ public sealed class FakeSecretFixtureTests
             if (KeyContainerExtensions.Contains(Path.GetExtension(relative), StringComparer.OrdinalIgnoreCase))
                 hits.Add($"{relative}: a key or certificate container");
 
-            var path = Path.Combine(root, relative);
-            if (!File.Exists(path)) continue; // the submodule gitlink, or a file deleted in the work tree
-
-            var bytes = File.ReadAllBytes(path);
-            if (PersonalDataLintTests.IsBinary(bytes)) continue;
+            var text = RepoSnapshot.Text(relative); // null: the submodule gitlink, a file deleted in the work tree, or binary
+            if (text is null) continue;
 
             scanned++;
-            var lines = Encoding.UTF8.GetString(bytes).Split('\n');
+            var lines = text.Split('\n');
             for (var i = 0; i < lines.Length; i++)
             {
                 if (CredentialShapes.Any(p => p.IsMatch(lines[i])))

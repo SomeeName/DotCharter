@@ -1,6 +1,7 @@
 using DotCharter.Services.Editing.Catalog;
 using DotCharter.Services.Parsing.Rscp;
 using DotCharter.Tone.Infrastructure.Storage;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Catalog;
 
@@ -36,7 +37,7 @@ public class PhraseCatalogFragmentTests : IDisposable
                 new HandShape { TemplateId = 8, Position = new FractionalPosition(2), EndPosition = new FractionalPosition(3) }
             };
 
-            var fragment = PhraseCatalogFragment.Build("Variants", source, [], [], bars, [])!;
+            var fragment = PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "Variants", source, [], [], bars, [])!;
 
             var captured = fragment.Arrangements[0];
             Assert.Equal(2, captured.ChordTemplates.Count);
@@ -66,7 +67,7 @@ public class PhraseCatalogFragmentTests : IDisposable
         source.ChordTemplates.Add(authored);
         var bar = new HandShape { TemplateId = 7, EndPosition = new FractionalPosition(2) };
 
-        var entry = RoundTrip(PhraseCatalogFragment.Build("Authored", source, [], [], [bar], [])!);
+        var entry = RoundTrip(PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "Authored", source, [], [], [bar], [])!);
 
         var actual = entry.Payload.ChordTemplates[Assert.Single(entry.Payload.HandShapes).TemplateId];
         Assert.Empty(DeepCompare.Diff("Template", authored, actual, new HashSet<string> { "Template.Id" }));
@@ -108,7 +109,7 @@ public class PhraseCatalogFragmentTests : IDisposable
     [Fact]
     public void AnEmptySelectionProducesNoFragment()
     {
-        Assert.Null(PhraseCatalogFragment.Build("x", SourceArrangement(),
+        Assert.Null(PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "x", SourceArrangement(),
             [], [], [], []));
     }
 
@@ -123,7 +124,7 @@ public class PhraseCatalogFragmentTests : IDisposable
             new GuitarNote { Position = new FractionalPosition(162), StringIndex = 4, Fret = 5 }
         };
 
-        var fragment = PhraseCatalogFragment.Build("Riff", SourceArrangement(), notes, [], [], []);
+        var fragment = PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "Riff", SourceArrangement(), notes, [], [], []);
         var entry = RoundTrip(fragment!);
 
         Assert.Equal(FractionalPosition.Zero, entry.Payload.BasePosition);
@@ -143,7 +144,7 @@ public class PhraseCatalogFragmentTests : IDisposable
             }
         };
 
-        var entry = RoundTrip(PhraseCatalogFragment.Build("Triplet", SourceArrangement(), notes, [], [], [])!);
+        var entry = RoundTrip(PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "Triplet", SourceArrangement(), notes, [], [], [])!);
 
         var second = entry.Payload.Notes.Single(n => n.Fret == 5);
         Assert.Equal(0, second.Position.BeatId);
@@ -169,7 +170,7 @@ public class PhraseCatalogFragmentTests : IDisposable
             LinkNext = true
         };
 
-        var entry = RoundTrip(PhraseCatalogFragment.Build("Tech", SourceArrangement(), [note], [], [], [])!);
+        var entry = RoundTrip(PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "Tech", SourceArrangement(), [note], [], [], [])!);
 
         var read = Assert.Single(entry.Payload.Notes);
         Assert.Equal(2, read.StringIndex);
@@ -206,7 +207,7 @@ public class PhraseCatalogFragmentTests : IDisposable
         chord.ChordNotes.Add(new ChordNote { StringIndex = 4, Fret = 6 });
         chord.ChordNotes.Add(new ChordNote { StringIndex = 5, Fret = 5 });
 
-        var entry = RoundTrip(PhraseCatalogFragment.Build("Chord", source, [], [chord], [], [])!);
+        var entry = RoundTrip(PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "Chord", source, [], [chord], [], [])!);
 
         var read = Assert.Single(entry.Payload.Chords);
         var carried = entry.Payload.ChordTemplates[read.TemplateId];
@@ -231,7 +232,7 @@ public class PhraseCatalogFragmentTests : IDisposable
         for (var s = 0; s < 6; s++)
             chord.ChordNotes.Add(new ChordNote { StringIndex = s, Fret = s == 0 ? 1 : 3 });
 
-        var entry = RoundTrip(PhraseCatalogFragment.Build("F barre", source, [], [chord], [], [])!);
+        var entry = RoundTrip(PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "F barre", source, [], [chord], [], [])!);
 
         var carried = entry.Payload.ChordTemplates[entry.Payload.Chords[0].TemplateId];
         Assert.Equal(1, carried.Fingers[0]);
@@ -257,7 +258,7 @@ public class PhraseCatalogFragmentTests : IDisposable
         };
         var anchor = new FretAnchor(new FractionalPosition(4), 7, 5);
 
-        var entry = RoundTrip(PhraseCatalogFragment.Build("Power", source, [], [chord], [shape], [anchor])!);
+        var entry = RoundTrip(PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "Power", source, [], [chord], [shape], [anchor])!);
 
         var readShape = Assert.Single(entry.Payload.HandShapes);
         Assert.Equal(0, readShape.Position.BeatId);
@@ -286,7 +287,7 @@ public class PhraseCatalogFragmentTests : IDisposable
             TemplateId = -1, GhostMask = 1 << 5
         };
 
-        var fragment = PhraseCatalogFragment.Build("Grip", source, [], [chord], [shape], [])!;
+        var fragment = PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "Grip", source, [], [chord], [shape], [])!;
 
         var captured = Assert.Single(fragment.Arrangements);
         var level = Assert.Single(captured.Levels);
@@ -311,7 +312,7 @@ public class PhraseCatalogFragmentTests : IDisposable
         };
         var note = new GuitarNote { Position = FractionalPosition.Zero, StringIndex = 5, Fret = 3 };
 
-        var entry = RoundTrip(PhraseCatalogFragment.Build("Loose", SourceArrangement(), [note], [], [shape], [])!);
+        var entry = RoundTrip(PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "Loose", SourceArrangement(), [note], [], [shape], [])!);
 
         Assert.Empty(entry.Payload.HandShapes);
         Assert.Single(entry.Payload.Notes);
@@ -323,7 +324,7 @@ public class PhraseCatalogFragmentTests : IDisposable
         var source = SourceArrangement(capo: 3, strings: 7, tuning: "DROP_D");
         var note = new GuitarNote { Position = FractionalPosition.Zero, StringIndex = 6, Fret = 5 };
 
-        var entry = RoundTrip(PhraseCatalogFragment.Build("Seven", source, [note], [], [], [])!);
+        var entry = RoundTrip(PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "Seven", source, [note], [], [], [])!);
 
         Assert.Equal(3, entry.Source.Capo);
         Assert.Equal(7, entry.Source.StringCount);
@@ -343,7 +344,7 @@ public class PhraseCatalogFragmentTests : IDisposable
         foreach (var step in new[] { -4, -2, -2, -2, -2, -2 }) source.TuningPitches.Add(new TuningOffset(step));
         var note = new GuitarNote { Position = FractionalPosition.Zero, StringIndex = 0, Fret = 5 };
 
-        var entry = RoundTrip(PhraseCatalogFragment.Build("Odd", source, [note], [], [], [])!);
+        var entry = RoundTrip(PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "Odd", source, [note], [], [], [])!);
 
         Assert.Equal(new[] { -4, -2, -2, -2, -2, -2 }, entry.Source.TuningOffsets.ToArray());
     }
@@ -354,7 +355,7 @@ public class PhraseCatalogFragmentTests : IDisposable
         var note = new GuitarNote { Position = FractionalPosition.Zero, StringIndex = 5, Fret = 3 };
 
         var entry = RoundTrip(
-            PhraseCatalogFragment.Build("Chorus riff #2 (½ time)", SourceArrangement(), [note], [], [], [])!,
+            PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "Chorus riff #2 (½ time)", SourceArrangement(), [note], [], [], [])!,
             "chorus-riff-2");
 
         Assert.Equal("Chorus riff #2 (½ time)", entry.Name);
@@ -367,7 +368,7 @@ public class PhraseCatalogFragmentTests : IDisposable
         var source = SourceArrangement();
         var note = new GuitarNote { Position = new FractionalPosition(40), StringIndex = 5, Fret = 3 };
 
-        PhraseCatalogFragment.Build("Riff", source, [note], [], [], []);
+        PhraseCatalogFragment.Build(FixedChordNamingPolicy.Default, "Riff", source, [note], [], [], []);
 
         Assert.Equal(40, note.Position.BeatId);
         Assert.Empty(source.ChordTemplates);

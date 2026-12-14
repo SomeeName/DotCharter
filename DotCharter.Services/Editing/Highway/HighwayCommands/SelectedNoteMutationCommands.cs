@@ -21,15 +21,17 @@ namespace DotCharter.Services.Editing.Highway.HighwayCommands;
 ///             <c>eof_pro_guitar_fret_bitmask</c>.
 ///         </item>
 ///         <item>
-///             <b>Whole chord</b> — accent, ignore, pass-other-notes. Each has a
+///             <b>Whole chord</b> — accent, staccato, ignore, pass-other-notes. Each has a
 ///             <c>Chord</c>-level field that is the one the exporters read
-///             (<c>Chord.Accent</c>, <c>Chord.Ignore</c>,
+///             (<c>Chord.Accent</c>, <c>Chord.Staccato</c>, <c>Chord.Ignore</c>,
 ///             <c>Chord.PassOtherNotes</c>), each is what the inspector's "Whole
 ///             chord" row already writes, and <c>Chord</c> has no per-string
-///             <c>PassOtherNotes</c> at all. Writing the per-string
-///             <c>ChordNote.Accent</c>/<c>Ignore</c> instead would create state
-///             the .eof exporter rolls up, GP drops, and no visible control can
-///             show.
+///             <c>PassOtherNotes</c> at all. Accent and staccato write only the chord flag.
+///             Ignore writes the chord flag AND every string's flag to the same
+///             value (<c>Chord.AuthorWholeIgnore</c>): the Technique tab
+///             shows each string's own Ignore, and a toggle that left those off
+///             looked as if nothing happened, so the charter pressed again and
+///             flipped it back.
 ///         </item>
 ///         <item>
 ///             <b>Whole shape</b> — string up / down. Every chord note moves one
@@ -302,25 +304,44 @@ internal static class SelectedNoteMutationCommands
 
     public static IHighwayEditCommand ToggleLinkNext(SelectedSoundMutationTargets t) => PerString(t, s => s.LinkNext = !s.LinkNext);
 
-    public static IHighwayEditCommand ToggleVibrato(SelectedSoundMutationTargets t)
+    public static IHighwayEditCommand ToggleVibrato(SelectedSoundMutationTargets t) => PerString(t, s => SetVibrato(s, !s.Vibrato));
+
+    /// <summary>The editor's vibrato write: turning it off clears the depth too, so no depth is left under no vibrato.</summary>
+    public static void SetVibrato(IGuitarSound sound, bool on)
     {
-        return PerString(t, s =>
-        {
-            s.Vibrato = !s.Vibrato;
-            if (!s.Vibrato) s.VibratoStrength = 0;
-        });
+        sound.Vibrato = on;
+        if (!on) sound.VibratoStrength = 0;
     }
 
     public static IHighwayEditCommand ToggleTremolo(SelectedSoundMutationTargets t) => PerString(t, s => s.Tremolo = !s.Tremolo);
+
+    /// <summary>The left-hand tap mark, per string like tremolo (Rocksmith gets it as a hammer-on).</summary>
+    public static IHighwayEditCommand ToggleLeftHandTap(SelectedSoundMutationTargets t) => PerString(t, s => s.LeftHandTap = !s.LeftHandTap);
 
     public static IHighwayEditCommand TogglePicking(SelectedSoundMutationTargets t) => PerString(t, s => s.BassPicking = NextBassPicking(s.BassPicking));
 
     public static IHighwayEditCommand ToggleAccent(SelectedSoundMutationTargets t) => WholeChord(t, n => n.Accent = !n.Accent, c => c.Accent = !c.Accent);
 
+    public static IHighwayEditCommand ToggleStaccato(SelectedSoundMutationTargets t) =>
+        WholeChord(t, n => n.Staccato = !n.Staccato, c => c.Staccato = !c.Staccato);
+
+    /// <summary>The slide-in mark, per string: none, then from below, then from above, then none again.</summary>
+    public static IHighwayEditCommand ToggleSlideIn(SelectedSoundMutationTargets t) => PerString(t, s => s.SlideIn = NextSlideIn(s.SlideIn));
+
+    /// <summary>The slide-in a toggle moves to next: none → from below → from above → none.</summary>
+    public static SlideInDirection NextSlideIn(SlideInDirection current) => current switch
+    {
+        SlideInDirection.None => SlideInDirection.FromBelow,
+        SlideInDirection.FromBelow => SlideInDirection.FromAbove,
+        _ => SlideInDirection.None
+    };
+
     /// <summary>
     ///     AUTHORED WINS (§6.5): toggling <c>Ignore</c> from the highway clears
     ///     <c>IgnoreDerived</c> in the SAME mutation, exactly as the inspector
-    ///     chip does (<c>InspectorViewModel.OnNoteIgnoreChanged</c>).
+    ///     chip does (<c>InspectorViewModel.OnNoteIgnoreChanged</c>). On a chord
+    ///     the toggle also sets every string to the chord's new value
+    ///     (<c>Chord.AuthorWholeIgnore</c>).
     ///     <para>
     ///         What it costs, precisely. <c>ChartSpacingEnforcer.ApplyDerivedIgnore</c>
     ///         runs on every save and tells an authored flag from its own by
@@ -345,7 +366,7 @@ internal static class SelectedNoteMutationCommands
     {
         return WholeChord(t,
             n => { n.Ignore = !n.Ignore; n.IgnoreDerived = false; },
-            c => { c.Ignore = !c.Ignore; c.IgnoreDerived = false; });
+            c => c.AuthorWholeIgnore(!c.Ignore));
     }
 
     public static IHighwayEditCommand TogglePassOtherNotes(SelectedSoundMutationTargets t)
@@ -377,14 +398,7 @@ internal static class SelectedNoteMutationCommands
 
     public static IHighwayEditCommand ToggleLinkNextGroup(SelectedSoundMutationTargets t) => PerStringGroup(t, first => !first.LinkNext, (s, v) => s.LinkNext = v);
 
-    public static IHighwayEditCommand ToggleVibratoGroup(SelectedSoundMutationTargets t)
-    {
-        return PerStringGroup(t, first => !first.Vibrato, (s, v) =>
-        {
-            s.Vibrato = v;
-            if (!v) s.VibratoStrength = 0;
-        });
-    }
+    public static IHighwayEditCommand ToggleVibratoGroup(SelectedSoundMutationTargets t) => PerStringGroup(t, first => !first.Vibrato, SetVibrato);
 
     public static IHighwayEditCommand ToggleTremoloGroup(SelectedSoundMutationTargets t) => PerStringGroup(t, first => !first.Tremolo, (s, v) => s.Tremolo = v);
 
@@ -402,7 +416,7 @@ internal static class SelectedNoteMutationCommands
     {
         return WholeChordGroup(t, n => n.Ignore, c => c.Ignore,
             (n, v) => { n.Ignore = v; n.IgnoreDerived = false; },
-            (c, v) => { c.Ignore = v; c.IgnoreDerived = false; });
+            (c, v) => c.AuthorWholeIgnore(v));
     }
 
     public static IHighwayEditCommand TogglePassOtherNotesGroup(SelectedSoundMutationTargets t)

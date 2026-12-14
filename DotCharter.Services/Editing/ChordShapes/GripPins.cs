@@ -19,6 +19,18 @@ public static class GripPins
     public static IReadOnlyList<ChordTemplate> Unpinned(Arrangement arrangement) =>
         [.. arrangement.ChordTemplates.Where(IsUnpinnedFingered)];
 
+    /// <summary>Whether a shape's pin can change: a ghost grip is pinned by definition, so its pin never moves.</summary>
+    public static bool CanToggle(ChordTemplate template) => template.GhostMask == 0;
+
+    /// <summary>
+    ///     A card's Pin grip: the one undo step that pins or unpins <paramref name="template" /> in place, or null when
+    ///     it is a ghost grip, not one of the arrangement's shapes, or already so.
+    /// </summary>
+    public static IChartAction? SetPinned(Arrangement arrangement, ChordTemplate template, bool pinned) =>
+        !CanToggle(template) || template.Pinned == pinned || !arrangement.ChordTemplates.Any(t => ReferenceEquals(t, template))
+            ? null
+            : new SetTemplatePinnedAction(template, pinned);
+
     /// <summary>The one undo step that pins them all, or null when none is left.</summary>
     public static IChartAction? PinAll(Arrangement arrangement)
     {

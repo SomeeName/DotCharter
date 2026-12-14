@@ -8,9 +8,10 @@ namespace DotCharter.UI.Controls;
 ///         <c>MinimapOverviewControl.DrawViewport</c> derived it as
 ///         <c>minimapWidth / PixelsPerMs</c>, which is only the same number
 ///         while the two controls happen to be the same width — and they are
-///         not: the song map strip spends its first 118 px on the SONG MAP
-///         caption cell (<c>MainWindow.axaml</c>), so the box was drawn
-///         <c>118 / PixelsPerMs</c> ms too NARROW at every zoom, and grew
+///         not: the song map strip spends its first
+///         <c>TimelineGutterMetrics.Width</c> px on the SONG MAP caption cell
+///         (<c>MainWindow.axaml</c>), so the box was drawn that width over
+///         <c>PixelsPerMs</c> ms too NARROW at every zoom, and grew
 ///         relatively worse the more the window was shrunk. Any second host
 ///         (a docked or floating map, a narrower Fire panel) makes it worse
 ///         again. <c>ChartRenderer</c> already publishes the real width to

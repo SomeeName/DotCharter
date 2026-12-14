@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using System.Collections.ObjectModel;
 using DotCharter.Core.Domain.Events;
 using DotCharter.Core.Domain.Primitives;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Timing;
 using DotCharter.Services.Editing.Anchors;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Tone.Infrastructure.Configuration;

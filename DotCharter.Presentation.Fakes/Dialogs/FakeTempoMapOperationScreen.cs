@@ -34,8 +34,16 @@ public sealed class FakeTempoMapOperationScreen : FakeDialog<bool>, ITempoMapOpe
         new(FakeVariantNames.Empty, Empty),
         new(FakeVariantNames.LongText, LongText),
         new(FakeVariantNames.Full, Full),
-        new(AtPlayheadVariant, AtPlayhead)
+        new(AtPlayheadVariant, AtPlayhead),
+        new(FirstBeatVariant, FirstBeat)
     ];
+
+    /// <summary>The variant open on Put the first beat at.</summary>
+    public const string FirstBeatVariant = "FirstBeat";
+
+    public static FakeTempoMapOperationScreen FirstBeat() =>
+        new("Start & end", "Adds or cuts silence at the start so the first downbeat lands exactly at this time.",
+            "First beat at (seconds)", 10, 600, "0.###", TempoMapOperation.PutFirstBeatAt);
 
     /// <summary>The variant opened for Insert measures at playhead: one verb, no choice row.</summary>
     public const string AtPlayheadVariant = "AtPlayhead";
@@ -69,7 +77,8 @@ public sealed class FakeTempoMapOperationScreen : FakeDialog<bool>, ITempoMapOpe
         new(TempoMapOperation.AddSilenceAtStart, "Add silence at beginning"),
         new(TempoMapOperation.AddSilenceAtEnd, "Add silence at end"),
         new(TempoMapOperation.AddMeasuresAtStart, "Add measures at start"),
-        new(TempoMapOperation.AddMeasuresAtEnd, "Add measures at end")
+        new(TempoMapOperation.AddMeasuresAtEnd, "Add measures at end"),
+        new(TempoMapOperation.PutFirstBeatAt, "Put the first beat at…")
     ];
 
     public bool ShowsChoices { get; } = true;

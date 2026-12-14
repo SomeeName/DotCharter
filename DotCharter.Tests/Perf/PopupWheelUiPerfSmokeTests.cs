@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Tone.UI.Controls.Fire;
 
@@ -26,13 +25,13 @@ public sealed class PopupWheelUiPerfSmokeTests
         OnUi(() => OnAPage(new ComboBox { ItemsSource = Enumerable.Range(0, items).Select(i => $"Item {i}").ToList(), SelectedIndex = 1, Width = 200 }, (combo, page, window) =>
         {
             combo.IsDropDownOpen = true;
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var row = combo.ContainerFromIndex(1)!;
             var own = row.GetVisualAncestors().OfType<ScrollViewer>().First();
             foreach (var direction in new[] { 1, -1, -1 }) Wheel(window, own, direction);
             Assert.Equal(items > 10, own.Offset.Y > 1);
             own.Offset = new Vector(0, own.Extent.Height);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Wheel(window, own, -1);
             Assert.True(combo.IsDropDownOpen);
             Assert.Equal(PageOffset, page.Offset.Y);
@@ -54,11 +53,11 @@ public sealed class PopupWheelUiPerfSmokeTests
                 Wheel(window, inner, -1);
                 Assert.True(inner.Offset.Y > 1 && outer.Offset.Y == 0, $"inner {inner.Offset.Y}, outer {outer.Offset.Y}");
                 inner.Offset = new Vector(0, 80);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Wheel(window, inner, -1);
                 Assert.True(outer.Offset.Y > 1, "a notch the inner scroller could not use did not reach the outer one in the same pop-up");
                 outer.Offset = new Vector(0, outer.Extent.Height);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Wheel(window, outer, -1);
                 Assert.Equal(PageOffset, page.Offset.Y);
             });
@@ -109,7 +108,7 @@ public sealed class PopupWheelUiPerfSmokeTests
             OnAPage(button, (_, _, window) =>
             {
                 ToolTip.SetIsOpen(button, true);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 PointerWheelEventArgs? seen = null;
                 tip.AddHandler(InputElement.PointerWheelChangedEvent, (_, e) => seen = e);
                 Wheel(window, tip, -1);
@@ -131,17 +130,17 @@ public sealed class PopupWheelUiPerfSmokeTests
         var target = hitTarget ?? over;
         Point At() => over.TranslatePoint(new Point(over.Bounds.Width / 2, over.Bounds.Height / 2), window)!.Value;
         Visual? Hit() => window.InputHitTest(At()) as Visual;
-        Settle(window);
+        HeadlessSettle.Settle(window);
         RenderQuiescence.WaitUntil(
             () => Hit() is { } hit && (hit == target || target.IsVisualAncestorOf(hit)),
             () =>
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             },
             () => $"the pointer is over {Hit()?.GetType().Name ?? "nothing"}, not {target.GetType().Name}.");
         window.MouseWheel(At(), new Vector(0, direction));
-        Settle(window);
+        HeadlessSettle.Settle(window);
     }
 
     /// <summary>Puts <paramref name="control" /> in the middle of a long page scrolled to <see cref="PageOffset" />.</summary>
@@ -155,9 +154,9 @@ public sealed class PopupWheelUiPerfSmokeTests
         window.Show();
         try
         {
-            Settle(window);
+            HeadlessSettle.Settle(window);
             page.Offset = new Vector(0, PageOffset);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(PageOffset, page.Offset.Y);
             act(control, page, window);
         }
@@ -176,17 +175,10 @@ public sealed class PopupWheelUiPerfSmokeTests
         OnAPage(panel, (_, page, window) =>
         {
             popup.IsOpen = true;
-            Settle(window);
+            HeadlessSettle.Settle(window);
             act(page, window);
         });
     }
 
     private static Task OnUi(Action act) => HeadlessSessionFixture.Dispatch(act, CancellationToken.None);
-
-    private static void Settle(Window window)
-    {
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
-        Dispatcher.UIThread.RunJobs();
-    }
 }

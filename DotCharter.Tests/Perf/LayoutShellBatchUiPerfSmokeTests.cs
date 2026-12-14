@@ -33,7 +33,7 @@ public sealed class LayoutShellBatchUiPerfSmokeTests
                 // The bound name of a long arrangement, as the chip shows it.
                 var name = NarrowWidthLayout.Named<TextBlock>(view, "TracksArrangementName");
                 name.Text = "Lead Guitar (Extended Arrangement)";
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
 
                 var scroller = NarrowWidthLayout.Named<ScrollViewer>(view, "CoreRailScroller");
                 var chip = NarrowWidthLayout.Named<Button>(view, "TracksFlyoutButton");
@@ -63,7 +63,7 @@ public sealed class LayoutShellBatchUiPerfSmokeTests
             try
             {
                 window.Show();
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var labels = new[] { "MixLabel", "TempoLabel", "ToolsLabel", "TracksLabel" }
                     .Select(n => NarrowWidthLayout.Named<TextBlock>(view, n)).ToArray();
                 Assert.All(labels, l => Assert.True(l.IsVisible, $"{l.Name} is hidden at 1600 px before any resize."));
@@ -75,11 +75,11 @@ public sealed class LayoutShellBatchUiPerfSmokeTests
                 Assert.True(view.Bounds.Width > 0 && view.Bounds.Height > 0, "the toolbar measured empty.");
 
                 window.Width = 560;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Contains(labels, l => !l.IsVisible);
 
                 window.Width = 1600;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.All(labels, l => Assert.True(l.IsVisible, $"{l.Name} stayed hidden after the window grew back (#474)."));
             }
             finally
@@ -98,7 +98,7 @@ public sealed class LayoutShellBatchUiPerfSmokeTests
             try
             {
                 window.Show();
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var shell = (SettingsShellView)host.ViewOf(typeof(ISettingsShellScreen))!;
                 var placeholder = NarrowWidthLayout.Named<TextBlock>(shell, "SettingsSearchPlaceholder");
                 var badge = NarrowWidthLayout.Named<Border>(shell, "SettingsSearchShortcut");
@@ -126,7 +126,7 @@ public sealed class LayoutShellBatchUiPerfSmokeTests
             try
             {
                 window.Show();
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var app = Application.Current!;
                 var clone = NarrowWidthLayout.Named<RadioButton>(panel, "PreviewTargetClone");
                 Assert.False(clone.IsChecked == true, "the unchecked case is the one that vanishes");
@@ -159,18 +159,18 @@ public sealed class LayoutShellBatchUiPerfSmokeTests
                 window.Show();
                 rig.Vm.Open();
                 rig.Vm.IsCharter = true;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var roles = view.GetVisualDescendants().OfType<RadioButton>().Where(r => r.GroupName == "OnboardingRole").ToList();
                 Assert.Equal(2, roles.Count);
                 Assert.Equal([true, false], roles.Select(r => r.IsChecked == true).ToArray());
 
                 rig.Vm.IsCharter = false;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal([false, true], roles.Select(r => r.IsChecked == true).ToArray());
                 Assert.True(rig.Vm.IsPlayer);
 
                 rig.Vm.IsCharter = true;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal([true, false], roles.Select(r => r.IsChecked == true).ToArray());
             }
             finally
@@ -196,11 +196,11 @@ public sealed class LayoutShellBatchUiPerfSmokeTests
             try
             {
                 window.Show();
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 if (dataContextAfterAttach)
                 {
                     view.DataContext = rig.Vm;
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                 }
 
                 var roles = view.GetVisualDescendants().OfType<RadioButton>().Where(r => r.GroupName == "OnboardingRole").ToList();
@@ -209,18 +209,18 @@ public sealed class LayoutShellBatchUiPerfSmokeTests
 
                 // The user picks the other card: the view model follows and exactly one stays checked.
                 roles[charter ? 1 : 0].IsChecked = true;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(!charter, rig.Vm.IsCharter);
                 Assert.Equal([!charter, charter], roles.Select(r => r.IsChecked == true).ToArray());
 
                 // ...and back, then the view model flips it from its side.
                 roles[charter ? 0 : 1].IsChecked = true;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(charter, rig.Vm.IsCharter);
                 Assert.Equal([charter, !charter], roles.Select(r => r.IsChecked == true).ToArray());
 
                 rig.Vm.IsCharter = !charter;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal([!charter, charter], roles.Select(r => r.IsChecked == true).ToArray());
             }
             finally

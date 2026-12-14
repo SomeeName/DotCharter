@@ -132,6 +132,44 @@ public sealed class AudioSilenceSplicerTests : IDisposable
         Assert.True(File.Exists(drums));
     }
 
+    /// <summary>#1456: a negative lead cuts that much off the front of a WAVE song and its stems.</summary>
+    [Fact]
+    public async Task A_negative_lead_cuts_the_front_of_a_wave_song_and_its_stems()
+    {
+        var song = Write("song.wav", Wav(50));
+        var drums = Write(Path.Combine("stems", "drums.wav"), Wav(50));
+        var splicer = new AudioSilenceSplicer(null, null, null,
+            resolveFfmpeg: () => throw new InvalidOperationException("a WAVE needs no ffmpeg"));
+
+        var result = await splicer.SpliceAsync(
+            new SilenceSpliceRequest(song, [new SilenceSpliceFile("drums", drums)], _dir, -0.3, 0),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal((50 - 30) * 2, DataLength(result.AudioPath!));
+        Assert.Equal((50 - 30) * 2, DataLength(result.Stems[0].Path));
+    }
+
+    /// <summary>#1456: a compressed song is cut through ffmpeg, starting what is left at 0:00.</summary>
+    [Fact]
+    public async Task A_negative_lead_cuts_a_compressed_song_through_ffmpeg()
+    {
+        var song = Write("song.mp3", [1, 2, 3]);
+        var calls = new List<IReadOnlyList<string>>();
+        var splicer = new AudioSilenceSplicer(null, null, null, () => "ffmpeg.exe", (_, args) =>
+        {
+            calls.Add(args);
+            File.WriteAllBytes(args[^1], [9]);
+            return true;
+        });
+
+        var result = await splicer.SpliceAsync(new SilenceSpliceRequest(song, [], _dir, -0.37, 0),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded);
+        Assert.Contains("atrim=start=0.37,asetpts=PTS-STARTPTS", Assert.Single(calls));
+    }
+
     [Fact]
     public async Task A_compressed_song_is_re_encoded_through_ffmpeg_with_the_bake_filter()
     {

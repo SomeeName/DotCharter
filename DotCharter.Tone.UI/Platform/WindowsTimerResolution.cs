@@ -53,7 +53,7 @@ internal static class WindowsTimerResolution
 
     /// <summary>Release the raise on shutdown. Best-effort — the OS drops the
     /// period on process exit regardless, which covers the hard-terminate path
-    /// (<c>App.TerminateNow</c>) where this never runs.</summary>
+    /// (<c>AppShutdown.TerminateNow</c>) where this never runs.</summary>
     public static void Release()
     {
         if (!_raised) return;

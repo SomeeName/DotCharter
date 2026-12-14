@@ -88,36 +88,37 @@ public sealed class OutputLatencyCacheTests
     [Fact]
     public void EstimatedOutputLatencyMs_ReadsThroughTheCache_AndReconfigureInvalidatesIt()
     {
-        var playhead = Source("JuceAudioPlaybackService.Playhead.cs");
-        Assert.Contains("Engine.PlayheadReadback.EstimateOutputLatency(_engine, _latencyCache", playhead);
+        var playhead = Source(Path.Combine("Engine", "TransportClock.cs"));
+        Assert.Contains("PlayheadReadback.EstimateOutputLatency(_host.Current, _latencyCache", playhead);
         var readback = Source(Path.Combine("Engine", "PlayheadReadback.cs"));
         var getter = Body(readback, "internal static double EstimateOutputLatency");
         Assert.Contains("cache.TryGet(eng, now, out var cached)", getter);
         Assert.Contains("cache.Store(eng, now, ms)", getter);
 
-        var config = Source("JuceAudioPlaybackService.EngineConfig.cs");
+        var config = Source(Path.Combine("Engine", "AudioEngineHost.cs"));
         var reconfigure = config.IndexOf("engine.Reconfigure(sr, buf, outDev, inDev);", StringComparison.Ordinal);
         Assert.True(reconfigure >= 0, "the in-place Reconfigure call has moved — repoint this lint");
         var after = config.Substring(reconfigure, 400);
-        Assert.Contains("AfterDeviceChangedInPlace(engine);", after);
-        Assert.Contains("_latencyCache.Invalidate();", Body(config, "private void AfterDeviceChangedInPlace"));
+        Assert.Contains("afterChangedInPlace(engine);", after);
+        var root = Source("JuceAudioPlaybackService.cs");
+        Assert.Contains("_host.TryReconfigureInPlace(cfg, allowReplaceFallback, AfterDeviceChangedInPlace)", root);
+        Assert.Contains("_latencyCache.Invalidate();", Body(root, "private void AfterDeviceChangedInPlace"));
         // The watchdog's in-place reopen after a replug runs the same refresh.
-        var watchdog = Source("JuceAudioPlaybackService.DeviceWatchdog.cs");
+        var watchdog = Source("AudioDeviceWatchdog.cs");
         Assert.Contains("AfterDeviceChangedInPlace(engine);", Body(watchdog, "private JuceDeviceReopenResult TryReopenDeviceInPlace"));
     }
 
     [Fact]
     public void ThePositionClock_IsAThreadingTimer_NotATimersTimer()
     {
-        var root = Source("JuceAudioPlaybackService.cs");
-        Assert.Contains("private readonly System.Threading.Timer _positionTimer;", root);
-        Assert.Contains("new System.Threading.Timer(static state => ((JuceAudioPlaybackService)state!).PositionTick()", root);
-        Assert.DoesNotContain("_positionTimer.Elapsed", root);
+        var transport = Source(Path.Combine("Engine", "TransportClock.cs"));
+        Assert.Contains("private readonly Timer _positionTimer;", transport);
+        Assert.Contains("new Timer(static state => ((TransportClock)state!).PositionTick()", transport);
+        Assert.DoesNotContain("_positionTimer.Elapsed", transport);
 
-        // Start/stop go through Change(), from the transport verbs.
-        var transport = Source("JuceAudioPlaybackService.Transport.cs");
+        // Start/stop go through Change(), from the transport verbs and the dispose.
         Assert.Single(Regex.Matches(transport, @"StartPositionTimer\(\);"));
-        Assert.Equal(2, Regex.Matches(transport, @"StopPositionTimer\(\);").Count);
+        Assert.Equal(4, Regex.Matches(transport, @"StopPositionTimer\(\);").Count);
     }
 
     private static string Body(string source, string signature)

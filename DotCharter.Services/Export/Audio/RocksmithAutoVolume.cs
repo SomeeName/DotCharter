@@ -53,7 +53,7 @@ public static class RocksmithAutoVolume
 
         var peak = 0f;
         foreach (var sample in samples) peak = Math.Max(peak, Math.Abs(sample));
-        var headroom = -20 * Math.Log10(peak);
+        var headroom = -DbMath.ToDb(peak, double.NegativeInfinity);
         return Math.Min(gain, Math.Floor(headroom * 10) / 10);
     }
 

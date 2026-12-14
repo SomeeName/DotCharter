@@ -40,16 +40,16 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         {
             var split = NarrowWidthLayout.Named<Grid>(window, "MainSplitGrid");
             split.RowDefinitions[2].Height = new GridLength(7, GridUnitType.Star);
-            NarrowWidthLayout.Settle(window);
-            vm.IsInspectorVisible = false;
-            vm.IsPreviewVisible = false;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
+            vm.Panels.IsInspectorVisible = false;
+            vm.Panels.IsPreviewVisible = false;
+            HeadlessSettle.Settle(window);
             Assert.Equal(0, split.RowDefinitions[2].Height.Value);
 
-            vm.ApplyLayoutReset();
-            NarrowWidthLayout.Settle(window);
+            vm.Panels.ApplyLayoutReset();
+            HeadlessSettle.Settle(window);
 
-            Assert.True(vm.IsBottomDockVisible);
+            Assert.True(vm.Panels.IsBottomDockVisible);
             Assert.Equal(EditorSplitDefaults.DockRow, split.RowDefinitions[2].Height);
         }), CancellationToken.None);
 
@@ -92,9 +92,9 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
 
             // What the GridSplitter writes on a drag.
             insp.ColumnDefinitions[0].Width = new GridLength(600, GridUnitType.Pixel);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             window.Width = 2400;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             Assert.Equal(600, insp.ColumnDefinitions[0].Width.Value);
         }), CancellationToken.None);
@@ -112,16 +112,16 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
             Assert.Equal(600, insp.ColumnDefinitions[0].Width.Value);
 
             window.Width = NarrowWindowPx;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.True(insp.ColumnDefinitions[0].Width.Value < 600,
                 $"the Inspector stayed {insp.ColumnDefinitions[0].Width.Value:0} px in a {insp.Bounds.Width:0} px grid");
 
             window.Width = 1920;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(600, insp.ColumnDefinitions[0].Width.Value);
 
             window.Width = NarrowWindowPx;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             PersistOnClose(window);
             Assert.Equal(600, vm.AppConfig.LayoutInspectorWidth);
         }), CancellationToken.None);
@@ -133,7 +133,7 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         {
             var insp = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
             window.Width = NarrowWindowPx;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             // What the GridSplitter raises and writes on a drag.
             var inspectorPx = insp.ColumnDefinitions[0].Width.Value - 40;
@@ -141,7 +141,7 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
                 () => insp.ColumnDefinitions[0].Width = new GridLength(inspectorPx, GridUnitType.Pixel));
 
             window.Width = 1920;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(inspectorPx, insp.ColumnDefinitions[0].Width.Value);
 
             PersistOnClose(window);
@@ -163,21 +163,21 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
             sheet.RowDefinitions[2].Height = new GridLength(5, GridUnitType.Star);
             insp.ColumnDefinitions[1].Width = new GridLength(19);
             dock.MinWidth = 470;
-            vm.IsGameplayPresentation = true;
+            vm.Panels.IsGameplayPresentation = true;
             try
             {
-                Assert.True(vm.ResetLayoutCommand.CanExecute(null));
-                Assert.Null(vm.EditingAvailability.ReasonFor(vm.ResetLayoutCommand));
-                vm.ConfirmLayoutResetAsync = () => Task.FromResult(true);
-                vm.ResetLayoutCommand.ExecuteAsync(null).GetAwaiter().GetResult();
-                NarrowWidthLayout.Settle(window);
+                Assert.True(vm.Panels.ResetLayoutCommand.CanExecute(null));
+                Assert.Null(vm.EditingAvailability.ReasonFor(vm.Panels.ResetLayoutCommand));
+                vm.Panels.ConfirmLayoutResetAsync = () => Task.FromResult(true);
+                vm.Panels.ResetLayoutCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+                HeadlessSettle.Settle(window);
             }
             finally
             {
-                vm.IsGameplayPresentation = false;
+                vm.Panels.IsGameplayPresentation = false;
             }
 
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(new GridLength(1, GridUnitType.Star), insp.ColumnDefinitions[0].Width);
             Assert.Equal(new GridLength(2, GridUnitType.Star), insp.ColumnDefinitions[2].Width);
             Assert.Equal(new GridLength(6), insp.ColumnDefinitions[1].Width);
@@ -187,7 +187,7 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
             Assert.Equal(new GridLength(1, GridUnitType.Star), sheet.RowDefinitions[2].Height);
             Assert.Equal(320, dock.MinWidth);
             var floors = EditorRowFloors.For(main.Bounds.Height,
-                TimelineAreaMinHeight.For(vm.IsSheetMusicVisible, vm.IsMinimapShown, false), true);
+                TimelineAreaMinHeight.For(vm.Panels.IsSheetMusicVisible, vm.Panels.IsMinimapShown, false), true);
             Assert.Equal(floors.TopAreaMinPx, main.RowDefinitions[0].MinHeight);
             Assert.Equal(floors.TimelineRowMinPx, sheet.RowDefinitions[2].MinHeight);
             PersistOnClose(window);
@@ -203,30 +203,30 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
     public Task ResetLayoutDuringARun_WithHiddenPanes_KeepsBothPanesVisible(bool inspector, bool preview) =>
         HeadlessSessionFixture.Dispatch(() => WithShell(WideRestore, (window, vm) =>
         {
-            vm.IsInspectorVisible = inspector;
-            vm.IsPreviewVisible = preview;
-            vm.IsSheetMusicVisible = true;
-            vm.IsStemMixerVisible = inspector;
-            vm.IsPhraseCatalogVisible = inspector;
-            NarrowWidthLayout.Settle(window);
-            vm.IsGameplayPresentation = true;
+            vm.Panels.IsInspectorVisible = inspector;
+            vm.Panels.IsPreviewVisible = preview;
+            vm.Panels.IsSheetMusicVisible = true;
+            vm.Panels.IsStemMixerVisible = inspector;
+            vm.Panels.IsPhraseCatalogVisible = inspector;
+            HeadlessSettle.Settle(window);
+            vm.Panels.IsGameplayPresentation = true;
             try
             {
-                vm.ConfirmLayoutResetAsync = () => Task.FromResult(true);
-                vm.ResetLayoutCommand.ExecuteAsync(null).GetAwaiter().GetResult();
-                NarrowWidthLayout.Settle(window);
+                vm.Panels.ConfirmLayoutResetAsync = () => Task.FromResult(true);
+                vm.Panels.ResetLayoutCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+                HeadlessSettle.Settle(window);
             }
             finally
             {
-                vm.IsGameplayPresentation = false;
+                vm.Panels.IsGameplayPresentation = false;
             }
 
-            NarrowWidthLayout.Settle(window);
-            Assert.True(vm.IsInspectorVisible, "run end hid the reset Inspector");
-            Assert.True(vm.IsPreviewVisible, "run end hid the reset Preview");
-            Assert.True(vm.IsSheetMusicVisible);
-            Assert.Equal(inspector, vm.IsStemMixerVisible);
-            Assert.Equal(inspector, vm.IsPhraseCatalogVisible);
+            HeadlessSettle.Settle(window);
+            Assert.True(vm.Panels.IsInspectorVisible, "run end hid the reset Inspector");
+            Assert.True(vm.Panels.IsPreviewVisible, "run end hid the reset Preview");
+            Assert.True(vm.Panels.IsSheetMusicVisible);
+            Assert.Equal(inspector, vm.Panels.IsStemMixerVisible);
+            Assert.Equal(inspector, vm.Panels.IsPhraseCatalogVisible);
             var split = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
             var dock = NarrowWidthLayout.Named<Dock.Avalonia.Controls.DockControl>(window, "BottomDock");
             var highway = NarrowWidthLayout.Named<ContentControl>(window, "Preview3DSlot");
@@ -260,7 +260,7 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
             var splitter = NarrowWidthLayout.Named<GridSplitter>(window, "InspectorPreviewSplitter");
             splitter.RaiseEvent(new VectorEventArgs { RoutedEvent = Thumb.DragStartedEvent });
             column.Width = new GridLength(720);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             switch (abandon)
             {
                 case "detach":
@@ -276,11 +276,11 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
                     grid.IsVisible = true;
                     break;
                 case "reset":
-                    vm.ApplyLayoutReset();
+                    vm.Panels.ApplyLayoutReset();
                     break;
                 case "run":
-                    vm.IsGameplayPresentation = true;
-                    vm.IsGameplayPresentation = false;
+                    vm.Panels.IsGameplayPresentation = true;
+                    vm.Panels.IsGameplayPresentation = false;
                     break;
                 case "deactivate":
                     var method = typeof(WindowBase).GetMethod("HandleDeactivated", BindingFlags.NonPublic | BindingFlags.Instance)
@@ -290,7 +290,7 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
             }
 
             window.Width = NarrowWindowPx;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.True(column.ActualWidth is > 0 and < 720);
             var layout = typeof(MainWindow).GetField("_layout", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window)!;
             var width = (SideColumnWidth)typeof(MainWindowLayoutController)
@@ -300,7 +300,7 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
             // A late completion must not turn cancellation into a committed drag.
             splitter.RaiseEvent(new VectorEventArgs { RoutedEvent = Thumb.DragCompletedEvent });
             window.Width = 1920;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             if (abandon == "reset")
                 Assert.Equal(new GridLength(1, GridUnitType.Star), column.Width);
             else
@@ -326,12 +326,12 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         {
             var insp = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
             window.Width = NarrowWindowPx;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.True(insp.ColumnDefinitions[0].Width.Value < 600, "the window did not narrow the Inspector");
 
             Drag(window, "InspectorPreviewSplitter", () => { });
             window.Width = 1920;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             Assert.Equal(600, insp.ColumnDefinitions[0].Width.Value);
         }), CancellationToken.None);
@@ -346,7 +346,7 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         {
             var insp = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
             window.Width = NarrowWindowPx;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var inspectorPx = insp.ColumnDefinitions[0].Width.Value;
             Assert.True(inspectorPx < 600, $"the window did not narrow the column ({inspectorPx:0})");
 
@@ -354,7 +354,7 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
                 () => insp.ColumnDefinitions[0].Width = new GridLength(inspectorPx - 20, GridUnitType.Pixel),
                 () => insp.ColumnDefinitions[0].Width = new GridLength(inspectorPx, GridUnitType.Pixel));
             window.Width = 1920;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             Assert.Equal(600, insp.ColumnDefinitions[0].Width.Value);
         }), CancellationToken.None);
@@ -372,27 +372,27 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         {
             var insp = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
             window.Width = startWidth;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             try
             {
-                vm.IsGameplayPresentation = true;
-                NarrowWidthLayout.Settle(window);
+                vm.Panels.IsGameplayPresentation = true;
+                HeadlessSettle.Settle(window);
                 window.Width = endWidth;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
             }
             finally
             {
-                vm.IsGameplayPresentation = false;
+                vm.Panels.IsGameplayPresentation = false;
             }
 
             // The end itself re-fits, before any layout pass: before this the only re-fit was the
             // grid's next resize.
             Assert.Equal(Fitted(), insp.ColumnDefinitions[0].Width.Value, 0.5);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(Fitted(), insp.ColumnDefinitions[0].Width.Value, 0.5);
 
             window.Width = 1920;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(600, insp.ColumnDefinitions[0].Width.Value);
 
             // The preferred 600 px as far as the grid, as it is laid out now, lets it show.
@@ -413,23 +413,23 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
             Assert.Equal(600, insp.ColumnDefinitions[0].Width.Value);
             try
             {
-                vm.IsGameplayPresentation = true;
-                NarrowWidthLayout.Settle(window);
+                vm.Panels.IsGameplayPresentation = true;
+                HeadlessSettle.Settle(window);
                 Assert.Equal(0, insp.ColumnDefinitions[0].Width.Value);
 
                 window.Width = NarrowWindowPx;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(0, insp.ColumnDefinitions[0].Width.Value);
                 window.Width = 1920;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(0, insp.ColumnDefinitions[0].Width.Value);
             }
             finally
             {
-                vm.IsGameplayPresentation = false;
+                vm.Panels.IsGameplayPresentation = false;
             }
 
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(600, insp.ColumnDefinitions[0].Width.Value);
         }), CancellationToken.None);
 
@@ -442,13 +442,13 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         HeadlessSessionFixture.Dispatch(() => WithShell(WideRestore, (window, vm) =>
         {
             var insp = NarrowWidthLayout.Named<Grid>(window, "InspectorSplitGrid");
-            vm.ApplyLayoutReset();
-            NarrowWidthLayout.Settle(window);
+            vm.Panels.ApplyLayoutReset();
+            HeadlessSettle.Settle(window);
 
             window.Width = NarrowWindowPx;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             window.Width = 1920;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             Assert.Equal(new GridLength(1, GridUnitType.Star), insp.ColumnDefinitions[0].Width);
             Assert.Equal(new GridLength(2, GridUnitType.Star), insp.ColumnDefinitions[2].Width);
@@ -465,7 +465,7 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         foreach (var move in moves)
         {
             move();
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
         }
 
         splitter.RaiseEvent(new VectorEventArgs { RoutedEvent = Thumb.DragCompletedEvent, Vector = default });
@@ -511,11 +511,11 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         var cfg = vm.AppConfig;
         var saved = (cfg.WindowMaximized, cfg.WindowWidth, cfg.WindowHeight,
             cfg.LayoutInspectorWidth, cfg.DockLayout);
-        vm.IsGameplayPresentation = false;
+        vm.Panels.IsGameplayPresentation = false;
         vm.SelectedMainTabIndex = 0;
-        vm.IsInspectorVisible = true;
-        vm.IsPreviewVisible = true;
-        vm.IsSheetMusicVisible = false;
+        vm.Panels.IsInspectorVisible = true;
+        vm.Panels.IsPreviewVisible = true;
+        vm.Panels.IsSheetMusicVisible = false;
         var previous = (state.ActiveProject, state.ActiveArrangement);
         NarrowWidthLayout.SeedSong(state);
         configure(cfg);
@@ -526,7 +526,7 @@ public sealed class LayoutResetRestoreUiPerfSmokeTests
         {
             window.Show();
             Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             body(window, vm);
         }
         finally

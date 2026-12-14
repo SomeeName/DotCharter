@@ -47,7 +47,7 @@ public partial class DiagnosticsWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(DiagnosticsViewModel.StartupBarColumns)) ApplyStartupBar();
+        if (e.PropertyName == nameof(DiagnosticsViewModel.StartupBarWeights)) ApplyStartupBar();
     }
 
     private void ApplyStartupBar()
@@ -56,12 +56,12 @@ public partial class DiagnosticsWindow : Window
         var bar = this.FindControl<Grid>("StartupBar");
         if (bar == null) return;
 
-        var weights = vm.StartupBarColumns;
+        var weights = vm.StartupBarWeights;
         if (weights.Count == 0) return;
 
         // Assigned column by column: replacing the collection would orphan the
         // seven declared Borders, which address their columns by INDEX.
         for (var i = 0; i < bar.ColumnDefinitions.Count && i < weights.Count; i++)
-            bar.ColumnDefinitions[i].Width = weights[i].Width;
+            bar.ColumnDefinitions[i].Width = new GridLength(weights[i], GridUnitType.Star);
     }
 }

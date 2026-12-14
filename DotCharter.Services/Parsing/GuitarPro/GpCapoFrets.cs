@@ -30,7 +30,7 @@ internal static class GpCapoFrets
     /// <summary>
     ///     Highest fret an absolute fret number may reach. The chart model's
     ///     fret ceiling: <c>RefretOptions.MaxFret</c>, the GP importers' own
-    ///     slide/trill clamps and <c>GpPostProcessor.MaterializeSlideIns</c> all
+    ///     slide/trill clamps and <c>GpPostProcessor.MarkSlideIns</c> (the start fret is built at export, <c>RocksmithSlideIns</c>) all
     ///     use 24 (<c>FretLimits.MaxFret</c>). (The anchor ceiling in <c>FretAnchorGenerationService</c> is a ceiling on
     ///     ANCHOR positions, not on notes, and must not be used here.)
     /// </summary>
@@ -65,7 +65,7 @@ internal static class GpCapoFrets
     ///     Every importer that invents a fret — the unpitched slide-out landing
     ///     (<c>GpNoteParser.ApplySlideFlags</c> and its Songsterr twin, both
     ///     <c>fret − 5</c>) and the slide-in origin
-    ///     (<c>GpPostProcessor.MaterializeSlideIns</c>, <c>fret ± distance</c>) —
+    ///     (<c>GpPostProcessor.MarkSlideIns</c> (the start fret is built at export, <c>RocksmithSlideIns</c>), <c>fret ± distance</c>) —
     ///     must not floor at a hard <c>1</c>, which is only the capo-0 form of the
     ///     rule. Frets in the model are ABSOLUTE, so on a capo-5 track a GP fret
     ///     1 arrives as 6 and the −5 would land on 1: five frets BELOW the capo,

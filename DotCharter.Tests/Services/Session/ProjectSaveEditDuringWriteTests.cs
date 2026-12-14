@@ -9,6 +9,7 @@ using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.Tests.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Tone.Audio.Abstractions;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Session;
 
@@ -398,7 +399,7 @@ public sealed partial class ProjectSaveEditDuringWriteTests : IDisposable
             History = new HistoryService(logger);
             var editor = Editor = new ChartEditorViewModel(
                 state, transport, History, selection,
-                new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
             editor.ApplyProject(project, resetHistory: true);
             state.CurrentProjectPath = ProjectPath;

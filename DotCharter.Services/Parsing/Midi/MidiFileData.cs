@@ -35,12 +35,14 @@ public sealed class MidiTrackData
 {
     public MidiTrackData(string name, IReadOnlyList<MidiNoteEvent> notes,
         IReadOnlyList<MidiTempoEvent>? tempoEvents = null,
-        IReadOnlyList<MidiTimeSignatureEvent>? timeSignatureEvents = null)
+        IReadOnlyList<MidiTimeSignatureEvent>? timeSignatureEvents = null,
+        IReadOnlyList<MidiPitchBendEvent>? pitchBends = null)
     {
         Name = name;
         Notes = notes;
         TempoEvents = tempoEvents ?? [];
         TimeSignatureEvents = timeSignatureEvents ?? [];
+        PitchBends = pitchBends ?? [];
     }
 
     /// <summary>Track name (meta 0x03), empty when absent.</summary>
@@ -50,6 +52,20 @@ public sealed class MidiTrackData
     public IReadOnlyList<MidiNoteEvent> Notes { get; }
     public IReadOnlyList<MidiTempoEvent> TempoEvents { get; }
     public IReadOnlyList<MidiTimeSignatureEvent> TimeSignatureEvents { get; }
+
+    /// <summary>Pitch-bend messages (0xE0), tick-sorted.</summary>
+    public IReadOnlyList<MidiPitchBendEvent> PitchBends { get; }
+}
+
+/// <summary>
+///     One pitch-bend message. <see cref="Value"/> is centred on 0 (-8192..8191);
+///     <see cref="RangeSemitones"/> is the channel's bend range when it was sent
+///     (set through RPN 0, General MIDI's 2 semitones until then).
+/// </summary>
+public readonly record struct MidiPitchBendEvent(int Channel, long Ticks, int Value, int RangeSemitones)
+{
+    /// <summary>The bend in semitones: full deflection is <see cref="RangeSemitones"/>.</summary>
+    public double Semitones => Value / 8192.0 * RangeSemitones;
 }
 
 /// <summary>One paired note: on-tick plus length in ticks.</summary>

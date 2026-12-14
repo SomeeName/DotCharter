@@ -1,5 +1,5 @@
 using System.Globalization;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Labels;
 using DotCharter.Localization;
 
 namespace DotCharter.Presentation.Shared.Library;

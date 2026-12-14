@@ -1,12 +1,13 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DotCharter.Presentation.Screens.Dialogs;
+using DotCharter.Services.Audio.Lyrics;
 using DotCharter.Services.Editing.Lyrics;
 using DotCharter.Services.Export;
 using DotCharter.Services.Import.Lyrics;
 using DotCharter.Services.Infrastructure;
 using DotCharter.Tone.UI.ViewModels.Shell;
+using DotCharter.UI.ViewModels.Editor.Inspector;
 
 namespace DotCharter.UI.ViewModels.Editor;
 
@@ -68,6 +69,9 @@ public partial class LyricsInspectorViewModel : ViewModelBase
     private (LyricEvent Lyric, string Draft, string Origin)? _deferredDraft;
 
     private const int DefaultPitch = 60; // C4 — a comfortable default sung note.
+
+    /// <summary>The v3 Lyrics area's words over this tab, built when first shown.</summary>
+    public LyricsV3ViewModel V3 => field ??= new(this, _localization);
 
     public LyricsInspectorViewModel(
         ChartEditorViewModel chartEditor,
@@ -274,12 +278,7 @@ public partial class LyricsInspectorViewModel : ViewModelBase
     private void Commit(LyricEvent lyric, string draft)
     {
         if (_deferredDraft is { } deferred && ReferenceEquals(deferred.Lyric, lyric)) _deferredDraft = null;
-        if (lyric.Text == draft) return;
-        var (text, wordPart) = LyricInlineEditorViewModel.ParseText(draft);
-        var action = wordPart
-            ? LyricWordPartEdit.Create(_chartEditor.VocalTracks.Select(t => t.Phrases), lyric, text, true)
-            : new RenameLyricAction(lyric, lyric.Text, draft,
-                lyric.IsWordPart, lyric.IsWordPart, lyric.IsPhraseEnd, lyric.IsPhraseEnd);
+        if (LyricEdits.Rename(_chartEditor.VocalTracks.Select(t => t.Phrases), lyric, draft) is not { } action) return;
         if (action.HasEffect) _history.Do(action);
         _chartEditor.RequestRedraw();
     }
@@ -332,19 +331,14 @@ public partial class LyricsInspectorViewModel : ViewModelBase
 
         // Selection can belong to another vocal track. Use its actual owner and
         // keep the live collections (LyricPhrases aliases the active track's list).
-        foreach (var track in _chartEditor.VocalTracks)
+        if (LyricEdits.PhraseEnd(_chartEditor.VocalTracks.Select(t => t.Phrases), _selectedLyricRef, value) is { } action)
         {
-            var phrase = track.Phrases.FirstOrDefault(p => p.Lyrics.Contains(_selectedLyricRef));
-            if (phrase == null) continue;
-            var action = new SetLyricPhraseEndAction(track.Phrases, phrase, _selectedLyricRef, value);
             if (!value && !action.HasEffect)
                 SetStatus(() => _localization["Status_LyricPhraseEnd_NoNextLine"]);
             if (_history.Do(action)) _chartEditor.RequestRedraw();
-            // A refused history action or the final line must reset the checkbox too.
-            SyncFromSelection();
-            return;
         }
 
+        // A refused history action or the final line must reset the checkbox too.
         SyncFromSelection();
     }
 
@@ -399,10 +393,7 @@ public partial class LyricsInspectorViewModel : ViewModelBase
     private void CloseGaps()
     {
         if (_chartEditor.ActiveVocalTrack is not { } track || _chartEditor.Beats.Count == 0) return;
-        var edits = LyricPhraseSpacing.InPhraseEnds(track.Phrases, _chartEditor.Beats, LoadSpacingConfig())
-            .Where(change => !change.Lyric.IsSustainShortened && change.Lyric.EndPosition != change.End)
-            .Select(change => new ResizeLyricAction(change.Lyric, change.Lyric.EndPosition, change.End));
-        if (_history.Do(new CompositeAction(edits) { LabelKey = "History_CloseLyricGaps" }))
+        if (_history.Do(LyricEdits.CloseGaps(track, _chartEditor.Beats, LoadSpacingConfig())))
             _chartEditor.RequestRedraw();
     }
 
@@ -755,13 +746,16 @@ public partial class LyricsInspectorViewModel : ViewModelBase
 
             Reset();
             _chartEditor.RequestRedraw();
+            var unplaced = LyricUnplacedLines.Describe(outcome.Phrases);
             SetStatus(() => _localization.Format("Status_LyricAutoSync_Applied",
                 outcome.SyllableCount, outcome.Phrases.Count, outcome.AudioSource,
-                outcome.LowConfidenceCount + outcome.InterpolatedCount));
+                outcome.LowConfidenceCount + outcome.InterpolatedCount)
+                + (unplaced.Length == 0 ? "" : _localization.Format("Status_LyricAutoSync_Unplaced", unplaced)));
             _logger.Info(AppLogCategory.Import,
                 $"Lyric auto-sync applied. syllables={outcome.SyllableCount}, " +
                 $"phrases={outcome.Phrases.Count}, source={outcome.AudioSource}, " +
-                $"lowConfidence={outcome.LowConfidenceCount}, interpolated={outcome.InterpolatedCount}.");
+                $"lowConfidence={outcome.LowConfidenceCount}, interpolated={outcome.InterpolatedCount}, " +
+                $"unplacedLines=[{unplaced}].");
         }
         catch (Exception) when (!ReferenceEquals(_projectState.ActiveProject, syncedProject))
         {

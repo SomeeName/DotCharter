@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Services.Editing.Selection;
@@ -52,19 +51,19 @@ public sealed class GripIdenticalOfferUiPerfSmokeTests
                 var view = new InspectorView { DataContext = vm };
                 window = new Window { Width = 530, Height = 370, Content = view };
                 window.Show();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 selection.ClearSelections();
                 selection.SelectedHandShapes.Add(source);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 vm.Sections.ChooseCommand.Execute(SoundSection.Shape);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var offer = Named(view, "SoundShapeApplyIdentical");
                 Assert.False(offer.IsEffectivelyVisible, "the offer is hidden before a save");
 
                 vm.GripInspector.SetFinger(3, 2);
                 vm.GripInspector.SaveFingeringCommand.Execute(null);
                 offer.BringIntoView();
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 if (InspectorCapture.InspectorCaptureFixture.Enabled)
                     InspectorCapture.InspectorCaptureFixture.Save(window, "", $"839-identical-offer-{HeadlessSessionFixture.SweptCulture}");
@@ -78,7 +77,7 @@ public sealed class GripIdenticalOfferUiPerfSmokeTests
                 Assert.Equal(Avalonia.Media.TextWrapping.Wrap, text.TextWrapping);
 
                 ((Button)offer).Command!.Execute(null);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(source.TemplateId, twin.TemplateId);
                 Assert.False(offer.IsEffectivelyVisible, "the offer closes after its click");
             }
@@ -106,16 +105,4 @@ public sealed class GripIdenticalOfferUiPerfSmokeTests
     private static Control Named(Control root, string name) =>
         root.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == name)
         ?? throw new Xunit.Sdk.XunitException($"no control named '{name}' — repoint this test.");
-
-    private static void Settle(Window window)
-    {
-        for (var i = 0; i < 4; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-
-        Dispatcher.UIThread.RunJobs();
-    }
 }

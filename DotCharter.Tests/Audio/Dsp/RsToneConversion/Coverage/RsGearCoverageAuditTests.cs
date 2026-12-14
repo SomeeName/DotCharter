@@ -156,7 +156,7 @@ public sealed class RsGearCoverageAuditTests
             native = [];
         }
 
-        Assert.SkipWhen(native.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(native.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
 
         foreach (var ((module, param), labels) in RsGearCoverageJudgements.Labels)
         {

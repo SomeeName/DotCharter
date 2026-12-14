@@ -3,7 +3,7 @@
 Part of the Amp & FX rig reference. Router: [../pedalboard.md](../pedalboard.md).
 
 > **⚠ THE DRAWN HALF IS HISTORY — verified against the tree 2026-08-08.**
-> `Controls/Dsp/` is now **13 files and every one of them is a PURE helper**:
+> `Controls/Dsp/` (now `DotCharter.Tone.UI/Logic/`) is now **13 files and every one of them is a PURE helper**:
 > `DspControlText`, `DspModelGrouping`, `DspModuleVisuals`, `GearCuration`,
 > `GearRailFilter`, `GearThumbnailMath`, `KnobMath`, `NamCaptureNaming`,
 > `PedalDragMath`, `PresetBrowserFilter`, `RigTunerMath`, `SplitRegionLayout`,
@@ -34,7 +34,7 @@ transparent, cropped to the unit) drawn with a BARE NUT, its label and its print
 scale where each control goes — and no knob caps. The app puts the live control on
 each nut, so the preview, the board and the editor show the same knobs.
 
-- **Data:** `Assets/Rig/faceplates.json` → `Controls/Dsp/RigFaceplates` (`RigFaceplate`,
+- **Data:** `Assets/Rig/faceplates.json` → `Logic/RigFaceplates` (`RigFaceplate`,
   `RigFaceControl`: param, kind, centre x/y and nut diameter as FRACTIONS of the image,
   plus the param's range and default). Written by `tools/rig-art/import-faceplates.py`
   from the generated art — never by hand. The script cuts each unit out of its
@@ -189,7 +189,7 @@ each nut, so the preview, the board and the editor show the same knobs.
   tube condenser of #75, one row) picks `mic`; angle (`angleDeg`, the capsule
   turned off axis — NOT the drawn `BearingDegrees`) / room / second mic / level
   are knobs. The
-  pure geometry is `Controls/Dsp/MicPlacementMath`. The CABINET editor shows the
+  pure geometry is `Logic/MicPlacementMath`. The CABINET editor shows the
   mic that follows it (`RigDockUnit.CabMic`, found by `MicAfterCab`, stopping at the
   next cab) on its speaker, or offers `AddCabMicCommand` (inserts `micpos` straight
   after the cab). The old `RigMicPad` / `RigCabinetMicViewModel` are gone;
@@ -200,11 +200,11 @@ each nut, so the preview, the board and the editor show the same knobs.
   capless knob fades. A translucent cap let the chrome nut shine through and read
   as a missing knob (owner). `RigFaceplateView` dims the face bitmap only.
   Guard: the luminance check in `Perf/RigBoardFaceplateUiPerfSmokeTests`.
-- **Undo / redo** (`PedalboardViewModel.History.cs`, pure core `RigHistory<T>`) keeps
+- **Undo / redo** (`Logic/RigEditHistory.cs`, pure core `RigHistory<T>`) keeps
   whole-rig snapshots (`BuildCurrentRig`), coalesces a burst (< 600 ms, a knob drag)
   into one step, and restores through the same verbatim `ApplyToPlayer` the A/B
   compare uses. Every card's params, string params and bypass feed it
-  (`TrackEdits`); a board rebuild notes an edit; `ResyncAll` and the constructor
+  (`RigEditHistory.Track`); a board rebuild notes an edit; `ResyncAll` and the constructor
   reset it. **Two rules the tests pin:** a card's native write lands BEFORE its
   `Value` notification (the history reads the chain), and a note that changed
   nothing opens no burst (else the real edit inside its window is lost).

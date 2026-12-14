@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:ctl="using:DotCharter.UI.Controls"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV2.InspectorSideHybridView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- Side dock, layout D "Neck + panel": the shape on an upright neck (with the ghost row) and the findings strip stay
+         pinned under the head, at most 88 % of the body; the technique and bends sections scroll below them. -->
+    <Grid x:Name="SideHybridRoot" RowDefinitions="Auto,*,Auto" Background="{DynamicResource V3Bg}">
+        <v3view:InspectorV3HeadView Grid.Row="0" IsSide="True" />
+        <ctl:PinnedSplitPanel x:Name="SideHybridSplit" Grid.Row="1" PinShare="0.88" Spacing="0">
+            <ScrollViewer x:Name="SideHybridPin" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+                <StackPanel Margin="8,8,8,0" Spacing="8">
+                    <Border x:Name="SideHybridShape" Theme="{StaticResource V3Card}" Classes="V3Card" Padding="10,8">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{localization:Loc InspectorV2_Section_Shape}" FontWeight="Bold" />
+                                <TextBlock Text="{Binding Shape.Summary}" Foreground="{DynamicResource V3Muted}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <v3view:InspectorV3NeckView Frets="5" ShowsGhost="True" />
+                            <v3view:InspectorV3ShapeFootView />
+                        </StackPanel>
+                    </Border>
+                    <v3view:InspectorV3FindingStripView x:Name="SideHybridStrip" />
+                </StackPanel>
+            </ScrollViewer>
+            <ScrollViewer x:Name="SideHybridBody" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="8" Spacing="8">
+                    <v3:InspectorV3Section x:Name="HybridTechnique" Title="{localization:Loc InspectorV2_Section_Technique}"
+                                           Summary="{Binding Shape.TechniqueSummary}" IsEmpty="{Binding Shape.IsTechniqueEmpty}">
+                        <v3view:InspectorV3TechniqueView />
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="HybridBends" Title="{localization:Loc InspectorV2_Section_Bends}" Summary="{Binding Shape.BendsSummary}"
+                                           IsEmpty="{Binding Shape.IsBendsEmpty}">
+                        <v3view:InspectorV3BendsView DataContext="{Binding $parent[ed:InspectorView].DataContext}" />
+                    </v3:InspectorV3Section>
+                </StackPanel>
+            </ScrollViewer>
+        </ctl:PinnedSplitPanel>
+        <v3view:InspectorV3FooterView Grid.Row="2" />
+    </Grid>
+</UserControl>

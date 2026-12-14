@@ -1,5 +1,7 @@
+using DotCharter.Core.Linking;
 using DotCharter.Localization;
 using DotCharter.Services.Audio.Coordination;
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing;
 using DotCharter.Services.Editing.Maintenance;
 using DotCharter.Services.Parsing.GuitarPro;
@@ -18,15 +20,30 @@ public enum GpImportMode
     TechniqueOnly,
 
     /// <summary>Only what changed between an older and this version of the score folds onto them.</summary>
-    DiffCompare
+    DiffCompare,
+
+    /// <summary>One track's bars replace a range of measures of the current arrangement, on the project's
+    /// tempo map: bar N of the score lands on measure N of the chart.</summary>
+    ReplaceMeasures,
+
+    /// <summary>One track's notes and chords replace those of an arrangement the project has; sections, phrases,
+    /// tones and ignored findings stay, and hand shapes and hand positions stay over unchanged notes
+    /// (<see cref="GpNotesReimport" />).</summary>
+    ReplaceNotes
 }
 
-/// <summary>One chosen track, and the arrangement it merges into (technique-only and diff-compare).</summary>
+/// <summary>A range of measures, counted from 1 as the editor shows them, both ends included.</summary>
+public sealed record GpMeasureRange(int From, int To);
+
+/// <summary>One chosen track, and the arrangement it merges into (technique-only, diff-compare and replace-notes).</summary>
 public sealed record GpTrackTarget(int SourceTrackId, string Name, Arrangement? Target);
 
 /// <summary>What an add-new import created: its arrangements, and per measure of the score's grid the
 /// written bar it plays (null when the beat map was not replaced, so the measures are not the score's).</summary>
 public sealed record GpImportedScore(IReadOnlyList<Arrangement> Arrangements, IReadOnlyList<int>? SourceBars);
+
+/// <summary>Arrangements that still read an older version of a tab a re-import just stored a newer version of.</summary>
+public sealed record TabUpdateOffer(string TabId, string FileName, Arrangement FromArrangement, IReadOnlyList<TabLink> Others);
 
 /// <summary>
 ///     The apply half of a Guitar Pro import, run on the UI thread against the
@@ -40,9 +57,10 @@ public sealed class GpImportApplier(
     IChartEditorSurface editor,
     IEditorTransport transport,
     IConfigurationService config,
-    IChartMaintenanceService maintenance,
+    IChartGenerationMaintenance maintenance,
     IAppLogger logger,
-    ILocalizationService localization)
+    ILocalizationService localization,
+    IChordNamingPolicy policy)
 {
     private GpImportedScore? _lastImport;
 
@@ -54,29 +72,51 @@ public sealed class GpImportApplier(
         return last;
     }
 
+    private TabUpdateOffer? _tabOffer;
+
+    /// <summary>The arrangements the last re-import left on an older version of its tab, handed out once.</summary>
+    public TabUpdateOffer? TakeTabOffer()
+    {
+        var offer = _tabOffer;
+        _tabOffer = null;
+        return offer;
+    }
+
     /// <summary>
     ///     What the import dialog's "replace the tempo map" box starts as: ticked only when no
     ///     arrangement has content yet, because a charted project's beat map is usually synced to its
     ///     recording by hand, and a tab's map would throw that away.
     /// </summary>
     public static bool DefaultReplacesTempoMap(ChartProject? project) =>
-        project == null || !project.Arrangements.Any(HasContent);
+        project == null || !project.Arrangements.Any(GpAddNewImport.HasContent);
 
     /// <summary>Applies the parsed score. <paramref name="replaceTempoMap" /> is read by add-new only: the
     ///     score's tempo map replaces the project's (unless it is locked); otherwise the new arrangements are
-    ///     placed bar by bar on the project's map.</summary>
+    ///     placed bar by bar on the project's map.
+    ///     <paramref name="range" /> is read by replace-measures only, which refuses (throws, changing nothing)
+    ///     a range that is empty or runs past the end of the score or the chart.</summary>
     public void Apply(GpImportMode mode, string filePath, IReadOnlyList<GpTrackTarget> tracks, GpImportResult parsed,
-        GpImportResult? older, bool replaceTempoMap)
+        GpImportResult? older, bool replaceTempoMap, GpMeasureRange? range = null, bool keepTabCopy = true, bool allowLargeTabCopy = false,
+        string? intoTabId = null)
     {
         var appConfig = config.LoadAppConfig();
         _lastImport = null;
+        _tabOffer = null;
         if (mode == GpImportMode.DiffCompare) ValidateDiffPairs(tracks, parsed, older);
+        var rangeImport = mode == GpImportMode.ReplaceMeasures ? PrepareRange(tracks, parsed, range, appConfig) : null;
+        (Arrangement Target, Arrangement Source)? notesImport = mode == GpImportMode.ReplaceNotes ? PrepareNotes(tracks, parsed, appConfig) : null;
         maintenance.RunAsSingleUndoStep(() =>
         {
             switch (mode)
             {
                 case GpImportMode.AddNew:
                     ApplyAsNewArrangements(filePath, parsed, appConfig, replaceTempoMap);
+                    if (keepTabCopy)
+                    {
+                        KeepTab(filePath, allowLargeTabCopy, parsed.ArrangementsByTrackId.Where(p => _lastImport!.Arrangements.Contains(p.Value))
+                            .Select(p => (p.Value, p.Key)), null, intoTabId);
+                    }
+
                     break;
                 case GpImportMode.TechniqueOnly:
                     ApplyMerge(tracks, parsed, null, diff: false);
@@ -84,8 +124,132 @@ public sealed class GpImportApplier(
                 case GpImportMode.DiffCompare:
                     ApplyMerge(tracks, parsed, older, diff: true);
                     break;
+                case GpImportMode.ReplaceMeasures when rangeImport != null:
+                    ApplyRange(filePath, rangeImport);
+                    break;
+                case GpImportMode.ReplaceNotes when notesImport != null:
+                    ApplyNotes(filePath, notesImport.Value.Target, notesImport.Value.Source);
+                    if (keepTabCopy) KeepTab(filePath, allowLargeTabCopy, [(notesImport.Value.Target, tracks[0].SourceTrackId)], tracks[0].Name, intoTabId);
+                    break;
             }
         });
+    }
+
+    private sealed record RangeImport(Arrangement Target, ChartLevel? Level, Arrangement Source, GpMeasureRange Range,
+        FractionalPosition Start, FractionalPosition End);
+
+    /// <summary>
+    ///     Checks the range against the score and the chart and lays the chosen track onto the chart's
+    ///     measures, all before the undo step opens, so a refusal leaves the project and its history
+    ///     exactly as they were. The parsed track is a throwaway copy, so moving it here is safe.
+    /// </summary>
+    private RangeImport PrepareRange(IReadOnlyList<GpTrackTarget> tracks, GpImportResult parsed, GpMeasureRange? range,
+        AppConfig appConfig)
+    {
+        var project = state.ActiveProject;
+        var target = state.ActiveArrangement;
+        if (project == null || target == null || !project.Arrangements.Contains(target))
+            throw new InvalidDataException(localization["Status_GpImport_RangeNoArrangement"]);
+        if (tracks.Count != 1 || !parsed.ArrangementsByTrackId.TryGetValue(tracks[0].SourceTrackId, out var source))
+            throw new InvalidDataException(localization["Status_GpImport_RangeOneTrack"]);
+
+        var measures = MeasureGrid.Build(project.Beats);
+        var bars = parsed.Metadata.Bars.Count;
+        if (range == null || range.From < 1 || range.To < range.From)
+            throw new InvalidDataException(localization.Format("Status_GpImport_RangeInvalid", range?.From ?? 0, range?.To ?? 0));
+        if (range.To > bars)
+            throw new InvalidDataException(localization.Format("Status_GpImport_RangePastScore", range.To, bars));
+        if (range.To > measures.Count)
+            throw new InvalidDataException(localization.Format("Status_GpImport_RangePastChart", range.To, measures.Count));
+
+        GpMeterGrid.OntoMeasures([source], parsed.Metadata.Bars, project.Beats, appConfig.GpImportTimeSignatures);
+        ChartSpacingEnforcer.EnforceArrangement(source, project.Beats, appConfig);
+        var level = state.ActiveLevel is { } active && target.Levels.Contains(active) ? active : ChartLevels.Hardest(target);
+        return new RangeImport(target, level, source, range, measures[range.From - 1].Start, measures[range.To - 1].End);
+    }
+
+    private void ApplyRange(string filePath, RangeImport import)
+    {
+        var level = import.Level;
+        if (level == null)
+        {
+            level = new ChartLevel();
+            import.Target.Levels.Add(level);
+        }
+
+        var stats = GpMeasureRangeReplacer.Replace(import.Target, level, import.Source, import.Start, import.End);
+        editor.RequestRedraw();
+        logger.Info(AppLogCategory.Import,
+            $"Guitar Pro measures {import.Range.From}-{import.Range.To} replaced in '{import.Target.Name}' from track '{import.Source.Name}'. File='{filePath}', span=[{import.Start},{import.End}), removed={stats.Removed}, added={stats.Added}.");
+        state.SetMessage(localization.Format("Status_GpImport_RangeApplied", import.Range.From, import.Range.To, import.Target.Name),
+            StatusSeverity.Success);
+    }
+
+    /// <summary>What the last replace-notes import kept, made again and left to check.</summary>
+    public GpReimportReport? LastReimport { get; private set; }
+
+    /// <summary>Checks the target and the track and lays the track onto the chart's measures before the undo step
+    ///     opens, so a refusal changes nothing.</summary>
+    private (Arrangement Target, Arrangement Source) PrepareNotes(IReadOnlyList<GpTrackTarget> tracks, GpImportResult parsed,
+        AppConfig appConfig)
+    {
+        var project = state.ActiveProject;
+        if (tracks.Count != 1) throw new InvalidDataException(localization["Status_GpImport_ReplaceNotesOneTrack"]);
+        if (project == null || tracks[0].Target is not { } target || !project.Arrangements.Contains(target))
+            throw new InvalidDataException(localization["Status_GpImport_ReplaceNotesNoTarget"]);
+        var source = GpNotesReimport.Prepare(project, parsed, tracks[0].SourceTrackId, appConfig) ??
+                     throw new InvalidDataException(localization["Status_GpImport_ReplaceNotesOneTrack"]);
+        return (target, source);
+    }
+
+    private void ApplyNotes(string filePath, Arrangement target, Arrangement source)
+    {
+        var report = GpNotesReimport.Replace(policy, state.ActiveProject!, target, source);
+        LastReimport = report;
+        editor.RequestRedraw();
+        logger.Info(AppLogCategory.Import,
+            $"Guitar Pro notes replaced in '{target.Name}' from track '{source.Name}'. File='{filePath}'. {string.Join("; ", report.Lines())}.");
+        var spots = report.Spots.Count == 0
+            ? ""
+            : " " + localization.Format("Status_GpImport_ReplaceNotesSpots",
+                string.Join(", ", report.Spots.Select(s => s.Measure).Distinct().Take(12)));
+        state.SetMessage(localization.Format("Status_GpImport_ReplaceNotesApplied", target.Name, report.SoundsChanged,
+            report.HandShapesKept, report.AnchorsKept) + spots, report.Spots.Count == 0 ? StatusSeverity.Success : StatusSeverity.Warning);
+    }
+
+    /// <summary>
+    ///     Stores the file as a version of its tab and links each arrangement to it and its track. A project with no
+    ///     saved place, or a file too big to store unasked, keeps the old path link only.
+    /// </summary>
+    private void KeepTab(string filePath, bool allowLarge, IEnumerable<(Arrangement Arrangement, int TrackId)> links, string? trackName,
+        string? intoTabId)
+    {
+        if (state.ActiveProject is not { } project) return;
+        try
+        {
+            var stored = ProjectTabStore.FindStored(project, state.CurrentProjectPath, filePath) ??
+                         ProjectTabStore.Store(project, state.CurrentProjectPath, filePath, DateTime.UtcNow, allowLarge, intoTabId);
+            if (stored == null)
+            {
+                logger.Info(AppLogCategory.Import, $"Guitar Pro tab copy not stored (no saved project, file gone, or too large). File='{filePath}'.");
+                return;
+            }
+
+            var linked = links.ToList();
+            foreach (var (arrangement, trackId) in linked)
+                ProjectTabStore.Link(project, arrangement, stored, trackId, trackName ?? arrangement.Name);
+            logger.Info(AppLogCategory.Import,
+                $"Guitar Pro tab copy stored. Tab={stored.Tab.Id}, version={stored.Version.Number}, bytes={stored.Version.Bytes}, audioStripped={stored.Version.AudioStripped}.");
+            if (trackName != null && linked.Count == 1)
+            {
+                var others = ProjectTabStore.OnOlderVersion(project, stored.Tab.Id, stored.Version.Number, linked[0].Arrangement);
+                if (others.Count > 0) _tabOffer = new TabUpdateOffer(stored.Tab.Id, stored.Tab.FileName, linked[0].Arrangement, others);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.Warning(AppLogCategory.Import, "Guitar Pro tab copy could not be stored.", e);
+        }
     }
 
     private void ValidateDiffPairs(IReadOnlyList<GpTrackTarget> tracks, GpImportResult newer, GpImportResult? older)
@@ -100,56 +264,36 @@ public sealed class GpImportApplier(
         }
     }
 
-    /// <summary>The score's tempo map replaced the beat map unsynced to any recording: a D110 spot at each new
-    /// arrangement's first sound (or the chart start).</summary>
-    private static void MarkTempoGuessed(IEnumerable<Arrangement> imported)
-    {
-        foreach (var arrangement in imported)
-        {
-            var first = arrangement.Levels.SelectMany(l => l.Notes.Select(n => n.Position).Concat(l.Chords.Select(c => c.Position)))
-                .DefaultIfEmpty(FractionalPosition.Zero).Min();
-            arrangement.AudioCheckSpots.Add(new AudioCheckSpot(first, AudioCheckReason.TempoFromTab));
-        }
-    }
-
     private void ApplyAsNewArrangements(string filePath, GpImportResult result, AppConfig appConfig, bool replaceTempoMap)
     {
-        var imported = result.Arrangements;
-
-        // The Guitar Pro beat map MUST land BEFORE spacing enforcement: the
-        // enforcer resolves positions to MILLISECONDS against the map it is
-        // handed, and ProjectState.Beats IS the list ApplyTempoAndKey refills —
-        // enforcing first measured the chart against a grid thrown away one call
-        // later. ApplyTempoAndKey still reads the OLD first beat for its start
-        // offset, so this is a resequence, never a clear-first.
-        var gridReplaced = ApplyTempoAndKey(result.Metadata, replaceTempoMap);
-
-        // A kept (or locked) map is not the score's: its bars are the user's, so each score bar
-        // goes onto the map's bar of the same number, whatever either side's beats per bar.
-        if (!gridReplaced)
-            GpMeterGrid.OntoMeasures(imported, result.Metadata.Bars, state.Beats, appConfig.GpImportTimeSignatures);
-
-        foreach (var arrangement in imported)
-            ChartSpacingEnforcer.EnforceArrangement(arrangement, state.Beats, appConfig);
-        logger.Info(AppLogCategory.Import,
-            $"Guitar Pro tracks imported and spacing enforced. File='{filePath}', arrangements={imported.Count}, names={string.Join(", ", imported.Select(a => a.Name))}.");
-
         var project = state.ActiveProject;
         if (project == null) return;
-        if (gridReplaced) project.GpSourceBars = [.. GpSourceMap.Capture(result.Metadata, project.Beats)];
-        if (gridReplaced) MarkTempoGuessed(imported);
-        RemoveDefaultEmptyArrangement(project);
-        foreach (var arrangement in imported) project.Arrangements.Add(arrangement);
+        var active = state.ActiveArrangement;
+        var outcome = GpAddNewImport.Apply(project, result, appConfig, replaceTempoMap, logger, filePath);
+        if (outcome.NewBpm is { } bpm) transport.Bpm = bpm;
+        if (active != null && !project.Arrangements.Contains(active)) state.ActiveArrangement = null;
+        var imported = outcome.Imported;
         _lastImport = new GpImportedScore([.. imported],
-            gridReplaced ? [.. result.Metadata.Bars.Select(b => b.SourceBarIndex)] : null);
+            outcome.GridReplaced ? [.. result.Metadata.Bars.Select(b => b.SourceBarIndex)] : null);
         if (state.ActiveArrangement == null && project.Arrangements.Count > 0)
             state.ActiveArrangement = project.Arrangements[0];
 
         editor.RequestRedraw();
         logger.Info(AppLogCategory.Import,
-            $"Guitar Pro arrangements added to project. Total arrangements={project.Arrangements.Count}, tempoPoints={result.Metadata.TempoPoints.Count}, bars={result.Metadata.Bars.Count}, keyAccidentals={result.Metadata.KeyAccidentals}, keyIsMinor={result.Metadata.KeyIsMinor}.");
-        state.SetMessage(localization.Format("Status_GpImport_AddNewApplied", string.Join(", ", imported.Select(a => a.Name))) + " " +
-            GpImportChecklist.Count(result.Metadata, imported).Text(localization), StatusSeverity.Success);
+            $"Guitar Pro arrangements added to project. File='{filePath}', total arrangements={project.Arrangements.Count}, tempoPoints={result.Metadata.TempoPoints.Count}, bars={result.Metadata.Bars.Count}, keyAccidentals={result.Metadata.KeyAccidentals}, keyIsMinor={result.Metadata.KeyIsMinor}.");
+        var appended = outcome.MeasuresAppended > 0
+            ? " " + localization.Plural("Status_GpImport_MeasuresAddedOne", "Status_GpImport_MeasuresAdded", outcome.MeasuresAppended)
+            : "";
+        state.SetMessage(localization.Format("Status_GpImport_AddNewApplied", string.Join(", ", imported.Select(a => a.Name))) + appended + " " +
+            GpImportChecklist.Count(result.Metadata, imported).Text(localization) + DroppedTonesText(result),
+            StatusSeverity.Success);
+    }
+
+    private string DroppedTonesText(GpImportResult result)
+    {
+        var parts = result.DroppedTones.Select(p => " " + localization.Format("Status_GpImport_TonesDropped",
+            p.Key.Name, GpToneChanges.MaxTones, string.Join(", ", p.Value)));
+        return string.Concat(parts);
     }
 
     private void ApplyMerge(IReadOnlyList<GpTrackTarget> tracks, GpImportResult newer, GpImportResult? older, bool diff)
@@ -199,98 +343,5 @@ public sealed class GpImportApplier(
             return null;
         }
         return older.ArrangementsByTrackId.GetValueOrDefault(id);
-    }
-
-    /// <summary>A fresh project's one untouched stub arrangement goes, rather than sitting beside the imports.</summary>
-    private void RemoveDefaultEmptyArrangement(ChartProject project)
-    {
-        if (project.Arrangements.Count != 1) return;
-        var only = project.Arrangements[0];
-        if (HasContent(only)) return;
-
-        logger.Info(AppLogCategory.Import, $"Removing default empty arrangement '{only.Name}' before adding GP imports.");
-        if (ReferenceEquals(state.ActiveArrangement, only)) state.ActiveArrangement = null;
-        project.Arrangements.Remove(only);
-    }
-
-    private static bool HasContent(Arrangement arrangement) =>
-        arrangement.Levels.Any(l => l.Notes.Count > 0 || l.Chords.Count > 0 || l.HandShapes.Count > 0 || l.Anchors.Count > 0);
-
-    /// <summary>
-    ///     Replaces the beat map with the score's tempo/time-signature map (when
-    ///     asked to and it is not locked) and copies the key and the song metadata over. Never
-    ///     touches the arrangements, which is why it can run before they are
-    ///     enforced and added. True when the beat map is now the score's.
-    /// </summary>
-    private bool ApplyTempoAndKey(GpImportMetadata meta, bool replaceTempoMap)
-    {
-        var project = state.ActiveProject;
-        if (project == null) return false;
-        var replaced = false;
-
-        if (project.IsBeatMapLocked)
-        {
-            logger.Info(AppLogCategory.Import, "Beat map is locked — tempo/time-signature import skipped.");
-        }
-        else if (!replaceTempoMap)
-        {
-            logger.Info(AppLogCategory.Import,
-                $"Kept the project's tempo map; the score's {meta.Bars.Count} bars go onto its measures.");
-        }
-        else if (meta.Bars.Count > 0)
-        {
-            var appConfig = config.LoadAppConfig();
-            // The EARLIEST tempo point by (bar, position), not the first one the parser appended.
-            var initialBpm = GpBeatMapBuilder.InitialBpm(meta, project.Bpm);
-            if (initialBpm <= 0) initialBpm = 120.0;
-
-            var startOffset = project.Beats.Count > 0 ? project.Beats[0].Time : 0.0;
-            var newBeats = GpBeatMapBuilder.Build(meta, initialBpm, startOffset,
-                appConfig.GpImportTimeSignatures, appConfig.GpImportDropMidBeatTempoChanges);
-            project.Beats.Clear();
-            foreach (var beat in newBeats) project.Beats.Add(beat);
-
-            project.Bpm = initialBpm;
-            transport.Bpm = initialBpm;
-            replaced = true;
-            logger.Info(AppLogCategory.Import,
-                $"Applied Guitar Pro tempo map. bars={meta.Bars.Count}, tempoPoints={meta.TempoPoints.Count}, initialBpm={initialBpm:0.###}, beats={newBeats.Count}, importTs={appConfig.GpImportTimeSignatures}, dropMidBeatTempo={appConfig.GpImportDropMidBeatTempoChanges}.");
-        }
-
-        // The key is informational, so the tempo lock does not gate it.
-        project.Chart.KeyAccidentals = meta.KeyAccidentals;
-        project.Chart.KeyIsMinor = meta.KeyIsMinor;
-        ApplyScoreMetadata(project, meta);
-        return replaced;
-    }
-
-    /// <summary>
-    ///     A NON-EMPTY score value wins (the import is one undo step); an empty
-    ///     one never erases what the user authored — Guitar Pro writes blanks for
-    ///     unfilled properties. Only fields the .dcproj round-trips are mapped.
-    /// </summary>
-    private void ApplyScoreMetadata(ChartProject project, GpImportMetadata meta)
-    {
-        var applied = new List<string>(4);
-        if (!string.IsNullOrWhiteSpace(meta.Title))
-        {
-            project.Chart.SongName = meta.Title;
-            applied.Add($"title='{meta.Title}'");
-        }
-
-        if (!string.IsNullOrWhiteSpace(meta.Artist))
-        {
-            project.Chart.Artist = meta.Artist;
-            applied.Add($"artist='{meta.Artist}'");
-        }
-
-        if (!string.IsNullOrWhiteSpace(meta.Album))
-        {
-            project.Chart.AlbumName = meta.Album;
-            applied.Add($"album='{meta.Album}'");
-        }
-
-        if (applied.Count > 0)
-            logger.Info(AppLogCategory.Import, $"Applied Guitar Pro score metadata: {string.Join(", ", applied)}.");
     }
 }

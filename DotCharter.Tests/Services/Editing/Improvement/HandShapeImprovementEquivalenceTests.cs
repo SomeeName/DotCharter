@@ -65,7 +65,7 @@ public sealed class HandShapeImprovementEquivalenceTests
         (int)typeof(ChartImprovementService)
             .GetMethod("ImproveHandShapeLengths",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .Invoke(null, [level, beats, DotCharter.Core.Linking.SpacingGap.AppDefault])!;
+            .Invoke(null, [level, beats, DotCharter.Core.Linking.SpacingGap.AppDefault, Array.Empty<ChartBoundary>()])!;
 
     // ---- the OLD bodies, verbatim ------------------------------------------
 

@@ -4,7 +4,9 @@ using DotCharter.Services.Editing.Validation.Rules;
 namespace DotCharter.Tests.Services.Editing.FretAnchors;
 
 /// <summary>
-///     The FHP generator's own output must not trip the FHP findings (D50-D56, <see cref="FretHandPositionRule" />):
+///     The FHP generator's own output must not trip the FHP findings (D50-D56, <see cref="FretHandPositionRule" />, and
+///     D123, a pitched slide with no FHP shift, <see cref="SlideHandShiftRule" />, D124, a finger run under a hand that
+///     sits too low, <see cref="FingerRunRule" />, and D125 to D127, FHP changes that do nothing, <see cref="FhpChangeRule" />):
 ///     over every window of the chart-style fixture (<see cref="ChartStyleFloorTests" />, windows of the owner's
 ///     finished charts) the anchors it places sit on notes (or hand-shape starts), never move the hand on a
 ///     hammer-on and stay on the comfortable frets; and a bend that would fall to the pinky moves its anchor up a
@@ -18,7 +20,11 @@ public sealed class FhpGeneratorFindingsTests(ITestOutputHelper output)
     private static List<ArrangementIssue> Findings(Arrangement arr, int beats)
     {
         var issues = new List<ArrangementIssue>();
-        new FretHandPositionRule().Validate(ArrangementValidationContext.Build(arr, Beats(beats), null), issues);
+        var context = ArrangementValidationContext.Build(arr, Beats(beats), null);
+        new FretHandPositionRule().Validate(context, issues);
+        new SlideHandShiftRule().Validate(context, issues);
+        new FingerRunRule().Validate(context, issues);
+        new FhpChangeRule().Validate(context, issues);
         return issues;
     }
 
@@ -39,6 +45,39 @@ public sealed class FhpGeneratorFindingsTests(ITestOutputHelper output)
         foreach (var group in all.GroupBy(i => i.Code)) output.WriteLine($"{group.Key}: {group.Count()}");
         Assert.True(windows.Sum(w => w.Anchors.Count) > 100, "the fixture produced almost no anchors to judge");
         Assert.Empty(all);
+    }
+
+    [Fact]
+    public void GeneratedAnchorsOnTheFixtureWindows_HoldNoRepeatNoIdleWidthNoBounceAndNoFingerRun()
+    {
+        // The generator's own bar is stricter than D126: no FHP repeats the one before it, however far apart.
+        var windows = ChartStyleFloorTests.RunAll();
+        var found = windows.SelectMany(w => FhpRedundancy.Find(w.Level, w.Anchors, [], double.MaxValue).Select(f => $"{f.Kind}"))
+            .Concat(windows.SelectMany(w => FingerRuns.Find(w.Level, w.Anchors).Select(_ => "FingerRun"))).ToList();
+
+        foreach (var group in found.GroupBy(k => k)) output.WriteLine($"{group.Key}: {group.Count()}");
+        Assert.Empty(found);
+    }
+
+    [Fact]
+    public void AnOpenStringBeforeTheFirstFhp_GetsTheFhp_WithNoRepeatOnTheNextNote()
+    {
+        // The FHP stated for the leading open string used to be stated again on the first fretted note.
+        var (_, level) = Lick((0, null, false), (12, null, false), (5, null, false));
+
+        Assert.Equal("0:12 2:5", string.Join(" ", level.Anchors.Select(a => $"{a.Position.BeatId}:{a.Fret}")));
+    }
+
+    [Fact]
+    public void ASlideUpAndBack_IsPlayedWithAHigherFinger_AndLandsWhereTheHandStarted()
+    {
+        // #1417: the walk plants FHP 12 where the 10 to 12 slide lands, and the later 10 used to pull it back down to
+        // 10, so the slide moved the hand while the chart said it stayed. The finished charts slide 10 to 12 from FHP 8
+        // and land on FHP 10.
+        var (arr, level) = Lick((10, 12, false), (12, null, false), (12, null, false), (10, null, false), (12, null, false));
+
+        Assert.DoesNotContain(Findings(arr, 8), i => i.Type == ArrangementIssueType.PitchedSlideWithoutFhpShift);
+        Assert.Equal("0:8 1:10", string.Join(" ", level.Anchors.Select(a => $"{a.Position.BeatId}:{a.Fret}")));
     }
 
     // One lick on the G string, one note per beat; a bent note bends a whole step.

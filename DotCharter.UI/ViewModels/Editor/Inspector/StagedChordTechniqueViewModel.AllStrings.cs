@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace DotCharter.UI.ViewModels.Editor.Inspector;
 
 /// <summary>
-///     The chord Technique page's "Chord techniques" rows: the note's rows (mute, HOPO, harmonic, picking as
+///     The chord Technique page's "Chord techniques" rows: the note's rows (mute, HOPO, harmonic, picking, slide-in as
 ///     none-first segmented choices, and tremolo) applied to EVERY string of every chord the "Apply to" ladder reaches,
 ///     inside the string-edit mask, in one stage (one Apply, one undo step). A row reads -1 (mixed: no option lit) when
 ///     those strings disagree; the per-string rows above stay for the odd string.
@@ -18,8 +18,17 @@ public sealed partial class StagedChordTechniqueViewModel
 
     public int AllBassPicking => AllChoice(TechniqueField.BassPicking);
 
+    public int AllSlideIn => AllChoice(TechniqueField.SlideIn);
+
     /// <summary>Tremolo on every string; null when the strings disagree.</summary>
     public bool? AllTremolo => AllChoice(TechniqueField.Tremolo) switch
+    {
+        -1 => null,
+        var v => v == 1
+    };
+
+    /// <summary>The pick-scrape mark on every string; null when the strings disagree.</summary>
+    public bool? AllPickScrape => AllChoice(TechniqueField.PickScrape) switch
     {
         -1 => null,
         var v => v == 1
@@ -40,9 +49,16 @@ public sealed partial class StagedChordTechniqueViewModel
     [RelayCommand]
     private void SetAllBassPicking(string choice) => StageAll(TechniqueField.BassPicking, Parse(choice));
 
+    [RelayCommand]
+    private void SetAllSlideIn(string choice) => StageAll(TechniqueField.SlideIn, Parse(choice));
+
     /// <summary>Tremolo on every string, or off on every string when every string has it.</summary>
     [RelayCommand]
     private void ToggleAllTremolo() => StageAll(TechniqueField.Tremolo, AllTremolo == true ? 0 : 1);
+
+    /// <summary>The pick-scrape mark on every string, or off on every string when every string has it.</summary>
+    [RelayCommand]
+    private void ToggleAllPickScrape() => StageAll(TechniqueField.PickScrape, AllPickScrape == true ? 0 : 1);
 
     /// <summary>Stages <paramref name="value" /> on every string the rows reach, then re-reads every row (a click on
     /// the option already lit puts its highlight back).</summary>

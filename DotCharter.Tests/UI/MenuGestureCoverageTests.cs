@@ -49,8 +49,8 @@ public sealed class MenuGestureCoverageTests
     {
         ["Undo"] = (["ChartEditor.UndoCommand"], "one HistoryManager: the menu steps it directly, the key through IGlobalEditingCoordinator.Undo"),
         ["Redo"] = (["ChartEditor.RedoCommand"], "one HistoryManager: the menu steps it directly, the key through IGlobalEditingCoordinator.Redo"),
-        ["Cut"] = (["CutCommand"], "the shell's Cut is the same copy + delete the registrar writes as a block body"),
-        ["SelectAll"] = (["SelectAllCommand"], "the shell's SelectAll is the same focus-area branch the registrar writes as a block body"),
+        ["Cut"] = (["EditCommands.CutCommand"], "the shell's Cut is the same copy + delete the registrar writes as a block body"),
+        ["SelectAll"] = (["EditCommands.SelectAllCommand"], "the shell's SelectAll is the same focus-area branch the registrar writes as a block body"),
         ["SaveProject"] = (["Project.SaveProjectCommand"], "ProjectMenuViewModel awaits the IProjectSessionService.SaveProjectAsync the key fires"),
         ["SaveProjectAs"] = (["Project.SaveProjectAsCommand"], "ProjectMenuViewModel awaits the IProjectSessionService.SaveProjectAsAsync the key fires"),
         ["OpenProject"] = (["Project.OpenProjectCommand"], "ProjectMenuViewModel awaits the IProjectSessionService.OpenProject the key fires"),
@@ -77,12 +77,12 @@ public sealed class MenuGestureCoverageTests
         var map = KeybindMap.Load();
         // Spot checks on each derivation route, so a registrar reshape cannot make every
         // other fact here pass vacuously.
-        Assert.Contains("ToggleInspectorCommand", map.Targets("ToggleInspector"));
-        Assert.Contains("IsInspectorVisible", map.Targets("ToggleInspector"));
+        Assert.Contains("Panels.ToggleInspectorCommand", map.Targets("ToggleInspector"));
+        Assert.Contains("Panels.IsInspectorVisible", map.Targets("ToggleInspector"));
         Assert.Contains("ProjectState.ShowWaveform", map.Targets("ToggleWaveform"));
         Assert.Contains("Transport.MetronomeEnabled", map.Targets("ToggleMetronome"));
         Assert.Contains("ShellDialogs.OpenPasteSpecialCommand", map.Targets("PasteSpecial"));
-        Assert.Equal("BookmarkBase", map.Families["ToggleBookmarkCommand"]);
+        Assert.Equal("BookmarkBase", map.Families["EditCommands.ToggleBookmarkCommand"]);
         // No literal-key route left to spot-check: F12 (the highway screenshot) was its only command (#1111).
         Assert.True(map.ChordToTargets.Count > 30,
             $"only {map.ChordToTargets.Count} registrations resolved to a command or property — the parse no longer fits AppKeybindRegistrar");
@@ -332,9 +332,7 @@ public sealed class MenuGestureCoverageTests
             var map = new KeybindMap();
             var registrar = StripComments(File.ReadAllText(UiSourceTree.Resolve(Path.Combine(
                 TestPaths.RepoRoot(), "DotCharter.UI", "Input", "AppKeybindRegistrar.cs"))));
-            var shellSources = UiSourceTree.GetFiles(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Shell"), "MainWindowViewModel*.cs")
-                .Select(f => StripComments(File.ReadAllText(f)))
-                .ToList();
+            var shellSources = ShellSources().ToList();
             var toggles = ShellToggles(shellSources);
             var bodies = ShellCommandBodies(shellSources);
 
@@ -398,14 +396,30 @@ public sealed class MenuGestureCoverageTests
             }
         }
 
+        /// <summary>
+        ///     The shell and the collaborators whose commands it exposes, each with its path from the shell:
+        ///     the panel layout is <c>Panels.</c>, the edit commands <c>EditCommands.</c>.
+        /// </summary>
+        private static IEnumerable<(string Source, string Prefix)> ShellSources()
+        {
+            var shellFolder = Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Shell");
+            foreach (var f in UiSourceTree.GetFiles(shellFolder, "MainWindowViewModel*.cs"))
+                yield return (StripComments(File.ReadAllText(f)), "");
+            foreach (var (file, prefix) in CollaboratorPrefixes)
+                yield return (StripComments(File.ReadAllText(UiSourceTree.Resolve(Path.Combine(shellFolder, file)))), prefix);
+        }
+
+        private static readonly (string File, string Prefix)[] CollaboratorPrefixes =
+            [("EditorPanelLayout.cs", "Panels."), ("EditorCommands.cs", "EditCommands.")];
+
         /// <summary><c>[RelayCommand] ToggleX() =&gt; P = !P;</c> on the shell: ToggleXCommand ≡ P.</summary>
-        private static Dictionary<string, string> ShellToggles(IEnumerable<string> shellSources)
+        private static Dictionary<string, string> ShellToggles(IEnumerable<(string Source, string Prefix)> shellSources)
         {
             var toggles = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var source in shellSources)
+            foreach (var (source, prefix) in shellSources)
             {
                 foreach (Match m in Regex.Matches(source, @"\[RelayCommand\]\s*private void (\w+)\(\)\s*=>\s*(\w+)\s*=\s*!\s*\2\s*;"))
-                    toggles[m.Groups[1].Value + "Command"] = m.Groups[2].Value;
+                    toggles[prefix + m.Groups[1].Value + "Command"] = prefix + m.Groups[2].Value;
             }
 
             return toggles;
@@ -413,16 +427,16 @@ public sealed class MenuGestureCoverageTests
 
         /// <summary>Normalized expression body → <c>XCommand</c>, for every expression-bodied
         /// <c>[RelayCommand]</c> on the shell with at most one parameter.</summary>
-        private static Dictionary<string, string> ShellCommandBodies(IEnumerable<string> shellSources)
+        private static Dictionary<string, string> ShellCommandBodies(IEnumerable<(string Source, string Prefix)> shellSources)
         {
             var bodies = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var source in shellSources)
+            foreach (var (source, prefix) in shellSources)
             {
                 foreach (Match m in Regex.Matches(source,
                              @"\[RelayCommand\]\s*private void (\w+)\((?:\w+\s+(\w+))?\)\s*=>\s*([^;]+);"))
                 {
                     var body = NormalizeBody(m.Groups[3].Value, m.Groups[2].Success ? m.Groups[2].Value : null);
-                    bodies.TryAdd(body, m.Groups[1].Value + "Command");
+                    bodies.TryAdd(body, prefix + m.Groups[1].Value + "Command");
                 }
             }
 
@@ -436,7 +450,8 @@ public sealed class MenuGestureCoverageTests
             var body = Regex.Replace(expression, @"^\s*\(\)\s*=>\s*", "");
             body = Regex.Replace(body, @"\s+", "");
             body = body.Replace("_transport.", "Transport.", StringComparison.Ordinal)
-                .Replace("_chartEditor.", "ChartEditor.", StringComparison.Ordinal)
+                .Replace("_chartEditor", "ChartEditor", StringComparison.Ordinal)
+                .Replace("_shell.ChartEditor", "ChartEditor", StringComparison.Ordinal)
                 .Replace("_projectState", "ProjectState", StringComparison.Ordinal);
             if (parameter is not null) body = Regex.Replace(body, $@"\b{Regex.Escape(parameter)}\b", "$$p");
             return body;

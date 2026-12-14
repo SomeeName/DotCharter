@@ -75,6 +75,7 @@ public sealed class ChartExportValidator
     public const string KeyMetadataMissingAlbum = "Export.Validation.MetadataMissingAlbum";
     public const string KeyMetadataMissingAlbumYear = "Export.Validation.MetadataMissingAlbumYear";
     public const string KeyPackageKeyClash = "Export.Validation.PackageKeyClash";
+    public const string KeyProjectKeyClash = "Export.Validation.ProjectKeyClash";
     public const string KeyTooManyLevels = "Export.Validation.TooManyLevels";
     public const string KeyTooManyNotes = "Export.Validation.TooManyNotes";
     public const string KeyFingerOutOfRange = "Export.Validation.FingerOutOfRange";
@@ -94,6 +95,15 @@ public sealed class ChartExportValidator
     ///     uses is a <see cref="KeyPackageKeyClash" /> warning. Null (no Library, a headless caller) skips the check.
     /// </summary>
     public ILibraryIndex? LibraryIndex { get; init; }
+
+    /// <summary>
+    ///     The other projects in the charts folder. One that stores the key this export uses is a
+    ///     <see cref="KeyProjectKeyClash" /> warning. Null skips the check.
+    /// </summary>
+    public SiblingProjectKeys? SiblingProjects { get; init; }
+
+    /// <summary>The key typed in the export dialog, when it is not saved yet; blank or invalid uses the chart's.</summary>
+    public string? TypedDlcKey { get; init; }
 
     /// <summary>
     ///     The package files this export would write. A Library package at one of these paths is the project's
@@ -137,6 +147,7 @@ public sealed class ChartExportValidator
         ValidateDisplayNames(project, findings);
         ValidateMetadata(project, findings);
         ValidatePackageKey(project, findings);
+        ValidateProjectKey(project, findings);
         ValidateAudioLength(project, audioLengthMs, findings);
         return findings;
     }
@@ -233,6 +244,26 @@ public sealed class ChartExportValidator
 
         var proposed = OpenedPackageDlcKey.KeyFor(meta.Artist, meta.Title, meta.DlcKey, index.HasSongKey);
         findings.Add(new ExportValidationFinding("", ExportFindingSeverity.Warning, KeyPackageKeyClash, null, $"{meta.DlcKey}|{proposed}"));
+    }
+
+    /// <summary>A WARNING when another project in the charts folder stores the DLC key this export uses (typed, or the automatic one).</summary>
+    private void ValidateProjectKey(ChartProject project, List<ExportValidationFinding> findings)
+    {
+        if (SiblingProjects is not { } siblings) return;
+        var typed = RocksmithDlcKey.IsInvalidTypedKey(TypedDlcKey) ? "" : TypedDlcKey?.Trim() ?? "";
+        string key;
+        try
+        {
+            key = RsPackageMetadataFactory.Create(project, new RocksmithBuildOptions { OutputPath = "", AudioPath = "", DlcKey = typed }).DlcKey;
+        }
+        catch (ArgumentException)
+        {
+            return; // an invalid stored key: the dialog's own key rule reports it
+        }
+
+        var holders = siblings.FoldersUsing(key);
+        if (holders.Count > 0)
+            findings.Add(new ExportValidationFinding("", ExportFindingSeverity.Warning, KeyProjectKeyClash, null, $"{key}|{string.Join(", ", holders)}"));
     }
 
     private bool IsOwnPackage(string path)
@@ -428,21 +459,17 @@ public sealed class ChartExportValidator
 
     private static void CheckTones(ChartProject project, Arrangement arrangement, IList<BeatMarker> beats, ArrangementFindings sink)
     {
-        var (toneBase, slots) = RsToneSlots.Resolve(arrangement);
-        if (string.IsNullOrWhiteSpace(toneBase))
+        // The full slot plan (A to Z): more than five tones is only a note in the Issues tab (D111),
+        // since the Extended Range mod switches them; past slot Z nothing switches, which blocks.
+        var plan = ToneSlotPlanner.Plan(arrangement);
+        if (string.IsNullOrWhiteSpace(plan.Base))
             sink.Add(ExportFindingSeverity.Warning, KeyMissingBaseTone);
 
-        var distinctTones = arrangement.ToneChanges
-            .Select(t => t.ToneName)
-            .Where(t => !string.IsNullOrWhiteSpace(t))
-            .Distinct()
-            .ToList();
-
-        if (distinctTones.Count > 4)
-            sink.Add(ExportFindingSeverity.Error, KeyTooManyTones, null, distinctTones.Count.ToString());
+        if (plan.Unslotted.Count > 0)
+            sink.Add(ExportFindingSeverity.Error, KeyTooManyTones, null, plan.SwitchedToneCount.ToString());
 
         var unslotted = arrangement.ToneChanges.FirstOrDefault(change =>
-            string.IsNullOrWhiteSpace(change.ToneName) || !slots.Contains(change.ToneName));
+            string.IsNullOrWhiteSpace(change.ToneName) || !plan.Slots.Contains(change.ToneName));
         if (unslotted != null)
         {
             sink.Add(ExportFindingSeverity.Warning, KeyToneWithoutSlot,
@@ -452,7 +479,7 @@ public sealed class ChartExportValidator
         // A declared tone without a project-owned DEFINITION still exports
         // (name only) but plays as the game's default tone — flag each one
         // so the charter knows to author or import the body.
-        foreach (var missing in MissingToneDefinitions(project, toneBase, slots))
+        foreach (var missing in MissingToneDefinitions(project, plan.Base, [.. plan.Slots]))
             sink.Add(ExportFindingSeverity.Warning, KeyToneNotDefined, null, missing);
     }
 
@@ -709,7 +736,7 @@ public sealed class ChartExportValidator
                 continue;
             }
 
-            var (toneBase, slots) = RsToneSlots.Resolve(arrangement);
+            var (toneBase, slots) = RsToneSlots.ResolveAll(arrangement);
             foreach (var tone in slots.Prepend(toneBase))
             {
                 if (!string.IsNullOrWhiteSpace(tone))

@@ -2,6 +2,7 @@ using AlphaTab;
 using AlphaTab.Importer;
 using AlphaTab.Model;
 using DotCharter.Services.Export.Sheet;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
 
@@ -75,7 +76,7 @@ public class AlphaTexBeamingTests
         var (project, arr, level) = NewProject();
         FillRun(level, subdiv: 2); // 8 eighths
 
-        var tex = AlphaTexExporter.Export(project, arr, level, UniformBeats(8)).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, UniformBeats(8)).AlphaTex;
 
         var beats = FirstBarBeats(tex);
         Assert.Equal(8, beats.Count);
@@ -92,7 +93,7 @@ public class AlphaTexBeamingTests
         FillRun(level, subdiv: 2);
 
         var beats = Beats(0, 511, 998, 1495, 2020, 2498, 3005, 3491);
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         // No dotted/tied/finer fragments should appear in the run.
         Assert.DoesNotContain("{d}", tex);
@@ -113,7 +114,7 @@ public class AlphaTexBeamingTests
         FillRun(level, subdiv: 4); // 16 sixteenths
 
         var beats = Beats(0, 511, 998, 1495, 2020, 2498, 3005, 3491);
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         Assert.DoesNotContain("{d}", tex);
         Assert.DoesNotContain("-.", tex);
@@ -139,7 +140,7 @@ public class AlphaTexBeamingTests
         }
 
         var beats = Beats(0, 511, 998, 1495, 2020, 2498, 3005, 3491);
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         Assert.DoesNotContain("{d}", tex);
         Assert.DoesNotContain("-.", tex);

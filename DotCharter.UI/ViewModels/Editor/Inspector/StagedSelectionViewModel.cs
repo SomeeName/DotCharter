@@ -38,15 +38,18 @@ public sealed partial class StagedSelectionViewModel : StagedPageViewModel
         [BulkFlag.LinkNext] = ("Inspector_Staged_FlagLinkNext", "Inspector_LinkNext"),
         [BulkFlag.Ignore] = ("Inspector_Staged_FlagIgnore", "Inspector_Ignore"),
         [BulkFlag.Accent] = ("Inspector_Staged_FlagAccent", "Inspector_Accent"),
+        [BulkFlag.Staccato] = ("Inspector_Staged_FlagStaccato", "Inspector_Staccato"),
         [BulkFlag.Vibrato] = ("Inspector_Staged_FlagVibrato", "Inspector_Vibrato"),
         [BulkFlag.Tremolo] = ("Inspector_Staged_FlagTremolo", "Inspector_Tremolo"),
-        [BulkFlag.PassOtherNotes] = ("Inspector_Staged_FlagPassOther", "Inspector_PassOther")
+        [BulkFlag.LeftHandTap] = ("Inspector_Staged_FlagLeftHandTap", "Inspector_LeftHandTap"),
+        [BulkFlag.PassOtherNotes] = ("Inspector_Staged_FlagPassOther", "Inspector_PassOther"),
+        [BulkFlag.PickScrape] = ("Inspector_Staged_FlagPickScrape", "Inspector_PickScrape")
     };
 
     internal StagedSelectionViewModel(InspectorStagedPages owner) : base(owner) =>
         Flags = [.. Enum.GetValues<BulkFlag>().Select(f => new StagedBulkFlag(f))];
 
-    /// <summary>The six on/off values, in the card's order.</summary>
+    /// <summary>The nine on/off values, in the card's order.</summary>
     public IReadOnlyList<StagedBulkFlag> Flags { get; }
 
     private BulkDraft Draft => Engine.Bulk;
@@ -152,6 +155,9 @@ public sealed partial class StagedSelectionViewModel : StagedPageViewModel
 
     public int HarmonicIndex { get => Index(Draft.Harmonic); set => StageChoice(value, Draft.Harmonic, v => Draft with { Harmonic = v is null ? null : (HarmonicType)v }); }
 
+    /// <summary>The slide-in choice: Keep, none, from below, from above (the enum's value + 1).</summary>
+    public int SlideInIndex { get => Index(Draft.SlideIn); set => StageChoice(value, Draft.SlideIn, v => Draft with { SlideIn = v is null ? null : (SlideInDirection)v }); }
+
     public int SlideIndex
     {
         get => Array.IndexOf(SlideSteps, Draft.Slide) is var i and >= 0 ? i : 0;
@@ -175,6 +181,7 @@ public sealed partial class StagedSelectionViewModel : StagedPageViewModel
             if (Draft.Strum is null && chords.Count > 1 && StagedBulk.Agreed(chords.Select(c => (int?)c.Strum)) is null) mixed.Add(Loc["Inspector_Strum"]);
             if (Draft.Legato is null && targets.Count > 0 && StagedBulk.ReadChoice(targets, s => (int)s.Hopo) is null) mixed.Add(Loc["Inspector_Hopo"]);
             if (Draft.Harmonic is null && targets.Count > 0 && StagedBulk.ReadChoice(targets, s => (int)s.Harmonic) is null) mixed.Add(Loc["Inspector_Harmonic"]);
+            if (Draft.SlideIn is null && targets.Count > 0 && StagedBulk.ReadChoice(targets, s => (int)s.SlideIn) is null) mixed.Add(Loc["Inspector_SlideIn"]);
             return mixed.Count == 0 ? string.Empty : Loc.Format("Inspector_Staged_MixedNow", string.Join(", ", mixed));
         }
     }

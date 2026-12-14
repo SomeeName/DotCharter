@@ -43,6 +43,9 @@ public sealed partial class EqBandChipViewModel : ViewModelBase
     /// <summary>The chip's own text, "2 LS": the band's number keeps the chip row apart from the type buttons.</summary>
     public string ChipLabel => $"{Number} {TypeLabel}";
 
+    /// <summary>The v3 Mixer's chip text, "3 Bell": the design's full type words ("Notch", in German "Glocke" and "Kerbe").</summary>
+    public string V3ChipLabel => $"{Number} {_owner.Text($"InspectorV3_EqType_{Band.Type}")}";
+
     public bool IsSelected => _owner.SelectedIndex == Index;
 
     /// <summary>"Band 3 · Bell": the band picker's entry (design D's Band card).</summary>
@@ -66,6 +69,7 @@ public sealed partial class EqBandChipViewModel : ViewModelBase
         OnPropertyChanged(nameof(PickerLabel));
         OnPropertyChanged(nameof(ToggleLabel));
         OnPropertyChanged(nameof(ChipLabel));
+        OnPropertyChanged(nameof(V3ChipLabel));
         OnPropertyChanged(nameof(IsEnabled));
         OnPropertyChanged(nameof(IsSelected));
     }
@@ -88,6 +92,9 @@ public sealed partial class EqTypeOptionViewModel : ViewModelBase
 
     public string Label => _owner.Text($"Inspector_EqTypeShort_{Type}");
 
+    /// <summary>The v3 Mixer's word for this type, as the design writes it: "Bell", "Notch" (German "Glocke", "Kerbe").</summary>
+    public string V3Label => _owner.Text($"InspectorV3_EqType_{Type}");
+
     public bool IsSelected => _owner.SelectedBandType == Type;
 
     [RelayCommand]
@@ -96,6 +103,7 @@ public sealed partial class EqTypeOptionViewModel : ViewModelBase
     internal void Refresh()
     {
         OnPropertyChanged(nameof(Label));
+        OnPropertyChanged(nameof(V3Label));
         OnPropertyChanged(nameof(IsSelected));
     }
 }

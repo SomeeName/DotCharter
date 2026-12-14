@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using DotCharter.Services.Editing.ChordShapes;
 using HandShape = DotCharter.Core.Domain.Guitar.HandShape;
 
 namespace DotCharter.Services.Editing.HandShapes;
@@ -30,7 +31,7 @@ public sealed class HandShapeSuggestionSet(IList<HandShape> bars, IReadOnlyList<
 ///     serialised per level, so two readers on one edit wait for ONE run. <c>RepeatChordLatch</c> is the
 ///     same contract for the repeat box.
 /// </summary>
-public sealed class HandShapeSuggestionLatch
+public sealed class HandShapeSuggestionLatch(IChordNamingPolicy policy)
 {
     /// <summary>The staleness bound for an UNVERSIONED caller's in-place edits.</summary>
     public const long StaleAfterMs = 250;
@@ -59,7 +60,7 @@ public sealed class HandShapeSuggestionLatch
             var suggestions = HandShapeSuggester.Suggest(arrangement, level);
             var bars = new List<HandShape>(suggestions.Count);
             foreach (var suggestion in suggestions)
-                bars.Add(HandShapeSuggestionAcceptor.ToPreview(arrangement, suggestion));
+                bars.Add(HandShapeSuggestionAcceptor.ToPreview(policy, arrangement, suggestion));
 
             var fresh = new Built(new HandShapeSuggestionSet(bars, suggestions), arrangement, level, contentVersion, nowMs);
             Volatile.Write(ref slot.Built, fresh);

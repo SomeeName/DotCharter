@@ -3,7 +3,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Project;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Charts;
 using DotCharter.Localization;
 using DotCharter.Services.Export.Audio;
 using DotCharter.Presentation.Contracts.Dialogs;
@@ -38,6 +38,9 @@ public sealed record RocksmithExportServices(
 
     /// <summary>How the findings check runs off the UI thread; null = <c>Task.Run</c>. A test swaps it to hold or record the work.</summary>
     internal Func<Func<IReadOnlyList<ExportValidationFinding>>, Task<IReadOnlyList<ExportValidationFinding>>>? RunValidation { get; init; }
+
+    /// <summary>How the export preview runs off the UI thread; null = <c>Task.Run</c>.</summary>
+    internal Func<Func<IReadOnlyList<DotCharter.Services.Export.Preview.ExportChange>>, Task<IReadOnlyList<DotCharter.Services.Export.Preview.ExportChange>>>? RunPreview { get; init; }
 }
 
 /// <summary>
@@ -72,6 +75,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
     private IReadOnlyList<ExportValidationFinding> _findings = [];
     private readonly RocksmithExportFindingsCheck _check;
     internal bool IsDisposed { get; private set; }
+    private readonly RocksmithExportProjectFields.Shown _opened;
 
     [ObservableProperty][NotifyPropertyChangedFor(nameof(TestFolderWatermark))] private string _outputPath = "";
     [ObservableProperty] private string _dlcKey = "";
@@ -94,7 +98,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
     [ObservableProperty] private bool _dlcBuilderHardestLevelOnly;
 
     public RocksmithExportViewModel(ChartEditDialogServices edit, RocksmithExportServices io, IDialogs dialogs, DialogMemory memory,
-        IChartMaintenanceService maintenance, IDlcBuilderProjectWriter dlcBuilderWriter, ChartIssuesDoor issuesDoor)
+        IExportFixMaintenance maintenance, IDlcBuilderProjectWriter dlcBuilderWriter, ChartIssuesDoor issuesDoor)
     {
         _issuesDoor = issuesDoor;
         _edit = edit;
@@ -102,7 +106,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
             static screen => screen.OnPropertyChanged(nameof(MainAudioWatermark)));
         _fixes = new RocksmithFixes(maintenance, edit.Editor, edit.State, dialogs, edit.Localization, edit.Logger);
         _io = io;
-        _check = new RocksmithExportFindingsCheck(io, edit.Logger, () => IsDisposed, OnGateChanged);
+        _check = new RocksmithExportFindingsCheck(io, edit.Logger, () => IsDisposed, OnGateChanged, () => edit.State.CurrentProjectPath);
         _dialogs = dialogs;
         _memory = memory;
         Target = new ExportTargetViewModel(edit.Localization);
@@ -116,11 +120,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
             () => !IsMeasuringVolume && !string.IsNullOrWhiteSpace(PreviewAudioPath));
         _pickers = new RocksmithExportPickers(edit, io);
         _dlcBuilder = new RocksmithExportDlcBuilder(edit, io, dlcBuilderWriter, _pickers, DlcBuilderInput);
-        _dlcBuilder.PropertyChanged += (_, _) =>
-        {
-            OnPropertyChanged(nameof(DlcBuilderProjectMessage));
-            OnPropertyChanged(nameof(HasDlcBuilderProjectMessage));
-        };
+        PropertyForwarding.Forward(_dlcBuilder, n => OnPropertyChanged(n), nameof(DlcBuilderProjectMessage), nameof(HasDlcBuilderProjectMessage));
         BrowseTestFolderCommand = new AsyncRelayCommand(() => _pickers.BrowseTestFolderAsync(this));
         _cancelBuild = new RelayCommand(() => _buildCts?.Cancel(), () => IsBuilding);
         OpenToneDesignerCommand = new RelayCommand(OpenToneDesigner);
@@ -130,6 +130,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
         BrowseAudioCommand = new AsyncRelayCommand(async () => AudioPath = await _pickers.AudioAsync(AudioPath) ?? AudioPath);
         BrowsePreviewAudioCommand = new AsyncRelayCommand(
             async () => PreviewAudioPath = await _pickers.AudioAsync(PreviewAudioPath) ?? PreviewAudioPath);
+        PreviewStartAtPlayheadCommand = new RelayCommand(FillPreviewStartAtPlayhead);
         BrowseAlbumArtCommand = new AsyncRelayCommand(async () => AlbumArtPath = await _pickers.AlbumArtAsync(AlbumArtPath) ?? AlbumArtPath);
         _browseOutput = new AsyncRelayCommand(() => _pickers.BrowseOutputAsync(this, RocksmithExportSupport.FileNameTag(Target, HasPsxrSelection)));
         OpenOutputFolderCommand = new RelayCommand(OpenOutputFolder);
@@ -137,6 +138,8 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
         Arrangements.CollectionChanged += (_, _) => OnGateChanged();
 
         _project = edit.State.ActiveProject;
+        Preview = new RocksmithExportPreviewSection(edit.Localization, edit.Logger, _project,
+            () => _project is { } p ? RocksmithExportPreviewSection.Capture(p, BuildOptions(p)) : null, io.RunPreview);
         if (_project is null) return;
         Assemble(_project);
         var sameProject = ReferenceEquals(_memory.ExportDraftProject, _project) && _memory.ExportDraft is not null;
@@ -145,6 +148,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
         SetOutputName(ExportPathDefaults.WithPlatformSuffix(OutputPath, Target.IsMacOnly));
         UpdateOutputName();
         Revalidate();
+        _opened = Shown;
         edit.Logger.Info(AppLogCategory.Project,
             $"Rocksmith export dialog opened. Song='{_project.Chart.SongName}', arrangements={Arrangements.Count}, findings pending.");
     }
@@ -159,6 +163,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
     }
 
     public ICommand OpenSongMetadataCommand { get; }
+    public ICommand PreviewStartAtPlayheadCommand { get; }
 
     public ExportTargetViewModel Target { get; }
     public ObservableCollection<ExportArrangementRow> Arrangements { get; } = [];
@@ -166,6 +171,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
     IExportTarget IRocksmithExportScreen.Target => Target;
     IReadOnlyList<IExportArrangementRow> IRocksmithExportScreen.Arrangements => Arrangements;
     IReadOnlyList<IExportFinding> IRocksmithExportScreen.ValidationItems => ValidationItems;
+    public IExportPreview Preview { get; }
 
     public int ErrorCount => _findings.Count(f => f.Severity == ExportFindingSeverity.Error);
     public int WarningCount => _findings.Count(f => f.Severity == ExportFindingSeverity.Warning);
@@ -186,6 +192,13 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
     public bool HasInvalidDlcKey => RocksmithDlcKey.IsInvalidTypedKey(DlcKey);
 
     public bool HasInvalidPreviewStart => !PreviewStartTime.TryParse(PreviewStartText, out _);
+
+    /// <summary>
+    ///     Writes the playhead time into the preview start and makes it the song's at once, as one undo step.
+    ///     A start too late for the 28 s clip is moved back at build time, the same as a typed one.
+    /// </summary>
+    private void FillPreviewStartAtPlayhead() => RocksmithExportSupport.CommitPreviewStart(_edit.History, _project?.Chart,
+        PreviewStartText = PreviewStartTime.Format(Math.Max(0, _edit.State.CurrentTimeMs)));
     public bool MissingPaths => string.IsNullOrWhiteSpace(OutputPath) || string.IsNullOrWhiteSpace(AudioPath);
     public bool NothingSelectedToExport => !Arrangements.Any(a => a.IsSelected) && !(IncludeVocals && HasVocals);
 
@@ -246,7 +259,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
             return false;
         }
 
-        RocksmithExportSupport.CommitVersion(_edit.History, _project?.Chart, PackageVersion, PreviewStartText);
+        CommitProjectFields();
         SaveDraft();
         Close(HasResult);
         return true;
@@ -257,7 +270,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
         IsDisposed = true;
         _buildCts?.Cancel();
         EndOpenWork();
-        RocksmithExportSupport.CommitVersion(_edit.History, _project?.Chart, PackageVersion, PreviewStartText);
+        CommitProjectFields();
         SaveDraft();
     }
 
@@ -299,7 +312,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
     {
         var config = _edit.Config.LoadAppConfig();
         _defaultTestFolder = config.ExportTestDefaultFolder?.Trim() ?? "";
-        TestFolder = draft?.TestFolderOverride ?? _defaultTestFolder;
+        TestFolder = draft is not null ? draft.TestFolderOverride ?? _defaultTestFolder : project.Chart.ExportTestFolder ?? _defaultTestFolder;
         _names.RefreshKey(project);
         DlcKeyWatermark = _names.KeyWatermark;
         var projectPath = _edit.State.CurrentProjectPath;
@@ -311,6 +324,10 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
         AlbumArtPath = RocksmithExportPrefillPaths.Cover(AlbumArtPath, project, projectPath, _io.Files);
         _volumeMeasurement = EnsureProjectVolumesAsync(project, keepAudio, keepPreview);
     }
+
+    private RocksmithExportProjectFields.Shown Shown => new(DlcKey, PreviewAudioPath, AlbumArtPath, OutputPath, TestFolder ?? "", HasInvalidDlcKey);
+
+    internal void CommitProjectFields() => RocksmithExportProjectFields.Commit(_edit.History, _project?.Chart, Shown, _opened, PackageVersion, PreviewStartText, _defaultTestFolder, _edit.State.CurrentProjectPath);
 
     private void SaveDraft() => RocksmithExportSupport.SaveDraft(this, _project, _memory, _defaultTestFolder,
         _edit.Config.LoadAppConfig().ExportXmlHardestLevelOnly);
@@ -343,7 +360,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
     partial void OnOutputPathChanged(string value) => _pickers.OutputEdited(UpdateOutputName);
     partial void OnAudioPathChanged(string value) => OnGateChanged();
     partial void OnPreviewAudioPathChanged(string value) => OnGateChanged();
-    partial void OnDlcKeyChanged(string value) => OnGateChanged();
+    partial void OnDlcKeyChanged(string value) => Revalidate();
     partial void OnPreviewStartTextChanged(string value) => OnGateChanged();
 
     /// <summary>The song's names changed while the dialog is open: a derived output name follows them.</summary>
@@ -357,10 +374,7 @@ public sealed partial class RocksmithExportViewModel : DialogViewModel<bool>, IR
 
     partial void OnVersionChanged(string? oldValue, string newValue)
     {
-        if (_project is null) return;
-        _names.Advance(_project, newValue);
-        var renamed = RocksmithReleaseName.Rename(OutputPath, _project, oldValue ?? "1", newValue, Target.IsMacOnly);
-        if (renamed != null) SetOutputName(renamed);
+        if (_project is not null && _names.Retitle(_project, OutputPath, oldValue ?? "1", newValue, Target.IsMacOnly) is { } renamed) SetOutputName(renamed);
     }
 
     partial void OnIsMeasuringVolumeChanged(bool value)

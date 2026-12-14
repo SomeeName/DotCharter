@@ -55,7 +55,7 @@ public sealed class Text3DPassTests
 
         var offenders = reached
             .Where(type => files.TryGetValue(type, out var path) &&
-                           StripCommentsAndStrings(File.ReadAllText(path))
+                           StripCommentsAndStrings(RepoSnapshot.ReadAllText(path))
                                .Contains("DrawText3D", StringComparison.Ordinal))
             .OrderBy(t => t, StringComparer.Ordinal)
             .ToList();
@@ -87,7 +87,7 @@ public sealed class Text3DPassTests
     [Fact]
     public void TheEngineClearsTheDeferredQueueEveryFrame()
     {
-        var source = StripCommentsAndStrings(File.ReadAllText(
+        var source = StripCommentsAndStrings(RepoSnapshot.ReadAllText(
             Path.Combine(TestPaths.RepoRoot(), "DotCharter.Rendering", "Engines", "Fretboard3DEngine.cs")));
 
         Assert.Contains("ClearDeferred3DLabels()", source, StringComparison.Ordinal);
@@ -169,7 +169,7 @@ public sealed class Text3DPassTests
     /// </summary>
     private static (HashSet<string> Geometry, HashSet<string> Text) SceneListRoots()
     {
-        var source = StripCommentsAndStrings(File.ReadAllText(
+        var source = StripCommentsAndStrings(RepoSnapshot.ReadAllText(
             Path.Combine(TestPaths.RepoRoot(), "DotCharter.Rendering", "Engines", "Fretboard3DEngine.cs")));
 
         var geometry = new HashSet<string>(StringComparer.Ordinal);
@@ -209,7 +209,7 @@ public sealed class Text3DPassTests
         {
             var type = queue.Dequeue();
             if (!files.TryGetValue(type, out var path)) continue;
-            var source = StripCommentsAndStrings(File.ReadAllText(path));
+            var source = StripCommentsAndStrings(RepoSnapshot.ReadAllText(path));
 
             foreach (var candidate in files.Keys)
             {

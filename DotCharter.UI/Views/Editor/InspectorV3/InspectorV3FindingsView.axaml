@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:conv="using:DotCharter.UI.Converters"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3FindingsView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The v3 Findings section's body: the anchor line, then a card per finding (its code tags, what is wrong,
+         what else it causes, and its fixes). -->
+    <StackPanel x:Name="V3Findings" Spacing="6">
+        <Grid ColumnDefinitions="64,*" Height="28">
+            <TextBlock Text="{localization:Loc InspectorV2_Anchor}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{Binding Shape.AnchorText}" FontFamily="{StaticResource FireFontMono}" VerticalAlignment="Center" />
+        </Grid>
+        <ItemsControl x:Name="V3FindingCards" ItemsSource="{Binding Shape.FindingRows}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="v2:SoundFindingRow">
+                    <Border Background="{DynamicResource V3Box}" CornerRadius="6" Padding="8">
+                        <Grid ColumnDefinitions="34,*" ColumnSpacing="8">
+                            <ItemsControl ItemsSource="{Binding Codes}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="v2:SoundCodeTag">
+                                        <Border Theme="{StaticResource V3Tag}" Classes="V3Tag" Classes.o="{Binding !IsBlocking}" HorizontalAlignment="Stretch">
+                                            <TextBlock Text="{Binding Code}" FontFamily="{StaticResource FireFontMono}" HorizontalAlignment="Center" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Also}" TextWrapping="Wrap" Foreground="{DynamicResource V3Muted}" IsVisible="{Binding HasAlso}" />
+                                <ItemsControl ItemsSource="{Binding Fixes}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="v2:SoundFixRow">
+                                            <Button Theme="{StaticResource V3Button}" Classes="bt" Classes.p="{Binding IsPrimary}" Classes.g="{Binding IsDetails}"
+                                                    Content="{Binding Label}" Command="{Binding Command}" AutomationProperties.Name="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <!-- Fix all (two fixable cards or more) closes the list at the right, as the design's fix-all row. -->
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Shape.CanFixAll}">
+            <Button x:Name="V3FixAll" Grid.Column="1" Theme="{StaticResource V3Button}" Classes="bt g" Content="{Binding Shape.FixAllText}"
+                    Command="{Binding Shape.FixAllCommand}" AutomationProperties.Name="{localization:Loc InspectorV3_FixAll_Name}" />
+        </Grid>
+    </StackPanel>
+</UserControl>

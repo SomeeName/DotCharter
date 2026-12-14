@@ -79,6 +79,13 @@ public interface ISelectionService : INotifyPropertyChanged
     FretAnchor? HoveredAnchor { get; set; }
     LyricEvent? HoveredLyric { get; set; }
     LyricEvent? SelectedLyric { get; set; }
+
+    /// <summary>
+    /// Every syllable picked on the lyric row (Ctrl+click, Shift+click, a box drag or a whole
+    /// phrase). <see cref="SelectedLyric"/> is always one of them, the one clicked last, and
+    /// setting it to a syllable outside this set makes it the only one. Song-wide, like the lyric.
+    /// </summary>
+    ObservableCollection<LyricEvent> SelectedLyrics { get; }
     Showlight? HoveredShowlight { get; set; }
 
     double HoveredTimeMs { get; set; }

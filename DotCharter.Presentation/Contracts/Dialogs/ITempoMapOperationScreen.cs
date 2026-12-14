@@ -12,6 +12,9 @@ public enum TempoMapOperation
     AddMeasuresAtStart,
     AddMeasuresAtEnd,
 
+    /// <summary>Pads or cuts the start so the first downbeat lands on the chosen time.</summary>
+    PutFirstBeatAt,
+
     /// <summary>Not a Start &amp; end verb: it works at the playhead, so the dialog opens on it alone.</summary>
     InsertMeasuresAtPlayhead
 }
@@ -28,7 +31,7 @@ public sealed record TempoMapOperationRequest(TempoMapOperation Operation)
     : IDialogRequest<TempoMapOperationRequest, ITempoMapOperationScreen, bool>;
 
 /// <summary>
-///     One card for the five Start &amp; end operations: the choice picks the
+///     One card for the six Start &amp; end operations: the choice picks the
 ///     subtitle, label, range and format; the title is fixed. Opened for
 ///     <see cref="TempoMapOperation.InsertMeasuresAtPlayhead" /> it serves that verb alone,
 ///     under its own title, with the choice hidden.

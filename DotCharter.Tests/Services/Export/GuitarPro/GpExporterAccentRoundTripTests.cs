@@ -33,7 +33,7 @@ public sealed class GpExporterAccentRoundTripTests
         try
         {
             File.WriteAllBytes(path, GpExporter.ExportToBytes(arrangement, arrangement.Levels[0], Beats44(12)));
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var back = importer.ImportTracks(path, [.. importer.GetAvailableTracks(path).Select(t => t.Id)]);
             return Assert.Single(back).Levels[0];
         }
@@ -51,6 +51,43 @@ public sealed class GpExporterAccentRoundTripTests
 
     private static List<(FractionalPosition, bool)> Accents(ChartLevel level) =>
         [.. level.Notes.OrderBy(n => n.Position).Select(n => (n.Position, n.Accent))];
+
+    /// <summary>Guitar Pro has a staccato mark, so a staccato note and a staccato strum go out as staccato and come
+    /// back as staccato, without the accent the Rocksmith export would give them; the plain note stays plain.</summary>
+    [Fact]
+    public void AStaccatoMark_ComesBackAsStaccato_NotAsAnAccent()
+    {
+        var staccato = Note(At(0), 1, 5, new Fraction(1, 1));
+        staccato.Staccato = true;
+        var strum = new Chord { Position = At(2), NotationDuration = new Fraction(1, 1), Staccato = true };
+        strum.ChordNotes.Add(new ChordNote { StringIndex = 0, Fret = 3 });
+        strum.ChordNotes.Add(new ChordNote { StringIndex = 1, Fret = 5 });
+        var original = Lead([staccato, Note(At(1), 1, 7, new Fraction(1, 1))], [strum]);
+
+        var back = RoundTrip(original);
+
+        var notes = back.Notes.OrderBy(n => n.Position).ToList();
+        Assert.Equal([true, false], notes.Select(n => n.Staccato));
+        Assert.All(notes, n => Assert.False(n.Accent));
+        var chord = Assert.Single(back.Chords);
+        Assert.True(chord.Staccato);
+        Assert.False(chord.Accent);
+    }
+
+    /// <summary>#1425: Guitar Pro has left-hand tapping, so the mark goes over as itself and comes back as the mark,
+    /// even after a note on its string (where it is not a hammer-on from nothing).</summary>
+    [Fact]
+    public void ALeftHandTapMark_ComesBackAsTheMark_NotAsAHammerOn()
+    {
+        var picked = Note(At(0), 1, 5, new Fraction(1, 1));
+        var tapped = Note(At(1), 1, 9, new Fraction(1, 1));
+        tapped.LeftHandTap = true;
+
+        var back = RoundTrip(Lead([picked, tapped])).Notes.OrderBy(n => n.Position).ToList();
+
+        Assert.Equal([false, true], back.Select(n => n.LeftHandTap));
+        Assert.All(back, n => Assert.Equal(HopoType.None, n.Hopo));
+    }
 
     /// <summary>An eighth whose next note comes a sixteenth after its value ends — the shape
     /// a second voice leaves after the voices are merged. Written as eighth + sixteenth rest,

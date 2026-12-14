@@ -124,6 +124,28 @@ public sealed class InlineEditorViewModelTests
         Assert.Empty(rig.Lead.EventPoints);
     }
 
+    // A tone change a 16th of a beat before the section is inside the tone window.
+    [Fact]
+    public void A_quick_rename_next_to_a_tone_change_renames_the_section_in_place_and_leaves_the_tone()
+    {
+        var rig = new InlineEditRig();
+        var existing = new EventPoint { Position = new FractionalPosition(4), Section = "verse", Phrase = "verse" };
+        var tone = new ToneChange { Position = new FractionalPosition(3, new Fraction(15, 16)), ToneName = "lead" };
+        rig.Lead.EventPoints.Add(existing);
+        rig.Lead.ToneChanges.Add(tone);
+        var section = rig.Inline.Section;
+
+        section.Begin(2000, rig.Lead);
+        section.Name = "chorus";
+        Assert.True(section.Commit());
+
+        var marker = Assert.Single(rig.Lead.EventPoints);
+        Assert.Equal(existing.Position, marker.Position);
+        Assert.Equal("chorus", marker.Section);
+        Assert.Same(tone, Assert.Single(rig.Lead.ToneChanges));
+        Assert.Equal(new FractionalPosition(3, new Fraction(15, 16)), tone.Position);
+    }
+
     [Fact]
     public void A_partial_name_takes_the_first_suggestion_and_the_list_narrows_as_you_type()
     {

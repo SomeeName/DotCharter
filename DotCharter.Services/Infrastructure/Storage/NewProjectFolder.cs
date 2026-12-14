@@ -30,13 +30,30 @@ public static class NewProjectFolder
     /// </summary>
     public static string Create(string baseDir, string folderName)
     {
-        var resolved = ResolveName(folderName,
+        var resolved = ResolveName(OnDiskName(folderName),
             candidate => IsOccupied(Path.Combine(baseDir, candidate)));
 
         var projectDir = Path.Combine(baseDir, resolved);
         Directory.CreateDirectory(projectDir);
         return projectDir;
     }
+
+    /// <summary>
+    ///     The name Windows really gives the folder. Windows drops trailing dots and
+    ///     spaces when it creates a folder, so "Artist - Say It." lands on disk as
+    ///     "Artist - Say It". Keeping the dot in the returned path made it differ from
+    ///     the real folder, and the path checks that refuse such segments (for example
+    ///     the stems audio lookup) then failed on a project that was fine.
+    ///     A name with nothing left falls back to <see cref="FallbackName" />.
+    /// </summary>
+    public static string OnDiskName(string folderName)
+    {
+        var trimmed = folderName.TrimEnd('.', ' ');
+        return string.IsNullOrWhiteSpace(trimmed) ? FallbackName : trimmed;
+    }
+
+    /// <summary>The folder name used when the derived one has nothing left in it.</summary>
+    public const string FallbackName = "Project";
 
     /// <summary>
     ///     The rule, pure: <paramref name="folderName" /> when it is free, else

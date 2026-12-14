@@ -1,3 +1,4 @@
+
 namespace DotCharter.Tests.Core;
 
 /// <summary>
@@ -32,7 +33,7 @@ public sealed class SectionMarkersTests
         foreach (var project in Directory.EnumerateDirectories(root, "DotCharter.*"))
         {
             if (Path.GetFileName(project) == "DotCharter.Tests") continue;
-            foreach (var file in Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
             {
                 if (Path.GetFileName(file) == "SectionMarkers.cs") continue;
                 var lines = File.ReadAllLines(file);
@@ -45,6 +46,6 @@ public sealed class SectionMarkersTests
         }
 
         Assert.True(offenders.Count == 0, LintReport.Of("the section at a position comes from SectionMarkers.At",
-            offenders, "call DotCharter.Core.Utilities.SectionMarkers.At"));
+            offenders, "call DotCharter.Core.Timing.SectionMarkers.At"));
     }
 }

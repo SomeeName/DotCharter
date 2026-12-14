@@ -51,13 +51,18 @@ public sealed class DevBuildModuleTests : IDisposable
     // ---- the CPU plan (#171): the decision is pure, so every case injects its inputs ----
 
     [Theory]
-    [InlineData("-Processors 16", "half|FF00|4|default")]
-    [InlineData("-Processors 24", "half|FF00|4|default")]
-    [InlineData("-Processors 16 -AllCores", "all|FFFF|8|-AllCores")]
-    [InlineData("-Processors 24 -AllCores", "all|FFFFFF|8|-AllCores")]
+    [InlineData("-Processors 16", "all|FFFF|8|default")]
+    [InlineData("-Processors 24", "all|FFFFFF|8|default")]
+    [InlineData("-Processors 32", "all|FFFFFFFF|8|default")]
+    [InlineData("-Processors 64", "all|3FFFFFFFFFFFFFFF|8|default")]
+    [InlineData("-Processors 32 -AllCores", "all|FFFFFFFF|8|default")]
+    [InlineData("-Processors 16 -HalfCores", "half|FF00|4|-HalfCores")]
+    [InlineData("-Processors 24 -HalfCores", "half|FF00|4|-HalfCores")]
+    [InlineData("-Processors 32 -HalfCores", "chiplet2|FFFF0000|4|CPUs 16-31")]
+    [InlineData("-Processors 64 -HalfCores", "chiplet2|FFFF0000|4|CPUs 16-31")]
     [InlineData("-Processors 8", "unchanged|0|4|8 logical")]
-    [InlineData("-Processors 8 -AllCores", "unchanged|0|4|8 logical")]
-    public void CpuPlan_DefaultsToHalfAndGoesWideOnlyOnRequest(string args, string expected)
+    [InlineData("-Processors 8 -HalfCores", "unchanged|0|4|8 logical")]
+    public void CpuPlan_DefaultsToAllCores_AndGoesHalfOnlyOnRequest(string args, string expected)
     {
         var plan = Run($"$env:DOTCHARTER_CPU_MASK = $null\n$p = Get-DevCpuPlan {args}\n'{{0}}|{{1:X}}|{{2}}|{{3}}' -f $p.Name, $p.Mask, $p.Shards, $p.Reason");
         var (name, mask, shards, reason) = (expected.Split('|')[0], expected.Split('|')[1], expected.Split('|')[2], expected.Split('|')[3]);
@@ -91,22 +96,33 @@ public sealed class DevBuildModuleTests : IDisposable
 
     [Fact]
     public void CpuPlan_BlankMaskOverrideMeansTheDefault() =>
-        Assert.Equal("half|FF00|4", Run("$env:DOTCHARTER_CPU_MASK = '  '\n$p = Get-DevCpuPlan -Processors 16\n'{0}|{1:X}|{2}' -f $p.Name, $p.Mask, $p.Shards"));
+        Assert.Equal("all|FFFF|8", Run("$env:DOTCHARTER_CPU_MASK = '  '\n$p = Get-DevCpuPlan -Processors 16\n'{0}|{1:X}|{2}' -f $p.Name, $p.Mask, $p.Shards"));
+
+    [Theory]
+    [InlineData("16", "", "Normal")]
+    [InlineData("32", "", "Normal")]
+    [InlineData("8", "", "Normal")]
+    [InlineData("16", "-HalfCores", "BelowNormal")]
+    [InlineData("24", "-HalfCores", "BelowNormal")]
+    [InlineData("32", "-HalfCores", "Idle")]
+    [InlineData("64", "-HalfCores", "Idle")]
+    public void CpuPlan_RunsAtNormalByDefault_AndTheOldHalfPlanLowered(string processors, string switches, string expected) =>
+        Assert.Equal(expected, Run($"$env:DOTCHARTER_CPU_MASK = $null\n(Get-DevCpuPlan -Processors {processors} {switches}).Priority"));
 
     [Theory]
     [InlineData("Idle")]
     [InlineData("Normal")]
     [InlineData("AboveNormal")]
-    public void SetCpuPlan_PutsTheProcessAtBelowNormal_EvenFromIdle(string start) =>
-        Assert.Equal("BelowNormal", Run(
-            $"$self = [Diagnostics.Process]::GetCurrentProcess()\n$self.PriorityClass = '{start}'\n"
+    public void SetCpuPlan_PutsTheProcessAtNormal_EvenFromIdle(string start) =>
+        Assert.Equal("Normal", Run(
+            $"$env:DOTCHARTER_CPU_MASK = 'FF00'\n$self = [Diagnostics.Process]::GetCurrentProcess()\n$self.PriorityClass = '{start}'\n"
             + "$null = Set-DevCpuPlan -Quiet\n[Diagnostics.Process]::GetCurrentProcess().PriorityClass"));
 
     [Fact]
-    public void CpuPlan_HasNoGameDetectionAndNoHalfCoresSwitch()
+    public void CpuPlan_HasNoGameDetection()
     {
         var module = Code(Read("tools", "agent", "DevBuild.psm1"));
-        foreach (var gone in new[] { "Read-GameProcessList", "game-processes", "GameProcesses", "RunningProcesses", "HalfCores" })
+        foreach (var gone in new[] { "Read-GameProcessList", "game-processes", "GameProcesses", "RunningProcesses" })
             Assert.DoesNotContain(gone, module);
     }
 
@@ -116,8 +132,7 @@ public sealed class DevBuildModuleTests : IDisposable
     public void DevBuildScripts_PinThroughTheSharedPlanAndKeepNoMaskOfTheirOwn(string script)
     {
         var code = Code(Read("tools", "agent", script));
-        Assert.Matches(@"(?m)Set-DevCpuPlan\s+-AllCores:\$AllCores\s*$", code);
-        Assert.DoesNotContain("HalfCores", code);
+        Assert.Matches(@"(?m)Set-DevCpuPlan\s+-AllCores:\$AllCores\s+-HalfCores:\$HalfCores\s*$", code);
         Assert.DoesNotContain("ProcessorAffinity", code);
         Assert.DoesNotContain("0xFF00", code, StringComparison.OrdinalIgnoreCase);
     }
@@ -127,9 +142,9 @@ public sealed class DevBuildModuleTests : IDisposable
     {
         var code = Code(Read("tools", "agent", "Merge-Train.ps1"));
         var calls = Regex.Matches(code, @"-File \$gate[^\r\n]*");
-        Assert.Equal(2, calls.Count);
+        Assert.Equal(3, calls.Count); // docs fast path, the lint sweep (#1433), the lanes
         Assert.All(calls, c => Assert.Contains("@cpuSwitch", c.Value));
-        Assert.Contains("@(if ($cpuPlan.Name -eq 'all') { '-AllCores' })", code);
+        Assert.Contains("@(if ($HalfCores) { '-HalfCores' })", code);
     }
 
     [Theory]

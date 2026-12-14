@@ -26,9 +26,9 @@ against the 150 ms view-switch budget.
 The rules that come with it:
 
 - **Both exit paths must flush**, or everything changed inside the debounce
-  window dies silently. `App.TerminateNow` calls `IConfigurationService.Flush()`
+  window dies silently. `AppShutdown.TerminateNow` calls `IConfigurationService.Flush()`
   (that path `TerminateProcess`es, so no `Dispose` ever runs), and the clean
-  path passes `config?.Flush()` into `App.RunCleanShutdown` as its FIRST step —
+  path passes `config?.Flush()` into `AppShutdown.RunCleanShutdown` as its FIRST step —
   the order is pinned by `CleanShutdownSequenceTests`.
 - **Anything that reads `appconfig.json` FROM DISK must `Flush()` first.** Two
   do: `DiagnosticsBundleExporter.Export` (the bundle carries the file verbatim)

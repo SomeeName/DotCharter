@@ -29,8 +29,9 @@ the point.
 | `Domain/Events/` | timeline markers: `BeatMarker`, `EventPoint` (phrases/sections + `Status`), `ToneChange`, `Showlight`, `Bookmark`, `ChartAnnotation`, `FretAnchor`, `FretHandMute` | `domain-model.md` |
 | `Domain/Vocals/` | `VocalTrack` → `LyricPhrase` → `LyricEvent` | `domain-model.md` |
 | `Domain/Validation/` | result types ONLY: `ArrangementIssue`, `ArrangementIssueType` (~60 codes), `ArrangementIssueSeverity`. The validation *service* is in `DotCharter.Services` | `guitar-and-tuning.md` § validation codes |
-| `Utilities/` — timing + graph | `TimelineMath`, `ITimedElement`, `ChartProjectCloner` + `ChartProjectRestorer`, `ChartProjectPositions`, `BulkObservableCollection<T>`, `ChartPositionLabel`, `ElapsedTimeLabel` (elapsed clocks with total hours and selectable precision), `BarCount` | `timeline-and-project.md` |
-| `Utilities/` — guitar + tuning | `FretboardMath`, `TuningUtilities`, `StandardOpenStrings` (the ONE open-string table, extra strings extend DOWN, up to 9 strings; a package spells 8 so a 9-string is refused on export), `StringColorSlots` (string → colour slot by identity: low E red on any guitar, extra low strings grey), `TuningNameResolver` + `ExtendedRangeTunings` (standard/drop names for 5/6-string bass and 7/8/9-string guitar, which rscharter's six-string `TuningType` table cannot name; written to a .rscp as CUSTOM + offsets and re-derived on load), `ArrangementInstrument` (bass PART vs path, the A220 octave), `TuningOffsetResolution`, `ChordNameSuggester` + `ChordNamingOptions` + `ChordKeyEstimator` (naming style and key), `SongKeyEstimator` (the song key shown, runner-up, confidence), `ChordTemplateFingerSetter` (+ `LearnedChordFingerings`), `ShowlightCatalog`, `ChartDifficultyEstimator`, `ArrangementPropertiesDeriver`, `PhraseMarkers`, `SectionMarkers` (the one "section at this position" lookup), `RsSectionCatalog`, `RsEventCatalog` | `guitar-and-tuning.md` |
+| `Timing/`, `Charts/`, `Labels/`, `Utilities/` (only `BulkObservableCollection`, `MapEquality`) — timing + graph | `TimelineMath`, `ITimedElement`, `ChartProjectCloner` + `ChartProjectRestorer`, `ChartProjectPositions`, `BulkObservableCollection<T>`, `ChartPositionLabel`, `ElapsedTimeLabel` (elapsed clocks with total hours and selectable precision), `BarCount` | `timeline-and-project.md` |
+| `Fretboard/`, `Chords/`, `Keys/`, `Catalogs/`, `Signal/` (`DbMath`) — guitar + tuning | `FretboardMath`, `TuningUtilities`, `StandardOpenStrings` (the ONE open-string table, extra strings extend DOWN, up to 9 strings; a package spells 8 so a 9-string is refused on export), `StringColorSlots` (string → colour slot by identity: low E red on any guitar, extra low strings grey), `TuningNameResolver` + `ExtendedRangeTunings` (standard/drop names for 5/6-string bass and 7/8/9-string guitar, which rscharter's six-string `TuningType` table cannot name; written to a .rscp as CUSTOM + offsets and re-derived on load), `ArrangementInstrument` (bass PART vs path, the A220 octave), `TuningOffsetResolution`, `ChordNameSuggester` + `ChordNamingOptions` + `ChordKeyEstimator` (naming style and key), `SongKeyEstimator` (the song key shown, runner-up, confidence), `ChordTemplateFingerSetter` (+ `LearnedChordFingerings`), `ShowlightCatalog`, `ChartDifficultyEstimator`, `ArrangementPropertiesDeriver`, `PhraseMarkers`, `SectionMarkers` (the one "section at this position" lookup), `RsSectionCatalog`, `RsEventCatalog` | `guitar-and-tuning.md` |
+| `Fretboard/HandModel` | `HandModel`: the fretting hand's numbers in ONE place (hand width, widest grip, widest grip that still fits one hand shape, held-note stretch, reach up the neck); the FHP generator, checks, fixes, refret and playability score read them, never a private copy (#1668, linted by `Core/HandModelTests`) | `guitar-and-tuning.md` |
 | `Linking/` | `MeasureContentIndex` (THE measure-content comparison, detection + integrity keys), `MeasureContentKey`, `MeasureContentOptions`, `SpacingGap` (the enforcer's gap, one implementation), `MeasureGrid`, `LinkCandidateDetector` + `LinkCompatibility` (repeated-run detection), `LinkRuns` (placements on the grid, keys, splits), `LinkedRunCopier` (one copy onto another placement), `LinkGroupVerifier` (the load check); the model is `Domain/Project/LinkGroup` | `domain-model.md` § `Linking/` |
 | `Diff/` | `ChartDiffEngine.Diff(old, new)` + `ChartDiffResult` — the pure beat-aligned structural diff, plus `DiffStructure` for everything that is NOT a sound | `domain-model.md` § `Diff/` |
 
@@ -83,7 +84,7 @@ is near one, open the file it points at (all under `docs/agents/core/`).
   `ChartProjectRestorer` — "added there" means added to the restorer. Never
   re-inline field copying into the cloner.
   → `timeline-and-project.md`
-- **`Utilities/ChartProjectPositions` is the one exhaustive walk over a project's
+- **`Charts/ChartProjectPositions` is the one exhaustive walk over a project's
   ABSOLUTE positions, and a new position-bearing element class MUST be added
   there** (`Services/Editing/Tempo/BeatScaleService` is the one sanctioned
   hand-written copy, held to the same inventory). Relative spans and ms-keyed
@@ -94,7 +95,7 @@ is near one, open the file it points at (all under `docs/agents/core/`).
   existing graph** rather than swapping a clone in — that is what keeps undo
   history attached across a whole-project tool.
   → `timeline-and-project.md`
-- **A BAR NUMBER comes from `Utilities/BarCount` and nowhere else.** The bar is
+- **A BAR NUMBER comes from `Timing/BarCount` and nowhere else.** The bar is
   the COUNT of `IsMeasure` beats at or before the time, floored at 1 so a pickup
   reads as the bar it leads into. Four surfaces print one for the same instant —
   the timeline's measure pill, the status rail's `M{bar}.{beat}`, the Issues-tab
@@ -123,7 +124,7 @@ is near one, open the file it points at (all under `docs/agents/core/`).
   test fails if a new flag joins none; `ManualOverride` pins the derived group only.
   → `guitar-and-tuning.md`
 - **PHRASES LIVE IN TWO STORES AND BOTH CAN BE LIVE AT ONCE — always read them
-  through `Utilities/PhraseMarkers`.** Reading one is a silent whole-feature
+  through `Timing/PhraseMarkers`.** Reading one is a silent whole-feature
   failure: over the 89 hand-finished exports in `TestData/EOF`, `EventPoint.Phrase`
   yields **0** markers and `PhraseIterations` yields **2,596**. It has bitten three
   separate pieces of code. `PhraseMarkers.All` gives the markers;
@@ -143,7 +144,7 @@ is near one, open the file it points at (all under `docs/agents/core/`).
   where a null-safe answer is needed.
   → `guitar-and-tuning.md`
 - **The arrangement states it twice in turn, and everything that WRITES one goes
-  through `Utilities/TuningOffsetResolution`** — authored offsets always win; the
+  through `Fretboard/TuningOffsetResolution`** — authored offsets always win; the
   letters-only fallback covers 4- and 6-string instruments ONLY, because a
   5-string bass offset has no agreed base.
   → `guitar-and-tuning.md`

@@ -40,8 +40,8 @@ public sealed class ArrangementOptionDisplayNameTests
     [Fact]
     public void Get_readys_header_does_not_repeat_the_artist()
     {
-        Assert.Equal("When I'm Gone", PlayModeViewModel.HeaderTitle("When I'm Gone", "3 Doors Down", "3 Doors Down - When I'm Gone"));
-        Assert.Equal("Sakasma", PlayModeViewModel.HeaderTitle("Sakasma", "", "Sakasma"));
+        Assert.Equal("When I'm Gone", GetReadyViewModel.HeaderTitle("When I'm Gone", "3 Doors Down", "3 Doors Down - When I'm Gone"));
+        Assert.Equal("Sakasma", GetReadyViewModel.HeaderTitle("Sakasma", "", "Sakasma"));
     }
 
     /// <summary>With one tuning for every path the card's header says it once; a row names

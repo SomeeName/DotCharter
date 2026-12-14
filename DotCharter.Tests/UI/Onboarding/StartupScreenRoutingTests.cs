@@ -103,8 +103,8 @@ public sealed class StartupScreenRoutingTests
 
         var block = source[route..(route + 400)];
         Assert.DoesNotContain("PlayMode.CurrentScreen =", block);
-        Assert.Contains("SelectedMainTabIndex = PlayModeTabIndex", block);
-        Assert.Contains("SelectedMainTabIndex = HomeTabIndex", block);
+        Assert.Contains("Navigator.Show(ShellDestination.Play)", block);
+        Assert.Contains("Navigator.Show(ShellDestination.Home)", block);
 
         Assert.DoesNotContain("if (AppConfig.StartInPlayMode)", source);
     }

@@ -95,7 +95,7 @@ public sealed class LinkedMeasuresGeneratorTests
         var group = LinkAcross(t.H);
         var before = t.H.Snapshot();
 
-        Assert.True(t.Maintenance.GenerateLevels(3));
+        Assert.True(t.Maintenance.GenerateLevels(3).Succeeded);
 
         Assert.Equal(3, t.H.Lead.Levels.Count);
         Assert.Single(t.H.Rhythm.Levels);

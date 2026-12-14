@@ -2,7 +2,7 @@ namespace DotCharter.Services.Editing.Tempo;
 
 /// <summary>
 ///     The beat-grid arithmetic behind the tempo-map verbs of
-///     <see cref="Maintenance.IChartMaintenanceService" /> (Insert / Remove beat at the playhead,
+///     <see cref="Maintenance.ITempoMapMaintenance" /> (Insert / Remove beat at the playhead,
 ///     Add measures at start / end): pure edits on a project's <c>Beats</c>, run on the AFTER clone
 ///     of a whole-project snapshot step. Moving chart positions along with the grid is
 ///     <see cref="ChartProjectPositions" />'s; the verbs call both.
@@ -268,10 +268,14 @@ public static class TempoMapBeats
     public static int MeasuresThatFitBeforeFirstBeat(ChartProject project)
     {
         if (project.Beats.Count == 0) return 0;
-        var measureMs = PrependIntervalMs(project) * Math.Max(1, project.Beats[0].BeatsInMeasure);
+        var measureMs = PrependMeasureMs(project);
         // A hair of tolerance so a grid that starts exactly one measure in still fits.
         return measureMs > 0 ? (int)Math.Floor((project.Beats[0].Time + 0.001) / measureMs) : 0;
     }
+
+    /// <summary>How long one measure <see cref="PrependBeats" /> adds before the first beat is.</summary>
+    public static double PrependMeasureMs(ChartProject project) =>
+        project.Beats.Count == 0 ? 0 : PrependIntervalMs(project) * Math.Max(1, project.Beats[0].BeatsInMeasure);
 
     /// <summary>Prepends <paramref name="beatCount" /> beats before the first, at the first beat's
     /// tempo, bar lines counted back from it.</summary>
@@ -311,13 +315,18 @@ public static class TempoMapBeats
     ///         tail at the wrong tempo. BPM is the fallback for a one-beat grid.
     ///     </para>
     /// </summary>
-    public static int AppendMeasures(ChartProject project, int measureCount)
+    public static int AppendMeasures(ChartProject project, int measureCount) => AppendMeasures(project.Beats, project.Bpm, measureCount);
+
+    /// <summary>
+    ///     <see cref="AppendMeasures(ChartProject, int)" /> on a beat list alone, with <paramref name="projectBpm" /> as the
+    ///     tempo fallback, so a copy of the grid can be extended the same way (the MCP spells later steps on it).
+    /// </summary>
+    public static int AppendMeasures(IList<BeatMarker> beats, double projectBpm, int measureCount)
     {
-        var beats = project.Beats;
         var last = beats[^1];
         var beatsInMeasure = Math.Max(1, last.BeatsInMeasure);
         var denominator = last.NoteDenominator > 0 ? last.NoteDenominator : 4;
-        var bpm = last.Bpm > 0 ? last.Bpm : project.Bpm > 0 ? project.Bpm : 120.0;
+        var bpm = last.Bpm > 0 ? last.Bpm : projectBpm > 0 ? projectBpm : 120.0;
 
         var interval = beats.Count >= 2 ? last.Time - beats[^2].Time : 0;
         if (interval <= 0) interval = 60000.0 / bpm * 4.0 / denominator;
@@ -361,5 +370,35 @@ public static class TempoMapBeats
         }
 
         return total;
+    }
+
+    /// <summary>
+    ///     Tempo map > Insert beat on <paramref name="project" /> at beat <paramref name="pivot" />: every chart position
+    ///     from the pivot on moves one beat later, the beats from the pivot on move one beat interval later, a copy of the
+    ///     pivot beat goes in, and the bar that holds it is one beat longer (4/4 becomes 5/4). Every other bar line stays.
+    /// </summary>
+    public static void InsertBeat(ChartProject project, int pivot)
+    {
+        ChartProjectPositions.ShiftFromBeat(project, pivot, +1);
+        InsertBeatAt(project, pivot);
+        RelabelBarAt(project.Beats, pivot, +1);
+    }
+
+    /// <summary>
+    ///     Tempo map > Remove beat on <paramref name="project" /> at beat <paramref name="pivot" />: the chart content on
+    ///     that beat is deleted, later content moves one beat earlier and the beat goes. The bar that held it is one beat
+    ///     shorter (4/4 becomes 3/4); removing the only beat of a one-beat bar removes that bar.
+    /// </summary>
+    public static void RemoveBeat(ChartProject project, int pivot)
+    {
+        var beats = project.Beats;
+        var removesWholeBar = beats[pivot].IsMeasure && (pivot + 1 == beats.Count || beats[pivot + 1].IsMeasure);
+        var wasBarLine = beats[pivot].IsMeasure;
+        RemoveContentAtBeat(project, pivot);
+        ChartProjectPositions.ShiftFromBeat(project, pivot + 1, -1);
+        RemoveBeatAt(project, pivot);
+        // A removed bar line hands over to the beat now at pivot; any other beat leaves its bar at pivot - 1
+        // (at pivot it would be the NEXT bar's downbeat when the removed beat was its bar's last).
+        if (!removesWholeBar) RelabelBarAt(project.Beats, wasBarLine ? pivot : Math.Max(0, pivot - 1), -1);
     }
 }

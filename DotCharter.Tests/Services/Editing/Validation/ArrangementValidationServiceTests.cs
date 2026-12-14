@@ -476,7 +476,7 @@ public sealed class ArrangementValidationServiceTests
 
     // ---- the OTHER phrase store ------------------------------------------
     //
-    // PHRASES LIVE IN TWO STORES (Core/Utilities/PhraseMarkers): the editor
+    // PHRASES LIVE IN TWO STORES (Core/Timing/PhraseMarkers): the editor
     // authors EventPoint.Phrase, while the RS-XML and psarc readers fill
     // Arrangement.Phrases + PhraseIterations. A rule keyed on EventPoint alone
     // finds ZERO phrases in every imported chart and reads as "no problems

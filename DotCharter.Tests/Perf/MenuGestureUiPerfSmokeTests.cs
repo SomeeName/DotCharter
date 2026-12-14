@@ -65,6 +65,9 @@ public sealed class MenuGestureUiPerfSmokeTests
                     ("Menu_InsertMeasuresAtPlayhead", k => k.InsertMeasuresAtPlayhead),
                     ("Menu_InsertVocalAtPlayhead", k => k.InsertVocalAtPlayhead),
                     ("Menu_PickSlide", k => k.PickSlide),
+                    ("Menu_PlaceSection", k => k.PlaceSection),
+                    ("Menu_PlacePhrase", k => k.PlacePhrase),
+                    ("Menu_StampSection", k => k.StampSection),
                 ];
                 foreach (var (key, chord) in keyed)
                 {

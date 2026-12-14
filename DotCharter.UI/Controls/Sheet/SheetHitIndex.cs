@@ -84,4 +84,48 @@ internal static class SheetHitIndex
 
         return best;
     }
+
+    /// <summary>Source-space Y cell of one tab string line (line ± half the
+    /// average line spacing), so a hover box lands on the exact digit.</summary>
+    internal static bool TryStringCell(IReadOnlyList<SheetMusicRenderer.StringLine> lattice, int stringIndex, out double top, out double height)
+    {
+        top = 0;
+        height = 0;
+        if (lattice.Count == 0) return false;
+
+        var y = double.NaN;
+        double minY = double.MaxValue, maxY = double.MinValue;
+        foreach (var l in lattice)
+        {
+            if (l.StringIndex == stringIndex) y = l.Y;
+            if (l.Y < minY) minY = l.Y;
+            if (l.Y > maxY) maxY = l.Y;
+        }
+        if (double.IsNaN(y)) return false;
+
+        var spacing = lattice.Count > 1 ? (maxY - minY) / (lattice.Count - 1) : 14.0;
+        if (spacing <= 0) spacing = 14.0;
+        top = y - spacing / 2;
+        height = spacing;
+        return true;
+    }
+
+    /// <summary>Lines of the system whose Y band contains (or is nearest to)
+    /// srcY, or null when there are no per-system lattices.</summary>
+    internal static IReadOnlyList<SheetMusicRenderer.StringLine>? ResolveSystemLines(
+        IReadOnlyList<SheetMusicRenderer.SystemStringLattice> systems, double srcY)
+    {
+        if (systems.Count == 0) return null;
+
+        SheetMusicRenderer.SystemStringLattice? best = null;
+        var bestDist = double.MaxValue;
+        foreach (var s in systems)
+        {
+            if (s.Lines.Count == 0) continue;
+            var dist = srcY < s.Top ? s.Top - srcY : srcY > s.Bottom ? srcY - s.Bottom : 0;
+            if (dist < bestDist) { bestDist = dist; best = s; }
+        }
+
+        return best?.Lines;
+    }
 }

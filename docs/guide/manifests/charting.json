@@ -510,10 +510,10 @@
           "loc": "Menu_Tech_Picking"
         },
         {
-          "title": "Accent",
-          "text": "Turns the accent on or off.",
+          "title": "Marks",
+          "text": "Opens the written marks: accent, staccato, slide-in and left-hand tap.",
           "side": "right",
-          "loc": "Menu_Tech_Accent"
+          "loc": "Menu_GroupMarks"
         },
         {
           "title": "Ignore",
@@ -644,7 +644,7 @@
         },
         {
           "title": "Align beat grid",
-          "text": "Moves the beat grid so it lines up with the charted notes.",
+          "text": "Moves the beat grid so it lines up with the charted notes. \"Start M1 at\" moves the whole grid so the first beat lands at the time you type; every note keeps its time. Shift+drag on a beat marker in the timeline does the same move with the mouse.",
           "side": "right",
           "loc": "Menu_AlignBeatGrid"
         },

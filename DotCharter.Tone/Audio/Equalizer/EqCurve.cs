@@ -36,7 +36,7 @@ public readonly record struct EqBiquad(double B0, double B1, double B2, double A
         var denominator = 1.0 + A1 * z1 + A2 * z2;
 
         var magnitude = numerator.Magnitude / Math.Max(denominator.Magnitude, 1e-12);
-        return 20.0 * Math.Log10(Math.Max(magnitude, 1e-7));
+        return DbMath.ToDb(Math.Max(magnitude, 1e-7), double.NegativeInfinity);
     }
 }
 

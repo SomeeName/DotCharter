@@ -21,9 +21,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DotCharter.UI;
 
-public partial class App
+internal static class AppMatchServices
 {
-    private static void AddMatchServices(IServiceCollection services)
+    internal static void AddMatchServices(IServiceCollection services)
     {
         // Stateless and pure: one vector in, one vector out, no scratch that outlives
         // a call. A singleton because every comparison in the app must go through the

@@ -1,5 +1,5 @@
 using System.Globalization;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 
 namespace DotCharter.Tests.UI;
 

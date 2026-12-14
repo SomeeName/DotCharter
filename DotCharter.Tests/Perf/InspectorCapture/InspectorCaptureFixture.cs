@@ -3,8 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using DotCharter.Core.Domain.Vocals;
+using DotCharter.Presentation.Screens.Editor.InspectorV2;
 using DotCharter.Services.Editing.Catalog;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.UI;
@@ -229,6 +229,28 @@ internal static class InspectorCaptureFixture
         vm.Transport.MidiVolume = 0.6;
     }
 
+    /// <summary>Turns up to six single notes into fret 5 to 7 slides with a fret 6 anchor at the landing, so the finger changes: I43 on each.</summary>
+    public static void MakeSlideFingerChanges(ChartLevel level)
+    {
+        var notes = level.Notes.Where(n => n.Fret > 0 && n.SlideTo is null).OrderBy(n => n.Position).ToList();
+        for (var i = 0; i < 6 && (i + 1) * 30 < notes.Count; i++)
+        {
+            var note = notes[(i + 1) * 30];
+            note.Fret = 5;
+            note.SlideTo = 7;
+            note.Sustain = new FractionalPosition(0, new Fraction(1, 2));
+            Anchor(level, note.Position, 5);
+            Anchor(level, note.EndPosition, 6);
+        }
+    }
+
+    private static void Anchor(ChartLevel level, FractionalPosition at, int fret)
+    {
+        if (level.Anchors.FirstOrDefault(a => a.Position == at) is { } old) level.Anchors.Remove(old);
+        var index = level.Anchors.TakeWhile(a => a.Position < at).Count();
+        level.Anchors.Insert(index, new FretAnchor(at, fret));
+    }
+
     public static ChordTemplate? TemplateOf(Arrangement arrangement, Chord chord) =>
         arrangement.ChordTemplates.FirstOrDefault(t => t.Id == chord.TemplateId);
 
@@ -252,18 +274,6 @@ internal static class InspectorCaptureFixture
         return window;
     }
 
-    public static void Settle(Window window)
-    {
-        for (var i = 0; i < 4; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-
-        Dispatcher.UIThread.RunJobs();
-    }
-
     public static void Save(Window window, string subdirectory, string name)
     {
         var dir = Path.Combine(OutputDirectory, subdirectory);
@@ -272,5 +282,50 @@ internal static class InspectorCaptureFixture
         frame?.Save(Path.Combine(dir, name + ".png"), new PngBitmapEncoderOptions());
     }
 
+    /// <summary>Fills the riff library the way a charter does, by capturing runs of the chart (the design's five riffs),
+    /// and picks the second, as the design shows. The library lives under the test's own data root.</summary>
+    public static void SeedRiffs(InspectorViewModel vm, ISelectionService selection, ChartLevel level)
+    {
+        if (vm.RiffLibrary is not { } riffs) return;
+        string[] names = ["Intro lick", "Verse riff (palm-muted)", "Chorus chords", "Solo run, bar 9", "Outro bend"];
+        if (!riffs.HasEntries)
+        {
+            var notes = level.Notes.OrderBy(n => n.Position).ToList();
+            for (var i = 0; i < names.Length; i++)
+            {
+                selection.ClearSelections();
+                foreach (var note in notes.Skip(20 + i * 24).Take(6 + i * 3)) selection.SelectedNotes.Add(note);
+                riffs.NewPhraseName = names[i];
+                riffs.CaptureSelectionCommand.Execute(null);
+            }
+            selection.ClearSelections();
+            riffs.StatusMessage = "";
+        }
+        riffs.SelectedEntry = riffs.Entries.FirstOrDefault(e => e.Name == names[3]) ?? riffs.SelectedEntry;
+    }
+
     public static InspectorViewModel Inspector => Services.GetRequiredService<InspectorViewModel>();
+
+    /// <summary>
+    ///     Notes the layout each dock has saved and returns what puts them, and the dock, back. Picking a layout saves it
+    ///     for its dock, and the session's Inspector and config are shared: a v2 layout left saved hides the tab row of
+    ///     every later Inspector on that dock.
+    /// </summary>
+    public static Action KeepDockLayouts(InspectorLayoutChoice layouts)
+    {
+        var configuration = Services.GetRequiredService<IConfigurationService>();
+        var before = configuration.LoadAppConfig();
+        var (dock, bottom, side) = (layouts.Dock, before.InspectorBottomLayout, before.InspectorSideLayout);
+        return () =>
+        {
+            // written through to the file: the next test's app reads the config from disk
+            configuration.UpdateAndWrite(config =>
+            {
+                config.InspectorBottomLayout = bottom;
+                config.InspectorSideLayout = side;
+            });
+            layouts.SetDock(dock);
+            layouts.Reload();
+        };
+    }
 }

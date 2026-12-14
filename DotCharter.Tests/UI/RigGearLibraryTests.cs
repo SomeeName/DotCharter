@@ -1,5 +1,5 @@
 using DotCharter.Tone.Audio.Dsp;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 
 namespace DotCharter.Tests.UI;

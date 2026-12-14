@@ -37,7 +37,7 @@ public sealed class GpAuthoredChordNames
     ///     label rendered in the chart editor and the sheet-music export, so a
     ///     megabyte of it is a rendering problem, not a chord.
     /// </summary>
-    public const int MaxNameLength = 32;
+    public const int MaxNameLength = ChordNameLimit.MaxBytes;
 
     private readonly Dictionary<FractionalPosition, string> _map = [];
 
@@ -82,7 +82,7 @@ public sealed class GpAuthoredChordNames
             buffer[length++] = ch;
         }
 
-        var trimmed = new string(buffer[..length]).Trim();
+        var trimmed = ChordNameLimit.Export(new string(buffer[..length]).Trim()).Trim();
         return trimmed.Length == 0 ? null : trimmed;
     }
 }

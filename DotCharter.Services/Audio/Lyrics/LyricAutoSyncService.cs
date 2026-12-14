@@ -560,7 +560,8 @@ public sealed class LyricAutoSyncService : ILyricAutoSyncService, ILyricSyncCore
                 $"Lyric auto-sync: {sheet.Syllables.Count} syllables from the " +
                 $"{sourceLabel} ('{Path.GetFileName(listenPath)}') using model '{selection.Describe()}' " +
                 $"(bias {selection.OnsetBiasSeconds * 1000:+0;-0;0} ms), {interpolated} interpolated, " +
-                $"{lowConfidence} low-confidence.");
+                $"{lowConfidence} low-confidence, " +
+                $"{alignment.Syllables.Count(s => s.ReviewReasons.HasFlag(LyricReviewReason.Unplaced))} in stretches the models could not place.");
 
             return new LyricSyncResult(
                 true, null, sheet, alignment.Syllables,
@@ -815,7 +816,9 @@ public sealed class LyricAutoSyncService : ILyricAutoSyncService, ILyricSyncCore
                 EndPosition = Position(end, beats),
                 Text = syllable.Text,
                 AlignmentConfidence = placement.Confidence,
-                ReviewReasons = review[i] | (endResult.CapHits[i] ? LyricReviewReason.CapHit : LyricReviewReason.None)
+                ReviewReasons = review[i]
+                    | (aligned[i].ReviewReasons & LyricReviewReason.Unplaced)
+                    | (endResult.CapHits[i] ? LyricReviewReason.CapHit : LyricReviewReason.None)
             };
             LyricLineRule.Apply(lyric, syllable.ContinuesWord, syllable.EndsLine);
             phrase.Lyrics.Add(lyric);

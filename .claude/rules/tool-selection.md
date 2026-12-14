@@ -45,7 +45,7 @@ instead). State the model in every Agent call.
   all-day session; memory and the issue carry the context.
 - **Sonnet is the default implementer, Opus only for genuinely hard work**
   (novel algorithms, parity ports, audio/ABI/Vulkan), Haiku for mechanical
-  edits. Up to THREE implementer agents at once (owner, 2026-10-21): agents and merge trains share CPUs 8-15, so more than three makes timing-sensitive tests flaky and measurements noisy. Short prompts.
+  edits. Up to TWO implementer agents at once (owner, 2026-12-12): agents and merge trains use all cores at Normal priority, so more than two makes timing-sensitive tests flaky and measurements noisy. Short prompts.
 - **No heartbeat crons or wakeups** unless the owner is away AND something is
   actually running.
 - **Never resume a large finished agent.** Start a fresh one, or hand the

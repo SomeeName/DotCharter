@@ -1,6 +1,5 @@
 using DotCharter.Rendering.Data;
 using DotCharter.Services.Audio.LivePlay;
-using DotCharter.UI.ViewModels.Editor;
 
 namespace DotCharter.Tests.UI;
 

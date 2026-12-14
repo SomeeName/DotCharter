@@ -26,7 +26,7 @@ public sealed partial class ContestedFeaturesDocSyncTests
 
     private static string Root => TestPaths.RepoRoot();
 
-    private static string Read(params string[] parts) => File.ReadAllText(Path.Combine([Root, .. parts]));
+    private static string Read(params string[] parts) => RepoSnapshot.ReadAllText(Path.Combine([Root, .. parts]));
 
     /// <summary>The doc's "What the switch covers" table as feature id → the five cells.</summary>
     private static Dictionary<string, string[]> DocRows()
@@ -120,7 +120,7 @@ public sealed partial class ContestedFeaturesDocSyncTests
 
             if (fileMarks > 0)
             {
-                var code = File.ReadAllText(file + ".cs");
+                var code = RepoSnapshot.ReadAllText(file + ".cs");
                 Assert.True(code.Contains("ContestedMenu.Prune(this)", StringComparison.Ordinal),
                     $"{Path.GetFileName(file)} marks a contested row but its constructor never calls ContestedMenu.Prune(this)");
             }
@@ -201,12 +201,12 @@ public sealed partial class ContestedFeaturesDocSyncTests
         {
             var dir = Path.Combine(Root, project);
             if (!Directory.Exists(dir)) continue;
-            foreach (var file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
                     continue;
                 if (Path.GetFileName(file) == "ContestedFeatures.cs") continue;
-                if (File.ReadAllText(file).Contains("CONTESTED_FEATURES", StringComparison.Ordinal))
+                if (RepoSnapshot.ReadAllText(file).Contains("CONTESTED_FEATURES", StringComparison.Ordinal))
                     offenders.Add(Path.GetRelativePath(Root, file));
             }
         }

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:contracts="using:DotCharter.Presentation.Contracts.Dialogs"
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             xmlns:dlgv="clr-namespace:DotCharter.UI.Views.Dialogs;assembly=DotCharter"
              x:Class="DotCharter.UI.Views.Dialogs.ArrangementSyncDialogView"
              x:DataType="contracts:IArrangementSyncScreen"
              x:CompileBindings="True">
@@ -27,7 +28,9 @@
                     </StackPanel>
                 </Grid>
 
-                <StackPanel Grid.Row="1">
+                <!-- Long (German) rows can make the body taller than a small window: it scrolls. -->
+                <ScrollViewer Grid.Row="1" Classes="DialogBody" Padding="0,0,16,0" Margin="0,0,-16,0">
+                <StackPanel>
                     <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,220">
                         <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
                                    Text="{localization:Loc ArrangementSync_Source}" />
@@ -46,6 +49,44 @@
                                   AutomationProperties.Name="{localization:Loc ArrangementSync_Target}" />
                     </Grid>
 
+                    <!-- What to copy and where: every kind of edit over the whole song
+                         by default. The preview below follows the picks. -->
+                    <Grid x:Name="FeaturesRow" Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,220">
+                        <TextBlock VerticalAlignment="Top" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc ArrangementSync_Copy}" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <CheckBox IsChecked="{Binding CopyTechniques}" AutomationProperties.Name="{localization:Loc ArrangementSync_Techniques}">
+                                <TextBlock Text="{localization:Loc ArrangementSync_Techniques}" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding CopyFingerings}" AutomationProperties.Name="{localization:Loc ArrangementSync_Fingerings}">
+                                <TextBlock Text="{localization:Loc ArrangementSync_Fingerings}" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding CopyHandShapes}" AutomationProperties.Name="{localization:Loc ArrangementSync_HandShapes}">
+                                <TextBlock Text="{localization:Loc ArrangementSync_HandShapes}" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding CopyAnchors}" AutomationProperties.Name="{localization:Loc ArrangementSync_Anchors}">
+                                <TextBlock Text="{localization:Loc ArrangementSync_Anchors}" TextWrapping="Wrap" />
+                            </CheckBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid x:Name="MeasuresRow" Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,220">
+                        <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
+                                   Text="{localization:Loc ArrangementSync_Measures}" />
+                        <!-- A DockPanel, not a Grid: every Grid under the dialog host carries the
+                             section's last-row rule (StyleIncludeScopeUiPerfSmokeTests' ceiling). -->
+                        <DockPanel Grid.Column="1">
+                            <NumericUpDown x:Name="FromMeasureInput" DockPanel.Dock="Left" Width="92" dlgv:FocusOnOpen.IsTarget="True" VerticalAlignment="Center" Value="{Binding FromMeasure}"
+                                           Minimum="1" Maximum="{Binding MeasureCount}" Increment="1" FormatString="0" ShowButtonSpinner="False"
+                                           AutomationProperties.Name="{localization:Loc ArrangementSync_Measures}" />
+                            <NumericUpDown DockPanel.Dock="Right" Width="92" VerticalAlignment="Center" Value="{Binding ToMeasure}"
+                                           Minimum="1" Maximum="{Binding MeasureCount}" Increment="1" FormatString="0" ShowButtonSpinner="False"
+                                           AutomationProperties.Name="{localization:Loc ArrangementSync_MeasuresTo}" />
+                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Theme="{DynamicResource DlgHintText}" Classes="DlgHint"
+                                       Text="{localization:Loc ArrangementSync_MeasuresTo}" />
+                        </DockPanel>
+                    </Grid>
+
                     <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow Last" ColumnDefinitions="*,220">
                         <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgHintText}" Grid.Column="0" Classes="DlgHint" TextWrapping="Wrap"
                                    Text="{Binding Preview}" />
@@ -55,6 +96,7 @@
                                 Command="{Binding SwapCommand}" />
                     </Grid>
                 </StackPanel>
+                </ScrollViewer>
 
                 <Border Theme="{DynamicResource DialogFooterBorder}" Grid.Row="2" Classes="DialogFooter">
                     <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">

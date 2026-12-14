@@ -6,6 +6,7 @@ public static class SettingsTabKeys
     public const string General = "general";
     public const string Editor = "editor";
     public const string Play = "play";
+    public const string ChartingRules = "chartingRules";
     public const string Appearance = "appearance";
     public const string Graphics = "graphics";
     public const string Audio = "audio";
@@ -25,6 +26,7 @@ public static class SettingsPageKeys
     public const string General = "general";
     public const string Editor = "editor";
     public const string Play = "play";
+    public const string ChartingRules = "chartingRules";
     public const string Display = "display";
     public const string Colors = "colors";
     public const string Audio = "audio";
@@ -66,6 +68,9 @@ public static class SettingsRail
             SettingsTabKeys.General, SettingsTabKeys.Updates),
         new(SettingsPageKeys.Editor, SettingsRailSection.Workspace,
             "Settings_EditorTab", "Settings_EditorTab_Desc", "IconPencil", SettingsTabKeys.Editor),
+        new(SettingsPageKeys.ChartingRules, SettingsRailSection.Workspace,
+            "Settings_ChartingRulesTab", "Settings_ChartingRulesTab_Desc", "IconCheck",
+            SettingsTabKeys.ChartingRules, SettingsTabKeys.Editor),
         new(SettingsPageKeys.Play, SettingsRailSection.Workspace,
             "Settings_PlayTab", "Settings_PlayTab_Desc", "IconPlay", SettingsTabKeys.Play),
         new(SettingsPageKeys.Display, SettingsRailSection.System,
@@ -101,6 +106,11 @@ public static class SettingsRail
             // General: logging is Advanced, the Rocksmith export defaults are Import & Export.
             [(SettingsTabKeys.General, 2)] = SettingsPageKeys.Advanced,
             [(SettingsTabKeys.General, 3)] = SettingsPageKeys.ImportExport,
+            // Editor: the charting conventions (hand shapes, chord names, note spacing, lyrics) are Charting rules.
+            [(SettingsTabKeys.Editor, EditorSettingsViewModel.FirstChartingRulesGroup)] = SettingsPageKeys.ChartingRules,
+            [(SettingsTabKeys.Editor, EditorSettingsViewModel.FirstChartingRulesGroup + 1)] = SettingsPageKeys.ChartingRules,
+            [(SettingsTabKeys.Editor, EditorSettingsViewModel.FirstChartingRulesGroup + 2)] = SettingsPageKeys.ChartingRules,
+            [(SettingsTabKeys.Editor, EditorSettingsViewModel.FirstChartingRulesGroup + 3)] = SettingsPageKeys.ChartingRules,
             // Appearance: the string palette and the theme colours are Colours; scale and the home hero stay on Display.
             [(SettingsTabKeys.Appearance, 1)] = SettingsPageKeys.Colors,
             // Files: backups and the decoded-audio cache are Library & Backups.

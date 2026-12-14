@@ -88,7 +88,7 @@ public sealed class TitleBarDragUiPerfSmokeTests
             // since 0.62 and the app's DEFAULT startup screen is Play Mode,
             // which has no title bar at all. Without this the drag strip is
             // correctly absent and the case reads as a regression.
-            vm.IsGameplayPresentation = false;
+            vm.Panels.IsGameplayPresentation = false;
             vm.SelectedMainTabIndex = 0;
 
             var window = new MainWindow { DataContext = vm };
@@ -207,7 +207,7 @@ public sealed class TitleBarDragUiPerfSmokeTests
 
             vm.CommandPalette.Close();
             vm.ToneRig.IsPedalboardOpen = false;
-            vm.IsGameplayPresentation = false;
+            vm.Panels.IsGameplayPresentation = false;
             vm.SelectedMainTabIndex = 0;
 
             var window = new MainWindow { DataContext = vm };
@@ -304,10 +304,13 @@ public sealed class TitleBarDragUiPerfSmokeTests
         window.MouseUp(at, MouseButton.Left);
     }
 
+    /// <summary>The probe point: the target's centre, except on the title bar's drag strip,
+    /// whose middle holds the places pill. There it is the strip's free right end, which
+    /// the places never reach (they keep a gap to "Go to anything").</summary>
     private static Point Centre(Window window, Visual target)
     {
-        var centre = target.TranslatePoint(
-            new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window);
+        var x = target is Control { Name: "TitleBarDragArea" } ? target.Bounds.Width - 3 : target.Bounds.Width / 2;
+        var centre = target.TranslatePoint(new Point(x, target.Bounds.Height / 2), window);
         Assert.True(centre.HasValue, "the probe target is not connected to the window");
         return centre!.Value;
     }

@@ -26,7 +26,23 @@ public enum TechniqueField
     PickDirection,
 
     /// <summary>The vibrato's depth, written only where the vibrato is on ("Copy to strings" carries it).</summary>
-    VibratoStrength
+    VibratoStrength,
+
+    /// <summary>The staccato mark: a note's, or a chord's whole-chord flag (like <see cref="Accent" />).</summary>
+    Staccato,
+
+    /// <summary>The slide-in mark (<see cref="SlideInDirection" />): a note's, or one chord string's.</summary>
+    SlideIn,
+
+    /// <summary>The left-hand tap mark, per string (like <see cref="Tremolo" />).</summary>
+    LeftHandTap,
+
+    /// <summary>The pick-scrape mark: a note's, or one chord string's.</summary>
+    PickScrape,
+
+    /// <summary>A slide-in's start fret, set by the charter (null: it follows the hand position); like a slide, on
+    /// another sound it keeps the interval.</summary>
+    SlideInFret
 }
 
 /// <summary>One staged field: on the sound itself (<paramref name="StringIndex" /> null: a note, or a chord's
@@ -50,8 +66,8 @@ internal static class StagedTechnique
 {
     private static readonly HashSet<TechniqueField> ChordLevel =
     [
-        TechniqueField.Accent, TechniqueField.PassOtherNotes, TechniqueField.Ignore, TechniqueField.SplitIntoNotes,
-        TechniqueField.ForceNoNotes, TechniqueField.Strum
+        TechniqueField.Accent, TechniqueField.Staccato, TechniqueField.PassOtherNotes, TechniqueField.Ignore,
+        TechniqueField.SplitIntoNotes, TechniqueField.ForceNoNotes, TechniqueField.Strum
     ];
 
     private static readonly HashSet<TechniqueField> ChordOnly =
@@ -122,6 +138,12 @@ internal static class StagedTechnique
                 continue;
             }
 
+            if (key.Field == TechniqueField.SlideInFret)
+            {
+                lands.Add(new(key, SlideAt(source, target, key, value)));
+                continue;
+            }
+
             if (key.Field != TechniqueField.SlideTo)
             {
                 lands.Add(new(key, value));
@@ -181,9 +203,12 @@ internal static class StagedTechnique
         }
     };
 
-    /// <summary>The vibrato depth lands after the vibrato itself: it is written only on a string whose vibrato is on.</summary>
+    /// <summary>The whole chord's Ignore lands first, so a string's own Ignore staged with it still wins on that
+    /// string. The vibrato depth lands after the vibrato itself: it is written only on a string whose vibrato is on.
+    /// A slide-in's start fret lands after the mark for the same reason.</summary>
     private static IEnumerable<KeyValuePair<StagedKey, int?>> DepthLast(IReadOnlyList<KeyValuePair<StagedKey, int?>> lands) =>
-        lands.OrderBy(l => l.Key.Field == TechniqueField.VibratoStrength);
+        lands.OrderBy(l => l.Key is { Field: TechniqueField.Ignore, StringIndex: null } ? 0
+            : l.Key.Field is TechniqueField.VibratoStrength or TechniqueField.SlideInFret ? 2 : 1);
 
     /// <summary>Where a staged slide ends on <paramref name="target" />: the source's interval from the target's
     /// own fret; null clears it. A slide staged on an open source string is the typed fret itself.</summary>
@@ -209,14 +234,19 @@ internal static class StagedTechnique
     private static int? ReadString(IGuitarSound s, TechniqueField field) => field switch
     {
         TechniqueField.Accent => Bit(s.Accent),
+        TechniqueField.Staccato => Bit(s.Staccato),
         TechniqueField.Vibrato => Bit(s.Vibrato),
         TechniqueField.LinkNext => Bit(s.LinkNext),
         TechniqueField.Tremolo => Bit(s.Tremolo),
+        TechniqueField.LeftHandTap => Bit(s.LeftHandTap),
         TechniqueField.UnpitchedSlide => Bit(s.UnpitchedSlide),
         TechniqueField.SlideTo => s.SlideTo,
         TechniqueField.Mute => (int)s.Mute,
         TechniqueField.Hopo => (int)s.Hopo,
         TechniqueField.Harmonic => (int)s.Harmonic,
+        TechniqueField.SlideIn => (int)s.SlideIn,
+        TechniqueField.SlideInFret => s.SlideInFret,
+        TechniqueField.PickScrape => Bit(s.PickScrape),
         TechniqueField.BassPicking => (int)s.BassPicking,
         TechniqueField.Ignore when s is GuitarNote note => Bit(note.Ignore),
         TechniqueField.Finger when s is GuitarNote note => note.LeftHandFinger,
@@ -228,6 +258,7 @@ internal static class StagedTechnique
     private static int? ReadChord(Chord c, TechniqueField field) => field switch
     {
         TechniqueField.Accent => Bit(c.Accent),
+        TechniqueField.Staccato => Bit(c.Staccato),
         TechniqueField.PassOtherNotes => Bit(c.PassOtherNotes),
         TechniqueField.Ignore => Bit(c.Ignore),
         TechniqueField.SplitIntoNotes => Bit(c.SplitIntoNotes),
@@ -238,15 +269,13 @@ internal static class StagedTechnique
 
     private static void WriteString(IGuitarSound s, TechniqueField field, int? value)
     {
+        if (WriteMark(s, field, value)) return;
         var on = value == 1;
         var number = value ?? 0;
         switch (field)
         {
-            case TechniqueField.Accent:
-                s.Accent = on;
-                break;
             case TechniqueField.Vibrato:
-                InspectorViewModel.SetVibrato(s, on);
+                SoundVibrato.Set(s, on);
                 break;
             case TechniqueField.LinkNext:
                 s.LinkNext = on;
@@ -290,6 +319,38 @@ internal static class StagedTechnique
         }
     }
 
+    /// <summary>Writes one of the written marks (accent, staccato, left-hand tap, pick scrape, slide-in and its start
+    /// fret); false for any other field.</summary>
+    private static bool WriteMark(IGuitarSound s, TechniqueField field, int? value)
+    {
+        var on = value == 1;
+        switch (field)
+        {
+            case TechniqueField.Accent:
+                s.Accent = on;
+                return true;
+            case TechniqueField.Staccato:
+                s.Staccato = on;
+                return true;
+            case TechniqueField.LeftHandTap:
+                s.LeftHandTap = on;
+                return true;
+            case TechniqueField.PickScrape:
+                s.PickScrape = on;
+                return true;
+            case TechniqueField.SlideIn:
+                s.SlideIn = (SlideInDirection)(value ?? 0);
+                if (s.SlideIn == SlideInDirection.None) s.SlideInFret = null;
+                return true;
+            // Written after the mark (DepthLast), so a start fret never outlives a mark staged off with it.
+            case TechniqueField.SlideInFret:
+                s.SlideInFret = s.SlideIn != SlideInDirection.None && value is > 0 ? value : null;
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private static void WriteChord(Chord c, TechniqueField field, int? value)
     {
         var on = value == 1;
@@ -298,11 +359,15 @@ internal static class StagedTechnique
             case TechniqueField.Accent:
                 c.Accent = on;
                 break;
+            case TechniqueField.Staccato:
+                c.Staccato = on;
+                break;
             case TechniqueField.PassOtherNotes:
                 c.PassOtherNotes = on;
                 break;
+            // The whole chord's Ignore is every string's too; a string's own chip lands after it.
             case TechniqueField.Ignore:
-                c.Ignore = on;
+                c.AuthorWholeIgnore(on);
                 break;
             // Under Split notes the inspector disables No notes and keeps its STORED flag: the export reads Split first.
             case TechniqueField.SplitIntoNotes:
@@ -320,14 +385,19 @@ internal static class StagedTechnique
     private static void ResetString(IGuitarSound s)
     {
         s.Accent = false;
-        InspectorViewModel.SetVibrato(s, false);
+        s.Staccato = false;
+        SoundVibrato.Set(s, false);
         s.LinkNext = false;
         s.Tremolo = false;
+        s.LeftHandTap = false;
         s.UnpitchedSlide = false;
         s.SlideTo = null;
         s.Mute = MuteType.None;
         s.Hopo = HopoType.None;
         s.Harmonic = HarmonicType.None;
+        s.SlideIn = SlideInDirection.None;
+        s.SlideInFret = null;
+        s.PickScrape = false;
         s.BassPicking = BassPickingType.None;
     }
 
@@ -341,6 +411,7 @@ internal static class StagedTechnique
     private static void ResetChord(Chord chord)
     {
         chord.Accent = false;
+        chord.Staccato = false;
         chord.PassOtherNotes = false;
         chord.Ignore = false;
         chord.SplitIntoNotes = false;

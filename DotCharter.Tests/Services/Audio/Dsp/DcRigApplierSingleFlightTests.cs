@@ -132,7 +132,8 @@ public sealed class DcRigApplierSingleFlightTests
         var state = new ProjectState { ActiveProject = project, ActiveArrangement = arrangement };
         var coordinator = new RsTonePlaybackCoordinator(chain, new DcRigApplier(chain), state, new FakeConfigurationService());
         coordinator.PrepareForProject(project, arrangement);
-        var gate = typeof(RsTonePlaybackCoordinator).GetField("_applyGate", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(coordinator)!;
+        var board = typeof(RsTonePlaybackCoordinator).GetField("_board", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(coordinator)!;
+        var gate = typeof(RsToneBoardKeeper).GetField("_applyGate", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(board)!;
         var applies = 0;
         chain.BeforeAddNode = () =>
         {

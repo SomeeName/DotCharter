@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:DotCharter.UI.Views.Shell"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3ImportButton"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The Position & fingering section's "Import…" action: what an import carried that nothing in the app authors
+         (vibrato depth, grace fret, notation length), shown read-only in a popup over the Inspector's own values. -->
+    <Button x:Name="V3ImportButton" Theme="{StaticResource V3Button}" Classes="bt g sm" Content="{localization:Loc InspectorV3_Import}"
+            AutomationProperties.Name="{localization:Loc InspectorV3_Import}" ToolTip.Tip="{localization:Loc Inspector_Staged_Imported}">
+        <Button.Flyout>
+            <shell:PrewarmableFlyout Placement="BottomEdgeAlignedRight" Opening="OnOpening">
+                <Border x:Name="V3ImportBody" Background="{DynamicResource V3CardFill}" BorderBrush="{DynamicResource V3Line}" BorderThickness="1"
+                        CornerRadius="{StaticResource V3PopupRadius}" Padding="10,8" MaxWidth="320" />
+            </shell:PrewarmableFlyout>
+        </Button.Flyout>
+    </Button>
+</UserControl>

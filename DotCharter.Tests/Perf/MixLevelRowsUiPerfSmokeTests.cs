@@ -48,7 +48,7 @@ public sealed class MixLevelRowsUiPerfSmokeTests
             var flags = (t.IsMasterMuted, t.IsSongMuted, t.IsSongSoloed, t.IsInputMuted, t.IsInputSoloed, t.IsMidiMuted, t.IsMidiSoloed);
             try
             {
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, "mix-popover");
                 Assert.True(mix.Bounds is { Width: > 1, Height: > 1 }, $"the Mix pop-up laid out as {mix.Bounds}");
                 Assert.True(mix.Bounds.Height < OldMixPopoverHeight - 150,
@@ -95,7 +95,7 @@ public sealed class MixLevelRowsUiPerfSmokeTests
             window.Show();
             try
             {
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var sliders = mix.GetVisualDescendants().OfType<Slider>().Where(s => s.IsEffectivelyVisible).ToList();
                 Assert.True(sliders.Count >= 7, $"the Mix pop-up has {sliders.Count} sliders");
                 (double Left, double Right) Span(Slider s)
@@ -218,7 +218,7 @@ public sealed class MixLevelRowsUiPerfSmokeTests
                 foreach (var speed in new[] { 0.25, 0.7, 1.0, 2.0 })
                 {
                     shell.Transport.PlaybackSpeed = speed;
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                     var button = NarrowWidthLayout.Named<Button>(toolbar, "TempoFlyoutButton");
                     var label = NarrowWidthLayout.Named<TextBlock>(toolbar, "TempoLabel");
                     Assert.True(button.Bounds is { Width: > 1, Height: > 1 }, $"the speed button laid out as {button.Bounds}");
@@ -268,6 +268,6 @@ public sealed class MixLevelRowsUiPerfSmokeTests
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
-        NarrowWidthLayout.Settle(window);
+        HeadlessSettle.Settle(window);
     }
 }

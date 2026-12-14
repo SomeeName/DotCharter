@@ -111,7 +111,7 @@ public sealed class TabChartComparerTests
         var path = LegacyGpFixtureBuilder.WriteFile("5.10", Tab, trackName: "Lead");
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var imported = importer.ImportTracksWithMetadata(path, [.. importer.GetAvailableTracks(path).Select(t => t.Id)]);
             var beats = GpBeatMapBuilder.Build(imported.Metadata, GpBeatMapBuilder.InitialBpm(imported.Metadata, 120), 0);
             return (Assert.Single(imported.Arrangements), beats);

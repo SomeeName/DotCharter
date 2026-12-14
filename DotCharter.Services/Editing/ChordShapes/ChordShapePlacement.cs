@@ -145,7 +145,7 @@ public static class ChordShapePlacement
     ///     the chord's frets; otherwise the resolver's find-or-create in the chord's own arpeggio
     ///     flavour, minted inside the same undo node.
     /// </summary>
-    public static ChordShapePlacementPlan PlanRepeatPrevious(ChordShapePlacementTarget target, FractionalPosition position,
+    public static ChordShapePlacementPlan PlanRepeatPrevious(IChordNamingPolicy policy, ChordShapePlacementTarget target, FractionalPosition position,
         ArrangementFingeringStyle? songStyle = null)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -154,7 +154,7 @@ public static class ChordShapePlacement
             return ChordShapePlacementPlan.Refused(ChordShapePlacementRefusal.NoPreviousChord);
 
         var minted = new List<ChordTemplate>();
-        var grip = new ResolvedGripSource(target.Arrangement, songStyle).GripFor(previous, minted);
+        var grip = new ResolvedGripSource(policy, target.Arrangement, songStyle).GripFor(previous, minted);
         return Plan(target, grip, [position], minted);
     }
 
@@ -199,6 +199,7 @@ public static class ChordShapePlacement
         if (notes.Count > 0)
         {
             chord.Accent = notes.Any(n => n.Accent);
+            chord.Staccato = notes.Any(n => n.Staccato);
             chord.Ignore = notes.All(n => n.Ignore);
         }
 

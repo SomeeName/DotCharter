@@ -144,12 +144,12 @@ public sealed partial class PackageFeaturesGateTests
         var named = 0;
         foreach (var project in new[] { "DotCharter.UI", "DotCharter.Presentation" })
         {
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
                 if (relative.Contains("/obj/", StringComparison.Ordinal) || relative.Contains("/bin/", StringComparison.Ordinal)) continue;
                 if (relative == "DotCharter.UI/App.Plugins.cs") continue;
-                var code = SourceText.StripCommentsKeepingLines(File.ReadAllText(file));
+                var code = SourceText.StripCommentsKeepingLines(RepoSnapshot.ReadAllText(file));
                 var reader = ReaderName().Match(code);
                 if (!reader.Success) continue;
                 named++;

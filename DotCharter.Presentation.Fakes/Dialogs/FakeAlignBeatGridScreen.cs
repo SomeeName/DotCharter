@@ -40,6 +40,15 @@ public sealed class FakeAlignBeatGridScreen : FakeDialog<bool>, IAlignBeatGridSc
 
     public double OffsetMs { get; set; }
 
+    public double MinOffsetMs => -1000;
+
+    /// <summary>The fakes pretend the first beat sits at 0:00.</summary>
+    public double StartSeconds
+    {
+        get => Math.Max(0, OffsetMs / 1000.0);
+        set => OffsetMs = value * 1000.0;
+    }
+
     public string OffNowText { get; }
 
     public string OffAfterText { get; }

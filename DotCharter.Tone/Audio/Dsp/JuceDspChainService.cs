@@ -14,10 +14,10 @@ namespace DotCharter.Tone.Audio.Dsp;
 /// Threading: mutations are serialized under <c>_gate</c>; <see cref="GetNodes"/>
 /// returns a snapshot.
 ///
-/// INTEGRATION SEAM: engine-scoped ops target <see cref="IDspNativeInterop.EngineHandle"/>,
-/// which is <c>nint.Zero</c> until <see cref="AttachEngine(nint)"/> is called with the
-/// live <c>dca_engine*</c>. Until then only the static catalogue is functional.
-/// Wiring that handle from the audio engine is done at native integration time.
+/// INTEGRATION SEAM: engine-scoped ops need an attached engine. Until
+/// <see cref="AttachEngine(JuceSharp.JuceAudioEngine)"/> is called with the live engine,
+/// <see cref="IDspNativeInterop.EngineHandle"/> (an identity token, not a pointer) is
+/// <c>nint.Zero</c> and only the static catalogue is functional.
 /// </summary>
 public sealed partial class JuceDspChainService : IDspChainService
 {
@@ -75,19 +75,18 @@ public sealed partial class JuceDspChainService : IDspChainService
     public void AttachEngine(nint engineHandle) => AttachEngineCore(engineHandle, null);
 
     /// <summary>
-    ///     The LIVE form. Publishes the wrapper OBJECT as well as the handle, so
-    ///     the real interop drives <c>JuceDspChain</c> — every call of which pins
-    ///     the engine handle for its duration — instead of a bare, unpinned
-    ///     <c>dca_engine*</c>. Production always calls this one.
+    ///     The LIVE form. Publishes the wrapper OBJECT, so the real interop drives
+    ///     <c>JuceDspChain</c>, every call of which (metering included) pins the
+    ///     engine handle for its duration. Production always calls this one.
     ///     <para>
-    ///         The handle keeps its old job unchanged: it is the IDENTITY the
-    ///         mirror-reset rule below is expressed in, and it is what the
-    ///         metering facade addresses. Both are written together under the
-    ///         gate, so no caller can observe one without the other.
+    ///         The token (<see cref="IDspChainService.EngineToken" />) is the
+    ///         IDENTITY the mirror-reset rule below is expressed in. Both are
+    ///         written together under the gate, so no caller can observe one
+    ///         without the other.
     ///     </para>
     /// </summary>
     public void AttachEngine(JuceSharp.JuceAudioEngine? engine)
-        => AttachEngineCore(engine?.NativeHandle ?? nint.Zero, engine);
+        => AttachEngineCore(IDspChainService.EngineToken(engine), engine);
 
     private void AttachEngineCore(nint engineHandle, JuceSharp.JuceAudioEngine? engine)
     {
@@ -99,10 +98,11 @@ public sealed partial class JuceDspChainService : IDspChainService
         // inside dca_engine_dsp_set_param. So a pedalboard knob drag (UI thread →
         // SetParam → native against engine E) racing a device change returned from
         // AttachEngine(0) immediately, ReplaceEngineGated freed E on the very next
-        // line, and the in-flight call dereferenced freed memory. IDspNativeInterop.
-        // EngineHandle is a bare, unpinned dca_engine* — there is no NativeHandleOwner
-        // drain protecting this path, which is exactly WHY the detach rule exists.
-        // Taking the lock makes AttachEngine(0) the real barrier the rule assumes.
+        // line, and the in-flight call dereferenced freed memory. Every native call
+        // now goes through JuceDspChain, which pins the engine handle, so that race
+        // is a caught ObjectDisposedException rather than freed memory; the gate
+        // still matters, because it keeps the managed mirror coherent across a
+        // re-attach. Taking the lock makes AttachEngine(0) the real barrier.
         //
         // The mirror is AUTHORITATIVE for the UI-facing composition (nothing reads
         // the composition back from native), so it must die with the chain it mirrors.

@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV2.InspectorBottomHybridView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- Bottom dock, layout D "Table + panel": the dense table with the whole-chord panel beside it (under it on a narrow
+         panel) and the board below while the body has room for it; the findings strip stays pinned under the body, "No findings" when there are none. -->
+    <Grid x:Name="DenseRoot" RowDefinitions="Auto,*,Auto,Auto" Background="{DynamicResource V3Bg}">
+        <v3view:InspectorV3HeadView Grid.Row="0" ShowsScope="True" />
+        <ScrollViewer x:Name="DenseScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+            <Border Theme="{StaticResource V3Card}" Classes="V3Card" Margin="8" Padding="8">
+                <Panel>
+                    <v3view:InspectorV3DenseView x:Name="DenseTable" IsHybrid="True" IsVisible="{Binding !IsNote}" />
+                    <!-- A note gets the design's dense note form instead of the string table. -->
+                    <v3view:InspectorV3NoteDenseView x:Name="DenseNote" IsHybrid="True" IsVisible="{Binding IsNote}" />
+                </Panel>
+            </Border>
+        </ScrollViewer>
+        <Panel x:Name="DenseStripHost" Grid.Row="2" Margin="8,0,8,6">
+            <v3view:InspectorV3FindingStripView x:Name="DenseStrip" />
+        </Panel>
+        <v3view:InspectorV3FooterView Grid.Row="3" />
+    </Grid>
+</UserControl>

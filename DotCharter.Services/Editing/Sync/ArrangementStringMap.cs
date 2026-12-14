@@ -7,9 +7,11 @@ namespace DotCharter.Services.Editing.Sync;
 ///     the six); a 5-string bass B E A D G and a 4-string E A D G share four.
 ///     <para>
 ///         The open pitch is the SOUNDING one (<see cref="SoundingPitch.OpenSoundingMidi" />
-///         plus the residual cents of the tuning reference), before any capo: the capo
-///         stops both strings at the same absolute fret, so it is checked per note
-///         (<see cref="SoundsAlike" />), never folded into the string identity.
+///         plus the residual cents of the tuning reference), before any capo: frets are
+///         absolute, so a fretted note sounds the same on the same fret under any capo,
+///         and only an open string changes. The capo is checked per note
+///         (<see cref="SoundsAlike" />, <see cref="OpenUnderDifferentCapo" />), never folded
+///         into the string identity.
 ///     </para>
 /// </summary>
 internal sealed class ArrangementStringMap
@@ -68,11 +70,30 @@ internal sealed class ArrangementStringMap
         return targetString >= 0;
     }
 
+    /// <summary>True when the two arrangements have a different capo.</summary>
+    public bool CapoDiffers => Math.Max(0, _source.Capo) != Math.Max(0, _target.Capo);
+
+    /// <summary>
+    ///     Whether a sound at this absolute fret is an open string (or the capo fret itself) in either arrangement
+    ///     while their capos differ. Such a sound rings at that arrangement's capo, so it is a different pitch and a
+    ///     different hand in the other one, and a copy skips it. With the same capo nothing is skipped.
+    /// </summary>
+    public bool OpenUnderDifferentCapo(int fret) =>
+        CapoDiffers && fret <= Math.Max(Math.Max(0, _source.Capo), Math.Max(0, _target.Capo));
+
+    /// <summary>
+    ///     Whether a fret-hand position at <paramref name="fret" /> can go onto the target: with a different capo, a
+    ///     position on or below the target's capo cannot (the lowest one there is capo + 1).
+    /// </summary>
+    public bool AnchorFitsTarget(int fret) => !CapoDiffers || fret > Math.Max(0, _target.Capo);
+
     /// <summary>
     ///     Whether the source's (string, fret) and the target's (string, SAME fret) sound the
-    ///     same pitch — false when a capo differs under an open string, or either is unpriced.
+    ///     same pitch with the same hand — false for an open string under a different capo
+    ///     (<see cref="OpenUnderDifferentCapo" />), or when either is unpriced.
     /// </summary>
     public bool SoundsAlike(int sourceString, int targetString, int fret) =>
+        !OpenUnderDifferentCapo(fret) &&
         SoundingPitch.SoundingMidiFor(_source, sourceString, fret) is { } a &&
         SoundingPitch.SoundingMidiFor(_target, targetString, fret) is { } b &&
         a == b;

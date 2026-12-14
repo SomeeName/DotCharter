@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.ChordShapes;
 namespace DotCharter.Tests.Services.Editing.Improvement;
 
 /// <summary>
@@ -20,7 +21,7 @@ public sealed class LevelGenerationRankingTests
 
     private static ChartLevel Generated(Arrangement arrangement, int level, List<BeatMarker> beats)
     {
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, Levels, beats));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, Levels, beats));
         return arrangement.Levels.OrderBy(l => l.DifficultyIndex).ElementAt(level);
     }
 

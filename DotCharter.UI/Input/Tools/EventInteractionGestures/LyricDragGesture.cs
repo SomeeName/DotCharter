@@ -3,7 +3,8 @@ using DotCharter.Services.Editing.Lyrics;
 
 namespace DotCharter.UI.Input.Tools.EventInteractionGestures;
 
-/// <summary>Previews and commits a snapped lyric move with its in-phrase neighbour adjustment.</summary>
+/// <summary>Previews and commits a snapped lyric move with its in-phrase neighbour adjustment; the line's own
+/// start or end follows when the syllable is its first or last.</summary>
 public sealed class LyricDragGesture : IEventGesture
 {
     private readonly IHistoryService _historyManager;
@@ -14,6 +15,7 @@ public sealed class LyricDragGesture : IEventGesture
 
     private LyricEvent? _target;
     private LyricEvent? _previousInPhrase;
+    private IList<LyricPhrase>? _phrases;
     private FractionalPosition _previousEnd;
     private FractionalPosition _originalPos;
     private FractionalPosition _originalEnd;
@@ -51,6 +53,7 @@ public sealed class LyricDragGesture : IEventGesture
         var editor = context.ViewModel.ChartEditor;
         var beats = editor.Beats;
         var phrases = editor.ActiveVocalTrack?.Phrases;
+        _phrases = phrases;
         if (beats.Count == 0 || phrases == null) return;
 
         var deltaMs = context.ExactTimeMs - _startMouseMs;
@@ -110,9 +113,12 @@ public sealed class LyricDragGesture : IEventGesture
         var newEnd = _target.EndPosition;
         var previousNewEnd = _previousInPhrase?.EndPosition;
         RestoreTiming(_target);
-        IChartAction action = new MoveLyricAction(_target, _originalPos, _originalEnd, newPos, newEnd);
+        List<IChartAction> parts = [new MoveLyricAction(_target, _originalPos, _originalEnd, newPos, newEnd)];
         if (_previousInPhrase is { } previous && previousNewEnd is { } end)
-            action = new CompositeAction([action, new ResizeLyricAction(previous, _previousEnd, end, shortened: false)]);
+            parts.Add(new ResizeLyricAction(previous, _previousEnd, end, shortened: false));
+        if (_phrases != null)
+            parts.AddRange(LyricGroupDrag.PhraseBounds(_phrases, [new LyricGroupDrag.Move(_target, newPos, newEnd)]));
+        var action = parts.Count == 1 ? parts[0] : new CompositeAction(parts);
         if (_historyManager.Do(action))
             _logger.Info(AppLogCategory.Events, $"Committed lyric drag. Text='{_target.Text}'.");
 
@@ -136,6 +142,7 @@ public sealed class LyricDragGesture : IEventGesture
     {
         _target = null;
         _previousInPhrase = null;
+        _phrases = null;
         Track = null;
         IsActive = false;
         _threshold.Reset();

@@ -1,6 +1,3 @@
-using System.Collections;
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using DotCharter.Tone.Audio;
 using DotCharter.Tone.Audio.Abstractions;
 using DotCharter.Tone.Audio.Engine;
@@ -13,13 +10,11 @@ public sealed class RecoveryMixerAndInputFallbackTests
     public void PartialRecovery_MergesCurrentMixerEditsAndRetriesMissingStemsUntilExplicitClear()
     {
         using var service = new JuceAudioPlaybackService(FakeLocalization.English());
-        var recovery = (MediaRebuildRecovery<JuceAudioPlaybackService.StemMixerSnapshot>)typeof(JuceAudioPlaybackService)
-            .GetField("_mediaRebuildRecovery", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(service)!;
-        var request = (MediaLoadRequest)typeof(JuceAudioPlaybackService).GetMethod("RequestMediaLoad",
-            BindingFlags.Instance | BindingFlags.NonPublic, null, [typeof(string)], null)!.Invoke(service, ["song.wav"])!;
+        var recovery = service.Media.RebuildRecovery;
+        var request = service.Media.RequestMediaLoad("song.wav");
         SetStem(service, "drums", 0.25, false, false, 125);
         SetStem(service, "vocals", 0.75, true, false, -40);
-        var initial = recovery.Capture("song.wav", request, request, service.SnapshotStemMixerLocked())!;
+        var initial = recovery.Capture("song.wav", request, request, service.StemPlayer.SnapshotLocked())!;
         recovery.Complete(initial, false);
 
         Teardown(service);
@@ -28,8 +23,8 @@ public sealed class RecoveryMixerAndInputFallbackTests
         service.SetStemMute("drums", true);
         service.SetStemSolo("drums", true);
         service.SetMasterMixMuted(false);
-        var retry = recovery.Capture("song.wav", request, request, service.SnapshotStemMixerLocked())!;
-        var mix = Assert.IsType<JuceAudioPlaybackService.StemMixerSnapshot>(retry.Stems);
+        var retry = recovery.Capture("song.wav", request, request, service.StemPlayer.SnapshotLocked())!;
+        var mix = Assert.IsType<StemPlayer.MixerSnapshot>(retry.Stems);
 
         Assert.Equal(2, mix.Stems.Count);
         Assert.False(mix.MasterMixMuted);
@@ -42,9 +37,9 @@ public sealed class RecoveryMixerAndInputFallbackTests
         recovery.Complete(retry, false);
 
         service.ClearStems();
-        Assert.Null(recovery.Capture("song.wav", request, request, service.SnapshotStemMixerLocked())!.Stems);
+        Assert.Null(recovery.Capture("song.wav", request, request, service.StemPlayer.SnapshotLocked())!.Stems);
         SetStem(service, "vocals", 1, false, false, 0);
-        recovery.Capture("song.wav", request, request, service.SnapshotStemMixerLocked());
+        recovery.Capture("song.wav", request, request, service.StemPlayer.SnapshotLocked());
         Teardown(service);
         service.ClearStems();
         Assert.Null(recovery.Capture("song.wav", request, request, null)!.Stems);
@@ -71,7 +66,7 @@ public sealed class RecoveryMixerAndInputFallbackTests
         Assert.Equal(new[] { 1, 0 }, EffectiveLayout(config, 2).Channels.Take(2));
 
         var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(),
-            "DotCharter.Tone/Audio/JuceAudioPlaybackService.EngineConfig.cs"));
+            "DotCharter.Tone/Audio/JuceAudioPlaybackService.cs"));
         Assert.Contains("SetLiveInputBaseline(LiveInputSeatLayout.FromInputConfig(config, inputCount))", source);
     }
 
@@ -85,21 +80,14 @@ public sealed class RecoveryMixerAndInputFallbackTests
     }
 
     private static void Teardown(JuceAudioPlaybackService service) =>
-        typeof(JuceAudioPlaybackService).GetMethod("FreeAudioLocked", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(service, null);
+        service.Media.FreeLocked();
 
     private static void SetStem(JuceAudioPlaybackService service, string name, double volume,
         bool muted, bool soloed, double offset)
     {
-        var type = typeof(JuceAudioPlaybackService).GetNestedType("StemEntry", BindingFlags.NonPublic)!;
-        var entry = RuntimeHelpers.GetUninitializedObject(type);
-        type.GetProperty("Name")!.SetValue(entry, name);
-        type.GetProperty("Path")!.SetValue(entry, name + ".wav");
-        type.GetProperty("OffsetMs")!.SetValue(entry, offset);
-        type.GetField("UserVolume")!.SetValue(entry, volume);
-        type.GetField("UserMuted")!.SetValue(entry, muted);
-        type.GetField("UserSoloed")!.SetValue(entry, soloed);
-        var stems = (IDictionary)typeof(JuceAudioPlaybackService)
-            .GetField("_stems", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(service)!;
-        stems[name] = entry;
+        service.StemPlayer.AddUnopenedForTesting(name, name + ".wav", offset);
+        service.StemPlayer.SetVolume(name, volume, songVolume: 1.0);
+        service.StemPlayer.SetMute(name, muted, songVolume: 1.0);
+        service.StemPlayer.SetSolo(name, soloed);
     }
 }

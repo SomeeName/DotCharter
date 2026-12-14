@@ -23,19 +23,24 @@ public sealed class TonelabGameLauncherTests
 
     private readonly FakeAppLogger _logger = new();
 
+    private readonly FakeBuildProbe _builds = new();
+
     private string IniPath => Path.Combine(GameDir, RsAsioIniGuard.IniName);
 
     private string BackupPath => Path.Combine(GameDir, RsAsioIniGuard.BackupName);
 
-    private TonelabGameLauncher Launcher(FakeRocksmith game, FakeHelperRunner? runner = null, IRocksmithStarter? mirror = null)
+    private TonelabGameLauncher Launcher(FakeRocksmith game, FakeHelperRunner? runner = null, IRocksmithStarter? mirror = null,
+        bool steamRunning = true, Func<string, bool>? isMirrorExe = null)
     {
         _files.WriteAllBytes(IniPath, UserIni);
         IReadOnlyList<IRocksmithStarter> starters = mirror is null ? [game] : [mirror, game];
         return new TonelabGameLauncher(new TonelabInjectHelper(@"C:\DC\tools\tonelab\tonelab-launch.exe", @"C:\DC\tools\tonelab\tonelab.dll",
                 runner ?? FakeHelperRunner.Ok()), starters, game, new RsAsioIniGuard(_files, () => game.Running, GameDir), _logger,
-            (_, _) => Task.CompletedTask)
+            _builds, (_, _) => Task.CompletedTask)
         {
-            QuitGrace = TimeSpan.FromMilliseconds(200)
+            QuitGrace = TimeSpan.FromMilliseconds(200),
+            SteamRunning = () => steamRunning,
+            IsMirrorExe = isMirrorExe ?? (_ => false)
         };
     }
 
@@ -173,6 +178,106 @@ public sealed class TonelabGameLauncherTests
         Assert.False(quitSent);
         Assert.Equal(0, game.Kills);
         Assert.True(game.Running);
+    }
+
+    [Fact]
+    public async Task AGameFolderWithAnUnknownBuild_IsRefused_BeforeAnyStartOrInjection()
+    {
+        var game = new FakeRocksmith();
+        var runner = FakeHelperRunner.Ok();
+        var mirror = new FakeMirrorStarter(RocksmithStart.Running(5150), game);
+        var launcher = Launcher(game, runner, mirror);
+        _builds.FolderBuild = RocksmithBuild.Unknown;
+
+        Assert.Null(await launcher.LaunchAsync(Ct));
+        Assert.Equal(GameToneLaunchFailure.UnknownGameBuild, launcher.LastFailure);
+        Assert.Equal(0, mirror.Starts);
+        Assert.Equal(0, game.Starts);
+        Assert.Empty(runner.Calls);
+        Assert.False(game.Running);
+        AssertIniIsTheUsers();
+    }
+
+    [Fact]
+    public async Task AGameFolderWithTheLearnAndPlayBuild_IsStarted_AndInjected()
+    {
+        var game = new FakeRocksmith();
+        var runner = FakeHelperRunner.Ok();
+        var mirror = new FakeMirrorStarter(RocksmithStart.Running(5150), game);
+        var launcher = Launcher(game, runner, mirror);
+        _builds.FolderBuild = RocksmithBuild.LearnAndPlay;
+
+        Assert.NotNull(await launcher.LaunchAsync(Ct));
+        Assert.Equal(GameToneLaunchFailure.None, launcher.LastFailure);
+        Assert.Equal(1, mirror.Starts);
+        Assert.Equal(["--inject", "5150", "--dll", @"C:\DC\tools\tonelab\tonelab.dll"], Assert.Single(runner.Calls).Arguments);
+    }
+
+    [Fact]
+    public async Task ALearnAndPlayGameTheUserStarted_IsInjected()
+    {
+        var game = new FakeRocksmith();
+        game.RunByUser();
+        var runner = FakeHelperRunner.Ok();
+        var launcher = Launcher(game, runner);
+        _builds.ProcessBuild = RocksmithBuild.LearnAndPlay;
+
+        Assert.NotNull(await launcher.LaunchAsync(Ct));
+        Assert.Equal(GameToneLaunchFailure.None, launcher.LastFailure);
+        Assert.Single(runner.Calls);
+        Assert.Equal(0, game.Starts);
+        Assert.True(game.Running);
+    }
+
+    [Fact]
+    public async Task AnUnknownGameTheUserStarted_IsNotInjected_AndKeepsRunning()
+    {
+        var game = new FakeRocksmith();
+        game.RunByUser();
+        var runner = FakeHelperRunner.Ok();
+        var launcher = Launcher(game, runner);
+        _builds.ProcessBuild = RocksmithBuild.Unknown;
+
+        Assert.Null(await launcher.LaunchAsync(Ct));
+        Assert.Equal(GameToneLaunchFailure.UnknownGameBuild, launcher.LastFailure);
+        Assert.Empty(runner.Calls);
+        Assert.Equal(0, game.Starts);
+        Assert.Equal(0, game.Kills);
+        Assert.True(game.Running);
+    }
+
+    [Fact]
+    public async Task NoKnownGameFolder_ChecksTheStartedProcess_AndEndsAnUnknownGameUninjected()
+    {
+        var game = new FakeRocksmith();
+        var runner = FakeHelperRunner.Ok();
+        var launcher = Launcher(game, runner);
+        _builds.FolderKnown = false;
+        _builds.ProcessBuild = RocksmithBuild.Unknown;
+
+        Assert.Null(await launcher.LaunchAsync(Ct));
+        Assert.Equal(GameToneLaunchFailure.UnknownGameBuild, launcher.LastFailure);
+        Assert.Empty(runner.Calls);
+        Assert.Equal(1, game.Kills);
+        Assert.Null(launcher.Current);
+        await launcher.ExitWatch.WaitAsync(NeverFires, Ct);
+        AssertIniIsTheUsers();
+    }
+
+    [Fact]
+    public async Task NoKnownGameFolder_InjectsAStartedLearnAndPlayGame()
+    {
+        var game = new FakeRocksmith();
+        var runner = FakeHelperRunner.Ok();
+        var launcher = Launcher(game, runner);
+        _builds.FolderKnown = false;
+        _builds.ProcessBuild = RocksmithBuild.LearnAndPlay;
+
+        Assert.NotNull(await launcher.LaunchAsync(Ct));
+        Assert.Equal(GameToneLaunchFailure.None, launcher.LastFailure);
+        Assert.Single(runner.Calls);
+        Assert.Equal(0, game.Kills);
+        Assert.NotNull(launcher.Current);
     }
 
     [Fact]
@@ -317,6 +422,55 @@ public sealed class TonelabGameLauncherTests
         Assert.Contains(_logger.Entries, e => e.Message.Contains("SteamNotRunning", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SteamNotRunning_StopsEveryStart_EvenTheSteamFallback_WithThatReason(bool mirrorPossible)
+    {
+        var game = new FakeRocksmith();
+        var mirror = new FakeMirrorStarter(mirrorPossible ? RocksmithStart.Running(4242) : RocksmithStart.NotHere("CrossVolume"), game);
+        var runner = FakeHelperRunner.Ok();
+        var launcher = Launcher(game, runner, mirror, steamRunning: false);
+
+        Assert.Null(await launcher.LaunchAsync(Ct));
+
+        Assert.Equal(GameToneLaunchFailure.SteamNotRunning, launcher.LastFailure);
+        Assert.Equal(0, mirror.Starts);
+        Assert.Equal(0, game.Starts);
+        Assert.Empty(runner.Calls);
+        Assert.Equal(UserIni, _files.ReadAllBytes(IniPath));
+        Assert.Contains(_logger.Entries, e => e.Message.Contains("SteamNotRunning", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SteamRunning_TakesTheNormalPath_ThroughTheSteamFallback()
+    {
+        var game = new FakeRocksmith();
+        var mirror = new FakeMirrorStarter(RocksmithStart.NotHere("CrossVolume"), game);
+        var launcher = Launcher(game, mirror: mirror, steamRunning: true);
+
+        Assert.NotNull(await launcher.LaunchAsync(Ct));
+
+        Assert.Equal(GameToneLaunchFailure.None, launcher.LastFailure);
+        Assert.Equal(1, game.Starts);
+        game.Exit();
+        await launcher.ExitWatch.WaitAsync(NeverFires, Ct);
+    }
+
+    [Fact]
+    public async Task AGameAlreadyRunning_IsAttached_WithoutAskingForSteam()
+    {
+        var game = new FakeRocksmith();
+        game.RunByUser();
+        var launcher = Launcher(game, steamRunning: false);
+
+        var launch = await launcher.LaunchAsync(Ct);
+
+        Assert.NotNull(launch);
+        Assert.False(launch.StartedByApp);
+        Assert.Equal(GameToneLaunchFailure.None, launcher.LastFailure);
+    }
+
     [Fact]
     public void TheAppsLauncher_TriesTheMirrorFirst_AndSteamOnlyAsTheFallback()
     {
@@ -328,6 +482,7 @@ public sealed class TonelabGameLauncherTests
             first => Assert.False(Assert.IsType<MirrorRocksmithStarter>(first).UsesLiveGameFolder),
             last => Assert.True(Assert.IsType<SteamRocksmithStarter>(last).UsesLiveGameFolder));
         Assert.Equal(TimeSpan.FromSeconds(10), launcher.QuitGrace);
+        Assert.Equal(RocksmithGame.IsSteamRunning, launcher.SteamRunning);
         Assert.True(TonelabGameLauncher.ExitCap > launcher.QuitGrace, "an app exit must outlast the quit grace");
     }
 
@@ -360,12 +515,73 @@ public sealed class TonelabGameLauncherTests
         Assert.Contains("TonelabGameLauncher.Register(services, DotCharter.Tone.Infrastructure.Storage.InstallLocation.InstallRoot)",
             dialogs, StringComparison.Ordinal);
         Assert.Contains("sp.GetServices<DotCharter.Tone.Audio.Tonelab.IGameToneLauncher>()", dialogs, StringComparison.Ordinal);
-        Assert.Contains("TonelabGameLauncher.RestoreLeftIniAtStartup(", Read("DotCharter.UI", "App.axaml.cs"), StringComparison.Ordinal);
+        Assert.Contains("TonelabGameLauncher.RestoreLeftIniAtStartup(", Read("DotCharter.UI", "AppStartupSequence.cs"), StringComparison.Ordinal);
         // The window's close runs before BOTH exit paths (TerminateNow and the clean shutdown).
         var close = Read("DotCharter.UI", "Views", "MainWindow.axaml.cs");
         Assert.Contains("TonelabGameLauncher.EndStartedGameOnExit(CompositionRoot())", close, StringComparison.Ordinal);
         Assert.True(close.IndexOf("TonelabGameLauncher.EndStartedGameOnExit(", StringComparison.Ordinal)
-            < close.IndexOf("App.TryBeginCleanShutdown()", StringComparison.Ordinal), "the game must end before the exit path is chosen");
+            < close.IndexOf("AppShutdown.TryBeginCleanShutdown()", StringComparison.Ordinal), "the game must end before the exit path is chosen");
+    }
+
+    /// <summary>#1233: a game still running from DotCharter's mirror (kept by the setting) is adopted as DotCharter's own, without a start.</summary>
+    [Fact]
+    public async Task AGameRunningFromTheMirror_IsAdopted_NotStartedAgain_AndQuitStillEndsIt()
+    {
+        const string mirrorExe = @"C:\Data\tonelab\game\Rocksmith2014.exe";
+        var game = new FakeRocksmith { ImagePath = mirrorExe };
+        game.RunByUser();
+        var runner = FakeHelperRunner.Ok();
+        var launcher = Launcher(game, runner, isMirrorExe: exe => exe == mirrorExe);
+
+        var launch = (await launcher.LaunchAsync(Ct))!;
+
+        Assert.Equal(0, game.Starts);
+        Assert.Single(runner.Calls);   // tonelab answers ok: it is loaded already
+        Assert.True(launch.StartedByApp);
+        Assert.True(launch.GameOpensNoAudioDevice);
+        Assert.Null(launch.BootLogPath);
+        Assert.False(launch.UsesLiveGameFolder);
+        Assert.Same(launch, launcher.Current);
+        await launch.EndAsync(game.SendQuit, Ct);
+        Assert.False(game.Running);
+
+        var users = new FakeRocksmith { ImagePath = @"E:\Games\Rocksmith2014\Rocksmith2014.exe" };
+        users.RunByUser();
+        Assert.False((await Launcher(users, isMirrorExe: exe => exe == mirrorExe).LaunchAsync(Ct))!.StartedByApp);
+    }
+
+    [Fact]
+    public void IsMirrorExe_KnowsBothMirrors_AndNothingElse()
+    {
+        Assert.True(TonelabGameMirror.IsMirrorExe(Path.Combine(TonelabGameMirror.DefaultRoot, "Rocksmith2014.exe"), null));
+        Assert.True(TonelabGameMirror.IsMirrorExe(@"E:\tonelab-game\ROCKSMITH2014.EXE", @"E:\Games\Rocksmith2014"));
+        Assert.False(TonelabGameMirror.IsMirrorExe(@"E:\Games\Rocksmith2014\Rocksmith2014.exe", @"E:\Games\Rocksmith2014"));
+        Assert.False(TonelabGameMirror.IsMirrorExe(Path.Combine(TonelabGameMirror.DefaultRoot, "other.exe"), null));
+        Assert.False(TonelabGameMirror.IsMirrorExe(null, null));
+    }
+
+    /// <summary>#1233: with "keep Rocksmith running" on, a mirror game stays up at its idle frame cap; off, or on the live folder, it ends as before.</summary>
+    [Fact]
+    public async Task OnExit_TheKeepSetting_KeepsOnlyAMirrorGame()
+    {
+        var game = new FakeRocksmith { Pid = 5150 };
+        var launcher = Launcher(game, mirror: new FakeMirrorStarter(RocksmithStart.Running(5150), game));
+        await launcher.LaunchAsync(Ct);
+        var kept = new FakeTonelabSession { KeepGameRunningOnExit = true };
+        TonelabGameLauncher.EndStartedGameOnExit([launcher], () => kept, NeverFires, _logger);
+        Assert.Equal(0, kept.Quits);
+        Assert.Equal([TonelabSession.IdleHiddenFps], kept.HiddenFrameCaps);
+
+        var off = new FakeTonelabSession();
+        TonelabGameLauncher.EndStartedGameOnExit([launcher], () => off, NeverFires, _logger);
+        Assert.Equal(1, off.Quits);
+
+        var steamGame = new FakeRocksmith();
+        var steam = Launcher(steamGame);
+        await steam.LaunchAsync(Ct);
+        var liveFolder = new FakeTonelabSession { KeepGameRunningOnExit = true };
+        TonelabGameLauncher.EndStartedGameOnExit([steam], () => liveFolder, NeverFires, _logger);
+        Assert.Equal(1, liveFolder.Quits);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -13,6 +14,7 @@ namespace DotCharter.UI.Views.Dialogs;
 public partial class ToneDesignerDialogView : UserControl
 {
     private INotifyPropertyChanged? _observed;
+    private IToneDesignerScreen? _screen;
 
     public ToneDesignerDialogView()
     {
@@ -22,6 +24,22 @@ public partial class ToneDesignerDialogView : UserControl
         // A released pointer ends a drag or a pick (one undo step per gesture); leaving a field records a typed key.
         AddHandler(PointerReleasedEvent, (_, _) => (DataContext as IToneDesignerScreen)?.EndEditGesture(), RoutingStrategies.Tunnel | RoutingStrategies.Bubble, true);
         AddHandler(LostFocusEvent, (_, _) => (DataContext as IToneDesignerScreen)?.EndEditGesture(true), RoutingStrategies.Bubble, true);
+        AddHandler(ToggleButton.IsCheckedChangedEvent, OnToneMarkChanged, RoutingStrategies.Bubble, true);
+    }
+
+    /// <summary>
+    ///     A refused tick or star (an untick the chart still needs) must not stay drawn as clicked. The mark says its value
+    ///     again, but the binding drops that while the box is still writing, and later sees no change from what it last
+    ///     published. So once the click is done, the box is put back to what the mark holds.
+    /// </summary>
+    private static void OnToneMarkChanged(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is not ToggleButton { DataContext: IToneArrangementMark mark } box || box.Name is not ("ToneTick" or "ToneStar")) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            var held = box.Name == "ToneTick" ? mark.IsTicked : mark.IsDefault;
+            if (box.IsChecked != held) box.SetCurrentValue(ToggleButton.IsCheckedProperty, held);
+        });
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -30,7 +48,14 @@ public partial class ToneDesignerDialogView : UserControl
         _observed?.PropertyChanged -= OnScreenChanged;
         _observed = DataContext as INotifyPropertyChanged;
         _observed?.PropertyChanged += OnScreenChanged;
+        _screen?.ImportedTonesListed -= OnImportedTonesListed;
+        _screen = DataContext as IToneDesignerScreen;
+        _screen?.ImportedTonesListed += OnImportedTonesListed;
     }
+
+    /// <summary>The imported list sits low in the right-hand column: after an import, scroll it into view (after the layout that shows it).</summary>
+    private void OnImportedTonesListed(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(() => ImportedTonesCard.BringIntoView(), DispatcherPriority.Loaded);
 
     /// <summary>An undo, a redo or another tone reloads the gear rows: a gear list left open would belong to the old ones.</summary>
     private void OnScreenChanged(object? sender, PropertyChangedEventArgs e)

@@ -55,8 +55,6 @@ public sealed class SilentCatchLintTests
             "the process is being killed; nothing survives to read a log entry"),
         new("DotCharter.UI/App.Shutdown.cs", "[Shutdown] Environment.Exit failed: ",
             "same: the last resort after TerminateProcess"),
-        new("DotCharter.UI/App.Shutdown.cs", "[Shutdown] Audio dispose failed: ",
-            "clean-shutdown path, after the logger flush"),
         new("DotCharter.UI/App.Shutdown.cs", "[Shutdown] Container dispose failed: ",
             "disposing the container that owns the logger"),
 

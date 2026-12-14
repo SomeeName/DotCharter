@@ -56,25 +56,34 @@ public sealed class EngineRebuildStateReplayTests
         // the EQ push the master-bus replay delegates to.
         var replayed = new[]
             {
-                "private void ReapplyMasterBusStateLocked(JuceAudioEngine engine)",
-                "private void AttachPerPlayerStateToEngine(JuceAudioEngine engine)",
-                // …which delegates the per-seat write itself to WriteRoutingTo,
+                // Both replay lists (#1755): the seat state and the master bus,
+                // registered with AudioEngineHost, which replays them onto every new engine.
+                "private void RegisterEngineStateReplays()",
+                // The tone rigs' attach, registered as the first seat replay.
+                "private void AttachDspChainsToEngine(JuceAudioEngine? engine)",
+                // …which delegates the per-seat write itself, through
+                // LiveInputRouting.ReplayTo, to WriteRoutingTo,
                 // the ONE place the seat count / channels / trims are written —
                 // live push and rebuild replay alike, so the two can never drift
                 // into writing different surfaces. Listing the delegate is only
                 // safe because PlayerInputRoutingStateTests asserts that
-                // AttachPerPlayerStateToEngine still calls it; without that pair
+                // RegisterEngineStateReplays still reaches it; without that pair
                 // this entry could excuse a helper the rebuild no longer reaches.
                 "private void WriteRoutingTo(JuceAudioEngine engine, string reason)",
-                "private static void PushEqTo(JuceAudioEngine engine, Equalizer.EqSection section, IAppLogger? logger)",
+                // The master-bus mixer's two writers (#1755): every live gain or filter change
+                // and the rebuild replay go through them. Safe to list only because
+                // MasterBusMixerTests.TheMasterBusReplay_CallsBothMixerWriters pins the calls.
+                "internal void WriteGainsTo(JuceAudioEngine target)",
+                "internal void WriteFiltersTo(JuceAudioEngine target)",
+                "internal static void PushEqTo(JuceAudioEngine engine, Equalizer.EqSection section, IAppLogger? logger)",
                 // ABI v37 re-amp: the ONE write of an injected take, shared by a
                 // live load and the rebuild replay (ReampTakes.ReplayTakesTo, called
-                // from AttachPerPlayerStateToEngine). Safe to list only because
+                // from RegisterEngineStateReplays). Safe to list only because
                 // TheReampTake_IsReplayedByThePerPlayerAttach pins that call chain.
                 "private bool PushTakeTo(JuceAudioEngine engine, int player, ReampTake take)",
                 // ABI v38 chart synth: the ONE write of its engine state, shared by
                 // every live change and the rebuild replay (ChartSynthEngineDriver.ReplayTo,
-                // called from AttachPerPlayerStateToEngine). Safe to list only
+                // called from RegisterEngineStateReplays). Safe to list only
                 // because TheChartSynth_IsReplayedByThePerPlayerAttach pins that chain.
                 "private void PushTo(IChartSynthBackend engine, string reason, bool includeNotes)",
                 // ABI v53 click levels: the ONE write, shared by the live slider and
@@ -90,7 +99,7 @@ public sealed class EngineRebuildStateReplayTests
         var exempt = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             // The sandbox bridge is re-armed against the new engine by
-            // RearmSandboxAfterEngineSwapLocked, which ReplaceEngineGated calls.
+            // PluginHost.RearmSandboxAfterEngineSwapLocked, which ReplaceEngineGated reaches.
             ["SetRemoteBridge"] = "re-armed by RearmSandboxAfterEngineSwapLocked",
             // A function of "are stems loaded": LoadStemsCore sets faster, ClearStems
             // clears it, and the rebuild re-issues the stem set.
@@ -101,7 +110,7 @@ public sealed class EngineRebuildStateReplayTests
             // grouping. The rebuild re-issues the whole stem set through
             // RestoreStemsAfterEngineRebuild -> LoadStemsCore, so both come back
             // with the stems they belong to. Replaying them in
-            // ReapplyMasterBusStateLocked instead would write a bus that does not
+            // RegisterEngineStateReplays instead would write a bus that does not
             // exist yet on a fresh engine.
             ["StemGroupTempo"] = "re-derived by LoadStemsCore, which the rebuild re-issues",
             ["StemGroupPitchSemitones"] = "re-derived by LoadStemsCore, which the rebuild re-issues",
@@ -123,7 +132,7 @@ public sealed class EngineRebuildStateReplayTests
         Assert.True(missing.Count == 0,
             "These engine setters are engine STATE that no rebuild replays, so a device change / NAM 48 kHz " +
             "request / watchdog recovery drops them silently: " + string.Join(", ", missing) +
-            ". Replay them in ReapplyMasterBusStateLocked (master bus) or AttachPerPlayerStateToEngine " +
+            ". Replay them in RegisterEngineStateReplays (master bus) or RegisterEngineStateReplays " +
             "(per seat), or add an exemption naming what re-derives them.");
     }
 
@@ -144,8 +153,8 @@ public sealed class EngineRebuildStateReplayTests
     {
         // Comments stripped: a commented-out call must not count as the call.
         var source = Regex.Replace(ServiceSource(), @"//[^\n]*", " ");
-        Assert.Contains("_reampTakes.ReplayTakesTo(engine);",
-            Body(source, "private void AttachPerPlayerStateToEngine(JuceAudioEngine engine)"), StringComparison.Ordinal);
+        Assert.Contains("_reampTakes.ReplayTakesTo(engine)",
+            Body(source, "private void RegisterEngineStateReplays()"), StringComparison.Ordinal);
         Assert.Contains("PushTakeTo(engine, player, take)",
             Body(source, "public void ReplayTakesTo(JuceAudioEngine engine)"), StringComparison.Ordinal);
         var push = Body(source, "private bool PushTakeTo(JuceAudioEngine engine, int player, ReampTake take)");
@@ -164,7 +173,7 @@ public sealed class EngineRebuildStateReplayTests
     {
         var source = Regex.Replace(ServiceSource(), @"//[^\n]*", " ");
         Assert.Contains("_clicks.PushTo(engine)",
-            Body(source, "private void ReapplyMasterBusStateLocked(JuceAudioEngine engine)"), StringComparison.Ordinal);
+            Body(source, "private void RegisterEngineStateReplays()"), StringComparison.Ordinal);
         Assert.Contains(".SetClickGain(", Body(source, "public void PushTo(JuceAudioEngine? engine)"), StringComparison.Ordinal);
     }
 
@@ -177,8 +186,8 @@ public sealed class EngineRebuildStateReplayTests
     public void TheExternalProcessInsert_IsReplayedByThePerPlayerAttach()
     {
         var source = Regex.Replace(ServiceSource(), @"//[^\n]*", " ");
-        Assert.Contains("_externalInserts.ReplayTo(new ExternalInsert.JuceExternalInsertEngine(engine));",
-            Body(source, "private void AttachPerPlayerStateToEngine(JuceAudioEngine engine)"), StringComparison.Ordinal);
+        Assert.Contains("_externalInserts.ReplayTo(new ExternalInsert.JuceExternalInsertEngine(engine))",
+            Body(source, "private void RegisterEngineStateReplays()"), StringComparison.Ordinal);
         var replay = Body(source, "public void ReplayTo(IExternalInsertEngine engine)");
         Assert.Contains("engine.Open(player, request.MappingName, request.Magic)", replay, StringComparison.Ordinal);
     }
@@ -194,8 +203,8 @@ public sealed class EngineRebuildStateReplayTests
     public void TheChartSynth_IsReplayedByThePerPlayerAttach()
     {
         var source = Regex.Replace(ServiceSource(), @"//[^\n]*", " ");
-        Assert.Contains("_chartSynth.ReplayTo(engine);",
-            Body(source, "private void AttachPerPlayerStateToEngine(JuceAudioEngine engine)"), StringComparison.Ordinal);
+        Assert.Contains("_chartSynth.ReplayTo(engine)",
+            Body(source, "private void RegisterEngineStateReplays()"), StringComparison.Ordinal);
         // The replay re-uploads the notes (a live change does not: it would choke them).
         Assert.Contains("includeNotes: true",
             Body(source, "internal void ReplayTo(IChartSynthBackend engine)"), StringComparison.Ordinal);
@@ -212,9 +221,12 @@ public sealed class EngineRebuildStateReplayTests
     public void ARebuild_ReplaysTheFullInstrumentFaderValue()
     {
         var source = Regex.Replace(ServiceSource(), @"//[^\n]*", " ");
-        var replay = Body(source, "private void ReapplyMasterBusStateLocked(JuceAudioEngine engine)");
-        Assert.Contains("engine.SetInstrumentGain((float)Math.Clamp(_vstInstrumentVolume, 0.0, 4.0))",
-            replay, StringComparison.Ordinal);
+        var replay = Body(source, "private void RegisterEngineStateReplays()");
+        Assert.Contains("engine.SetInstrumentGain(_plugins.ClampedInstrumentGain)", replay, StringComparison.Ordinal);
+        // The value it replays is the whole fader range, the same one the live setter sends.
+        var plugins = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone/Audio/Vst/PluginHost.cs"));
+        Assert.Contains("public float ClampedInstrumentGain => (float)Math.Clamp(_instrumentVolume, 0.0, 4.0);",
+            plugins, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -319,13 +331,14 @@ public sealed class EngineRebuildStateReplayTests
         // Every master-bus write lives in the helper, not in the rebuild body.
         var rebuild = Body(source, "private void ReplaceEngineGated(JuceEngineConfig cfg)");
         Assert.Empty(EngineStateWritesIn(rebuild, EngineStateWriterNames()));
-        Assert.Contains("ReapplyMasterBusStateLocked(engine);", rebuild, StringComparison.Ordinal);
+        Assert.Contains("_host.ReplayAll(engine);", rebuild, StringComparison.Ordinal);
 
-        // …and every write in the helper is INSIDE a Reapply(...) call. Blanking
-        // out each guarded region must leave no engine write behind — that is the
+        // …and every write in the registration is INSIDE an Add…State(...) call,
+        // each of which the host runs on its own guard. Blanking out each
+        // registered region must leave no engine write behind — that is the
         // difference between "there is a guard" and "everything uses it".
-        var helper = Body(source, "private void ReapplyMasterBusStateLocked(JuceAudioEngine engine)");
-        Assert.True(Regex.Matches(helper, @"Reapply\(""").Count >= 5,
+        var helper = Body(source, "private void RegisterEngineStateReplays()");
+        Assert.True(Regex.Matches(helper, @"AddMasterBusState\(""").Count >= 5,
             "The master-bus replay lost its guarded groups.");
 
         var unguarded = BlankOutGuardedRegions(helper);
@@ -334,8 +347,9 @@ public sealed class EngineRebuildStateReplayTests
 
         // The guard itself must swallow and log; a rethrow would put the whole
         // failure straight back into the rebuild's catch.
-        Assert.Contains("catch (Exception ex)", helper, StringComparison.Ordinal);
-        Assert.DoesNotContain("throw", helper, StringComparison.Ordinal);
+        var guard = Body(source, "private void Replay(List<EngineStateReplay> replays, JuceAudioEngine engine)");
+        Assert.Contains("catch (Exception ex)", guard, StringComparison.Ordinal);
+        Assert.DoesNotContain("throw", guard, StringComparison.Ordinal);
     }
 
     // ----- helpers -----------------------------------------------------------
@@ -345,7 +359,7 @@ public sealed class EngineRebuildStateReplayTests
     private static string BlankOutGuardedRegions(string helper)
     {
         var buffer = helper.ToCharArray();
-        foreach (Match m in Regex.Matches(helper, @"Reapply\("))
+        foreach (Match m in Regex.Matches(helper, @"Add(MasterBus|Seat)State\("))
         {
             var open = m.Index + m.Length - 1;
             var depth = 0;
@@ -377,6 +391,59 @@ public sealed class EngineRebuildStateReplayTests
     ///         definition.
     ///     </para>
     /// </summary>
+    /// <summary>
+    ///     The lint above reads <see cref="PlaybackServiceSourceFiles" />, a
+    ///     hand-kept list. This test finds the callers itself: every Tone / Services
+    ///     source file that mentions <c>JuceAudioEngine</c> AND writes engine state
+    ///     must be in that list (so the replay lint reads it) or carry a reasoned
+    ///     entry below. A new collaborator that sets engine state without being
+    ///     listed fails here instead of escaping the lint.
+    /// </summary>
+    [Fact]
+    public void EveryFileThatWritesEngineState_IsReadByTheReplayLint_OrIsExemptWithAReason()
+    {
+        var root = TestPaths.RepoRoot();
+        var surface = EngineStateWriterNames();
+        var covered = PlaybackServiceSourceFiles.All()
+            .Select(p => Path.GetFullPath(p))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // File -> why its writes need no rebuild replay. A new entry needs the same
+        // kind of sentence.
+        var exempt = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+        };
+
+        var writers = new List<string>();
+        var files = new[] { "DotCharter.Tone", "DotCharter.Services" }
+            .SelectMany(project => RepoSnapshot.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories));
+        foreach (var path in files)
+        {
+            var rel = Path.GetRelativePath(root, path).Replace('\\', '/');
+            if (rel.Contains("/obj/") || rel.Contains("/bin/")) continue;
+            var source = Regex.Replace(RepoSnapshot.ReadAllText(path), @"//[^\n]*", " ");
+            if (!Regex.IsMatch(source, @"\bJuceAudioEngine\b")) continue;
+            if (!EngineStateWritesIn(source, surface).Any()) continue;
+            writers.Add(rel);
+        }
+
+        Assert.True(writers.Count >= 5,
+            $"Only {writers.Count} engine-state writing files were discovered; the discovery has stopped seeing the code.");
+
+        var unlisted = writers
+            .Where(rel => !covered.Contains(Path.GetFullPath(Path.Combine(root, rel))) && !exempt.ContainsKey(rel))
+            .OrderBy(r => r, StringComparer.Ordinal)
+            .ToList();
+        Assert.True(unlisted.Count == 0,
+            "These files write JuceAudioEngine state but the rebuild-replay lint never reads them, so a write that " +
+            "the rebuild drops would stay green: " + string.Join(", ", unlisted) +
+            ". Add each to PlaybackServiceSourceFiles.Collaborators (and replay its state), or add an exemption " +
+            "above that names what re-derives it.");
+
+        var stale = exempt.Keys.Where(rel => !writers.Contains(rel)).ToList();
+        Assert.True(stale.Count == 0, "Stale exemptions (file gone or no longer writes engine state): " + string.Join(", ", stale));
+    }
+
     private static IReadOnlySet<string> EngineStateWriterNames()
     {
         const BindingFlags publicDeclared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly;

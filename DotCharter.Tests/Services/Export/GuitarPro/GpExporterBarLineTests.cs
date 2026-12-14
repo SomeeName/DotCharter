@@ -134,7 +134,7 @@ public sealed class GpExporterBarLineTests
         try
         {
             File.WriteAllBytes(path, GpExporter.ExportToBytes(arrangement, arrangement.Levels[0], Beats44(12)));
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var back = importer.ImportTracks(path, [.. importer.GetAvailableTracks(path).Select(t => t.Id)]);
             return [.. Assert.Single(back).Levels[0].Notes.OrderBy(n => n.Position)];
         }

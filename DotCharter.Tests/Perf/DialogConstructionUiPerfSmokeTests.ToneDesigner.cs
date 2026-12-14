@@ -9,6 +9,7 @@ using DotCharter.Tone.Audio.Dsp.RsToneConversion;
 using DotCharter.Tone.Audio.Dsp.Tones;
 using DotCharter.UI.Controls;
 using DotCharter.UI.Views.Dialogs;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -62,7 +63,7 @@ public sealed partial class DialogConstructionUiPerfSmokeTests
                 var tones = Region("ToneListFrame");
                 var editor = Region("ToneEditor");
                 var gear = Region("GearListFrame");
-                var slots = Region("ArrangementSlotsCard");
+                var slots = Region("ArrangementTonesCard");
 
                 // ── …side by side, in the mockup's order ─────────────────────
                 double LeftIn(Control c) => (c.TranslatePoint(new Point(0, 0), dialog) ?? default).X;
@@ -344,10 +345,11 @@ public sealed partial class DialogConstructionUiPerfSmokeTests
         var state = new ProjectState { ActiveProject = project };
         var services = new DotCharter.Presentation.Screens.Dialogs.ChartEditDialogServices(
             DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy,
-            history, state, new FakeConfigurationService(), DotCharter.Localization.LocalizationService.Instance, logger);
+            history, state, new FakeConfigurationService(), DotCharter.Localization.LocalizationService.Instance, logger, FixedChordNamingPolicy.Default);
         var vm = new DotCharter.Presentation.Screens.Dialogs.ToneDesignerViewModel(services, storage ?? new FakeFileStorageService(),
             FakeTonelabSession.Targets(new DotCharter.Presentation.Screens.Dialogs.TonePreviewSession(chain, new DcRigApplier(chain))),
-            new DotCharter.Presentation.Screens.Dialogs.DialogMemory(), features ?? DotCharter.Services.Plugins.PackageFeatures.All);
+            new DotCharter.Presentation.Screens.Dialogs.DialogMemory(), features ?? DotCharter.Services.Plugins.PackageFeatures.All,
+            DotCharter.Tests.Presentation.Dialogs.NoOfflineRig.Instance);
         vm.Preview.OffThreadRunner = action =>
         {
             action();

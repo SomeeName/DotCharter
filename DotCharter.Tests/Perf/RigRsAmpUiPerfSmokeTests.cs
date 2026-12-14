@@ -27,7 +27,7 @@ public sealed class RigRsAmpUiPerfSmokeTests
             var metadata = new JuceDspChainService();
             metadata.LoadCatalog();
             var catalogue = metadata.Catalog;
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             // The chains are the install's (#755): the synthetic one here.
             using var game = SyntheticRsGame.Use();
             var chain = new FakeDspChainService(catalogue);

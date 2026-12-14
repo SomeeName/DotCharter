@@ -17,6 +17,7 @@ using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Session;
 using DotCharter.Services.State.Checkpoints;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Session;
 
@@ -849,7 +850,7 @@ public sealed partial class ProjectSessionSaveOutcomeTests : IDisposable
             var history = History;
             var editor = new ChartEditorViewModel(
                 State, transport, history, selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
             editor.ApplyProject(project, resetHistory: true);
             State.CurrentProjectPath = projectPath;

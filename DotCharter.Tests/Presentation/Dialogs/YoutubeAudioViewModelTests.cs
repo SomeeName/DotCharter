@@ -18,12 +18,12 @@ public sealed class YoutubeAudioViewModelTests
         public string? YtDlpPath => available ? "yt-dlp" : null;
         public string? FfmpegPath => available ? "ffmpeg" : null;
 
-        public Task<YtDlpDownloadResult> DownloadMp3Async(string videoUrl, string outputBasePathNoExtension,
+        public Task<YtDlpDownloadResult> DownloadAudioAsync(string videoUrl, string outputBasePathNoExtension,
             IProgress<double>? progress = null, CancellationToken cancellationToken = default, TimeSpan? timeout = null)
         {
             Urls.Add(videoUrl);
             return Task.FromResult(succeed
-                ? new YtDlpDownloadResult(true, outputBasePathNoExtension + ".mp3", null)
+                ? new YtDlpDownloadResult(true, outputBasePathNoExtension + ".ogg", null)
                 : new YtDlpDownloadResult(false, null, "test"));
         }
     }
@@ -115,7 +115,7 @@ public sealed class YoutubeAudioViewModelTests
     }
 
     [Fact]
-    public async Task A_finished_download_answers_its_mp3()
+    public async Task A_finished_download_answers_its_audio_file()
     {
         using var rig = new Rig(accepted: true, succeed: true);
         rig.Vm.Url = "  youtu.be/dQw4w9WgXcQ  ";
@@ -125,7 +125,7 @@ public sealed class YoutubeAudioViewModelTests
         Assert.Equal(["https://youtu.be/dQw4w9WgXcQ"], rig.YtDlp.Urls);
         var path = await rig.Vm.Result;
         Assert.NotNull(path);
-        Assert.EndsWith(".mp3", path, StringComparison.Ordinal);
+        Assert.EndsWith(".ogg", path, StringComparison.Ordinal);
         Assert.False(rig.Vm.IsBusy);
     }
 

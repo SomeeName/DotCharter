@@ -47,10 +47,9 @@
       "scene": "editor",
       "callouts": [
         {
-          "title": "Navigation rail",
-          "text": "The app's destinations are Home (recent projects and what to do next), Library (your songs), Chart (the editor), Rig (your tone) and Settings.",
-          "side": "inside",
-          "name": "ActivityRail"
+          "title": "Places",
+          "text": "The app's places sit in the middle of the title bar: Home (recent projects and what to do next), Library (your songs), Chart (the editor) and Rig (your tone). Settings is the gear on the right.",
+          "name": "TitleBarPlaces"
         },
         {
           "title": "Menu bar",

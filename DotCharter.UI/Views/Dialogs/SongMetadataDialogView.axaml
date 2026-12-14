@@ -201,6 +201,36 @@
                                           IsChecked="{Binding KeyLocked, Mode=TwoWay}" />
                             </StackPanel>
                         </Border>
+
+                        <!-- The tab files stored with the project. -->
+                        <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel"
+                                   Text="{localization:Loc Dialog_SongMetadata_Tabs}" />
+                        <Border Theme="{DynamicResource DlgSectionBorder}" Classes="DlgSection" x:Name="TabsSection">
+                            <StackPanel Spacing="{DynamicResource FireSpaceRow}">
+                                <TextBlock x:Name="TabsEmptyText" Theme="{DynamicResource DlgDescText}" Classes="DlgDesc"
+                                           Margin="{DynamicResource FirePadNone}" TextWrapping="Wrap"
+                                           IsVisible="{Binding Tabs.HasNoTabs}"
+                                           Text="{localization:Loc Dialog_SongMetadata_TabsEmpty}" />
+                                <ItemsControl x:Name="TabsList" ItemsSource="{Binding Tabs.Rows}" IsVisible="{Binding Tabs.HasTabs}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="contracts:StoredTabRow">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource FireSpaceRow}">
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                    <TextBlock Theme="{DynamicResource DlgValueText}" Classes="DlgValue" TextWrapping="Wrap"
+                                                               Text="{Binding Title}" />
+                                                    <TextBlock Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" TextWrapping="Wrap"
+                                                               IsVisible="{Binding HasUsedBy}" Text="{Binding UsedBy}" />
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row"
+                                                        VerticalAlignment="Center" IsVisible="{Binding CanDeleteOld}"
+                                                        Content="{localization:Loc Dialog_SongMetadata_TabOldVersions}"
+                                                        Command="{Binding DeleteOldCommand}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
 

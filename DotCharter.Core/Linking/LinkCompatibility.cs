@@ -1,6 +1,6 @@
 using System.Globalization;
 using DotCharter.Core.Domain.Project;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Fretboard;
 
 namespace DotCharter.Core.Linking;
 

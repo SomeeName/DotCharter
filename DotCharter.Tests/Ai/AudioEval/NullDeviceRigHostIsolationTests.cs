@@ -63,7 +63,7 @@ public sealed class NullDeviceRigHostIsolationTests : IDisposable
     [Fact]
     public async Task ALiveEngineBuilt_WhileTheOfflineHostIsBeingConstructed_DoesNotGetTheNullType()
     {
-        Assert.SkipUnless(NativeLoadable(), "juce_sharp.dll is not loadable here");
+        NativeRequirement.SkipWhenUnavailable(!NativeLoadable(), "juce_sharp.dll is not loadable here");
         var ct = TestContext.Current.CancellationToken;
 
         using var entered = new ManualResetEventSlim();
@@ -123,7 +123,7 @@ public sealed class NullDeviceRigHostIsolationTests : IDisposable
     [Fact]
     public void TheHost_IsAvailableWithoutTheEnvVar_AndNeverWritesIt()
     {
-        Assert.SkipUnless(NativeLoadable(), "juce_sharp.dll is not loadable here");
+        NativeRequirement.SkipWhenUnavailable(!NativeLoadable(), "juce_sharp.dll is not loadable here");
 
         using var host = new NullDeviceRigHost();
         Assert.True(host.IsAvailable, "the offline host is unavailable without the env var: " + host.Describe());

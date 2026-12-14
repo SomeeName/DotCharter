@@ -7,6 +7,7 @@ using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Parsing.Rscp;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing;
 
@@ -28,7 +29,7 @@ internal sealed class PasteReplacementHarness
         Track = new TrackEditorContext(Arrangement, Selection) { Project = project, Level = Level };
         var scope = new EditingScope(State);
         var highway = new HighwayEditingService(State, Selection, History, new StrictCollisionService(),
-            Config, scope, new EditTargetService(Selection, scope, Config), logger);
+            Config, scope, new EditTargetService(Selection, scope, Config), logger, FixedChordNamingPolicy.Default);
         var clipboard = new ClipboardService(logger);
         var tempo = new TempoService(logger);
         Clipboard = new EditingClipboardCoordinator(clipboard, Config, highway, Selection, tempo, logger);
@@ -36,8 +37,8 @@ internal sealed class PasteReplacementHarness
         Coordinator = new GlobalEditingCoordinator(State, Selection, History, clipboard, tempo,
             new BeatScaleService(logger), highway, Config, new SelectLikeService(logger),
             new FingeringGenerationService(), tracks,
-            new PhraseCatalogService(Path.Combine(Path.GetTempPath(), "dotcharter-paste-replacement-empty"),
-                new RscpChartSerializer(), logger), logger, FakeLocalization.English());
+            new PhraseCatalogService(FixedChordNamingPolicy.Default, Path.Combine(Path.GetTempPath(), "dotcharter-paste-replacement-empty"),
+                new RscpChartSerializer(), logger), logger, FakeLocalization.English(), FixedChordNamingPolicy.Default);
     }
 
     public FakeAppLogger Logger { get; } = new();

@@ -46,7 +46,7 @@ public sealed class RsToneConverterFidelityWaveTests
         Assert.Equal(["cab", "micpos"], modules.Select(m => m.ModuleTypeId));
         Assert.Equal(mic, modules[1].Params["mic"]);
         Assert.Equal(position, modules[1].Params["position"]);
-        Assert.Equal(RsToneConverter.MicLayerDistanceCm, modules[1].Params["distanceCm"]);
+        Assert.Equal(RsCabMapper.MicLayerDistanceCm, modules[1].Params["distanceCm"]);
         // 1/1.3: the micpos core multiplies level by 1.3, so the layer is unity.
         Assert.Equal(1f, modules[1].Params["level"] * 1.3f, 4);
         // On axis: the angle stays at its 0 default (the module's pre-#75 path).
@@ -72,8 +72,8 @@ public sealed class RsToneConverterFidelityWaveTests
 
         Assert.Equal(mic, modules[1].Params["mic"]);
         Assert.Equal(0f, modules[1].Params["position"]);
-        Assert.Equal(RsToneConverter.MicLayerOffAxisDegrees, modules[1].Params["angleDeg"]);
-        Assert.Equal(45f, RsToneConverter.MicLayerOffAxisDegrees);
+        Assert.Equal(RsCabMapper.MicLayerOffAxisDegrees, modules[1].Params["angleDeg"]);
+        Assert.Equal(45f, RsCabMapper.MicLayerOffAxisDegrees);
         Assert.Empty(report.Notes);
     }
 
@@ -442,7 +442,7 @@ public sealed class RsToneConverterFidelityWaveTests
     [Fact]
     public void TheWalker_ReadsTheMicLayerAsUnity_AndTheBoostByItsGain()
     {
-        var micLayer = new DcRigModule("micpos", new Dictionary<string, float> { ["level"] = RsToneConverter.MicLayerUnityLevel });
+        var micLayer = new DcRigModule("micpos", new Dictionary<string, float> { ["level"] = RsCabMapper.MicLayerUnityLevel });
         Assert.Equal(-18f, DcRigLoudnessNormalizer.EstimateChainOutputDb([micLayer]), 3);
 
         // A clean boost adds its gain; a treble booster is capped by its own

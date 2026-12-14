@@ -15,7 +15,7 @@ public sealed class RigLabDependencyTests
     /// <summary>The first-party assemblies RigLab may reach: the domain model,
     /// the strings, and the rig's two assemblies.</summary>
     private static readonly string[] AllowedFirstParty =
-        ["DotCharter.Core", "DotCharter.Localization", "DotCharter.Tone", "DotCharter.Tone.UI"];
+        ["DotCharter.Core", "DotCharter.Localization", "DotCharter.Tone", "DotCharter.Tone.Ai", "DotCharter.Tone.UI"];
 
     /// <summary>What must never ship with RigLab: the app itself, its service
     /// layer, note detection and chart analysis, the renderer, stem separation

@@ -4,7 +4,8 @@ namespace DotCharter.Services.Editing.ChordShapes;
 
 /// <summary>
 ///     Blank-name twins: the unnamed copy of a named grip that "Name only the first chord of a hand shape"
-///     (<see cref="RepeatedChordNames" />) points a repeated chord at, and the named grip seen from that copy.
+///     (<see cref="RepeatedChordNames" />) points a later chord that is no repeat at, and the named grip seen
+///     from that copy.
 ///     <para>
 ///         Two templates are TWINS when they are different objects, exactly one of them has an empty
 ///         <see cref="ChordTemplate.Name" />, and they are otherwise the same grip: same frets, fingers and
@@ -42,7 +43,7 @@ public static class ChordTemplateTwins
     ///     <paramref name="covered" /> is left out: the edit already writes it.
     /// </summary>
     public static List<IChartAction> Follow(Arrangement arrangement, ChordTemplate template, ChordTemplate newState,
-        IChartEditorSurface editor, IReadOnlyCollection<ChordTemplate> covered)
+        IChartEditorSurface? editor, IReadOnlyCollection<ChordTemplate> covered)
     {
         var actions = new List<IChartAction>();
         if (template.HasSameShapeAs(newState) && template.Fingerless == newState.Fingerless) return actions;

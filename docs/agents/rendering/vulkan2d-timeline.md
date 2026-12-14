@@ -107,6 +107,6 @@ composition-mode consequences for popups are in
   insertion-ordered draw-command list; formerly `OpenGl/OpenGlBatcher`) +
   `PolylineRibbonMath` (pure, unit-tested).
 
-Anchor projection in `FrameSnapshot.Events.cs` and UI pointer hit testing share
+Anchor projection in `SnapshotTimelineProjector.cs` and UI pointer hit testing share
 `DotCharter.Core/Graphics/AnchorSpan.EndTimeMs`. Pinned fret badges use that finite span;
 unlabelled stacked rows edit their start marker instead of a pinned badge.

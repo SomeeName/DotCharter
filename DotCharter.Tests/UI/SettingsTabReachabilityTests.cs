@@ -45,6 +45,7 @@ public sealed class SettingsTabReachabilityTests
         typeof(GeneralSettingsViewModel),
         typeof(EditorSettingsViewModel),
         typeof(PlaySettingsViewModel),
+        typeof(ChartingRulesSettingsViewModel),
         typeof(FilesSettingsViewModel)
     ];
 

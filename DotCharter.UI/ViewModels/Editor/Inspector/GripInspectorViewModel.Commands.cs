@@ -52,11 +52,46 @@ public sealed partial class GripInspectorViewModel
 
     // ---- draft edits --------------------------------------------------------
 
-    internal void SetChordFret(int index, int fret)
+    /// <summary>
+    ///     A Note cell edit: a fret re-frets the note the opening strikes on <paramref name="index" />, or adds one
+    ///     on an empty string; null removes it, except the opening's last note, which stays.
+    /// </summary>
+    internal void SetNoteFret(int index, int? fret)
     {
-        if (!Mask.Includes(index) || !Rows.Any(row => row.StringIndex == index && row.HasChord)) return;
-        _draft.ChordFrets[index] = SoundingPitch.SnapToNeck(fret, Capo);
+        if (Rows.FirstOrDefault(row => row.StringIndex == index) is not { CanEditNote: true } row) return;
+        var held = _openings.Any(o => o.Sounds.Any(s => s.StringIndex == index));
+        if (fret is not { } value)
+        {
+            if (!_draft.AddedNotes.Remove(index))
+            {
+                if (!held || !row.HasChord || !CanRemoveNote(index)) return;
+                _draft.RemovedNotes.Add(index);
+                _draft.ChordFrets.Remove(index);
+            }
+        }
+        else if (held)
+        {
+            _draft.RemovedNotes.Remove(index);
+            _draft.ChordFrets[index] = SoundingPitch.SnapToNeck(value, Capo);
+        }
+        else
+        {
+            _draft.AddedNotes[index] = SoundingPitch.SnapToNeck(value, Capo);
+        }
         RefreshProjection();
+    }
+
+    // Every opening that holds a note on the string keeps another one.
+    private bool CanRemoveNote(int index) => _openings.Select(o => GripOpenings.Project(o, _draft))
+        .Where(sounds => sounds.Any(s => s.StringIndex == index))
+        .All(sounds => CanDropNote(sounds, index));
+
+    // An opening may lose the note on the string when another note stays, and a struck one stays if it struck
+    // any: a muted note alone is not the opening's last note while a struck note is.
+    private static bool CanDropNote(GripSound[] sounds, int index)
+    {
+        var rest = sounds.Where(s => s.StringIndex != index).ToArray();
+        return rest.Length > 0 && (rest.Any(s => !s.Muted) || sounds.All(s => s.Muted));
     }
 
     internal void SetGripFret(int index, int? fret)
@@ -89,13 +124,30 @@ public sealed partial class GripInspectorViewModel
 
     [RelayCommand] private void ClearMask() => _state.ClearStringEditMask();
 
+    /// <summary>
+    ///     A board click. On a string the opening strikes it moves the note and the grip together, the same draft
+    ///     edits as typing into the Note and the Grip cell, so one Save writes both as one undo step. On a string with
+    ///     no struck note it edits the grip only. A clear the Note cell would refuse (the opening's last note) changes
+    ///     neither, so the board never splits the note from its grip.
+    /// </summary>
+    internal void SetBoardString(int index, int? fret)
+    {
+        if (!CanEditGrip || !Mask.Includes(index)) return;
+        if (Rows.FirstOrDefault(row => row.StringIndex == index) is { HasChord: true, CanEditNote: true })
+        {
+            if (fret == null && !_draft.AddedNotes.ContainsKey(index) && !CanRemoveNote(index)) return;
+            SetNoteFret(index, fret);
+        }
+        SetGripFret(index, fret);
+    }
+
     [RelayCommand]
     private void ToggleBoardFret((int StringIndex, int Fret) edit) =>
-        SetGripFret(edit.StringIndex, FretboardTemplate.GetFret(edit.StringIndex) == edit.Fret ? null : edit.Fret);
+        SetBoardString(edit.StringIndex, FretboardTemplate.GetFret(edit.StringIndex) == edit.Fret ? null : edit.Fret);
 
-    [RelayCommand] private void SetBoardFret(ChordBoxFretEdit edit) => SetGripFret(edit.StringIndex, edit.Fret);
+    [RelayCommand] private void SetBoardFret(ChordBoxFretEdit edit) => SetBoardString(edit.StringIndex, edit.Fret);
     [RelayCommand] private void SetBoardFinger(ChordBoxFingerEdit edit) => SetFinger(edit.StringIndex, edit.Finger);
-    [RelayCommand] private void ClearBoardString(int index) => SetGripFret(index, null);
+    [RelayCommand] private void ClearBoardString(int index) => SetBoardString(index, null);
 
     // ---- keyboard: Up/Down walk the strings, Left/Right step the finger --------
 
@@ -202,23 +254,46 @@ public sealed partial class GripInspectorViewModel
 
     private bool CanSaveFingering => HasDraft && IsAvailable;
 
-    /// <summary>Writes the draft in ONE undo step: the grip to every hand-shape target, Note frets to the
-    /// chords that already sound those strings. Never adds a note.</summary>
+    /// <summary>Writes the draft in ONE undo step: the grip to every hand-shape target, the Note column's edits
+    /// to every opening (re-fretted, added and removed notes). A grip edit never adds a note.</summary>
     [RelayCommand(CanExecute = nameof(CanSaveFingering))]
-    private void SaveFingering()
+    private void SaveFingering() => SaveFingeringWith(null);
+
+    /// <summary>
+    ///     Saves the draft together with <paramref name="first" />, an edit not yet written, as ONE undo step:
+    ///     Inspector v2's Apply writes a chord's techniques and its grip in one go. The grip is worked out on the
+    ///     chart as it stands after <paramref name="first" />, because each edit stores whole chords and the second
+    ///     would otherwise put the first one's changes back. False when nothing was written.
+    /// </summary>
+    internal bool SaveFingeringWith(IChartAction? first)
     {
-        if (_arrangement == null || !HasDraft) return;
+        if (_arrangement == null || !HasDraft) return false;
         var actions = new List<IChartAction>();
         var minted = new List<ChordTemplate>();
         var savedShapes = new List<(ChartLevel Level, HandShape Next)>();
-        if (_draft.HasGripEdits) actions.AddRange(SaveShapes(minted, savedShapes));
-        actions.AddRange(SaveChords(minted, savedShapes));
+        first?.Execute();
+        try
+        {
+            if (_draft.HasGripEdits) actions.AddRange(SaveShapes(minted, savedShapes));
+            else actions.AddRange(ClearAddedGhosts());
+            actions.AddRange(SaveChords(minted, savedShapes));
+            var songStyle = ArrangementFingeringStyle.OfSong(_editor.ActiveProject, _arrangement);
+            foreach (var opening in _openings.Where(o => o.Chord == null))
+                actions.AddRange(GripOpenings.SaveNotes(_editor.ChordNaming, _arrangement, opening, _draft, minted, songStyle));
+        }
+        finally
+        {
+            // The history writes it again, in the same step as the grip.
+            first?.Undo();
+        }
+        if (first != null) actions.Insert(0, first);
         _draft = new GripInspectorDraft();
         var saved = _shape;
         // A grip save is an editing gesture: in a linked measure it reaches every placement in the same step.
-        Commit(actions, minted, "GripStudy_Save", LinkPolicy.Propagate);
+        var wrote = Commit(actions, minted, "GripStudy_Save", LinkPolicy.Propagate);
         Sync(chartChanged: true);
         OfferIdenticalShapes(saved);
+        return wrote;
     }
 
     private IEnumerable<IChartAction> SaveShapes(List<ChordTemplate> minted, List<(ChartLevel, HandShape)> saved)
@@ -230,6 +305,24 @@ public sealed partial class GripInspectorViewModel
             saved.AddRange(changes.Select(c => (group.Key, c.Next)));
             yield return new MutateHandShapesAction(group.Key.HandShapes, changes.Select(c => c.Shape),
                 changes.Select(c => c.Shape.Clone()), changes.Select(c => c.Next));
+        }
+    }
+
+    /// <summary>A note added on a ghost string clears that string's authored ghost mark on the shapes of the rung.</summary>
+    private IEnumerable<IChartAction> ClearAddedGhosts()
+    {
+        var bits = _draft.AddedBits;
+        if (bits == 0) yield break;
+        foreach (var group in _targets.Shapes.Where(t => t.Fields == GripShapeFields.All && t.Shape.GhostMask is { } mask &&
+                     (mask & bits) != 0 && t.Level.HandShapes.Contains(t.Shape)).GroupBy(t => t.Level))
+        {
+            var shapes = group.Select(t => t.Shape).Distinct().ToArray();
+            yield return new MutateHandShapesAction(group.Key.HandShapes, shapes, shapes.Select(h => h.Clone()), shapes.Select(h =>
+            {
+                var next = h.Clone();
+                next.GhostMask = h.GhostMask!.Value & ~bits;
+                return next;
+            }));
         }
     }
 
@@ -258,11 +351,15 @@ public sealed partial class GripInspectorViewModel
                 var previous = arrangement.FindChordTemplate(chord.TemplateId);
                 if (next!.TemplateId != chord.TemplateId || previous?.DescribesChordNotes(next.ChordNotes) == true) continue;
                 var frets = next!.ChordNotes.GroupBy(n => n.StringIndex).ToDictionary(g => g.Key, g => g.First().Fret);
-                next.TemplateId = ChordTemplateResolver.Resolve(arrangement, frets,
+                next.TemplateId = ChordTemplateResolver.Resolve(_editor.ChordNaming, arrangement, frets,
                     ArpeggioFlavour.Of(previous), null, minted, songStyle).Id;
             }
+            // A chord the Note column leaves with one note becomes that single note.
+            var collapsed = changes.Select(c => GripOpenings.Collapse(group.Key, c.Chord, c.Next!)).OfType<IChartAction>().ToArray();
+            changes = changes.Where(c => c.Next!.ChordNotes.Count != 1).ToArray();
             yield return new MutateChordsAction(group.Key.Chords, changes.Select(c => c.Chord),
                 changes.Select(c => c.Chord.Clone()), changes.Select(c => c.Next!));
+            foreach (var collapse in collapsed) yield return collapse;
         }
     }
 
@@ -273,7 +370,7 @@ public sealed partial class GripInspectorViewModel
         List<(ChartLevel Level, HandShape Next)> savedShapes)
     {
         var arrangement = _arrangement!;
-        var next = refret ? GripEdit.Refret(chord, _draft.ChordFrets) : null;
+        var next = refret ? GripOpenings.Reshape(chord, _draft) : null;
         var previous = arrangement.FindChordTemplate(chord.TemplateId);
         foreach (var (shapeLevel, shape) in savedShapes)
         {
@@ -330,25 +427,26 @@ public sealed partial class GripInspectorViewModel
 
     private bool NeedsRebind(Chord chord)
     {
-        var next = GripEdit.Refret(chord, _draft.ChordFrets);
+        var next = GripOpenings.Reshape(chord, _draft);
         return next != null && _arrangement?.FindChordTemplate(chord.TemplateId)?.DescribesChordNotes(next.ChordNotes) != true;
     }
 
-    private void Commit(List<IChartAction> actions, List<ChordTemplate> minted, string label, LinkPolicy policy)
+    private bool Commit(List<IChartAction> actions, List<ChordTemplate> minted, string label, LinkPolicy policy)
     {
-        if (_arrangement == null) return;
+        if (_arrangement == null) return false;
         if (minted.Count > 0) actions.Insert(0, new AddChordTemplatesAction(_arrangement.ChordTemplates, minted));
         var action = new CompositeAction(actions)
         {
             LabelKey = label,
             LinkPolicyOverride = policy
         };
-        if (!action.HasEffect) return;
+        if (!action.HasEffect) return false;
         _history.Do(action);
         _savedNodeId = _history.CurrentNodeId;
         _savedShape = _shape;
         _editor.RequestRedraw();
         RefreshUndoSave();
+        return true;
     }
 
     // ---- undo save ---------------------------------------------------------------
@@ -394,7 +492,7 @@ public sealed partial class GripInspectorViewModel
                 if (pinning && target.Fields == GripShapeFields.All) continue;
                 var shape = target.Shape;
                 var grip = GripOf(shape);
-                if (GripEdit.AutoFill(arrangement, grip, GripEdit.Ghosts(shape, grip, openingMasks), songStyle) is not { } next) continue;
+                if (GripEdit.AutoFill(_editor.ChordNaming, arrangement, grip, GripEdit.Ghosts(shape, grip, openingMasks), songStyle) is not { } next) continue;
                 var after = shape.Clone();
                 after.TemplateId = ChordTemplateResolver.ResolveAuthored(arrangement, next, minted).Id;
                 actions.Add(new MutateHandShapesAction(group.Key.HandShapes, [shape], [shape.Clone()], [after]));

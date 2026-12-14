@@ -15,19 +15,23 @@ namespace DotCharter.UI.ViewModels.Editor;
 ///     it (<c>LivePlay.Meters.RockEnergy</c>).
 ///     <para>
 ///         <b>Threading.</b> The meters are worker-confined state like the
-///         session itself, and this type takes NO lock of its own: every member
-///         below except the bound properties is called with
-///         <see cref="LivePlayViewModel" />'s session gate held — from the
-///         detection worker (<see cref="OnVerdict" />, <see cref="PumpRockMeter" />,
-///         <see cref="TrySampleRockEnergy" />, <see cref="TrySampleCrowdValue" />)
-///         or from the UI thread (arm, disarm, <see cref="Publish" />). The
+///         session itself, serialized by <see cref="LivePlayViewModel" />'s
+///         session gate, which <see cref="BindSession" /> hands over. The shell's
+///         door (arm, disarm, <see cref="MarkRunFailed" />) takes that gate
+///         itself, so the Play Mode shell calls it directly; every other member
+///         below except the bound properties is called with the gate already
+///         held — from the detection worker (<see cref="OnVerdict" />,
+///         <see cref="PumpRockMeter" />, <see cref="TrySampleRockEnergy" />,
+///         <see cref="TrySampleCrowdValue" />) or from the UI thread
+///         (<see cref="Publish" />). The gate is a monitor, so taking it again
+///         while a caller already holds it is fine. The
 ///         bound properties are only ever written on the UI thread: directly by
 ///         arm/disarm/<see cref="Publish" />, and from the worker's coalesced tick
 ///         snapshot through <see cref="ApplyRockEnergy" /> /
 ///         <see cref="ApplyCrowdValue" />.
 ///     </para>
 /// </summary>
-public sealed partial class LivePlayMetersViewModel : ObservableObject
+public sealed partial class LivePlayMetersViewModel : ObservableObject, ILiveRunMeters, DotCharter.Presentation.Screens.PlayMode.IRunMeters
 {
     private readonly IAppLogger _logger;
 
@@ -49,7 +53,7 @@ public sealed partial class LivePlayMetersViewModel : ObservableObject
     [ObservableProperty] private bool _isRockMeterActive;
 
     /// <summary>Stage energy 0..1 for the HUD bar. Published on the same
-    /// 30 Hz coalesced session snapshot as <see cref="LivePlayViewModel.Score"/> — never from
+    /// 30 Hz coalesced session snapshot as <see cref="DotCharter.Presentation.Screens.Editor.LivePlayScoreboard.Score"/> — never from
     /// the raw 250 Hz position callback.</summary>
     [ObservableProperty] private double _rockEnergy = RockMeter.StartEnergy;
 
@@ -89,7 +93,7 @@ public sealed partial class LivePlayMetersViewModel : ObservableObject
     [ObservableProperty] private bool _isCrowdMeterActive;
 
     /// <summary>Room enthusiasm 0..1 for the HUD bar. Published on the same
-    /// 30 Hz coalesced session snapshot as <see cref="LivePlayViewModel.Score"/>.</summary>
+    /// 30 Hz coalesced session snapshot as <see cref="DotCharter.Presentation.Screens.Editor.LivePlayScoreboard.Score"/>.</summary>
     [ObservableProperty] private double _crowdEnthusiasm = 0.4;
 
     /// <summary>HUD zone flags from the <see cref="CrowdMeter"/> constants,
@@ -98,7 +102,25 @@ public sealed partial class LivePlayMetersViewModel : ObservableObject
 
     [ObservableProperty] private bool _isCrowdCold;
 
+    /// <summary>The session gate of the Live Play run these meters belong to
+    /// (<see cref="BindSession" />). A private stand-in until then.</summary>
+    private object _sessionGate = new();
+
+    /// <summary>The playhead to anchor a fresh meter at, or null when no
+    /// session is active (arming is then a no-op). Read under the gate.</summary>
+    private Func<double?> _activeRunPlayheadMs = static () => null;
+
     public LivePlayMetersViewModel(IAppLogger logger) => _logger = logger;
+
+    /// <summary>Ties the meters to their Live Play session: the gate that
+    /// serializes them against the worker tick, and where an armed meter is
+    /// anchored (null while no session is active). Called once by
+    /// <see cref="LivePlayViewModel" />'s constructor.</summary>
+    public void BindSession(object sessionGate, Func<double?> activeRunPlayheadMs)
+    {
+        _sessionGate = sessionGate;
+        _activeRunPlayheadMs = activeRunPlayheadMs;
+    }
 
     /// <summary>Raised at most once per armed run when the meter fails.
     /// Posted (not invoked inline) so the session tick that latched it always
@@ -117,12 +139,30 @@ public sealed partial class LivePlayMetersViewModel : ObservableObject
         _runFailPosted = false;
     }
 
-    /// <summary>Marks the CURRENT run as ended by the rock meter's fail-out.</summary>
-    public void MarkRunFailed() => _runFailed = true;
+    /// <summary>Marks the CURRENT run as ended by the rock meter's fail-out —
+    /// call BEFORE deactivating the session, or the record misses the mark.</summary>
+    public void MarkRunFailed()
+    {
+        lock (_sessionGate)
+        {
+            _runFailed = true;
+        }
+    }
 
-    /// <summary>Arms performance stakes: a fresh meter anchored at
-    /// <paramref name="playheadMs" />.</summary>
-    public void ArmRockMeter(double playheadMs)
+    /// <summary>Arms performance stakes for the CURRENT session: a fresh
+    /// meter anchored at the playhead. No-op without an active session.</summary>
+    public void ArmRockMeter()
+    {
+        lock (_sessionGate) // the worker feeds the meter every judged verdict
+        {
+            if (_activeRunPlayheadMs() is { } playheadMs)
+            {
+                ArmRockMeterAt(playheadMs);
+            }
+        }
+    }
+
+    private void ArmRockMeterAt(double playheadMs)
     {
         _rockMeter = new RockMeter(playheadMs);
         // Both fail routes, one handler: the meter tells us the moment it
@@ -136,21 +176,35 @@ public sealed partial class LivePlayMetersViewModel : ObservableObject
     /// end. Idempotent.</summary>
     public void DisarmRockMeter()
     {
-        if (_rockMeter is { } meter)
+        lock (_sessionGate)
         {
-            meter.Failed -= OnRockMeterLatchedFailure;
-        }
+            if (_rockMeter is { } meter)
+            {
+                meter.Failed -= OnRockMeterLatchedFailure;
+            }
 
-        _rockMeter = null;
-        if (IsRockMeterActive)
-        {
-            IsRockMeterActive = false;
+            _rockMeter = null;
+            if (IsRockMeterActive)
+            {
+                IsRockMeterActive = false;
+            }
         }
     }
 
-    /// <summary>Arms the crowd HUD: a fresh meter at neutral, anchored at
-    /// <paramref name="playheadMs" />.</summary>
-    public void ArmCrowdMeter(double playheadMs)
+    /// <summary>Arms the crowd HUD for the CURRENT session: a fresh meter at
+    /// neutral, anchored at the playhead. No-op without an active session.</summary>
+    public void ArmCrowdMeter()
+    {
+        lock (_sessionGate) // the worker feeds the meter every judged verdict
+        {
+            if (_activeRunPlayheadMs() is { } playheadMs)
+            {
+                ArmCrowdMeterAt(playheadMs);
+            }
+        }
+    }
+
+    private void ArmCrowdMeterAt(double playheadMs)
     {
         _crowdMeter = new CrowdMeter(startMs: playheadMs);
         PublishCrowdMeter(playheadMs);
@@ -160,10 +214,13 @@ public sealed partial class LivePlayMetersViewModel : ObservableObject
     /// <summary>Takes the crowd HUD off. Idempotent; called on every run exit.</summary>
     public void DisarmCrowdMeter()
     {
-        _crowdMeter = null;
-        if (IsCrowdMeterActive)
+        lock (_sessionGate)
         {
-            IsCrowdMeterActive = false;
+            _crowdMeter = null;
+            if (IsCrowdMeterActive)
+            {
+                IsCrowdMeterActive = false;
+            }
         }
     }
 
@@ -243,6 +300,13 @@ public sealed partial class LivePlayMetersViewModel : ObservableObject
     {
         PublishRockMeter(playheadMs);
         PublishCrowdMeter(playheadMs);
+    }
+
+    /// <summary>UI-thread apply of the meter values a worker tick snapshot carries.</summary>
+    public void Apply(LivePlayTickUiState ui)
+    {
+        if (ui.HasRockMeter) ApplyRockEnergy(ui.RockEnergy);
+        if (ui.HasCrowdMeter) ApplyCrowdValue(ui.CrowdValue);
     }
 
     /// <summary>UI-thread apply of a rock-meter energy (from the tick snapshot

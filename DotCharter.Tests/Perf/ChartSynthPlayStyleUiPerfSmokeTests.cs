@@ -58,7 +58,7 @@ public sealed class ChartSynthPlayStyleUiPerfSmokeTests
                 Assert.IsType<CheckBox>(Find(view, "ChartSynthStyleHoldChords")).IsChecked = false;
                 Assert.IsType<ComboBox>(Find(view, "ChartSynthStyleNoteGap")).SelectedItem =
                     vm.GapChoices.Single(c => c.Value == 16);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(project.SynthPlayStyle.Guitar.HoldChordGaps);
                 Assert.Equal(16, project.SynthPlayStyle.Guitar.SingleNoteGapDivisor);
                 Assert.False(Find(view, "ChartSynthStyleChordGap").IsEnabled, "the chord picker stays live with its hold off");
@@ -67,14 +67,14 @@ public sealed class ChartSynthPlayStyleUiPerfSmokeTests
 
                 // The Bass segment: the rows now show the bass rules, still the defaults.
                 Assert.IsType<RadioButton>(Find(view, "ChartSynthStyleBass")).IsChecked = true;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(vm.EditingBass);
                 Assert.True(Assert.IsType<CheckBox>(Find(view, "ChartSynthStyleHoldChords")).IsChecked);
                 Assert.False(Find(view, "ChartSynthStyleReset").IsEnabled);
 
                 // No project: the line saying why, not dead rows.
                 state.ActiveProject = null;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(Find(view, "ChartSynthStyleRows").IsEffectivelyVisible);
                 AssertMeasured(Find(view, "ChartSynthStyleNoProject"), "the no-project line");
             }
@@ -92,13 +92,8 @@ public sealed class ChartSynthPlayStyleUiPerfSmokeTests
             Background = new SolidColorBrush(Color.FromRgb(0x08, 0x07, 0x0E)),
         };
         window.Show();
-        Settle(window);
+        HeadlessSettle.Settle(window);
         return window;
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var pass = 0; pass < 4; pass++) window.UpdateLayout();
     }
 
     private static Control Find(Control root, string name) =>

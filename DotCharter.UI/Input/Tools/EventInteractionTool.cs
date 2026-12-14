@@ -1,5 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Input;
+using DotCharter.Presentation.Contracts.Dialogs;
+using DotCharter.Services.Editing.Maintenance;
 using DotCharter.UI.Controls.Layers;
 using DotCharter.UI.Editing.Linking;
 using DotCharter.UI.Editing.Tracks;
@@ -15,12 +17,14 @@ public enum EventRowType
     Lyric,
     Link,
     Showlight,
+    Tempo,
+    StemPitch,
     Other
 }
 
 /// <summary>
 /// Dispatcher for the event-ribbon pointer surface. Owns four mutually
-/// exclusive gestures (beat-drag, lyric-drag, event-point-drag, tone-change-drag) and the
+/// exclusive gestures (beat-drag, the lyric row's <see cref="LyricRowInteraction"/>, event-point-drag, tone-change-drag) and the
 /// double-click bookkeeping for opening dialogs. All actual mutation is
 /// delegated to the gesture classes; this file is intentionally a router.
 /// </summary>
@@ -36,10 +40,12 @@ public class EventInteractionTool : IEditorTool
     private readonly ILocalizationService _localization;
 
     private readonly BeatDragGesture _beatDrag;
-    private readonly LyricDragGesture _lyricDrag;
+    private readonly LyricRowInteraction _lyrics;
     private readonly EventPointDragGesture _eventPointDrag;
     private readonly ToneChangeDragGesture _toneDrag;
     private readonly ShowlightRowInteraction _showlights;
+    private readonly TempoLaneInteraction _tempoLane;
+    private readonly StemPitchLaneInteraction _stemPitchLane;
 
     private BeatMarker? _lastClickedBeat;
     private long _lastBeatClickTicks;
@@ -49,7 +55,8 @@ public class EventInteractionTool : IEditorTool
 
     public EventInteractionTool(IEventEditingService eventEditingService,
         IHistoryService historyManager, IConfigurationService configService, IAppLogger logger,
-        PinnedLabelHitRegistry pinnedRegistry, ILocalizationService localization)
+        PinnedLabelHitRegistry pinnedRegistry, ILocalizationService localization,
+        ITempoMapMaintenance maintenance, ProjectState projectState)
     {
         _eventEditingService = eventEditingService;
         _localization = localization;
@@ -58,11 +65,14 @@ public class EventInteractionTool : IEditorTool
         _logger = logger;
         _pinnedRegistry = pinnedRegistry;
 
-        _beatDrag = new BeatDragGesture(historyManager, configService, logger);
-        _lyricDrag = new LyricDragGesture(historyManager, configService, logger);
+        _beatDrag = new BeatDragGesture(historyManager, configService, logger,
+            new WholeGridDrag(maintenance, projectState, localization));
+        _lyrics = new LyricRowInteraction(historyManager, configService, logger);
         _eventPointDrag = new EventPointDragGesture(eventEditingService, logger);
         _toneDrag = new ToneChangeDragGesture(historyManager, logger);
         _showlights = new ShowlightRowInteraction(historyManager, logger, localization, ShowlightRowInteraction.FromWindow);
+        _tempoLane = new TempoLaneInteraction(historyManager, configService, logger, localization);
+        _stemPitchLane = new StemPitchLaneInteraction(logger);
     }
 
     private IEventGesture? ActiveGesture
@@ -70,10 +80,12 @@ public class EventInteractionTool : IEditorTool
         get
         {
             if (_beatDrag.IsActive) return _beatDrag;
-            if (_lyricDrag.IsActive) return _lyricDrag;
+            if (_lyrics.Active is { } lyricGesture) return lyricGesture;
             if (_eventPointDrag.IsActive) return _eventPointDrag;
             if (_toneDrag.IsActive) return _toneDrag;
             if (_showlights.Gesture.IsActive) return _showlights.Gesture;
+            if (_tempoLane.Gesture.IsActive) return _tempoLane.Gesture;
+            if (_stemPitchLane.Gesture.IsActive) return _stemPitchLane.Gesture;
             return null;
         }
     }
@@ -126,8 +138,25 @@ public class EventInteractionTool : IEditorTool
 
         if (rowType == EventRowType.Lyric)
         {
-            HandleLyricPress(e, context);
+            _lyrics.Press(e, context);
             context.Viewport.RequestNextFrameRendering();
+            return;
+        }
+
+        if (rowType == EventRowType.StemPitch)
+        {
+            _stemPitchLane.Press(context);
+            context.Viewport.RequestNextFrameRendering();
+            return;
+        }
+
+        if (rowType == EventRowType.Tempo)
+        {
+            // The lane takes only its chip and its dots; any other press there is a beat press, as before the lane.
+            var handled = _tempoLane.Press(context);
+            context.Viewport.RequestNextFrameRendering();
+            if (handled) return;
+            HandleBeatRowPress(context);
             return;
         }
 
@@ -195,7 +224,9 @@ public class EventInteractionTool : IEditorTool
                 return;
             }
 
-            _beatDrag.Start(track, hitBeat, track.Beats.IndexOf(hitBeat), context.ExactTimeMs, context.Position);
+            // Shift+drag moves the whole grid, spacing kept.
+            _beatDrag.Start(track, hitBeat, track.Beats.IndexOf(hitBeat), context.ExactTimeMs, context.Position,
+                context.Modifiers.HasFlag(KeyModifiers.Shift));
             context.Viewport.RequestNextFrameRendering();
         }
         else if (context.Properties.IsRightButtonPressed)
@@ -255,9 +286,26 @@ public class EventInteractionTool : IEditorTool
             _logger.Info(AppLogCategory.Events,
                 $"Right-click empty event row {rowType}; opening event dialog at exactMs={context.ExactTimeMs:0.###}, snapped={FormatPosition(context.SnappedPosition, track)}.");
             if (rowType == EventRowType.Section) vm.ShellDialogs.AddSectionInPlace(context.Viewport, context.ExactTimeMs, track.Arrangement);
+            else if (rowType == EventRowType.Phrase) ShowPhraseRowMenu(context);
             else vm.ShellDialogs.OpenEvent(context.ExactTimeMs, track.Arrangement);
             context.Viewport.RequestNextFrameRendering();
         }
+    }
+
+    /// <summary>
+    ///     An empty spot of the Phrases row offers Place phrase first and the full event dialog as "More…"; both
+    ///     act on the clicked spot and arrangement, captured now because the context is shared and mutable.
+    /// </summary>
+    private static void ShowPhraseRowMenu(ToolContext context)
+    {
+        var vm = context.ViewModel;
+        var viewport = context.Viewport;
+        var timeMs = context.ExactTimeMs;
+        var arrangement = context.Track.Arrangement;
+        viewport.ShowContextMenu(TimelineContextMenuBuilder.ForPhraseRow(
+            () => vm.ShellDialogs.PlaceMarkerAt(PlaceMarkerKind.Phrase, timeMs, arrangement),
+            () => vm.ShellDialogs.OpenPhraseEvent(timeMs, arrangement),
+            vm.ProjectState.Keybinds.PlacePhrase));
     }
 
     private void HandleEventPointPress(ToolContext context, EventPoint hitEp)
@@ -394,55 +442,6 @@ public class EventInteractionTool : IEditorTool
         context.Viewport.RequestNextFrameRendering();
     }
 
-    private void HandleLyricPress(PointerPressedEventArgs e, ToolContext context)
-    {
-        var vm = context.ViewModel;
-        var selection = vm.ChartEditor.Selection;
-        var (lyric, phrase) = EventInteractionHitTester.HitTestLyric(
-            vm.ChartEditor.ActiveVocalTrack?.Phrases, vm.ChartEditor.Beats,
-            context.ExactTimeMs, vm.ProjectState.PixelsPerMs);
-
-        if (context.Properties.IsRightButtonPressed)
-        {
-            if (lyric == null && !context.Modifiers.HasFlag(KeyModifiers.Shift))
-            {
-                if (vm.ShellDialogs.InlineEdit.Hosts(context.Viewport))
-                    vm.ShellDialogs.InlineEdit.ShowLyric(context.ExactTimeMs, lyric);
-            }
-            else if (lyric != null && phrase != null)
-            {
-                _logger.Info(AppLogCategory.Events,
-                    $"Right-click delete lyric '{lyric.Text}' at {lyric.Position.GetPositionMs(context.Track.Beats):0.###}ms.");
-                var track = vm.ChartEditor.ActiveVocalTrack;
-                if (track != null)
-                    _historyManager.Do(new RemoveLyricAction(track.Phrases, phrase, lyric));
-                if (ReferenceEquals(selection.SelectedLyric, lyric)) selection.SelectedLyric = null;
-            }
-            return;
-        }
-
-        if (!context.Properties.IsLeftButtonPressed) return;
-
-        if (lyric == null)
-        {
-            selection.SelectedLyric = null;
-            _logger.Info(AppLogCategory.Events, "Left-click empty lyric row; selection cleared.");
-            return;
-        }
-
-        SelectLyricAlone(selection, context.Track.Selection, lyric);
-        if (e.ClickCount == 2 && vm.ShellDialogs.InlineEdit.Hosts(context.Viewport))
-        {
-            _lyricDrag.Cancel(context);
-            vm.ShellDialogs.InlineEdit.ShowLyric(context.ExactTimeMs, lyric);
-            return;
-        }
-        _logger.Info(AppLogCategory.Events,
-            $"Selected lyric '{lyric.Text}' at {lyric.Position.GetPositionMs(context.Track.Beats):0.###}ms.");
-
-        _lyricDrag.Start(context.Track, lyric, context.ExactTimeMs, context.Position);
-    }
-
     /// <summary>
     ///     A lyric click REPLACES the selection, as a click on the note lane does. Setting
     ///     only <see cref="ISelectionService.SelectedLyric" /> would leave a note picked a moment earlier
@@ -463,10 +462,12 @@ public class EventInteractionTool : IEditorTool
         var track = context.Track;
         var active = ActiveGesture;
         var dragTrack = (active as BeatDragGesture)?.Track
-                        ?? (active as LyricDragGesture)?.Track
+                        ?? _lyrics.ActiveTrack
                         ?? (active as EventPointDragGesture)?.Track
                         ?? (active as ToneChangeDragGesture)?.Track
                         ?? (active as ShowlightDragGesture)?.Track
+                        ?? (active as TempoPointDragGesture)?.Track
+                        ?? (active as StemPitchHeightDragGesture)?.Track
                         ?? track;
         dragTrack.Selection.ClearPreviews();
         if (!ReferenceEquals(dragTrack, track)) track.Selection.ClearPreviews();
@@ -489,6 +490,9 @@ public class EventInteractionTool : IEditorTool
             track.Tones, track.Beats, rowType, context.ExactTimeMs, context.ViewModel.ProjectState.PixelsPerMs);
         ShowlightRowInteraction.Hover(context, rowType == EventRowType.Showlight,
             ShowlightRowInteraction.PinnedCueAt(_pinnedRegistry, context));
+        TempoLaneInteraction.Hover(context, rowType == EventRowType.Tempo);
+        StemPitchLaneInteraction.Hover(context, rowType == EventRowType.StemPitch);
+        TempoLaneInteraction.HoverLine(context, rowType is EventRowType.Tempo or EventRowType.Other);
         if (rowType == EventRowType.Lyric)
         {
             var (lyric, _) = EventInteractionHitTester.HitTestLyric(
@@ -501,21 +505,21 @@ public class EventInteractionTool : IEditorTool
             selection.HoveredLyric = null;
         }
 
-        if (selection.HoveredEventPoint == null && selection.HoveredTone == null &&
-            rowType is not (EventRowType.Other or EventRowType.Lyric or EventRowType.Link or EventRowType.Showlight))
-        {
-            selection.PreviewEventPoints.Add(new EventPoint
-            {
-                Position = context.SnappedPosition,
-                Section = rowType == EventRowType.Tone ? "+ Add Tone" : "+ Add Event"
-            });
-        }
+        var ghostRow = HoverGhostRow(rowType, selection, context.ViewModel.ChartEditor.Selection.HoveredShowlight != null);
+        if (RowHoverGhost.LabelKey(ghostRow) is { } labelKey)
+            selection.PreviewEventPoints.Add(RowHoverGhost.Create(ghostRow, context.SnappedPosition, _localization[labelKey]));
 
         context.Viewport.RequestNextFrameRendering();
     }
 
     public void OnPointerReleased(PointerReleasedEventArgs e, ToolContext context)
     {
+        if (_lyrics.Release(context))
+        {
+            ResetVisuals(context);
+            return;
+        }
+
         var active = ActiveGesture;
         if (active != null && active.HasDragged)
             active.Commit(context);
@@ -543,6 +547,9 @@ public class EventInteractionTool : IEditorTool
         track.Selection.ClearHovers();
         context.ViewModel.ChartEditor.LinkHighlight.SetHovered(null);
         context.ViewModel.ChartEditor.Selection.HoveredShowlight = null;
+        context.ViewModel.ChartEditor.TempoLane.HoveredBeat = -1;
+        context.ViewModel.ChartEditor.StemPitchLane.ClearHover();
+        context.ViewModel.ChartEditor.TempoLane.HoverLine(context.Track.Beats, -1);
         context.Viewport.RequestNextFrameRendering();
     }
 
@@ -566,9 +573,30 @@ public class EventInteractionTool : IEditorTool
         _historyManager.Do(action);
     }
 
+    /// <summary>
+    ///     The row whose hover ghost an empty spot shows: the hovered row itself, unless the
+    ///     pointer is over an item already there. LINKS and the band below the rows show none — a click
+    ///     there adds nothing.
+    /// </summary>
+    internal static EventRow HoverGhostRow(EventRowType rowType, ISelectionService selection, bool overShowlight)
+    {
+        var onItem = selection.HoveredEventPoint != null || selection.HoveredTone != null;
+        return rowType switch
+        {
+            EventRowType.Tone when !onItem => EventRow.Tone,
+            EventRowType.Section when !onItem => EventRow.Section,
+            EventRowType.Phrase when !onItem => EventRow.Phrase,
+            EventRowType.Lyric when selection.HoveredLyric == null => EventRow.Lyric,
+            EventRowType.Showlight when !overShowlight => EventRow.Showlight,
+            _ => EventRow.None
+        };
+    }
+
     private static EventRowType GetRowType(double y, ToolContext context)
     {
         var ribbon = context.Viewport.TopRibbon;
+        if (ribbon.IsInTempoLane(y)) return EventRowType.Tempo;
+        if (ribbon.IsInStemPitchLane(y)) return EventRowType.StemPitch;
         return ribbon.HitTestRow(y) switch
         {
             EventRow.Tone => EventRowType.Tone,

@@ -1,0 +1,25 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:contracts="using:DotCharter.Presentation.Contracts.Dialogs"
+        xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+        x:Class="DotCharter.UI.Views.Dialogs.ToneProjectSearchPanel"
+        x:DataType="contracts:IToneProjectSearch"
+        x:CompileBindings="True"
+        Theme="{DynamicResource DlgSectionBorder}" x:Name="ToneSearchSection" Classes="DlgSection">
+
+<!-- The card is the root Border (no UserControl around it), like ToneSoundSummaryPanel. The result rows use the
+     dialog's `ImportedToneRow` template, looked up dynamically once the panel sits in the Tone Designer. -->
+<StackPanel Spacing="{DynamicResource FireSpaceSm}">
+    <TextBox x:Name="ToneSearchBox" Text="{Binding Text}"
+             PlaceholderText="{localization:Loc Dialog_Tones_SearchPlaceholder}"
+             AutomationProperties.Name="{localization:Loc Dialog_Tones_Search}" />
+    <Button x:Name="SearchOtherProjectsChip" HorizontalAlignment="Left" Classes="DlgChip" Margin="0"
+            Content="{localization:Loc Dialog_Tones_Search}"
+            ToolTip.Tip="{localization:Loc Dialog_Tones_Search_Tip}"
+            Command="{Binding Command}" />
+    <TextBlock x:Name="ToneSearchStatus" Theme="{DynamicResource DlgHintText}" Classes="DlgHint" TextWrapping="Wrap"
+               Text="{Binding Status}" IsVisible="{Binding HasStatus}" />
+    <ItemsControl x:Name="ToneSearchResults" ItemsSource="{Binding Results}"
+                  ItemTemplate="{DynamicResource ImportedToneRow}" IsVisible="{Binding HasResults}" />
+</StackPanel>
+</Border>

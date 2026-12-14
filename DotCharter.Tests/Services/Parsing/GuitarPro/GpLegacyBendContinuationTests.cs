@@ -24,7 +24,7 @@ public sealed class GpLegacyBendContinuationTests
         var path = LegacyGpFixtureBuilder.WriteFile(version, [bar]);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var arr = Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
             return [.. Assert.Single(arr.Levels).Notes.OrderBy(n => n.Position)];
@@ -94,7 +94,7 @@ public sealed class GpLegacyBendContinuationTests
         var path = LegacyGpFixtureBuilder.WriteFile("5.00", [bar]);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var arr = Assert.Single(importer.ImportTracks(path, importer.GetAvailableTracks(path).Select(t => t.Id).ToList()));
             var chord = Assert.Single(Assert.Single(arr.Levels).Chords);
             Assert.All(chord.ChordNotes, cn => Assert.False(cn.LinkNext));

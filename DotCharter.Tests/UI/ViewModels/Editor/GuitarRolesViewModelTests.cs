@@ -28,7 +28,7 @@ public sealed class GuitarRolesViewModelTests
         var (vm, _, _) = Build();
 
         vm.Update(new ChartProject(), hasStems: true, guitarPath: null, rolesActive: false);
-        await Settle(vm);
+        await WaitUntilIdle(vm);
 
         Assert.True(vm.IsShown);
         Assert.False(vm.CanToggle);
@@ -41,7 +41,7 @@ public sealed class GuitarRolesViewModelTests
         var (vm, _, _) = Build();
 
         vm.Update(new ChartProject(), hasStems: false, guitarPath: null, rolesActive: false);
-        await Settle(vm);
+        await WaitUntilIdle(vm);
 
         Assert.False(vm.IsShown);
     }
@@ -58,7 +58,7 @@ public sealed class GuitarRolesViewModelTests
         stems.Verdict = verdict;
 
         vm.Update(new ChartProject(), true, Guitar, false);
-        await Settle(vm);
+        await WaitUntilIdle(vm);
 
         Assert.False(vm.CanToggle);
         Assert.False(vm.IsOn);
@@ -76,7 +76,7 @@ public sealed class GuitarRolesViewModelTests
         // race its answer.
         Assert.False(_ui.Read(() => vm.CanToggle));
         stems.AssessGate.SetResult();
-        await Settle(vm);
+        await WaitUntilIdle(vm);
 
         Assert.True(vm.CanToggle);
         Assert.False(vm.IsOn);
@@ -89,10 +89,10 @@ public sealed class GuitarRolesViewModelTests
         var (vm, stems, rebuilds) = Build();
         var project = new ChartProject();
         vm.Update(project, true, Guitar, false);
-        await Settle(vm);
+        await WaitUntilIdle(vm);
 
         vm.IsOn = true;
-        await Settle(vm);
+        await WaitUntilIdle(vm);
 
         Assert.Equal(1, stems.Derives);
         Assert.True(project.GuitarRolesSplit);
@@ -111,11 +111,11 @@ public sealed class GuitarRolesViewModelTests
         var (vm, stems, rebuilds) = Build();
         var project = new ChartProject();
         vm.Update(project, true, Guitar, false);
-        await Settle(vm);
+        await WaitUntilIdle(vm);
 
         stems.DeriveVerdict = GuitarRoleVerdict.AllCentred;
         vm.IsOn = true;
-        await Settle(vm);
+        await WaitUntilIdle(vm);
 
         Assert.False(vm.IsOn);
         Assert.False(vm.CanToggle);
@@ -130,7 +130,7 @@ public sealed class GuitarRolesViewModelTests
         var (vm, _, rebuilds) = Build();
         var project = new ChartProject { GuitarRolesSplit = true };
         vm.Update(project, true, Guitar, rolesActive: true);
-        await Settle(vm);
+        await WaitUntilIdle(vm);
 
         vm.IsOn = false;
 
@@ -146,13 +146,13 @@ public sealed class GuitarRolesViewModelTests
 
         // Opened with the flag on but no pair on disk (a re-separation, a cleaned folder).
         vm.Update(project, true, Guitar, rolesActive: false);
-        await Settle(vm);
+        await WaitUntilIdle(vm);
         Assert.Equal(1, stems.Derives);
         Assert.Single(rebuilds);
 
         // The rebuild STILL finds no pair: the files cannot be kept. No second split.
         vm.Update(project, true, Guitar, rolesActive: false);
-        await Settle(vm);
+        await WaitUntilIdle(vm);
         Assert.Equal(1, stems.Derives);
         Assert.False(project.GuitarRolesSplit);
         Assert.False(vm.IsOn);
@@ -165,7 +165,7 @@ public sealed class GuitarRolesViewModelTests
         var (vm, stems, rebuilds) = Build();
         var first = new ChartProject();
         vm.Update(first, true, Guitar, false);
-        await Settle(vm);
+        await WaitUntilIdle(vm);
 
         stems.DeriveGate = new TaskCompletionSource();
         vm.IsOn = true;
@@ -179,7 +179,7 @@ public sealed class GuitarRolesViewModelTests
             await Task.Delay(1, TestContext.Current.CancellationToken);
         }
 
-        await Settle(vm);
+        await WaitUntilIdle(vm);
 
         Assert.False(first.GuitarRolesSplit);
         Assert.Empty(rebuilds);
@@ -193,7 +193,7 @@ public sealed class GuitarRolesViewModelTests
     ///     replaced (#528). Read under the gate the apply holds, <c>false</c> means the
     ///     whole apply is done — no yield count.
     /// </summary>
-    private async Task Settle(GuitarRolesViewModel vm)
+    private async Task WaitUntilIdle(GuitarRolesViewModel vm)
     {
         var clock = Stopwatch.StartNew();
         while (_ui.Read(() => vm.IsWorking))

@@ -4,8 +4,8 @@ namespace DotCharter.Services.Audio.StemSeparation;
 ///     The file work around re-separating a song whose stem folder already holds
 ///     WAVs. Stems the user keeps are MOVED into <c>.backup</c> so the separator
 ///     cannot clobber them; after a cancel or a failure they go back as they were,
-///     and after a successful run they replace whatever the model produced under
-///     the same name. A staging failure restores earlier moves and aborts the
+///     and after a successful run they go back only where the model produced
+///     nothing under the same name. A staging failure restores earlier moves and aborts the
 ///     replacement. Recovery failures log where the last copy can still be found.
 /// </summary>
 public sealed class StemFolderBackup
@@ -13,6 +13,7 @@ public sealed class StemFolderBackup
     private readonly string _outputDir;
     private readonly string _backupDir;
     private readonly IAppLogger _logger;
+    private string? _replacedDir;
     private readonly Dictionary<string, string> _backedUp = new(StringComparer.OrdinalIgnoreCase);
 
     private StemFolderBackup(string outputDir, IReadOnlyDictionary<string, string> existing, IAppLogger logger)
@@ -123,32 +124,22 @@ public sealed class StemFolderBackup
     }
 
     /// <summary>
-    ///     Post-flight: for every stem we promised to keep, drop the freshly
-    ///     generated WAV (if any) and move the backup back into place. Returns the
-    ///     stem set the project should register.
+    ///     Post-flight: every stem moved aside goes back into place UNLESS the model
+    ///     produced one under the same name. A stem the model makes is never kept from an
+    ///     older set (a 6-stem run kept guitar and piano made from other audio), so
+    ///     the fresh one stays and the old copy is dropped. Returns the stem set the project
+    ///     should register.
     /// </summary>
     public List<StemTrack> ApplyKept(IReadOnlyList<StemTrack> produced)
     {
-        var producedByName = produced.ToDictionary(s => s.Name, s => s.Path, StringComparer.OrdinalIgnoreCase);
+        var producedNames = new HashSet<string>(produced.Select(s => s.Name), StringComparer.OrdinalIgnoreCase);
         var finalStems = new List<StemTrack>(produced);
         foreach (var (name, backupPath) in _backedUp)
         {
-            if (producedByName.TryGetValue(name, out var freshPath))
+            if (producedNames.Contains(name))
             {
-                try
-                {
-                    if (File.Exists(freshPath))
-                    {
-                        File.Delete(freshPath);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warning(AppLogCategory.Audio,
-                        $"Could not drop the regenerated stem '{name}' before restoring the kept one", ex);
-                }
-
-                finalStems.RemoveAll(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
+                DropSupersededBackup(name, backupPath);
+                continue;
             }
 
             var restored = Path.Combine(_outputDir, Path.GetFileName(backupPath));
@@ -167,6 +158,66 @@ public sealed class StemFolderBackup
         return finalStems;
     }
 
+    /// <summary>
+    ///     After a successful run: a folder stem made from other audio that the
+    ///     model did not remake is MOVED into <c>replaced-&lt;timestamp&gt;</c> beside the stems,
+    ///     never deleted, and its name returned so the project stops listing it. One the
+    ///     model remade was already overwritten. A stem that cannot be moved stays where
+    ///     it is and is returned as failed so the caller can mute and warn.
+    /// </summary>
+    public StaleStemMove MoveStaleAside(IReadOnlyList<StemLengthMismatch> stale, IReadOnlyList<StemTrack> produced)
+    {
+        var moved = new List<string>();
+        var failed = new List<string>();
+        foreach (var m in stale)
+        {
+            if (produced.Any(p => string.Equals(p.Name, m.Name, StringComparison.OrdinalIgnoreCase))) continue;
+            try
+            {
+                var folder = _replacedDir ??= CreateReplacedDir();
+                var target = Path.Combine(folder, Path.GetFileName(m.Path));
+                File.Move(m.Path, target);
+                moved.Add(m.Name);
+                _logger.Info(AppLogCategory.Audio,
+                    $"Moved the stem '{m.Name}' to '{folder}': it was made from other audio. Nothing was deleted.");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                failed.Add(m.Name);
+                _logger.Warning(AppLogCategory.Audio,
+                    $"Could not move the mismatched stem '{m.Path}' aside; it stays where it is", ex);
+            }
+        }
+
+        return new StaleStemMove(moved, failed, _replacedDir);
+    }
+
+    private string CreateReplacedDir()
+    {
+        var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        var dir = Path.Combine(_outputDir, "replaced-" + stamp);
+        for (var i = 2; Directory.Exists(dir); i++) dir = Path.Combine(_outputDir, $"replaced-{stamp}-{i}");
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    private void DropSupersededBackup(string name, string backupPath)
+    {
+        _logger.Info(AppLogCategory.Audio,
+            $"The model produced '{name}' itself; using the new stem instead of the older one that was set aside.");
+        try
+        {
+            var folder = _replacedDir ??= CreateReplacedDir();
+            File.Move(backupPath, Path.Combine(folder, Path.GetFileName(backupPath)));
+            _logger.Info(AppLogCategory.Audio, $"The older '{name}' stem was moved to '{folder}'. Nothing was deleted.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.Warning(AppLogCategory.Audio,
+                $"Could not move the older '{name}' stem aside; it is still in '{_backupDir}'", ex);
+        }
+    }
+
     private void DeleteEmptyBackupDir()
     {
         try
@@ -182,3 +233,6 @@ public sealed class StemFolderBackup
         }
     }
 }
+
+/// <summary>Where mismatched stems went: moved (with the folder), or failed to move and left in place.</summary>
+public sealed record StaleStemMove(IReadOnlyList<string> Moved, IReadOnlyList<string> Failed, string? Folder);

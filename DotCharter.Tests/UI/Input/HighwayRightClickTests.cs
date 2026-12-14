@@ -5,6 +5,7 @@ using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
 using DotCharter.UI.Input;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.Input;
 
@@ -114,7 +115,7 @@ public sealed class HighwayRightClickTests
             var config = new FakeConfigurationService();
             var scope = new EditingScope(State);
             _service = new HighwayEditingService(State, Selection, history, new StrictCollisionService(),
-                config, scope, new EditTargetService(Selection, scope, config), logger);
+                config, scope, new EditTargetService(Selection, scope, config), logger, FixedChordNamingPolicy.Default);
 
             for (var i = 0; i < 32; i++)
                 _project.Beats.Add(new BeatMarker { Time = i * 500, Bpm = 120 });

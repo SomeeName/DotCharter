@@ -1,0 +1,136 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:conv="using:DotCharter.UI.Converters"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3TechniqueView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The v3 Technique section body: which strings it edits, a row of options per technique (lit where every edited
+         string holds it, "mixed" when they differ), the flags as chips and, where the layout has room for it, the
+         per-string list (a click edits only that string). -->
+    <StackPanel x:Name="V3Technique" Spacing="6">
+        <Panel x:Name="V3TechniqueScopeHost">
+            <TextBlock x:Name="V3TechniqueScope" Text="{Binding TechniqueScope}" Foreground="{DynamicResource V3Muted}" Margin="0,0,0,2" IsVisible="{Binding IsChord}" />
+        </Panel>
+        <ItemsControl x:Name="V3TechniqueRows" ItemsSource="{Binding WholeGroups}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="v2:SoundCellGroup">
+                    <!-- The design's option row: the options never squeeze below their words; short of room they wrap
+                         under the caption. -->
+                    <v3:InspectorV3WrapRow MinHeight="28" ItemSpacing="8">
+                        <TextBlock Width="64" Text="{Binding Caption}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <Border v3:InspectorV3WrapRow.Grows="True" MaxWidth="440" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0">
+                            <ItemsControl ItemsSource="{Binding Cells}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><v3:InspectorV3SegPanel /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="v2:SoundCell">
+                                        <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsSelected}" Classes.none="{Binding IsNone}"
+                                                HorizontalAlignment="Stretch" Content="{Binding Text}" Command="{Binding Command}" CommandParameter="{Binding Pick}"
+                                                AutomationProperties.Name="{Binding Name}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                        <Border BorderBrush="{DynamicResource V3SelLine}" BorderThickness="1" CornerRadius="8" Padding="6,0"
+                                VerticalAlignment="Center" IsVisible="{Binding IsMixed}">
+                            <TextBlock Text="{localization:Loc InspectorV2_Mixed}" FontSize="{StaticResource V3Size11}" />
+                        </Border>
+                        <!-- One dot per string: filled in its colour where the technique is set, a ring where it is off, a dash
+                             where the string is not played. -->
+                        <ItemsControl ItemsSource="{Binding Dots}" VerticalAlignment="Center" Margin="2,0,0,0" Background="Transparent"
+                                      ToolTip.Tip="{Binding DotsTip}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="v2:SoundDot">
+                                    <Panel Width="7" Height="7">
+                                        <Ellipse IsVisible="{Binding IsSet}">
+                                            <Ellipse.Fill>
+                                                <MultiBinding Converter="{x:Static conv:StringBrushConverter.Instance}">
+                                                    <Binding Path="Index" />
+                                                    <Binding Path="$parent[UserControl].((v2:InspectorSoundViewModel)DataContext).Board.Colors" />
+                                                </MultiBinding>
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+                                        <Ellipse IsVisible="{Binding IsOff}" Stroke="{DynamicResource V3Line2}" StrokeThickness="1.5" />
+                                        <Border IsVisible="{Binding !IsPlayed}" Height="2" CornerRadius="1" Background="{DynamicResource V3Line}" VerticalAlignment="Center" />
+                                    </Panel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </v3:InspectorV3WrapRow>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl x:Name="V3TechniqueFlags" ItemsSource="{Binding WholeFlags}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="v2:SoundCellGroup">
+                    <ItemsControl ItemsSource="{Binding Cells}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="v2:SoundCell">
+                                <Button Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsSelected}"
+                                        Classes.mixed="{Binding $parent[ItemsControl].((v2:SoundCellGroup)DataContext).IsMixed, FallbackValue=False}"
+                                        Content="{Binding Text}" Command="{Binding Command}" CommandParameter="{Binding Pick}"
+                                        AutomationProperties.Name="{Binding Name}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel x:Name="V3TechniqueMatrix" Spacing="4" IsVisible="False">
+            <TextBlock Text="{localization:Loc InspectorV2_PerStringHint}" FontSize="{StaticResource V3Size11}" Foreground="{DynamicResource V3Muted}" />
+            <ItemsControl ItemsSource="{Binding Columns}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="3" ColumnSpacing="6" RowSpacing="2" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="v2:SoundStringRow">
+                        <Button Theme="{StaticResource V3Button}" Classes="tm" Classes.on="{Binding IsFocused}" IsEnabled="{Binding IsPlayed}"
+                                Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding Label}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding Label}" Width="28" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold">
+                                    <TextBlock.Foreground>
+                                        <MultiBinding Converter="{x:Static conv:StringBrushConverter.Instance}">
+                                            <Binding Path="Index" />
+                                            <Binding Path="$parent[UserControl].((v2:InspectorSoundViewModel)DataContext).Board.Colors" />
+                                        </MultiBinding>
+                                    </TextBlock.Foreground>
+                                </TextBlock>
+                                <TextBlock Text="{Binding MatrixText}" Foreground="{DynamicResource V3Muted}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+        <!-- A note's slide target: a stepper from "none" up, as the design's last Technique row. -->
+        <Grid x:Name="V3TechniqueSlideTo" ColumnDefinitions="64,Auto,Auto" ColumnSpacing="8" MinHeight="28" IsVisible="{Binding IsNote}">
+            <TextBlock Text="{localization:Loc InspectorV2_Field_SlideTo}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+            <Border Grid.Column="1" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0">
+                <Grid ColumnDefinitions="26,30,26">
+                    <Button Theme="{StaticResource V3Button}" Classes="st" Content="−" Command="{Binding Note.SlideTo.First.Command, FallbackValue={x:Null}}"
+                            CommandParameter="{Binding Note.SlideTo.First.Pick, FallbackValue={x:Null}}" AutomationProperties.Name="{localization:Loc InspectorV2_SlideDown}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Note.SlideTo.Text, FallbackValue=''}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="st" Content="+" Command="{Binding Note.SlideTo.Second.Command, FallbackValue={x:Null}}"
+                            CommandParameter="{Binding Note.SlideTo.Second.Pick, FallbackValue={x:Null}}" AutomationProperties.Name="{localization:Loc InspectorV2_SlideUp}" />
+                </Grid>
+            </Border>
+            <TextBlock Grid.Column="2" Text="{localization:Loc InspectorV2_TargetFret}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+        </Grid>
+    </StackPanel>
+</UserControl>

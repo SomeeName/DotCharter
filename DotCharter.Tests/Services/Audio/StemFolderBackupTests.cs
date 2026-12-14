@@ -59,16 +59,42 @@ public sealed class StemFolderBackupTests : IDisposable
     }
 
     [Fact]
-    public void ApplyKept_AfterARun_ReplacesTheFreshStemWithTheKeptOne()
+    public void ApplyKept_AStemTheModelProducedItself_IsNeverKeptFromTheOlderSet()
+    {
+        // #1246: the prompt assumed a 4-stem model, so a 6-stem run kept old guitar and
+        // piano stems made from other audio. What the model really produced wins.
+        Write("guitar.wav", "old guitar");
+        Write("keys.wav", "own keys");
+        var folder = StemFolderBackup.Open(_dir, new FakeAppLogger());
+        folder.MoveAside(["guitar", "keys"]);
+        Write("guitar.wav", "fresh guitar");
+        Write("drums.wav", "fresh drums");
+        StemTrack[] produced =
+        [
+            new() { Name = "guitar", Path = Path.Combine(_dir, "guitar.wav") },
+            new() { Name = "drums", Path = Path.Combine(_dir, "drums.wav") },
+        ];
+
+        var final = folder.ApplyKept(produced);
+
+        Assert.Equal("fresh guitar", File.ReadAllText(Path.Combine(_dir, "guitar.wav")));
+        Assert.Equal("own keys", File.ReadAllText(Path.Combine(_dir, "keys.wav")));
+        Assert.Equal(["drums", "guitar", "keys"], final.Select(s => s.Name).Order(StringComparer.Ordinal));
+        Assert.Single(final, s => s.Name == "guitar");
+        Assert.False(Directory.Exists(Path.Combine(_dir, ".backup")));
+        var replaced = Assert.Single(Directory.GetDirectories(_dir, "replaced-*"));
+        Assert.Equal("old guitar", File.ReadAllText(Path.Combine(replaced, "guitar.wav")));
+    }
+
+    [Fact]
+    public void ApplyKept_AfterARun_RestoresAStemTheModelDidNotProduce()
     {
         Write("vocals.wav", "old vocals");
         var folder = StemFolderBackup.Open(_dir, new FakeAppLogger());
         folder.MoveAside(["vocals"]);
-        Write("vocals.wav", "fresh vocals");
         Write("drums.wav", "fresh drums");
         StemTrack[] produced =
         [
-            new() { Name = "vocals", Path = Path.Combine(_dir, "vocals.wav") },
             new() { Name = "drums", Path = Path.Combine(_dir, "drums.wav") },
         ];
 
@@ -91,6 +117,46 @@ public sealed class StemFolderBackupTests : IDisposable
         var final = folder.ApplyKept(produced);
 
         Assert.Equal(produced, final);
+    }
+
+    [Fact]
+    public void MoveStaleAside_MovesAMismatchedStemIntoAReplacedFolderAndDeletesNothing()
+    {
+        Write("piano.wav", "padded piano");
+        Write("guitar.wav", "fresh guitar");
+        var folder = StemFolderBackup.Open(_dir, new FakeAppLogger());
+        StemLengthMismatch[] stale =
+        [
+            new("piano", Path.Combine(_dir, "piano.wav"), 255.195, 254.195),
+            new("guitar", Path.Combine(_dir, "guitar.wav"), 255.195, 254.195),
+        ];
+
+        var move = folder.MoveStaleAside(stale, [new StemTrack { Name = "guitar", Path = Path.Combine(_dir, "guitar.wav") }]);
+
+        Assert.Equal(["piano"], move.Moved);
+        Assert.Empty(move.Failed);
+        Assert.False(File.Exists(Path.Combine(_dir, "piano.wav")));
+        Assert.StartsWith(Path.Combine(_dir, "replaced-"), move.Folder);
+        Assert.Equal("padded piano", File.ReadAllText(Path.Combine(move.Folder!, "piano.wav")));
+        Assert.True(File.Exists(Path.Combine(_dir, "guitar.wav")));
+    }
+
+    [Fact]
+    public void MoveStaleAside_LeavesAStemInPlaceAndReportsItWhenItCannotBeMoved()
+    {
+        Write("piano.wav", "padded piano");
+        var folder = StemFolderBackup.Open(_dir, new FakeAppLogger());
+        StemLengthMismatch[] stale = [new("piano", Path.Combine(_dir, "piano.wav"), 255.195, 254.195)];
+
+        StaleStemMove move;
+        using (new FileStream(Path.Combine(_dir, "piano.wav"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            move = folder.MoveStaleAside(stale, []);
+        }
+
+        Assert.Equal(["piano"], move.Failed);
+        Assert.Empty(move.Moved);
+        Assert.Equal("padded piano", File.ReadAllText(Path.Combine(_dir, "piano.wav")));
     }
 
     private void Write(string name, string content) => File.WriteAllText(Path.Combine(_dir, name), content);

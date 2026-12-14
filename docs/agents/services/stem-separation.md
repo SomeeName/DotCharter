@@ -230,6 +230,22 @@ drive resolves to nothing, unprobed — see
     (`Services/Audio/StemSeparation/StemFolderBackup`), so a re-run never silently
     DROPS one. A failed backup aborts replacement and restores earlier staged stems;
     the separator must not run unless every promised backup succeeded (#572).
+  - **Stems from other audio are never kept or cached (#1246).** The prompt only
+    guesses the 4-stem set, so `StemFolderBackup.ApplyKept` reconciles after the
+    run: a name the model really produced keeps the NEW file and the set-aside copy
+    is dropped. Before asking, `StemLengthCheck` (header lengths, `StemTimeBase`'s
+    100 ms tolerance) marks folder stems whose length disagrees with the song; they
+    go into `StemReplacePlan.Stale` (replaced, never kept, the prompt says why) and
+    one the model did not remake is MOVED to `replaced-<timestamp>/` beside the stems (never
+    deleted), dropped from the project and reported in the status bar and log; if the
+    move fails it stays in place, muted, with a warning. Only
+    `StemSeparationResult.Stems` is passed to the cache, and `StemCacheStore.SaveAsync`
+    with `sourceAudioPath` skips (and logs) any stem of another length on every
+    save route. A lookup whose extracted stems disagree with the audio is a logged
+    MISS: `StemCacheStore.MarkStale` lets `HasArchive` say no so the run can go
+    ahead, and the next normal save under that key replaces the archive (nothing
+    deletes it). The mixer's reload signature includes each file's size and write
+    time (`StemProbe.Stamps`), so stems rewritten in place are loaded again.
     This was `StemRegenerateDialog`, a per-stem replace picker,
     until that dialog was deleted; the per-stem opt-out went with it, the
     explicit gate did not. Pinned by `UI/ViewModels/Shell/StemReplaceConfirmTests`.
@@ -265,7 +281,7 @@ drive resolves to nothing, unprobed — see
     bytes they missed were unbounded (fixed 2026-09-05).** `SaveAsync` stages a
     full copy of every encoded stem PLUS the finished archive under
     `.staging-<token>-<guid>/`, removed only by that call's own `finally` — and
-    the app's normal exit is `App.TerminateNow` → `TerminateProcess`, which runs
+    the app's normal exit is `AppShutdown.TerminateNow` → `TerminateProcess`, which runs
     no `finally`. Quitting during a cache save stranded hundreds of MB (GB, on
     the WAV fallback) that the "Stem cache" row did not report and the "Clear"
     button could not free. `StemCacheStore.SweepAbandonedStaging()` now runs from
@@ -625,7 +641,7 @@ present. That is the ONLY proof since #431 removed ww2ogg + NVorbis (#426 also
 rebuilt the old decoder's WAV from the WEM; nothing can now). So it runs twice:
 
 1. **once per stem cache at startup** (`WemKeyAdoption.StartAtStartup`, from
-   `App.axaml.cs`, on the pool): `AdoptAll` reads every manifest still keyed on a
+   `AppStartupSequence.cs`, on the pool): `AdoptAll` reads every manifest still keyed on a
    library song's playable form, walks the PSARC audio cache for `<id>.wav` beside
    `<id>.wem` of the recorded length, and re-keys each archive whose WAV still
    matches, under its OWN logical id. A completed pass writes

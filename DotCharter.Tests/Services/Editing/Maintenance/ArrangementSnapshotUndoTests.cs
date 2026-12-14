@@ -28,7 +28,7 @@ public sealed class ArrangementSnapshotUndoTests
         rhythm.Levels.Add(rhythmLevel);
         project.Arrangements.Add(rhythm);
 
-        if (tool == "SquashLevels") Assert.True(h.Maintenance.GenerateLevels(3));
+        if (tool == "SquashLevels") Assert.True(h.Maintenance.GenerateLevels(3).Succeeded);
         h.History.Clear();
         return h;
     }
@@ -38,9 +38,9 @@ public sealed class ArrangementSnapshotUndoTests
         switch (tool)
         {
             case "Refret":
-                return h.Maintenance.Refret();
+                return h.Maintenance.Refret().Succeeded;
             case "GenerateLevels":
-                return h.Maintenance.GenerateLevels(4);
+                return h.Maintenance.GenerateLevels(4).Succeeded;
             default:
                 h.Maintenance.SquashLevels();
                 return h.History.CanUndo;

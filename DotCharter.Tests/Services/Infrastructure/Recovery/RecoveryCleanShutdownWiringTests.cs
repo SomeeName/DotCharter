@@ -7,7 +7,7 @@ namespace DotCharter.Tests.Services.Infrastructure.Recovery;
 ///     offers to "recover" work the user deliberately closed, on every launch,
 ///     forever. That is exactly what shipped: <c>NotifyCleanShutdown</c> existed
 ///     but its ONLY caller was <c>ProjectSessionService.Dispose</c>, and the
-///     shutdown path is <c>App.TerminateNow</c>, which <c>TerminateProcess</c>-es
+///     shutdown path is <c>AppShutdown.TerminateNow</c>, which <c>TerminateProcess</c>-es
 ///     the process so no managed teardown ever runs. The comment above that call
 ///     even said so ("while the shutdown path hard-terminates, this may not run")
 ///     and the consequence was filed as erring on the side of caution.

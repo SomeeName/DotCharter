@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:DotCharter.UI.ViewModels.Editor.Inspector"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3IssueDetailView"
+             x:DataType="inspector:IssuesV3ViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The current finding: its code (and whether it blocks the export), what it says, where it is (and, when ignored, who ignored it and when), what to do about
+         it, then Jump, the fix menu's fix and its alternative, and Ignore, all the Issues tab's own commands. A finding
+         of the whole-project check has Jump and Fix. -->
+    <StackPanel x:Name="V3IssueDetail" Spacing="8" IsVisible="{Binding HasCurrent}">
+        <WrapPanel ItemSpacing="6" LineSpacing="4">
+            <Border Theme="{StaticResource V3Tag}" Classes="V3Tag" IsVisible="{Binding IsCurrentBlocking}">
+                <TextBlock Text="{Binding Current.Code, FallbackValue=''}" FontFamily="{StaticResource FireFontMono}" />
+            </Border>
+            <Border Theme="{StaticResource V3Tag}" Classes="V3Tag o" IsVisible="{Binding !IsCurrentBlocking}">
+                <TextBlock Text="{Binding Current.Code, FallbackValue=''}" FontFamily="{StaticResource FireFontMono}" />
+            </Border>
+            <Border Theme="{StaticResource V3Tag}" Classes="V3Tag" IsVisible="{Binding IsCurrentBlocking}">
+                <TextBlock Text="{localization:Loc InspectorV3_Issues_BlocksExport}" />
+            </Border>
+        </WrapPanel>
+        <TextBlock x:Name="V3IssueTitle" Text="{Binding Current.Message, FallbackValue=''}" FontSize="{StaticResource V3Size13}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Where}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" />
+        <TextBlock x:Name="V3IssueDetailIgnoredBy" Text="{Binding Current.IgnoredBy, FallbackValue=''}" IsVisible="{Binding Current.HasIgnoredBy, FallbackValue=False}"
+                   Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" />
+        <!-- A finding of the arrangement on screen. -->
+        <StackPanel Spacing="8" IsVisible="{Binding HasArrangementCurrent}">
+            <TextBlock Text="{Binding Issues.IssueSuggestion}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Issues.IssueFix.BlockedReason}" IsVisible="{Binding Issues.IssueFix.IsBlocked}" Foreground="{DynamicResource V3TagAmber}"
+                       TextWrapping="Wrap" />
+            <TextBox x:Name="V3IssueIgnoreReason" IsVisible="{Binding CanGiveReason}" Text="{Binding Issues.IgnoreReason, Mode=TwoWay}" MaxLength="300"
+                     TextWrapping="Wrap" AcceptsReturn="False" MinHeight="30" MaxHeight="104" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     Watermark="{localization:Loc InspectorV3_Issues_IgnoreReasonHint}" AutomationProperties.Name="{localization:Loc InspectorV3_Issues_IgnoreReasonHint}" />
+            <WrapPanel ItemSpacing="6" LineSpacing="6">
+                <Button x:Name="V3IssueJump" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV3_Issues_JumpToSound}"
+                        Command="{Binding JumpCommand}" ToolTip.Tip="{localization:Loc Issues_Detail_JumpTip}" />
+                <Button x:Name="V3IssueFix" Theme="{StaticResource V3Button}" Classes="bt p" Content="{Binding Issues.IssueFix.DefaultLabel}"
+                        IsVisible="{Binding Issues.IssueFix.HasFix}"
+                        AutomationProperties.Name="{Binding Issues.IssueFix.DefaultLabel}" ToolTip.Tip="{Binding Issues.IssueFix.DefaultTip}"
+                        Command="{Binding Issues.IssueFix.ApplyDefaultCommand}" />
+                <Panel IsVisible="{Binding Issues.IssueFix.HasFix}">
+                    <Button x:Name="V3IssueAlternative" Theme="{StaticResource V3Button}" Classes="bt" Content="{Binding Issues.IssueFix.AlternativeLabel}"
+                            AutomationProperties.Name="{Binding Issues.IssueFix.AlternativeLabel}" ToolTip.Tip="{Binding Issues.IssueFix.AlternativeTip}"
+                            IsVisible="{Binding Issues.IssueFix.HasAlternative}" Command="{Binding Issues.IssueFix.ApplyAlternativeCommand}" />
+                </Panel>
+                <Button x:Name="V3IssueIgnore" Theme="{StaticResource V3Button}" Classes="bt g"
+                        IsVisible="{Binding CurrentRow.HasIgnore, FallbackValue=False}"
+                        Content="{Binding CurrentRow.IgnoreLabel, FallbackValue=''}" AutomationProperties.Name="{Binding CurrentRow.IgnoreLabel, FallbackValue=''}"
+                        ToolTip.Tip="{Binding CurrentRow.IgnoreTip, FallbackValue=''}"
+                        Command="{Binding CurrentRow.IgnoreCommand, FallbackValue={x:Null}}" CommandParameter="{Binding CurrentRow.Issue, FallbackValue={x:Null}}" />
+            </WrapPanel>
+        </StackPanel>
+        <!-- A finding of the whole-project check. -->
+        <WrapPanel ItemSpacing="6" LineSpacing="6" IsVisible="{Binding HasProjectCurrent}">
+            <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV3_Issues_JumpToSound}" Command="{Binding ProjectFindings.JumpCommand}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt p" Content="{localization:Loc Issues_Row_Fix}" Command="{Binding ProjectFindings.FixCommand}"
+                    ToolTip.Tip="{Binding ProjectFindings.FixTip}" ToolTip.ShowOnDisabled="True" />
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

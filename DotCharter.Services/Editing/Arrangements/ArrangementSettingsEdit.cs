@@ -186,6 +186,25 @@ public static class ArrangementSettingsEdit
         return arrangement;
     }
 
+    /// <summary>
+    ///     The fields the settings dialog opens with for <paramref name="arrangement" />: its own values, the tuning picker
+    ///     untouched, the Rocksmith flags as the deriver would ship them now. <see cref="Apply" /> with these unchanged
+    ///     writes the arrangement back as it was; the MCP's arrangement steps change only the fields they name.
+    /// </summary>
+    public static ArrangementSettingsFields Fields(Arrangement arrangement)
+    {
+        ArgumentNullException.ThrowIfNull(arrangement);
+        var steps = arrangement.TuningPitches.Select(t => t.Step).ToList();
+        while (steps.Count < arrangement.StringCount) steps.Add(0);
+        var bass = arrangement.ArrangementType == ArrangementType.Bass;
+        var derived = ArrangementPropertiesDeriver.Derive(arrangement);
+        return new ArrangementSettingsFields(arrangement.Name, arrangement.ArrangementType, arrangement.Subtype, arrangement.Capo,
+            arrangement.CentOffset, arrangement.StringCount, PresetFromOffsets(steps, bass), false, arrangement.TuningType ?? "", steps,
+            arrangement.ScrollSpeed.HasValue, Math.Clamp(arrangement.ScrollSpeed ?? DefaultScrollSpeed, MinScrollSpeed, MaxScrollSpeed),
+            arrangement.PickedBass, AuthoredRoute(arrangement), [.. AuthoredFlags.Select(f => f.Get(arrangement.Properties) != 0)],
+            arrangement.Properties.ManualOverride, [.. DerivedFlags.Select(f => f.Get(derived) != 0)]);
+    }
+
     /// <summary>Writes <paramref name="fields" /> onto <paramref name="arrangement" /> in place.</summary>
     public static void Apply(Arrangement arrangement, ArrangementSettingsFields fields)
     {
@@ -251,25 +270,26 @@ public static class ArrangementSettingsEdit
 }
 
 /// <summary>"New arrangement" committed from the arrangement dialog: the add and the switch to it are one
-///     undo node, and undo restores the previous pick.</summary>
-public sealed class AddArrangementAction(IChartEditorSurface editor, IList<Arrangement> arrangements,
+///     undo node, and undo restores the previous pick. With no editor (the MCP's add-arrangement step) it only adds,
+///     and the editor stays on the arrangement it shows.</summary>
+public sealed class AddArrangementAction(IChartEditorSurface? editor, IList<Arrangement> arrangements,
     Arrangement arrangement) : IChartAction, ILinkPolicyAction
 {
     /// <summary>Linked measures: cannot change linked content in beats.</summary>
     public LinkPolicy LinkPolicy => LinkPolicy.Retain;
 
-    private readonly Arrangement? _previousActive = editor.ActiveArrangement;
+    private readonly Arrangement? _previousActive = editor?.ActiveArrangement;
 
     public void Execute()
     {
         arrangements.Add(arrangement);
-        editor.SetActiveArrangement(arrangement);
+        editor?.SetActiveArrangement(arrangement);
     }
 
     public void Undo()
     {
         arrangements.Remove(arrangement);
-        editor.SetActiveArrangement(_previousActive);
+        editor?.SetActiveArrangement(_previousActive);
     }
 }
 

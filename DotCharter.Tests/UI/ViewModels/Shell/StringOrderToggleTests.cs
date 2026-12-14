@@ -1,6 +1,6 @@
 using System.Reflection;
 using DotCharter.Services.Session;
-using DotCharter.UI.ViewModels.Shell;
+using DotCharter.Presentation.Screens.Editor;
 
 namespace DotCharter.Tests.UI.ViewModels.Shell;
 

@@ -1,3 +1,4 @@
+using DotCharter.UI.Diagnostics;
 using System.Collections.Specialized;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
@@ -51,14 +52,23 @@ public sealed class HiddenSurfaceRewarmer
 {
     private readonly Control _surface;
     private readonly Func<IReadOnlyList<Control>> _sections;
+    private readonly List<INotifyCollectionChanged> _lists = [];
     private bool _pending;
 
     public HiddenSurfaceRewarmer(Control surface, Func<IReadOnlyList<Control>>? sections = null)
     {
         _surface = surface;
         _sections = sections ?? (() => []);
-        foreach (var list in surface.GetLogicalDescendants().OfType<ItemsControl>())
-            ((INotifyCollectionChanged)list.Items).CollectionChanged += OnItemsChanged;
+        Resubscribe();
+    }
+
+    /// <summary>Follows the lists the surface holds NOW: an Inspector layout switch swaps a tab's whole tree.</summary>
+    public void Resubscribe()
+    {
+        foreach (var list in _lists) list.CollectionChanged -= OnItemsChanged;
+        _lists.Clear();
+        _lists.AddRange(_surface.GetLogicalDescendants().OfType<ItemsControl>().Select(list => (INotifyCollectionChanged)list.Items));
+        foreach (var list in _lists) list.CollectionChanged += OnItemsChanged;
     }
 
     /// <summary>How many re-realizations actually found stale rows — the test hook.</summary>

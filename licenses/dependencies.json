@@ -40,7 +40,7 @@
     },
     {
       "id": "Avalonia.Controls.ColorPicker",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {
@@ -50,7 +50,7 @@
     },
     {
       "id": "Avalonia.Desktop",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {
@@ -60,7 +60,7 @@
     },
     {
       "id": "Avalonia.Fonts.Inter",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {
@@ -70,7 +70,7 @@
     },
     {
       "id": "Avalonia.FreeDesktop.AtSpi",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {
@@ -80,7 +80,7 @@
     },
     {
       "id": "Avalonia.FreeDesktop",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {
@@ -90,12 +90,12 @@
     },
     {
       "id": "Avalonia.HarfBuzz",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {
       "id": "Avalonia.Headless",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {
@@ -105,7 +105,7 @@
     },
     {
       "id": "Avalonia.Native",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {
@@ -115,7 +115,7 @@
     },
     {
       "id": "Avalonia.Remote.Protocol",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {
@@ -125,7 +125,7 @@
     },
     {
       "id": "Avalonia.Skia",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {
@@ -135,7 +135,7 @@
     },
     {
       "id": "Avalonia.Themes.Fluent",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {
@@ -145,7 +145,7 @@
     },
     {
       "id": "Avalonia.Win32",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {
@@ -155,7 +155,7 @@
     },
     {
       "id": "Avalonia.X11",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {
@@ -165,7 +165,7 @@
     },
     {
       "id": "Avalonia",
-      "version": "12.2.0",
+      "version": "12.2.1",
       "license": "MIT"
     },
     {

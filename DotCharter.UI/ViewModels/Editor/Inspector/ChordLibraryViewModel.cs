@@ -8,9 +8,14 @@ using DotCharter.UI.ViewModels.Panels;
 namespace DotCharter.UI.ViewModels.Editor.Inspector;
 
 /// <summary>One template in the Library page's list: its frets ("x0755x") AND its name.</summary>
-public sealed class ChordLibraryEntry(ChordTemplate template, string frets, string name, bool isUnnamed)
+public sealed class ChordLibraryEntry(ChordTemplate template, string frets, string name, bool isUnnamed, IReadOnlyList<ChordTemplate> members)
 {
     public ChordTemplate Template { get; } = template;
+
+    /// <summary>Every template this row stands for: identical grips (same frets, fingers, ghosts and name) are listed once.</summary>
+    public IReadOnlyList<ChordTemplate> Members { get; } = members;
+
+    public bool Holds(int templateId) => Members.Any(m => m.Id == templateId);
 
     public string Frets { get; } = frets;
 
@@ -55,6 +60,9 @@ public sealed partial class ChordLibraryViewModel : ObservableObject, IDisposabl
     private CoalescedFilterPass? _pass;
     private bool _following;
 
+    /// <summary>The open arrangement's string colours, for the board of the picked template (the v3 Chord library).</summary>
+    public DotCharter.Core.Fretboard.StringColorLayout StringColors => DotCharter.Core.Fretboard.StringColorLayout.Of(_editor.ActiveArrangement);
+
     public ChordLibraryViewModel(ChartEditorViewModel editor, ChordTemplateEditorViewModel panel, SoundSectionsViewModel sections,
         SoundQueueViewModel queue, IHistoryService history, ILocalizationService localization, Func<double> playheadMs)
     {
@@ -79,8 +87,14 @@ public sealed partial class ChordLibraryViewModel : ObservableObject, IDisposabl
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelected), nameof(SelectedFrets), nameof(UseCount), nameof(TotalUseCount), nameof(UsesText),
-        nameof(HasUses))]
+        nameof(HasUses), nameof(SelectedSummary))]
     private ChordLibraryEntry? _selected;
+
+    /// <summary>Writes a template at the playhead, as the Chord area's Place does; the inspector supplies it.</summary>
+    public Action<ChordTemplate>? PlaceTemplate { get; init; }
+
+    /// <summary>The v3 Chord library section's summary, "Am selected"; empty with nothing picked.</summary>
+    public string SelectedSummary => Selected is { } entry ? _loc.Format("InspectorV3_Library_Selected", entry.Name) : "";
 
     /// <summary>How the search pass is scheduled; null is the UI dispatcher at Background priority (tests run it inline).</summary>
     internal Action<Action>? Post { get; set; }
@@ -136,13 +150,18 @@ public sealed partial class ChordLibraryViewModel : ObservableObject, IDisposabl
         var arrangement = _editor.ActiveArrangement;
         var strings = arrangement?.Tuning.Length ?? 6;
         var entries = arrangement?.ChordTemplates
-            .Select(t => new ChordLibraryEntry(t, GripEdit.FretText(t, strings), ChordShapeNames.DisplayName(t, strings),
-                ChordShapeNames.IsUnnamed(t)))
+            .GroupBy(t => GripKey(t, strings))
+            .Select(g => new ChordLibraryEntry(g.First(), GripEdit.FretText(g.First(), strings), ChordShapeNames.DisplayName(g.First(), strings),
+                ChordShapeNames.IsUnnamed(g.First()), g.ToArray()))
             .Where(e => TemplateSearch.Matches(e.Name, e.Frets, Query))
             .ToArray() ?? [];
         Entries = entries;
         Follow();
     }
+
+    /// <summary>What makes two templates the same line in the list: frets, fingers, ghost strings, flavour and name.</summary>
+    private static string GripKey(ChordTemplate t, int strings) =>
+        $"{GripEdit.FretText(t, strings)}|{t.GetTemplateFingers(strings)}|{t.GhostMask}|{t.IsArpeggio}|{t.NopInRs}|{ChordShapeNames.DisplayName(t, strings)}";
 
     /// <summary>Keeps the list's pick on the template the chord panel shows.</summary>
     private void Follow()
@@ -150,12 +169,19 @@ public sealed partial class ChordLibraryViewModel : ObservableObject, IDisposabl
         _following = true;
         try
         {
-            Selected = _panel.Template is { } shown ? Entries.FirstOrDefault(e => e.Template.Id == shown.Id) : null;
+            Selected = _panel.Template is { } shown ? Entries.FirstOrDefault(e => e.Holds(shown.Id)) : null;
         }
         finally
         {
             _following = false;
         }
+    }
+
+    /// <summary>Place on a library line: that template (or the picked one) at the playhead.</summary>
+    [RelayCommand]
+    private void Place(ChordLibraryEntry? entry)
+    {
+        if ((entry ?? Selected) is { } chosen) PlaceTemplate?.Invoke(chosen.Template);
     }
 
     /// <summary>A new template, copied from the picked one (the chord panel's own verb).</summary>
@@ -192,7 +218,7 @@ public sealed partial class ChordLibraryViewModel : ObservableObject, IDisposabl
     }
 
     private static IEnumerable<Chord> UsesOn(ChartLevel level, ChordLibraryEntry entry) =>
-        level.Chords.Where(c => c.TemplateId == entry.Template.Id);
+        level.Chords.Where(c => entry.Holds(c.TemplateId));
 
     private void OnSectionsChanged(object? sender, PropertyChangedEventArgs e)
     {

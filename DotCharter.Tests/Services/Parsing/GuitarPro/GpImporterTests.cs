@@ -27,7 +27,7 @@ public sealed class GpImporterTests
                              """);
             }
 
-            var tracks = new GpImporter().GetAvailableTracks(path);
+            var tracks = new GpImporter(TestChordNaming.Policy).GetAvailableTracks(path);
 
             Assert.Collection(tracks,
                 // ReSharper disable once ParameterOnlyUsedForPreconditionCheck.Local

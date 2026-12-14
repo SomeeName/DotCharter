@@ -22,6 +22,12 @@ public enum RepeatChordReason
     /// <summary>The previous chord is a different chord template (as the export writes ids).</summary>
     DifferentTemplate,
 
+    /// <summary>
+    ///     The previous chord plays the same grip, but from a template with another name (often an unnamed copy),
+    ///     so the export writes it as a different chord.
+    /// </summary>
+    SameGripOtherName,
+
     /// <summary>Fewer than two strings sound: not a chord to the game.</summary>
     SingleString,
 

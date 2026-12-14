@@ -14,12 +14,18 @@ namespace DotCharter.UI.Controls;
 ///     the timeline beside it — <c>SECTIONS</c>, <c>PHRASES</c>, <c>LYRICS</c>,
 ///     <c>MEASURES</c>, then one row per string, then <c>TIME</c>.
 ///     <para>
-///         The owner's report was that you cannot tell what a lane is without
+///     The owner's report was that you cannot tell what a lane is without
 ///         already knowing. The string rows carry the most information: a tick
 ///         in that string's own colour, its NOTE NAME (which is not constant —
 ///         a drop tuning renames every string, so it comes from the
-///         arrangement), a dim string number, and <c>LOW</c>/<c>HIGH</c> on the
-///         outer two so the vertical order is unambiguous under either flip.
+///         arrangement) and the string number small underneath it. Colour and
+///         order already say which end is low, so there are no LOW/HIGH words.
+///     </para>
+///     <para>
+///         <b>The column is narrow</b> (<see cref="TimelineGutterMetrics.Width" />),
+///         so the other rows print a short label and show the full name as a
+///         tooltip. A label that still does not fit is drawn a step smaller
+///         rather than cut off.
 ///     </para>
 ///     <para>
 ///         <b>It is a sibling of the renderer, not part of it.</b> Drawing the
@@ -59,6 +65,16 @@ public sealed class TimelineGutterControl : Control
     internal const double CaptionSize = 9.5;
     private const double StringNameSize = 13.0;
     private const double MetaSize = 9.0;
+    private const double MinCaptionSize = 7.0;
+
+    /// <summary>Left edge of every label: just right of the 3 px string tick.</summary>
+    internal const double LabelLeft = 7;
+
+    /// <summary>Space kept free between a label and the column's right edge.</summary>
+    internal const double LabelRightGap = 3;
+
+    /// <summary>How far the string number tucks up into the note name's line box.</summary>
+    private const double NumberTuck = 4;
 
     private static readonly Typeface Mono =
         new(new FontFamily("avares://DotCharter.Tone.UI/Assets/Fonts#JetBrains Mono"));
@@ -86,12 +102,23 @@ public sealed class TimelineGutterControl : Control
     private IBrush? _faint;
     private IBrush? _seam;
 
-    public TimelineGutterControl()
-    {
-        // Every hit belongs to the timeline; the gutter is a legend.
-        IsHitTestVisible = false;
-        ClipToBounds = true;
-    }
+    /// <summary>
+    ///     One drawn label: the text, the full name its tooltip shows, the box
+    ///     the text was drawn in, the row it names, the font size it got and
+    ///     whether it is a string row's letter or number.
+    ///     The layout tests read these to prove no label runs past the column.
+    /// </summary>
+    internal readonly record struct GutterLabel(
+        string Text, string FullName, Rect TextBounds, Rect Row, double Size, bool IsString = false);
+
+    private readonly List<GutterLabel> _labels = [];
+
+    /// <summary>The labels of the last paint, top to bottom per group.</summary>
+    internal IReadOnlyList<GutterLabel> Labels => _labels;
+
+    // Hit-testable only for the tooltip: presses and the right-click menu
+    // still bubble to the host border and the timeline grid as before.
+    public TimelineGutterControl() => ClipToBounds = true;
 
     public ChartRenderer? Renderer
     {
@@ -224,9 +251,34 @@ public sealed class TimelineGutterControl : Control
             $"{string.Join(',', arrangement.TuningPitches.Select(p => p.Step))}/{transposeSemitones}");
     }
 
+    /// <summary>The full name of the row at <paramref name="y" />, for the tooltip.</summary>
+    internal string? FullNameAt(double y)
+    {
+        foreach (var label in _labels)
+        {
+            if (y >= label.Row.Top && y < label.Row.Bottom) return label.FullName;
+        }
+
+        return null;
+    }
+
+    protected override void OnPointerMoved(Avalonia.Input.PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        var tip = FullNameAt(e.GetPosition(this).Y);
+        if (!Equals(ToolTip.GetTip(this), tip)) ToolTip.SetTip(this, tip);
+    }
+
+    protected override void OnPointerExited(Avalonia.Input.PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        ToolTip.SetTip(this, null);
+    }
+
     public override void Render(DrawingContext context)
     {
         base.Render(context);
+        _labels.Clear();
 
         var renderer = _subscribed;
         if (renderer == null || Bounds.Height <= 1) return;
@@ -260,24 +312,72 @@ public sealed class TimelineGutterControl : Control
         DrawingContext context, TimelineGutterLayout layout, double w, IBrush dim, IBrush seam)
     {
         var r = layout.Ribbon;
-        if (r.ShowTones) Caption(context, "Ribbon_Tones", r.ToneY, r.RowPitch, w, dim, seam);
-        if (r.ShowSections) Caption(context, "Ribbon_Sections", r.SectionY, r.RowPitch, w, dim, seam);
-        if (r.ShowPhrases) Caption(context, "Ribbon_Phrases", r.PhraseY, r.RowPitch, w, dim, seam);
-        if (r.ShowLyrics) Caption(context, "Ribbon_Lyrics", r.LyricY, r.RowPitch, w, dim, seam);
-        if (r.ShowShowlights) Caption(context, "Ribbon_Showlights", r.ShowlightY, r.RowPitch, w, dim, seam);
-        if (r.ShowLinks) Caption(context, "Ribbon_Links", r.LinkY, r.RowPitch, w, dim, seam);
+        if (r.ShowTones)
+            Caption(context, new("Timeline_Gutter_Short_Tones", "Ribbon_Tones"), r.ToneY, r.RowPitch, w, dim, seam);
+        if (r.ShowSections)
+            Caption(context, new("Timeline_Gutter_Short_Sections", "Ribbon_Sections"), r.SectionY, r.RowPitch, w, dim, seam);
+        if (r.ShowPhrases)
+            Caption(context, new("Timeline_Gutter_Short_Phrases", "Ribbon_Phrases"), r.PhraseY, r.RowPitch, w, dim, seam);
+        if (r.ShowLyrics)
+            Caption(context, new("Timeline_Gutter_Short_Lyrics", "Ribbon_Lyrics"), r.LyricY, r.RowPitch, w, dim, seam);
+        if (r.ShowShowlights)
+        {
+            Caption(context, new("Timeline_Gutter_Short_Showlights", "Ribbon_Showlights"), r.ShowlightY, r.RowPitch,
+                w, dim, seam);
+        }
+
+        if (r.ShowLinks)
+            Caption(context, new("Timeline_Gutter_Short_Links", "Ribbon_Links"), r.LinkY, r.RowPitch, w, dim, seam);
         if (r.ShowMeasureMetadata)
-            Caption(context, "Timeline_Gutter_Measures", r.MetadataY, r.Band, w, dim, seam);
+        {
+            Caption(context, new("Timeline_Gutter_Short_Measures", "Timeline_Gutter_Measures"), r.MetadataY, r.Band,
+                w, dim, seam);
+        }
+
+        if (r.TempoLaneOpen)
+            Caption(context, new("Timeline_Gutter_Short_Tempo", "Timeline_TempoLane"), r.TempoY, r.TempoHeight, w, dim, seam);
+        if (r.ShowStemPitch)
+        {
+            Caption(context, new("Timeline_Gutter_Short_StemPitch", "Ribbon_StemPitch"), r.StemPitchY, r.StemPitchHeight, w, dim,
+                seam);
+        }
     }
 
+    /// <summary>A row's two resource keys: the short label it prints and the full name its tooltip shows.</summary>
+    private readonly record struct RowKeys(string Short, string Full);
+
     private void Caption(
-        DrawingContext context, string key, double y, double rowHeight, double w, IBrush brush, IBrush seam)
+        DrawingContext context, RowKeys keys, double y, double rowHeight, double w, IBrush brush, IBrush seam)
     {
-        var text = Cached(Loc(key).ToUpperInvariant(), CaptionSize, brush, Mono);
-        context.DrawText(text, new Point(12, y + (rowHeight - text.Height) * 0.5));
+        DrawRowLabel(context, keys, y, rowHeight, w, brush);
         // A hairline under each caption band, so a lane's label and its lane
         // read as one row rather than as floating text.
         context.DrawRectangle(seam, null, new Rect(0, y + rowHeight - 1, w, 1));
+    }
+
+    private void DrawRowLabel(DrawingContext context, RowKeys keys, double y, double h, double w, IBrush brush)
+    {
+        var label = Loc(keys.Short).ToUpperInvariant();
+        var (text, size) = FitCaption(label, w - LabelLeft - LabelRightGap, brush);
+        var origin = new Point(LabelLeft, y + (h - text.Height) * 0.5);
+        context.DrawText(text, origin);
+        _labels.Add(new GutterLabel(label, Loc(keys.Full), new Rect(origin, new Size(text.Width, text.Height)),
+            new Rect(0, y, w, h), size));
+    }
+
+    /// <summary>The caption at its normal size, or a half-point step smaller
+    /// until it fits <paramref name="room" />: a smaller label beats a cut one.</summary>
+    private (FormattedText Text, double Size) FitCaption(string label, double room, IBrush brush)
+    {
+        var size = CaptionSize;
+        var text = Cached(label, size, brush, Mono);
+        while (text.Width > room && size > MinCaptionSize)
+        {
+            size -= 0.5;
+            text = Cached(label, size, brush, Mono);
+        }
+
+        return (text, size);
     }
 
     // ── one row per string ──────────────────────────────────────────────────
@@ -304,29 +404,44 @@ public sealed class TimelineGutterControl : Control
             // at a glance.
             context.DrawRectangle(brush, null, new Rect(0, centre - 9, 3, 18));
 
-            var name = Cached(names[i], StringNameSize, brush, MonoBold);
-            context.DrawText(name, new Point(16, centre - name.Height * 0.5));
-
             // The string NUMBER counts the other way round from the lane index
-            // (string 6 is the low one), and it is right-aligned so the column
-            // of numbers is a column.
-            var number = Cached((layout.StringCount - i).ToString(CultureInfo.InvariantCulture),
-                MetaSize, faint, Mono);
-            var edgeLabel = i == 0 ? Loc("Timeline_Gutter_Low")
-                : i == layout.StringCount - 1 ? Loc("Timeline_Gutter_High")
-                : null;
+            // (string 6 is the low one).
+            var numberText = (layout.StringCount - i).ToString(CultureInfo.InvariantCulture);
+            var name = Cached(names[i], StringNameSize, brush, MonoBold);
+            var number = Cached(numberText, MetaSize, faint, Mono);
+            var (nameAt, numberAt) = StringLabelPlacement(
+                centre, layout.LaneHeight, new Size(name.Width, name.Height), new Size(number.Width, number.Height));
+            context.DrawText(name, nameAt);
+            context.DrawText(number, numberAt);
 
-            if (edgeLabel != null)
-            {
-                var edge = Cached(edgeLabel.ToUpperInvariant(), MetaSize, faint, Mono);
-                context.DrawText(edge, new Point(w - 10 - edge.Width, centre - edge.Height * 0.5));
-                context.DrawText(number, new Point(w - 16 - edge.Width - number.Width, centre - number.Height * 0.5));
-            }
-            else
-            {
-                context.DrawText(number, new Point(w - 10 - number.Width, centre - number.Height * 0.5));
-            }
+            var fullName = string.Format(CultureInfo.CurrentCulture, Loc("Timeline_Gutter_StringTip"), numberText, names[i]);
+            var row = new Rect(0, layout.LaneTopFor(i), w, layout.LaneHeight);
+            _labels.Add(new GutterLabel(names[i], fullName, new Rect(nameAt, new Size(name.Width, name.Height)), row,
+                StringNameSize, IsString: true));
+            _labels.Add(new GutterLabel(numberText, fullName, new Rect(numberAt, new Size(number.Width, number.Height)),
+                row, MetaSize, IsString: true));
         }
+    }
+
+    /// <summary>
+    ///     Pure: where a string's note name and number go. The number sits small
+    ///     and centred under the name while the lane is tall enough for both;
+    ///     on a lane too short for that (many strings in a short timeline) it
+    ///     moves beside the name instead of into the next string's lane.
+    /// </summary>
+    internal static (Point Name, Point Number) StringLabelPlacement(
+        double centre, double laneHeight, Size name, Size number)
+    {
+        var stackedHeight = name.Height + number.Height - NumberTuck;
+        if (stackedHeight <= laneHeight)
+        {
+            var top = centre - stackedHeight * 0.5;
+            return (new Point(LabelLeft, top),
+                new Point(LabelLeft + (name.Width - number.Width) * 0.5, top + name.Height - NumberTuck));
+        }
+
+        return (new Point(LabelLeft, centre - name.Height * 0.5),
+            new Point(LabelLeft + name.Width + 3, centre - number.Height * 0.5));
     }
 
     /// <summary>
@@ -335,7 +450,7 @@ public sealed class TimelineGutterControl : Control
     ///     reference screenshot shows (Eb Bb F# C# G# Eb). Reuses
     ///     <see cref="TuningCheckTargets" />, the same table the tuner and Get
     ///     Ready judge against, so the gutter cannot claim a note the tuner
-    ///     disagrees with. The octave is dropped: this column is ~150 px and
+    ///     disagrees with. The octave is dropped: this column is narrow and
     ///     "Eb2" says nothing "Eb" does not.
     /// </summary>
     internal static string[] StringNamesFor(Arrangement? arrangement, int count, int transposeSemitones = 0)
@@ -403,17 +518,14 @@ public sealed class TimelineGutterControl : Control
         var slots = BottomBandCaptionSlots(top, layout.BottomMargin);
         if (slots.ShowBands)
         {
-            BandCaption(context, "Timeline_Gutter_Shapes", slots.ShapesY, slots.ShapesH, dim);
-            BandCaption(context, "Timeline_Gutter_Fhp", slots.FhpY, slots.FhpH, dim);
+            DrawRowLabel(context, new("Timeline_Gutter_Short_Shapes", "Timeline_Gutter_Shapes"), slots.ShapesY,
+                slots.ShapesH, w, dim);
+            DrawRowLabel(context, new("Timeline_Gutter_Short_Fhp", "Timeline_Gutter_Fhp"), slots.FhpY, slots.FhpH, w,
+                dim);
         }
 
-        BandCaption(context, "Timeline_Gutter_Time", slots.TimeY, slots.TimeH, dim);
-    }
-
-    private void BandCaption(DrawingContext context, string key, double y, double h, IBrush brush)
-    {
-        var text = Cached(Loc(key).ToUpperInvariant(), CaptionSize, brush, Mono);
-        context.DrawText(text, new Point(12, y + (h - text.Height) * 0.5));
+        DrawRowLabel(context, new("Timeline_Gutter_Short_Time", "Timeline_Gutter_Time"), slots.TimeY, slots.TimeH, w,
+            dim);
     }
 
     /// <summary>Slot record for <see cref="BottomBandCaptionSlots" />.</summary>

@@ -51,16 +51,21 @@ public sealed partial class SoundQueueFilterOption : ObservableObject
 
     public string Display => $"{Label} ({Count})";
 
+    /// <summary>The Inspector v2 head's caption: "Any sound" bare, every other filter with its count.</summary>
+    public string HeadCaption => Filter == SoundQueueFilter.AnySound ? Label : Display;
+
     partial void OnLabelChanged(string value)
     {
         _ = value;
         OnPropertyChanged(nameof(Display));
+        OnPropertyChanged(nameof(HeadCaption));
     }
 
     partial void OnCountChanged(int value)
     {
         _ = value;
         OnPropertyChanged(nameof(Display));
+        OnPropertyChanged(nameof(HeadCaption));
     }
 }
 
@@ -464,6 +469,13 @@ public partial class SoundQueueViewModel : ViewModelBase
     ///     </para>
     /// </summary>
     internal IReadOnlyList<ITimedElement> Matches(SoundQueueFilter filter) => BuildWork().Matches(filter);
+
+    /// <summary>How many findings point at one of <paramref name="sounds" /> (by reference).</summary>
+    internal int FindingsOn(IEnumerable<ITimedElement> sounds)
+    {
+        var set = new HashSet<object>(sounds, ReferenceEqualityComparer.Instance);
+        return _issues().Count(i => i.Note is { } note && set.Contains(note) || i.Chord is { } chord && set.Contains(chord));
+    }
 
     /// <summary>Reads the two seams ONCE and derives everything the seven filters
     /// need from them.</summary>

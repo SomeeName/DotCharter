@@ -50,11 +50,11 @@ public sealed class LibraryTuningPopoverUiPerfSmokeTests
             Flyout? flyout = null;
             try
             {
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var funnel = Funnel(view, screen.TuningColumn);
                 flyout = Assert.IsType<Flyout>(funnel.Flyout);
                 flyout.ShowAt(funnel);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var capture = $"library-tuning-popover-{width}x{height}";
                 NarrowWidthLayout.Capture(window, capture);
 
@@ -128,10 +128,10 @@ public sealed class LibraryTuningPopoverUiPerfSmokeTests
         {
             // A picture of the trimmed label, then of the list's end.
             scroller.Offset = new Vector(0, NarrowWidthLayout.TopIn(trimmed[0], list) - trimmed[0].Bounds.Height);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, capture + "-trimmed");
             scroller.Offset = new Vector(0, scroller.Extent.Height);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, capture + "-end");
         }
 

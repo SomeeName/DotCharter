@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3ReadinessView"
+             x:DataType="vm:InspectorViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The v3 Export readiness section: what stops the export, a line per count (a count of 0 has no line), then
+         Next blocker and Export readiness... (the Issues tab's export check). -->
+    <StackPanel x:Name="V3Readiness" Spacing="6">
+        <TextBlock x:Name="V3ReadinessNote" Text="{Binding NextTask.ReadinessNote}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" />
+        <StackPanel Spacing="4">
+            <Border x:Name="V3ReadinessBlockers" Background="{DynamicResource V3ReadinessRow}" CornerRadius="5" MinHeight="28" Padding="8,0"
+                    IsVisible="{Binding Queue.BlocksExportCount, Converter={x:Static v3view:InspectorV3ReadinessView.HasCount}}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{localization:Loc InspectorV3_Row_Blockers}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,5" />
+                    <Border Grid.Column="1" Theme="{StaticResource V3Tag}" Classes="V3Tag">
+                        <TextBlock Text="{Binding Queue.BlocksExportCount}" FontFamily="{StaticResource FireFontMono}" />
+                    </Border>
+                </Grid>
+            </Border>
+            <Border x:Name="V3ReadinessFingerings" Background="{DynamicResource V3ReadinessRow}" CornerRadius="5" MinHeight="28" Padding="8,0"
+                    IsVisible="{Binding Queue.MissingFingeringCount, Converter={x:Static v3view:InspectorV3ReadinessView.HasCount}}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{localization:Loc InspectorV3_Row_Fingerings}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,5" />
+                    <Border Grid.Column="1" Theme="{StaticResource V3Tag}" Classes="V3Tag o">
+                        <TextBlock Text="{Binding Queue.MissingFingeringCount}" FontFamily="{StaticResource FireFontMono}" />
+                    </Border>
+                </Grid>
+            </Border>
+            <Border x:Name="V3ReadinessUnnamed" Background="{DynamicResource V3ReadinessRow}" CornerRadius="5" MinHeight="28" Padding="8,0"
+                    IsVisible="{Binding Queue.UnnamedChordCount, Converter={x:Static v3view:InspectorV3ReadinessView.HasCount}}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{localization:Loc InspectorV3_Row_Unnamed}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,5" />
+                    <Border Grid.Column="1" Theme="{StaticResource V3Tag}" Classes="V3Tag o">
+                        <TextBlock Text="{Binding Queue.UnnamedChordCount}" FontFamily="{StaticResource FireFontMono}" />
+                    </Border>
+                </Grid>
+            </Border>
+            <!-- Ignored findings DLC Builder still reports. -->
+            <Border x:Name="V3ReadinessDlcBuilderIgnored" Background="{DynamicResource V3ReadinessRow}" CornerRadius="5" MinHeight="28" Padding="8,0"
+                    IsVisible="{Binding Issues.HasDlcBuilderIgnored}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{Binding Issues.DlcBuilderIgnoredText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,5" />
+                    <Border Grid.Column="1" Theme="{StaticResource V3Tag}" Classes="V3Tag o">
+                        <TextBlock Text="{localization:Loc InspectorV3_Issues_DlcBuilderTag}" />
+                    </Border>
+                </Grid>
+            </Border>
+        </StackPanel>
+        <WrapPanel ItemSpacing="6" LineSpacing="6">
+            <Button x:Name="V3ReadinessNext" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc Inspector_Task_NextBlocker}"
+                    AutomationProperties.Name="{localization:Loc Inspector_Task_NextBlocker}" ToolTip.Tip="{Binding Queue.BlocksExportTileTip}"
+                    Command="{Binding NextTask.TriageCommand}" CommandParameter="{x:Static vm:SoundQueueFilter.BlocksExport}"
+                    IsEnabled="{Binding NextTask.HasBlockers}" />
+            <Button x:Name="V3ReadinessOpen" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc Inspector_Export_Open}"
+                    AutomationProperties.Name="{localization:Loc Inspector_Export_Open}" ToolTip.Tip="{localization:Loc Inspector_Export_OpenTip}"
+                    Command="{Binding ShowExportReadinessCommand}" />
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

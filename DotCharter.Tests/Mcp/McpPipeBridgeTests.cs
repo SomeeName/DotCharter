@@ -17,12 +17,15 @@ namespace DotCharter.Tests.Mcp;
 /// <summary>
 ///     The pipe host and the real <c>DotCharter.McpBridge.exe</c>: the bridge is started as a
 ///     hidden process with redirected stdio, as an AI app starts it, against a host on a unique
-///     test pipe. Every wait is bounded.
+///     test pipe. Every wait is for the event itself (a connect, an answer, an exit, a file);
+///     <see cref="Bound" /> only catches a real hang, so a slow or loaded machine never fails a test.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class McpPipeBridgeTests
 {
-    private static readonly TimeSpan Bound = TimeSpan.FromSeconds(20);
+    // Generous on purpose: under a full gate run, starting the bridge exe and its first
+    // answer took longer than the old 20 s ceiling. A real hang still fails, just later.
+    private static readonly TimeSpan Bound = TimeSpan.FromSeconds(120);
 
     private const string InitializeRequest =
         """{"jsonrpc":"2.0","id":7,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}""";
@@ -175,6 +178,92 @@ public sealed class McpPipeBridgeTests
     }
 
     [Fact]
+    public async Task After_the_app_quits_the_bridge_reconnects_and_announces_a_changed_tool_list()
+    {
+        var name = UniqueName();
+        var quitting = NewHost(name);
+        Assert.Equal(McpPipeStart.Started, quitting.Start());
+        using var bridge = StartBridge(pipe: name);
+        try
+        {
+            await using var client = await ConnectClientAsync(bridge);
+            var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var handler = client.RegisterNotificationHandler(NotificationMethods.ToolListChangedNotification, (_, _) =>
+            {
+                changed.TrySetResult();
+                return ValueTask.CompletedTask;
+            });
+            var before = await client.ListToolsAsync(cancellationToken: Token);
+
+            // The app quits as it does for an update: no goodbye, so the bridge stays and waits.
+            await quitting.ReleaseAsync();
+            var away = await Assert.ThrowsAnyAsync<Exception>(async () => await client.CallToolAsync("get_project", cancellationToken: Token));
+            Assert.Contains("DotCharter closed", away.Message, StringComparison.Ordinal);
+            Assert.False(bridge.HasExited);
+
+            // The newer app serves one more tool.
+            var newer = ServerOf();
+            newer.SetAddOnTools("newer", [NewerTool()]);
+            await using var restarted = new McpPipeHost(newer, name);
+            Assert.Equal(McpPipeStart.Started, restarted.Start());
+            await changed.Task.WaitAsync(Bound, Token);
+
+            var after = await client.ListToolsAsync(cancellationToken: Token);
+            Assert.Equal([.. before.Select(t => t.Name), "newer_tool"], after.Select(t => t.Name));
+            Assert.NotEqual(true, (await client.CallToolAsync("get_project", cancellationToken: Token)).IsError);
+            // The client's own initialize was replayed: the new app knows its name.
+            Assert.Equal(ChartProposalFixture.Client, Assert.Single(restarted.Clients).Name);
+        }
+        finally
+        {
+            Kill(bridge);
+            await quitting.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task A_waiting_bridge_in_an_install_frees_its_exe_for_the_update()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "dc-mcp-install-" + Guid.NewGuid().ToString("N"));
+        var app = Directory.CreateDirectory(Path.Combine(root, "app")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(root, "DotCharter.exe"), "launcher", Token);
+        foreach (var file in Directory.EnumerateFiles(AppContext.BaseDirectory, "DotCharter.McpBridge.*"))
+            File.Copy(file, Path.Combine(app, Path.GetFileName(file)));
+        var exe = Path.Combine(app, "DotCharter.McpBridge.exe");
+        var name = UniqueName();
+        var quitting = NewHost(name);
+        Assert.Equal(McpPipeStart.Started, quitting.Start());
+        using var bridge = StartBridge(pipe: name, exe: exe);
+        try
+        {
+            await using var client = await ConnectClientAsync(bridge);
+            await client.ListToolsAsync(cancellationToken: Token);
+            Assert.Throws<IOException>(() => File.WriteAllText(exe, "update"));
+
+            await quitting.ReleaseAsync();
+            var deadline = DateTime.UtcNow + Bound;
+            while ((Directory.GetFiles(app, "DotCharter.McpBridge.exe.*.old").Length == 0 || !File.Exists(exe)) && DateTime.UtcNow < deadline)
+                await Task.Delay(50, Token);
+            Assert.Single(Directory.GetFiles(app, "DotCharter.McpBridge.exe.*.old"));
+            File.WriteAllText(exe, "update");
+            Assert.False(bridge.HasExited);
+        }
+        finally
+        {
+            Kill(bridge);
+            await quitting.DisposeAsync();
+            try
+            {
+                Directory.Delete(root, recursive: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A file the killed bridge still mapped; the temp folder is cleaned later.
+            }
+        }
+    }
+
+    [Fact]
     public void The_pipe_name_is_per_user_and_per_data_root()
     {
         const string sid = "S-1-5-21-1-2-3-1001";
@@ -202,10 +291,16 @@ public sealed class McpPipeBridgeTests
 
     private static McpPipeHost NewHost(string name) => new(ServerOf(), name);
 
-    private static Process StartBridge(string? pipe = null, string? dataRoot = null)
+    private static McpAddOnTool NewerTool() => new("newer_tool", "A tool only the newer app serves.",
+        JsonDocument.Parse("""{"type":"object","properties":{},"additionalProperties":false}""").RootElement.Clone(), true,
+        _ => Task.FromResult(JsonDocument.Parse("{}").RootElement.Clone()));
+
+    private static Process StartBridge(string? pipe = null, string? dataRoot = null, string? exe = null)
     {
-        var exe = Path.Combine(AppContext.BaseDirectory, "DotCharter.McpBridge.exe");
+        exe ??= Path.Combine(AppContext.BaseDirectory, "DotCharter.McpBridge.exe");
         Assert.True(File.Exists(exe), $"no bridge exe at {exe}");
+        var config = Path.ChangeExtension(exe, ".runtimeconfig.json");
+        Assert.True(File.Exists(config), $"the bridge exe cannot start without {config}");
         var info = new ProcessStartInfo(exe)
         {
             UseShellExecute = false,
@@ -230,7 +325,12 @@ public sealed class McpPipeBridgeTests
         wait.CancelAfter(Bound);
         return await McpClient.CreateAsync(
             new StreamClientTransport(bridge.StandardInput.BaseStream, bridge.StandardOutput.BaseStream),
-            new McpClientOptions { ClientInfo = new Implementation { Name = ChartProposalFixture.Client, Version = "1.0" } },
+            // The SDK's own initialize timeout (60 s by default) is a second clock; Bound replaces it.
+            new McpClientOptions
+            {
+                ClientInfo = new Implementation { Name = ChartProposalFixture.Client, Version = "1.0" },
+                InitializationTimeout = Bound
+            },
             cancellationToken: wait.Token);
     }
 

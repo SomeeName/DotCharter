@@ -26,7 +26,7 @@ namespace DotCharter.Tests.UI;
 ///         HOME carries it now — a destination card with a live subtitle, on
 ///         the full-bleed screen the app is built around, which is the most
 ///         findable this route has ever been. The rail must NOT grow one back;
-///         <see cref="TheActivityRailDoesNotCarryPlayMode" /> is the half that
+///         <see cref="TheTitleBarPlacesDoNotCarryPlayMode" /> is the half that
 ///         rots, and <see cref="PlayModeAndHome_AreFullBleed" /> pins the
 ///         chrome rule that makes it true.
 ///     </para>
@@ -41,13 +41,13 @@ public sealed class PlayModeReachableFromEditorTests
     [Fact]
     public void RememberedSong_PreparesGetReadyBeforeShowingPlayMode()
     {
-        var source = Source("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Destinations.cs");
+        var source = Source("DotCharter.Presentation", "Screens", "PlayMode", "PlayModeLaunch.cs");
         var start = source.IndexOf("public async Task PlaySongAsync", StringComparison.Ordinal);
         Assert.True(start >= 0);
-        var end = source.IndexOf("public void OpenCommandPalette", start, StringComparison.Ordinal);
+        var end = source.IndexOf("public async Task SeparateStemsForPlayAsync", start, StringComparison.Ordinal);
         var method = source[start..end];
-        var prepare = method.IndexOf("await PlayMode.OpenSongAsync", StringComparison.Ordinal);
-        var show = method.IndexOf("SelectedMainTabIndex = PlayModeTabIndex", StringComparison.Ordinal);
+        var prepare = method.IndexOf("await _steps.OpenSong(", StringComparison.Ordinal);
+        var show = method.IndexOf("_navigator.Show(ShellDestination.Play)", StringComparison.Ordinal);
         Assert.True(prepare >= 0 && show > prepare, "Prepare Get ready before exposing Play Mode to prevent a library flash.");
     }
 
@@ -80,13 +80,13 @@ public sealed class PlayModeReachableFromEditorTests
         Assert.Contains("IconGuitar", vm, StringComparison.Ordinal);
     }
 
-    /// <summary>The rail must NOT carry it — see above; this is the half that rots.</summary>
+    /// <summary>The title bar's places must NOT carry it — see above; this is the half that rots.</summary>
     [Fact]
-    public void TheActivityRailDoesNotCarryPlayMode()
+    public void TheTitleBarPlacesDoNotCarryPlayMode()
     {
         var rail = RailMarkup();
 
-        Assert.DoesNotContain("x:Name=\"RailPlay\"", rail, StringComparison.Ordinal);
+        Assert.DoesNotContain("x:Name=\"PlacePlay\"", rail, StringComparison.Ordinal);
         Assert.DoesNotContain($"ConverterParameter={PlayModeTabIndex()}", rail, StringComparison.Ordinal);
     }
 
@@ -110,30 +110,30 @@ public sealed class PlayModeReachableFromEditorTests
     [Fact]
     public void PlayModeAndHome_AreFullBleed()
     {
-        var layout = Source("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Layout.cs");
+        var layout = Source("DotCharter.Presentation", "Shared", "ShellChromeState.cs");
 
         // The rule itself is pure and pinned by `Presentation/ShellPresentationTests`;
         // this half checks the shell asks it.
-        Assert.Contains("ShellPresentation.HasChrome(CurrentSurface, ShellContext, IsGameplayPresentation)",
-            layout, StringComparison.Ordinal);
-        Assert.Contains("public bool IsActivityRailVisible => IsShellChromeVisible;",
+        Assert.Contains("ShellPresentation.HasChrome(_currentSurface(), ShellContext, _inRun())",
             layout, StringComparison.Ordinal);
 
         // The title bar's ROW collapses with it. Hiding a control inside a fixed
         // 38 px row leaves the band — a full-bleed screen would start 38 px down
         // with nothing above it, which is the bug this shape prevents.
-        Assert.Contains("public GridLength TitleBarRowHeight =>", layout, StringComparison.Ordinal);
+        Assert.Contains("public double TitleBarRowHeight =>", layout, StringComparison.Ordinal);
 
+        // The places live INSIDE the title bar's row, so they hide exactly where it does.
         var window = MainWindowSource.ReadAllText();
-        var at = window.IndexOf("<shellViews:ActivityRailView", StringComparison.Ordinal);
-        Assert.True(at > 0, "MainWindow no longer hosts the activity rail");
-        Assert.Contains("IsVisible=\"{Binding IsActivityRailVisible}\"",
-            window[at..(at + 400)], StringComparison.Ordinal);
+        var row = window.IndexOf("x:Name=\"TitleBarRow\"", StringComparison.Ordinal);
+        var places = window.IndexOf("<shellViews:TitleBarPlacesView", StringComparison.Ordinal);
+        Assert.True(row > 0 && places > row && places < window.IndexOf("x:Name=\"BackBar\"", StringComparison.Ordinal),
+            "the title bar's places are no longer inside TitleBarRow");
+        Assert.Contains("IsVisible=\"{Binding Chrome.IsShellChromeVisible}\"", window[row..(row + 200)], StringComparison.Ordinal);
 
         foreach (var bound in new[]
                  {
-                     "Height=\"{Binding TitleBarRowHeight}\"",
-                     "IsVisible=\"{Binding IsShellChromeVisible}\""
+                     "Height=\"{Binding Chrome.TitleBarRowHeight, Converter={x:Static converters:PixelsToGridLengthConverter.Instance}}\"",
+                     "IsVisible=\"{Binding Chrome.IsShellChromeVisible}\""
                  })
         {
             Assert.True(window.Contains(bound, StringComparison.Ordinal),
@@ -145,7 +145,7 @@ public sealed class PlayModeReachableFromEditorTests
         // body of StatusBarHost, and the gate is on that host's own start tag.
         var status = window.IndexOf("x:Name=\"StatusBarHost\"", StringComparison.Ordinal);
         Assert.True(status > 0, "MainWindow no longer hosts the status rail");
-        Assert.Contains("IsVisible=\"{Binding IsShellChromeVisible}\"",
+        Assert.Contains("IsVisible=\"{Binding Chrome.IsShellChromeVisible}\"",
             window[status..window.IndexOf('>', status)], StringComparison.Ordinal);
         Assert.True(window.IndexOf("x:Name=\"StatusBarView\"", status, StringComparison.Ordinal) > status,
             "StatusBarHost no longer hosts the status rail view");
@@ -185,7 +185,7 @@ public sealed class PlayModeReachableFromEditorTests
         var caption = window[at..window.IndexOf("</Grid>", at, StringComparison.Ordinal)];
         foreach (var piece in new[]
                  {
-                     "IsVisible=\"{Binding IsWindowCaptionVisible}\"",
+                     "IsVisible=\"{Binding Chrome.IsWindowCaptionVisible}\"",
                      "PointerPressed=\"TitleBar_PointerPressed\"", "DoubleTapped=\"TitleBar_DoubleTapped\"",
                      "Click=\"MinimizeWindow\"", "Click=\"MaximizeWindow\"", "Click=\"CloseWindow\"",
                      "app-icon.png"
@@ -197,7 +197,7 @@ public sealed class PlayModeReachableFromEditorTests
         Assert.DoesNotContain("FullBleedDragArea", window, StringComparison.Ordinal);
 
         // Exactly when neither the title bar nor the back bar is there, and not in fullscreen.
-        var layout = Source("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Layout.cs");
+        var layout = Source("DotCharter.Presentation", "Shared", "ShellChromeState.cs");
         Assert.Contains("ShellPresentation.ShowsWindowCaption(IsShellChromeVisible, IsBackBarVisible, IsWindowFullScreen)",
             layout, StringComparison.Ordinal);
         Assert.Contains("ShellPresentation.TopRowHeight(IsShellChromeVisible, IsBackBarVisible, IsWindowFullScreen)",
@@ -210,7 +210,7 @@ public sealed class PlayModeReachableFromEditorTests
         var barMarkup = window[bar..window.IndexOf("</Grid>", bar, StringComparison.Ordinal)];
         foreach (var piece in new[]
                  {
-                     "IsVisible=\"{Binding IsBackBarVisible}\"", "Command=\"{Binding GoBackCommand}\"",
+                     "IsVisible=\"{Binding Chrome.IsBackBarVisible}\"", "Command=\"{Binding Chrome.GoBackCommand}\"",
                      "PointerPressed=\"TitleBar_PointerPressed\"", "Click=\"CloseWindow\"", "Click=\"MinimizeWindow\""
                  })
         {
@@ -220,22 +220,16 @@ public sealed class PlayModeReachableFromEditorTests
         // Fullscreen reaches the view model, and never writes the bound row directly: a local
         // value replaces the binding, which pinned the title bar over full-bleed screens.
         var chrome = Source("DotCharter.UI", "Views", "MainWindow.WindowChrome.cs");
-        Assert.Contains("vm.IsWindowFullScreen = WindowState == WindowState.FullScreen;", chrome, StringComparison.Ordinal);
+        Assert.Contains("vm.Chrome.IsWindowFullScreen = WindowState == WindowState.FullScreen;", chrome, StringComparison.Ordinal);
         Assert.DoesNotContain("titleRow.IsVisible", chrome, StringComparison.Ordinal);
         Assert.DoesNotContain("RowDefinitions[0].Height", chrome, StringComparison.Ordinal);
     }
 
-    private static string PlayModeTabIndex()
-    {
-        var src = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(
-            TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.cs")));
-        var m = System.Text.RegularExpressions.Regex.Match(src, @"const int PlayModeTabIndex = (?<i>\d+);");
-        Assert.True(m.Success, "MainWindowViewModel no longer declares PlayModeTabIndex");
-        return m.Groups["i"].Value;
-    }
+    private static string PlayModeTabIndex() =>
+        DotCharter.Presentation.Shared.ShellTabs.Play.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static string RailMarkup() =>
-        Source("DotCharter.UI", "Views", "Shell", "ActivityRailView.axaml");
+        Source("DotCharter.UI", "Views", "Shell", "TitleBarPlacesView.axaml");
 
     private static string HomeMarkup() =>
         Source("DotCharter.UI", "Views", "Home", "HomeView.axaml");

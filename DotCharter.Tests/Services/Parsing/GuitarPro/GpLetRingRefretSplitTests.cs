@@ -34,7 +34,7 @@ public sealed class GpLetRingRefretSplitTests
             letRing.Add(n.Position);
         }
 
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, letRing);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, arr, letRing);
         return (level, arr);
     }
 
@@ -176,7 +176,7 @@ public sealed class GpLetRingRefretSplitTests
             TemplateId = 0
         });
 
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, letRing);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, arr, letRing);
         GpPostProcessor.ClampHandShapes(level);
 
         Assert.DoesNotContain(level.HandShapes, h => h.EndPosition.CompareTo(h.Position) <= 0);
@@ -204,7 +204,7 @@ public sealed class GpLetRingRefretSplitTests
             TemplateId = 0
         });
 
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, letRing);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, arr, letRing);
 
         Assert.Equal(2, level.HandShapes.Count);
     }

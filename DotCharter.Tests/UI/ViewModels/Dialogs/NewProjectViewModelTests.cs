@@ -11,6 +11,7 @@ using DotCharter.Services.Online.MusicBrainz;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Session;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Dialogs;
 
@@ -166,7 +167,7 @@ public sealed partial class NewProjectViewModelTests : IDisposable
         File.WriteAllBytes(source, [0]);
         var details = new NewProjectDetails("Band", "Song", "", "", "", "", "", "", null, source);
         var services = new ChartEditDialogServices(h.Editor, new HistoryService(new FakeAppLogger()), h.State, h.Config,
-            FakeLocalization.English(), new FakeAppLogger());
+            FakeLocalization.English(), new FakeAppLogger(), FixedChordNamingPolicy.Default);
         var offer = new ReferencePitchOffer(new FixedPitch(-31), services);
         h.Storage.NextOpenFile = source;
         var launcher = h.Launcher(new AnsweringDialogs(details), offer);
@@ -211,7 +212,7 @@ public sealed partial class NewProjectViewModelTests : IDisposable
             var selection = new SelectionService();
             Editor = new ChartEditorViewModel(
                 State, Transport, new HistoryService(logger), selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
             Vm = new NewProjectViewModel(Storage, Config, new FakeSources(extractor, Covers), State,
                 FakeLocalization.English(), logger, new TestUiDispatcher());

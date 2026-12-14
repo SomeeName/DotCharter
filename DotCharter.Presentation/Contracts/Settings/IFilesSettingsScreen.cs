@@ -63,8 +63,23 @@ public interface IFilesSettingsScreen : INotifyPropertyChanged
 
     bool GpImportDropMidBeatTempoChanges { get; set; }
 
+    /// <summary>The tab's staccato imports as the staccato mark; off, as nothing.</summary>
+    bool GpImportStaccatoMark { get; set; }
+
+    /// <summary>The tab's accent imports as the accent mark; off, as nothing.</summary>
+    bool GpImportAccentMark { get; set; }
+
+    /// <summary>A left-hand tap imports as its mark; off, as a hammer-on.</summary>
+    bool GpImportLeftHandTapMark { get; set; }
+
+    /// <summary>A pick scrape imports as its mark; off, as tap, tremolo, unpitched slide and ignore.</summary>
+    bool GpImportPickScrapeMark { get; set; }
+
+    /// <summary>What a slide-in imports as: 0 the mark, 1 a start note and slide, 2 nothing.</summary>
+    int GpImportSlideIns { get; set; }
+
     /// <summary>Frets below or above the target a slide-in starts from, 1 to 3.</summary>
-    int GpImportSlideInFretDistance { get; set; }
+    int ExportSlideInFretDistance { get; set; }
 
     /// <summary>The yt-dlp program YouTube audio import runs; empty uses the bundled copy. Read on every import.</summary>
     string YtDlpPath { get; set; }

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DotCharter.Core.Signal;
 
 namespace DotCharter.Tone.UI.ViewModels.PlayMode;
 
@@ -33,7 +34,7 @@ public sealed class RigLaneMixerViewModel : ObservableObject, IDisposable
 
     public PedalParamViewModel? Level { get; private set; }
     public PedalParamViewModel? Pan { get; private set; }
-    public string LevelText => Level is not { Value: > 0 } ? "−∞ dB" : $"{20 * Math.Log10(Level.Value):+0.0;-0.0;0.0} dB";
+    public string LevelText => Level is not { Value: > 0 } ? "−∞ dB" : $"{DbMath.ToDb(Level.Value, double.NegativeInfinity):+0.0;-0.0;0.0} dB";
     public string PanText => Pan is null || Math.Abs(Pan.Value) < .005 ? "C" : $"{(Pan.Value < 0 ? "L" : "R")} {Math.Abs(Pan.Value) * 100:0}";
     public bool HasExplicitMerger => _merger is not null;
     public bool CanMix => Level is not null && Pan is not null;

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using DotCharter.Services.Editing.Anchors;
 using DotCharter.Services.State;
 using BeatMarker = DotCharter.Core.Domain.Events.BeatMarker;
 using Chord = DotCharter.Core.Domain.Guitar.Chord;
@@ -49,7 +50,12 @@ internal sealed class MoveSelectedInTimeCommand(
             return false;
         }
 
-        if (Collides(plan.Map))
+        // An anchor sitting on a moved sound travels with it when nothing staying behind shares its position.
+        var anchors = scope.SelectedAnchors
+            .Concat(AnchorCarry.Under(scope.Anchors.Except(scope.SelectedAnchors), scope.Notes, scope.Chords,
+                scope.SelectedNotes.ToList(), scope.SelectedChords.ToList(), plan.Map))
+            .ToList();
+        if (Collides(plan.Map, anchors))
         {
             Result = new TimeMoveResult(TimeMoveOutcome.Collision, 0, 0);
             return false;
@@ -93,16 +99,16 @@ internal sealed class MoveSelectedInTimeCommand(
             actions.Add(new MutateHandShapesAction(scope.HandShapes, scope.SelectedHandShapes, olds, news, onPostExecute));
         }
 
-        if (scope.SelectedAnchors.Count > 0)
+        if (anchors.Count > 0)
         {
-            var olds = scope.SelectedAnchors.Select(a => a.Clone()).ToList();
-            var news = scope.SelectedAnchors.Select(a =>
+            var olds = anchors.Select(a => a.Clone()).ToList();
+            var news = anchors.Select(a =>
             {
                 var clone = a.Clone();
                 clone.Position = plan.Map(a.Position);
                 return clone;
             }).ToList();
-            actions.Add(new MutateAnchorsAction(scope.Anchors, scope.SelectedAnchors, olds, news, onPostExecute));
+            actions.Add(new MutateAnchorsAction(scope.Anchors, anchors, olds, news, onPostExecute));
         }
 
         var earliest = starts.Min();
@@ -134,7 +140,7 @@ internal sealed class MoveSelectedInTimeCommand(
         return false;
     }
 
-    private bool Collides(Func<FractionalPosition, FractionalPosition> map)
+    private bool Collides(Func<FractionalPosition, FractionalPosition> map, IReadOnlyList<FretAnchor> anchors)
     {
         var soundTaken = scope.Notes.Except(scope.SelectedNotes).Select(n => n.Position)
             .Concat(scope.Chords.Except(scope.SelectedChords).Select(c => c.Position))
@@ -145,7 +151,7 @@ internal sealed class MoveSelectedInTimeCommand(
         var shapeTaken = scope.HandShapes.Except(scope.SelectedHandShapes).Select(h => h.Position).ToHashSet();
         if (scope.SelectedHandShapes.Any(h => shapeTaken.Contains(map(h.Position)))) return true;
 
-        var anchorTaken = scope.Anchors.Except(scope.SelectedAnchors).Select(a => a.Position).ToHashSet();
-        return scope.SelectedAnchors.Any(a => anchorTaken.Contains(map(a.Position)));
+        var anchorTaken = scope.Anchors.Except(anchors).Select(a => a.Position).ToHashSet();
+        return anchors.Any(a => anchorTaken.Contains(map(a.Position)));
     }
 }

@@ -51,13 +51,13 @@ public sealed class UpdateFeedTests
         foreach (var project in Directory.EnumerateDirectories(root, "DotCharter.*"))
         {
             if (Path.GetFileName(project) == "DotCharter.Tests") continue;
-            foreach (var file in Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(root, file);
                 var segments = relative.Split(Path.DirectorySeparatorChar);
                 if (segments.Contains("obj") || segments.Contains("bin")) continue;
                 scanned++;
-                if (clientId.IsMatch(File.ReadAllText(file))) hits.Add(relative);
+                if (clientId.IsMatch(RepoSnapshot.ReadAllText(file))) hits.Add(relative);
             }
         }
 

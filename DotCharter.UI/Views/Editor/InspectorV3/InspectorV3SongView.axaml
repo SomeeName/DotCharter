@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3SongView"
+             x:DataType="vm:SongPlacesViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}"
+             Background="{DynamicResource V3Bg}">
+    <!-- The v3 Song area (the design's list view): a head with the Sections / Tones / Phrases tabs and the add verb,
+         the timeline strip (one block a place, in the name's colour), then the list card (one line a place) and the
+         current line's detail. On the bottom dock from 500 px the detail stands beside the list in its own card;
+         otherwise it opens under the current line. InspectorV3SongView.Place makes that call. -->
+    <Grid RowDefinitions="Auto,*">
+        <Border x:Name="V3SongHead" BorderBrush="{DynamicResource V3Line}" BorderThickness="0,0,0,1" Padding="10,4" MinHeight="36">
+            <Grid x:Name="V3SongHeadGrid" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+                <TextBlock Text="{localization:Loc Inspector_Tab_Song}" FontSize="{StaticResource V3Size13}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Border x:Name="V3SongTabs" Grid.Column="1" Theme="{StaticResource V3Well}" Classes="V3Well" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="V3SongSectionsTab" Theme="{StaticResource V3Button}" Classes="seg wide" Classes.on="{Binding IsSections}"
+                                Content="{Binding SectionsCaption}" AutomationProperties.Name="{Binding SectionsCaption}" Click="OnTab" Tag="0" />
+                        <Button x:Name="V3SongTonesTab" Theme="{StaticResource V3Button}" Classes="seg wide" Classes.on="{Binding IsTones}"
+                                Content="{Binding TonesCaption}" AutomationProperties.Name="{Binding TonesCaption}" Click="OnTab" Tag="1" />
+                        <Button x:Name="V3SongPhrasesTab" Theme="{StaticResource V3Button}" Classes="seg wide" Classes.on="{Binding IsPhrases}"
+                                Content="{Binding PhrasesCaption}" AutomationProperties.Name="{Binding PhrasesCaption}" Click="OnTab" Tag="2" />
+                    </StackPanel>
+                </Border>
+                <Button x:Name="V3SongAdd" Grid.Column="2" Theme="{StaticResource V3Button}" Classes="bt p" Command="{Binding AddCommand}"
+                        Content="{Binding AddLabel}" AutomationProperties.Name="{Binding AddLabel}" />
+            </Grid>
+        </Border>
+        <ScrollViewer x:Name="V3SongScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <Grid x:Name="V3SongBody" RowDefinitions="Auto,*" RowSpacing="8" Margin="8">
+                <!-- The timeline strip: one row of blocks, eight to the card's width from 500 px and four below, scrolled
+                     sideways when the song has more, with a scrollbar that stays in view to say so (the blocks make room
+                     for it under their times); the current line's block is scrolled into view. -->
+                <Border x:Name="V3SongTimeline" Theme="{StaticResource V3Card}" Classes="V3Card" Padding="10,8" IsVisible="{Binding HasRows}">
+                    <ScrollViewer x:Name="V3SongStrip" HorizontalScrollBarVisibility="Auto" AllowAutoHide="False" VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="V3SongBlocks" ItemsSource="{Binding Rows}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SongPlaceRow">
+                                    <StackPanel Spacing="2" Background="Transparent" PointerPressed="OnBlockPressed" DoubleTapped="OnBlockDoubleTapped"
+                                                Width="{Binding $parent[v3view:InspectorV3SongView].BlockWidth}">
+                                        <Border Theme="{StaticResource V3Block}" Classes="V3Block" Classes.on="{Binding IsCurrent}"
+                                                Background="{Binding ColorIndex, Converter={x:Static v3view:InspectorV3SongPalette.Fill}}">
+                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" Margin="2,0"
+                                                       Foreground="{Binding ColorIndex, Converter={x:Static v3view:InspectorV3SongPalette.Text}}" />
+                                        </Border>
+                                        <TextBlock Text="{Binding BlockTimeText}" FontFamily="{StaticResource FireFontMono}" Foreground="{DynamicResource V3Muted}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+                <Grid x:Name="V3SongBand" Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Border x:Name="V3SongListCard" Theme="{StaticResource V3Card}" Classes="V3Card" Padding="6" VerticalAlignment="Stretch">
+                        <!-- What sits above the list stays put; on the bottom dock the list scrolls on its own (InspectorV3DetailPlacer.SetColumns). -->
+                        <Grid x:Name="V3SongListColumn" RowDefinitions="Auto,*" RowSpacing="2">
+                            <StackPanel x:Name="V3SongListTop" Spacing="2">
+                                <StackPanel x:Name="V3SongTools" Spacing="6" Margin="0,0,0,4" IsVisible="{Binding IsSections}">
+                                    <ComboBox x:Name="V3SongGroupFilter" Theme="{StaticResource V3Dropdown}"
+                                              DataContext="{Binding Sections}" x:DataType="vm:MarkerGroupsViewModel"
+                                              ItemsSource="{Binding GroupFilterOptions}" SelectedIndex="{Binding GroupFilterIndex, Mode=TwoWay}"
+                                              AutomationProperties.Name="{localization:Loc Inspector_Markers_GroupFilter}"
+                                              ToolTip.Tip="{localization:Loc Inspector_Markers_GroupFilter}" />
+                                </StackPanel>
+                                <Panel Margin="0,0,0,4" IsVisible="{Binding HasEndFinding}">
+                                    <v3view:InspectorV3SongFindingView x:Name="V3SongEndFinding" DataContext="{Binding EndFinding}" />
+                                </Panel>
+                            </StackPanel>
+                            <ScrollViewer x:Name="V3SongListScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                                <StackPanel Spacing="2">
+                                    <TextBlock IsVisible="{Binding !HasRows}" Text="{Binding EmptyText}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" Margin="8,6" />
+                                    <ItemsControl x:Name="V3SongRows" ItemsSource="{Binding Rows}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="2" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:SongPlaceRow">
+                                                <StackPanel>
+                                                    <Button Theme="{StaticResource V3Button}" Classes="li" Classes.on="{Binding IsCurrent}" Padding="8,0"
+                                                            Command="{Binding $parent[v3view:InspectorV3SongView].((vm:SongPlacesViewModel)DataContext).SelectCommand, FallbackValue={x:Null}}"
+                                                            CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding RangeText}">
+                                                        <Grid ColumnDefinitions="50,Auto,*,Auto,Auto" ColumnSpacing="8">
+                                                            <TextBlock Text="{Binding TimeText}" FontFamily="{StaticResource FireFontMono}" VerticalAlignment="Center" />
+                                                            <Border Grid.Column="1" Width="8" Height="8" CornerRadius="2" VerticalAlignment="Center"
+                                                                    IsVisible="{Binding Kind, Converter={x:Static v3view:InspectorV3SongPalette.HasSwatch}}"
+                                                                    Background="{Binding ColorIndex, Converter={x:Static v3view:InspectorV3SongPalette.Mark}}" />
+                                                            <TextBlock Grid.Column="2" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                                       FontWeight="{Binding Kind, Converter={x:Static v3view:InspectorV3SongPalette.NameWeight}}" />
+                                                            <Border Grid.Column="3" Theme="{StaticResource V3Tag}" Classes="V3Tag o" IsVisible="{Binding HasWarning}"
+                                                                    ToolTip.Tip="{Binding Warning}">
+                                                                <TextBlock Text="{localization:Loc InspectorV3_Song_NotSetUp}" />
+                                                            </Border>
+                                                            <Border Grid.Column="3" Theme="{StaticResource V3Tag}" Classes="V3Tag o" IsVisible="{Binding HasFinding}">
+                                                                <TextBlock Text="{Binding Finding}" FontFamily="{StaticResource FireFontMono}" />
+                                                            </Border>
+                                                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                                                                        IsVisible="{Binding Kind, Converter={x:Static v3view:InspectorV3SongPalette.HasLength}}">
+                                                                <TextBlock Text="{Binding OrdinalText}" Foreground="{DynamicResource V3Muted}"
+                                                                           IsVisible="{Binding Kind, Converter={x:Static v3view:InspectorV3SongPalette.HasSwatch}}" />
+                                                                <TextBlock Text="{Binding LengthText}" FontFamily="{StaticResource FireFontMono}" Foreground="{DynamicResource V3Muted}" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Button>
+                                                    <!-- The current line's detail, when it opens under the line. -->
+                                                    <ContentControl x:Name="V3SongInlineHost" Margin="0,2,0,6" Padding="8" Background="{DynamicResource V3InlineFill}"
+                                                                    CornerRadius="{StaticResource V3PopupRadius}" IsVisible="False" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                    <Border x:Name="V3SongDetailCard" Grid.Column="1" Theme="{StaticResource V3Card}" Classes="V3Card" VerticalAlignment="Stretch" Padding="10,8">
+                        <ScrollViewer x:Name="V3SongDetailScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                            <ContentControl x:Name="V3SongBesideHost" />
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

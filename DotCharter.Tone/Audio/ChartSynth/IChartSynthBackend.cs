@@ -23,7 +23,7 @@ internal interface IChartSynthBackend
 internal sealed class JuceChartSynthBackend(JuceAudioEngine engine) : IChartSynthBackend
 {
     public object Identity => engine;
-    public bool IsLive => engine.NativeHandle != nint.Zero;
+    public bool IsLive => engine.IsAlive;
     public void SetChartNotes(int player, JuceChartNote[] notes, JuceChartBendPoint[] bends) => engine.SetChartNotes(player, notes, bends);
     public bool TrySetChartVoice(int player, JuceChartVoice voice) => engine.TrySetChartVoice(player, voice);
     public bool TrySetChartInstrument(int player, JuceChartInstrument instrument) => engine.TrySetChartInstrument(player, instrument);

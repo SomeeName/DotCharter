@@ -42,6 +42,12 @@ public interface IAiAppServer
     /// <summary>Closes the server and every connection on it.</summary>
     Task StopAsync();
 
+    /// <summary>
+    ///     Closes the server and every connection without telling the AI apps to leave: their bridges
+    ///     wait and reconnect to the DotCharter that runs next, the same or an updated one.
+    /// </summary>
+    Task ReleaseAsync();
+
     /// <summary>Closes every connection; the server stays open for new ones.</summary>
     Task DisconnectAllAsync();
 }
@@ -59,5 +65,19 @@ public static class AiAppServerSetting
         if (enabled) return server.Start();
         await server.StopAsync().ConfigureAwait(false);
         return null;
+    }
+
+    /// <summary>
+    ///     Closes the pipe as the first step of the app's shutdown, waiting at most
+    ///     <paramref name="cap" />. A closing DotCharter that kept the pipe made every new window
+    ///     report "another DotCharter already serves them", and AI apps hung on the old one.
+    /// </summary>
+    public static void ReleaseForShutdown(IAiAppServer? server, TimeSpan cap)
+    {
+        if (server is not { IsRunning: true }) return;
+        if (!Task.Run(server.ReleaseAsync).Wait(cap))
+        {
+            throw new TimeoutException($"the AI apps pipe did not close within {cap.TotalSeconds:0} s");
+        }
     }
 }

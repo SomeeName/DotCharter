@@ -20,7 +20,7 @@ internal static class ChordDisplayTemplates
     /// (<c>ChordTemplateEditPlanner</c>), so merely selecting a
     /// still-untemplated chord neither dirties the project nor bloats the list.
     /// </summary>
-    internal static ChordTemplate Resolve(Chord chord, Arrangement arr, IFingeringGenerationService fingeringService,
+    internal static ChordTemplate Resolve(IChordNamingPolicy policy, Chord chord, Arrangement arr, IFingeringGenerationService fingeringService,
         Func<Arrangement, ChordNamingOptions> naming, ArrangementFingeringStyle songStyle)
     {
         var assigned = arr.FindChordTemplate(chord.TemplateId);
@@ -35,7 +35,7 @@ internal static class ChordDisplayTemplates
         if (equiv != null) return equiv;
 
         ArrangementFingeringStyle.SetSuggestedFingers(arr, seed, arr.StringCount, songStyle);
-        seed.Name = NewChordNames.For(arr, seed.Frets, naming(arr));
+        seed.Name = NewChordNames.For(policy, arr, seed.Frets, naming(arr));
         return seed;
     }
 

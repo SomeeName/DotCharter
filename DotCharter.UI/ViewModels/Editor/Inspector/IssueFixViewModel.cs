@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Linking;
 using DotCharter.Services.Editing.Anchors;
 using DotCharter.Services.Editing.Tones;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.UI.ViewModels.Editor.Inspector;
 
@@ -50,6 +51,19 @@ namespace DotCharter.UI.ViewModels.Editor.Inspector;
 ///         finding points at (it then moves on to the next), "All checked" clears them all, one undo step each. Fix
 ///         all never applies either: a spot is checked by listening, not in bulk unheard.
 ///     </para>
+///     <para>
+///         D01 — a tone change to a tone the arrangement does not declare — offers
+///         <see cref="IssueFixPlanner.DeclareTone" />: the tone goes in the first free A–D slot, one undo step. With every
+///         slot taken there is no offer; the finding's own text says to reuse or free one.
+///     </para>
+///     <para>
+///         D113 — unnamed copies that break a repeat — offers <see cref="IssueFixPlanner.MergeCopies" />: each such
+///         chord moves onto the template of the chord before it, one undo step.
+///     </para>
+///     <para>
+///         D53, I42, I20, I43, E06 and L15 offer <see cref="IssueFixPlanner.Placement" />: the anchor moved where a charter
+///         puts it, or the extra copy of a doubled chord removed, one undo step.
+///     </para>
 /// /// </summary>
 public sealed partial class IssueFixViewModel : ObservableObject
 {
@@ -61,14 +75,22 @@ public sealed partial class IssueFixViewModel : ObservableObject
     private ToneChangeNudge? _nudge;
     private bool _trim;
     private bool _snap;
+    private bool _placement;
+    private bool _placementAlternative;
     private IList<BeatMarker>? _beats;
     private Arrangement? _arrangement;
     private ChartProject? _project;
     private LyricFixProposal? _lyricFix;
     private bool _audioCheck;
+    private string? _declareTone;
+    private bool _mergeCopies;
+    private readonly IChordNamingPolicy _naming;
+    private string? _closingFog;
+    private bool _extendBeatMap;
 
-    public IssueFixViewModel(IHistoryService history, ILocalizationService localization)
+    public IssueFixViewModel(IHistoryService history, ILocalizationService localization, IChordNamingPolicy naming)
     {
+        _naming = naming;
         _history = history;
         _localization = localization;
     }
@@ -79,28 +101,39 @@ public sealed partial class IssueFixViewModel : ObservableObject
     /// <summary>The tone-change move on offer for an I30, or null.</summary>
     public ToneChangeNudge? Nudge => _nudge;
 
-    public bool HasFix => _repair != null || _nudge != null || _lyricFix != null || _trim || _snap || _audioCheck;
+    /// <summary>
+    ///     Whether the menu holds an offer: <see cref="Offer" /> keeps the finding only when one of its fixes applies, so
+    ///     this is the same check as <see cref="IssueFixPlanner.CanOffer" /> (the row's Fix and the Auto-fixable chip).
+    /// </summary>
+    public bool HasFix => _issue != null;
 
     /// <summary>Why the default fix cannot run, or "" when it can.</summary>
     public string BlockedReason => _nudge is { CanApply: false } nudge ? BlockedText(nudge.Block) : "";
 
     public bool IsBlocked => BlockedReason.Length > 0;
 
-    /// <summary>True when both fixes exist; the alternative is always the anchor move.</summary>
-    public bool HasAlternative => _audioCheck || _repair is { PrefersRefinger: true, MoveAnchorTo: not null };
+    /// <summary>True when both fixes exist; the alternative is always an anchor move (beside a re-fingering or an I20 trim).</summary>
+    public bool HasAlternative => _audioCheck || _placementAlternative || _repair is { PrefersRefinger: true, HasAnchorFix: true };
 
     /// <summary>"Fix E04:".</summary>
     public string Title => _issue == null ? "" : _localization.Format("Inspector_IssueFix_Title", _issue.Code);
 
+    private bool HasShowlightFix => _closingFog != null || _extendBeatMap;
+
     private bool MovesAnchor => _issue?.Type is ArrangementIssueType.AnchorBeforeFirstNote
-        or ArrangementIssueType.AnchorBetweenNotes or ArrangementIssueType.AnchorInsideSustain;
+        or ArrangementIssueType.AnchorBetweenNotes or ArrangementIssueType.AnchorInsideSustain or ArrangementIssueType.RuleFhpShiftOffNote;
 
     public string DefaultLabel => _lyricFix != null
         ? _localization.Format(_lyricFix.IsSplit ? "Inspector_IssueFix_LyricSplit" : "Inspector_IssueFix_LyricText", _lyricFix.Text)
         : _trim && _issue?.Type == ArrangementIssueType.HarmonicVibrato ? _localization["Inspector_IssueFix_RemoveVibrato"]
         : _trim && _issue?.Type == ArrangementIssueType.HopoIntoSameNote ? _localization["Inspector_IssueFix_RemoveHopo"]
         : _audioCheck ? _localization["Inspector_IssueFix_AudioChecked"]
+        : _declareTone != null ? _localization.Format("Inspector_IssueFix_DeclareTone", _declareTone)
+        : _mergeCopies ? _localization["Inspector_IssueFix_MergeUnnamedCopies"]
+        : _closingFog != null ? _localization.Format("Inspector_IssueFix_ClosingFog", _closingFog)
+        : _extendBeatMap ? _localization["Inspector_IssueFix_ExtendBeatMap"]
         : _snap ? _localization["Inspector_IssueFix_SnapToGrid"]
+        : _placement ? _localization[IssueFixPlanner.PlacementText(_naming, _issue, _arrangement, _level, _beats).Label]
         : _trim ? TrimText(MovesAnchor ? "Inspector_IssueFix_MoveAnchorToNextNote" : TrimKeys(_issue).Label)
         : _nudge != null ? _localization["Inspector_IssueFix_ToneEarlier"]
         : _repair == null ? "" : _repair.PrefersRefinger ? RefingerLabel(_repair) : MoveLabel(_repair);
@@ -110,52 +143,37 @@ public sealed partial class IssueFixViewModel : ObservableObject
         : _trim && _issue?.Type == ArrangementIssueType.HarmonicVibrato ? _localization["Inspector_IssueFix_RemoveVibratoTip"]
         : _trim && _issue?.Type == ArrangementIssueType.HopoIntoSameNote ? _localization["Inspector_IssueFix_RemoveHopoTip"]
         : _audioCheck ? _localization["Inspector_IssueFix_AudioCheckedTip"]
+        : _declareTone != null ? _localization["Inspector_IssueFix_DeclareToneTip"]
+        : _mergeCopies ? _localization["Inspector_IssueFix_MergeUnnamedCopiesTip"]
+        : _closingFog != null ? _localization["Inspector_IssueFix_ClosingFogTip"]
+        : _extendBeatMap ? _localization["Inspector_IssueFix_ExtendBeatMapTip"]
         : _snap ? _localization["Inspector_IssueFix_SnapToGridTip"]
+        : _placement ? _localization[IssueFixPlanner.PlacementText(_naming, _issue, _arrangement, _level, _beats).Tip]
         : _trim ? TrimText(MovesAnchor ? "Inspector_IssueFix_MoveAnchorToNextNoteTip" : TrimKeys(_issue).Tip)
         : _nudge != null ? _localization["Inspector_IssueFix_ToneEarlierTip"]
         : _repair == null ? "" : _repair.PrefersRefinger ? RefingerTip(_repair) : MoveTip(_repair);
 
     public string AlternativeLabel => _audioCheck ? _localization["Inspector_IssueFix_AudioAllChecked"]
+        : _placementAlternative ? _localization[IssueFixPlanner.PlacementText(_naming, _issue).Label]
         : HasAlternative ? MoveLabel(_repair!) : "";
 
     public string AlternativeTip => _audioCheck ? _localization["Inspector_IssueFix_AudioAllCheckedTip"]
+        : _placementAlternative ? _localization[IssueFixPlanner.PlacementText(_naming, _issue).Tip]
         : HasAlternative ? MoveTip(_repair!) : "";
 
     /// <summary>
     ///     Whether this menu would offer a fix for <paramref name="issue" /> on <paramref name="level" />: the SAME rule
-    ///     check <see cref="Offer" /> runs, so a finding row draws its Fix exactly when the menu has one (a grip with nothing
-    ///     to repair gets none).
+    ///     check <see cref="Offer" /> runs (<see cref="IssueFixPlanner.CanOffer" />), so a finding row draws its Fix exactly
+    ///     when the menu has one (a grip with nothing to repair gets none).
     /// </summary>
-    public static bool CanOffer(ArrangementIssue? issue, Arrangement? arrangement, ChartLevel? level, IList<BeatMarker>? beats,
-        ChartProject? project = null)
-    {
-        if (LyricStyleFix.For(issue, project) != null || AudioCheck(issue, arrangement) != null)
-            return true;
-        var (repair, nudge) = Find(issue, arrangement, level, beats);
-        return repair != null || nudge != null || Trim(issue, arrangement, level, beats) != null || Snap(issue, level, beats) != null;
-    }
+    public static bool CanOffer(IChordNamingPolicy naming, ArrangementIssue? issue, Arrangement? arrangement, ChartLevel? level, IList<BeatMarker>? beats,
+        ChartProject? project = null) => IssueFixPlanner.CanOffer(naming, issue, arrangement, level, beats, project);
 
     private static (IndexAnchorRepair? Repair, ToneChangeNudge? Nudge) Find(ArrangementIssue? issue, Arrangement? arrangement,
-        ChartLevel? level, IList<BeatMarker>? beats)
-    {
-        if (issue is { Type: ArrangementIssueType.IndexFingerNotOnAnchorFret or ArrangementIssueType.FingeringAnchorMismatch, Anchor: { } anchor }
-            && arrangement != null && level != null)
-        {
-            return (IndexAnchorRepair.For(arrangement, level, issue.Chord, issue.HandShape, anchor), null);
-        }
-
-        if (issue is { Type: ArrangementIssueType.ToneChangeOnNote, TimeMs: { } timeMs } && arrangement != null && beats != null)
-            return (null, ToneChangeNudge.For(arrangement, beats, timeMs));
-        return (null, null);
-    }
+        ChartLevel? level, IList<BeatMarker>? beats) => IssueFixPlanner.Find(issue, arrangement, level, beats);
 
     private static IChartAction? Trim(ArrangementIssue? issue, Arrangement? arrangement, ChartLevel? level,
-        IList<BeatMarker>? beats) =>
-        issue != null && arrangement != null && level != null
-            ? BoundaryCrossing.Trim(arrangement, level, issue) ?? FhpPlacement.MoveToNextSound(level, issue)
-                ?? HarmonicVibratoFix.For(issue, level) ?? HopoSameFretFix.For(issue, level)
-                ?? (beats == null ? null : ChartSpacingFix.For(level, issue, beats))
-            : null;
+        IList<BeatMarker>? beats) => IssueFixPlanner.Trim(issue, arrangement, level, beats);
 
     /// <summary>The label and tip keys of the trim on offer.</summary>
     private static (string Label, string Tip) TrimKeys(ArrangementIssue? issue) => issue?.Type switch
@@ -177,11 +195,7 @@ public sealed partial class IssueFixViewModel : ObservableObject
         return _localization.Format(key, _localization.Format(gap.Key, [.. gap.Args ?? []]));
     }
 
-    private static IChartAction? AudioCheck(ArrangementIssue? issue, Arrangement? arrangement) =>
-        issue?.Type == ArrangementIssueType.NeedsAudioCheck && arrangement != null ? AudioCheckMarks.CheckFirst(arrangement) : null;
-
-    private static IChartAction? Snap(ArrangementIssue? issue, ChartLevel? level, IList<BeatMarker>? beats) =>
-        issue != null && level != null && beats != null ? BeatGridSnap.Snap(level, issue, beats) : null;
+    private static IChartAction? AudioCheck(ArrangementIssue? issue, Arrangement? arrangement) => IssueFixPlanner.AudioCheck(issue, arrangement);
 
     /// <summary>
     ///     Offers the fixes for <paramref name="issue" /> on <paramref name="level" />, or withdraws the
@@ -198,16 +212,24 @@ public sealed partial class IssueFixViewModel : ObservableObject
         _nudge = null;
         _trim = false;
         _snap = false;
+        _placement = false;
+        _placementAlternative = false;
         _audioCheck = AudioCheck(issue, arrangement) != null;
+        _declareTone = IssueFixPlanner.ToneToDeclare(issue, arrangement);
+        _mergeCopies = IssueFixPlanner.MergeCopies(issue, arrangement, beats) != null;
+        _closingFog = ShowlightFixes.ClosingFog(issue, project)?.Colour;
+        _extendBeatMap = ShowlightFixes.ExtendBeatMap(issue, project) != null;
         _beats = beats;
         _arrangement = arrangement;
         (_repair, _nudge) = Find(issue, arrangement, level, beats);
         _trim = _repair == null && _nudge == null && Trim(issue, arrangement, level, beats) != null;
-        _snap = _repair == null && _nudge == null && !_trim && Snap(issue, level, beats) != null;
-        if (_repair != null || _nudge != null || _lyricFix != null || _trim || _snap || _audioCheck)
+        _snap = _repair == null && _nudge == null && !_trim && IssueFixPlanner.Snap(issue, level, beats) != null;
+        _placement = _repair == null && _nudge == null && !_trim && !_snap && IssueFixPlanner.Placement(_naming, issue, arrangement, level, beats, project) != null;
+        _placementAlternative = _placement && IssueFixPlanner.PlacementAlternative(_naming, issue, arrangement, level, beats) != null;
+        if (HasAnyOffer)
         {
             _issue = issue;
-            if (_repair != null || _trim || _snap) _level = level;
+            if (_repair != null || _trim || _snap || _placement) _level = level;
         }
 
         OnPropertyChanged(string.Empty);
@@ -227,21 +249,13 @@ public sealed partial class IssueFixViewModel : ObservableObject
 
     /// <summary>The default repair of <paramref name="issue" /> on the live arrangement, or null when it has none (the
     /// same choice <see cref="ApplyDefault" /> makes): the Findings page's "Fix all" counts and applies these.</summary>
-    internal static IChartAction? DefaultFix(ArrangementIssue issue, Arrangement? arrangement, ChartLevel? level,
-        IList<BeatMarker>? beats, ChartProject? project = null)
-    {
-        if (LyricStyleFix.For(issue, project) is { } lyric) return lyric.Action;
-        if (arrangement == null) return null;
-        if (Trim(issue, arrangement, level, beats) is { } trim) return trim;
-        if (Snap(issue, level, beats) is { } snap) return snap;
-        if (issue is { Type: ArrangementIssueType.IndexFingerNotOnAnchorFret or ArrangementIssueType.FingeringAnchorMismatch, Anchor: { } anchor })
-            return level == null ? null : IndexAnchorRepair.For(arrangement, level, issue.Chord, issue.HandShape, anchor)?.Default(level);
-        return issue is { Type: ArrangementIssueType.ToneChangeOnNote, TimeMs: { } timeMs } && beats != null
-            ? ToneChangeNudge.For(arrangement, beats, timeMs)?.Action()
-            : null;
-    }
+    internal static IChartAction? DefaultFix(IChordNamingPolicy naming, ArrangementIssue issue, Arrangement? arrangement, ChartLevel? level,
+        IList<BeatMarker>? beats, ChartProject? project = null) => IssueFixPlanner.Default(naming, issue, arrangement, level, beats, project);
 
-    private bool CanApplyDefault() => _lyricFix != null || _audioCheck || _trim || _snap || (_nudge?.CanApply ?? _repair != null);
+    private bool HasAnyOffer => _repair != null || _nudge != null || _lyricFix != null || _trim || _snap || _placement || _audioCheck
+                                || _declareTone != null || _mergeCopies || HasShowlightFix;
+
+    private bool CanApplyDefault() => _lyricFix != null || _audioCheck || _declareTone != null || _mergeCopies || HasShowlightFix || _trim || _snap || _placement || (_nudge?.CanApply ?? _repair != null);
 
     [RelayCommand(CanExecute = nameof(CanApplyDefault))]
     private void ApplyDefault()
@@ -249,8 +263,13 @@ public sealed partial class IssueFixViewModel : ObservableObject
         // A lyric fix is recomputed on the live project, so an edit since the offer is never overwritten.
         if (_lyricFix != null) Apply(LyricStyleFix.For(_issue, _project)?.Action);
         else if (_audioCheck) Apply(AudioCheck(_issue, _arrangement));
+        else if (_declareTone != null) Apply(IssueFixPlanner.DeclareTone(_issue, _arrangement));
+        else if (_mergeCopies) Apply(IssueFixPlanner.MergeCopies(_issue, _arrangement, _beats));
+        else if (_closingFog != null) Apply(ShowlightFixes.ClosingFog(_issue, _project)?.Action);
+        else if (_extendBeatMap) Apply(ShowlightFixes.ExtendBeatMap(_issue, _project));
         else if (_trim) Apply(Trim(_issue, _arrangement, _level, _beats));
-        else if (_snap) Apply(Snap(_issue, _level, _beats));
+        else if (_snap) Apply(IssueFixPlanner.Snap(_issue, _level, _beats));
+        else if (_placement) Apply(IssueFixPlanner.Placement(_naming, _issue, _arrangement, _level, _beats, _project));
         else if (_nudge != null) ApplyNudge();
         else if (_repair != null && _level != null) Apply(_repair.Default(_level));
     }
@@ -259,6 +278,7 @@ public sealed partial class IssueFixViewModel : ObservableObject
     private void ApplyAlternative()
     {
         if (_audioCheck && _arrangement != null) Apply(AudioCheckMarks.CheckAll(_arrangement));
+        else if (_placementAlternative) Apply(IssueFixPlanner.PlacementAlternative(_naming, _issue, _arrangement, _level, _beats));
         else if (_repair != null && _level != null) Apply(_repair.Alternative(_level));
     }
 
@@ -309,9 +329,11 @@ public sealed partial class IssueFixViewModel : ObservableObject
         repair.FromHandShape ? "Inspector_IssueFix_UseShapeFingeringTip" : "Inspector_IssueFix_RefingerTip",
         repair.Anchor.Fret, Fingering(repair.Refinger!));
 
-    private string MoveLabel(IndexAnchorRepair repair) =>
-        _localization.Format("Inspector_IssueFix_MoveAnchor", repair.MoveAnchorTo ?? repair.Anchor.Fret);
+    private string MoveLabel(IndexAnchorRepair repair) => repair.WidenTo is { } width
+        ? _localization.Format("Inspector_IssueFix_WidenAnchor", width)
+        : _localization.Format("Inspector_IssueFix_MoveAnchor", repair.MoveAnchorTo ?? repair.Anchor.Fret);
 
-    private string MoveTip(IndexAnchorRepair repair) =>
-        _localization.Format("Inspector_IssueFix_MoveAnchorTip", repair.Anchor.Fret, repair.MoveAnchorTo ?? repair.Anchor.Fret);
+    private string MoveTip(IndexAnchorRepair repair) => repair.WidenTo is { } width
+        ? _localization.Format("Inspector_IssueFix_WidenAnchorTip", repair.Anchor.Fret, repair.Anchor.Width, width)
+        : _localization.Format("Inspector_IssueFix_MoveAnchorTip", repair.Anchor.Fret, repair.MoveAnchorTo ?? repair.Anchor.Fret);
 }

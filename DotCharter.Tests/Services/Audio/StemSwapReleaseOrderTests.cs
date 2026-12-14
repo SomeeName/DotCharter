@@ -76,14 +76,11 @@ public sealed class StemSwapReleaseOrderTests
 
     internal static (string Path, string Body) LoadStemsCoreBody()
     {
-        var file = Directory
-            .EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone", "Audio"),
-                "JuceAudioPlaybackService*.cs")
-            .FirstOrDefault(f => File.ReadAllText(f).Contains("private void LoadStemsCore(", StringComparison.Ordinal));
+        var file = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone", "Audio", "Engine", "StemPlayer.cs");
 
-        Assert.False(file is null,
-            "No JuceAudioPlaybackService partial declares LoadStemsCore. It was renamed or moved out of "
-            + "DotCharter.Services/Audio — repoint this lint at wherever the stem-set swap now lives.");
+        Assert.True(File.Exists(file) && File.ReadAllText(file).Contains("private void LoadStemsCore(", StringComparison.Ordinal),
+            "StemPlayer no longer declares LoadStemsCore. It was renamed or moved out of "
+            + "DotCharter.Tone/Audio/Engine — repoint this lint at wherever the stem-set swap now lives.");
 
         var text = SourceText.StripComments(File.ReadAllText(file!));
         var start = text.IndexOf("private void LoadStemsCore(", StringComparison.Ordinal);

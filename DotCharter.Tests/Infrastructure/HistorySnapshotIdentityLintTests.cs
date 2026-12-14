@@ -32,10 +32,12 @@ public sealed class HistorySnapshotIdentityLintTests(ITestOutputHelper output)
         ["DotCharter.UI/ViewModels/Shell/ExportMenuViewModel.cs::SnapshotForExport::CloneArrangement"] = "Selected-arrangement export reads an independent output graph only.",
         ["DotCharter.UI/ViewModels/Shell/ExportMenuViewModel.cs::SnapshotForExport::CloneLevel"] = "An orphan selected level is copied for output only and is never restored to history.",
         ["DotCharter.Services/Editing/Proposals/ChartProposalRuleGate.cs::.ctor::CloneArrangement"] = "Scratch copy only runs the inspector rules; findings are counted by type and time, and it is never written back or used as history.",
+        ["DotCharter.Services/Editing/Proposals/LevelStepPlanners.cs::Plan::CloneLevel"] = "copyLevel makes NEW notes and chords from the source level (a detached copy, so the two levels never share identities); they are restored into the edited copy, whose snapshot keeps identities.",
+        ["DotCharter.Services/Editing/Proposals/ChartOperationGate.cs::Check::Clone"] = "Scratch copy only runs a chart-steps proposal and reads the quality findings; Apply plans again on the live project, and the copy is never written back or used as history.",
         ["DotCharter.Services/Editing/Proposals/ChartStructureGate.cs::.ctor::Clone"] = "Scratch copy only reads the quality findings of a proposal; findings are keyed by type and time, and it is never written back or used as history.",
         ["DotCharter.Mcp/Tools/McpFindingsTool.cs::ReadAsync::Clone"] = "Scratch copy only computes findings for the reply; findings are matched inside the copy and keyed by code and time, and it is never written back or used as history.",
         ["DotCharter.Mcp/Tools/McpProposalTools.cs::Prepare::Clone"] = "Scratch copy only lets the host rules check a proposal off the UI thread; it is never written back or used as history.",
-        ["DotCharter.Mcp/Tools/McpProposalTools.cs::ProposeToneAsync::Clone"] = "Scratch copy only lets the tone checks run off the UI thread; Apply plans again on the live project, and the copy is never written back or used as history.",
+        ["DotCharter.Mcp/Tools/McpProposalTools.cs::ProjectCopy::Clone"] = "Scratch copy only lets the tone and chart-steps checks run off the UI thread; Apply plans again on the live project, and the copy is never written back or used as history.",
         ["DotCharter.UI/Views/Shell/MainWindowDiagnostics.cs::RunEditGcProbe::Clone"] = "The explicit diagnostic measures a disposable copy and never records it as history.",
     };
 
@@ -68,7 +70,7 @@ public sealed class HistorySnapshotIdentityLintTests(ITestOutputHelper output)
     public void Link_follow_up_capture_and_restore_use_the_identity_snapshot_boundary()
     {
         var path = "DotCharter.Services/State/LinkFollowUpAction.cs";
-        var tree = Parse(File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), path)));
+        var tree = Parse(RepoSnapshot.ReadAllText(Path.Combine(TestPaths.RepoRoot(), path)));
         var capture = Assert.Single(Calls(tree, path), c => c.Key.Contains("::Capture::", StringComparison.Ordinal));
         Assert.True(capture.Retained);
         Assert.EndsWith("::CloneLinkGroups", capture.Key);
@@ -90,12 +92,12 @@ public sealed class HistorySnapshotIdentityLintTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData("class NewAction : IChartAction { void Execute() { var s = ChartProjectCloner.Clone(p); } }")]
-    [InlineData("using C = DotCharter.Core.Utilities.ChartProjectCloner; class NewAction : IChartAction { void Execute() { var s = C.Clone(p, false); } }")]
-    [InlineData("using static DotCharter.Core.Utilities.ChartProjectCloner; class NewAction : IChartAction { void Execute() { var s = CloneArrangement(a); } }")]
-    [InlineData("class Helper { void Capture() { var s = global::DotCharter.Core.Utilities.ChartProjectCloner.CloneLevel(l, retainIdentities: false); } }")]
+    [InlineData("using C = DotCharter.Core.Charts.ChartProjectCloner; class NewAction : IChartAction { void Execute() { var s = C.Clone(p, false); } }")]
+    [InlineData("using static DotCharter.Core.Charts.ChartProjectCloner; class NewAction : IChartAction { void Execute() { var s = CloneArrangement(a); } }")]
+    [InlineData("class Helper { void Capture() { var s = global::DotCharter.Core.Charts.ChartProjectCloner.CloneLevel(l, retainIdentities: false); } }")]
     [InlineData("class Helper { void Capture() { var s = ChartProjectCloner.Clone(p, keepIds); } }")]
     [InlineData("class NewAction : IChartAction { void Execute() { var factory = ChartProjectCloner.Clone; } }")]
-    [InlineData("using static DotCharter.Core.Utilities.ChartProjectCloner; class NewAction : IChartAction { void Execute() { var factory = Clone; } }")]
+    [InlineData("using static DotCharter.Core.Charts.ChartProjectCloner; class NewAction : IChartAction { void Execute() { var factory = Clone; } }")]
     public void Unclassified_history_actions_and_helpers_cannot_take_detached_snapshots(string source)
     {
         var call = Assert.Single(Calls(Parse(source), "new.cs"));
@@ -105,8 +107,8 @@ public sealed class HistorySnapshotIdentityLintTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData("class A { void Save() { var s = ChartProjectCloner.Clone(p, true); } }")]
-    [InlineData("using C = DotCharter.Core.Utilities.ChartProjectCloner; class A { void Save() { var s = C.CloneArrangement(a, retainIdentities: true); } }")]
-    [InlineData("using static DotCharter.Core.Utilities.ChartProjectCloner; class A { void Save() { var s = CloneLevel(l, retainIdentities: true); } }")]
+    [InlineData("using C = DotCharter.Core.Charts.ChartProjectCloner; class A { void Save() { var s = C.CloneArrangement(a, retainIdentities: true); } }")]
+    [InlineData("using static DotCharter.Core.Charts.ChartProjectCloner; class A { void Save() { var s = CloneLevel(l, retainIdentities: true); } }")]
     public void Retained_snapshot_arguments_are_recognized(string source) =>
         Assert.True(Assert.Single(Calls(Parse(source), "new.cs")).Retained);
 
@@ -129,15 +131,15 @@ public sealed class HistorySnapshotIdentityLintTests(ITestOutputHelper output)
     {
         var root = TestPaths.RepoRoot();
         var projects = Directory.EnumerateDirectories(root, "DotCharter.*")
-            .Concat(Directory.EnumerateFiles(Path.Combine(root, "tools"), "DotCharter.*.csproj", SearchOption.AllDirectories)
+            .Concat(RepoSnapshot.EnumerateFiles(Path.Combine(root, "tools"), "DotCharter.*.csproj", SearchOption.AllDirectories)
                 .Select(p => Path.GetDirectoryName(p)!))
             .Where(p => !Path.GetFileName(p).Contains(".Tests", StringComparison.Ordinal)).Distinct();
         foreach (var project in projects)
         {
-            var trees = Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories)
+            var trees = RepoSnapshot.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories)
                 .Where(p => !p.Replace('\\', '/').Contains("/obj/", StringComparison.Ordinal) &&
                             !p.Replace('\\', '/').Contains("/bin/", StringComparison.Ordinal))
-                .Select(p => (Path: p, Source: File.ReadAllText(p)))
+                .Select(p => (Path: p, Source: RepoSnapshot.ReadAllText(p)))
                 .Where(p => p.Source.Contains(nameof(ChartProjectCloner), StringComparison.Ordinal) ||
                             CloneMethods.Any(m => p.Source.Contains(m, StringComparison.Ordinal)))
                 .Select(p => (p.Path, Root: Parse(p.Source))).ToList();

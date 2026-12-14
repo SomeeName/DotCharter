@@ -16,7 +16,7 @@ pwsh tools/release/New-Release.ps1 -AllowMissingTools  # pack even if a pinned m
 pwsh tools/release/New-Release.ps1 -SkipHeadlessUi # skip the blocking UI test gate (escape hatch)
 pwsh tools/release/New-Release.ps1 -ForceHeadlessUi # re-run the headless suite + layout sweeps even when a green run of this tree is on record
 pwsh tools/release/New-Release.ps1 -ForceGate      # re-run the default gate even when a green run of this tree is on record
-pwsh tools/release/New-Release.ps1 -AllCores       # every core, 8 shards: ONLY when the owner says the machine is free (default CPUs 8-15)
+pwsh tools/release/New-Release.ps1 -HalfCores      # the old half-PC plan, 4 shards (default: every core, Normal, 8 shards)
 pwsh tools/release/New-Release.ps1 -SkipLaunchSmoke # skip starting the packed exe (escape hatch)
 pwsh tools/release/New-Release.ps1 -Tone3000ClientId t3k_pub_...  # bake the rig's TONE3000 key (never commit it)
 pwsh tools/release/New-Release.ps1 -SkipRigLab     # DotCharter only, no standalone rig
@@ -189,10 +189,9 @@ a retry after a late failure) reuses the sweeps as well and runs no test at all.
 tool, the licence inventory `-Check -Restore`), then the ones that may rebuild or
 download (voice packs, media tools). `ReleaseCacheTests` pins the order.
 
-**CPUs.** `New-Release.ps1` pins itself (and every gate it starts) to CPUs 8-15 at
-BelowNormal, 4 shards (`tools/agent/DevBuild.psm1` `Set-DevCpuPlan`). `-AllCores`
-uses every core and 8 shards, and is passed on to `Invoke-Gate.ps1`: only when the
-owner says the machine is free.
+**CPUs.** `New-Release.ps1` uses every core at Normal priority, 8 shards
+(`tools/agent/DevBuild.psm1` `Set-DevCpuPlan`, #1619). `-HalfCores` brings back the old
+half-PC plan (4 shards) and is passed on to `Invoke-Gate.ps1`; `-AllCores` is a no-op alias.
 
 **The release lane is a second blocking gate.** The default gate leaves the slowest
 corpus / integration / determinism classes out (`tools/ci/release-lane.json`, a reason

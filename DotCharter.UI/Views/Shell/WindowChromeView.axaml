@@ -3,6 +3,7 @@
              xmlns:viewModels="using:DotCharter.UI.ViewModels.Shell"
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
              xmlns:shellViews="clr-namespace:DotCharter.UI.Views.Shell;assembly=DotCharter"
+             xmlns:converters="using:DotCharter.UI.Converters"
              x:Class="DotCharter.UI.Views.Shell.WindowChromeView"
              x:DataType="viewModels:MainWindowViewModel">
 
@@ -22,15 +23,25 @@
          (`WindowChrome.TitleBarRow`, `WindowChrome.MainMenuBarHost`). No Styles here
          — every theme these rows wear is app-scoped. -->
     <Panel>
-        <!-- The Graphite workbench's title bar: BREADCRUMB left, song
-             TRANSPORT centred, "go to anything" right. -->
+        <!-- The Graphite workbench's title bar: the app mark and the MENU left,
+             the PLACES centred (Home, Library, Chart, Rig), "Go to anything" and
+             the Settings gear right, then the window buttons. -->
         <Grid x:Name="TitleBarRow"
-              ColumnDefinitions="Auto, *, Auto"
-              IsVisible="{Binding IsShellChromeVisible}">
+              ColumnDefinitions="Auto, Auto, *, Auto, Auto"
+              IsVisible="{Binding Chrome.IsShellChromeVisible}">
             <!-- The editor's top bar (Editor Project Settings.dc.html): 38 px,
                  a 1 px bottom hairline and a faint white fill, spanning the
                  whole window so the caption buttons sit on the same rail. -->
-            <Border Grid.Column="0" Grid.ColumnSpan="3" Theme="{StaticResource FireMenuBarBorder}" Classes="FireMenuBar" />
+            <Border Grid.Column="0" Grid.ColumnSpan="5" Theme="{StaticResource FireMenuBarBorder}" Classes="FireMenuBar" />
+
+            <!-- The app's mark in the window's top-left corner. It moves the window
+                 like the empty title bar does. -->
+            <Border Grid.Column="0" x:Name="TitleBarAppMark" Width="34" Background="Transparent"
+                    PointerPressed="TitleBar_PointerPressed" DoubleTapped="TitleBar_DoubleTapped">
+                <Image AutomationProperties.AccessibilityView="Raw" Source="avares://DotCharter/Assets/app-icon.png"
+                       Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Center"
+                       IsHitTestVisible="False" RenderOptions.BitmapInterpolationMode="HighQuality" />
+            </Border>
 
             <!-- The menu bar is the ContentTemplate body of a host (#194): the
                  title bar is hidden on the default boot (Play Mode, Home), so
@@ -38,8 +49,8 @@
                  the host — the prewarm drain's TitleBarRow, or the user's first
                  switch into the workbench — instead of inside `new MainWindow()`.
                  Code reaches the view through MainWindowPrewarm.DeferredChrome. -->
-            <ContentControl x:Name="MainMenuBarHost" Grid.Column="0" VerticalAlignment="Center"
-                            Margin="{StaticResource FireGapLeftMd}" Content="{Binding}">
+            <ContentControl x:Name="MainMenuBarHost" Grid.Column="1" VerticalAlignment="Center"
+                            Margin="{StaticResource FireGapLeftSm}" Content="{Binding}">
                 <ContentControl.ContentTemplate>
                     <DataTemplate x:DataType="viewModels:MainWindowViewModel">
                         <shellViews:MainMenuView x:Name="MainMenuBar" />
@@ -55,17 +66,27 @@
                  stops being movable, which is what v0.48.5's rig overlay did.
                  `Perf/TitleBarDragUiPerfSmokeTests` hit-tests this point
                  with every shell overlay open. -->
-            <Border Grid.Column="1" x:Name="TitleBarDragArea"
+            <Border Grid.Column="2" x:Name="TitleBarDragArea"
                     Background="Transparent" PointerPressed="TitleBar_PointerPressed"
                     DoubleTapped="TitleBar_DoubleTapped" />
+
+            <!-- THE PLACES, over the drag strip and no wider than they need, so the
+                 strip either side still moves the window. Where they sit is decided
+                 in code (`PlaceTitleBarPlaces`, over the pure
+                 `Presentation/Shared/TitleBarPlacesLayout`): centred in the whole
+                 bar, else right after the menu behind a divider, else icons only.
+                 They show and hide with this row, so every surface that has no
+                 title bar (Home, Play Mode, first run) has no places either. -->
+            <shellViews:TitleBarPlacesView Grid.Column="2" x:Name="TitleBarPlaces"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" />
 
             <!-- NOTHING the editor already shows twice: the chart's name, its
                  unsaved dot, the song position and the tempo are on the status
                  rail, play / pause / stop on the toolbar, and where you are is
-                 the lit rail row (owner, 2026-09-23: "the play button is
+                 the lit place (owner, 2026-09-23: "the play button is
                  duplicated … also the chart name there as well"). -->
-            <!-- The right-hand cluster: the way into everything. -->
-            <StackPanel Grid.Column="1" x:Name="TitleBarContext" Orientation="Horizontal"
+            <!-- The right-hand cluster: the way into everything, and Settings. -->
+            <StackPanel Grid.Column="3" x:Name="TitleBarContext" Orientation="Horizontal"
                         HorizontalAlignment="Right" VerticalAlignment="Center"
                         Spacing="{StaticResource FireSpaceRow}"
                         Margin="{StaticResource FireGapRightLg}">
@@ -75,13 +96,24 @@
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource FireSpaceXs}">
                         <PathIcon Data="{DynamicResource IconRigSearch}" Width="11" Height="11"
                                   VerticalAlignment="Center" />
-                        <TextBlock Text="{localization:Loc Shell_GoToAnything}"
+                        <TextBlock x:Name="TitleGoToAnythingText" Text="{localization:Loc Shell_GoToAnything}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
+
+                <!-- Settings is a PLACE (it lights while it shows), so it is a
+                     RadioButton on the shell's tab index like the places are. -->
+                <RadioButton x:Name="TitleSettings" Classes="FirePlaceItem" GroupName="ShellPlaces"
+                             ToolTip.Tip="{localization:Loc Nav_Settings}"
+                             AutomationProperties.Name="{localization:Loc Nav_Settings}"
+                             IsChecked="{Binding SelectedMainTabIndex, Mode=TwoWay,
+                                         Converter={x:Static converters:IntEqualsConverter.Instance},
+                                         ConverterParameter=2}">
+                    <PathIcon Classes="FirePlaceGlyph" Data="{DynamicResource IconCog}" />
+                </RadioButton>
             </StackPanel>
 
-            <StackPanel Grid.Column="2" Orientation="Horizontal">
+            <StackPanel Grid.Column="4" Orientation="Horizontal">
                 <Button Theme="{StaticResource WindowBtn}" Click="MinimizeWindow"
                         ToolTip.Tip="{localization:Loc Window_Minimize}"
                         AutomationProperties.Name="{localization:Loc Window_Minimize}">
@@ -111,12 +143,12 @@
              TitleBarRowHeight). The strip behind them moves the window, as the
              title bar does, so the full-bleed drag strip steps aside for it. -->
         <Grid x:Name="BackBar" ColumnDefinitions="Auto, *, Auto"
-              IsVisible="{Binding IsBackBarVisible}">
+              IsVisible="{Binding Chrome.IsBackBarVisible}">
             <Border Grid.Column="0" Grid.ColumnSpan="3" x:Name="BackBarDragArea" Background="Transparent"
                     PointerPressed="TitleBar_PointerPressed"
                     DoubleTapped="TitleBar_DoubleTapped" />
             <Button Grid.Column="0" x:Name="BackBarBack" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
-                    Command="{Binding GoBackCommand}" VerticalAlignment="Center"
+                    Command="{Binding Chrome.GoBackCommand}" VerticalAlignment="Center"
                     Margin="{StaticResource FireGapLeftMd}"
                     AutomationProperties.Name="{localization:Loc Action_Back}">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource FireSpaceXs}">
@@ -154,7 +186,7 @@
              (32 px through TitleBarRowHeight), so it never covers a screen; fullscreen
              drops it (ShellPresentation.ShowsWindowCaption). -->
         <Grid x:Name="WindowCaption" ColumnDefinitions="Auto, *, Auto"
-              IsVisible="{Binding IsWindowCaptionVisible}">
+              IsVisible="{Binding Chrome.IsWindowCaptionVisible}">
             <Border Grid.Column="0" Grid.ColumnSpan="3" x:Name="WindowCaptionDragArea"
                     Background="{DynamicResource FireGroundScreen}"
                     PointerPressed="TitleBar_PointerPressed"

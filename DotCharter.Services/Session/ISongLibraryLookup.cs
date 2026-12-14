@@ -14,7 +14,7 @@ public interface ISongLibraryLookup
     /// <summary>
     ///     The cover image on disk for a play-stats key, or "" when there is none.
     ///     A library key (<c>lib:</c>, or the older <c>psarc:</c>) asks the library index; any other key is an own
-    ///     chart's project path (<c>LivePlayViewModel.ProfileSongKey</c>).
+    ///     chart's project path (<c>LivePlayProfileRecorder.SongKeyFor</c>).
     ///     Best-effort and cheap enough to call on every Home refresh.
     /// </summary>
     string FindCover(string statsKey);

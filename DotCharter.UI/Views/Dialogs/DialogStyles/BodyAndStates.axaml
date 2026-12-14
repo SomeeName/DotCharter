@@ -15,7 +15,7 @@
          a dialog view is built before it is parented under the host whose
          Styles hold these). A theme ranks BELOW every style, so the
          descendant rules in this grammar (`Border.DlgStrip TextBlock`,
-         `Border.DlgSection Grid.DlgRow:nth-last-child(1)`, …) beat a family
+         `Border.DlgSection > StackPanel > Grid.DlgRow:nth-last-child(1)`, …) beat a family
          rule whatever their order: each was checked to be the one that won
          before as well. The `SelectableTextBlock` halves stay styles: only
          SelectableTextBlocks carry them. UI/StyleIncludeScopeTests. -->
@@ -162,6 +162,17 @@
                 <Setter Property="BorderBrush" Value="{DynamicResource FireBorderStrong}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="DlgTagText" TargetType="TextBlock">
+            <!-- The tag's text. A theme its TextBlock wears, not a `Border.DlgTag > TextBlock`
+                 rule: the dialog host attached that rule to every TextBlock in it. -->
+            <Style Selector="^.DlgTagText">
+                <Setter Property="FontFamily" Value="{StaticResource FireFontUi}" />
+                <Setter Property="FontSize" Value="{StaticResource FireSizeTag}" />
+                <Setter Property="LetterSpacing" Value="0" />
+                <Setter Property="Foreground" Value="{DynamicResource FireTextMuted}" />
             </Style>
         </ControlTheme>
 
@@ -384,12 +395,19 @@
         <Setter Property="Foreground" Value="{DynamicResource FireTextBright}" />
     </Style>
 
+
     <!-- A section's LAST row must not add its 12 px under the section's own
-         padding, or a boxed cluster sits visibly lower than a bare one. -->
-    <Style Selector="Border.DlgSection Grid.DlgRow:nth-last-child(1)">
+         padding, or a boxed cluster sits visibly lower than a bare one. CHILD rules,
+         spelled for the two shapes a section holds its rows in, so the rule attaches
+         only to Grids that sit there, not to every Grid under the host. It stays a style:
+         a theme rule drops the part before `^`, so it would strip the gap from every
+         last row, in a section or not. A lone row placed straight in a section wears
+         `Classes="DlgRow Last"` instead: a `Border.DlgSection > Grid.DlgRow` rule was attached
+         to every Grid whose parent is a Border, template parts included (each TextBox's and
+         each visible ScrollBar's), about 180 of its 208 frames (#1603). -->
+    <Style Selector="Border.DlgSection > StackPanel > Grid.DlgRow:nth-last-child(1)">
         <Setter Property="Margin" Value="{StaticResource FirePadNone}" />
     </Style>
-
 
     <!-- ─── …and the same list when a row is PICKED rather than merely listed
          (the Tone Designer's project tones and its 14 gear slots: choosing a row
@@ -460,13 +478,6 @@
     </Style>
     <Style Selector="SelectableTextBlock.DlgRowMeta.Dim">
         <Setter Property="Foreground" Value="{DynamicResource FireTextFaint}" />
-    </Style>
-
-    <Style Selector="Border.DlgTag > TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource FireFontUi}" />
-        <Setter Property="FontSize" Value="{StaticResource FireSizeTag}" />
-        <Setter Property="LetterSpacing" Value="0" />
-        <Setter Property="Foreground" Value="{DynamicResource FireTextMuted}" />
     </Style>
 
     <!-- ═══ 4. The honest states ═════════════════════════════════════════ -->

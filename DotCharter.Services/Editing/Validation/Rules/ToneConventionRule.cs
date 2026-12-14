@@ -107,7 +107,7 @@ public sealed class ToneConventionRule : IArrangementRule
         }
     }
 
-    private static List<ToneDefinition> UsedTones(ChartProject project, Arrangement arrangement, List<ToneChange> changes)
+    internal static List<ToneDefinition> UsedTones(ChartProject project, Arrangement arrangement, List<ToneChange> changes)
     {
         var used = new HashSet<string>(ChartToneNames.Declared(arrangement), StringComparer.OrdinalIgnoreCase);
         foreach (var change in changes)
@@ -156,6 +156,10 @@ public sealed class ToneConventionRule : IArrangementRule
                 args: [group.Last().Name.Trim()]));
         }
     }
+
+    /// <summary>How many pedals and racks a tone body holds, or null when it holds no readable <c>GearList</c>; the
+    ///     count D23 checks, which the tone proposals also check before Apply.</summary>
+    internal static int? EffectCount(string? json) => ReadGear(json)?.Effects;
 
     /// <summary>Amp, cabinet and effect count of a tone body, or null when it holds no readable
     ///     <c>GearList</c> (an empty body is D04's to report, not a tone without gear).</summary>

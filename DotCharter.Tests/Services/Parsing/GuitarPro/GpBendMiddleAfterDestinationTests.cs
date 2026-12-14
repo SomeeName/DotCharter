@@ -77,7 +77,7 @@ public sealed class GpBendMiddleAfterDestinationTests
                 writer.Write(Score(vibratoOnTheTie));
             }
 
-            var level = Assert.Single(new GpImporter().ImportTracksWithMetadata(path, [0]).Arrangements).Levels[^1];
+            var level = Assert.Single(new GpImporter(TestChordNaming.Policy).ImportTracksWithMetadata(path, [0]).Arrangements).Levels[^1];
             return [.. level.Notes.Where(n => n.StringIndex == LeadString).OrderBy(n => n.Position)];
         }
         finally

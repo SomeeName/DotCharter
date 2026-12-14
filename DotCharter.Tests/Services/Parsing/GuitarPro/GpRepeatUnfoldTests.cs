@@ -99,7 +99,7 @@ public sealed class GpRepeatUnfoldTests
         var path = LegacyGpFixtureBuilder.WriteFile(version, measures, directions: directions);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var result = importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
             return (Assert.Single(result.Arrangements), result.Metadata);
@@ -305,7 +305,7 @@ public sealed class GpRepeatUnfoldTests
 
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList()).Metadata;
         }

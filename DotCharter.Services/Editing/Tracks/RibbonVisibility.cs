@@ -40,6 +40,17 @@ public partial class RibbonVisibility : ObservableObject
     /// Song-wide like lyrics, so a stacked track never draws it.</summary>
     [ObservableProperty] private bool _showShowlights = true;
 
+    /// <summary>The TEMPO lane is open, under the measure band: the tempo curve with a dot at each tempo change.
+    /// Closed it is a thin strip with only its toggle. Song-wide, so a stacked track never draws it.</summary>
+    [ObservableProperty] private bool _showTempoLane = true;
+
+    /// <summary>The STEM PITCH lane under the tempo lane: the stem's pitch map with the chart's notes drawn over it
+    /// Off by default; song-wide, so a stacked track never draws it.</summary>
+    [ObservableProperty] private bool _showStemPitch;
+
+    /// <summary>The stem pitch lane's height in pixels, set by dragging its bottom edge.</summary>
+    [ObservableProperty] private double _stemPitchHeight = 140;
+
     /// <summary>
     /// "Hide empty lanes automatically" (on by default): a lane whose
     /// toggle is on still gives its height back while the track has nothing

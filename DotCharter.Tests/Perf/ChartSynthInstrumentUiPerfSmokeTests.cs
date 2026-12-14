@@ -61,7 +61,7 @@ public sealed class ChartSynthInstrumentUiPerfSmokeTests
                 // Picking a Telecaster in the COMBO reaches the service and reshapes the pickers.
                 var model = Assert.IsType<ComboBox>(Find(view, "ChartSynthGuitarModelPicker"));
                 model.SelectedItem = transport.ChartSynthInstrument.GuitarModels.Single(c => c.Value == ChartSynthModel.Telecaster);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(ChartSynthModel.Telecaster, audio.GuitarInstrument.Model);
                 Assert.Equal(3, Assert.IsType<ComboBox>(Find(view, "ChartSynthGuitarPickupPicker")).ItemCount);
                 Assert.False(split.IsEffectivelyVisible, "a Telecaster has nothing to split, yet the coil split shows");
@@ -129,11 +129,11 @@ public sealed class ChartSynthInstrumentUiPerfSmokeTests
 
                 // The user picks Neck from the OPEN dropdown's own items.
                 pickup.IsDropDownOpen = true;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 pickup.SelectedItem = pickup.Items.Cast<ChartSynthChoice<ChartSynthPickup>>()
                     .Single(c => c.Value == ChartSynthPickup.Neck);
                 pickup.IsDropDownOpen = false;
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 Assert.Equal(ChartSynthPickup.Neck, instruments.Effective(bass: false).Pickup);
                 Assert.Equal(ChartSynthPickup.Neck, Selected<ChartSynthPickup>(view, "ChartSynthGuitarPickupPicker"));
@@ -170,13 +170,13 @@ public sealed class ChartSynthInstrumentUiPerfSmokeTests
                 Assert.False(row.IsEffectivelyVisible);
 
                 instruments.OnSongTone("lib:CallMe", "clean", "A Long Clean Tone Name From The Package");
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(offer.IsEffectivelyVisible, "a song tone plays but \"Only for this tone\" is hidden");
                 AssertMeasured(offer, "the \"Only for this tone\" button");
                 AssertInside(offer, view, "the \"Only for this tone\" button");
 
                 ((Button)offer).Command!.Execute(null);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(offer.IsEffectivelyVisible);
                 Assert.True(row.IsEffectivelyVisible, "the tone has its own instrument but the row does not say so");
                 var text = Assert.IsType<TextBlock>(Find(view, "ChartSynthToneOverrideText"));
@@ -188,7 +188,7 @@ public sealed class ChartSynthInstrumentUiPerfSmokeTests
                 Capture(window, "chart-synth-instrument-tone-override.png");
 
                 ((Button)mine).Command!.Execute(null);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(row.IsEffectivelyVisible);
                 Assert.True(offer.IsEffectivelyVisible);
                 instruments.Flush();
@@ -237,13 +237,8 @@ public sealed class ChartSynthInstrumentUiPerfSmokeTests
             Background = new SolidColorBrush(Color.FromRgb(0x08, 0x07, 0x0E))
         };
         window.Show();
-        Settle(window);
+        HeadlessSettle.Settle(window);
         return window;
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var pass = 0; pass < 4; pass++) window.UpdateLayout();
     }
 
     private static Control Find(Control root, string name) =>

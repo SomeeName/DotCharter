@@ -12,8 +12,8 @@ namespace DotCharter.UI.ViewModels.Editor.Inspector;
 ///     </para>
 ///     <list type="bullet">
 ///         <item>
-///             the inspector's own edits are on the ladder (<c>ladderTargets</c> is the
-///             inspector's <c>LadderTargets</c>: a chord in the selection, a rung past "selected");
+///             the inspector's own edits are on the ladder (<c>ladderTargets</c>, built in
+///             <c>InspectorComposition</c>: a chord in scope, a rung past "selected");
 ///         </item>
 ///         <item>
 ///             a ladder is ON SCREEN (<see cref="ChordApplyPreview.IsHostShown" />): the rung is session

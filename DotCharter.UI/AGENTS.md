@@ -1,6 +1,6 @@
 # DotCharter.UI Agent Guide
 
-Avalonia 12.2.0 app project and composition root (`App.axaml.cs` builds DI);
+Avalonia 12.2.1 app project and composition root (`App.axaml.cs` builds DI);
 Dock packages use 12.2.0. Versions are pinned in `../Directory.Packages.props`.
 
 This file holds the hard rules, the folder map and ONE routing table. The
@@ -16,10 +16,10 @@ How each rule was learned is in `git log -p DotCharter.UI/AGENTS.md`.
   the session's dirty tracker. Run mutes, solo-scoped original mute and derived
   role-strip faders remain transient.
 
-- **Shell chrome is ONE flag.** The activity rail, the title bar and the status
-  rail all follow `MainWindowViewModel.IsShellChromeVisible`, which asks the pure
+- **Shell chrome is ONE flag.** The title bar (with its places) and the status
+  rail both follow `MainWindowViewModel.IsShellChromeVisible`, which asks the pure
   `Presentation/Shared/ShellPresentation`. Home and Play Mode are FULL-BLEED; the
-  chart editor always carries all three; the Library and Settings take the
+  chart editor always carries both; the Library and Settings take the
   CONTEXT they were reached from (`ShellContext`: Play Mode and a run set
   Playing, the editor sets Charting, Home keeps it) — a player's Library is
   full-bleed under the `BackBar` (Back and the window buttons in the 44 px title
@@ -38,11 +38,11 @@ How each rule was learned is in `git log -p DotCharter.UI/AGENTS.md`.
     nor the back bar does and the window is not fullscreen
     (`ShellPresentation.ShowsWindowCaption` / `TopRowHeight`). A new full-bleed
     surface answers the same question.
-- **Play Mode is reached from HOME, never from the rail** (the rail does not
-  exist on the Play surface). The File menu keeps its entry as the second door.
+- **Play Mode is reached from HOME, never from the title bar** (the title bar
+  does not exist on the Play surface). The File menu keeps its entry as the second door.
 - **The Amp & FX rig's ✕ is HOST-DEPENDENT** (`AmpFxRigViewModel.ShowCloseButton`,
-  default true). The shell overlay turns it off exactly where the rail is
-  (`!IsShellChromeVisible`), because the rail's rig row already toggles
+  default true). The shell overlay turns it off exactly where the title bar is
+  (`!IsShellChromeVisible`), because the title bar's Rig place already toggles
   `IsPedalboardOpen` both ways; Home, a full-bleed Library and Play Mode keep it.
   `UI/RigDismissalTests`.
 - **No airspace: the 3D preview is composed-only.** `Preview3DComposedCanvas`
@@ -144,6 +144,10 @@ How each rule was learned is in `git log -p DotCharter.UI/AGENTS.md`.
   counts the remaining optional interface-typed constructor parameters per
   project (Services, Tone, Tone.UI, Presentation, UI) and fails when one rises;
   lower its row when a count falls.
+
+## New view models go to Presentation
+
+- A new view model goes to `DotCharter.Presentation`, written against interfaces (`IEditorTransport`, not `TransportViewModel`). `Infrastructure/UiViewModelGrowthRatchetTests` caps `ViewModels/` and every type of 1,000+ lines (summed over partials); both only shrink, lower the pin when you shrink.
 
 ## View-model ↔ view registration convention
 
@@ -324,7 +328,7 @@ XAML faults that build clean and fail only at runtime are listed in the root
 
 | Folder | What lives there |
 |---|---|
-| `Views/` | XAML views. `MainWindow.axaml` hosts the top-level "tabs" (Chart editor / Song browser / Settings / Play Mode) as stacked panels, switched by `MainWindowViewModel.SelectedMainTabIndex`. **Navigation is `Views/Shell/ActivityRailView`** — a 76 px rail down the left edge, spanning the title bar and content rows: Home / Library / Chart / Settings plus the rig toggle. Every row is a destination. **PLAY IS NOT A ROW.** |
+| `Views/` | XAML views. `MainWindow.axaml` hosts the top-level "tabs" (Chart editor / Song browser / Settings / Play Mode) as stacked panels, switched by `MainWindowViewModel.SelectedMainTabIndex`. **Navigation is `Views/Shell/TitleBarPlacesView`** — a segmented pill in the editor's title bar (Home / Library / Chart plus the Rig toggle), placed by `Presentation/Shared/TitleBarPlacesLayout`; Settings is a gear beside the window buttons. Every place but Rig is a destination. **PLAY IS NOT A PLACE.** |
 | `ViewModels/` | CommunityToolkit.Mvvm. `Shell/MainWindowViewModel` is the root. |
 | `Controls/` | Custom-drawn: `ChartRenderer` (the 2D timeline — a Decorator owning frame CONTENT, presenting through the composed-Vulkan `Controls/Timeline2D/VulkanTimelineBackend`, the only 2D backend; see `DotCharter.Rendering/AGENTS.md` § `Vulkan2D/`), `MinimapOverviewControl`, `MiniFretboardControl`, `TimelineGutterControl`, `Preview3DComposedCanvas` (the 3D preview host, Avalonia-composed), `Sheet/SheetMusicView` (AlphaTab notation strip), `Markdown/MarkdownView` (release notes over the pure `MarkdownParser`, which must never throw), `Fire/`, `FirePopover`, `Dsp/` (the rig). |
 | `Docking/` | Dock.Avalonia pane registry + layout controller. |
@@ -339,7 +343,7 @@ XAML faults that build clean and fail only at runtime are listed in the root
 |---|---|
 | **The UI rewrite** — a NEW screen on the target architecture (contract → fake → view model → view, the Presentation project, `ScreenHost`, golden screenshots, migration order, what a screen PR must contain) | [target-architecture.md](../docs/agents/ui/target-architecture.md) |
 | **Any markup at all** — a row, a column, a wrapping label, a `ControlTheme`, a resource dictionary | [layout-traps.md](../docs/agents/ui/layout-traps.md) |
-| Menu bar (one file per top-level menu in `Views/Shell/Menus/`), toolbar, status rail, any **popover** on those rails, `Views/Shell/`, the activity rail, `ShellStyles`/`ShellChromeStyles`/`FireMenuChrome`/`EditorMenu` | [shell-chrome.md](../docs/agents/ui/shell-chrome.md) |
+| Menu bar (one file per top-level menu in `Views/Shell/Menus/`), toolbar, status rail, any **popover** on those rails, `Views/Shell/`, the title bar's places, `ShellStyles`/`ShellChromeStyles`/`FireMenuChrome`/`EditorMenu` | [shell-chrome.md](../docs/agents/ui/shell-chrome.md) |
 | Timeline **gutter**, the `ROWS` ribbon toggles, `RibbonLayout`, the measure band, the playhead chip, the minimap strip, **dock pane chrome**, `EditorWorkspaceStyles.axaml` | [editor-workspace.md](../docs/agents/ui/editor-workspace.md) |
 | A **dialog** in `Views/Dialogs/` — grammar, footer, the shared control column — the **arrangement dialog's** Rocksmith-facing fields, or the **first-run onboarding wizard** (`OnboardingWizardView` + `ViewModels/Onboarding/`; opened at startup until `AppConfig.OnboardingCompleted` and by Settings ▸ General ▸ "Run setup again"; its role choice writes `AppConfig.StartupScreen`, which `StartupRouting` boots on) | [dialogs.md](../docs/agents/ui/dialogs.md) |
 | A **settings** row / group / tab, the rail, the change tracker, the **cross-tab search** | [settings.md](../docs/agents/ui/settings.md) |
@@ -347,7 +351,7 @@ XAML faults that build clean and fail only at runtime are listed in the root
 | The **2D renderer**, the 3D preview loop, the **view anchor** (`ProjectState.TimelineViewAnchorEffectiveMs` — **the ONE time↔screen anchor; a consumer that does not map through it puts clicks on the wrong chart time when panned**), LOD, ribbons, the marquee, the sheet strip; the **prewarm** mechanism; **tooltips**; startup work on `MainWindowViewModel` | [rendering-perf-detail.md](../docs/agents/ui/rendering-perf-detail.md) |
 | Anything that **opens, replaces, imports or restores a project**; `MainWindow.OnClosing`; **attaching audio**; the three exhaustive chart traversals (in `DotCharter.Services`) | [project-lifecycle.md](../docs/agents/ui/project-lifecycle.md) |
 | A `Fire*` token, class, control or **menu screen**; the mockups; the AVLN2000 `BoxShadow` trap; the data the mockups show that the app has not got | [fire-design-system.md](../docs/agents/ui/fire-design-system.md) |
-| The **Amp & FX rig** (`Controls/Dsp/`, `AmpFxRigView`, `PedalboardViewModel`) — cards, knobs, gear rail, junctions, board drag, param binding | [pedalboard.md](../docs/agents/ui/pedalboard.md) |
+| The **Amp & FX rig** (`Tone.UI/Logic/`, `AmpFxRigView`, `PedalboardViewModel`) — cards, knobs, gear rail, junctions, board drag, param binding | [pedalboard.md](../docs/agents/ui/pedalboard.md) |
 | **Play Mode** (`ViewModels/PlayMode/*`, `Views/PlayMode/*`) — screens vs. scrimmed overlays, Song Select, count-in, the pause-menu freeze-frame | [play-mode.md](../docs/agents/ui/play-mode.md) |
 | The **TONE3000** settings screen (`Views/Settings/Tone3000SettingsView.axaml`) | [network-surfaces.md](../docs/agents/ui/network-surfaces.md) |
 | The **song browser** or Play Mode's **Song Library** (one screen in two places) | [song-browser.md](../docs/agents/ui/song-browser.md) |

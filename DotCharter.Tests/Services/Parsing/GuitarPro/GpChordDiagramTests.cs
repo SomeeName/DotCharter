@@ -142,9 +142,8 @@ public sealed class GpChordDiagramTests
         // The FIRST strum of a shape creates its template, so without borrowing
         // the name would depend on whether the first one carried the reference.
         var arr = Import([Strum(null, Dm7Frets), Strum(0, Dm7Frets)]);
-        // The second strum repeats the grip inside one hand shape, so it plays the grip's unnamed twin.
-        var template = Assert.Single(arr.ChordTemplates, t => t.Name.Length > 0);
-        Assert.Single(arr.ChordTemplates, t => t.Name.Length == 0 && t.HasSameShapeAs(template));
+        // The second strum repeats the grip inside one hand shape and keeps the same named template.
+        var template = Assert.Single(arr.ChordTemplates);
 
         Assert.Equal("Dm7", template.Name);
         Assert.Equal(Dm7Fingers, template.Fingers);
@@ -273,7 +272,7 @@ public sealed class GpChordDiagramTests
                     letRing));
             }
 
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
         }

@@ -1,0 +1,5 @@
+# The "range-reads" tool group, in list order: name, read or change, chart (refused with no chart open) or any, byte budget, a minimal call.
+# Each row's budget: the most bytes that tool may take in the tool list (name, description, input schema as JSON). The group's cap is the sum. A tool that grows raises its own number only.
+get_range read chart 832 {"arrangement":0,"arrangementName":"Lead","fromMeasure":1,"toMeasure":1}
+get_measure_view read chart 960 {"arrangement":0,"arrangementName":"Lead","fromMeasure":1}
+render_measures read chart 960 {"arrangement":0,"arrangementName":"Lead","fromMeasure":1,"toMeasure":1}

@@ -14,10 +14,12 @@ namespace DotCharter.Presentation.Screens.Dialogs;
 /// <summary>
 ///     Tools ▸ Generate difficulty levels. The rules live in
 ///     <c>LevelGenerationService</c>; this dialog asks how many levels and hands
-///     the work to <see cref="IChartMaintenanceService" />, which records it as ONE
+///     the work to <see cref="IPowerToolMaintenance" />, which records it as ONE
 ///     undoable snapshot. It stays open for the run: the modal scrim and
 ///     <c>GlobalChordGate</c> are what stop the live project being edited between
-///     that snapshot and the apply.
+///     that snapshot and the apply. It also stays open AFTER a finished run, so the
+///     table of notes and chords per phrase and level shows the new levels;
+///     the footer button then reads Close.
 /// </summary>
 public sealed class LevelGenerationViewModel : DialogViewModel<bool>, ILevelGenerationScreen, ICancelableDialog
 {
@@ -27,19 +29,24 @@ public sealed class LevelGenerationViewModel : DialogViewModel<bool>, ILevelGene
     /// <summary>Stable, so a second run replaces the status-bar pill rather than stacking one.</summary>
     private const string StatusTaskId = "level-generation";
 
-    private readonly IChartMaintenanceService _maintenance;
+    private readonly IPowerToolMaintenance _maintenance;
     private readonly ILocalizationService _localization;
+    private readonly ProjectState _state;
     private readonly IAppLogger _logger;
     private readonly IStatusBarService? _statusBar;
     private double _levelCount = 5;
     private bool _isBusy;
     private double _progress;
     private string _progressLabel = "";
+    private bool _generated;
+    private IReadOnlyList<string> _levelHeaders = [];
+    private IReadOnlyList<ILevelCountRow> _countRows = [];
 
-    public LevelGenerationViewModel(IChartMaintenanceService maintenance, ProjectState state,
+    public LevelGenerationViewModel(IPowerToolMaintenance maintenance, ProjectState state,
         ILocalizationService localization, IAppLogger logger, IStatusBarService? statusBar = null)
     {
         _maintenance = maintenance;
+        _state = state;
         _localization = localization;
         _logger = logger;
         _statusBar = statusBar;
@@ -53,6 +60,8 @@ public sealed class LevelGenerationViewModel : DialogViewModel<bool>, ILevelGene
             logger.Info(AppLogCategory.Editing,
                 $"Level-generation dialog opened. Arrangement='{arrangement.Name}', currentLevels={arrangement.Levels.Count}.");
         }
+
+        RefreshCounts();
     }
 
     public string Subtitle { get; } = "";
@@ -85,6 +94,25 @@ public sealed class LevelGenerationViewModel : DialogViewModel<bool>, ILevelGene
         private set => SetProperty(ref _progressLabel, value);
     }
 
+    public string CancelLabel => _localization[_generated ? "Action_Close" : "Action_Cancel"];
+
+    public IReadOnlyList<string> LevelHeaders
+    {
+        get => _levelHeaders;
+        private set => SetProperty(ref _levelHeaders, value);
+    }
+
+    public IReadOnlyList<ILevelCountRow> CountRows
+    {
+        get => _countRows;
+        private set
+        {
+            if (SetProperty(ref _countRows, value)) OnPropertyChanged(nameof(HasCounts));
+        }
+    }
+
+    public bool HasCounts => _countRows.Count > 0;
+
     public ICommand ApplyCommand { get; }
 
     public ICommand CancelCommand { get; }
@@ -93,8 +121,16 @@ public sealed class LevelGenerationViewModel : DialogViewModel<bool>, ILevelGene
     public bool TryCancel()
     {
         if (IsBusy) return false;
-        Close(false);
+        Close(_generated);
         return true;
+    }
+
+    /// <summary>Re-reads the counts of the active arrangement: on open, and after a run replaced its levels.</summary>
+    private void RefreshCounts()
+    {
+        var (headers, rows) = LevelCountTable.Build(_state.ActiveArrangement, _localization);
+        LevelHeaders = headers;
+        CountRows = rows;
     }
 
     private async Task ApplyAsync()
@@ -116,9 +152,12 @@ public sealed class LevelGenerationViewModel : DialogViewModel<bool>, ILevelGene
                 _statusBar?.ReportProgress(StatusTaskId, step.Fraction);
             });
 
-            // Reports its own outcome through ProjectState's status line.
-            await _maintenance.GenerateLevelsAsync(levels, progress);
+            // The outcome goes on ProjectState's status line.
+            _state.Show(await _maintenance.GenerateLevelsAsync(levels, progress), _localization);
             finished = true;
+            _generated = true;
+            RefreshCounts();
+            OnPropertyChanged(nameof(CancelLabel));
         }
         finally
         {
@@ -126,8 +165,8 @@ public sealed class LevelGenerationViewModel : DialogViewModel<bool>, ILevelGene
             IsBusy = false;
             Progress = 0;
             ProgressLabel = "";
-            // Closes AFTER the work: closing first made the stall look like a frozen window.
-            Close(finished);
+            // A failed run closes; a finished one stays so the refreshed table can be read, and Close answers true.
+            if (!finished) Close(false);
         }
     }
 }

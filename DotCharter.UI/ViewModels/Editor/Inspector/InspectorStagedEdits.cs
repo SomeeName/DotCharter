@@ -74,7 +74,7 @@ public sealed class InspectorStagedEdits : IDisposable
         _editor.AddPendingDraft(() => HasAnyDraft, () => ApplyAll());
     }
 
-    /// <summary>Settings ▸ Editor's "Inspector edits wait for Apply": on, a page's edits stay a draft until the
+    /// <summary>Settings ▸ Editor's "Stage Inspector edits until Apply": on, a page's edits stay a draft until the
     /// footer's Apply; off (the default), the pages write each edit at once through <see cref="ApplyNow" />.</summary>
     public bool ApplyStep => _projectState.InspectorApplyStep;
 
@@ -119,6 +119,36 @@ public sealed class InspectorStagedEdits : IDisposable
 
     private static int BendKey(int? stringIndex) => stringIndex ?? -1;
 
+    /// <summary>Inspector v3 keeps a bend curve as a draft until its own Apply, whatever <see cref="ApplyStep" /> says.</summary>
+    public bool HoldsBends { get; set; }
+
+    /// <summary>The editor setting <see cref="ApplyStep" /> was switched.</summary>
+    public event Action? ApplyStepChanged;
+
+    /// <summary>A bend curve was staged on the source, or dropped from it.</summary>
+    public event Action? BendsChanged;
+
+    /// <summary>Inspector v3 dropped a curve (its footer's × or Undo), so the curve editor reads the sound again.</summary>
+    public event Action? BendDiscarded;
+
+    /// <summary>Inspector v3 picked a string of the chord: its curve editor draws that string.</summary>
+    public event Action<int>? StringPicked;
+
+    /// <summary>The source's strings that hold an edited bend curve (a note: its own string).</summary>
+    public IReadOnlyList<int> BendStrings =>
+        [.. Bends.Where(d => d.IsEdited).Select(d => d.StringIndex ?? (Source as GuitarNote)?.StringIndex ?? -1).Where(i => i >= 0)];
+
+    /// <summary>Drops the source's bend curve on <paramref name="stringIndex" /> (a note's own curve) and writes nothing.</summary>
+    public void DiscardBend(int stringIndex)
+    {
+        if (Source is not { } source) return;
+        SetBend(source, null, source is GuitarNote ? null : stringIndex);
+        BendDiscarded?.Invoke();
+        BendsChanged?.Invoke();
+    }
+
+    public void PickString(int stringIndex) => StringPicked?.Invoke(stringIndex);
+
     private int Capo => Math.Max(0, _editor.ActiveArrangement?.Capo ?? 0);
 
     private int StringCount => _editor.ActiveArrangement?.Tuning.Length ?? 6;
@@ -127,7 +157,13 @@ public sealed class InspectorStagedEdits : IDisposable
 
     private int GridDivisor => Math.Max(1, _gridDivisor());
 
+    /// <summary>A sound's length in steps of the timeline's grid, the unit the keyboard's sustain keys step by.</summary>
+    public int GridStepsOf(FractionalPosition sustain) => (int)Math.Round((sustain.BeatId + sustain.Fraction.DoubleValue) * GridDivisor);
+
     // ---- staging ------------------------------------------------------------
+
+    /// <summary>Stages the selection's length as <paramref name="steps" /> steps of the timeline's grid.</summary>
+    public void StageLength(int steps) => StageBulk(Bulk with { Sustain = new FractionalPosition(new Fraction(Math.Max(0, steps), GridDivisor)) });
 
     /// <summary>Stages the note's placement; a field the note already holds is not staged.</summary>
     public void StagePlacement(PlacementDraft draft)
@@ -181,6 +217,7 @@ public sealed class InspectorStagedEdits : IDisposable
         var open = BendOn(stringIndex);
         var draft = new BendDraft(stringIndex, Copy(values), open?.Baseline ?? Copy(held), span.Onset, span.Sustain);
         SetBend(source, draft.IsEdited ? draft : null, stringIndex);
+        BendsChanged?.Invoke();
     }
 
     private void SetBend(ITimedElement source, BendDraft? draft, int? stringIndex)
@@ -386,7 +423,11 @@ public sealed class InspectorStagedEdits : IDisposable
     /// <summary>Writes every draft on every page and sound as ONE history node and drops them all: the close or replace
     /// prompt's Save, so a held draft reaches the file instead of being dropped. A draft left on another sound writes
     /// that sound only (the scope it was staged under belongs to its own selection). False when nothing landed.</summary>
-    public bool ApplyAll()
+    public bool ApplyAll() => TakeAll() is { } action && _history.Do(action);
+
+    /// <summary>What <see cref="ApplyAll" /> would write, as one action NOT yet written, with every draft dropped:
+    /// Inspector v2's Apply writes it in the same undo step as a chord's grip. Null when nothing would land.</summary>
+    internal IChartAction? TakeAll()
     {
         var notes = new Dictionary<GuitarNote, Action<GuitarNote>>(ReferenceEqualityComparer.Instance);
         var chords = new Dictionary<Chord, Action<Chord>>(ReferenceEqualityComparer.Instance);
@@ -408,7 +449,7 @@ public sealed class InspectorStagedEdits : IDisposable
         }
 
         DiscardAll();
-        return Compose(notes, chords, everyLevel: true) is { } action && _history.Do(action);
+        return Compose(notes, chords, everyLevel: true);
     }
 
     /// <summary>Drops every draft on every page and sound.</summary>
@@ -673,7 +714,9 @@ public sealed class InspectorStagedEdits : IDisposable
     /// <summary>The Apply step switched off with a draft waiting: write it (never drop it silently).</summary>
     private void OnProjectStateChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ProjectState.InspectorApplyStep) && !ApplyStep && HasAnyDraft) ApplyAll();
+        if (e.PropertyName != nameof(ProjectState.InspectorApplyStep)) return;
+        if (!ApplyStep && HasAnyDraft) ApplyAll();
+        ApplyStepChanged?.Invoke();
     }
 
     private void OnSelectionChanged(object? sender, EventArgs e)

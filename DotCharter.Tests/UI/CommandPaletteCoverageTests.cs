@@ -119,6 +119,8 @@ public sealed class CommandPaletteCoverageTests
         { "tools.doubleTime", "DoubleTime" },
         { "tools.halfTime", "HalfTime" },
         { "tools.stampSection", "StampSection" },
+        { "tools.placeSection", "PlaceSection" },
+        { "tools.placePhrase", "PlacePhrase" },
         { "tools.anchorFretUp", "AnchorFretUp" },
         { "tools.anchorFretDown", "AnchorFretDown" },
         { "tools.anchorWidthUp", "AnchorWidthUp" },
@@ -264,14 +266,14 @@ public sealed class CommandPaletteCoverageTests
     public void StampSectionHasOneImplementationBehindBothTheKeyAndThePalette()
     {
         var registrar = ReadSource("DotCharter.UI", "Input", "AppKeybindRegistrar.cs");
-        Assert.Contains("_shell.StampSectionCommand.Execute(null)", registrar, StringComparison.Ordinal);
+        Assert.Contains("_shell.EditCommands.StampSectionCommand.Execute(null)", registrar, StringComparison.Ordinal);
         Assert.DoesNotContain("_eventEditing.StampLastMarker", registrar, StringComparison.Ordinal);
 
-        // The editing verbs are the shell view model's MainWindowViewModel.Editing.cs
-        // partial.
-        var shell = ReadSource("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Editing.cs");
+        // The editing verbs are the shell's EditorCommands
+        // collaborator.
+        var shell = ReadSource("DotCharter.UI", "ViewModels", "Shell", "EditorCommands.cs");
         Assert.Contains("private void StampSection()", shell, StringComparison.Ordinal);
-        Assert.Contains("_eventEditing.StampLastMarker", shell, StringComparison.Ordinal);
+        Assert.Contains("SectionStampKey.Stamp(_eventEditing", shell, StringComparison.Ordinal);
     }
 
     /// <summary>How a palette row cites its keybind, closing paren included so

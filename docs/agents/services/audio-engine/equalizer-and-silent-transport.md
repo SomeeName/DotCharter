@@ -22,7 +22,7 @@
     heard of the section — and its truthful zero is indistinguishable on a badge
     from "nothing is switched on". The owner reported exactly that: `0/6`
     standing over lit band chips. `JuceAudioPlaybackService` gates on
-    `_eqSection is not null`; the module's `RefreshLiveState` closes the other
+    `MasterBusEq.Section is not null`; the module's `RefreshLiveState` closes the other
     half by pushing on the transition into a live engine.
   - **`EqCurve.Drag` takes the band as it was at the GRAB, and a gainless shape's
     vertical axis is Q.** Bands 1 and 6 of every preset are a high pass and a low
@@ -68,7 +68,7 @@
     *i+1…n* AND the solo / route / trim / power calls after them, which is
     exactly the half-written coefficient set the ordering above exists to
     prevent, and left the section switched OFF while the UI kept drawing the
-    user's curve. The loop now lives in `JuceAudioPlaybackService.WriteEqBands`:
+    user's curve. The loop now lives in `Audio/Equalizer/MasterBusEq.WriteEqBands`:
     bands past `JuceAudioEngine.EqBandCount` are dropped BEFORE it, each write is
     guarded, and a rejected band costs one ERROR line and nothing else.
     `EqBandWriteReplayTests` drives it through a delegate — no engine, no device

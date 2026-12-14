@@ -1,6 +1,7 @@
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Services.Editing.Maintenance;
+using DotCharter.Services.Editing.Sync;
 
 namespace DotCharter.Tests.Presentation.Dialogs;
 
@@ -31,7 +32,7 @@ public sealed class ArrangementSyncViewModelTests
 
     private static (ArrangementSyncViewModel Vm, RecordingProxy Maintenance) Open(ChartEditHarness h)
     {
-        var (maintenance, recorder) = RecordingProxy.Create<IChartMaintenanceService>();
+        var (maintenance, recorder) = RecordingProxy.Create<ITestMaintenance>();
         return (new ArrangementSyncViewModel(h.State, maintenance, FakeLocalization.English(), new FakeAppLogger()),
             recorder);
     }
@@ -49,6 +50,22 @@ public sealed class ArrangementSyncViewModelTests
     }
 
     [Fact]
+    public void A_different_capo_previews_the_change_and_says_how_many_open_strings_are_skipped()
+    {
+        var h = TwoArrangements(shared: true);
+        h.Project.Arrangements[0].Capo = 2;
+        var position = h.Editor.SnapToGrid(1000);
+        h.Project.Arrangements[0].Levels[0].Notes.Add(new GuitarNote { Position = position, StringIndex = 1, Fret = 0, Accent = true });
+        h.Project.Arrangements[1].Levels[0].Notes.Add(new GuitarNote { Position = position, StringIndex = 1, Fret = 0 });
+
+        var (vm, _) = Open(h);
+
+        Assert.True(vm.CanApply);
+        Assert.EndsWith("\n" + FakeLocalization.English().Format("ArrangementSync_OpenStringsSkipped", 1), vm.Preview,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_pair_that_shares_sounds_previews_the_change_and_Apply_syncs_it()
     {
         var h = TwoArrangements(shared: true);
@@ -59,11 +76,11 @@ public sealed class ArrangementSyncViewModelTests
 
         vm.ApplyCommand.Execute(null);
 
-        Assert.Equal("SyncArrangement(DotCharter.Core.Domain.Project.Arrangement, DotCharter.Core.Domain.Project.Arrangement)",
-            Assert.Single(maintenance.Calls));
+        Assert.StartsWith("SyncArrangement(", Assert.Single(maintenance.Calls), StringComparison.Ordinal);
         var (_, args) = Assert.Single(maintenance.Invocations);
         Assert.Same(h.Project.Arrangements[0], args[0]);
         Assert.Same(h.Project.Arrangements[1], args[1]);
+        Assert.Equal(ArrangementSyncFeatures.All, Assert.IsType<ArrangementSyncOptions>(args[2]).Features);
         Assert.True(ChartEditHarness.Answer(vm.Result));
     }
 
@@ -123,7 +140,7 @@ public sealed class ArrangementSyncViewModelTests
         seven.Levels[0].Anchors.Add(new FretAnchor(position, 5, 4));
         six.Levels[0].Notes.Add(new GuitarNote { Position = position, StringIndex = shared ? 2 : 0, Fret = 5 });
 
-        var (maintenance, _) = RecordingProxy.Create<IChartMaintenanceService>();
+        var (maintenance, _) = RecordingProxy.Create<ITestMaintenance>();
         var vm = new ArrangementSyncViewModel(h.State, maintenance, FakeLocalization.KeysOnly(), new FakeAppLogger());
 
         Assert.Equal(expected, vm.Preview);
@@ -154,11 +171,52 @@ public sealed class ArrangementSyncViewModelTests
         reVoiced.ChordNotes.Add(new ChordNote { StringIndex = 1, Fret = 2 });
         six.Levels[0].Chords.Add(reVoiced);
 
-        var (maintenance, _) = RecordingProxy.Create<IChartMaintenanceService>();
+        var (maintenance, _) = RecordingProxy.Create<ITestMaintenance>();
         var vm = new ArrangementSyncViewModel(h.State, maintenance, FakeLocalization.KeysOnly(), new FakeAppLogger());
 
         Assert.Equal("ArrangementSync_PreviewByRule(1, 0, 0, 0, 0)", vm.Preview);
         Assert.False(vm.CanApply);
+    }
+
+    /// <summary>#1383: the picked kinds of edit and measures go into the preview and into Apply.</summary>
+    [Fact]
+    public void The_picked_kinds_of_edit_and_measures_drive_the_preview_and_Apply()
+    {
+        var h = TwoArrangements(shared: true);
+        var (vm, maintenance) = Open(h);
+        Assert.True(vm.CopyTechniques && vm.CopyFingerings && vm.CopyHandShapes && vm.CopyAnchors);
+        Assert.True(vm.MeasureCount > 1);
+        Assert.Equal((1, vm.MeasureCount), ((int)vm.FromMeasure, (int)vm.ToMeasure));
+
+        vm.CopyTechniques = false;
+        vm.CopyFingerings = false;
+        vm.CopyHandShapes = false;
+        vm.CopyAnchors = false;
+        Assert.False(vm.CanApply);
+        Assert.Equal(FakeLocalization.English()["ArrangementSync_NoFeature"], vm.Preview);
+
+        // Only anchors: the accent the pair differs in no longer counts.
+        vm.CopyAnchors = true;
+        Assert.False(vm.CanApply);
+        vm.CopyTechniques = true;
+        Assert.True(vm.CanApply);
+
+        vm.FromMeasure = 2;
+        vm.ToMeasure = 1;
+        Assert.False(vm.CanApply);
+        Assert.Equal(FakeLocalization.English()["ArrangementSync_BadRange"], vm.Preview);
+
+        // The accented note is in measure 1 (at 500 ms): a range after it copies nothing.
+        vm.ToMeasure = 3;
+        Assert.False(vm.CanApply);
+        vm.FromMeasure = 1;
+        Assert.True(vm.CanApply);
+
+        vm.ApplyCommand.Execute(null);
+        var options = Assert.IsType<ArrangementSyncOptions>(Assert.Single(maintenance.Invocations).Args[2]);
+        Assert.Equal(ArrangementSyncFeatures.Techniques | ArrangementSyncFeatures.Anchors, options.Features);
+        Assert.Null(options.Start);
+        Assert.NotNull(options.End);
     }
 
     [Fact]

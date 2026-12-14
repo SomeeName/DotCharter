@@ -13,6 +13,7 @@ using DotCharter.Services.Export.Validation;
 using DotCharter.Tests.Presentation.Dialogs;
 using DotCharter.Tone.Audio.Dsp.Tones;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Maintenance;
 
@@ -121,13 +122,13 @@ public sealed class UndefinedToneKeyFixTests
             var selection = new SelectionService();
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), State, config, FakeLocalization.KeysOnly());
             var editor = new ChartEditorViewModel(State, transport, History, selection, new TempoService(logger),
-                new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+                new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
             var anchors = new FretAnchorGenerationService();
-            Maintenance = new ChartMaintenanceService(config, new ChartImprovementService(), new LevelSquashService(),
-                new LevelGenerationService(), new PhraseIterationPropagationService(History, new EditingScope(State), logger),
+            Maintenance = TestMaintenance.Create(config, new ChartImprovementService(), new LevelSquashService(),
+                new LevelGenerationService(FixedChordNamingPolicy.Default), new PhraseIterationPropagationService(History, new EditingScope(State), logger),
                 anchors, new ChartPowerToolsTests.NoOpProjectSessionService(), History, logger, State, editor,
-                new ArrangementAutoFixService(), new RefretService(anchors, new FingeringGenerationService()),
-                FakeLocalization.English());
+                new ArrangementAutoFixService(TestChordNaming.Policy), new RefretService(anchors, new FingeringGenerationService()),
+                FakeLocalization.English(), TestChordNaming.Policy);
             (var surface, _) = RecordingProxy.Create<IChartEditorSurface>();
             (var dialogs, Dialogs) = RecordingProxy.Create<IDialogs>();
             Fixes = new RocksmithFixes(Maintenance, surface, State, dialogs, FakeLocalization.English(), logger);
@@ -135,7 +136,7 @@ public sealed class UndefinedToneKeyFixTests
 
         public ProjectState State { get; } = new();
         public HistoryService History { get; }
-        public ChartMaintenanceService Maintenance { get; }
+        public TestMaintenance Maintenance { get; }
         public RocksmithFixes Fixes { get; }
         public RecordingProxy Dialogs { get; }
         public ChartProject Project => State.ActiveProject!;

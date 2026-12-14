@@ -11,7 +11,7 @@ the root [`AGENTS.md`](../../AGENTS.md) § GitHub workflow; this is the loop aro
 
 - **One orchestrating session** owns integration: it reviews and merges,
   builds releases, and implements what is on the critical path itself.
-- **At most three agents at a time**, each FRESH (never resume a finished
+- **At most two agents at a time**, each FRESH (never resume a finished
   agent with a huge context), each with ONE explicit scope (an issue or two that
   share files), in its OWN worktree (the `dotcharter-worktree` skill). An agent
   opens a PR and stops; it never merges.
@@ -31,10 +31,12 @@ the root [`AGENTS.md`](../../AGENTS.md) § GitHub workflow; this is the loop aro
    - **The break must COMPILE.** A break that fails the build leaves the tests running the OLD binaries, and "it passed" means nothing. Check that the build line says OK before reading the result.
 4. **Gates**: `tools/agent/Invoke-Gate.ps1 -Gate` (4 shards), or `-Gate -Headless` after any view change (both suites at once when RAM allows). `-Gate` leaves out the slow **release lane** (`tools/ci/release-lane.json`): the train, the release preflight and CI run it for you; run a lane class yourself with `-FilterClass` when you change its subsystem. **`-Headless` always runs the WHOLE headless suite, even with `-FilterClass`** (the filter then runs as a second pass); to run one headless class, use `-NoBuild -FilterClass "*<Class>"` WITHOUT `-Headless`. Every pattern needs its leading `*`.
    - While iterating, `Invoke-Gate.ps1 -Affected` runs only the classes that cover your diff (printed with the reason for each; `-SelectOnly` just prints). It is a loop aid: it records no green tree, falls back to the full gate on a change to `tools/`, a project or global config, and never replaces the full gate or the train.
-   - A red class in a busy run is re-run ALONE before it is called a flake.
+   - **Before every push, run `Invoke-Gate.ps1 -Lints`** (about a minute): every lint class, that is every class that reads the repo's files or reflects over its assemblies (`tools/ci/GateShards.psm1` `Get-LintClassSelection`). Most red trains were such repo-wide rules (German terms, atomic writes, the Inspector field map, link policy, snapshot identities, split partials, source size) that a targeted run left out. The merge train runs it first and stops when it is red. Put this line in every worker brief.
+   - A red class in a busy run is re-run ALONE before it is called a flake. The merge train does this itself (`Invoke-Gate.ps1 -FlakeRetry`, below).
    - A test that flakes twice gets its own issue.
 5. **PR**: what, how, evidence (gate and headless numbers, the non-vacuity proofs), known limits.
    - A visual change carries BEFORE and AFTER images, so the owner can judge it without launching the app.
+   - **A refactor PR** (`chore`, `Refs`/`Fixes` #1754 or one of its sub-issues) gets a short design review by a separate agent before the train, which checks: one job you can name per new class; the state it owns is hidden behind it; the parent is no longer reached into (no helper takes it, `ParentPassingLintTests`); the old class is easier to read. The findings go back to the PR and are fixed before the train.
 6. **Merge** by the bar in the root `AGENTS.md`. Then delete the worktree and branch (verify the tip is in `origin/main` first).
 
 ## Merging several PRs: the train
@@ -73,6 +75,27 @@ harness-fault needle (`tools/ci/HeadlessShards.psm1`) is not a stop by itself:
 merged PR's comment say so. A failure without a needle stops the train. Every shard and retry is also
 graded by `Get-HeadlessIncompleteClasses` / `Test-HeadlessExitAccepted`; an
 unexplained exit blocks local race recovery even if all classes reported results.
+
+A LOAD FLAKE does not stop a train either (#1432). The train runs every lane
+with `Invoke-Gate.ps1 -FlakeRetry`: when the gate, the headless suite or the
+release lane is red, its failing classes run again, alone, in one fresh
+process, once. If they pass, the lane counts as green, and each class is
+printed as `flake: <lane> <class> - <test>: <message>`; the train lists them
+under its verdict line and in each merged PR's comment, so they can be fixed
+later (a class that flakes twice gets its own issue). A class that fails again
+stays red. Never retried: a LINT class, a lane with a crashed, silent or absent
+shard or class, more than 10 failing classes, and a headless failure the race
+re-run already ran alone. A failed lint keeps the lane red, but the other failing
+classes still get their retry, so the log shows which of them were flakes.
+A lint class reads source, docs or reflection, not timing:
+its name matches `*LintTests`, `*RatchetTests`, `*BudgetTests`, `*LayeringTests`
+or `*HygieneTests`, or its code reads repo files through `TestPaths.RepoRoot()`
+(directly or through a helper type that does) and waits on nothing (no thread,
+event, clock or process, itself or through a helper). A repo-root call that only
+reaches a `Fixtures`/`TestData` folder is not reading source. That set lives in ONE place,
+`tools/ci/GateShards.psm1` `Get-LintClassPatterns` (`Invoke-Gate.ps1 -Lints`
+runs the same set), and `Infrastructure/LintSetCoverageTests` proves it holds
+every class that reads repo files.
 
 A RED train records the lanes it actually executed and passed against its tree. Re-running the
 same train on the same main (same tree), in the same configuration and with
@@ -155,14 +178,19 @@ What keeps it fast:
   guide's wording joins that list. `-Headless` forces the full path.
 - **Its own processes only.** It stops stray test hosts whose path lies inside
   the train worktree, never another agent's, and pins itself at
-  below-normal priority on a 16-thread box (everything it starts inherits both):
-  CPUs 8-15 by default (no game detection), ALL cores only with `-AllCores`.
+  every core at Normal priority (#1619; everything it starts inherits both). `-HalfCores`
+  brings back the old half-PC plan (CPUs 16-31 at Idle with 32+ processors, else CPUs 8-15
+  at BelowNormal); `-AllCores` is a no-op alias.
   `Invoke-Gate.ps1` decides the same way, so a gate needs no `cmd /c start
-  /affinity` wrapper; the train passes `-AllCores` on to its child gates, and
-  the choice is the first line of the output and the last (`cpus half|all`).
-  **A train when the owner is not gaming:** add `-AllCores`, nothing else (it
-  widens even a run started under `/affinity FF00`, and doubles `-Shards`):
-  `powershell -NoProfile -File tools/agent/Merge-Train.ps1 -Prs 142,143 -AllCores`. The decision is `DevBuild.psm1`'s `Get-DevCpuPlan`.
+  /affinity` wrapper; the train passes `-HalfCores` on to its child gates, and
+  the choice is the first line of the output and the last (`cpus all|half|chiplet2`).
+  `powershell -NoProfile -File tools/agent/Merge-Train.ps1 -Prs 142,143`. The decision is `DevBuild.psm1`'s `Get-DevCpuPlan`.
+- **Append-only conflicts (#1619).** When a PR's head conflicts with the train tip only in
+  allow-listed append-only registries (`Get-MergeTrainAppendOnlyFiles`: the finding-code enum,
+  the validation registrations, the inspector field map, resx keys) and every conflicting hunk
+  is pure additions on both sides, the train keeps both sides (the tip's lines first), says so
+  in the log and in the PR comment, and gates the result as usual. Any other conflict, a
+  non-additive hunk, or a number pin (MCP byte budgets, counts) still stops the train.
 
 The decisions are pinned by `Infrastructure/MergeTrainModuleTests`.
 

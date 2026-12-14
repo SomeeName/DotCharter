@@ -54,7 +54,7 @@ public sealed partial class SelectionFindingsViewModel : ObservableObject, IDisp
     /// <summary>The row the list has picked (the first while none is).</summary>
     public InspectorFieldIssue? Picked
     {
-        get => _picked is { } picked && Rows.Contains(picked) ? picked : Rows.Count > 0 ? Rows[0] : null;
+        get => PickedFinding.IndexOf(Rows, _picked?.Source, row => row.Source) is >= 0 and var at ? Rows[at] : null;
         set
         {
             if (value is null || Equals(_picked, value)) return;
@@ -103,7 +103,7 @@ public sealed partial class SelectionFindingsViewModel : ObservableObject, IDisp
     }
 
     private IChartAction? Plan(ArrangementIssue issue) =>
-        IssueFixViewModel.DefaultFix(issue, _editor.ActiveArrangement, _editor.ActiveLevel, _editor.Beats);
+        IssueFixViewModel.DefaultFix(_editor.ChordNaming, issue, _editor.ActiveArrangement, _editor.ActiveLevel, _editor.Beats);
 
     /// <summary>The selected sounds in time order: what Previous / Next sound step through.</summary>
     private IReadOnlyList<ITimedElement> Sounds => [.. _editor.Selection.SelectedNotes.Cast<ITimedElement>()

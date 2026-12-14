@@ -81,7 +81,7 @@ public sealed class StyleIncludeScopeTests
         "DotCharter.UI/Views/Settings/SettingsStyles.axaml",
         "DotCharter.Tone.UI/Styles/Fire/FirePopoverBody.axaml",
         "DotCharter.Tone.UI/Styles/Fire/FireSectionsAndOverlays.axaml",
-        "DotCharter.Tone.UI/Styles/Fire/FireShellRail.axaml",
+        "DotCharter.Tone.UI/Styles/Fire/FireShellPlaces.axaml",
     ];
 
     private static readonly Regex ClassRuleOnFamilyType = new(
@@ -137,6 +137,39 @@ public sealed class StyleIncludeScopeTests
         var rail = doc.Descendants().Where(e => e.Name.LocalName == "Border.Styles").SelectMany(e => e.Elements()).Count();
         Assert.True(rail >= 20, $"only {rail} rules on the rail — the shell's look went missing");
     }
+
+    /// <summary>#1603: the dialog grammar flushes a section's last row with a rule that sees the
+    /// section only through a StackPanel. A rule for a row placed straight in a section was attached
+    /// to every Grid whose parent is a Border, so such a row wears <c>Classes="DlgRow Last"</c> instead.</summary>
+    [Fact]
+    public void ALoneRowInADialogSection_WearsLast()
+    {
+        var root = UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "Views"));
+        var files = UiSourceTree.EnumerateFiles(root, "*.axaml", SearchOption.AllDirectories).ToList();
+        var lone = 0;
+        var offenders = new List<string>();
+        foreach (var file in files)
+        {
+            var doc = XDocument.Parse(UiSourceTree.ReadAllText(file));
+            foreach (var section in doc.Descendants().Where(e => e.Name.LocalName == "Border" && HasClass(e, "DlgSection")))
+            {
+                foreach (var row in section.Elements().Where(e => e.Name.LocalName == "Grid" && HasClass(e, "DlgRow")))
+                {
+                    lone++;
+                    if (!HasClass(row, "Last")) offenders.Add(Path.GetFileName(file));
+                }
+            }
+        }
+
+        Assert.True(files.Count > 50, $"only {files.Count} views were read — the walk is broken");
+        Assert.True(lone >= 1, "no lone row in a dialog section was found — the walk no longer sees the shape it guards");
+        Assert.True(offenders.Count == 0,
+            "a Grid.DlgRow placed straight in a DlgSection keeps its 12 px gap under the section's padding; give it " +
+            "Classes=\"DlgRow Last\": " + string.Join(", ", offenders));
+    }
+
+    private static bool HasClass(XElement element, string name) =>
+        (element.Attribute("Classes")?.Value ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(name, StringComparer.Ordinal);
 
     private static HashSet<string> IncludesIn(string axaml) =>
         Include.Matches(UiSourceTree.ReadAllText(axaml)).Select(m => m.Groups["src"].Value).ToHashSet(StringComparer.Ordinal);

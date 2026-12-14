@@ -86,13 +86,14 @@ public sealed class VstChainSeatTests
     [Fact]
     public void TheUiChainRoundTripCarriesTheSeatAtEveryHop()
     {
-        var vst = Read("DotCharter.UI", "ViewModels", "Editor", "TransportViewModel.Vst.cs");
+        var store = Read("DotCharter.Services", "Audio", "Coordination", "VstSelectionStore.cs");
+        var chain = Read("DotCharter.Tone.UI", "ViewModels", "Editor", "GuitarVstChainController.cs");
 
         // config → VstChainEntry, VstChainEntry → slot VM, slot VM → config,
         // slot VM → engine.
-        Assert.Contains("Player = e.Player", vst);
-        Assert.Equal(2, Occurrences(vst, "Player = s.Player"));
-        Assert.Contains("entry.PluginPath, entry.Bypass, entry.Player", vst);
+        Assert.Contains("Player = e.Player", store);
+        Assert.Equal(2, Occurrences(chain, "Player = s.Player"));
+        Assert.Contains("entry.PluginPath, entry.Bypass, entry.Player", chain);
     }
 
     /// <summary>
@@ -121,7 +122,7 @@ public sealed class VstChainSeatTests
     [Fact]
     public void UnBypassingAGuitarVstSlot_AlwaysSaysItsSeatFirst()
     {
-        var chain = Read("DotCharter.Tone", "Audio", "JuceAudioPlaybackService.VstChain.cs");
+        var chain = Read("DotCharter.Tone", "Audio", "Vst", "GuitarVstChain.cs");
 
         // Existing slots record their requested seat and bypass before the
         // unlocked ordering pass applies both together.
@@ -131,7 +132,7 @@ public sealed class VstChainSeatTests
         Assert.Contains("ReapplyGuitarInputOrder();", applyPhase);
 
         // The Bypass button uses the same ordered reattachment as a chain diff.
-        var button = Between(chain, "public void SetGuitarVstSlotBypass", "public void LoadInstrumentVst");
+        var button = Between(chain, "public void SetGuitarVstSlotBypass", "public bool IsEmptyLocked");
         Assert.Contains("ReapplyGuitarInputOrder();", button);
         var order = Between(chain, "private void ReapplyGuitarInputOrder", "public void ToggleGuitarVstSlotEditor");
         Assert.Contains("_guitarSlotPlayer.GetValueOrDefault(id)", order);

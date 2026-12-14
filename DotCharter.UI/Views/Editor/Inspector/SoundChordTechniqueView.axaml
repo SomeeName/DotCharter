@@ -78,6 +78,13 @@
                     <ComboBoxItem Content="{localization:Loc Inspector_PullOff}" />
                     <ComboBoxItem Content="{localization:Loc Inspector_Tap}" />
                 </ComboBox>
+                <ComboBox x:Name="ChordSlideInPicker" HorizontalAlignment="Stretch" SelectionBoxItemTemplate="{StaticResource WrappedPickerChoice}"
+                          SelectedIndex="{Binding Staged.ChordTechnique.SlideIn}"
+                          AutomationProperties.Name="{localization:Loc Inspector_SlideIn}" ToolTip.Tip="{localization:Loc Inspector_SlideInTip}">
+                    <ComboBoxItem Content="{localization:Loc Inspector_Staged_NoSlideIn}" />
+                    <ComboBoxItem Content="{localization:Loc Technique_SlideIn_Below}" />
+                    <ComboBoxItem Content="{localization:Loc Technique_SlideIn_Above}" />
+                </ComboBox>
             </UniformGrid>
             <UniformGrid Columns="3" ColumnSpacing="{StaticResource SpaceXs}" RowSpacing="3">
                 <ToggleButton x:Name="ChordVibratoChip" Theme="{StaticResource ColumnFlowToggle}" Classes="ColumnFlowToggle"
@@ -100,6 +107,11 @@
                               IsChecked="{Binding Staged.ChordTechnique.Tremolo}"
                               AutomationProperties.Name="{localization:Loc Inspector_Tremolo}"
                               ToolTip.Tip="{localization:Loc Inspector_Chord_TremoloTip}" />
+                <ToggleButton x:Name="ChordPickScrapeChip" Theme="{StaticResource ColumnFlowToggle}" Classes="ColumnFlowToggle"
+                              HorizontalAlignment="Stretch" Content="{localization:Loc Inspector_PickScrape}"
+                              IsChecked="{Binding Staged.ChordTechnique.PickScrape}"
+                              AutomationProperties.Name="{localization:Loc Inspector_PickScrape}"
+                              ToolTip.Tip="{localization:Loc Inspector_Chord_PickScrapeTip}" />
                 <ToggleButton x:Name="ChordStringIgnoreChip" Theme="{StaticResource ColumnFlowToggle}" Classes="ColumnFlowToggle"
                               HorizontalAlignment="Stretch" Content="{localization:Loc Inspector_Ignore}"
                               IsChecked="{Binding Staged.ChordTechnique.StringIgnore}"
@@ -110,6 +122,11 @@
                                PlaceholderText="{localization:Loc Inspector_SlideTo}" ShowButtonSpinner="False"
                                AutomationProperties.Name="{localization:Loc Inspector_SlideTo}"
                                ToolTip.Tip="{localization:Loc Inspector_Chord_SlideToTip}" />
+                <NumericUpDown x:Name="ChordSlideInFretField" Classes="InspectorNumber" HorizontalAlignment="Stretch"
+                               Value="{Binding Staged.ChordTechnique.SlideInFret}" Minimum="0" Maximum="24"
+                               PlaceholderText="{localization:Loc Inspector_SlideInFret}" ShowButtonSpinner="False"
+                               AutomationProperties.Name="{localization:Loc Inspector_SlideInFret}"
+                               ToolTip.Tip="{localization:Loc Inspector_SlideInFretTip}" />
             </UniformGrid>
         </StackPanel>
         <UniformGrid Columns="2" ColumnSpacing="{StaticResource SpaceXs}">

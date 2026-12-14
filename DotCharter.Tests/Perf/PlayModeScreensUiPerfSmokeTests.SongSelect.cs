@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using DotCharter.Localization;
 using DotCharter.UI.Controls;
 using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf;
 
@@ -104,21 +105,21 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             // nothing picked it has to say so; picking a song has to bring the
             // notched PLAY up at a real size.
             AssertLaidOut(view, "SongSelectDetailRail");
-            Assert.Null(vm.SelectedSong);
+            Assert.Null(vm.LaunchScreen.SelectedSong);
             // The gate is on the rail's body, so that is the element whose
             // IsVisible answers — `IsVisible` is the LOCAL property, never the
             // effective one, and the PLAY button carries its own binding.
             Assert.False(Find(view, "SongSelectDetailBody").IsVisible);
 
-            vm.SelectedSong = vm.SongSelect.SongList[0];
+            vm.LaunchScreen.SelectedSong = vm.SongSelect.SongList[0];
             view.UpdateLayout();
             AssertLaidOut(view, "SongSelectDetailBody");
             AssertLaidOut(view, "SongSelectPlayButton");
             // An own chart has no stats behind it, so the "your best" panel is
             // DOWN — an empty best panel is the thing this screen must not draw.
-            Assert.False(vm.SelectedSong!.HasBest);
+            Assert.False(vm.LaunchScreen.SelectedSong!.HasBest);
             Assert.False(Find(view, "SongSelectBestPanel").IsVisible);
-            vm.SelectedSong = null;
+            vm.LaunchScreen.SelectedSong = null;
             view.UpdateLayout();
 
             // Filter everything away: the no-match panel takes over, the
@@ -174,7 +175,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
                 PlaySongItem.FromProject(Path.Combine(_dir, "Song B.rscp"), false, LocalizationService.Instance),
                 PlaySongItem.FromProject(Path.Combine(_dir, "Song C.rscp"), false, LocalizationService.Instance)
             ]);
-            vm.SelectedSong = vm.SongSelect.SongList[0];
+            vm.LaunchScreen.SelectedSong = vm.SongSelect.SongList[0];
             view.UpdateLayout();
 
             var list = Find(view, "SongListBox");
@@ -190,7 +191,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             var root = Find(view, "SongSelectScreenRoot");
             var rail = Find(view, "SongSelectDetailRail");
             var plays = root.GetVisualDescendants().OfType<Button>()
-                .Where(b => ReferenceEquals(b.Command, vm.PlaySongCommand)).ToList();
+                .Where(b => ReferenceEquals(b.Command, vm.LaunchScreen.PlaySongCommand)).ToList();
             Assert.Single(plays);
             Assert.Equal("SongSelectPlayButton", plays[0].Name);
             AssertContains(rail, plays[0], "the one Play button");
@@ -223,7 +224,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
                 ]
             };
             vm.SongSelect.SetLibraryForTest([PlaySongItem.FromPsarc(new DotCharter.UI.ViewModels.Panels.PsarcSongListItem(entry, LocalizationService.Instance))]);
-            vm.SelectedSong = vm.SongSelect.SongList[0];
+            vm.LaunchScreen.SelectedSong = vm.SongSelect.SongList[0];
             view.UpdateLayout();
 
             var rail = Find(view, "SongSelectDetailRail");

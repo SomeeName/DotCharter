@@ -111,6 +111,14 @@ public sealed class PrewarmCoverageTests
     /// </remarks>
     private static readonly Dictionary<string, string> KnownColdSurfaces = new(StringComparer.Ordinal)
     {
+        ["Editor/InspectorV3/InspectorV3DenseView.axaml#{Binding IsShown}"] =
+            "One cell of the v3 dense table's per-string rows, gated by DATA: `IsShown` is false exactly for a " +
+            "column the current sound cannot carry, and every shown cell inflates with the table's own first " +
+            "layout. A prewarm of the hidden state would lay out a cell no row ever shows.",
+        ["Editor/InspectorV3/InspectorV3NoteDenseView.axaml#V3NoteDenseTable"] =
+            "Layout C's technique table in the dense note form, gated by the LAYOUT, not by navigation: `IsHybrid` is " +
+            "fixed per layout view (false in C, true in D), so in C the table inflates with the form's own first layout " +
+            "and in D it is never shown. A prewarm of D's hidden copy would lay out a table D never draws.",
         ["PlayMode/AmpFxRigView.axaml#RigBoardPath"] =
             "The rig board's chain subtree — gated by DATA, not navigation: `HasChain` hides it exactly when " +
             "the chain is EMPTY, which is when its segment/lane/card templates have zero items to realize. " +

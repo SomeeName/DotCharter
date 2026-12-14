@@ -2,7 +2,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using DotCharter.Core.Domain.Primitives;
 using DotCharter.Core.Domain.Project;
 using DotCharter.Core.Domain.Vocals;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Timing;
+using DotCharter.Services.Editing.Lyrics;
 using DotCharter.Services.State;
 
 namespace DotCharter.Presentation.Screens.Dialogs;
@@ -36,13 +37,7 @@ public sealed class LyricInlineEditorViewModel(ChartEditDialogServices edit) : O
         set => SetProperty(ref _text, value);
     }
 
-    public static (string Text, bool IsWordPart) ParseText(string input)
-    {
-        var text = input.Trim();
-        var wordPart = text.EndsWith('-');
-        if (wordPart) text = text[..^1].TrimEnd();
-        return (text, wordPart && text.Length > 0);
-    }
+    public static (string Text, bool IsWordPart) ParseText(string input) => LyricEdits.ParseText(input);
 
     public static LyricPhrase? FindPhrase(IEnumerable<LyricPhrase> phrases, FractionalPosition position) =>
         phrases.FirstOrDefault(p => p.Position <= position && position <= p.EndPosition);

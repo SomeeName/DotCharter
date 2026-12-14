@@ -37,7 +37,7 @@ public sealed partial class FfmpegComponentInventoryTests
     };
 
     private static JsonElement Inventory() =>
-        JsonDocument.Parse(File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "tools", "release", "ffmpeg-min", "components.json")))
+        JsonDocument.Parse(RepoSnapshot.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "tools", "release", "ffmpeg-min", "components.json")))
             .RootElement;
 
     private static HashSet<string> Names(JsonElement owner, string kind) =>
@@ -72,10 +72,10 @@ public sealed partial class FfmpegComponentInventoryTests
         var found = ProductProjects
             .Select(p => Path.Combine(root, p))
             .Where(Directory.Exists)
-            .SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
+            .SelectMany(d => RepoSnapshot.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                         && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(f => StartsFfmpeg().IsMatch(File.ReadAllText(f)))
+            .Where(f => StartsFfmpeg().IsMatch(RepoSnapshot.ReadAllText(f)))
             .Select(f => Path.GetRelativePath(root, f).Replace(Path.DirectorySeparatorChar, '/'))
             .ToList();
 
@@ -93,7 +93,7 @@ public sealed partial class FfmpegComponentInventoryTests
         {
             var path = CallSitePath(site);
             Assert.True(File.Exists(path), $"components.json lists {site.GetProperty("file").GetString()}, which does not exist.");
-            Assert.Matches(StartsFfmpeg(), File.ReadAllText(path));
+            Assert.Matches(StartsFfmpeg(), RepoSnapshot.ReadAllText(path));
         }
     }
 
@@ -108,7 +108,7 @@ public sealed partial class FfmpegComponentInventoryTests
         foreach (var site in CallSites())
         {
             var file = site.GetProperty("file").GetString()!;
-            var text = File.ReadAllText(CallSitePath(site));
+            var text = RepoSnapshot.ReadAllText(CallSitePath(site));
 
             var encoders = EncoderLiteral().Matches(text).Select(m => m.Groups[1].Value).ToList();
             var muxers = MuxerLiteral().Matches(text).Select(m => m.Groups[1].Value).ToList();

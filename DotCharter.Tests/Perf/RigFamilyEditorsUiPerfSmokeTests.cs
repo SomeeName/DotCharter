@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
 using DotCharter.Tone.Audio.Dsp;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.Controls.Fire;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 using DotCharter.Tone.UI.Views.PlayMode;
@@ -57,7 +57,7 @@ public sealed class RigFamilyEditorsUiPerfSmokeTests : IDisposable
             var metadata = new JuceDspChainService();
             metadata.LoadCatalog();
             var catalogue = metadata.Catalog;
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             var type = catalogue.SingleOrDefault(m => m.Id == moduleId);
             Assert.SkipWhen(type is null, $"the native catalogue has no '{moduleId}'");
 
@@ -174,7 +174,7 @@ public sealed class RigFamilyEditorsUiPerfSmokeTests : IDisposable
             var metadata = new JuceDspChainService();
             metadata.LoadCatalog();
             var catalogue = metadata.Catalog;
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             var type = catalogue.SingleOrDefault(m => m.Id == "graphiceq");
             Assert.SkipWhen(type is null, "the native catalogue has no 'graphiceq'");
 

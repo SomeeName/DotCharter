@@ -1,4 +1,5 @@
 using DotCharter.Services.Editing.Collisions;
+using DotCharter.Tests.Services.Tempo;
 
 namespace DotCharter.Tests.Services.Editing.Collisions;
 
@@ -13,13 +14,7 @@ public class ChartSpacingEnforcerTests
         };
     }
 
-    private static List<BeatMarker> BuildBeats(int count)
-    {
-        var beats = new List<BeatMarker>();
-        for (var i = 0; i < count; i++)
-            beats.Add(new BeatMarker { Time = i * 500.0, Bpm = 120, IsMeasure = i % 4 == 0 });
-        return beats;
-    }
+    private static List<BeatMarker> BuildBeats(int count) => BeatGridFixtures.Even(count, markMeasures: true);
 
     [Fact]
     public void GetMinDistance_BeatFractionMode_ReturnsOneOverDivisor()

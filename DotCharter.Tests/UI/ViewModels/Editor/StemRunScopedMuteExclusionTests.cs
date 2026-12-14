@@ -13,7 +13,7 @@ namespace DotCharter.Tests.UI.ViewModels.Editor;
 ///         <c>StemMixerViewModel.OnTrackMuteChanged</c>, whose whole job is to
 ///         silence the OTHER side of the pair, and it does that through
 ///         <c>SetMutedSilently</c>, which calls <c>PersistOriginalMixMuted</c>. So
-///         <c>PlayModeViewModel.RestoreBackingTrackMutes</c> putting the guitar
+///         <c>RunSideEffects.Restore</c> putting the guitar
 ///         stem back at the end of a run wrote <c>OriginalMixMuted = true</c> into
 ///         the project — permanently, and saved.
 ///     </para>
@@ -42,7 +42,7 @@ public sealed class StemRunScopedMuteExclusionTests : IDisposable
         var guitar = ui.Snapshot(vm).Single(t => t.Name == "guitar");
         var master = ui.Snapshot(vm).Single(t => t.IsMasterMix);
 
-        // ApplyBackingTrackMutes → … → RestoreBackingTrackMutes.
+        // RunSideEffects.Apply → … → RunSideEffects.Restore.
         guitar.SetMutedForRun(true);
         guitar.SetMutedForRun(false);
 

@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Automation;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.UI;
 using DotCharter.UI.Controls;
@@ -49,7 +48,7 @@ public sealed class SongPhrasesSectionUiPerfSmokeTests
                 var view = new InspectorView { DataContext = inspector };
                 window = NarrowWidthLayout.NewWindow(600, 524, view);
                 window.Show();
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 // No Phrases tab: its name heads no tab, and the tabs are numbered without a gap.
                 var phrasesName = Loc("Inspector_Tab_Phrases");
@@ -67,14 +66,15 @@ public sealed class SongPhrasesSectionUiPerfSmokeTests
 
                 // The Song tab's cards (design D): Phrases is a page beside Sections and Tones,
                 // its button named by the card's title.
-                var song = tabs.Children.OfType<SongInspectorView>().Single();
+                // The Song tab's panel holds a layout slot that builds the classic view here; the classic cards are this test's subject.
+                var song = tabs.Children.OfType<Panel>().Single(p => p.Name == "SongTabPanel").GetVisualDescendants().OfType<SongInspectorView>().Single();
                 Assert.True(song.IsEffectivelyVisible, "the Song tab is not the visible panel");
                 var card = song.FindControl<ColumnFlowCard>("SongPhrasesCard")!;
                 var entry = Assert.Single(song.Cards.Pager.Buttons, b => AutomationProperties.GetName(b) == phrasesName);
 
                 // Its page button shows the card in the pager's column, every phrase a row that measures.
                 entry.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Contains(card, song.Cards.ShownCards);
                 Assert.True(card.Bounds is { Width: > 1, Height: > 1 }, $"the Phrases card laid out {card.Bounds}");
                 // #1104: Sections | Tones | Phrases is one tab bar, so the picked card is the only one shown.
@@ -92,7 +92,7 @@ public sealed class SongPhrasesSectionUiPerfSmokeTests
 
                 // The other tabs kept their meaning after the renumbering.
                 inspector.SelectedTabIndex = InspectorViewModel.ChordShapesTabIndex;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(tabs.Children.OfType<ShapesPanelView>().Single().IsEffectivelyVisible, "the Chord shapes index no longer shows Chord shapes");
             }
             finally
@@ -106,13 +106,4 @@ public sealed class SongPhrasesSectionUiPerfSmokeTests
         }, CancellationToken.None);
 
     private static string Loc(string key) => DotCharter.Localization.LocalizationService.Instance[key];
-
-    private static void Settle(Window window)
-    {
-        for (var pass = 0; pass < 3; pass++)
-        {
-            Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-            window.UpdateLayout();
-        }
-    }
 }

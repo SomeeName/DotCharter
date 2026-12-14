@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3NoteView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The v3 "Position & fingering" section body of a note: the board (Shift+click moves the note), then the string,
+         the fret and the length, the finger and the pick direction, as the design lists them. -->
+    <StackPanel x:Name="V3Note" Spacing="6">
+        <v3:InspectorV3Board x:Name="V3NoteBoard" RowHeight="26" State="{Binding Board}" PickCommand="{Binding PickCommand}"
+                             AutomationProperties.Name="{localization:Loc InspectorV2_Section_PositionFingering}" />
+        <Grid x:Name="V3NoteRows" ColumnDefinitions="72,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+            <TextBlock Text="{localization:Loc InspectorV2_Column_String}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+            <Border Grid.Column="1" Grid.ColumnSpan="3" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0">
+                <ItemsControl x:Name="V3NoteStrings" ItemsSource="{Binding Note.Strings}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="v2:SoundChoice">
+                            <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsSelected}" HorizontalAlignment="Stretch" Content="{Binding Caption}"
+                                    Command="{Binding ChooseCommand}" CommandParameter="{Binding Value}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <TextBlock Grid.Row="1" Text="{localization:Loc InspectorV2_Column_Fret}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+            <Border Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0">
+                <Grid x:Name="V3NoteFret" ColumnDefinitions="26,30,26">
+                    <Button Theme="{StaticResource V3Button}" Classes="st" Content="−" Command="{Binding Note.FretDownCommand}"
+                            IsEnabled="{Binding Note.CanFretDown}" AutomationProperties.Name="{localization:Loc InspectorV2_FretDown}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Note.Fret}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="st" Content="+" Command="{Binding Note.FretUpCommand}"
+                            IsEnabled="{Binding Note.CanFretUp}" AutomationProperties.Name="{localization:Loc InspectorV2_FretUp}" />
+                </Grid>
+            </Border>
+            <TextBlock x:Name="V3NoteLengthLabel" Grid.Row="1" Grid.Column="2" Margin="12,0,8,0" Text="{localization:Loc InspectorV2_Field_Length}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+            <Border x:Name="V3NoteLengthBox" Grid.Row="1" Grid.Column="3" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0">
+                <Grid x:Name="V3NoteLength" ColumnDefinitions="26,30,26">
+                    <Button Theme="{StaticResource V3Button}" Classes="st" Content="−" Command="{Binding Note.LengthDownCommand}"
+                            IsEnabled="{Binding Note.CanLengthDown}" AutomationProperties.Name="{localization:Loc InspectorV2_LengthDown}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Note.Length}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="st" Content="+" Command="{Binding Note.LengthUpCommand}"
+                            IsEnabled="{Binding Note.CanLengthUp}" AutomationProperties.Name="{localization:Loc InspectorV2_LengthUp}" />
+                </Grid>
+            </Border>
+            <TextBlock Grid.Row="3" Text="{localization:Loc InspectorV2_Column_Finger}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+            <Border Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0">
+                <ItemsControl x:Name="V3NoteFingers" ItemsSource="{Binding Note.Fingers}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="v2:SoundChoice">
+                            <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsSelected}" HorizontalAlignment="Stretch" Content="{Binding Caption}"
+                                    Command="{Binding ChooseCommand}" CommandParameter="{Binding Value}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <TextBlock Grid.Row="4" Text="{localization:Loc InspectorV2_Field_Pick}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+            <Border Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0">
+                <ItemsControl x:Name="V3NotePicks" ItemsSource="{Binding Note.Picks}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="v2:SoundChoice">
+                            <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsSelected}" HorizontalAlignment="Stretch" Content="{Binding Caption}"
+                                    Command="{Binding ChooseCommand}" CommandParameter="{Binding Value}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+        </Grid>
+    </StackPanel>
+</UserControl>

@@ -1,4 +1,4 @@
-using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI;
 
@@ -21,9 +21,9 @@ public sealed class PlayOverlayFactsTests
     [InlineData(0, 3)] // "GO" — the count is over, nothing un-lights
     public void TheBeatPipsFillAsTheCountRunsDown(int countdownValue, int expectedLit)
     {
-        var pips = PlayModeViewModel.BuildCountInPips(countdownValue);
+        var pips = CountInPip.Build(countdownValue);
 
-        Assert.Equal(PlayModeViewModel.CountdownSteps, pips.Count);
+        Assert.Equal(CountInPip.Steps, pips.Count);
         Assert.Equal(expectedLit, pips.Count(p => p.IsLit));
     }
 
@@ -35,7 +35,7 @@ public sealed class PlayOverlayFactsTests
     [InlineData(1)]
     public void TheLitPipsAreAContiguousPrefix(int countdownValue)
     {
-        var lit = PlayModeViewModel.BuildCountInPips(countdownValue).Select(p => p.IsLit).ToList();
+        var lit = CountInPip.Build(countdownValue).Select(p => p.IsLit).ToList();
         var firstDark = lit.IndexOf(false);
         if (firstDark < 0) return;
         Assert.All(lit.Skip(firstDark), on => Assert.False(on));
@@ -68,6 +68,25 @@ public sealed class PlayOverlayFactsTests
         Assert.True(new PausedRunFacts { HasRun = true, SectionLabel = "chorus" }.HasSection);
     }
 
+    /// <summary>The pause snapshot: the section the playhead is inside
+    /// (half-open, so a boundary belongs to the NEXT section), nothing before the
+    /// first marker, and the clock in m:ss.</summary>
+    [Fact]
+    public void Capture_PicksTheSectionUnderThePlayheadAndFormatsTheClock()
+    {
+        (string, double, double)[] sections = [("intro", 1_000, 5_000), ("verse", 5_000, 20_000)];
+
+        var atBoundary = PausedRunFacts.Capture(87.5, 12, 3400, sections, nowMs: 5_000, totalMs: 185_400);
+        Assert.True(atBoundary.HasRun);
+        Assert.Equal("verse", atBoundary.SectionLabel);
+        Assert.Equal("0:05", atBoundary.ElapsedLabel);
+        Assert.Equal("3:05", atBoundary.TotalLabel);
+
+        var beforeFirst = PausedRunFacts.Capture(0, 0, 0, sections, nowMs: 500, totalMs: 0);
+        Assert.False(beforeFirst.HasSection);
+        Assert.Equal("0:00", beforeFirst.TotalLabel);
+    }
+
     /// <summary>
     ///     Esc walks the pedalboard's three stacked layers down in the order
     ///     they were opened: the save modal, then the tone drawer, then the
@@ -78,13 +97,15 @@ public sealed class PlayOverlayFactsTests
     public void EscapeUnstacksTheBoardsLayersInOpeningOrder()
     {
         var body = ViewModelSource();
-        var start = body.IndexOf("public bool TryCloseOverlay()", StringComparison.Ordinal);
-        Assert.True(start > 0, "TryCloseOverlay moved — this guard is blind");
-        var chain = body.Substring(start, 2000);
+        var start = body.IndexOf("public bool TryClose()", StringComparison.Ordinal);
+        Assert.True(start > 0, "the rig's TryClose moved — this guard is blind");
+        var end = body.IndexOf("void OpenPedalboard()", start, StringComparison.Ordinal);
+        Assert.True(end > start, "OpenPedalboard no longer follows TryClose — repoint this guard");
+        var chain = body[start..end];
 
         var save = chain.IndexOf("IsSaveDialogOpen", StringComparison.Ordinal);
         var drawer = chain.IndexOf("IsBrowserOpen", StringComparison.Ordinal);
-        var board = chain.IndexOf("if (ToneRig.IsPedalboardOpen) {", StringComparison.Ordinal);
+        var board = chain.LastIndexOf("IsPedalboardOpen = false;", StringComparison.Ordinal);
 
         Assert.True(save > 0 && drawer > 0 && board > 0,
             "one of the three pedalboard layers is no longer handled by Esc");
@@ -92,19 +113,13 @@ public sealed class PlayOverlayFactsTests
         Assert.True(drawer < board, "the tone drawer must close before the board itself");
     }
 
-    /// <summary>
-    ///     The WHOLE view model, not just its root file. <c>PlayModeViewModel</c>
-    ///     is one class over many <c>PlayModeViewModel*.cs</c> partials, so
-    ///     reading a single one leaves this guard blind the moment
-    ///     <c>TryCloseOverlay</c> moves to a sibling — which it did.
-    /// </summary>
+    /// <summary>The rig's own Esc walk: Play Mode's <c>RunController.TryCloseOverlay</c>
+    /// reaches the rig's layers through <c>PlayModeToneRigViewModel.TryClose</c>.</summary>
     private static string ViewModelSource()
     {
-        var folder = UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "PlayMode"));
-        var files = UiSourceTree.GetFiles(folder, "PlayModeViewModel*.cs")
-            .OrderBy(f => f, StringComparer.Ordinal)
-            .ToArray();
-        Assert.True(files.Length > 0, "PlayModeViewModel*.cs moved — this guard is blind");
-        return string.Join("\n", files.Select(UiSourceTree.ReadAllText));
+        var path = UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "PlayMode",
+            "PlayModeToneRigViewModel.cs"));
+        Assert.True(File.Exists(path), "PlayModeToneRigViewModel.cs moved — this guard is blind");
+        return UiSourceTree.ReadAllText(path);
     }
 }

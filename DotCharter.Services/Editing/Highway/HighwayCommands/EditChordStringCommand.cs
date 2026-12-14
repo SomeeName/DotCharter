@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.State;
-using BendValue = DotCharter.Core.Domain.Guitar.BendValue;
 using Chord = DotCharter.Core.Domain.Guitar.Chord;
 using ChordNote = DotCharter.Core.Domain.Guitar.ChordNote;
 using GuitarNote = DotCharter.Core.Domain.Guitar.GuitarNote;
@@ -27,10 +26,12 @@ internal sealed class EditChordStringCommand : IHighwayEditCommand
     private readonly int _stringIndex;
     private readonly ObservableCollection<HandShape>? _syncedHandShapes;
     private readonly ChartProject? _project;
+    private readonly IChordNamingPolicy _policy;
 
     public EditChordStringCommand(
         ObservableCollection<GuitarNote> placedNotes,
         ObservableCollection<Chord> placedChords,
+        IChordNamingPolicy policy,
         Arrangement? arrangement,
         ChartProject? project,
         Chord chord,
@@ -38,6 +39,7 @@ internal sealed class EditChordStringCommand : IHighwayEditCommand
         Action? onPostExecute,
         ObservableCollection<HandShape>? syncedHandShapes = null)
     {
+        _policy = policy;
         _syncedHandShapes = syncedHandShapes;
         _placedNotes = placedNotes;
         _placedChords = placedChords;
@@ -82,28 +84,7 @@ internal sealed class EditChordStringCommand : IHighwayEditCommand
             return new RemoveChordsAction(_placedChords, new[] { _chord }, _onPostExecute);
         }
 
-        CollapsedNote = new GuitarNote
-        {
-            Position = _chord.Position,
-            StringIndex = remaining.StringIndex,
-            Sustain = remaining.Sustain,
-            Mute = remaining.Mute,
-            Hopo = remaining.Hopo,
-            Harmonic = remaining.Harmonic,
-            Vibrato = remaining.Vibrato,
-            VibratoStrength = remaining.VibratoStrength,
-            Tremolo = remaining.Tremolo,
-            LinkNext = remaining.LinkNext,
-            SlideTo = remaining.SlideTo,
-            UnpitchedSlide = remaining.UnpitchedSlide,
-            BassPicking = remaining.BassPicking,
-            GraceFret = remaining.GraceFret,
-            BendValues = new ObservableCollection<BendValue>(remaining.BendValues.Select(b => b.Clone()).ToList()),
-            Accent = _chord.Accent,
-            Ignore = _chord.Ignore,
-            PassOtherNotes = _chord.PassOtherNotes,
-            Fret = remaining.Fret
-        };
+        CollapsedNote = SoundConversion.ToGuitarNote(remaining, _chord);
         Outcome = EditChordStringOutcome.CollapsedChordToNote;
 
         return new CompositeAction(new IChartAction[]
@@ -145,5 +126,5 @@ internal sealed class EditChordStringCommand : IHighwayEditCommand
     ///     would pin it as template drift). The rule lives in
     ///     <see cref="ChordReshapeAction" />, shared with the placement path.
     /// </summary>
-    private IChartAction BuildReshapeAction(Chord oldState, Chord newState) => ChordReshapeAction.Build(_placedChords, _arrangement, _project, _chord, oldState, newState, _onPostExecute, _syncedHandShapes);
+    private IChartAction BuildReshapeAction(Chord oldState, Chord newState) => ChordReshapeAction.Build(_policy, _placedChords, _arrangement, _project, _chord, oldState, newState, _onPostExecute, _syncedHandShapes);
 }

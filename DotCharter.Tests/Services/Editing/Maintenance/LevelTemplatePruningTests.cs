@@ -23,7 +23,7 @@ public sealed class LevelTemplatePruningTests
     {
         var h = Prepared(out var barre, beats: [0]);
         var live = h.State.ActiveArrangement!;
-        Assert.True(h.Maintenance.GenerateLevels(ElevenLevels));
+        Assert.True(h.Maintenance.GenerateLevels(ElevenLevels).Succeeded);
         Assert.Equal(3, live.ChordTemplates.Count);
         Assert.All(live.ChordTemplates.Skip(1), t => Assert.Equal("", t.Name));
         h.History.Clear();
@@ -53,7 +53,7 @@ public sealed class LevelTemplatePruningTests
     {
         var h = Prepared(out var barre, beats: [0]);
         var live = h.State.ActiveArrangement!;
-        Assert.True(h.Maintenance.GenerateLevels(ElevenLevels));
+        Assert.True(h.Maintenance.GenerateLevels(ElevenLevels).Succeeded);
         var oldReduced = live.ChordTemplates.Skip(1).ToList();
         Assert.Equal(2, oldReduced.Count);
 
@@ -80,7 +80,7 @@ public sealed class LevelTemplatePruningTests
         var project = h.State.ActiveProject!;
         var before = ChartProjectCloner.Clone(project);
 
-        Assert.True(h.Maintenance.GenerateLevels(ElevenLevels));
+        Assert.True(h.Maintenance.GenerateLevels(ElevenLevels).Succeeded);
 
         // The barre lost its last chord but carries a name: the charter's, not the operation's.
         Assert.True(ChordTemplateCollectionOps.ContainsInstance(live.ChordTemplates, barre));
@@ -108,7 +108,7 @@ public sealed class LevelTemplatePruningTests
     {
         var h = Prepared(out var barre, beats: [0, 4]);
         var live = h.State.ActiveArrangement!;
-        Assert.True(h.Maintenance.GenerateLevels(ElevenLevels));
+        Assert.True(h.Maintenance.GenerateLevels(ElevenLevels).Succeeded);
         var twoStrings = TemplateAt(live, 5, 4);
         var threeStrings = TemplateAt(live, 6, 4);
         Assert.Equal(2, twoStrings.Frets.Count);
@@ -150,7 +150,7 @@ public sealed class LevelTemplatePruningTests
             ChordNotes = { new ChordNote { StringIndex = 0, Fret = 8 }, new ChordNote { StringIndex = 1, Fret = 10 } }
         });
         live.NotationVoices.Add(voice);
-        Assert.True(h.Maintenance.GenerateLevels(ElevenLevels));
+        Assert.True(h.Maintenance.GenerateLevels(ElevenLevels).Succeeded);
         var reduced = live.ChordTemplates.Where(t => t.Id > voiceOnly.Id).ToList();
         Assert.Equal(2, reduced.Count);
 

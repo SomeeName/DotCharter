@@ -122,6 +122,7 @@ public class RscpArrangementParser
         var arr = new Arrangement
         {
             Name = arrNode.Attribute("name")?.Value ?? aType.ToString(),
+            Id = AttributeOrEmpty(arrNode, "id"),
             ArrangementType = aType,
             Subtype = aSub,
             Capo = int.TryParse(arrNode.Attribute("capo")?.Value, CultureInfo.InvariantCulture, out var capo)
@@ -484,6 +485,10 @@ public class RscpArrangementParser
             StringIndex = ParseStringIndex(noteNode, stringCount),
             Fret = ParseIntAttribute(noteNode, "fret", 0),
             Accent = noteNode.Attribute("accent")?.Value == "T",
+            Staccato = noteNode.Attribute("staccato")?.Value == "T",
+            SlideIn = RscpSlideIn.Parse(noteNode.Attribute(RscpSlideIn.Attribute)?.Value),
+            SlideInFret = RscpSlideIn.ParseFret(noteNode.Attribute(RscpSlideIn.FretAttribute)?.Value),
+            LeftHandTap = noteNode.Attribute("leftHandTap")?.Value == "T",
             Ignore = noteNode.Attribute("ignore")?.Value == "T",
             IgnoreDerived = noteNode.Attribute("ignDer")?.Value == "T",
             PassOtherNotes = noteNode.Attribute("crazy")?.Value == "T"
@@ -511,6 +516,7 @@ public class RscpArrangementParser
         note.Tremolo = noteNode.Attribute("tremolo")?.Value == "T";
         note.LinkNext = noteNode.Attribute("linkNext")?.Value == "T";
         note.UnpitchedSlide = noteNode.Attribute("unpitchedSlide")?.Value == "T";
+        note.PickScrape = noteNode.Attribute("pickScrape")?.Value == "T";
         if (int.TryParse(noteNode.Attribute("slideTo")?.Value, CultureInfo.InvariantCulture, out var st)) note.SlideTo = st;
 
         var bendValuesStr = noteNode.Attribute("bendValues")?.Value;
@@ -538,6 +544,7 @@ public class RscpArrangementParser
             SplitIntoNotes = chordNode.Attribute("splitIntoNotes")?.Value == "T",
             ForceNoNotes = chordNode.Attribute("forceNoNotes")?.Value == "T",
             Accent = chordNode.Attribute("accent")?.Value == "T",
+            Staccato = chordNode.Attribute("staccato")?.Value == "T",
             Ignore = chordNode.Attribute("ignore")?.Value == "T",
             IgnoreDerived = chordNode.Attribute("ignDer")?.Value == "T",
             PassOtherNotes = chordNode.Attribute("crazy")?.Value == "T"
@@ -592,12 +599,17 @@ public class RscpArrangementParser
         chordNote.Hopo = ParseHopo(chordNoteNode.Attribute("hopo")?.Value);
         chordNote.Harmonic = ParseHarmonic(chordNoteNode.Attribute("harmonic")?.Value);
         chordNote.Accent = chordNoteNode.Attribute("accent")?.Value == "T";
+        chordNote.Staccato = chordNoteNode.Attribute("staccato")?.Value == "T";
+        chordNote.SlideIn = RscpSlideIn.Parse(chordNoteNode.Attribute(RscpSlideIn.Attribute)?.Value);
+        chordNote.SlideInFret = RscpSlideIn.ParseFret(chordNoteNode.Attribute(RscpSlideIn.FretAttribute)?.Value);
+        chordNote.LeftHandTap = chordNoteNode.Attribute("leftHandTap")?.Value == "T";
         chordNote.ExplicitSustain = chordNoteNode.Attribute("expSus")?.Value == "T";
         chordNote.Vibrato = chordNoteNode.Attribute("vibrato")?.Value == "T";
         chordNote.VibratoStrength = ParseIntAttribute(chordNoteNode, "vibratoStrength", 0);
         chordNote.Tremolo = chordNoteNode.Attribute("tremolo")?.Value == "T";
         chordNote.LinkNext = chordNoteNode.Attribute("linkNext")?.Value == "T";
         chordNote.UnpitchedSlide = chordNoteNode.Attribute("unpitchedSlide")?.Value == "T";
+        chordNote.PickScrape = chordNoteNode.Attribute("pickScrape")?.Value == "T";
         if (int.TryParse(chordNoteNode.Attribute("slideTo")?.Value, CultureInfo.InvariantCulture, out var cst)) chordNote.SlideTo = cst;
 
         var bendValuesStr = chordNoteNode.Attribute("bendValues")?.Value;
@@ -634,6 +646,8 @@ public class RscpArrangementParser
     /// </summary>
     private static int ParseStringIndex(XElement element, int stringCount)
         => Math.Clamp(ParseIntAttribute(element, "string", 0), 0, Math.Max(0, stringCount - 1));
+
+    private static string AttributeOrEmpty(XElement element, string name) => element.Attribute(name)?.Value ?? "";
 
     private static int ParseIntAttribute(XElement element, string name, int defaultValue)
     {

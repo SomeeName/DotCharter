@@ -3,6 +3,7 @@
           xmlns:viewModels="using:DotCharter.UI.ViewModels.Shell"
           xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
           xmlns:converters="using:DotCharter.UI.Converters"
+          xmlns:editor="clr-namespace:DotCharter.Presentation.Screens.Editor;assembly=DotCharter.Presentation"
           x:Class="DotCharter.UI.Views.Shell.Menus.ArrangementsMenu"
           x:DataType="viewModels:MainWindowViewModel"
           Classes="FireMenuTop" Header="{localization:Loc Menu_Arrangements}">
@@ -21,12 +22,29 @@
     <Separator />
     <MenuItem Header="{localization:Loc Menu_CopyStructure}"
               AutomationProperties.Name="{localization:Loc Menu_CopyStructureToArrangements}"
-              Command="{Binding CopyStructureToOtherArrangementsCommand}"
+              Command="{Binding EditCommands.CopyStructureToOtherArrangementsCommand}"
               ToolTip.Tip="{localization:Loc Menu_CopyStructureToArrangements_Tip}" />
+    <MenuItem Header="{localization:Loc Menu_CopyStructureFit}" ToggleType="CheckBox"
+              IsChecked="{Binding Project.FitCopiedStructure, Mode=TwoWay}"
+              ToolTip.Tip="{localization:Loc Menu_CopyStructureFit_Tip}" />
     <MenuItem Header="{localization:Loc Menu_ArrangementSync}"
               Command="{Binding ShellDialogs.OpenArrangementSyncDialogCommand}"
               ToolTip.Tip="{localization:Loc ArrangementSync_Subtitle}" />
+    <MenuItem Header="{localization:Loc Menu_ConvertTuning}"
+              AutomationProperties.Name="{localization:Loc Menu_ConvertTuning}"
+              ToolTip.Tip="{localization:Loc Menu_ConvertTuning_Tip}"
+              ItemsSource="{Binding ShellDialogs.ConvertTuning.Targets}">
+        <MenuItem.ItemContainerTheme>
+            <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"
+                          x:DataType="editor:ConvertTuningTarget">
+                <Setter Property="Header" Value="{Binding Label}" />
+                <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+                <Setter Property="Command" Value="{Binding Command}" />
+            </ControlTheme>
+        </MenuItem.ItemContainerTheme>
+    </MenuItem>
     <Separator />
+    <MenuItem Header="{localization:Loc Menu_UpdateTab}" Command="{Binding Imports.UpdateTabCommand}" />
     <MenuItem Header="{localization:Loc Menu_ArrangementSettings}"
               Command="{Binding ShellDialogs.OpenArrangementSettingsCommand}">
         <MenuItem.Icon>
@@ -50,7 +68,7 @@
         </MenuItem>
         <Separator />
         <MenuItem Header="{localization:Loc Menu_InsertVocalAtPlayhead}"
-                  Command="{Binding InsertVocalAtPlayheadCommand}"
+                  Command="{Binding ChordTools.InsertVocalAtPlayheadCommand}"
                   InputGesture="{Binding ProjectState.Keybinds.InsertVocalAtPlayhead, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}" />
         <MenuItem Header="{localization:Loc Menu_VocalTrackSettings}"
                   Command="{Binding ShellDialogs.OpenVocalTrackSettingsCommand}">

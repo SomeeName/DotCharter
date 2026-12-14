@@ -34,6 +34,11 @@ public sealed class NoteRule : IArrangementRule
                 CheckTechniques(context, issues, note, timeMs, sustainMs);
                 CheckHopo(context, issues, level, i, timeMs);
                 CheckSlideFingering(context, issues, level, note, timeMs);
+                if (note.SlideIn != SlideInDirection.None)
+                {
+                    issues.Add(ArrangementIssues.Note(ArrangementIssueType.LeftoverSlideIn, note, timeMs,
+                        "Validation_NoteLeftoverSlideIn"));
+                }
             }
         }
     }

@@ -107,7 +107,7 @@ public sealed class SongOverviewToneRenameTests
         var state = new ProjectState();
         var history = new HistoryService(logger);
         return (new SongOverviewViewModel(state, history, logger, FakeLocalization.English(),
-            DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy), history, state);
+            DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy, DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Presentation.Dialogs.IDialogs>().Proxy), history, state);
     }
 
     /// <summary>Steps 1–2 of the issue: a designed tone, Lead's Base tone and Tone A, one tone change.</summary>

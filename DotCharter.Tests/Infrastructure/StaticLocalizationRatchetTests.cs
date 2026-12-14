@@ -47,6 +47,10 @@ public sealed class StaticLocalizationRatchetTests
         "DotCharter.UI/App.axaml.cs",
         "DotCharter.RigLab/App.axaml.cs",
         "DotCharter.RigLab/RigLabHost.cs",
+        // The gallery builds the real Inspector v2 view model over fakes, outside any container.
+        "DotCharter.UI.Gallery/Pages/Inspector/InspectorV2Pages.cs",
+        // The Mixer redesign study builds its fake view models outside any container, in the language the gallery shows.
+        "DotCharter.UI.Gallery/Pages/Mixer/MixerRedesignPages.cs",
     ];
 
     private static readonly Allowance[] Remaining =
@@ -269,7 +273,7 @@ public sealed class StaticLocalizationRatchetTests
             // A use needs the type's name in the file itself: the static instance by its
             // name, an alias or a `using static` by the directive naming it. A file without
             // the word counts 0, so it is not parsed.
-            var source = File.ReadAllText(file);
+            var source = RepoSnapshot.ReadAllText(file);
             if (!source.Contains("LocalizationService", StringComparison.Ordinal))
             {
                 continue;
@@ -376,7 +380,7 @@ public sealed class StaticLocalizationRatchetTests
                 continue;
             }
 
-            foreach (var file in Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
                 if (!relative.Contains("/bin/", StringComparison.Ordinal) && !relative.Contains("/obj/", StringComparison.Ordinal))

@@ -1,7 +1,11 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DotCharter.Localization;
 using DotCharter.Services.Ai.Generate;
+using DotCharter.Services.Audio.LivePlay;
+using DotCharter.Services.State;
 using DotCharter.Tone.Audio.Dsp.Tones;
 using DotCharter.Tone.Audio.Tonelab;
 using DotCharter.Tone.Diagnostics;
@@ -23,8 +27,11 @@ namespace DotCharter.Services.Audio.Coordination;
 ///         <item>When the preview stops (off, a Play Mode run taking the rig, close) the game's
 ///         tone is restored and the route let go. A session that ends while chosen falls back to
 ///         the rig and says so (<see cref="Notice" />).</item>
-///         <item>No lookahead: a switch reaches the game after the coordinator's apply, the
-///         preview's debounce and the game's own tone tick (see the tonelab guide).</item>
+///         <item>The next tone goes to the game <see cref="GameToneLookahead.LeadMs" /> before its
+///         change (the playhead ticks drive a <see cref="GameToneLookahead" />), because the game
+///         takes about that long at the least to send, build and play it. A seek, a loop wrap, a
+///         stop or a moved tone change asks again for the tone at the playhead, so a tone sent
+///         early never stays on the game when its change is not coming.</item>
 ///     </list>
 /// </summary>
 public sealed class EditorRocksmithTonePreview : ObservableObject, IDisposable
@@ -44,17 +51,36 @@ public sealed class EditorRocksmithTonePreview : ObservableObject, IDisposable
     private string _notice = "";
     private bool _disposed;
     private volatile bool _startRequested;
+    private readonly ProjectState _state;
+    private readonly PropertyChangedEventHandler _onStateChanged;
+    private readonly GameToneLookahead _lookahead = new();
+    private readonly Func<double> _clockMs;
+    private readonly ITonelabScheduler _stallScheduler;
+    private IDisposable? _stallTimer;
+    private string? _sentKey;
+    private RsTone? _sentTone;
+    private bool _early;
 
     public EditorRocksmithTonePreview(RsTonePlaybackCoordinator tones, ITonelabSession session, ILocalizationService loc,
         IAppLogger logger, IUiDispatcher? ui)
         : this(tones, session, loc, logger, ui,
-            new TonelabTonePreview(session, Validate, new TonelabToneFiles(), TimerTonelabScheduler.Instance, logger))
+            new TonelabTonePreview(session, Validate, new TonelabToneFiles(), TimerTonelabScheduler.Instance, logger),
+            Stopwatch.GetTimestamp, TimerTonelabScheduler.Instance)
     {
     }
 
+    /// <summary>
+    ///     The test seam: <c>clock</c> times the playhead ticks in <see cref="Stopwatch" /> ticks, and
+    ///     <c>stallScheduler</c> runs the stopped-playback check after a tone was sent early.
+    /// </summary>
     internal EditorRocksmithTonePreview(RsTonePlaybackCoordinator tones, ITonelabSession session, ILocalizationService loc,
-        IAppLogger logger, IUiDispatcher? ui, TonelabTonePreview inGame)
+        IAppLogger logger, IUiDispatcher? ui, TonelabTonePreview inGame, Func<long> clock, ITonelabScheduler stallScheduler)
     {
+        _state = tones.ProjectState;
+        _clockMs = () => clock() * 1000.0 / Stopwatch.Frequency;
+        _stallScheduler = stallScheduler;
+        _onStateChanged = OnStateChanged;
+        _state.PropertyChanged += _onStateChanged;
         _tones = tones;
         _session = session;
         _loc = loc;
@@ -82,11 +108,10 @@ public sealed class EditorRocksmithTonePreview : ObservableObject, IDisposable
     /// <summary>Why Rocksmith cannot be chosen, as a resx key; empty while it can.</summary>
     public string UnavailableReasonKey =>
         IsAvailable ? ""
-        : _session.State == TonelabSessionState.Starting ? (_session.LaunchAttempt > 1 ? "Dialog_Tones_InGameStartingRetry" : "Dialog_Tones_InGameStarting")
+        : _session.State == TonelabSessionState.Starting ? (_session.LaunchAttempt <= 1 ? "Dialog_Tones_InGameStarting"
+            : _session.RestartingAfterExit ? "Dialog_Tones_InGameStartingAgain" : "Dialog_Tones_InGameStartingRetry")
         : _session.LastStatus?.Result is { Outcome: TonelabOutcome.UnsupportedVersion } ? "Dialog_Tones_InGameVersion"
-        : _session.LastLaunchFailure == GameToneLaunchFailure.SteamNotRunning ? "Dialog_Tones_InGameSteamNotRunning"
-        : _session.LastLaunchFailure == GameToneLaunchFailure.StartTimedOut ? "Dialog_Tones_InGameStartTimedOut"
-        : _session.LastLaunchFailure != GameToneLaunchFailure.None ? "Dialog_Tones_InGameLaunchFailed"
+        : GameToneLaunchFailureText.ResourceKey(_session.LastLaunchFailure) is { } failed ? failed
         : CanStart ? "Toolbar_TonePreviewRocksmith_Start"
         : "Toolbar_TonePreviewRocksmith_NotConnected";
 
@@ -104,7 +129,7 @@ public sealed class EditorRocksmithTonePreview : ObservableObject, IDisposable
                 "" => _loc["Toolbar_TonePreviewRocksmith_Tip"],
                 "Dialog_Tones_InGameVersion" => string.Format(CultureInfo.CurrentCulture, _loc[reason],
                     _session.LastStatus?.Result.Detail, "v" + TonelabProtocol.Version),
-                "Dialog_Tones_InGameStartingRetry" => string.Format(CultureInfo.CurrentCulture, _loc[reason], _session.LaunchAttempt,
+                "Dialog_Tones_InGameStartingRetry" or "Dialog_Tones_InGameStartingAgain" => string.Format(CultureInfo.CurrentCulture, _loc[reason], _session.LaunchAttempt,
                     _session.MaxLaunchAttempts),
                 _ => _loc[reason]
             };
@@ -155,6 +180,7 @@ public sealed class EditorRocksmithTonePreview : ObservableObject, IDisposable
         lock (_gate)
         {
             _isChosen = rocksmith;
+            ResetLookaheadLocked();
             if (!rocksmith) _inGame.Stop();
             else if (_tones.IsPreviewing) SendLocked(_tones.CurrentToneName);
         }
@@ -174,6 +200,7 @@ public sealed class EditorRocksmithTonePreview : ObservableObject, IDisposable
         if (_disposed) return;
         lock (_gate)
         {
+            ResetLookaheadLocked();
             if (_isChosen && _tones.IsPreviewing) SendLocked(_tones.CurrentToneName);
         }
     }
@@ -229,10 +256,12 @@ public sealed class EditorRocksmithTonePreview : ObservableObject, IDisposable
         _tones.ActiveToneChanged -= _onToneApplied;
         _tones.DrivingStopped -= _onDrivingStopped;
         _session.StateChanged -= _onSessionChanged;
+        _state.PropertyChanged -= _onStateChanged;
         _inGame.Completed -= OnCompleted;
         lock (_gate)
         {
             _isChosen = false;
+            ResetLookaheadLocked();
             _inGame.Dispose();
         }
     }
@@ -244,20 +273,84 @@ public sealed class EditorRocksmithTonePreview : ObservableObject, IDisposable
         if (info.SongIdentity is not null) return;   // a Play Mode run's package tone, not the editor's
         lock (_gate)
         {
-            if (_isChosen && _tones.IsPreviewing) SendLocked(info.ToneName);
+            if (!_isChosen || !_tones.IsPreviewing) return;
+            // The next tone already went early: the current one again (an edit's re-apply, a level
+            // glide) would only take it back for the last moments before its change.
+            if (_early && !string.Equals(info.ToneName, _sentKey, StringComparison.OrdinalIgnoreCase)) return;
+            SendLocked(info.ToneName);
         }
     }
 
     private void OnDrivingStopped()
     {
-        lock (_gate) _inGame.Stop();
+        lock (_gate)
+        {
+            ResetLookaheadLocked();
+            _inGame.Stop();
+        }
     }
 
     private void SendLocked(string key)
     {
         if (string.IsNullOrWhiteSpace(key)) return;
-        if (_projectTones.TryGetValue(key.Trim(), out var tone)) _inGame.Apply(tone);
-        else _logger.Info(AppLogCategory.Audio, $"tonelab: the editor preview has no tone body for '{key}'; the game keeps its tone.");
+        if (_projectTones.TryGetValue(key.Trim(), out var tone))
+        {
+            _sentKey = key;
+            _sentTone = tone;
+            _inGame.Apply(tone);
+        }
+        else
+        {
+            _logger.Info(AppLogCategory.Audio, $"tonelab: the editor preview has no tone body for '{key}'; the game keeps its tone.");
+        }
+    }
+
+    // A playhead tick (up to 60 Hz, allocation-free unless the game's tone has to change).
+    private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!string.Equals(e.PropertyName, nameof(ProjectState.CurrentTimeMs), StringComparison.Ordinal)) return;
+        if (!_isChosen || _disposed) return;
+        lock (_gate)
+        {
+            if (!_isChosen || !_tones.IsPreviewing || _tones.ActiveSchedule is not { } schedule) return;
+            Follow(_lookahead.Observe(_clockMs(), _state.CurrentTimeMs, schedule, RepeatingLoop()));
+        }
+    }
+
+    // The stall timer: no tick since the early send may mean the playback stopped before the change.
+    private void OnStallCheck()
+    {
+        lock (_gate)
+        {
+            _stallTimer = null;
+            if (_disposed || !_isChosen || !_tones.IsPreviewing || _tones.ActiveSchedule is not { } schedule) return;
+            Follow(_lookahead.Idle(_clockMs(), schedule, RepeatingLoop()));
+        }
+    }
+
+    /// <summary>Sends the planned tone when it is not the one last sent, and watches for a stop while it is early.</summary>
+    private void Follow(GameToneTarget target)
+    {
+        _early = target.Early;
+        if (target.Early) _stallTimer ??= _stallScheduler.Schedule(TimeSpan.FromMilliseconds(GameToneLookahead.StallMs), OnStallCheck);
+        var sameKey = string.Equals(target.ToneKey, _sentKey, StringComparison.OrdinalIgnoreCase);
+        if (sameKey && _projectTones.TryGetValue(target.ToneKey.Trim(), out var tone) && ReferenceEquals(tone, _sentTone)) return;
+        if (target.Early)
+            _logger.Info(AppLogCategory.Audio, $"tonelab: sending '{target.ToneKey}' {GameToneLookahead.LeadMs:0} ms before its tone change.");
+        SendLocked(target.ToneKey);
+    }
+
+    private LivePlayLoop? RepeatingLoop() =>
+        _state.LoopEnabled && !_state.LoopIsAudition ? _state.LoopRegion : null;
+
+    private void ResetLookaheadLocked()
+    {
+        _lookahead.Reset();
+        _early = false;
+        _stallTimer?.Dispose();
+        _stallTimer = null;
+        _sentKey = null;
+        _sentTone = null;
     }
 
     private void OnSessionChanged()
@@ -276,6 +369,7 @@ public sealed class EditorRocksmithTonePreview : ObservableObject, IDisposable
             lock (_gate)
             {
                 _isChosen = false;
+                ResetLookaheadLocked();
                 _inGame.Stop();
             }
 

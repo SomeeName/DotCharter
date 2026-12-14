@@ -1,3 +1,5 @@
+using DotCharter.Core.Linking;
+
 namespace DotCharter.Services.Editing.Validation.Rules;
 
 /// <summary>
@@ -46,10 +48,19 @@ namespace DotCharter.Services.Editing.Validation.Rules;
 /// </summary>
 public sealed class PhraseAnchorRule : IArrangementRule
 {
+    private readonly IConfigurationService? _config;
+
+    public PhraseAnchorRule()
+    {
+    }
+
+    public PhraseAnchorRule(IConfigurationService config) => _config = config;
+
     public void Validate(ArrangementValidationContext context, ICollection<ArrangementIssue> issues)
     {
         var arr = context.Arrangement;
         var beats = context.Beats;
+        var spacing = _config == null ? SpacingGap.AppDefault : ChartSpacingEnforcer.SpacingGapOf(_config.LoadAppConfig());
 
         // BOTH phrase stores — see PhraseMarkers. Keying on EventPoint alone
         // finds zero phrases in any imported chart, so the rule would silently
@@ -95,7 +106,8 @@ public sealed class PhraseAnchorRule : IArrangementRule
                 var covered = level.Anchors.Any(a => a.Position >= start && a.Position <= firstSound.Value);
                 if (covered) continue;
 
-                var inherited = context.ActiveAnchor(level, firstSound.Value);
+                // The chart's own anchors only, as E06 always read them: the export's implied copies are what this rule is about.
+                var inherited = context.ChartActiveAnchor(level, firstSound.Value);
                 var suffix = inherited == null
                     ? new IssueTextRef("Validation_AnchorMissingAtPhraseStart_NoAnchor")
                     : new IssueTextRef("Validation_AnchorMissingAtPhraseStart_Inherited", [inherited.Fret]);
@@ -104,7 +116,7 @@ public sealed class PhraseAnchorRule : IArrangementRule
                     ArrangementIssueType.AnchorMissingAtPhraseStart,
                     "Validation_AnchorMissingAtPhraseStart",
                     start.GetPositionMs(beats),
-                    anchor: inherited, args: [phrases[i].Name, suffix]));
+                    anchor: inherited, args: [phrases[i].Name, suffix], spacing: spacing));
             }
         }
     }

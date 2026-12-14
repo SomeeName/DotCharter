@@ -78,6 +78,7 @@ public sealed class MirrorRocksmithStarter : IRocksmithStarter
         }
 
         MirrorRoot = mirror.Root;
+        if (mirror.CacheNote.Length > 0) _logger?.Info(AppLogCategory.Audio, $"tonelab mirror: cache.psarc -> {mirror.CacheNote}");
         if (!_steamRunning())
         {
             return Task.FromResult(RocksmithStart.Refused(GameToneLaunchFailure.SteamNotRunning, "Steam is not running; start Steam first"));

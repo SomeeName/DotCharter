@@ -58,7 +58,7 @@ public sealed class GpxContainerTests
         File.WriteAllBytes(path, compressed ? Bcfz(fileSystem) : fileSystem);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var track = Assert.Single(importer.GetAvailableTracks(path));
             Assert.Equal("Bass", track.Name);
 

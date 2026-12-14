@@ -70,7 +70,7 @@ public sealed class GpMeterGridImportTests
         var path = format == "gpif" ? WriteGpif() : WriteGp5();
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var result = importer.ImportTracksWithMetadata(path, [.. importer.GetAvailableTracks(path).Select(t => t.Id)],
                 settings);
             var beats = GpBeatMapBuilder.Build(result.Metadata, 120, 0, settings?.ImportTimeSignatures ?? true);
@@ -125,7 +125,7 @@ public sealed class GpMeterGridImportTests
         var again = Path.Combine(Path.GetTempPath(), $"dotcharter-meter-rt-{Guid.NewGuid():N}.gp");
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var first = importer.ImportTracksWithMetadata(path, [.. importer.GetAvailableTracks(path).Select(t => t.Id)]);
             var arrangement = Assert.Single(first.Arrangements);
             var beats = GpBeatMapBuilder.Build(first.Metadata, 120, 0);

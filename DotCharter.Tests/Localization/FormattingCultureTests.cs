@@ -201,7 +201,7 @@ public sealed class FormattingCultureTests
             var row = PlaySongItem.FromProject(@"C:\songs\a.rscp", false, LocalizationService.Instance);
             row.ApplyStats(new SongPlayStats("song", "Lead:Lead", SessionCount: 3, BestScore: 1000,
                 BestAccuracy: 0.999, MasteryPercent: 50, LetterGrade.A, DateTime.UtcNow, "Song"));
-            var getReady = PlayModeViewModel.FormatAccuracy(0.999);
+            var getReady = GetReadyViewModel.FormatAccuracy(0.999);
 
             Assert.Equal(row.AccuracyLabel, getReady);
             Assert.Contains("99,9", getReady, StringComparison.Ordinal);

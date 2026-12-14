@@ -22,6 +22,8 @@ internal static class LyricPooledPath
         {
             if (syllable.TokenCount == 0) continue;
             var first = syllable.TokenStart;
+            // A line either path left out stays as the blend has it; the aligner places it on its own.
+            if (blended.Tokens[first].IsSkipped || pooled.Tokens[first].IsSkipped) continue;
             if (Math.Abs(blended.Tokens[first].StartFrame - pooled.Tokens[first].StartFrame) <= limit) continue;
             for (var t = first; t < first + syllable.TokenCount; t++) spans[t] = pooled.Tokens[t];
         }

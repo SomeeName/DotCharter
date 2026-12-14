@@ -13,14 +13,21 @@ A chord is not a note, so each verb has an assigned meaning:
 |---|---|---|
 | fret ±1 / ±12 / `SetFret` | its `Fret` | **per-string via the mask** |
 | mute, HOPO, harmonic, bass picking, vibrato, tremolo, link-next | its own field | **per-string via the mask** |
-| accent, ignore, pass-other-notes | its own field | **whole chord** — `Chord.Accent`/`Ignore`/`PassOtherNotes` |
+| accent, ignore, pass-other-notes | its own field | **whole chord** — `Chord.Accent`/`Ignore`/`PassOtherNotes`; ignore also sets every string's `Ignore` to the same value |
 | string up / down | clamped ±1 lane | **whole shape** — every chord note moves, or none does |
 
 Why those three are whole-chord: `Chord.Accent`/`Ignore` are the fields the
 exporters read and the only ones the inspector's "Whole chord" row exposes
 (`.eof` rolls per-string accent up anyway and GP drops it), and `ChordNote` has
-no `PassOtherNotes` at all. Writing the per-string variants from a keybind would
-create state no visible control can show.
+no `PassOtherNotes` at all. Accent writes only the chord flag.
+
+Ignore on the whole chord writes the chord flag AND every string's flag to the
+same value, and clears the enforcer's derived mark (`Chord.AuthorWholeIgnore`).
+The Technique tab shows each string's own Ignore, so a toggle that changed only
+the chord flag looked like nothing happened and the charter pressed again. The
+keyboard verbs (single and group), the Inspector's whole-chord chip and the bulk
+apply all go through it; one undo step restores both levels. A per-string chip
+still sets only its own string. (`ChordKeyboardMutationTests`, `ChordWholeIgnoreTests`)
 
 Why string moves are all-or-nothing: clamping per string (what the note path
 does) would stack two chord notes on one lane, which the model, the renderers
@@ -261,8 +268,8 @@ means.
 
 ## Two-fret octave and power chord fingering (Edit ▸ Chord, #498, #511)
 
-`ToggleOctaveFingering` → `ChartMaintenanceService.ToggleTwoFretOctaveFingering`, and
-`TogglePowerChordFingering` → `ChartMaintenanceService.TogglePowerChordFingering`, both over
+`ToggleOctaveFingering` → `ChordEditingMaintenance.ToggleTwoFretOctaveFingering`, and
+`TogglePowerChordFingering` → `ChordEditingMaintenance.TogglePowerChordFingering`, both over
 `Services/Editing/Fixing/TwoFretPairFingering`. Each switches every template of its pair in the
 ACTIVE arrangement between `1·4` and `1·3`: the first press makes a mixed arrangement all the
 fingering the suggester does NOT give (`1·3` for an octave, `1·4` for a power chord), and the

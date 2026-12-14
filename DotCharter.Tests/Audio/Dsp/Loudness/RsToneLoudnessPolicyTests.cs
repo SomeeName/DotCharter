@@ -1,4 +1,5 @@
 using DotCharter.Tone.Audio.Dsp.Loudness;
+using DotCharter.Tone.Audio.Dsp.Tones;
 
 namespace DotCharter.Tests.Audio.Dsp.Loudness;
 
@@ -33,26 +34,41 @@ public sealed class RsToneLoudnessPolicyTests
     }
 
     [Fact]
-    public void Intent_IsTheVolumeAgainstTheSongsMedian_Clamped()
+    public void Intent_IsTheMedianAgainstTheVolume_Clamped_SoMoreNegativeIsLouder()
     {
-        // The stock pair plus a hot outlier: median -18.6.
+        // The stock pair plus a quiet-number outlier: median -18.6. In the game a more
+        // negative Volume is LOUDER (confirmed by ear in the game), so it asks for more gain.
         var intents = RsToneLoudnessPolicy.IntentOffsetsDb([-19.5f, -18.6f, -10f]);
-        Assert.Equal(-0.9f, intents[0], 4);
+        Assert.Equal(0.9f, intents[0], 4);
         Assert.Equal(0f, intents[1], 4);
-        Assert.Equal(RsToneLoudnessPolicy.MaxIntentDb, intents[2], 4);
+        Assert.Equal(-RsToneLoudnessPolicy.MaxIntentDb, intents[2], 4);
 
         // Even count: the median is the mean of the middle two.
         var even = RsToneLoudnessPolicy.IntentOffsetsDb([-20f, -18f, -16f, -30f]);
-        Assert.Equal([-1f, 1f, 3f, -3f], even);
+        Assert.Equal([1f, -1f, -3f, 3f], even);
     }
 
     [Fact]
-    public void ALoneTone_EqualVolumes_OrAMissingVolume_AskForNothing()
+    public void ALoneTone_IsMeasuredAgainstTheDefaultVolume_SoAnEditIsHeard()
     {
-        Assert.Equal([0f], RsToneLoudnessPolicy.IntentOffsetsDb([-14f]));
+        var reference = RsToneAuthoring.DefaultVolumeDb;
+        Assert.Equal([2f], RsToneLoudnessPolicy.IntentOffsetsDb([reference - 2f]));
+        Assert.Equal([-2f], RsToneLoudnessPolicy.IntentOffsetsDb([reference + 2f]));
+        Assert.Equal([0f], RsToneLoudnessPolicy.IntentOffsetsDb([reference]));
+        Assert.Equal([RsToneLoudnessPolicy.MaxIntentDb], RsToneLoudnessPolicy.IntentOffsetsDb([reference - 20f]));
+
+        // One known Volume among missing ones is a lone tone too.
+        var oneKnown = RsToneLoudnessPolicy.IntentOffsetsDb([float.NaN, reference - 1f]);
+        Assert.Equal([0f, 1f], oneKnown);
+    }
+
+    [Fact]
+    public void EqualVolumes_OrAMissingVolume_AskForNothing_AmongSeveralTones()
+    {
         Assert.Equal([0f, 0f], RsToneLoudnessPolicy.IntentOffsetsDb([-14f, -14f]));
         var withMissing = RsToneLoudnessPolicy.IntentOffsetsDb([float.NaN, -14f, -16f]);
         Assert.Equal(0f, withMissing[0]);
-        Assert.Equal(1f, withMissing[1], 4);
+        Assert.Equal(-1f, withMissing[1], 4);
+        Assert.Equal(1f, withMissing[2], 4);
     }
 }

@@ -1,4 +1,6 @@
 using DotCharter.Tone.Audio;
+using DotCharter.Tone.Audio.Midi;
+using DotCharter.Tests.Services.Tempo;
 
 namespace DotCharter.Tests.Services.Audio;
 
@@ -18,7 +20,7 @@ public class NoteEndComputationTests
         var beats = BuildBeats(8);
         var index = NoteLegatoIndex.Build([NoteAt(stringIndex - 6, 1), NoteAt(stringIndex, 2)], [], beats);
 
-        var end = JuceAudioPlaybackService.ComputeNoteEnd(
+        var end = ChartMidiPreview.ComputeNoteEnd(
             startMs: 0, baseEndMs: 2000, stringIndex: stringIndex, accent: false,
             handShapes: null, beats: beats, legato: index,
             eighthMs: Eighth, padMs: Pad, staccatoMs: Stac);
@@ -26,14 +28,7 @@ public class NoteEndComputationTests
         Assert.Equal(1000.0 - Pad, end);
     }
 
-    private static List<BeatMarker> BuildBeats(int count)
-    {
-        var beats = new List<BeatMarker>();
-        var msPerBeat = 60000.0 / Bpm;
-        for (var i = 0; i < count; i++)
-            beats.Add(new BeatMarker { Time = i * msPerBeat, Bpm = Bpm });
-        return beats;
-    }
+    private static List<BeatMarker> BuildBeats(int count) => BeatGridFixtures.Even(count, Bpm);
 
     private static GuitarNote NoteAt(int stringIndex, int beat) => new()
     {
@@ -47,7 +42,7 @@ public class NoteEndComputationTests
     {
         var beats = BuildBeats(16);
         var idx = NoteLegatoIndex.Build(Array.Empty<GuitarNote>(), Array.Empty<Chord>(), beats);
-        var end = JuceAudioPlaybackService.ComputeNoteEnd(
+        var end = ChartMidiPreview.ComputeNoteEnd(
             startMs: 0, baseEndMs: 0, stringIndex: 0, accent: false,
             handShapes: null, beats: beats, legato: idx,
             eighthMs: Eighth, padMs: Pad, staccatoMs: Stac);
@@ -59,7 +54,7 @@ public class NoteEndComputationTests
     {
         var beats = BuildBeats(16);
         var idx = NoteLegatoIndex.Build(Array.Empty<GuitarNote>(), Array.Empty<Chord>(), beats);
-        var end = JuceAudioPlaybackService.ComputeNoteEnd(
+        var end = ChartMidiPreview.ComputeNoteEnd(
             startMs: 0, baseEndMs: 0, stringIndex: 0, accent: true,
             handShapes: null, beats: beats, legato: idx,
             eighthMs: Eighth, padMs: Pad, staccatoMs: Stac);
@@ -71,7 +66,7 @@ public class NoteEndComputationTests
     {
         var beats = BuildBeats(16);
         var idx = NoteLegatoIndex.Build(Array.Empty<GuitarNote>(), Array.Empty<Chord>(), beats);
-        var end = JuceAudioPlaybackService.ComputeNoteEnd(
+        var end = ChartMidiPreview.ComputeNoteEnd(
             startMs: 0, baseEndMs: 700, stringIndex: 0, accent: true,
             handShapes: null, beats: beats, legato: idx,
             eighthMs: Eighth, padMs: Pad, staccatoMs: Stac);
@@ -87,7 +82,7 @@ public class NoteEndComputationTests
         var n1 = NoteAt(0, 1);
         var idx = NoteLegatoIndex.Build(new[] { n0, n1 }, Array.Empty<Chord>(), beats);
 
-        var end = JuceAudioPlaybackService.ComputeNoteEnd(
+        var end = ChartMidiPreview.ComputeNoteEnd(
             startMs: 0, baseEndMs: 0, stringIndex: 0, accent: false,
             handShapes: null, beats: beats, legato: idx,
             eighthMs: Eighth, padMs: Pad, staccatoMs: Stac);
@@ -104,7 +99,7 @@ public class NoteEndComputationTests
         var n1 = NoteAt(0, 1); // 500 ms
         var idx = NoteLegatoIndex.Build(new[] { n0, n1 }, Array.Empty<Chord>(), beats);
 
-        var end = JuceAudioPlaybackService.ComputeNoteEnd(
+        var end = ChartMidiPreview.ComputeNoteEnd(
             startMs: 0, baseEndMs: 2000, stringIndex: 0, accent: false,
             handShapes: null, beats: beats, legato: idx,
             eighthMs: Eighth, padMs: Pad, staccatoMs: Stac);

@@ -76,9 +76,9 @@ inverses, and **there is no other writer of `Arrangement.Levels`** in the app �
 no add-level, remove-level or copy-level command exists, and both verbs go
 through ONE `ArrangementSnapshotAction` (they change only the arrangement, #370),
 so a regeneration is a single Ctrl+Z
-(`ChartMaintenanceService.GenerateLevelsCoreAsync` / `.SquashLevels`). The same
+(`PowerToolMaintenance.GenerateLevelsCoreAsync` / `ChartGenerationMaintenance.SquashLevels`). The same
 node drops the chord templates the operation left with no user, composed with
-the snapshot by `ChartMaintenanceService.LevelOperationAction` (#520; the rule is
+the snapshot by `ChartSnapshotUndo.LevelOperationAction` (#520; the rule is
 in [chord-templates.md](chord-templates.md)).
 
 Where two neighbouring phrases come from different levels, the squash restates the second
@@ -167,7 +167,7 @@ history node and leaves both charts untouched (`ChartPowerToolsTests`).
   the STRUCTURAL phrases (`PhraseMarkers.IsStructural` — COUNT / END /
   noguitar) stay at 0, which a blanket pass over the dictionary raised to N-1;
   and copying structure between arrangements
-  (`ChartMaintenanceService.MergeStructureInto`) carries the SOLO flag only —
+  (`StructureMaintenance.MergeStructureInto`) carries the SOLO flag only —
   an eight-level lead used to leave a single-level rhythm's phrases claiming a
   ceiling of 7.
 - **The level the editor adopts is the HARDEST one**
@@ -191,6 +191,6 @@ history node and leaves both charts untouched (`ChartPowerToolsTests`).
     recomputed with the move. A hand shape follows only when every chord it
     covers ends on the new template; a range refret keeps the original span and
     grip while it still covers unchanged chords outside the selection. UI entry:
-    `ChartMaintenanceService.Refret()` (selection range, else the whole active
+    `PowerToolMaintenance.Refret()` (selection range, else the whole active
     arrangement; one undo snapshot).
 

@@ -9,7 +9,7 @@ namespace DotCharter.Tests.Services.Editing.Maintenance;
 ///     <c>BeatResyncService</c>, and both the Guitar Pro and Songsterr import
 ///     paths all check <see cref="ChartProject.IsBeatMapLocked" /> first.
 ///     <para>
-///         <c>ChartMaintenanceService.ApplyMidiDraft</c> did not, and it is the
+///         <c>PowerToolMaintenance.ApplyMidiDraft</c> did not, and it is the
 ///         most destructive of them: it CLEARS the beat list and rebuilds it from
 ///         the MIDI's own tempo map, so a locked chart lost its whole grid — and
 ///         with it every note's meaning, since positions are grid-relative. The
@@ -63,7 +63,7 @@ public sealed class MidiDraftBeatMapLockTests
         h.State.ActiveProject!.IsBeatMapLocked = true;
         var arrangementsBefore = h.State.ActiveProject!.Arrangements.Count;
 
-        Assert.True(h.Maintenance.ApplyMidiDraft(Draft(), replaceBeatGrid: true));
+        Assert.True(h.Maintenance.ApplyMidiDraft(Draft(), replaceBeatGrid: true).Succeeded);
 
         Assert.Equal(arrangementsBefore + 1, h.State.ActiveProject!.Arrangements.Count);
     }

@@ -5,6 +5,7 @@ using DotCharter.Rendering.Timeline2D;
 using DotCharter.UI.Constants;
 using DotCharter.UI.Controls.Layers.Helpers;
 using DotCharter.UI.Controls.Themes;
+using DotCharter.UI.Editing.Tempo;
 using DotCharter.UI.Editing.Tracks;
 
 namespace DotCharter.UI.Controls.Layers;
@@ -301,6 +302,7 @@ public class BackgroundLayer : ITimelineRenderLayer
         // measures it collected (MeasurePillPolicy.Plan thins them by a stride).
         _measureSlots.Clear();
         _measureSlotBeats.Clear();
+        _beatLabelSlots.Clear();
 
         // Tracks the most recent off-screen-left measure so its metadata
         // label stays pinned at the viewport edge until the next visible
@@ -335,6 +337,8 @@ public class BackgroundLayer : ITimelineRenderLayer
         var beatWidth = polish
             ? ChartEditorConstants.RenderMetrics.BeatLineWidth
             : ChartEditorConstants.RenderMetrics.StandardLineWidth;
+
+        if (rc.Ribbon.ShowMeasureMetadata) FindRamps(rc);
 
         for (var i = 0; i < rc.Snapshot.BeatCount; i++)
         {
@@ -409,6 +413,8 @@ public class BackgroundLayer : ITimelineRenderLayer
                     batcher.AddTriangle(x - 5f, rc.TopMargin, x + 5f, rc.TopMargin, x, rc.TopMargin + 6f,
                         ChartTheme.AnchorColor);
                 }
+
+                if (beat.HasFermata) DrawFermata(batcher, x, rc.TopMargin);
             }
             else if (beat.IsMeasure && x < 0)
             {
@@ -422,8 +428,13 @@ public class BackgroundLayer : ITimelineRenderLayer
             if (beat.IsMeasure && rc.Ribbon.ShowMeasureMetadata && x >= 0 && x <= rc.Width)
             {
                 _measureSlots.Add(new MeasurePillPolicy.MeasureSlot(
-                    beat.MeasureNumber, x, BpmChanged(rc, i), TimeSigChanged(rc, i)));
+                    beat.MeasureNumber, x, PillBpmChanged(rc, i), TimeSigChanged(rc, i)));
                 _measureSlotBeats.Add(i);
+            }
+            else if (rc.Ribbon.ShowMeasureMetadata && i > 0 && x >= 0 && x <= rc.Width &&
+                     BeatBpmLabelPolicy.IsLabelled(rc.Snapshot.Beats[i - 1].Bpm, beat.Bpm, beat.IsMeasure))
+            {
+                _beatLabelSlots.Add(new BeatBpmLabelPolicy.BeatSlot(i, x));
             }
 
             DrawSubdivisions(batcher, rc, beat, i);
@@ -453,9 +464,10 @@ public class BackgroundLayer : ITimelineRenderLayer
 
     private double SlotPillWidth(int slot, bool full, bool showSig)
     {
-        var b = _frameBeats![_measureSlotBeats[slot]];
+        var idx = _measureSlotBeats[slot];
+        var b = _frameBeats![idx];
         return MeasurePillWidth(_frameBatcher!, b.MeasureNumber, b.Bpm, b.BeatsInMeasure, b.NoteDenominator,
-            showSig, full);
+            showSig, full, RampLabel(_frameBeats, idx, full, sticky: false));
     }
 
     /// <summary>
@@ -481,36 +493,168 @@ public class BackgroundLayer : ITimelineRenderLayer
             var beat = beats[idx];
             DrawMeasurePill(batcher, (float)pill.Left, rc.Ribbon, beat.MeasureNumber, beat.Bpm,
                 beat.BeatsInMeasure, beat.NoteDenominator, hasTimeSigChange: TimeSigChanged(rc, idx),
-                hasBpmChange: BpmChanged(rc, idx), showSig: pill.ShowSig, full: pill.Full);
+                hasBpmChange: PillBpmChanged(rc, idx), showSig: pill.ShowSig, full: pill.Full,
+                RampLabel(beats, idx, pill.Full, sticky: false));
         }
 
-        // Pin the latest off-screen-left measure at the viewport edge. It is the
-        // left-edge context: number, tempo AND meter, always.
-        if (stickyMeasureIdx < 0) return;
+        var stickyRight = DrawStickyPill(batcher, rc, stickyMeasureIdx);
+        DrawBeatBpmLabels(batcher, rc, stickyRight);
+        DrawHoveredBeatLine(batcher, rc);
+    }
+
+    /// <summary>
+    ///     The hovered beat line's chip (<see cref="BeatLineHover" />): "M12.3 · 172.3 BPM · 6/4" in the bar row, just
+    ///     right of the line and above the pills, kept inside the view.
+    /// </summary>
+    private static void DrawHoveredBeatLine(TimelineBatcher batcher, ChartRenderContext rc)
+    {
+        if (rc.Editor?.TempoLane is not { HoveredLine: >= 0 } lane || lane.HoveredLineText.Length == 0) return;
+        var x = (float)((lane.HoveredLineMs - rc.ViewStartMs) * rc.CurrentZoom);
+        if (x < 0 || x > rc.Width) return;
+        var text = lane.HoveredLineText;
+        var w = batcher.MeasureTextWidth(text) + (2 * HorizontalPad);
+        var h = rc.Ribbon.Pill;
+        var y = rc.Ribbon.PillTop(rc.Ribbon.MetadataY);
+        var left = Math.Max(0f, Math.Min(x + (float)MeasurePillPolicy.PillLeftOffsetPx, (float)rc.Width - w));
+        batcher.AddRoundRectAa(left, y, w, h, 4f, MeasureChangeAccent);
+        batcher.AddRoundRectAa(left + 1f, y + 1f, w - 2f, h - 2f, 3f, MeasurePillBg);
+        batcher.AddText(text, left + HorizontalPad, y + (h * 0.5f), MeasureTextStrong, centerY: true);
+    }
+
+    // Reused per frame: the beats in view whose tempo changes, and the labels that fit.
+    private readonly List<BeatBpmLabelPolicy.BeatSlot> _beatLabelSlots = [];
+    private readonly List<BeatBpmLabelPolicy.PlannedLabel> _plannedBeatLabels = [];
+    private BeatBpmLabelPolicy.LabelWidth? _beatLabelWidth;
+
+    private const float BeatLabelPad = 3f;
+
+    private double BeatLabelWidth(int slot) =>
+        BeatLabelTextWidth(_frameBatcher!, _frameBeats![_beatLabelSlots[slot].BeatIndex].Bpm) + (2 * BeatLabelPad);
+
+    private static float BeatLabelTextWidth(TimelineBatcher batcher, double bpm) =>
+        batcher.MeasureTextWidth(RenderStringCache.BeatBpmLabel(bpm)) * TempoLaneGeometry.LabelScale;
+
+    /// <summary>
+    ///     The beat tempo labels (<see cref="BeatBpmLabelPolicy" />): a small chip with the new tempo on every beat
+    ///     inside a measure whose tempo changes, wherever it clears the pills and the label before it.
+    /// </summary>
+    private void DrawBeatBpmLabels(TimelineBatcher batcher, ChartRenderContext rc, float blockedUntil)
+    {
+        if (_beatLabelSlots.Count == 0) return;
+        var beats = rc.Snapshot.Beats;
+        _frameBatcher = batcher;
+        _frameBeats = beats;
+        BeatBpmLabelPolicy.Plan(_beatLabelSlots, _beatLabelWidth ??= BeatLabelWidth, _plannedPills, blockedUntil,
+            _plannedBeatLabels);
+        _frameBatcher = null;
+        _frameBeats = null;
+
+        var h = rc.Ribbon.Pill - 4f;
+        var y = rc.Ribbon.PillTop(rc.Ribbon.MetadataY) + 2f;
+        foreach (var label in _plannedBeatLabels)
+        {
+            var bpm = beats[_beatLabelSlots[label.Slot].BeatIndex].Bpm;
+            batcher.AddRoundRectAa((float)label.Left, y, (float)label.Width, h, 3f, MeasurePillBg);
+            batcher.AddTextScaled(RenderStringCache.BeatBpmLabel(bpm), (float)label.Left + BeatLabelPad,
+                y + (h * 0.5f), MeasureChangeAccent, TempoLaneGeometry.LabelScale);
+        }
+    }
+
+    /// <summary>
+    ///     Pins the latest off-screen-left measure at the viewport edge. It is the left-edge context: number, tempo AND
+    ///     meter, always. Returns the right edge of what it drew, or negative infinity when it drew nothing.
+    /// </summary>
+    private float DrawStickyPill(TimelineBatcher batcher, ChartRenderContext rc, int stickyMeasureIdx)
+    {
+        if (stickyMeasureIdx < 0) return float.NegativeInfinity;
+        var beats = rc.Snapshot.Beats;
         var sticky = beats[stickyMeasureIdx];
         var nextLeft = _plannedPills.Count > 0 ? (float)_plannedPills[0].Left : float.PositiveInfinity;
         var full = true;
         var stickyWidth = MeasurePillWidth(batcher, sticky.MeasureNumber, sticky.Bpm,
-            sticky.BeatsInMeasure, sticky.NoteDenominator, showSig: true, full: true);
+            sticky.BeatsInMeasure, sticky.NoteDenominator, showSig: true, full: true,
+            RampLabel(beats, stickyMeasureIdx, full: true, sticky: true));
         var fixedX = ChartEditorConstants.RenderMetrics.ActiveLabelFixedX;
         if (fixedX + stickyWidth + (float)MeasurePillPolicy.MinPillGapPx > nextLeft)
         {
             // Not room for the full form before the first in-flow pill: the compact one.
             full = false;
             stickyWidth = MeasurePillWidth(batcher, sticky.MeasureNumber, sticky.Bpm,
-                sticky.BeatsInMeasure, sticky.NoteDenominator, showSig: true, full: false);
+                sticky.BeatsInMeasure, sticky.NoteDenominator, showSig: true, full: false,
+                RampLabel(beats, stickyMeasureIdx, full: false, sticky: true));
         }
 
         // It never overlaps the first in-flow pill: that pill pushes it out,
         // sticky-header style (see StickyLabel).
         var stickyX = StickyLabel.PinnedX(fixedX, stickyWidth, nextLeft - (float)MeasurePillPolicy.MinPillGapPx);
-        if (StickyLabel.IsVisible(stickyX, stickyWidth))
+        if (!StickyLabel.IsVisible(stickyX, stickyWidth)) return float.NegativeInfinity;
+        DrawMeasurePill(batcher, stickyX, rc.Ribbon, sticky.MeasureNumber, sticky.Bpm,
+            sticky.BeatsInMeasure, sticky.NoteDenominator,
+            hasTimeSigChange: TimeSigChanged(rc, stickyMeasureIdx),
+            hasBpmChange: PillBpmChanged(rc, stickyMeasureIdx), showSig: true, full: full,
+            RampLabel(beats, stickyMeasureIdx, full, sticky: true));
+        return stickyX + stickyWidth;
+    }
+
+    // Reused per frame: for each beat in the snapshot, the first and last beat of the tempo ramp it sits in, or -1.
+    private int[] _rampStart = [];
+    private int[] _rampEnd = [];
+    private int _rampCount;
+
+    private void FindRamps(ChartRenderContext rc)
+    {
+        var count = rc.Snapshot.BeatCount;
+        if (_rampStart.Length < count)
         {
-            DrawMeasurePill(batcher, stickyX, rc.Ribbon, sticky.MeasureNumber, sticky.Bpm,
-                sticky.BeatsInMeasure, sticky.NoteDenominator,
-                hasTimeSigChange: TimeSigChanged(rc, stickyMeasureIdx),
-                hasBpmChange: BpmChanged(rc, stickyMeasureIdx), showSig: true, full: full);
+            _rampStart = new int[Math.Max(count, _rampStart.Length * 2)];
+            _rampEnd = new int[_rampStart.Length];
         }
+
+        TempoRampSpans.Find(rc.Snapshot.Beats, count, _rampStart, _rampEnd);
+        _rampCount = count;
+    }
+
+    /// <summary>
+    ///     A tempo ramp reads as ONE "accel. 120 → 140" label on the pill of the measure it starts in, so the
+    ///     measures inside it, and the one after it at the target tempo, are not tempo changes of their own. Anywhere
+    ///     else it is <see cref="BpmChanged" />.
+    /// </summary>
+    private bool PillBpmChanged(ChartRenderContext rc, int beatIdx)
+    {
+        if (beatIdx >= _rampCount) return BpmChanged(rc, beatIdx);
+        if (RampStartingIn(rc.Snapshot.Beats, beatIdx) >= 0) return true;
+        if (_rampStart[beatIdx] >= 0) return false;
+        for (var k = beatIdx - 1; k >= 0; k--)
+        {
+            if (!rc.Snapshot.Beats[k].IsMeasure) continue;
+            if (_rampEnd[k] >= 0 && _rampEnd[k] <= beatIdx)
+                return MeasurePillPolicy.BpmDiffers(rc.Snapshot.Beats[_rampEnd[k]].Bpm, rc.Snapshot.Beats[beatIdx].Bpm);
+            break;
+        }
+
+        return BpmChanged(rc, beatIdx);
+    }
+
+    /// <summary>The first beat of a ramp that starts inside the measure opened at <paramref name="measureIdx" />, or -1.</summary>
+    private int RampStartingIn(RenderBeat[] beats, int measureIdx)
+    {
+        for (var j = measureIdx; j < _rampCount && (j == measureIdx || !beats[j].IsMeasure); j++)
+        {
+            if (_rampStart[j] == j) return j;
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    ///     The ramp label a measure's pill shows in place of its tempo: the ramp that starts in the measure, or for the
+    ///     sticky pill at the left edge, the ramp it is inside. Null when there is none.
+    /// </summary>
+    private string? RampLabel(RenderBeat[] beats, int measureIdx, bool full, bool sticky)
+    {
+        var start = RampStartingIn(beats, measureIdx);
+        if (start < 0 && sticky && measureIdx < _rampCount) start = _rampStart[measureIdx];
+        return start < 0 ? null : TempoRampSpans.Label(beats[start].Bpm, beats[_rampEnd[start]].Bpm, full);
     }
 
     /// <summary>
@@ -563,7 +707,7 @@ public class BackgroundLayer : ITimelineRenderLayer
     /// </summary>
     private static void DrawMeasurePill(TimelineBatcher batcher, float x, RibbonLayout ribbon, int measureNumber, double bpm,
         int beatsInMeasure, int noteDenominator, bool hasTimeSigChange, bool hasBpmChange,
-        bool showSig, bool full)
+        bool showSig, bool full, string? rampLabel)
     {
         var measureTxt = full
             ? RenderStringCache.MeasureNumberLabel(measureNumber)
@@ -573,7 +717,7 @@ public class BackgroundLayer : ITimelineRenderLayer
         // Cached labels are keyed independently (M#, BPM, sig) so both forms
         // are zero-alloc. Every pill states its tempo: "120 BPM" in the
         // full form, "120" in the compact one.
-        var bpmTxt = full ? RenderStringCache.BpmLabel(bpm) : RenderStringCache.BpmCompactLabel(bpm);
+        var bpmTxt = rampLabel ?? (full ? RenderStringCache.BpmLabel(bpm) : RenderStringCache.BpmCompactLabel(bpm));
         var sigTxt = showSig ? RenderStringCache.TimeSigLabel(beatsInMeasure, noteDenominator) : null;
         var bpmW = batcher.MeasureTextWidth(bpmTxt);
         var sigW = sigTxt != null ? batcher.MeasureTextWidth(sigTxt) : 0f;
@@ -645,12 +789,12 @@ public class BackgroundLayer : ITimelineRenderLayer
     /// labels and the same measurement the draw uses, so the two cannot
     /// disagree about where the pill ends.</summary>
     private static float MeasurePillWidth(TimelineBatcher batcher, int measureNumber, double bpm,
-        int beatsInMeasure, int noteDenominator, bool showSig, bool full)
+        int beatsInMeasure, int noteDenominator, bool showSig, bool full, string? rampLabel)
         => PillWidth(
             batcher.MeasureTextWidth(full
                 ? RenderStringCache.MeasureNumberLabel(measureNumber)
                 : RenderStringCache.MeasureNumberCompactLabel(measureNumber)),
-            batcher.MeasureTextWidth(full ? RenderStringCache.BpmLabel(bpm) : RenderStringCache.BpmCompactLabel(bpm)),
+            batcher.MeasureTextWidth(rampLabel ?? (full ? RenderStringCache.BpmLabel(bpm) : RenderStringCache.BpmCompactLabel(bpm))),
             showSig ? batcher.MeasureTextWidth(RenderStringCache.TimeSigLabel(beatsInMeasure, noteDenominator)) : 0f,
             showSig, full);
 
@@ -767,6 +911,21 @@ public class BackgroundLayer : ITimelineRenderLayer
             batcher.AddText(RenderStringCache.RulerTime(t), x + (float)TimeRulerPolicy.LabelOffsetPx,
                 (float)rc.Height - 18f, ChartTheme.GrayColor);
         }
+    }
+
+    /// <summary>The fermata sign over a held beat (<see cref="FermataSign" />).</summary>
+    private static void DrawFermata(TimelineBatcher batcher, float x, float top)
+    {
+        var centre = FermataSign.Centre(x, top);
+        var from = FermataSign.ArcPoint(centre, 0);
+        for (var i = 1; i <= FermataSign.Segments; i++)
+        {
+            var to = FermataSign.ArcPoint(centre, i);
+            batcher.AddThickLine(from.X, from.Y, to.X, to.Y, 1.5f, ChartTheme.MeasureColor);
+            from = to;
+        }
+
+        batcher.AddRoundRect(centre.X - 1.5f, centre.Y - 1.5f, 3f, 3f, 1.5f, ChartTheme.MeasureColor);
     }
 
     private static void DrawDashedVerticalLine(TimelineBatcher batcher, float x, float startY, float endY,

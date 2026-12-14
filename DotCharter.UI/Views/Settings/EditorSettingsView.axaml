@@ -9,9 +9,10 @@
              x:CompileBindings="True">
 
     <!--
-        Settings > Editor: the rules the chart editor applies while you edit,
-        what a normal paste brings in, the defaults a new project starts with,
-        and how a Guitar Pro file is imported.
+        Settings > Editor: how the editor behaves while you edit, what a normal
+        paste brings in and the defaults a new project starts with. Groups 4-7
+        (hand shapes, chord names, note spacing, lyrics) are charting conventions,
+        drawn on the Charting rules page (SettingsRail.MovedGroups).
     -->
 
     <UserControl.Styles>
@@ -81,26 +82,6 @@
                                       IsChecked="{Binding UseFastChartingInput, Mode=TwoWay}" />
                     </Grid>
 
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.syncHandShape}"
-                          Classes="FormRow" ColumnDefinitions="*,300">
-                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_SyncHandShapeToChord}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_SyncHandShapeToChord}" />
-                        </StackPanel>
-                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_SyncHandShapeToChord}"
-                                      IsChecked="{Binding SyncHandShapeToChordTemplate, Mode=TwoWay}" />
-                    </Grid>
-
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.syncAnchor}"
-                          Classes="FormRow" ColumnDefinitions="*,300">
-                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_SyncAnchorToFingering}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_SyncAnchorToFingering}" />
-                        </StackPanel>
-                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_SyncAnchorToFingering}"
-                                      IsChecked="{Binding SyncAnchorToChordFingering, Mode=TwoWay}" />
-                    </Grid>
-
                     <Grid x:Name="EditorInspectorApplyStepRow" Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.inspectorApplyStep}"
                           Classes="FormRow" ColumnDefinitions="*,300">
                         <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
@@ -111,126 +92,47 @@
                                       IsChecked="{Binding InspectorApplyStep, Mode=TwoWay}" />
                     </Grid>
 
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.autoNameChords}"
+                    <Grid x:Name="EditorKeepRocksmithRunningRow" Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.keepRocksmithRunning}"
                           Classes="FormRow" ColumnDefinitions="*,300">
                         <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_AutoNameNewChords}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_AutoNameNewChords}" />
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_KeepRocksmithRunning}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_KeepRocksmithRunning}" />
                         </StackPanel>
-                        <ToggleSwitch x:Name="AutoNameNewChordsToggle" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_AutoNameNewChords}"
-                                      IsChecked="{Binding AutoNameNewChords, Mode=TwoWay}" />
+                        <ToggleSwitch x:Name="EditorKeepRocksmithRunningToggle" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_KeepRocksmithRunning}"
+                                      IsChecked="{Binding KeepRocksmithRunning, Mode=TwoWay}" />
                     </Grid>
 
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.suppressDoubleStop}"
+                    <Grid x:Name="EditorInspectorDockRow" Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.inspectorDock}"
                           Classes="FormRow" ColumnDefinitions="*,300">
                         <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_SuppressDoubleStopNames}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_SuppressDoubleStopNames}" />
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_InspectorDock}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_InspectorDock}" />
                         </StackPanel>
-                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_SuppressDoubleStopNames}"
-                                      IsChecked="{Binding SuppressDoubleStopChordNames, Mode=TwoWay}" />
-                    </Grid>
-
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.keepPowerChords}"
-                          Classes="FormRow Sub" ColumnDefinitions="*,300"
-                          IsEnabled="{Binding SuppressDoubleStopChordNames}">
-                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_KeepPowerChordNames}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_KeepPowerChordNames}" />
-                        </StackPanel>
-                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_KeepPowerChordNames}"
-                                      IsChecked="{Binding KeepPowerChordNames, Mode=TwoWay}" />
-                    </Grid>
-
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.nameOnlyFirstChord}"
-                          x:Name="EditorNameOnlyFirstChordRow" Classes="FormRow" ColumnDefinitions="*,300">
-                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_NameOnlyFirstChordInHandShape}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_NameOnlyFirstChordInHandShape}" />
-                        </StackPanel>
-                        <ToggleSwitch x:Name="EditorNameOnlyFirstChordToggle" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_NameOnlyFirstChordInHandShape}"
-                                      IsChecked="{Binding NameOnlyFirstChordInHandShape, Mode=TwoWay}" />
-                    </Grid>
-
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.musicalChordNames}"
-                          Classes="FormRow" ColumnDefinitions="*,300">
-                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_MusicalChordNames}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_MusicalChordNames}" />
-                        </StackPanel>
-                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_MusicalChordNames}"
-                                      IsChecked="{Binding MusicalChordNames, Mode=TwoWay}" />
-                    </Grid>
-
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.tappedHarmonicOffset}"
-                          Classes="FormRow" ColumnDefinitions="*,300">
-                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_TappedHarmonicFretOffset}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_TappedHarmonicFretOffset}" />
-                        </StackPanel>
-                        <NumericUpDown VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_TappedHarmonicFretOffset}"
-                                       Value="{Binding TappedHarmonicFretOffset, Mode=TwoWay}" Minimum="0" Maximum="24" />
-                    </Grid>
-
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.lyricWordGap}"
-                          Classes="FormRow" ColumnDefinitions="*,300">
-                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_LyricSpanWordGap}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_LyricSpanWordGap}" />
-                        </StackPanel>
-                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_LyricSpanWordGap}"
-                                      IsChecked="{Binding LyricSpanWordGap, Mode=TwoWay}" />
-                    </Grid>
-
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.lyricPhraseGap}"
-                          Classes="FormRow Sub" ColumnDefinitions="*,300"
-                          IsEnabled="{Binding LyricSpanWordGap}">
-                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_LyricSpanPhraseGap}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_LyricSpanPhraseGap}" />
-                        </StackPanel>
-                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_LyricSpanPhraseGap}"
-                                      IsChecked="{Binding LyricSpanPhraseGap, Mode=TwoWay}" />
-                    </Grid>
-
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.minNoteDistance}"
-                          Classes="FormRow" ColumnDefinitions="*,300">
-                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_MinNoteDistance}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_MinNoteDistance}" />
-                        </StackPanel>
-                        <ComboBox VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_MinNoteDistance}"
-                                  SelectedIndex="{Binding MinNoteDistanceModeIndex, Mode=TwoWay}">
-                            <ComboBoxItem Content="{localization:Loc Settings_MinNoteDistanceMilliseconds}" />
-                            <ComboBoxItem Content="{localization:Loc Settings_MinNoteDistanceMeasure}" />
-                            <ComboBoxItem Content="{localization:Loc Settings_MinNoteDistanceBeat}" />
+                        <ComboBox x:Name="EditorInspectorDock" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_InspectorDock}"
+                                  SelectedIndex="{Binding InspectorDockIndex, Mode=TwoWay}">
+                            <ComboBoxItem Content="{localization:Loc Settings_InspectorDock_Bottom}" />
+                            <ComboBoxItem Content="{localization:Loc Settings_InspectorDock_Side}" />
                         </ComboBox>
                     </Grid>
 
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.minNoteDistanceMs}"
-                          Classes="FormRow Sub" ColumnDefinitions="*,300"
-                          IsEnabled="{Binding IsMinNoteDistanceInMilliseconds}">
+                    <Grid x:Name="EditorInspectorBottomLayoutRow" Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.inspectorBottomLayout}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
                         <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_Milliseconds}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_Milliseconds}" />
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_InspectorBottomLayout}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_InspectorBottomLayout}" />
                         </StackPanel>
-                        <Grid VerticalAlignment="Top" Grid.Column="1" ColumnDefinitions="140,*" ColumnSpacing="12">
-                            <NumericUpDown Grid.Column="0" AutomationProperties.Name="{localization:Loc Settings_Milliseconds}"
-                                           Value="{Binding MinNoteDistanceMs, Mode=TwoWay}" Minimum="0" Maximum="1000" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Grid.Column="1" Classes="SettingDesc" Margin="0" VerticalAlignment="Center"
-                                       Text="{localization:Loc Settings_UnitMilliseconds}" />
-                        </Grid>
+                        <ComboBox x:Name="EditorInspectorBottomLayout" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_InspectorBottomLayout}"
+                                  ItemsSource="{Binding InspectorBottomLayoutNames}" SelectedIndex="{Binding InspectorBottomLayoutIndex, Mode=TwoWay}" />
                     </Grid>
 
-                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.minNoteDistanceDivisor}"
-                          Classes="FormRow Sub" ColumnDefinitions="*,300"
-                          IsEnabled="{Binding !IsMinNoteDistanceInMilliseconds}">
+                    <Grid x:Name="EditorInspectorSideLayoutRow" Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.inspectorSideLayout}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
                         <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
-                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_FractionDenominator}" />
-                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_FractionDenominator}" />
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_InspectorSideLayout}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_InspectorSideLayout}" />
                         </StackPanel>
-                        <NumericUpDown VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_FractionDenominator}"
-                                       Value="{Binding MinNoteDistanceDivisor, Mode=TwoWay}" Minimum="1" Maximum="1024" />
+                        <ComboBox x:Name="EditorInspectorSideLayout" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_InspectorSideLayout}"
+                                  ItemsSource="{Binding InspectorSideLayoutNames}" SelectedIndex="{Binding InspectorSideLayoutIndex, Mode=TwoWay}" />
                     </Grid>
                 </StackPanel>
             </Border>
@@ -341,6 +243,201 @@
                 </StackPanel>
             </Border>
 
+            <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.group.4}">
+                <StackPanel>
+                    <Grid Theme="{StaticResource GroupHeadGrid}" Classes="GroupHead" ColumnDefinitions="Auto,*">
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Theme="{StaticResource GroupTitleText}" Classes="GroupTitle" Text="{localization:Loc Settings_ChartingRules_HandShapes_Title}" />
+                            <TextBlock Theme="{StaticResource GroupSubtitleText}" Classes="GroupSubtitle" Text="{localization:Loc Settings_ChartingRules_HandShapes_Subtitle}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.syncHandShape}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_SyncHandShapeToChord}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_SyncHandShapeToChord}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_SyncHandShapeToChord}"
+                                      IsChecked="{Binding SyncHandShapeToChordTemplate, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.syncAnchor}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_SyncAnchorToFingering}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_SyncAnchorToFingering}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_SyncAnchorToFingering}"
+                                      IsChecked="{Binding SyncAnchorToChordFingering, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.tappedHarmonicOffset}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_TappedHarmonicFretOffset}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_TappedHarmonicFretOffset}" />
+                        </StackPanel>
+                        <NumericUpDown VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_TappedHarmonicFretOffset}"
+                                       Value="{Binding TappedHarmonicFretOffset, Mode=TwoWay}" Minimum="0" Maximum="24" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.group.5}">
+                <StackPanel>
+                    <Grid Theme="{StaticResource GroupHeadGrid}" Classes="GroupHead" ColumnDefinitions="Auto,*">
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Theme="{StaticResource GroupTitleText}" Classes="GroupTitle" Text="{localization:Loc Settings_ChartingRules_ChordNames_Title}" />
+                            <TextBlock Theme="{StaticResource GroupSubtitleText}" Classes="GroupSubtitle" Text="{localization:Loc Settings_ChartingRules_ChordNames_Subtitle}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.autoNameChords}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_AutoNameNewChords}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_AutoNameNewChords}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="AutoNameNewChordsToggle" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_AutoNameNewChords}"
+                                      IsChecked="{Binding AutoNameNewChords, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.suppressDoubleStop}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_SuppressDoubleStopNames}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_SuppressDoubleStopNames}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_SuppressDoubleStopNames}"
+                                      IsChecked="{Binding SuppressDoubleStopChordNames, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.keepPowerChords}"
+                          Classes="FormRow Sub" ColumnDefinitions="*,300"
+                          IsEnabled="{Binding SuppressDoubleStopChordNames}">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_KeepPowerChordNames}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_KeepPowerChordNames}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_KeepPowerChordNames}"
+                                      IsChecked="{Binding KeepPowerChordNames, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.nameOnlyFirstChord}"
+                          x:Name="EditorNameOnlyFirstChordRow" Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_NameOnlyFirstChordInHandShape}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_NameOnlyFirstChordInHandShape}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="EditorNameOnlyFirstChordToggle" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_NameOnlyFirstChordInHandShape}"
+                                      IsChecked="{Binding NameOnlyFirstChordInHandShape, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.musicalChordNames}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_MusicalChordNames}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_MusicalChordNames}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_MusicalChordNames}"
+                                      IsChecked="{Binding MusicalChordNames, Mode=TwoWay}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.group.6}">
+                <StackPanel>
+                    <Grid Theme="{StaticResource GroupHeadGrid}" Classes="GroupHead" ColumnDefinitions="Auto,*">
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Theme="{StaticResource GroupTitleText}" Classes="GroupTitle" Text="{localization:Loc Settings_ChartingRules_Spacing_Title}" />
+                            <TextBlock Theme="{StaticResource GroupSubtitleText}" Classes="GroupSubtitle" Text="{localization:Loc Settings_ChartingRules_Spacing_Subtitle}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.minNoteDistance}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_MinNoteDistance}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_MinNoteDistance}" />
+                        </StackPanel>
+                        <ComboBox VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_MinNoteDistance}"
+                                  SelectedIndex="{Binding MinNoteDistanceModeIndex, Mode=TwoWay}">
+                            <ComboBoxItem Content="{localization:Loc Settings_MinNoteDistanceMilliseconds}" />
+                            <ComboBoxItem Content="{localization:Loc Settings_MinNoteDistanceMeasure}" />
+                            <ComboBoxItem Content="{localization:Loc Settings_MinNoteDistanceBeat}" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.minNoteDistanceMs}"
+                          Classes="FormRow Sub" ColumnDefinitions="*,300"
+                          IsEnabled="{Binding IsMinNoteDistanceInMilliseconds}">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_Milliseconds}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_Milliseconds}" />
+                        </StackPanel>
+                        <Grid VerticalAlignment="Top" Grid.Column="1" ColumnDefinitions="140,*" ColumnSpacing="12">
+                            <NumericUpDown Grid.Column="0" AutomationProperties.Name="{localization:Loc Settings_Milliseconds}"
+                                           Value="{Binding MinNoteDistanceMs, Mode=TwoWay}" Minimum="0" Maximum="1000" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Grid.Column="1" Classes="SettingDesc" Margin="0" VerticalAlignment="Center"
+                                       Text="{localization:Loc Settings_UnitMilliseconds}" />
+                        </Grid>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.minNoteDistanceDivisor}"
+                          Classes="FormRow Sub" ColumnDefinitions="*,300"
+                          IsEnabled="{Binding !IsMinNoteDistanceInMilliseconds}">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_FractionDenominator}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_FractionDenominator}" />
+                        </StackPanel>
+                        <NumericUpDown VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_FractionDenominator}"
+                                       Value="{Binding MinNoteDistanceDivisor, Mode=TwoWay}" Minimum="1" Maximum="1024" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Theme="{StaticResource SettingsGroupBorder}" Classes="SettingsGroup" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.group.7}">
+                <StackPanel>
+                    <Grid Theme="{StaticResource GroupHeadGrid}" Classes="GroupHead" ColumnDefinitions="Auto,*">
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Theme="{StaticResource GroupTitleText}" Classes="GroupTitle" Text="{localization:Loc Settings_ChartingRules_Lyrics_Title}" />
+                            <TextBlock Theme="{StaticResource GroupSubtitleText}" Classes="GroupSubtitle" Text="{localization:Loc Settings_ChartingRules_Lyrics_Subtitle}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.lyricWordGap}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_LyricSpanWordGap}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_LyricSpanWordGap}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_LyricSpanWordGap}"
+                                      IsChecked="{Binding LyricSpanWordGap, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.lyricPhraseGap}"
+                          Classes="FormRow Sub" ColumnDefinitions="*,300"
+                          IsEnabled="{Binding LyricSpanWordGap}">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_LyricSpanPhraseGap}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_LyricSpanPhraseGap}" />
+                        </StackPanel>
+                        <ToggleSwitch VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_LyricSpanPhraseGap}"
+                                      IsChecked="{Binding LyricSpanPhraseGap, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid x:Name="EditorCheckLyricsRow" Theme="{StaticResource FormRowGrid}" IsVisible="{Binding HiddenKeys, Converter={x:Static settings:SettingsKeyVisibility.Instance}, ConverterParameter=editor.checkLyrics}"
+                          Classes="FormRow" ColumnDefinitions="*,300">
+                        <StackPanel Margin="0,8,0,0" VerticalAlignment="Top" Grid.Column="0">
+                            <TextBlock Theme="{StaticResource SettingTitleText}" Classes="SettingTitle" Text="{localization:Loc Settings_CheckLyrics}" />
+                            <TextBlock Theme="{StaticResource SettingDescText}" Classes="SettingDesc" Text="{localization:Loc Settings_Tip_CheckLyrics}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="EditorCheckLyricsToggle" VerticalAlignment="Top" Grid.Column="1" AutomationProperties.Name="{localization:Loc Settings_CheckLyrics}"
+                                      IsChecked="{Binding CheckLyrics, Mode=TwoWay}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
         </ctl:MasonryPanel>
     </ScrollViewer>
 </UserControl>

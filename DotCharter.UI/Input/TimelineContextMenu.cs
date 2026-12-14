@@ -68,15 +68,37 @@ public static class TimelineContextMenuBuilder
             IsEnabled: disabledReason == null, DisabledReason: disabledReason)
     ];
 
-    /// <summary>Technique toggles and pick-slide shaping, each as (loc key, palette id).</summary>
-    public static readonly IReadOnlyList<(string LocKey, string Id)> TechniqueRows =
+    /// <summary>
+    ///     Right-click on an empty spot of the Phrases row: the quick Place phrase dialog first (the same dialog
+    ///     as its key, shown with <paramref name="placeChord" />), then "More…", the full event dialog opened as a
+    ///     phrase. Neither repeats the last section.
+    /// </summary>
+    public static IReadOnlyList<TimelineMenuItem> ForPhraseRow(Action placePhrase, Action moreOptions, KeyChord placeChord) =>
+    [
+        new("Timeline_Ctx_PlacePhrase", placePhrase, Chord: placeChord.IsBound ? placeChord : null),
+        new("Timeline_Ctx_PhraseMore", moreOptions)
+    ];
+
+    /// <summary>The loc key of the Marks submenu, which sits in <see cref="TechniqueRows" /> where its row goes.</summary>
+    public const string MarksGroup = "Menu_GroupMarks";
+
+    /// <summary>Technique toggles, each as (loc key, palette id). The
+    /// <see cref="MarksGroup" /> row has no palette id: it opens <see cref="MarkRows" />.</summary>
+    public static readonly IReadOnlyList<(string LocKey, string? Id)> TechniqueRows =
     [
         ("Menu_Tech_Hopo", "note.toggleHopo"), ("Menu_Tech_Harmonic", "note.toggleHarmonic"),
         ("Menu_Tech_Mute", "note.toggleMute"), ("Menu_Tech_LinkNext", "note.toggleLinkNext"),
         ("Menu_Tech_Vibrato", "note.toggleVibrato"), ("Menu_Tech_Tremolo", "note.toggleTremolo"),
-        ("Menu_PickSlide", "note.pickSlide"),
-        ("Menu_Tech_Picking", "note.togglePicking"), ("Menu_Tech_Accent", "note.toggleAccent"),
+        ("Menu_Tech_Picking", "note.togglePicking"), (MarksGroup, null),
         ("Menu_Tech_Ignore", "note.toggleIgnore"), ("Menu_Tech_PassOtherNotes", "note.togglePassOtherNotes")
+    ];
+
+    /// <summary>The written marks, one submenu under Technique like Edit ▸ Technique ▸ Marks.</summary>
+    public static readonly IReadOnlyList<(string LocKey, string Id)> MarkRows =
+    [
+        ("Menu_Tech_Accent", "note.toggleAccent"), ("Menu_Tech_Staccato", "note.toggleStaccato"),
+        ("Menu_Tech_SlideIn", "note.cycleSlideIn"), ("Menu_Tech_LeftHandTap", "note.toggleLeftHandTap"),
+        ("Menu_PickSlide", "note.pickSlide")
     ];
 
     public static IReadOnlyList<TimelineMenuItem> ForSound(TimelineContextMenuActions a)
@@ -89,7 +111,10 @@ public static class TimelineContextMenuBuilder
                 LiteralHeader: fret.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
-        var technique = TechniqueRows.Select(r => Verb(a, r.LocKey, r.Id)).OfType<TimelineMenuItem>().ToList();
+        var marks = MarkRows.Select(r => Verb(a, r.LocKey, r.Id)).ToList();
+        var technique = TechniqueRows
+            .Select(r => r.Id is { } id ? Verb(a, r.LocKey, id) : new TimelineMenuItem(r.LocKey, Children: marks))
+            .ToList();
         var chord = ChordRows(a);
         var items = new List<TimelineMenuItem?>
         {
@@ -121,7 +146,9 @@ public static class TimelineContextMenuBuilder
             new("Timeline_Ctx_AddFhpAnchor", a.AddFhpAnchor),
             TimelineMenuItem.Separator,
             Verb(a, "Menu_Refret", "tools.refret"),
+            Verb(a, "Menu_TempoRamp", "tempo.ramp"),
             Verb(a, "LinkIdentical_Title", "edit.linkIdentical"),
+            Verb(a, "NearRepeat_Title", "edit.copyToNearRepeats"),
             new("Timeline_Ctx_OpenInspector", a.OpenInInspector)
         };
         return Tidy(items);

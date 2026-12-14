@@ -40,7 +40,7 @@ public sealed class RigCanvasOwnershipUiPerfSmokeTests(ITestOutputHelper output)
         var metadata = new JuceDspChainService();
         metadata.LoadCatalog();
         var catalogue = metadata.Catalog;
-        Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+        NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
 
         var chain = new FakeDspChainService(catalogue);
         using var rig = TestRigBuilders.Pedalboard(chain, new FakeDspTonePresetService(), LocalizationService.Instance);
@@ -62,9 +62,9 @@ public sealed class RigCanvasOwnershipUiPerfSmokeTests(ITestOutputHelper output)
         }
     }
 
-    private static Rect Settle(Window window, Control c)
+    private static Rect SettledBounds(Window window, Control c)
     {
-        for (var pass = 0; pass < 4; pass++) window.UpdateLayout();
+        HeadlessSettle.Settle(window);
         return c.Bounds;
     }
 
@@ -96,14 +96,14 @@ public sealed class RigCanvasOwnershipUiPerfSmokeTests(ITestOutputHelper output)
             // CLOSED: nothing selected, so the dock is its bar.
             rig.SelectNodeAt(-1);
             model.IsDockOpen = false;
-            var closedCanvas = Settle(window, canvas);
+            var closedCanvas = SettledBounds(window, canvas);
             var closedGear = gear.Bounds;
             Assert.False(model.IsDockBodyVisible);
 
             // OPEN: a block picked, the editor body up.
             model.IsDockOpen = true;
             rig.SelectNodeAt(1);
-            var openCanvas = Settle(window, canvas);
+            var openCanvas = SettledBounds(window, canvas);
             var openGear = gear.Bounds;
             Assert.True(model.IsDockBodyVisible, "selecting a unit must open the editor");
 
@@ -151,7 +151,7 @@ public sealed class RigCanvasOwnershipUiPerfSmokeTests(ITestOutputHelper output)
             var canvas = view.FindControl<Border>("RigBoard")!;
 
             rig.SelectNodeAt(1);
-            var editing = Settle(window, canvas);
+            var editing = SettledBounds(window, canvas);
             var selected = rig.SelectedNode;
 
             rig.IsBrowserOpen = true;
@@ -160,7 +160,7 @@ public sealed class RigCanvasOwnershipUiPerfSmokeTests(ITestOutputHelper output)
             Assert.False(canvas.IsEffectivelyVisible, "the canvas is still drawn inside the Tones mode");
 
             rig.IsBrowserOpen = false;
-            var back = Settle(window, canvas);
+            var back = SettledBounds(window, canvas);
             Assert.Same(selected, rig.SelectedNode);
             Assert.True(model.IsDockBodyVisible, "leaving the mode must bring the editor back as it was");
 

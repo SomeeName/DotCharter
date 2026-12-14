@@ -14,7 +14,7 @@ namespace DotCharter.Core.Domain.Project;
 /// </para>
 /// <para>
 /// <b>What an export ships is NOT this object.</b> Every exporter resolves it
-/// through <see cref="DotCharter.Core.Utilities.ArrangementPropertiesDeriver.Derive"/>
+/// through <see cref="DotCharter.Core.Charts.ArrangementPropertiesDeriver.Derive"/>
 /// first, which recomputes the technique flags from the chart's content unless
 /// <see cref="ManualOverride"/> pins them. What is stored here is the charter's
 /// pinned set (or whatever an import carried in) — see the deriver for the

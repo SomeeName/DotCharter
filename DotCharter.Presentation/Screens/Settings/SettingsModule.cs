@@ -28,6 +28,8 @@ public static class SettingsModule
         services.AddScoped<GitHubSignInViewModel>();
         RegisterTab<IGeneralSettingsScreen, GeneralSettingsViewModel>(services);
         RegisterTab<IEditorSettingsScreen, EditorSettingsViewModel>(services);
+        RegisterTab<IChartingRulesSettingsScreen, ChartingRulesSettingsViewModel>(services);
+        services.AddScoped<IChartingRulesNotesScreen>(sp => (IChartingRulesNotesScreen)sp.GetRequiredService<IChartingRulesSettingsScreen>());
         RegisterTab<IPlaySettingsScreen, PlaySettingsViewModel>(services);
         RegisterTab<IAppearanceSettingsScreen, AppearanceSettingsViewModel>(services);
         RegisterTab<IGraphicsSettingsScreen, GraphicsSettingsViewModel>(services);

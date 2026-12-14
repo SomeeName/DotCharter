@@ -66,7 +66,7 @@ public sealed class NoNativeSwapchainTests
 
         var pattern = new Regex($@"(?<![A-Za-z0-9_]){Regex.Escape(token)}(?![A-Za-z0-9_])");
         var offenders = files
-            .Where(f => pattern.IsMatch(StripComments(File.ReadAllText(f))))
+            .Where(f => pattern.IsMatch(StripComments(RepoSnapshot.ReadAllText(f))))
             .Select(f => Path.GetRelativePath(TestPaths.RepoRoot(), f))
             .ToList();
 
@@ -131,7 +131,7 @@ public sealed class NoNativeSwapchainTests
     {
         var root = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Rendering");
         var sep = Path.DirectorySeparatorChar;
-        return Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+        return RepoSnapshot.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{sep}bin{sep}", StringComparison.Ordinal) &&
                         !f.Contains($"{sep}obj{sep}", StringComparison.Ordinal))
             .ToList();

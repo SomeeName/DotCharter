@@ -12,6 +12,7 @@
 #:property PublishAot=false
 #:property Nullable=enable
 
+using DotCharter.Services.Editing.ChordShapes;
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -21,7 +22,9 @@ using DotCharter.Core.Domain.Events;
 using DotCharter.Core.Domain.Guitar;
 using DotCharter.Core.Domain.Primitives;
 using DotCharter.Core.Domain.Project;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Chords;
+using DotCharter.Core.Fretboard;
+using DotCharter.Core.Timing;
 using DotCharter.Services.Editing.Fingering;
 using DotCharter.Services.Editing.Fixing;
 using DotCharter.Services.Editing.FretAnchors;
@@ -553,7 +556,7 @@ internal sealed class FixtureWriter
 /// <summary>
 ///     <c>--learn</c> (#502): the chord shapes whose fingering the charters settle differently from
 ///     <c>ChordTemplateFingerSetter</c>'s heuristic, written as the generated
-///     <c>DotCharter.Core/Utilities/LearnedChordFingeringData.cs</c>. TRAIN split only, whatever <c>--split</c> says:
+///     <c>DotCharter.Core/Chords/LearnedChordFingeringData.cs</c>. TRAIN split only, whatever <c>--split</c> says:
 ///     a table that saw the held-out songs makes the held-out number meaningless. A shape is listed when one
 ///     fingering is at least <see cref="MinShare" /> of its chords, chosen in at least <see cref="MinSongs" /> songs,
 ///     and not what the heuristic already gives every one of them. A 5-fold song-grouped cross-validation on train
@@ -794,7 +797,7 @@ internal static class GoldMode
         {
             var path = Directory.GetFiles(opt.Tabs!, "*.gp*").FirstOrDefault(p => Path.GetFileNameWithoutExtension(p) == g.Key);
             if (path == null) { Console.WriteLine($"no tab for {g.Key}"); continue; }
-            var importer = new GpImporter();
+            var importer = new GpImporter(FixedChordNamingPolicy.Default);
             var tracks = importer.GetAvailableTracks(path);
             var result = importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
             var beats = GpBeatMapBuilder.Build(result.Metadata, GpBeatMapBuilder.InitialBpm(result.Metadata, 120), 0);

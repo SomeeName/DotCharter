@@ -139,6 +139,8 @@ public sealed class ServiceRegistrationReachabilityTests
         [
             "DotCharter.UI", "DotCharter.Services", "DotCharter.Tone", "DotCharter.Core",
             "DotCharter.Analysis", "DotCharter.Rendering", "DotCharter.Localization",
+            // The MCP server takes services from the container (IRocksmithProjectExporter) through the AI-app registration.
+            "DotCharter.Mcp",
             // Screen view models inject INavigator / IDialogs / Services here.
             "DotCharter.Presentation"
         ];

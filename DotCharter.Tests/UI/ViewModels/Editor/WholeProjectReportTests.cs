@@ -51,7 +51,7 @@ public sealed class WholeProjectReportTests
     {
         var (h, _, ui, report) = Create();
         report.RefreshChartReport();
-        await Settle(ui, report);
+        await LandReport(ui, report);
 
         report.SelectProjectArrangementCommand.Execute(report.ProjectArrangements[1]);
 
@@ -76,7 +76,7 @@ public sealed class WholeProjectReportTests
         h.Project.VocalTracks.Add(track);
 
         report.RefreshChartReport();
-        await Settle(ui, report);
+        await LandReport(ui, report);
 
         var songWide = Assert.Single(report.ProjectArrangements, row => row.IsSongWide);
         Assert.NotEmpty(songWide.Name);
@@ -96,7 +96,7 @@ public sealed class WholeProjectReportTests
     {
         var (_, _, ui, report) = Create();
         report.RefreshChartReport();
-        await Settle(ui, report);
+        await LandReport(ui, report);
 
         Assert.DoesNotContain(report.ProjectArrangements, row => row.IsSongWide);
         Assert.Equal(report.ProjectFindingCount, report.ProjectArrangements.Sum(row => row.FindingCount));
@@ -108,7 +108,7 @@ public sealed class WholeProjectReportTests
         var (_, rules, ui, report) = Create();
         report.RefreshChartReport();
         report.RefreshChartReport(); // the first post is now stale
-        await Settle(ui, report);
+        await LandReport(ui, report);
 
         Assert.Equal(2, rules.Calls); // one pass: two arrangements
     }
@@ -125,7 +125,7 @@ public sealed class WholeProjectReportTests
         Assert.Empty(report.ProjectArrangements);
     }
 
-    private static async Task Settle(QueueDispatcher ui, ExportReadinessViewModel report)
+    private static async Task LandReport(QueueDispatcher ui, ExportReadinessViewModel report)
     {
         ui.RunPosted();
         await Until(() => ui.Count > 0);
@@ -157,7 +157,7 @@ public sealed class WholeProjectReportTests
         var rules = new FakeRules();
         var ui = new QueueDispatcher();
         var report = new ExportReadinessViewModel(h.State, new CheckpointsViewModelTests.FakeDocumentService(), h.Transport,
-            h.Editor, FakeLocalization.English(), RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>().Proxy,
+            h.Editor, FakeLocalization.English(), RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>().Proxy,
             new DotCharter.Presentation.Dialogs.DialogsSlot(), new FakeAppLogger(), new ChartQualityReporter(rules), ui);
         return (h, rules, ui, report);
     }

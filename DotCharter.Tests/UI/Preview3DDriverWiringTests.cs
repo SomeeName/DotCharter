@@ -48,7 +48,9 @@ public sealed class Preview3DDriverWiringTests
     public void Annotation_glyphs_register_before_begin_frame_outside_the_text_signature_gate()
     {
         var body = Code(Renderer2D);
-        var annotations = body.IndexOf("ChartTextPreRegistration.RegisterAnnotations(atlas, Editor.Annotations);", StringComparison.Ordinal);
+        // The annotations register with the editor's other row text, in one call before the signature gate.
+        Assert.Contains("RegisterAnnotations(atlas, editor.Annotations);", Code("DotCharter.UI/Controls/ChartTextPreRegistration.cs"));
+        var annotations = body.IndexOf("ChartTextPreRegistration.RegisterEditorText(atlas, Editor);", StringComparison.Ordinal);
         var signature = body.IndexOf("var sig = ComputeRegisterSignature();", StringComparison.Ordinal);
         var begin = body.IndexOf("backend.BeginFrame(", StringComparison.Ordinal);
         Assert.True(annotations >= 0 && annotations < signature && signature < begin);
@@ -65,10 +67,17 @@ public sealed class Preview3DDriverWiringTests
     public void TheDriver_VersionsItsSelection_WhereItHandsTheSelectionOver()
     {
         var body = DriverCode();
-        var hand = body.IndexOf("_updateContext.SelectedNotes = localEditor.SelectedNotes;", StringComparison.Ordinal);
+        // #1423: a selected slide-in is drawn as copies, so the selection and its version come from the slide-in
+        // cache (SlideInSelectionHighlightTests), which hands back the editor's own version moved on each rebuild.
+        var hand = body.IndexOf("_sounding.Selection(localEditor.SelectedNotes, localEditor.SelectedChords,",
+            StringComparison.Ordinal);
         Assert.True(hand >= 0, "the driver no longer hands the selection over at the expected line — repoint");
-        Assert.Contains("_updateContext.SelectionVersion = localEditor.Selection.SelectionVersion;",
-            body[hand..(hand + 800)]);
+        var handOver = body[hand..(hand + 800)];
+        Assert.Contains("localEditor.SelectedHandShapes, localEditor.Selection.SelectionVersion);", handOver);
+        Assert.Contains("_updateContext.SelectedNotes = selected.Notes;", handOver);
+        Assert.Contains("_updateContext.SelectedChords = selected.Chords;", handOver);
+        Assert.Contains("_updateContext.SelectedHandShapes = selected.HandShapes;", handOver);
+        Assert.Contains("_updateContext.SelectionVersion = selected.Version;", handOver);
     }
 
     /// <summary>
@@ -109,15 +118,17 @@ public sealed class Preview3DDriverWiringTests
     }
 
     /// <summary>
-    ///     The visual lead is WALL ms; the clocks it is added to are SONG ms.
-    ///     Both render paths scale it by the playback speed
-    ///     (<c>VisualLeadTiming.LeadScale</c>), or 2× draws half a lead behind.
+    ///     The visual lead is WALL ms; the clocks it is added to are SONG ms. Both render
+    ///     paths convert it through the audio clock (<c>AudibleSpanMs</c>), which scales it by
+    ///     the rate the heard audio was made at, or 2× draws half a lead behind and a rate
+    ///     change steps the playhead.
     /// </summary>
     [Fact]
-    public void BothRenderPaths_ScaleTheLeadByThePlaybackSpeed()
+    public void BothRenderPaths_ConvertTheLeadThroughTheAudioClock()
     {
-        Assert.Contains("VisualLeadTiming.EffectiveLeadMs * VisualLeadTiming.LeadScale(audioService.PlaybackSpeed)", DriverCode());
+        Assert.Contains("localTimeMs += audioService.AudibleSpanMs(_leadEase.Resolve(", DriverCode());
         Assert.DoesNotContain("localTimeMs += VisualLeadTiming.EffectiveLeadMs;", DriverCode());
+        Assert.Contains("exactTimeMs += _audioService.AudibleSpanMs(appliedLeadMs)", Code(Renderer2D));
         var math = Code(ViewMath);
         Assert.Contains("visualLeadMs * Controls.VisualLeadTiming.LeadScale(playbackSpeed)", math);
         Assert.DoesNotContain("return exact + visualLeadMs;", math);

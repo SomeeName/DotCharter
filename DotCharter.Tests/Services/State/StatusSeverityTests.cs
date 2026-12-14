@@ -206,7 +206,7 @@ public sealed class StatusSeverityTests
 
         var root = TestPaths.RepoRoot();
         var shell = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(root, "DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.cs")));
-        Assert.Contains("StatusBar.IsEditorSurface = value == ChartEditorTabIndex;", shell, StringComparison.Ordinal);
+        Assert.Contains("StatusBar.IsEditorSurface = value == ShellTabs.Chart;", shell, StringComparison.Ordinal);
         var rail = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(root, "DotCharter.UI", "Views", "Shell", "StatusBar.axaml")));
         Assert.Contains("IsVisible=\"{Binding ShowsEditReadouts}\"", rail, StringComparison.Ordinal);
         Assert.Contains("IsVisible=\"{Binding IsEditorSurface}\"", rail, StringComparison.Ordinal);

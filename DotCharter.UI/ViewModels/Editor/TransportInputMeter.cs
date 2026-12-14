@@ -1,6 +1,7 @@
 // The Mix popover's INPUT LEVEL meter: the capture peak, its readout and its clip flag, off the engine's multi-consumer tap.
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DotCharter.Presentation.Shared;
 
 namespace DotCharter.UI.ViewModels.Editor;
 
@@ -68,6 +69,6 @@ public sealed partial class TransportInputMeter : ObservableObject
             if (a > peak) peak = a;
         }
 
-        LevelDb = peak <= 0f ? double.NegativeInfinity : 20.0 * Math.Log10(peak);
+        LevelDb = LevelScale.GainToDb(peak, double.NegativeInfinity);
     }
 }

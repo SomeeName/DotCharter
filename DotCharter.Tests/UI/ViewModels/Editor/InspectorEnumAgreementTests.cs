@@ -1,5 +1,5 @@
+using DotCharter.Services.Editing.Selection;
 using System.Text.RegularExpressions;
-using DotCharter.UI.ViewModels.Editor;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -25,7 +25,7 @@ public sealed class InspectorEnumAgreementTests
     [Fact]
     public void AUnanimousSelection_AgreesOnEveryPicker()
     {
-        var agreed = InspectorViewModel.NoteEnumAgreement.Over(
+        var agreed = NoteEnumAgreement.Over(
         [
             Note(MuteType.Palm, HopoType.HammerOn, HarmonicType.Normal, BassPickingType.Slap),
             Note(MuteType.Palm, HopoType.HammerOn, HarmonicType.Normal, BassPickingType.Slap)
@@ -44,7 +44,7 @@ public sealed class InspectorEnumAgreementTests
     [Fact]
     public void OneDisagreeingSound_LatchesThatPickerToMixed()
     {
-        var agreed = InspectorViewModel.NoteEnumAgreement.Over(
+        var agreed = NoteEnumAgreement.Over(
         [
             Note(MuteType.Palm, HopoType.HammerOn),
             Note(hopo: HopoType.HammerOn),
@@ -60,7 +60,7 @@ public sealed class InspectorEnumAgreementTests
     [Fact]
     public void ASingleSound_AgreesWithItself()
     {
-        var agreed = InspectorViewModel.NoteEnumAgreement.Over([Note(MuteType.Full)]);
+        var agreed = NoteEnumAgreement.Over([Note(MuteType.Full)]);
         Assert.Equal((int)MuteType.Full, agreed.Mute);
     }
 
@@ -69,7 +69,7 @@ public sealed class InspectorEnumAgreementTests
     [Fact]
     public void AnEmptySelection_AgreesOnNothing()
     {
-        var agreed = InspectorViewModel.NoteEnumAgreement.Over([]);
+        var agreed = NoteEnumAgreement.Over([]);
         Assert.Null(agreed.Mute);
         Assert.Null(agreed.Hopo);
         Assert.Null(agreed.Harmonic);
@@ -82,24 +82,34 @@ public sealed class InspectorEnumAgreementTests
     ///     whose other seven lines were all guarded.
     /// </summary>
     [Fact]
-    public void ApplyNoteValuesToAll_WritesNoPickerItDidNotAgreeOn()
+    public void ApplyTo_WritesOnlyThePickersTheSelectionAgreedOn()
+    {
+        var note = Note(MuteType.Palm, HopoType.None, HarmonicType.Pinch, BassPickingType.Pop);
+        new NoteEnumAgreement(Mute: null, Hopo: (int)HopoType.HammerOn, Harmonic: null,
+            BassPicking: (int)BassPickingType.Slap).ApplyTo(note);
+
+        // A mixed picker shows the first sound's value; it must not be written.
+        Assert.Equal(MuteType.Palm, note.Mute);
+        Assert.Equal(HarmonicType.Pinch, note.Harmonic);
+        // An agreed picker is written.
+        Assert.Equal(HopoType.HammerOn, note.Hopo);
+        Assert.Equal(BassPickingType.Slap, note.BassPicking);
+    }
+
+    /// <summary>The verb itself goes through the agreement, not through the pickers.</summary>
+    [Fact]
+    public void ApplyNoteValuesToAll_WritesThePickersThroughTheirAgreement()
     {
         var body = MethodBody(
-            Read("DotCharter.UI/ViewModels/Editor/InspectorViewModel.BulkEdits.cs"),
+            Read("DotCharter.UI/ViewModels/Editor/InspectorViewModel.cs"),
             "private void ApplyNoteValuesToAll()");
 
-        foreach (var (field, cast) in new[]
-                 {
-                     ("Mute", "MuteType"), ("Hopo", "HopoType"),
-                     ("Harmonic", "HarmonicType"), ("BassPicking", "BassPickingType")
-                 })
+        Assert.Contains("var enums = NoteEnumAgreement.Over(SelectedNotes);", body, StringComparison.Ordinal);
+        Assert.Contains("enums.ApplyTo(n);", body, StringComparison.Ordinal);
+        foreach (var field in new[] { "Mute", "Hopo", "Harmonic", "BassPicking" })
         {
-            Assert.Matches(new Regex($@"if\s*\(enums\.{field}\.HasValue\)\s*n\.{field}\s*=\s*\({cast}\)"), body);
-
-            // …and no unguarded write of the same field survives beside it.
-            var unguarded = Regex.Matches(body, $@"n\.{field}\s*=\s*\({cast}\)Note{field};");
-            Assert.True(unguarded.Count == 0,
-                $"ApplyNoteValuesToAll still broadcasts the first sound's {field} over the selection");
+            Assert.True(!Regex.IsMatch(body, $@"n\.{field}\s*="),
+                $"ApplyNoteValuesToAll writes {field} itself instead of through NoteEnumAgreement.ApplyTo");
         }
     }
 

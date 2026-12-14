@@ -110,9 +110,9 @@ public sealed class RsDelayRegenerationTests : IClassFixture<RsDelayRegeneration
     [InlineData(1f)]
     public void BbdFeedback_InvertsTheNativeRegenCurve(float rsRegen)
     {
-        var feedback = RsToneConverter.BbdFeedbackForRegen(rsRegen);
-        var regen = RsToneConverter.BbdRegen(feedback);
-        Assert.Equal(Math.Min(rsRegen, RsToneConverter.RsMaxDelayRegen), regen, 0.001f);
+        var feedback = RsTimeEffectMapper.BbdFeedbackForRegen(rsRegen);
+        var regen = RsTimeEffectMapper.BbdRegen(feedback);
+        Assert.Equal(Math.Min(rsRegen, RsTimeEffectMapper.RsMaxDelayRegen), regen, 0.001f);
         Assert.True(regen < 1f, $"regen {regen} at RS {rsRegen}");
     }
 
@@ -148,7 +148,7 @@ public sealed class RsDelayRegenerationTests : IClassFixture<RsDelayRegeneration
     }
 
     private void RequireNative()
-        => Assert.SkipWhen(!_fx.Harness.Available, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
+        => NativeRequirement.SkipWhenUnavailable(!_fx.Harness.Available, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
 
     public sealed class Fixture : IDisposable
     {

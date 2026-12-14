@@ -242,4 +242,12 @@ public sealed class WaveformDiskCacheTests : IDisposable
         Assert.True(samples.Mipmaps[^1].Length <= 32);
         Assert.True(samples.Mipmaps.Length > 1);
     }
+
+    /// <summary>
+    ///     An MP3's cached peaks from before #1503 sit 39 ms late: the engine now drops the encoder
+    ///     delay, but the file and its hash did not change, so only the schema number retires them.
+    /// </summary>
+    [Fact]
+    public void Peaks_cached_before_the_mp3_decoder_change_are_retired()
+        => Assert.True(WaveformDiskCache.SchemaVersion >= 4, "schema 3 entries hold MP3 peaks from the old decode");
 }

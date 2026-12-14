@@ -3,7 +3,7 @@
 Part of the Amp & FX rig reference. Router: [../pedalboard.md](../pedalboard.md).
 The SERVICE half (providers, the prompt, the validator, the secret store) is
 [../../services/ai.md](../../services/ai.md); the contract both halves were
-written against is `DotCharter.Tone/Ai/ToneDesignContracts.cs`.
+written against is `DotCharter.Tone.Ai/ToneDesignContracts.cs`.
 
 ## What it is
 
@@ -396,7 +396,7 @@ consequences the code spells out:
   poll is audio from before the button was pressed. The loop takes
   `TryGetInputCaptureSync` first, keeps nothing, and stitches later snapshots by
   ABSOLUTE stream position. (A streaming consumer drains instead — see
-  `LivePlayViewModel.Session.cs`'s activation drain.)
+  `LivePlayTickWorker.TryAttachAnalyzer`'s activation drain.)
 - **A poll that arrives after the ring wrapped is a GAP and is reported**, never
   spliced: a spliced DI matches confidently against audio nobody played. And the
   loop carries a **poll budget**, because every other exit from it depends on a
@@ -417,7 +417,7 @@ block is off screen**, not disabled.
 the playhead", assigned in `PlayModeToneRigViewModel.cs`'s `BuildRigScreen` beside
 `SongContextProvider` — it is the only place that can reach
 `ProjectState.ActiveArrangement.ToneChanges` and the beat map, and
-`DotCharter.Core/Utilities/ToneChangeSpans.cs` is the one thing that turns placements
+`DotCharter.Core/Timing/ToneChangeSpans.cs` is the one thing that turns placements
 into time ranges. **A host that assigns nothing still matches**: the transport
 knows its own file (`IAudioPlaybackService.CurrentAudioPath`), so an unassigned
 provider degrades to 30 s of whatever is loaded rather than to a dead

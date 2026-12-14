@@ -197,6 +197,18 @@ public static class RenderStringCache
         return s;
     }
 
+    private static readonly ConcurrentDictionary<int, string> BeatBpmCache = new();
+
+    /// <summary>Cached beat tempo label for the bar row's beat labels: one decimal, no trailing ".0" ("183.1", "184").</summary>
+    public static string BeatBpmLabel(double bpm)
+    {
+        var key = (int)Math.Round(bpm * 10.0);
+        if (BeatBpmCache.TryGetValue(key, out var s)) return s;
+        s = (key / 10.0).ToString("0.#", CultureInfo.InvariantCulture);
+        if (BeatBpmCache.Count < 4096) BeatBpmCache.TryAdd(key, s);
+        return s;
+    }
+
     /// <summary>Cached "{beats}/{denom}" time-signature label.</summary>
     public static string TimeSigLabel(int beatsInMeasure, int noteDenominator)
     {

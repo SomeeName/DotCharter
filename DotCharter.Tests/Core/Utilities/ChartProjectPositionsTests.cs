@@ -8,7 +8,7 @@ namespace DotCharter.Tests.Core.Utilities;
 ///     <see cref="ChartProjectPositions" /> is the ONE exhaustive walk over a
 ///     project's absolute positions, and these tests are the reason it exists:
 ///     the two traversals it replaced were hand-written twice in
-///     <c>ChartMaintenanceService.TempoMap</c> and BOTH omitted
+///     <c>TempoMapMaintenance</c> and BOTH omitted
 ///     <see cref="ChartLevel.FretHandMutes" /> and
 ///     <see cref="Arrangement.NotationVoices" />, so Insert Beat / Remove Beat /
 ///     Add Beats At Start desynchronised them from the rest of the chart with no

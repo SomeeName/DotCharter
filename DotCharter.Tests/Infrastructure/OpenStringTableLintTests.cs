@@ -9,7 +9,7 @@ namespace DotCharter.Tests.Infrastructure;
 ///         extra string as a HIGH A4 while the tuning names, the tab importers and
 ///         exporters and the RS7 layout read it as a LOW B1 (#742): the gutter named a
 ///         7-string's lanes E A D G B E A and live judging graded every string a fourth
-///         high. <c>Core/Utilities/StandardOpenStrings</c> is the one table now; this
+///         high. <c>Core/Fretboard/StandardOpenStrings</c> is the one table now; this
 ///         fails on a new copy of it — the relative row (<c>0, 5, 10, 15, 19</c> or the
 ///         low-extension <c>-5, 0, 5, 10</c>) or an absolute 7/8-string row
 ///         (<c>35, 40, 45, 50</c> / <c>30, 35, 40, 45</c>). Comments are stripped, so a
@@ -23,7 +23,7 @@ namespace DotCharter.Tests.Infrastructure;
 /// </summary>
 public sealed class OpenStringTableLintTests
 {
-    private const string TheTable = "DotCharter.Core/Utilities/StandardOpenStrings.cs";
+    private const string TheTable = "DotCharter.Core/Fretboard/StandardOpenStrings.cs";
 
     private static readonly Regex[] Copies =
     [
@@ -58,14 +58,14 @@ public sealed class OpenStringTableLintTests
         foreach (var project in Directory.EnumerateDirectories(root, "DotCharter.*"))
         {
             if (Path.GetFileName(project) == "DotCharter.Tests") continue;
-            foreach (var file in Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
             {
                 if (IsBuildOutput(file)) continue;
                 var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
                 if (relative == TheTable) continue;
                 scanned++;
 
-                var text = SourceText.StripCommentsKeepingLines(File.ReadAllText(file));
+                var text = SourceText.StripCommentsKeepingLines(RepoSnapshot.ReadAllText(file));
                 foreach (var pattern in Copies)
                 {
                     foreach (Match match in pattern.Matches(text))
@@ -75,7 +75,7 @@ public sealed class OpenStringTableLintTests
         }
 
         Assert.True(scanned > 1000, $"only scanned {scanned} product files — the glob is broken");
-        Assert.True(Copies.Any(p => p.IsMatch(File.ReadAllText(Path.Combine(root, TheTable)))),
+        Assert.True(Copies.Any(p => p.IsMatch(RepoSnapshot.ReadAllText(Path.Combine(root, TheTable)))),
             $"{TheTable} no longer holds the rows these patterns describe — the lint is blind.");
         Assert.True(offenders.Count == 0, LintReport.Of(
             "A product file keeps its own copy of the standard open-string table (#742): a 7-string's extra string " +

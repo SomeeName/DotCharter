@@ -30,7 +30,7 @@ internal static class GpLegacyNoteEffectsHelpers
     /// </list>
     /// A slide-in parks the <see cref="GpNoteParser.SlideInFromBelow"/> /
     /// <see cref="GpNoteParser.SlideInFromAbove"/> sentinel on the note for
-    /// <see cref="GpPostProcessor.MaterializeSlideIns"/> to turn into a real
+    /// <see cref="GpPostProcessor.MarkSlideIns"/> to turn into a real
     /// lead-in note.
     /// <para>
     /// <b>Out and in are independent slots in the FORMAT but not in our model.</b>

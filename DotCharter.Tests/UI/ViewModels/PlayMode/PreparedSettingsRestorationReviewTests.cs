@@ -1,5 +1,6 @@
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 
@@ -27,21 +28,21 @@ public sealed class PreparedSettingsRestorationReviewTests
         var arrangement = new Arrangement { Name = "Lead" };
         for (var i = 0; i < 6; i++) arrangement.TuningPitches.Add(new TuningOffset(-1));
         arrangement.Levels.Add(new ChartLevel());
-        h.Vm.SelectedFlowArrangement = new ArrangementOption(arrangement, FakeLocalization.English());
+        h.Vm.GetReady.SelectedFlowArrangement = new ArrangementOption(arrangement, FakeLocalization.English());
         h.Vm.DropTuner.IsOn = true;
-        h.Vm.MuteMyInstrument = true;
+        h.Vm.GetReady.MuteMyInstrument = true;
         h.Transport.PlaybackSpeed = 0.85;
         h.Transport.InputPitchShiftSemis = -3;
         h.Transport.PitchShift = -2;
         h.State.HighwayScrollSpeed = 1.75;
-        h.Vm.PracticeSpeedPercent = 50;
-        h.Vm.RunScrollSpeed = 2.5;
+        h.Vm.GetReady.PracticeSpeedPercent = 50;
+        h.Vm.GetReady.RunScrollSpeed = 2.5;
         h.Config.AppConfig.GameplayMetronomeEnabled = true;
         h.Config.AppConfig.GameplayClapsEnabled = true;
         if (noInput) h.Audio.InputSampleRate = 0;
         else h.State.ActiveArrangement = null;
 
-        PlayModeReviewHarness.Invoke(h.Vm, "BeginGameplay");
+        h.Vm.Starter.BeginGameplay();
 
         Assert.False(h.Live.IsActive);
         Assert.Equal(PlayModeScreen.TuningCheck, h.Vm.CurrentScreen);
@@ -49,7 +50,7 @@ public sealed class PreparedSettingsRestorationReviewTests
         Assert.Equal(-1, h.Transport.InputPitchShiftSemis);
         Assert.True(guitar.IsMuted);
         Assert.True(other.IsMuted);
-        Assert.True(h.Vm.NavigateBack());
+        Assert.True(h.Vm.Run.NavigateBack());
         Assert.Equal(0.85, h.Transport.PlaybackSpeed, 3);
         Assert.Equal(-3, h.Transport.InputPitchShiftSemis);
         Assert.Equal(-2, h.Transport.PitchShift);

@@ -10,13 +10,13 @@ using DotCharter.Services.Library;
 using DotCharter.UI;
 using DotCharter.UI.ViewModels.Onboarding;
 using DotCharter.UI.ViewModels.Panels;
-using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.ViewModels.Shell;
 using DotCharter.UI.Views.Library;
 using DotCharter.UI.Views.PlayMode;
 using DotCharter.UI.Views.Settings;
 using DotCharter.UI.Views.Shell.Menus;
 using Microsoft.Extensions.DependencyInjection;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf;
 

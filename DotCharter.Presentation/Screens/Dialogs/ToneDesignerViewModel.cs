@@ -4,7 +4,6 @@ using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Project;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Dialogs;
-using DotCharter.Services.Audio.Coordination;
 using DotCharter.Services.Editing.Tones;
 using DotCharter.Services.State;
 using DotCharter.Services.Plugins;
@@ -16,7 +15,7 @@ namespace DotCharter.Presentation.Screens.Dialogs;
 
 /// <summary>
 ///     The Tone designer, one instance per open, over the active project: its tone definitions (edited through
-///     <see cref="ToneEditorViewModel" />) and each arrangement's tone slots, every edit recorded in the history as made
+///     <see cref="ToneEditorViewModel" />) and each arrangement's tone ticks and default star, every edit recorded in the history as made
 ///     (<see cref="ToneDesignerCommits" />), and tones imported from another package (kept in <see cref="DialogMemory" />).
 ///     Import and export live in <c>ToneDesignerViewModel.Import.cs</c>.
 /// </summary>
@@ -25,33 +24,41 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
     private readonly ChartEditDialogServices _edit;
     private readonly IFileStorageService _storage;
     private readonly TonePreviewTargets _preview;
+    private readonly ToneChartPlayback _chart;
     private readonly DialogMemory _memory;
     private readonly ChartProject? _project;
-    private readonly IChartToneLiveEdit? _liveEdit;
+    private readonly ToneEditFeeds _feeds;
     private readonly RelayCommand _duplicate;
     private readonly RelayCommand _delete;
     private readonly AsyncRelayCommand _export;
+    private readonly ToneMarkEdits _marks;
     private ProjectToneItem? _selectedTone;
     private bool _isPreviewOn;
     private bool _recording;
     private string _importStatus = "";
 
     public ToneDesignerViewModel(ChartEditDialogServices edit, IFileStorageService storage, TonePreviewTargets preview,
-        DialogMemory memory, IPackageFeatures features, IChartToneLiveEdit? liveEdit = null)
+        DialogMemory memory, IPackageFeatures features, DotCharter.Services.Ai.Match.IOfflineRigHost offlineRig,
+        ToneChartPlayback? chart = null)
     {
+        SoundSummary = new ToneSoundSummaryCardViewModel(edit.Localization, offlineRig);
+        Editor = new ToneEditorViewModel(edit.Localization, () => ProjectTones);
+        _chart = chart ?? new ToneChartPlayback();
+        _feeds = new ToneEditFeeds(BuildEdited, preview, _chart, SoundSummary);
+        _chart.BeforePlay = () => IsPreviewOn = CanPreviewNow;
         CanImportFromPackages = features.ReadsGamePackages;
         _edit = edit;
-        _liveEdit = liveEdit;
+        _marks = new ToneMarkEdits(edit, CommitPendingEdit, Record, () => ProjectTones);
         _storage = storage;
         _preview = preview;
         preview.TargetChanged += (_, _) => OnSelectionChanged();
         _memory = memory;
-        Editor = new ToneEditorViewModel(edit.Localization, () => ProjectTones);
         Editor.Changed += (_, _) =>
         {
             CommitEdit(true);
-            ApplyPreviewIfOn();
-            PushLiveEdit();
+            _feeds.ApplyPreview(_isPreviewOn);
+            _feeds.PushLive(_isPreviewOn);
+            _feeds.RefreshSummary();
         };
 
         AddToneCommand = new RelayCommand(AddTone);
@@ -91,17 +98,19 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
     public ObservableCollection<ToneDesignerArrangementItem> Arrangements { get; } = [];
     public ObservableCollection<ImportedToneItem> ImportedTones { get; } = [];
     public ToneEditorViewModel Editor { get; }
+    public ToneSoundSummaryCardViewModel SoundSummary { get; }
+    IToneSoundSummaryCard IToneDesignerScreen.SoundSummary => SoundSummary;
 
     IReadOnlyList<IProjectTone> IToneDesignerScreen.ProjectTones => ProjectTones;
     IReadOnlyList<IToneArrangementRow> IToneDesignerScreen.Arrangements => Arrangements;
     IReadOnlyList<IImportedTone> IToneDesignerScreen.ImportedTones => ImportedTones;
     IToneEditor IToneDesignerScreen.Editor => Editor;
     IToneDesignerPreviewTargets IToneDesignerScreen.PreviewTargets => _preview;
+    IToneDesignerPlayBars IToneDesignerScreen.PlayBars => _chart.PlayBars;
 
     public bool HasProjectTones => ProjectTones.Count > 0;
     public bool HasArrangements => Arrangements.Count > 0;
     public bool HasImportedTones => ImportedTones.Count > 0;
-    public IReadOnlyList<string> AuthoredToneKeys => [.. ProjectTones.Select(t => t.Key)];
 
     public ProjectToneItem? SelectedTone
     {
@@ -112,9 +121,10 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
             CommitPendingEdit();
             _selectedTone = value;
             Editor.Load(value);
+            _feeds.RefreshSummary();
             OnPropertyChanged();
             OnSelectionChanged();
-            ApplyPreviewIfOn();
+            _feeds.ApplyPreview(_isPreviewOn);
         }
     }
 
@@ -128,10 +138,8 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
 
     public bool CanPreviewNow => _preview.IsAvailable && HasSelectedTone;
 
-    public string ToneActionUnavailableReason =>
-        !_preview.IsAvailable ? _edit.Localization["Dialog_Tones_PreviewUnavailable"]
-        : HasSelectedTone ? ""
-        : _edit.Localization["Dialog_Tones_PickAToneFirst"];
+    public string ToneActionUnavailableReason => !_preview.IsAvailable ? _edit.Localization["Dialog_Tones_PreviewUnavailable"]
+        : "";
 
     public bool HasToneActionUnavailableReason => ToneActionUnavailableReason.Length > 0;
 
@@ -143,7 +151,7 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
         {
             if (value && !CanPreviewNow) value = false;
             if (!SetProperty(ref _isPreviewOn, value)) return;
-            if (value) ApplyPreviewIfOn();
+            if (value) _feeds.ApplyPreview(true);
             else if (_preview.Stop()) _edit.Logger.Info(AppLogCategory.Audio, "Tone designer preview off — user chain restored.");
         }
     }
@@ -159,6 +167,7 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
     public ICommand ExportToneCommand => _export;
     public ICommand AddImportedToProjectCommand { get; }
     public ICommand AddAllImportedCommand { get; }
+    public IToneProjectSearch ProjectSearch => field ??= new ToneDesignerProjectSearch(_edit);
     public ICommand CloseCommand { get; }
 
     internal TonePreviewSession Preview => _preview.Clone;
@@ -184,7 +193,6 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
         try
         {
             CommitPendingEdit();
-            CommitSlotAssignments();
         }
         catch (Exception ex)
         {
@@ -193,8 +201,9 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
         }
 
         _edit.History.HistoryChanged -= OnHistoryChanged;
+        _chart.StopPlayBars();
         IsPreviewOn = false;
-        _liveEdit?.EndToneEditPreview();
+        _feeds.EndLive();
         Close(result);
     }
 
@@ -216,20 +225,11 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
         var definition = new ToneDefinition { Key = key, Name = tone.Name, Json = json };
         var plan = ToneDesignerCommits.PlanEdit(_project, item.Key, key, definition, tick && !Editor.LastChangeDiscrete, Editor, _edit.Logger);
         Record(plan.Action);
-        if (plan.Renamed) RetargetSlotRows(item.Key, plan.Key);
         item.Key = plan.Key;
         item.Name = tone.Name;
         item.Json = plan.Json;
         OnTonesChanged();
         _edit.Logger.Info(AppLogCategory.Project, $"Tone designer committed edit of tone '{plan.Key}'.");
-    }
-
-    /// <summary>The slot rows as an undo step; typing in one folds into a single step.</summary>
-    internal void CommitSlotAssignments()
-    {
-        if (ToneDesignerCommits.SlotAction(Arrangements) is not { } action) return;
-        Record(action);
-        _edit.Logger.Info(AppLogCategory.Project, "Tone designer assigned tone slots.");
     }
 
     /// <summary>The user let go of a control or left a field: the next edit is a new undo step, and a pending key edit is recorded.</summary>
@@ -262,7 +262,7 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
             if (ToneDesignerCommits.UpdateInPlace(_project.ToneDefinitions, ProjectTones))
             {
                 Editor.Load(SelectedTone);
-                ApplyPreviewIfOn();
+                _feeds.ApplyPreview(_isPreviewOn);
             }
             else
             {
@@ -278,35 +278,28 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
     {
         if (_project is null) return;
         CommitPendingEdit();
-        var key = RsToneAuthoring.MakeUniqueKey("tone", ProjectTones.Select(t => t.Key));
-        var json = RsToneJsonWriter.Write(RsToneAuthoring.CreateDefaultTone(key, key, RsGearCatalog.Shared));
-        Upsert(null, new ToneDefinition { Key = key, Name = key, Json = json });
-        _edit.Logger.Info(AppLogCategory.Project, $"Tone designer added tone '{key}'.");
+        var tone = ToneDesignerCommits.NewTone(ProjectTones.Select(t => t.Key));
+        Upsert(null, tone);
+        _edit.Logger.Info(AppLogCategory.Project, $"Tone designer added tone '{tone.Key}'.");
     }
 
     private void DuplicateTone()
     {
         if (_project is null || SelectedTone is not { } source) return;
         CommitPendingEdit();
-        var key = RsToneAuthoring.MakeUniqueKey(source.Key, ProjectTones.Select(t => t.Key));
-        var json = RsToneJsonParser.TryParse(source.Json, out var parsed) && parsed is not null
-            ? RsToneJsonWriter.Write(parsed with { Key = key, Name = source.Name })
-            : RsToneJsonWriter.Write(RsToneAuthoring.CreateDefaultTone(key, source.Name, RsGearCatalog.Shared));
-        Upsert(null, new ToneDefinition { Key = key, Name = source.Name, Json = json });
-        _edit.Logger.Info(AppLogCategory.Project, $"Tone designer duplicated '{source.Key}' as '{key}'.");
+        var copy = ToneDesignerCommits.Duplicate(source, ProjectTones.Select(t => t.Key));
+        Upsert(null, copy);
+        _edit.Logger.Info(AppLogCategory.Project, $"Tone designer duplicated '{source.Key}' as '{copy.Key}'.");
     }
 
-    private void DeleteSelectedTone()
-    {
-        if (SelectedTone is { } victim) DeleteTone(victim);
-    }
+    private void DeleteSelectedTone() => DeleteTone(SelectedTone);
 
     /// <summary>Removes ONLY the definition and its buffered edits (DLC Builder behaviour). Tone changes, slots, the
     /// starting tone and declared names keep the key, ready for a replacement tone or an import under it; export
     /// validation reports the undefined key while no definition exists. ONE undo step.</summary>
-    private void DeleteTone(ProjectToneItem victim)
+    private void DeleteTone(ProjectToneItem? victim)
     {
-        if (_project is null) return;
+        if (_project is null || victim is null) return;
         Editor.IsDirty = false;
         var index = ProjectTones.IndexOf(victim);
         Record(new UpsertToneDefinitionAction(_project, victim.Key, null));
@@ -348,19 +341,12 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
         if (SelectedTone is null) OnSelectionChanged();
     }
 
-    /// <summary>Rows follow a rename or delete, else <see cref="CommitSlotAssignments" /> writes the old key back on close.</summary>
-    private void RetargetSlotRows(string from, string to)
-    {
-        foreach (var row in Arrangements) row.Retarget(from, to);
-    }
-
-    /// <summary>The per-arrangement rows, from the arrangements' CURRENT tone fields.</summary>
+    /// <summary>A row per instrumental arrangement, its marks read from the arrangement as it is now.</summary>
     private void RebuildArrangementRows()
     {
-        foreach (var old in Arrangements) old.SlotEdited -= CommitSlotAssignments;
         Arrangements.Clear();
-        foreach (var row in ToneDesignerCommits.BuildRows(_project!, ProjectTones)) Arrangements.Add(row);
-        foreach (var row in Arrangements) row.SlotEdited += CommitSlotAssignments;
+        foreach (var row in ToneDesignerCommits.BuildRows(_project!, _marks)) Arrangements.Add(row);
+        foreach (var row in Arrangements) row.Refresh(ProjectTones, _edit.Localization);
         OnPropertyChanged(nameof(HasArrangements));
     }
 
@@ -368,8 +354,7 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
     {
         OnPropertyChanged(nameof(ProjectTones));
         OnPropertyChanged(nameof(HasProjectTones));
-        OnPropertyChanged(nameof(AuthoredToneKeys));
-        foreach (var row in Arrangements) row.RefreshDefinitionMarks();
+        foreach (var row in Arrangements) row.Refresh(ProjectTones, _edit.Localization);
     }
 
     private void OnSelectionChanged()
@@ -384,16 +369,6 @@ public sealed partial class ToneDesignerViewModel : DialogViewModel<bool>, ITone
         if (!CanPreviewNow && _isPreviewOn) IsPreviewOn = false;
     }
 
-    /// <summary>The buffered body goes to the chart's tone playback at once, under the tone's COMMITTED key, so a knob is heard
-    /// while it moves. Not while this dialog's own Preview holds the rig: two writers would fight over one rig.</summary>
-    private void PushLiveEdit()
-    {
-        if (_liveEdit is null || _isPreviewOn || Editor.Loaded is not { } item) return;
-        _liveEdit.PreviewToneEdit(item.Key, RsToneJsonWriter.Write(Editor.BuildTone(item.Key)));
-    }
-
-    private void ApplyPreviewIfOn()
-    {
-        if (_isPreviewOn && Editor.Loaded is not null) _preview.Apply(Editor.BuildTone(Editor.EffectiveKey()));
-    }
+    private RsTone? BuildEdited(bool committedKey) =>
+        Editor.Loaded is { } item ? Editor.BuildTone(committedKey ? item.Key : Editor.EffectiveKey()) : null;
 }

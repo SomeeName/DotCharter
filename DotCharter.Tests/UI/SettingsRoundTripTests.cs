@@ -63,6 +63,7 @@ public sealed class SettingsRoundTripTests
         new(typeof(GeneralSettingsViewModel), @"DotCharter.Presentation\Screens\Settings\GeneralSettingsViewModel.cs"),
         new(typeof(EditorSettingsViewModel), @"DotCharter.Presentation\Screens\Settings\EditorSettingsViewModel.cs"),
         new(typeof(PlaySettingsViewModel), @"DotCharter.Presentation\Screens\Settings\PlaySettingsViewModel.cs"),
+        new(typeof(ChartingRulesSettingsViewModel), @"DotCharter.Presentation\Screens\Settings\ChartingRulesSettingsViewModel.cs"),
         new(typeof(FilesSettingsViewModel), @"DotCharter.Presentation\Screens\Settings\FilesSettingsViewModel.cs"),
         new(typeof(AiAppsSettingsViewModel), @"DotCharter.Presentation\Screens\Settings\AiAppsSettingsViewModel.cs")
         // The Updates tab is a screen of its own (Presentation/Screens/Settings);

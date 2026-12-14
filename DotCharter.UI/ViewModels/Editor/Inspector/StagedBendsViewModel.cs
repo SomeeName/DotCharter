@@ -37,6 +37,23 @@ public sealed partial class StagedBendsViewModel : StagedPageViewModel
 
     public bool IsChord => Engine.Source is Chord;
 
+    /// <summary>The string a chord's curve is drawn on ("String 3 (G)"): the string picked in the Inspector's Strings filter.</summary>
+    public string ChordString => IsChord && _chordString is { } index
+        ? Loc.Format("InspectorV3_Bends_String", GuitarStringLabel.Format(index, Owner.StringCount, Owner.TuningNames, Loc["Inspector_StringLabelFmt"]))
+        : "";
+
+    private int? _chordString;
+
+    /// <summary>The compact bend's name for the curve: its preset ("Bend"), "No bend", or "Custom curve".</summary>
+    public string PresetName => Editor is not { } editor ? "" : editor.ActivePreset switch
+    {
+        BendEditorViewModel.BendPreset.None => Loc[HasNoBend ? "InspectorV3_Bends_NoBend" : "InspectorV3_Bends_Custom"],
+        var preset => Loc["Inspector_Bends_Preset" + preset]
+    };
+
+    /// <summary>The curve never rises: the compact bend lights its "No bend" button.</summary>
+    public bool HasNoBend => Editor is not { } editor || editor.Points.All(p => p.Step <= 0);
+
     /// <summary>The semitones the plot shows: "+2 st", "+4 st" or "+6 st" (a curve above it is drawn on the top edge).</summary>
     public IReadOnlyList<string> Ranges => _ranges ??= [.. RangeChoices.Select(r => Loc.Format("Inspector_Bends_RangeFmt", r))];
 
@@ -85,8 +102,15 @@ public sealed partial class StagedBendsViewModel : StagedPageViewModel
     {
         var editor = new BendEditorViewModel(() => Curve(sound, stringIndex), values => Stage(sound, stringIndex, values),
             start, end, () => { }, Loc);
-        if (sound is Chord) Swap(ref _chord, editor);
-        else Swap(ref _note, editor);
+        if (sound is Chord)
+        {
+            _chordString = stringIndex;
+            Swap(ref _chord, editor);
+        }
+        else
+        {
+            Swap(ref _note, editor);
+        }
         Reread();
         return editor;
     }
@@ -102,6 +126,11 @@ public sealed partial class StagedBendsViewModel : StagedPageViewModel
     {
         if (e.PropertyName is nameof(BendEditorViewModel.SelectedPoint) or nameof(BendEditorViewModel.Points))
             DeletePointCommand.NotifyCanExecuteChanged();
+        if (e.PropertyName is nameof(BendEditorViewModel.ActivePreset) or nameof(BendEditorViewModel.Points))
+        {
+            OnPropertyChanged(nameof(PresetName));
+            OnPropertyChanged(nameof(HasNoBend));
+        }
     }
 
     /// <summary>A loaded curve that peaks above the plot's range raises the range to the smallest that holds it (a curve

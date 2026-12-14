@@ -211,7 +211,7 @@ public sealed class ArrangementPitchSyncTests
         project.Arrangements.Add(target);
         var targetIndex = project.Arrangements.IndexOf(target);
 
-        var summary = h.Maintenance.SyncArrangement(source, target);
+        var summary = h.Maintenance.SyncArrangement(source, target).Summary;
         var synced = project.Arrangements[targetIndex];
         Assert.True(summary.ByPitch);
         Assert.Single(synced.Levels[^1].HandShapes);

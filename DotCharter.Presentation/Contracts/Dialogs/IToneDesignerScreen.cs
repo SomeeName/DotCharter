@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Input;
 using DotCharter.Presentation.Dialogs;
@@ -6,9 +7,9 @@ namespace DotCharter.Presentation.Contracts.Dialogs;
 
 /// <summary>
 ///     The Tone designer: the project's own Rocksmith tone definitions (a list, and an
-///     editor over the selected one), each arrangement's Base / A–D tone slots, and
-///     tones imported from another package. Edits are buffered and land as ONE undo
-///     step per tone; slot assignments land when the dialog closes. Preview routes the
+///     editor over the selected one), which tones each arrangement uses and its default
+///     tone, and tones imported from another package. Edits are buffered and land as ONE
+///     undo step per tone; a tick or a star is one undo step at once. Preview routes the
 ///     edited tone through the live rig and puts the player's own rig back after.
 ///     <see cref="IDialogScreen{TResult}.Result" /> is true once closed through Close.
 /// </summary>
@@ -38,16 +39,23 @@ public interface IToneDesignerScreen : IDialogScreen<bool>
     /// <summary>Where Preview is heard: the DotCharter rig (default) or Rocksmith through tonelab.</summary>
     IToneDesignerPreviewTargets PreviewTargets { get; }
 
+    /// <summary>Plays a range of bars of the open arrangement through the live rig.</summary>
+    IToneDesignerPlayBars PlayBars { get; }
+
+    /// <summary>The selected tone's measured sound: its EQ curve, gain, drive, modulation and echo.</summary>
+    IToneSoundSummaryCard SoundSummary { get; }
+
+    /// <summary>Each instrumental arrangement with a tick and a star per tone: the tones it uses and its default.</summary>
     IReadOnlyList<IToneArrangementRow> Arrangements { get; }
 
     bool HasArrangements { get; }
 
-    /// <summary>The project's tone keys, suggested in every slot box.</summary>
-    IReadOnlyList<string> AuthoredToneKeys { get; }
-
     IReadOnlyList<IImportedTone> ImportedTones { get; }
 
     bool HasImportedTones { get; }
+
+    /// <summary>Raised after an import put tones in <see cref="ImportedTones" />, so the view can scroll the list into view.</summary>
+    event EventHandler? ImportedTonesListed;
 
     /// <summary>What the last import, add or generate did.</summary>
     string ImportStatus { get; }
@@ -85,13 +93,22 @@ public interface IToneDesignerScreen : IDialogScreen<bool>
     /// <summary>Copies every listed tone whose key the project does not have, as ONE undo step; the others are named.</summary>
     ICommand AddAllImportedCommand { get; }
 
+    /// <summary>The search over the tones of the user's other projects; what matches is listed in <see cref="ImportedTones" />.</summary>
+    IToneProjectSearch ProjectSearch { get; }
+
     /// <summary>Opens <see cref="RigImport" />: the closest Rocksmith tone for the rig being played, every loss named.</summary>
     ICommand ImportFromToneRigCommand { get; }
 
     /// <summary>The open "from tone rig" review over the dialog, or null while none is open.</summary>
     IRigToneImportReview? RigImport { get; }
 
-    /// <summary>Commits the pending edit and the slot assignments, stops a preview, and closes.</summary>
+    /// <summary>
+    ///     "In the game": every project tone as the game will read it, listed on request before any file is written:
+    ///     the game gear each piece maps to, gear with no mapping, knobs clipped or dropped, and the tone volume.
+    /// </summary>
+    IExportPreview ToneExport { get; }
+
+    /// <summary>Commits the pending edit, stops a preview, and closes.</summary>
     ICommand CloseCommand { get; }
 }
 
@@ -144,6 +161,35 @@ public interface IToneEditor : INotifyPropertyChanged
 }
 
 /// <summary>
+/// The Tone designer's sound card: the selected tone measured offline through its whole chain
+/// (never the live rig), refreshed a moment after each edit.
+/// </summary>
+public interface IToneSoundSummaryCard : INotifyPropertyChanged
+{
+    /// <summary>The EQ curve's levels (dB against its median), low band first; empty while no measurement is shown.</summary>
+    IReadOnlyList<double> EqCurveDb { get; }
+
+    /// <summary>The curve's frequency span, as "40 Hz – 16 kHz".</summary>
+    string EqRangeText { get; }
+
+    /// <summary>A measurement is shown.</summary>
+    bool IsReady { get; }
+
+    /// <summary>Measuring, unavailable or failed; empty while <see cref="IsReady" />.</summary>
+    string StatusText { get; }
+
+    bool HasStatus { get; }
+
+    string GainText { get; }
+
+    string DriveText { get; }
+
+    string ModulationText { get; }
+
+    string EchoText { get; }
+}
+
+/// <summary>
 /// The Preview target switch. Rocksmith is selectable only while a tonelab session is
 /// ready; otherwise it is shown disabled with <see cref="InGameUnavailableReason" />.
 /// <see cref="Status" /> is the last in-game send's result (an error, or the added latency).
@@ -160,6 +206,11 @@ public interface IToneDesignerPreviewTargets : INotifyPropertyChanged
     string InGameUnavailableReason { get; }
 
     bool HasInGameUnavailableReason { get; }
+
+    /// <summary>Rocksmith is chosen but the game never played the tone it accepted; empty otherwise.</summary>
+    string InGameLoadFailure { get; }
+
+    bool HasInGameLoadFailure { get; }
 
     /// <summary>Looks for a running Rocksmith with tonelab again (the newest when there are several).</summary>
     System.Windows.Input.ICommand ReconnectCommand { get; }
@@ -205,41 +256,82 @@ public interface IProjectTone : INotifyPropertyChanged
     string Name { get; }
 }
 
+/// <summary>The search over the tones of the other recent projects: a name or a sound (clean, chorus, overdrive, lead, bass), each match listed with its song and chain.</summary>
+public interface IToneProjectSearch : INotifyPropertyChanged
+{
+    string Text { get; set; }
+
+    ICommand Command { get; }
+
+    /// <summary>What the last search found, each with song, chain and users; add one with the screen's AddImportedToProjectCommand.</summary>
+    ObservableCollection<IImportedTone> Results { get; }
+
+    bool HasResults { get; }
+
+    /// <summary>The result count (or "nothing found", or the projects that could not be read); empty before the first search.</summary>
+    string Status { get; }
+
+    bool HasStatus { get; }
+}
+
 public interface IImportedTone
 {
     string Key { get; }
 
     string Name { get; }
+
+    /// <summary>What a search result adds: the song, the chain and who uses the tone; empty for a tone from a file.</summary>
+    string Detail { get; }
 }
 
-/// <summary>One instrumental arrangement's tone slots, committed when the dialog closes. Each
-/// <c>Is…Undefined</c> marks its slot in place: it names a key the project has no tone for, so the
-/// game plays its default tone there.</summary>
+/// <summary>
+///     One instrumental arrangement's tones: a mark per tone of the project (and per tone it uses that the project has no
+///     body for). Export works out the Rocksmith slots from the ticks (<c>ToneSlotPlanner</c>), so there is no slot to fill.
+/// </summary>
 public interface IToneArrangementRow : INotifyPropertyChanged
 {
     string Name { get; }
 
     string TypeLabel { get; }
 
-    string ToneBase { get; set; }
+    /// <summary>"Lead: 6 tones": how many tones the arrangement uses, its default included.</summary>
+    string ToneCountText { get; }
 
-    string ToneA { get; set; }
+    /// <summary>Set while the arrangement switches between more than 5 tones: the ones after the 5th only switch with the
+    /// Extended Range mod. Empty otherwise.</summary>
+    string ExtendedRangeNote { get; }
 
-    string ToneB { get; set; }
+    bool HasExtendedRangeNote { get; }
 
-    string ToneC { get; set; }
+    /// <summary>Why the last untick was refused (tone changes still use the tone, or it is the default). Empty otherwise.</summary>
+    string RefusalNote { get; }
 
-    string ToneD { get; set; }
+    bool HasRefusalNote { get; }
 
-    bool IsToneBaseUndefined { get; }
+    IReadOnlyList<IToneArrangementMark> Tones { get; }
+}
 
-    bool IsToneAUndefined { get; }
+/// <summary>One tone in one arrangement: the tick (the arrangement uses it) and the star (its default tone). Both are
+/// undoable chart edits. An untick the chart still needs is refused and the row says why.</summary>
+public interface IToneArrangementMark : INotifyPropertyChanged
+{
+    string Key { get; }
 
-    bool IsToneBUndefined { get; }
+    string Name { get; }
 
-    bool IsToneCUndefined { get; }
+    /// <summary>The arrangement uses a key the project has no tone body for.</summary>
+    bool IsUndefined { get; }
 
-    bool IsToneDUndefined { get; }
+    bool IsTicked { get; set; }
+
+    /// <summary>Setting true stars the tone (and ticks it); setting false does nothing, as every arrangement keeps a default.</summary>
+    bool IsDefault { get; set; }
+
+    /// <summary>The Rocksmith slot export gives the tone ("Base", "Slot A"…), worked out from the ticks, the star and the
+    /// tone changes; empty when the arrangement never switches to it.</summary>
+    string SlotText { get; }
+
+    bool HasSlot { get; }
 }
 
 /// <summary>One gear slot: the gear family's picker and the knobs of the gear picked.</summary>

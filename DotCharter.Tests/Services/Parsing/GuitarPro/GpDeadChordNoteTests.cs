@@ -124,7 +124,7 @@ public sealed class GpDeadChordNoteTests
         var level = new ChartLevel();
         level.Chords.Add(ChordAt(0, (1, 3, MuteType.Full), (2, 5, MuteType.Full), (3, 5, MuteType.Full)));
 
-        GpPostProcessor.Run(level, arr);
+        GpPostProcessor.Run(TestChordNaming.Policy, level, arr);
 
         var chord = Assert.Single(level.Chords);
         Assert.Equal(new[] { 3, 5, 5 }, chord.ChordNotes.Select(cn => cn.Fret).ToArray());
@@ -148,7 +148,7 @@ public sealed class GpDeadChordNoteTests
         level.Chords.Add(ChordAt(4, (1, 3, MuteType.Full), (2, 5, MuteType.Full), (3, 5, MuteType.Full)));
         arr.Levels.Add(level);
 
-        GpPostProcessor.Run(level, arr);
+        GpPostProcessor.Run(TestChordNaming.Policy, level, arr);
 
         // Import-time find-or-create matches on frets alone ⇒ ONE template.
         Assert.Single(arr.ChordTemplates);

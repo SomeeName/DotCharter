@@ -71,7 +71,7 @@ public static class MidiFileParser
                 var trackTempos = new List<MidiTempoEvent>();
                 var trackSignatures = new List<MidiTimeSignatureEvent>();
                 var track = ParseTrack(reader, chunkEnd, trackTempos, trackSignatures);
-                tracks.Add(new MidiTrackData(track.Name, track.Notes, trackTempos, trackSignatures));
+                tracks.Add(new MidiTrackData(track.Name, track.Notes, trackTempos, trackSignatures, track.PitchBends));
                 if (format != 2)
                 {
                     tempoEvents.AddRange(trackTempos);
@@ -223,11 +223,15 @@ public static class MidiFileParser
         var dataBytes = kind is 0xC0 or 0xD0 ? 1 : 2;
         var data2 = dataBytes == 2 ? reader.ReadU8(chunkEnd) : 0;
 
-        // 0xA0/0xB0/0xE0 (2 data bytes) and 0xC0/0xD0 (1) carry nothing we chart — consumed above.
+        // 0xA0 (2 data bytes) and 0xC0/0xD0 (1) carry nothing we chart — consumed above.
         if (kind == 0x90 && data2 > 0)
             track.NoteOn(channel, data1, data2, tick);
         else if (kind is 0x80 or 0x90) // velocity 0 = note off
             track.NoteOff(channel, data1, tick);
+        else if (kind == 0xE0)
+            track.PitchBend(channel, ((data2 << 7) | data1) - 8192, tick);
+        else if (kind == 0xB0)
+            track.Controller(channel, data1, data2);
     }
 
     /// <summary>One track's name and notes while its events are read.</summary>
@@ -237,7 +241,33 @@ public static class MidiFileParser
         private readonly Dictionary<int, Queue<(long StartTicks, int Velocity)>> _openNotes = [];
         private readonly List<MidiNoteEvent> _notes = [];
 
+        // Bend range per channel: RPN 0 (CC 101 = 0, CC 100 = 0) then data entry
+        // (CC 6) sets it; General MIDI starts every channel at 2 semitones.
+        private readonly Dictionary<int, int> _bendRange = [];
+        private readonly Dictionary<int, (int Msb, int Lsb)> _rpn = [];
+        private readonly List<MidiPitchBendEvent> _pitchBends = [];
+
         public string Name { get; set; } = "";
+
+        public void PitchBend(int channel, int value, long tick) =>
+            _pitchBends.Add(new MidiPitchBendEvent(channel, tick, value, _bendRange.GetValueOrDefault(channel, 2)));
+
+        public void Controller(int channel, int controller, int value)
+        {
+            var rpn = _rpn.TryGetValue(channel, out var current) ? current : (Msb: 0x7F, Lsb: 0x7F);
+            switch (controller)
+            {
+                case 101:
+                    _rpn[channel] = (value, rpn.Lsb);
+                    break;
+                case 100:
+                    _rpn[channel] = (rpn.Msb, value);
+                    break;
+                case 6 when rpn == (0, 0):
+                    _bendRange[channel] = value;
+                    break;
+            }
+        }
 
         public void NoteOn(int channel, int pitch, int velocity, long tick)
         {
@@ -262,7 +292,7 @@ public static class MidiFileParser
             _notes.Sort((a, b) => a.StartTicks != b.StartTicks
                 ? a.StartTicks.CompareTo(b.StartTicks)
                 : a.Pitch.CompareTo(b.Pitch));
-            return new MidiTrackData(Name, _notes);
+            return new MidiTrackData(Name, _notes, pitchBends: _pitchBends);
         }
     }
 

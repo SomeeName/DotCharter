@@ -277,9 +277,9 @@ public sealed class DockPaneContractTests
         // The ENTER branch only — the restore branch below it must not close
         // them, and reading the whole method would not tell the two apart.
         var enter = source.IndexOf(
-            "if (vm.IsGameplayPresentation && !_gameplayLayoutApplied)", start, StringComparison.Ordinal);
+            "if (vm.Panels.IsGameplayPresentation && !_gameplayLayoutApplied)", start, StringComparison.Ordinal);
         Assert.True(enter > start, "ApplyGameplayLayout no longer has its enter branch.");
-        var exit = source.IndexOf("else if (!vm.IsGameplayPresentation", enter, StringComparison.Ordinal);
+        var exit = source.IndexOf("else if (!vm.Panels.IsGameplayPresentation", enter, StringComparison.Ordinal);
         Assert.True(exit > enter, "ApplyGameplayLayout no longer has its restore branch.");
 
         Assert.Contains("_window.ClosePopOutWindows();", source[enter..exit], StringComparison.Ordinal);
@@ -307,7 +307,7 @@ public sealed class DockPaneContractTests
     // ------------------------------------------------------------------
 
     /// <summary>
-    ///     <c>MainWindowViewModel.IsBottomToolAreaVisible</c> decides whether the
+    ///     <c>EditorPanelLayout.IsBottomToolAreaVisible</c> decides whether the
     ///     <c>BottomDock</c> DockControl gets a column and a row, so it must name
     ///     exactly the visibility flags of the panes registered in
     ///     <c>InitializeBottomDock</c> — no more.
@@ -335,11 +335,11 @@ public sealed class DockPaneContractTests
         Assert.NotEmpty(registered);
 
         var layout = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(
-            TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Layout.cs")));
+            TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Shell", "EditorPanelLayout.cs")));
         var expression = Regex.Match(layout,
             @"public bool IsBottomToolAreaVisible\s*=>\s*(?<body>[^;]+);");
         Assert.True(expression.Success,
-            "IsBottomToolAreaVisible is no longer an expression-bodied property in MainWindowViewModel.Layout.cs.");
+            "IsBottomToolAreaVisible is no longer an expression-bodied property in EditorPanelLayout.cs.");
 
         var named = Regex.Matches(expression.Groups["body"].Value, @"\bIs\w*Visible\b")
             .Select(m => m.Value)
@@ -361,7 +361,7 @@ public sealed class DockPaneContractTests
     public void ClosingTheInspectorClearsTheInspectorTabFlags()
     {
         var layout = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(
-            TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Layout.cs")));
+            TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Shell", "EditorPanelLayout.cs")));
         var handler = Regex.Match(layout,
             @"partial void OnIsInspectorVisibleChanged\(bool value\)\s*\{(?<body>.*?)\n    \}",
             RegexOptions.Singleline);
@@ -385,7 +385,7 @@ public sealed class DockPaneContractTests
         var end = source.IndexOf("var topPanes", start, StringComparison.Ordinal);
         Assert.True(end > start, "InitializeBottomDock no longer declares 'topPanes' after 'bottomPanes'.");
 
-        return Regex.Matches(source[start..end], @"IsVisible\s*=\s*\(\)\s*=>\s*vm\.(\w+)")
+        return Regex.Matches(source[start..end], @"IsVisible\s*=\s*\(\)\s*=>\s*vm\.(?:Panels\.)?(\w+)")
             .Select(m => m.Groups[1].Value)
             .Distinct(StringComparer.Ordinal)
             .ToList();

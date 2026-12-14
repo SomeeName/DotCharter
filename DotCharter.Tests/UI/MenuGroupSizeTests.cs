@@ -31,12 +31,12 @@ public sealed class MenuGroupSizeTests
     /// less the rows removed on purpose: the AI chat (#1106) and the AI song tones (#1152).</summary>
     private static readonly string[] ToolsBefore1098 =
     [
-        "FhpGeneration.GenerateFhpForScopeCommand", "GenerateHandShapeCommand", "GenerateArpeggioCommand",
-        "GenerateHandShapesForArrangementCommand", "AcceptSuggestedHandShapesCommand", "AcceptSuggestedArpeggiosCommand",
-        "ApplyHandShapeTemplateToChordsCommand", "GenerateStructureCommand", "ShellDialogs.OpenLevelGenerationCommand",
-        "ShellDialogs.OpenQualityReportCommand", "ShellDialogs.FixChartCommand", "ApplyDlcBuilderFixesCommand",
-        "RefretCommand", "RemoveDoubleStopChordNamesCommand", "SquashLevelsCommand",
-        "PropagatePhraseCommand", "ChartEditor.LinkedMeasures.LinkIdenticalCommand", "ShellDialogs.OpenLinkGroupsCommand",
+        "FhpGeneration.GenerateFhpForScopeCommand", "EditCommands.GenerateHandShapeCommand", "EditCommands.GenerateArpeggioCommand",
+        "EditCommands.GenerateHandShapesForArrangementCommand", "EditCommands.AcceptSuggestedHandShapesCommand", "EditCommands.AcceptSuggestedArpeggiosCommand",
+        "ChordTools.ApplyHandShapeTemplateToChordsCommand", "EditCommands.GenerateStructureCommand", "ShellDialogs.OpenLevelGenerationCommand",
+        "ShellDialogs.OpenQualityReportCommand", "ShellDialogs.FixChartCommand", "EditCommands.ApplyDlcBuilderFixesCommand",
+        "EditCommands.RefretCommand", "EditCommands.RemoveDoubleStopChordNamesCommand", "EditCommands.SquashLevelsCommand",
+        "EditCommands.PropagatePhraseCommand", "ChartEditor.LinkedMeasures.LinkIdenticalCommand", "ShellDialogs.OpenLinkGroupsCommand",
         "ShellDialogs.OpenToneDesignerCommand", "ToneRig.OpenPedalboardCommand",
         "ShellDialogs.OpenTunerCommand", "ShellDialogs.OpenShowlightsCommand", "ShellDialogs.OpenChartDiffCommand",
         "ShellDialogs.OpenBatchLintCommand",

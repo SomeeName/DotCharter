@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV2.InspectorBottomSplitView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- Bottom dock, layout B "Tabs": the head, the lead and the tab pane with the findings strip, then the footer. -->
+    <Grid x:Name="SplitRoot" RowDefinitions="Auto,*,Auto" Background="{DynamicResource V3Bg}">
+        <v3view:InspectorV3HeadView Grid.Row="0" />
+        <v3view:InspectorV3TabsBody x:Name="SplitBody" Grid.Row="1" Margin="8" />
+        <v3view:InspectorV3FooterView Grid.Row="2" />
+    </Grid>
+</UserControl>

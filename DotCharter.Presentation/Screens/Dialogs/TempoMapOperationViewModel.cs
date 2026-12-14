@@ -3,20 +3,23 @@ using CommunityToolkit.Mvvm.Input;
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Dialogs;
+using DotCharter.Services.Editing;
 using DotCharter.Services.Editing.Maintenance;
 using DotCharter.Services.Editing.Tempo;
 using DotCharter.Services.Infrastructure.Configuration;
+using DotCharter.Services.State;
 using DotCharter.Tone.Infrastructure.Configuration;
 using DotCharter.Tone.Logging;
 
 namespace DotCharter.Presentation.Screens.Dialogs;
 
-/// <summary>Tempo map ▸ Start &amp; end: the five edge operations (silence, extra measures) behind one choice;
+/// <summary>Tempo map ▸ Start &amp; end: the six edge operations (silence, extra measures, first beat) behind one choice;
 /// also Tempo map ▸ Insert measures at playhead, alone. One instance per open.</summary>
 public sealed class TempoMapOperationViewModel : DialogViewModel<bool>, ITempoMapOperationScreen,
     IDialogSetup<TempoMapOperationRequest>, ICancelableDialog
 {
-    private readonly IChartMaintenanceService _maintenance;
+    private readonly ITempoMapMaintenance _maintenance;
+    private readonly ProjectState _state;
     private readonly IConfigurationService _config;
     private readonly ILocalizationService _localization;
     private readonly IAppLogger _logger;
@@ -34,10 +37,11 @@ public sealed class TempoMapOperationViewModel : DialogViewModel<bool>, ITempoMa
     private int _beatUnit = 4;
     private double _bpm = 120;
 
-    public TempoMapOperationViewModel(IChartMaintenanceService maintenance, IConfigurationService config,
+    public TempoMapOperationViewModel(ITempoMapMaintenance maintenance, ProjectState state, IConfigurationService config,
         ILocalizationService localization, IAppLogger logger)
     {
         _maintenance = maintenance;
+        _state = state;
         _config = config;
         _localization = localization;
         _logger = logger;
@@ -164,6 +168,9 @@ public sealed class TempoMapOperationViewModel : DialogViewModel<bool>, ITempoMa
             TempoMapOperation.DefaultStartSilence => (SilenceLabel, Math.Max(0, config.LeadingSilenceSeconds), 0d, 600d, "0.###"),
             TempoMapOperation.AddSilenceAtStart => (SilenceLabel, Math.Max(0.5, config.LeadingSilenceSeconds), 0d, 600d, "0.###"),
             TempoMapOperation.AddSilenceAtEnd => (SilenceLabel, Math.Max(0.5, config.TrailingSilenceSeconds), 0d, 600d, "0.###"),
+            // The target starts on the default start silence, where a new project's first beat lands.
+            TempoMapOperation.PutFirstBeatAt => ("Dialog_TempoMap_FirstBeatSeconds_Label",
+                Math.Max(0, config.LeadingSilenceSeconds), 0d, 600d, "0.###"),
             _ => ("Dialog_TempoMap_MeasureCount_Label", 1d, 1d, 128d, "0")
         };
 
@@ -211,6 +218,8 @@ public sealed class TempoMapOperationViewModel : DialogViewModel<bool>, ITempoMa
             ("Dialog_TempoMap_AddSilenceAtEnd_Title", "Dialog_TempoMap_AddSilenceAtEnd_Subtitle"),
         TempoMapOperation.AddMeasuresAtStart =>
             ("Dialog_TempoMap_AddMeasuresAtStart_Title", "Dialog_TempoMap_AddMeasuresAtStart_Subtitle"),
+        TempoMapOperation.PutFirstBeatAt =>
+            ("Dialog_TempoMap_PutFirstBeatAt_Title", "Dialog_TempoMap_PutFirstBeatAt_Subtitle"),
         TempoMapOperation.InsertMeasuresAtPlayhead =>
             ("Dialog_TempoMap_InsertMeasuresAtPlayhead_Title", "Dialog_TempoMap_InsertMeasuresAtPlayhead_Subtitle"),
         _ => ("Dialog_TempoMap_AddMeasuresAtEnd_Title", "Dialog_TempoMap_AddMeasuresAtEnd_Subtitle")
@@ -223,26 +232,31 @@ public sealed class TempoMapOperationViewModel : DialogViewModel<bool>, ITempoMa
         switch (_operation)
         {
             case TempoMapOperation.DefaultStartSilence:
-                _maintenance.SetDefaultStartSilence(value);
+                Show(_maintenance.SetDefaultStartSilence(value));
                 break;
             case TempoMapOperation.AddSilenceAtStart:
-                await _maintenance.AddSilenceAtBeginningAsync(value);
+                Show(await _maintenance.AddSilenceAtBeginningAsync(value));
                 break;
             case TempoMapOperation.AddSilenceAtEnd:
-                await _maintenance.AddSilenceAtEndAsync(value);
+                Show(await _maintenance.AddSilenceAtEndAsync(value));
                 break;
             case TempoMapOperation.AddMeasuresAtStart:
-                _maintenance.AddMeasuresAtStart((int)Math.Round(value));
+                Show(_maintenance.AddMeasuresAtStart((int)Math.Round(value)));
                 break;
             case TempoMapOperation.AddMeasuresAtEnd:
-                _maintenance.AddMeasuresAtEnd((int)Math.Round(value));
+                Show(_maintenance.AddMeasuresAtEnd((int)Math.Round(value)));
+                break;
+            case TempoMapOperation.PutFirstBeatAt:
+                Show(await _maintenance.PutFirstBeatAtAsync(value));
                 break;
             case TempoMapOperation.InsertMeasuresAtPlayhead:
-                _maintenance.InsertMeasuresAtPlayhead((int)Math.Round(value),
-                    new MeasureInsertTempo((int)Math.Round(BeatsPerMeasure), BeatUnit, Bpm));
+                Show(_maintenance.InsertMeasuresAtPlayhead((int)Math.Round(value),
+                    new MeasureInsertTempo((int)Math.Round(BeatsPerMeasure), BeatUnit, Bpm)));
                 break;
         }
 
         Close(true);
     }
+
+    private void Show(CommandResult result) => _state.Show(result, _localization);
 }

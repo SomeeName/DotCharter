@@ -54,9 +54,6 @@ public sealed record SectionRow(string Name, string TimeLabel, string AccuracyLa
             : Localization.Format("PlayMode_Results_SectionMissedFmt", Misses);
 }
 
-/// <summary>One saved user tone profile in the pre-play "My tone" picker
-/// (2.4 per-song tone preference). Id is the persisted preset id.</summary>
-public sealed record MyTonePresetOption(string Id, string Name);
 
 /// <summary>One selectable path (arrangement) on the pre-play screen.</summary>
 public sealed partial class ArrangementOption

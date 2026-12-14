@@ -5,6 +5,7 @@ using DotCharter.Services.Editing.Collisions;
 using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Highway;
 
@@ -90,7 +91,7 @@ public sealed class LargeSelectionEditCostTests
             var config = new FakeConfigurationService();
             var scope = new EditingScope(state);
             Service = new HighwayEditingService(state, Selection, history, new StrictCollisionService(),
-                config, scope, new EditTargetService(Selection, scope, config), Logger);
+                config, scope, new EditTargetService(Selection, scope, config), Logger, FixedChordNamingPolicy.Default);
         }
 
         /// <summary>Select the first <paramref name="count" /> things the verb acts on.</summary>

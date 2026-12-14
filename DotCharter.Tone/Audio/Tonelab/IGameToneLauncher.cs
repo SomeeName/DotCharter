@@ -36,7 +36,35 @@ public enum GameToneLaunchFailure
     InjectFailed,
 
     /// <summary>The game ran but tonelab never reported ready within the bounded wait.</summary>
-    StartTimedOut
+    StartTimedOut,
+
+    /// <summary>The game closed during its boot again after the one start DotCharter tries again by itself.</summary>
+    ExitedDuringStart,
+
+    /// <summary>The game closed or crashed while a session was attached to it (not through DotCharter's quit).</summary>
+    GameExited,
+
+    /// <summary>The exe is not a build tonelab knows (or its header could not be read); nothing was started or injected.</summary>
+    UnknownGameBuild
+}
+
+/// <summary>The text the Tone Designer and the toolbar show for each failed start, as resx keys.</summary>
+public static class GameToneLaunchFailureText
+{
+    /// <summary>The resx key that says why the last start failed and what to do; null for <see cref="GameToneLaunchFailure.None" />.</summary>
+    public static string? ResourceKey(GameToneLaunchFailure failure) => failure switch
+    {
+        GameToneLaunchFailure.None => null,
+        GameToneLaunchFailure.SteamNotRunning => "Dialog_Tones_InGameSteamNotRunning",
+        GameToneLaunchFailure.MirrorFailed => "Dialog_Tones_InGameMirrorFailed",
+        GameToneLaunchFailure.IniRefused => "Dialog_Tones_InGameIniRefused",
+        GameToneLaunchFailure.InjectFailed => "Dialog_Tones_InGameInjectFailed",
+        GameToneLaunchFailure.StartTimedOut => "Dialog_Tones_InGameStartTimedOut",
+        GameToneLaunchFailure.ExitedDuringStart => "Dialog_Tones_InGameExitedDuringStart",
+        GameToneLaunchFailure.GameExited => "Dialog_Tones_InGameGameExited",
+        GameToneLaunchFailure.UnknownGameBuild => "Dialog_Tones_InGameUnknownBuild",
+        _ => "Dialog_Tones_InGameLaunchFailed"
+    };
 }
 
 /// <summary>One launch: the game's pid, who started it, and how it ends.</summary>
@@ -52,6 +80,9 @@ public interface IGameToneLaunch
 
     /// <summary>tonelab's <c>tonelab.log</c> for a game DotCharter started: the session waits for its ready line before touching the pipe. Null for a game DotCharter did not start.</summary>
     string? BootLogPath => null;
+
+    /// <summary>True when the game runs from its live folder (Steam's start), so RS_ASIO.ini was swapped around it and it must end with the app.</summary>
+    bool UsesLiveGameFolder => false;
 
     /// <summary>
     ///     Ends a game DotCharter started: <paramref name="sendQuit" /> (the pipe's <c>quit</c>), a few

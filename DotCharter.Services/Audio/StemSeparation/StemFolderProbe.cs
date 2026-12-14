@@ -11,12 +11,15 @@ namespace DotCharter.Services.Audio.StemSeparation;
 /// decided on the worker so the UI thread never has to touch the disk.</param>
 /// <param name="GuitarPath">The guitar stem's file, when one is declared and on disk.</param>
 /// <param name="RolePair">The current derived pair, when Guitar roles is on and it exists.</param>
+/// <param name="Stamps">Absolute path → size and last write time of every existing stem, so the
+/// mixer can tell a file rewritten in place (a re-separation) from the same file.</param>
 public readonly record struct StemProbe(
     List<(string Name, string RelativePath)> Recovered,
     HashSet<string> Existing,
     Dictionary<string, string> Resolved,
     string? GuitarPath,
-    GuitarRolePair? RolePair);
+    GuitarRolePair? RolePair,
+    Dictionary<string, string>? Stamps = null);
 
 /// <summary>
 ///     The disk half of the stem mixer's rebuild: which declared stems exist,
@@ -90,7 +93,25 @@ public static class StemFolderProbe
             .Select(r => resolved[r.Item2]).FirstOrDefault();
 
         var pair = rolesWanted && guitarPath != null ? guitarRoleStems?.TryGetDerived(guitarPath) : null;
-        return new StemProbe(recovered, existing, resolved, guitarPath, pair);
+        var stamps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in existing) stamps[path] = Stamp(path);
+        return new StemProbe(recovered, existing, resolved, guitarPath, pair, stamps);
+    }
+
+    /// <summary>Size and last write time of a stem file; empty when it cannot be read.</summary>
+    public static string Stamp(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            return info.Exists
+                ? FormattableString.Invariant($"{info.Length}:{info.LastWriteTimeUtc.Ticks}")
+                : string.Empty;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return string.Empty;
+        }
     }
 
     /// <summary>

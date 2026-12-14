@@ -135,8 +135,8 @@ public sealed class InspectorIssueFoldTests
     public void TheSelectionBadge_CountsFoldedRows()
     {
         var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Editor",
-            "InspectorViewModel.SelectionIssues.cs"));
-        Assert.Contains("public int SelectionIssueCount => SelectionFieldIssues.Count;", source, StringComparison.Ordinal);
+            "Inspector", "SelectionIssuesFeed.cs"));
+        Assert.Contains("public int Count => FieldIssues.Count;", source, StringComparison.Ordinal);
         Assert.Contains("InspectorFieldIssue.Fold(", source, StringComparison.Ordinal);
     }
 

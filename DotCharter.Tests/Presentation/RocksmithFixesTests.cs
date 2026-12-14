@@ -22,7 +22,7 @@ public sealed class RocksmithFixesTests
             foreach (var name in names) project.Arrangements.Add(new Arrangement { Name = name, ArrangementType = ArrangementType.Lead });
             State.ActiveProject = project;
             State.ActiveArrangement = project.Arrangements[0];
-            (var maintenance, Maintenance) = RecordingProxy.Create<IChartMaintenanceService>();
+            (var maintenance, Maintenance) = RecordingProxy.Create<ITestMaintenance>();
             (var editor, Editor) = RecordingProxy.Create<IChartEditorSurface>();
             (var dialogs, Dialogs) = RecordingProxy.Create<IDialogs>();
             Fixes = new RocksmithFixes(maintenance, editor, State, dialogs, FakeLocalization.KeysOnly(), new FakeAppLogger());
@@ -63,7 +63,7 @@ public sealed class RocksmithFixesTests
         await rig.Fixes.FixAsync(finding);
 
         var call = Assert.Single(rig.Maintenance.Invocations);
-        Assert.Equal(nameof(IChartMaintenanceService.CreateMissingToneDefinitions), call.Method);
+        Assert.Equal(nameof(ITestMaintenance.CreateMissingToneDefinitions), call.Method);
         Assert.Same(rig.State.ActiveProject!.Arrangements[1], call.Args[0]);
         Assert.Empty(rig.Dialogs.Calls);
     }
@@ -77,7 +77,7 @@ public sealed class RocksmithFixesTests
         Assert.True(rig.Fixes.CanFix(finding));
         await rig.Fixes.FixAsync(finding);
 
-        Assert.Equal(nameof(IChartMaintenanceService.GenerateShowlights), Assert.Single(rig.Maintenance.Invocations).Method);
+        Assert.Equal(nameof(ITestMaintenance.GenerateShowlights), Assert.Single(rig.Maintenance.Invocations).Method);
     }
 
     /// <summary>#195: one undefined key next to one defined tone nothing plays — the Fix is that
@@ -97,7 +97,7 @@ public sealed class RocksmithFixesTests
         await rig.Fixes.FixAsync(finding);
 
         var call = Assert.Single(rig.Maintenance.Invocations);
-        Assert.Equal(nameof(IChartMaintenanceService.RepairUndefinedToneKey), call.Method);
+        Assert.Equal(nameof(ITestMaintenance.RepairUndefinedToneKey), call.Method);
         Assert.Equal("lead_dist", call.Args[0]);
         Assert.Empty(rig.Dialogs.Calls);
         Assert.Empty(rig.Editor.Invocations);
@@ -111,7 +111,7 @@ public sealed class RocksmithFixesTests
         await rig.Fixes.FixAsync(Finding("Rhythm", ChartExportValidator.KeyNoPhrases));
 
         var call = Assert.Single(rig.Maintenance.Invocations);
-        Assert.Equal(nameof(IChartMaintenanceService.FixExportFinding), call.Method);
+        Assert.Equal(nameof(ITestMaintenance.FixExportFinding), call.Method);
         Assert.Equal(ExportFixKind.GenerateStructure, call.Args[0]);
         Assert.Same(rig.State.ActiveProject!.Arrangements[1], call.Args[1]);
         Assert.Empty(rig.Dialogs.Calls);

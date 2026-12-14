@@ -1,5 +1,6 @@
 using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.Fingering;
+using DotCharter.Services.Export.Rocksmith;
 using DotCharter.Services.State;
 using Chord = DotCharter.Core.Domain.Guitar.Chord;
 using HandShape = DotCharter.Core.Domain.Guitar.HandShape;
@@ -50,10 +51,10 @@ public static class ArrangementHandShapeGenerator
 {
     private static readonly ChordHandShapePlanOptions EditorOptions = new(CoverEveryChord: true, KeepAnchorsOutside: true);
 
-    public static ArrangementHandShapePlan Plan(Arrangement arrangement, ArrangementFingeringStyle? songStyle = null)
+    public static ArrangementHandShapePlan Plan(IChordNamingPolicy policy, Arrangement arrangement, ArrangementFingeringStyle? songStyle = null)
     {
         ArgumentNullException.ThrowIfNull(arrangement);
-        var grips = new ResolvedGripSource(arrangement, songStyle);
+        var grips = new ResolvedGripSource(policy, arrangement, songStyle);
         var minted = new List<ChordTemplate>();
         var levels = new List<LevelHandShapePlan>();
         foreach (var level in arrangement.Levels)
@@ -72,14 +73,14 @@ public static class ArrangementHandShapeGenerator
     ///     <see cref="CompositeAction" />, so one Ctrl+Z takes back every bar AND every
     ///     template (the <c>HandShapeTemplateMintTests</c> rule).
     /// </summary>
-    public static List<IChartAction> BuildActions(Arrangement arrangement, ArrangementHandShapePlan plan)
+    public static List<IChartAction> BuildActions(IChordNamingPolicy policy, Arrangement arrangement, ArrangementHandShapePlan plan)
     {
         ArgumentNullException.ThrowIfNull(arrangement);
         ArgumentNullException.ThrowIfNull(plan);
 
         var actions = new List<IChartAction>();
         var known = KnownIds(arrangement);
-        var repeats = RepeatedChordNames.Enabled ? RepeatsOf(arrangement, plan, known) : null;
+        var repeats = RepeatedChordNames.IsEnabled(policy) ? RepeatsOf(arrangement, plan, known) : null;
         var added = repeats == null ? plan.MintedTemplates.ToList() : plan.MintedTemplates.Concat(repeats.Twins).ToList();
         if (added.Count > 0)
             actions.Add(new AddChordTemplatesAction(arrangement.ChordTemplates, added));
@@ -152,16 +153,49 @@ public static class ArrangementHandShapeGenerator
 
     /// <summary>The ids the arrangement declares BEFORE this step. A chord naming
     /// none of them is on the sentinel or dangling, and takes its bar's template.</summary>
-    // Only the first chord of a bar shows its name; a later chord this run assigns plays an unnamed twin.
+    // Only the first chord of a bar shows its name; a later chord this run assigns plays an unnamed twin,
+    // unless it would ship as the game's repeat box (the twin is another chord id, which costs the repeat).
     private static RepeatedChordNamePlan RepeatsOf(Arrangement arrangement, ArrangementHandShapePlan plan, HashSet<int> known)
     {
         var templates = arrangement.ChordTemplates.Concat(plan.MintedTemplates).ToList();
         var nextId = templates.Count == 0 ? 0 : templates.Max(t => t.Id) + 1;
-        var shapes = plan.Levels.SelectMany(l => l.HandShapes).Select(bar =>
-            (IReadOnlyList<ShapeChord>)bar.Chords
-                .Select(chord => new ShapeChord(chord, bar.GripOf(chord), !known.Contains(chord.TemplateId)))
-                .ToList());
+        var shapes = new List<IReadOnlyList<ShapeChord>>();
+        foreach (var levelPlan in plan.Levels)
+        {
+            var repeats = RepeatsOnNamedGrips(templates, levelPlan, known);
+            shapes.AddRange(levelPlan.HandShapes.Select(bar => (IReadOnlyList<ShapeChord>)bar.Chords
+                .Select(chord => new ShapeChord(chord, bar.GripOf(chord), !known.Contains(chord.TemplateId), repeats.Contains(chord)))
+                .ToList()));
+        }
+
         return RepeatedChordNames.Plan(templates, shapes, nextId);
+    }
+
+    /// <summary>
+    ///     The level's chords that would ship as the repeat box once the plan's bars are in and every chord it
+    ///     assigns plays its bar's named grip. Judged on copies, so nothing in the level changes.
+    /// </summary>
+    private static HashSet<Chord> RepeatsOnNamedGrips(List<ChordTemplate> templates, LevelHandShapePlan levelPlan, HashSet<int> known)
+    {
+        var gripOf = new Dictionary<Chord, int>(ReferenceEqualityComparer.Instance);
+        foreach (var bar in levelPlan.HandShapes)
+        {
+            foreach (var chord in bar.Chords.Where(c => !known.Contains(c.TemplateId))) gripOf[chord] = bar.GripOf(chord).Id;
+        }
+
+        var original = new Dictionary<Chord, Chord>(ReferenceEqualityComparer.Instance);
+        foreach (var chord in levelPlan.Level.Chords)
+        {
+            var copy = chord.Clone();
+            if (gripOf.TryGetValue(chord, out var id)) copy.TemplateId = id;
+            original[copy] = chord;
+        }
+
+        var shapes = levelPlan.Level.HandShapes.Concat(levelPlan.HandShapes.Select(b => b.ToHandShape()))
+            .OrderBy(h => h.Position).ToList();
+        // Beats only time a repeat OUTSIDE a hand shape; the chords asked about all sit inside a bar.
+        var repeats = RepeatChords.Compute(templates, levelPlan.Level.Notes, [.. original.Keys], shapes, []);
+        return repeats.Select(c => original[c]).ToHashSet();
     }
 
     private static HashSet<int> KnownIds(Arrangement arrangement)

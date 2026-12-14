@@ -3,7 +3,7 @@ using System.Xml.Linq;
 using DotCharter.Tone.Audio.Equalizer;
 using DotCharter.Services.Export;
 using DotCharter.Tests.Services.Editing;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.UI.ViewModels.Editor;
 
 namespace DotCharter.Tests.UI;
@@ -273,11 +273,16 @@ public sealed class LocalizationSweepTests
     ///         And <c>Rig_Cpu</c> (2026-10-13, the rig footer's CPU readout, JuceSharp
     ///         #29): "CPU" is the label in German and in Japanese alike. de 245 → 246,
     ///         ja 25 → 26.
+    ///         And the v3 Inspector (#1517), whose German labels follow its design file: Legato (twice), Arpeggio
+    ///         (twice), Finger, Details, Name (twice), Slide, Mixer, Riff and Song are the German words too, de 246 → 258;
+    ///         HOPO is the Rocksmith term in Japanese as well, ja 26 → 27.
+    ///         Its review fixes (#1517, finding 18) take four more of the design's German words that German shares:
+    ///         Note (a sound's kind and an annotation's kind), Routing and Instrument (Mixer sections), de 258 → 262.
     ///     </para>
     /// </summary>
     [Theory]
-    [InlineData("Resources.de-DE.resx", 246)]
-    [InlineData("Resources.ja-JP.resx", 26)]
+    [InlineData("Resources.de-DE.resx", 262)]
+    [InlineData("Resources.ja-JP.resx", 27)]
     public void UntranslatedValues_DoNotGrow(string fileName, int ceiling)
     {
         var locDir = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Localization");
@@ -503,7 +508,7 @@ public sealed class LocalizationSweepTests
 
     private static readonly string[] LookupProjects =
     [
-        "DotCharter.UI", "DotCharter.Services", "DotCharter.Tone",
+        "DotCharter.UI", "DotCharter.Services", "DotCharter.Tone", "DotCharter.Tone.Ai",
         "DotCharter.Presentation", "DotCharter.Tone.UI", "DotCharter.RigLab",
     ];
 
@@ -511,7 +516,8 @@ public sealed class LocalizationSweepTests
     {
         ["DotCharter.UI"] = 550,
         ["DotCharter.Services"] = 110,
-        ["DotCharter.Tone"] = 15,
+        ["DotCharter.Tone"] = 14,
+        ["DotCharter.Tone.Ai"] = 1,
         ["DotCharter.Presentation"] = 300,
         ["DotCharter.Tone.UI"] = 170,
         ["DotCharter.RigLab"] = 15,

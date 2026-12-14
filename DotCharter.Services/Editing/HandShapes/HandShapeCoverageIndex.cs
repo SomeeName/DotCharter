@@ -13,8 +13,8 @@ namespace DotCharter.Services.Editing.HandShapes;
 ///     </para>
 ///     <para>
 ///         <b>It is EXACT, including nesting.</b> The predicate is
-///         <c>hs.Position == p || (hs.Position &lt; p &amp;&amp; p &lt; hs.EndPosition)</c>,
-///         so a zero-width shape still matches by its start and a shape whose
+///         <c>hs.Position &lt;= p &amp;&amp; p &lt; hs.EndPosition</c>,
+///         so a zero-length shape covers nothing and a shape whose
 ///         span is swallowed by a longer one is never lost: the prefix maximum
 ///         over every start &#8804; <c>p</c> answers "does ANY of them reach past
 ///         p", which is exactly the disjunction the scan computed.
@@ -37,6 +37,8 @@ internal sealed class HandShapeCoverageIndex
 
     public void Add(FractionalPosition start, FractionalPosition end)
     {
+        // A zero-length (or inverted) shape covers nothing, same as HandShape.Covers.
+        if (end.CompareTo(start) <= 0) return;
         // The builder appends in nondecreasing start order, so this is an O(1)
         // tail insert in practice; a pre-existing shape list in any order still
         // lands correctly, just more expensively.
@@ -57,8 +59,7 @@ internal sealed class HandShapeCoverageIndex
     {
         var last = UpperBound(position) - 1; // last shape starting at or before `position`
         if (last < 0) return false;
-        // A shape starting exactly here covers it whatever its end — that is how
-        // a zero-width clamp leftover stays idempotent.
+        // Every indexed shape has a positive length, so one starting here covers it.
         if (_starts[last].CompareTo(position) == 0) return true;
         return _maxEndThrough[last].CompareTo(position) > 0;
     }

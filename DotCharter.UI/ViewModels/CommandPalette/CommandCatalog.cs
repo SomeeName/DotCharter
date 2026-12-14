@@ -93,11 +93,11 @@ public static class CommandCatalog
         list.Add(FromCommand("file.exportSheetPdf", "Menu_ExportSheetPdf", fo, vm.Export.ExportSheetPdfCommand));
         list.Add(FromCommand("file.attachAudio", "Menu_AttachAudio", fo, vm.Project.AttachAudioCommand));
         list.Add(FromCommand("file.attachYoutubeAudio", "Menu_AttachYoutubeAudio", fo, vm.Imports.AttachYoutubeAudioCommand));
-        list.Add(FromCommand("file.songBrowser", "Menu_SongBrowser", fo, vm.OpenSongBrowserCommand));
+        list.Add(FromCommand("file.songBrowser", "Menu_SongBrowser", fo, vm.Navigator.OpenSongBrowserCommand));
         list.Add(FromCommand("file.revealProject", "Menu_RevealProjectInExplorer", fo,
             vm.Project.RevealProjectInExplorerCommand));
         list.Add(FromCommand("file.songMetadata", "Menu_SongMetadata", fo, vm.ShellDialogs.OpenSongMetadataCommand));
-        list.Add(FromCommand("file.settings", "Menu_Settings", fo, vm.OpenSettingsCommand));
+        list.Add(FromCommand("file.settings", "Menu_Settings", fo, vm.Navigator.OpenSettingsCommand));
         // Routed through ExitRequested → MainWindow.Close() so the palette exit
         // hits the SAME unsaved-changes gate as the caption button and Alt+F4.
         list.Add(FromCommand("file.exit", "Menu_Exit", fo, vm.ExitApplicationCommand));
@@ -107,25 +107,25 @@ public static class CommandCatalog
         list.Add(FromCommand("edit.undo", "Keybind_Undo", ed, vm.ChartEditor.UndoCommand, () => k.Undo));
         list.Add(FromCommand("edit.redo", "Keybind_Redo", ed, vm.ChartEditor.RedoCommand, () => k.Redo));
         list.Add(FromCommand("edit.history", "History_Menu", ed, vm.ShellDialogs.OpenHistoryCommand));
-        list.Add(FromCommand("edit.cut", "Keybind_Cut", ed, vm.CutCommand, () => k.Cut));
-        list.Add(FromCommand("edit.copy", "Keybind_Copy", ed, vm.CopyCommand, () => k.Copy));
-        list.Add(FromCommand("edit.paste", "Keybind_Paste", ed, vm.PasteCommand, () => k.Paste));
+        list.Add(FromCommand("edit.cut", "Keybind_Cut", ed, vm.EditCommands.CutCommand, () => k.Cut));
+        list.Add(FromCommand("edit.copy", "Keybind_Copy", ed, vm.EditCommands.CopyCommand, () => k.Copy));
+        list.Add(FromCommand("edit.paste", "Keybind_Paste", ed, vm.EditCommands.PasteCommand, () => k.Paste));
         list.Add(FromCommand("edit.pasteSpecial", "Menu_PasteSpecial", ed, vm.ShellDialogs.OpenPasteSpecialCommand,
             () => k.PasteSpecial));
-        list.Add(FromCommand("edit.selectAll", "Keybind_SelectAll", ed, vm.SelectAllCommand, () => k.SelectAll));
-        list.Add(FromAction("edit.linkIdentical", "LinkIdentical_Title", ed, () => vm.ChartEditor.LinkedMeasures?.LinkIdentical()));
-        list.Add(FromCommand("edit.selectLike", "Menu_SelectLikePattern", ed, vm.SelectLikePatternCommand,
+        list.Add(FromCommand("edit.selectAll", "Keybind_SelectAll", ed, vm.EditCommands.SelectAllCommand, () => k.SelectAll));
+        AddLinkedMeasureVerbs(list, FromAction, vm, ed);
+        list.Add(FromCommand("edit.selectLike", "Menu_SelectLikePattern", ed, vm.EditCommands.SelectLikePatternCommand,
             () => k.SelectLike));
         AddSavedPatterns(list, vm, l, ed);
         list.Add(FromCommand("edit.patternBuilder", "Keybind_PatternBuilder", ed,
             vm.ShellDialogs.OpenPatternBuilderCommand, () => k.PatternBuilder));
-        list.Add(FromCommand("edit.delete", "Keybind_DeleteSelected", ed, vm.DeleteSelectionCommand, () => k.Delete));
-        list.Add(FromCommand("edit.snapSelected", "Keybind_SnapSelected", ed, vm.SnapSelectedCommand,
+        list.Add(FromCommand("edit.delete", "Keybind_DeleteSelected", ed, vm.EditCommands.DeleteSelectionCommand, () => k.Delete));
+        list.Add(FromCommand("edit.snapSelected", "Keybind_SnapSelected", ed, vm.EditCommands.SnapSelectedCommand,
             () => k.SnapSelected));
-        list.Add(FromCommand("edit.snapAll", "Keybind_SnapAll", ed, vm.SnapAllCommand, () => k.SnapAll));
-        list.Add(FromCommand("edit.increaseLength", "Keybind_IncreaseLength", ed, vm.IncreaseLengthCommand,
+        list.Add(FromCommand("edit.snapAll", "Keybind_SnapAll", ed, vm.EditCommands.SnapAllCommand, () => k.SnapAll));
+        list.Add(FromCommand("edit.increaseLength", "Keybind_IncreaseLength", ed, vm.EditCommands.IncreaseLengthCommand,
             () => k.IncreaseLength));
-        list.Add(FromCommand("edit.decreaseLength", "Keybind_DecreaseLength", ed, vm.DecreaseLengthCommand,
+        list.Add(FromCommand("edit.decreaseLength", "Keybind_DecreaseLength", ed, vm.EditCommands.DecreaseLengthCommand,
             () => k.DecreaseLength));
 
         // === View ===
@@ -135,11 +135,11 @@ public static class CommandCatalog
         // are one path — and the usage statistics count them as the actions they
         // are rather than reporting three rebindable rows as never used.
         list.Add(FromAction("view.openMixPopover", "Keybind_OpenMixPopover", vw,
-            () => vm.RequestPopover(TransportPopover.Mix), () => k.OpenMixPopover));
+            () => vm.Panels.RequestPopover(TransportPopover.Mix), () => k.OpenMixPopover));
         list.Add(FromAction("view.openToolsPopover", "Keybind_OpenToolsPopover", vw,
-            () => vm.RequestPopover(TransportPopover.Tools), () => k.OpenToolsPopover));
+            () => vm.Panels.RequestPopover(TransportPopover.Tools), () => k.OpenToolsPopover));
         list.Add(FromAction("view.openTracksPopover", "Keybind_OpenTracksPopover", vw,
-            () => vm.RequestPopover(TransportPopover.Tracks), () => k.OpenTracksPopover));
+            () => vm.Panels.RequestPopover(TransportPopover.Tracks), () => k.OpenTracksPopover));
         // Every PANEL toggle goes through the view model's own command rather
         // than re-flipping the flag inline. They are one-liners today, so the two
         // spellings happened to agree — but the palette duplicating a shell verb
@@ -152,27 +152,27 @@ public static class CommandCatalog
         // against the one-verb-one-bucket rule on AppCommand.UsageId.
         // Pinned by CommandUsageBucketTests.
         list.Add(FromCommand("view.toggleInspector", "Keybind_ToggleInspector", vw,
-            vm.ToggleInspectorCommand, () => k.ToggleInspector));
+            vm.Panels.ToggleInspectorCommand, () => k.ToggleInspector));
         list.Add(FromCommand("view.togglePreview3D", "Keybind_TogglePreview3D", vw,
-            vm.TogglePreviewCommand, () => k.TogglePreview3D));
-        list.Add(FromCommand("view.toggleSheetMusic", "Menu_PanelSheetMusic", vw, vm.ToggleSheetMusicCommand));
-        list.Add(FromCommand("view.toggleStemMixer", "Menu_PanelStemMixer", vw, vm.ToggleStemMixerCommand));
+            vm.Panels.TogglePreviewCommand, () => k.TogglePreview3D));
+        list.Add(FromCommand("view.toggleSheetMusic", "Menu_PanelSheetMusic", vw, vm.Panels.ToggleSheetMusicCommand));
+        list.Add(FromCommand("view.toggleStemMixer", "Menu_PanelStemMixer", vw, vm.Panels.ToggleStemMixerCommand));
         list.Add(FromCommand("view.toggleStackedTracks", "Menu_PanelStackedTracks", vw,
-            vm.ToggleStackedTracksCommand));
+            vm.Panels.ToggleStackedTracksCommand));
         list.Add(FromCommand("view.togglePhraseCatalog", "Menu_PanelPhraseCatalog", vw,
-            vm.TogglePhraseCatalogCommand, () => k.TogglePhraseCatalog));
-        list.Add(FromCommand("view.showChordShapes", "Menu_PanelChordShapes", vw, vm.ShowChordShapesCommand));
+            vm.Panels.TogglePhraseCatalogCommand, () => k.TogglePhraseCatalog));
+        list.Add(FromCommand("view.showChordShapes", "Menu_PanelChordShapes", vw, vm.Panels.ShowChordShapesCommand));
         list.Add(FromAction("view.toggleWaveform", "Keybind_ToggleWaveform", vw,
             () => vm.ProjectState.ShowWaveform = !vm.ProjectState.ShowWaveform, () => k.ToggleWaveform));
-        list.Add(FromCommand("view.toggleMinimap", "Menu_ShowMinimap", vw, vm.ToggleMinimapCommand));
+        list.Add(FromCommand("view.toggleMinimap", "Menu_ShowMinimap", vw, vm.Panels.ToggleMinimapCommand));
         list.Add(FromAction("view.tabStringOrder", "Menu_TabStringOrder", vw,
             () => vm.StringOrder.IsTab = !vm.StringOrder.IsTab));
         AddTimelineRowToggles(list, vm, l, vw);
-        list.Add(FromCommand("view.zoomIn", "Keybind_ZoomIn", vw, vm.ZoomInCommand, () => k.ZoomIn));
-        list.Add(FromCommand("view.zoomOut", "Keybind_ZoomOut", vw, vm.ZoomOutCommand, () => k.ZoomOut));
-        list.Add(FromCommand("view.followPlayhead", "Menu_FollowPlayhead", vw, vm.ToggleTimelineFollowCommand));
-        list.Add(FromCommand("view.floatTimeline", "Menu_FloatTimeline", vw, vm.PopOutTimelineCommand));
-        list.Add(FromCommand("view.resetLayout", "Menu_ResetLayout", vw, vm.ResetLayoutCommand));
+        list.Add(FromCommand("view.zoomIn", "Keybind_ZoomIn", vw, vm.EditCommands.ZoomInCommand, () => k.ZoomIn));
+        list.Add(FromCommand("view.zoomOut", "Keybind_ZoomOut", vw, vm.EditCommands.ZoomOutCommand, () => k.ZoomOut));
+        list.Add(FromCommand("view.followPlayhead", "Menu_FollowPlayhead", vw, vm.EditCommands.ToggleTimelineFollowCommand));
+        list.Add(FromCommand("view.floatTimeline", "Menu_FloatTimeline", vw, vm.Panels.PopOutTimelineCommand));
+        list.Add(FromCommand("view.resetLayout", "Menu_ResetLayout", vw, vm.Panels.ResetLayoutCommand));
 
         // === Tempo map ===
         const string tm = "Menu_TempoMap";
@@ -186,19 +186,19 @@ public static class CommandCatalog
         list.Add(FromCommand("tempo.addMeasuresAtEnd", "Menu_AddMeasuresAtEnd", tm,
             vm.ShellDialogs.OpenAddMeasuresAtEndDialogCommand));
         list.Add(FromCommand("arrangement.copyStructure", "Menu_CopyStructureToArrangements", tm,
-            vm.CopyStructureToOtherArrangementsCommand));
+            vm.EditCommands.CopyStructureToOtherArrangementsCommand));
         list.Add(FromCommand("arrangement.sync", "Menu_ArrangementSync", tm,
             vm.ShellDialogs.OpenArrangementSyncDialogCommand));
-        list.Add(FromCommand("tempo.insertBeat", "Keybind_InsertBeatAtPlayhead", tm, vm.InsertBeatAtPlayheadCommand, () => k.InsertBeatAtPlayhead));
-        list.Add(FromCommand("tempo.removeBeat", "Keybind_RemoveBeatAtPlayhead", tm, vm.RemoveBeatAtPlayheadCommand, () => k.RemoveBeatAtPlayhead));
-        list.Add(FromCommand("tempo.insertMeasures", "Menu_InsertMeasuresAtPlayhead", tm, vm.ShellDialogs.OpenInsertMeasuresAtPlayheadDialogCommand, () => k.InsertMeasuresAtPlayhead));
+        AddTempoMapBeatVerbs(list, FromCommand, vm, k, tm);
         list.Add(FromCommand("tempo.addSilenceAtEnd", "Menu_AddSilenceAtEnd", tm, vm.ShellDialogs.OpenAddSilenceAtEndDialogCommand));
         list.Add(FromCommand("tempo.setAllBpm", "Menu_SetAllBpm", tm, vm.ShellDialogs.OpenSetBpmDialogCommand));
         list.Add(FromCommand("tempo.alignBeatGrid", "Menu_AlignBeatGrid", tm, vm.ShellDialogs.OpenAlignBeatGridDialogCommand));
         list.Add(FromCommand("tempo.alignToRecording", "Menu_AlignToRecording", tm,
             vm.ShellDialogs.OpenAlignToRecordingDialogCommand));
         list.Add(EstimateBpmCommand(vm, l, tm));
-        list.Add(FromCommand("tempo.lockBeatMap", "Menu_LockBeatMap", tm, vm.ToggleBeatMapLockCommand));
+        list.Add(FromCommand("tempo.anchorMeasures", "Menu_AnchorEveryMeasure", tm, vm.TempoMap.AnchorEveryMeasureCommand));
+        list.Add(FromCommand("tempo.clearAnchors", "Menu_RemoveAllAnchors", tm, vm.TempoMap.RemoveAllAnchorsCommand));
+        list.Add(FromCommand("tempo.lockBeatMap", "Menu_LockBeatMap", tm, vm.TempoMap.ToggleBeatMapLockCommand));
 
         // === Arrangements ===
         const string ar = "Menu_Arrangements";
@@ -210,7 +210,7 @@ public static class CommandCatalog
         const string vo = "Menu_Vocals";
         list.Add(FromCommand("vocals.new", "Menu_NewVocalTrack", vo, vm.Project.NewVocalTrackCommand));
         list.Add(FromCommand("vocals.delete", "Menu_DeleteVocalTrack", vo, vm.Project.DeleteVocalTrackCommand));
-        list.Add(FromCommand("vocals.insert", "Keybind_InsertVocalAtPlayhead", vo, vm.InsertVocalAtPlayheadCommand,
+        list.Add(FromCommand("vocals.insert", "Keybind_InsertVocalAtPlayhead", vo, vm.ChordTools.InsertVocalAtPlayheadCommand,
             () => k.InsertVocalAtPlayhead));
         list.Add(FromCommand("vocals.settings", "Menu_VocalTrackSettings", vo,
             vm.ShellDialogs.OpenVocalTrackSettingsCommand));
@@ -224,19 +224,19 @@ public static class CommandCatalog
         list.Add(FromAction("tools.editFhp", "Keybind_EditFhp", to, () => vm.ShellDialogs.EditFhpAtPlayheadInPlace(), () => k.EditFhp));
         list.Add(FromCommand("tools.saveAndNextFingering", "Keybind_SaveAndNextFingering", to,
             vm.Inspector.GripInspector.SaveAndNextFingeringCommand, () => k.SaveAndNextFingering));
-        list.Add(FromCommand("tools.generateHandShape", "Keybind_GenerateHandShape", to, vm.GenerateHandShapeCommand,
+        list.Add(FromCommand("tools.generateHandShape", "Keybind_GenerateHandShape", to, vm.EditCommands.GenerateHandShapeCommand,
             () => k.GenerateHandShape));
         list.Add(FromCommand("tools.handShapesFromLetRing", "Menu_HandShapesFromLetRing", to,
-            vm.HandShapesFromLetRingCommand));
-        list.Add(FromCommand("tools.generateArpeggio", "Keybind_GenerateArpeggio", to, vm.GenerateArpeggioCommand,
+            vm.EditCommands.HandShapesFromLetRingCommand));
+        list.Add(FromCommand("tools.generateArpeggio", "Keybind_GenerateArpeggio", to, vm.EditCommands.GenerateArpeggioCommand,
             () => k.GenerateArpeggio));
         list.Add(FromCommand("tools.generateHandShapesArrangement", "Menu_GenerateHandShapesArrangement", to,
-            vm.GenerateHandShapesForArrangementCommand));
+            vm.EditCommands.GenerateHandShapesForArrangementCommand));
         list.Add(FromCommand("tools.acceptSuggestedHandShapes", "Menu_AcceptSuggestedHandShapes", to,
-            vm.AcceptSuggestedHandShapesCommand, () => k.AcceptSuggestedHandShapes));
+            vm.EditCommands.AcceptSuggestedHandShapesCommand, () => k.AcceptSuggestedHandShapes));
         list.Add(FromCommand("tools.acceptSuggestedArpeggios", "Menu_AcceptSuggestedArpeggios", to,
-            vm.AcceptSuggestedArpeggiosCommand, () => k.AcceptSuggestedArpeggios));
-        list.Add(FromCommand("tools.splitHandShape", "Keybind_SplitHandShape", to, vm.SplitHandShapeCommand,
+            vm.EditCommands.AcceptSuggestedArpeggiosCommand, () => k.AcceptSuggestedArpeggios));
+        list.Add(FromCommand("tools.splitHandShape", "Keybind_SplitHandShape", to, vm.EditCommands.SplitHandShapeCommand,
             () => k.SplitHandShape));
         if (vm.Inspector.ChordShapes is { } chordShapes)
         {
@@ -245,56 +245,56 @@ public static class CommandCatalog
         }
 
         list.Add(FromCommand("tools.applyHandShapeTemplate", "Menu_ApplyHandShapeTemplateToChords", to,
-            vm.ApplyHandShapeTemplateToChordsCommand, () => k.ApplyHandShapeTemplateToChords));
+            vm.ChordTools.ApplyHandShapeTemplateToChordsCommand, () => k.ApplyHandShapeTemplateToChords));
         list.Add(FromCommand("tools.powerChordSmall", "Keybind_ConvertToPowerChordSmall", to,
-            vm.ConvertToPowerChordSmallCommand, () => k.ConvertToPowerChordSmall));
+            vm.ChordTools.ConvertToPowerChordSmallCommand, () => k.ConvertToPowerChordSmall));
         list.Add(FromCommand("tools.powerChordBig", "Keybind_ConvertToPowerChordBig", to,
-            vm.ConvertToPowerChordBigCommand, () => k.ConvertToPowerChordBig));
+            vm.ChordTools.ConvertToPowerChordBigCommand, () => k.ConvertToPowerChordBig));
         list.Add(FromCommand("tools.phraseCatalogAdd", "Keybind_PhraseCatalogAdd", to,
             vm.PhraseCatalog.CaptureSelectionCommand, () => k.PhraseCatalogAdd));
         list.Add(FromCommand("tools.phraseCatalogPaste", "Keybind_PhraseCatalogPaste", to,
             vm.PhraseCatalog.PasteSelectedCommand, () => k.PhraseCatalogPaste));
         list.Add(FromCommand("tools.phraseCatalogPasteByName", "Keybind_PhraseCatalogPasteByName", to,
-            vm.FocusPhraseCatalogSearchCommand, () => k.PhraseCatalogPasteByName));
+            vm.Panels.FocusPhraseCatalogSearchCommand, () => k.PhraseCatalogPasteByName));
         list.Add(FromCommand("tools.mergeNotesIntoChord", "Menu_MergeNotesIntoChord", to,
-            vm.MergeNotesIntoChordCommand, () => k.MergeNotesIntoChord));
+            vm.ChordTools.MergeNotesIntoChordCommand, () => k.MergeNotesIntoChord));
         list.Add(FromCommand("tools.splitChordsIntoNotes", "Menu_SplitChordsIntoNotes", to,
-            vm.SplitChordsIntoNotesCommand, () => k.SplitChordsIntoNotes));
+            vm.ChordTools.SplitChordsIntoNotesCommand, () => k.SplitChordsIntoNotes));
         list.Add(FromCommand("tools.toggleOctaveFingering", "Menu_ToggleOctaveFingering", to,
-            vm.ToggleOctaveFingeringCommand));
+            vm.ChordTools.ToggleOctaveFingeringCommand));
         list.Add(FromCommand("tools.togglePowerChordFingering", "Menu_TogglePowerChordFingering", to,
-            vm.TogglePowerChordFingeringCommand));
+            vm.ChordTools.TogglePowerChordFingeringCommand));
         list.Add(FromCommand("tools.mutedStrumsToChord", "Menu_MutedStrumsToChord", to,
-            vm.MutedStrumsToChordCommand, () => k.MutedStrumsToChord));
+            vm.ChordTools.MutedStrumsToChordCommand, () => k.MutedStrumsToChord));
         list.Add(FromCommand("tools.toggleGhostGems", "Menu_ToggleGhostGems", to,
-            vm.ToggleGhostGemsCommand, () => k.ToggleGhostGems));
+            vm.ChordTools.ToggleGhostGemsCommand, () => k.ToggleGhostGems));
         list.Add(FromCommand("tools.tappedHarmonic", "Menu_TappedHarmonic", to,
-            vm.TappedHarmonicCommand, () => k.TappedHarmonic));
-        list.Add(FromCommand("tools.toggleChordSplit", "Keybind_ToggleChordSplit", to, vm.ToggleChordSplitCommand,
+            vm.ChordTools.TappedHarmonicCommand, () => k.TappedHarmonic));
+        list.Add(FromCommand("tools.toggleChordSplit", "Keybind_ToggleChordSplit", to, vm.ChordTools.ToggleChordSplitCommand,
             () => k.ToggleChordSplit));
-        list.Add(FromCommand("tools.toggleChordOnlyBox", "Keybind_ToggleChordOnlyBox", to, vm.ToggleChordOnlyBoxCommand,
+        list.Add(FromCommand("tools.toggleChordOnlyBox", "Keybind_ToggleChordOnlyBox", to, vm.ChordTools.ToggleChordOnlyBoxCommand,
             () => k.ToggleChordOnlyBox));
         list.Add(FromCommand("tools.toggleChordPassOtherNotes", "Keybind_ToggleChordPassOtherNotes", to,
-            vm.ToggleChordPassOtherNotesCommand, () => k.ToggleChordPassOtherNotes));
+            vm.ChordTools.ToggleChordPassOtherNotesCommand, () => k.ToggleChordPassOtherNotes));
         list.Add(FromCommand("tools.tuner", "Menu_Tuner", to, vm.ShellDialogs.OpenTunerCommand));
         list.Add(FromCommand("tools.calibrateLatency", "Settings_CalibrateLatency", to,
             vm.ShellDialogs.OpenLatencyWizardCommand));
         list.Add(FromCommand("tools.toneDesigner", "Menu_ToneDesigner", to, vm.ShellDialogs.OpenToneDesignerCommand));
         list.Add(FromCommand("tools.pedalboard", "Menu_Pedalboard", to, vm.ToneRig.OpenPedalboardCommand));
         list.Add(FromCommand("tools.showlights", "Menu_ShowlightsEditor", to, vm.ShellDialogs.OpenShowlightsCommand));
-        list.Add(FromCommand("tools.applyDlcBuilderFixes", "Timeline_Ctx_ApplyDlcBuilderFixes", to, vm.ApplyDlcBuilderFixesCommand));
+        list.Add(FromCommand("tools.applyDlcBuilderFixes", "Timeline_Ctx_ApplyDlcBuilderFixes", to, vm.EditCommands.ApplyDlcBuilderFixesCommand));
         list.Add(FromCommand("tools.fixChart", "Menu_FixChart", to, vm.ShellDialogs.FixChartCommand, () => k.FixChart));
         list.Add(FromCommand("tools.improveChart", "Menu_ImproveChart", to, vm.ShellDialogs.ImproveChartCommand));
         list.Add(FromCommand("tools.removeDoubleStopNames", "Menu_RemoveDoubleStopNames", to,
-            vm.RemoveDoubleStopChordNamesCommand));
+            vm.EditCommands.RemoveDoubleStopChordNamesCommand));
         list.Add(FromCommand("tools.autoFixChart", "Menu_AutoFixChart", to, vm.ShellDialogs.AutoFixChartCommand));
-        list.Add(FromCommand("tools.squashLevels", "Menu_SquashLevels", to, vm.SquashLevelsCommand));
+        list.Add(FromCommand("tools.squashLevels", "Menu_SquashLevels", to, vm.EditCommands.SquashLevelsCommand));
         list.Add(FromCommand("tools.generateLevels", "Menu_GenerateLevels", to,
             vm.ShellDialogs.OpenLevelGenerationCommand));
         list.Add(FromCommand("tools.generateStructure", "Menu_GenerateStructure", to,
-            vm.GenerateStructureCommand));
-        list.Add(FromCommand("tools.propagatePhrase", "Menu_PropagatePhrase", to, vm.PropagatePhraseCommand));
-        list.Add(FromCommand("tools.refret", "Menu_Refret", to, vm.RefretCommand));
+            vm.EditCommands.GenerateStructureCommand));
+        list.Add(FromCommand("tools.propagatePhrase", "Menu_PropagatePhrase", to, vm.EditCommands.PropagatePhraseCommand));
+        list.Add(FromCommand("tools.refret", "Menu_Refret", to, vm.EditCommands.RefretCommand));
         list.Add(FromCommand("tools.chartDiff", "Menu_ChartDiff", to, vm.ShellDialogs.OpenChartDiffCommand));
         list.Add(FromCommand("tools.qualityReport", "Menu_QualityReport", to, vm.ShellDialogs.OpenQualityReportCommand));
         list.Add(FromCommand("tools.batchLint", "Menu_BatchLint", to, vm.ShellDialogs.OpenBatchLintCommand));
@@ -368,13 +368,13 @@ public static class CommandCatalog
         var global = vm.GlobalEditing;
 
         list.Add(FromAction("edit.pasteAtMouse", "Keybind_PasteAtMouse", ed,
-            () => global.Paste(vm.ProjectState.LastPointerTimeMs, vm.Transport.GridDivisor),
+            () => vm.EditCommands.PasteAt(vm.ChartEditor.TimelineView.LastPointerTimeMs),
             () => k.PasteAtMouse));
         list.Add(FromAction("edit.duplicate", "Keybind_DuplicateSelection", ed, () =>
         {
             // Duplicate = copy + paste-at-mouse, exactly as the keybind spells it.
             global.CopySelected(vm.ChartEditor.FocusArea);
-            global.Paste(vm.ProjectState.LastPointerTimeMs, vm.Transport.GridDivisor);
+            global.Paste(vm.ChartEditor.TimelineView.LastPointerTimeMs, vm.Transport.GridDivisor);
         }, () => k.DuplicateSelection));
         list.Add(FromAction("edit.deleteRelated", "Keybind_DeleteRelated", ed,
             () => global.DeleteSelectedRelated(vm.ChartEditor.FocusArea), () => k.DeleteRelated));
@@ -389,8 +389,8 @@ public static class CommandCatalog
                 l.Format("Palette_ToggleBookmarkFmt", captured), l[ed],
                 () =>
                 {
-                    if (vm.ToggleBookmarkCommand.CanExecute(captured))
-                        vm.ToggleBookmarkCommand.Execute(captured);
+                    if (vm.EditCommands.ToggleBookmarkCommand.CanExecute(captured))
+                        vm.EditCommands.ToggleBookmarkCommand.Execute(captured);
                 }));
         }
 
@@ -399,7 +399,9 @@ public static class CommandCatalog
         list.Add(FromCommand("tools.halfTime", "Keybind_HalfTime", to,
             vm.SelectionEdits.HalfTimeCommand, () => k.HalfTime));
         list.Add(FromCommand("tools.stampSection", "Keybind_StampSection", to,
-            vm.StampSectionCommand, () => k.StampSection));
+            vm.EditCommands.StampSectionCommand, () => k.StampSection));
+        list.Add(FromCommand("tools.placeSection", "Keybind_PlaceSection", to, vm.EditCommands.PlaceSectionCommand, () => k.PlaceSection));
+        list.Add(FromCommand("tools.placePhrase", "Keybind_PlacePhrase", to, vm.EditCommands.PlacePhraseCommand, () => k.PlacePhrase));
 
         // FHP anchor nudges (0.40). The in-place editor is `tools.editFhp`;
         // the four keys that replaced 16 modal round trips in one session were not.
@@ -433,6 +435,25 @@ public static class CommandCatalog
         // The YouTube entry is dropped when the public-build switch is off, a
         // package-reading one when the build cannot read packages.
         return ContestedFeatures.FilterPalette(list, c => c.Id, ContestedFeatures.Enabled, vm.Project.PackageFeatures);
+    }
+
+    /// <summary>Tempo map's beat verbs: insert and remove a beat, insert measures at the playhead, and the tempo ramp.</summary>
+    private static void AddTempoMapBeatVerbs(List<AppCommand> list, Func<string, string, string, ICommand, Func<KeyChord>?, AppCommand> fromCommand,
+        MainWindowViewModel vm, KeybindConfig k, string tm)
+    {
+        list.Add(fromCommand("tempo.insertBeat", "Keybind_InsertBeatAtPlayhead", tm, vm.TempoMap.InsertBeatAtPlayheadCommand, () => k.InsertBeatAtPlayhead));
+        list.Add(fromCommand("tempo.removeBeat", "Keybind_RemoveBeatAtPlayhead", tm, vm.TempoMap.RemoveBeatAtPlayheadCommand, () => k.RemoveBeatAtPlayhead));
+        list.Add(fromCommand("tempo.insertMeasures", "Menu_InsertMeasuresAtPlayhead", tm, vm.ShellDialogs.OpenInsertMeasuresAtPlayheadDialogCommand,
+            () => k.InsertMeasuresAtPlayhead));
+        list.Add(fromCommand("tempo.ramp", "Menu_TempoRamp", tm, vm.ShellDialogs.OpenTempoRampDialogCommand, () => k.TempoRamp));
+    }
+
+    /// <summary>The linked-measure verbs on the selection's bar: link identical measures and copy the bar to its near repeats.</summary>
+    private static void AddLinkedMeasureVerbs(List<AppCommand> list, Func<string, string, string, Action, Func<KeyChord>?, AppCommand> fromAction,
+        MainWindowViewModel vm, string ed)
+    {
+        list.Add(fromAction("edit.linkIdentical", "LinkIdentical_Title", ed, () => vm.ChartEditor.LinkedMeasures?.LinkIdentical(), null));
+        list.Add(fromAction("edit.copyToNearRepeats", "NearRepeat_Title", ed, () => vm.ChartEditor.LinkedMeasures?.NearRepeats.Run(), null));
     }
 
     private static void AddFingeringCommands(List<AppCommand> list, MainWindowViewModel vm, ILocalizationService l,
@@ -485,6 +506,9 @@ public static class CommandCatalog
         list.Add(FromCommand("note.togglePicking", "Keybind_ToggleBassPicking", vm.SelectionEdits.TogglePickingCommand, () => k.TogglePicking));
         list.Add(FromCommand("note.togglePickingGroup", "Keybind_TogglePickingGroup", vm.SelectionEdits.TogglePickingGroupCommand, () => k.TogglePickingGroup));
         list.Add(FromCommand("note.toggleAccent", "Keybind_ToggleAccent", vm.SelectionEdits.ToggleAccentCommand, () => k.ToggleAccent));
+        list.Add(FromCommand("note.toggleStaccato", "Keybind_ToggleStaccato", vm.SelectionEdits.ToggleStaccatoCommand, () => k.ToggleStaccato));
+        list.Add(FromCommand("note.cycleSlideIn", "Keybind_ToggleSlideIn", vm.SelectionEdits.ToggleSlideInCommand, () => k.ToggleSlideIn));
+        list.Add(FromCommand("note.toggleLeftHandTap", "Keybind_ToggleLeftHandTap", vm.SelectionEdits.ToggleLeftHandTapCommand, () => k.ToggleLeftHandTap));
         list.Add(FromCommand("note.toggleAccentGroup", "Keybind_ToggleAccentGroup", vm.SelectionEdits.ToggleAccentGroupCommand, () => k.ToggleAccentGroup));
         list.Add(FromCommand("note.toggleIgnore", "Keybind_ToggleIgnore", vm.SelectionEdits.ToggleIgnoreCommand, () => k.ToggleIgnore));
         list.Add(FromCommand("note.toggleIgnoreGroup", "Keybind_ToggleIgnoreGroup", vm.SelectionEdits.ToggleIgnoreGroupCommand, () => k.ToggleIgnoreGroup));
@@ -556,6 +580,8 @@ public static class CommandCatalog
             ribbon => ribbon.ShowLinks = !ribbon.ShowLinks);
         AddRowToggle("view.toggleRowShowlights", "Ribbon_Showlights",
             ribbon => ribbon.ShowShowlights = !ribbon.ShowShowlights);
+        AddRowToggle("view.toggleRowStemPitch", "Ribbon_StemPitch",
+            ribbon => ribbon.ShowStemPitch = !ribbon.ShowStemPitch);
         AddRowToggle("view.toggleLaneAutoHide", "TimelineLanes_AutoHide", ribbon => ribbon.AutoHideEmpty = !ribbon.AutoHideEmpty);
         AddRowToggle("view.toggleLaneCompact", "TimelineLanes_Compact", ribbon => ribbon.CompactRows = !ribbon.CompactRows);
     }

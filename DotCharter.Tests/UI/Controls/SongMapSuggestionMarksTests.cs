@@ -1,6 +1,7 @@
 using DotCharter.Services.Editing.HandShapes;
 using DotCharter.Tests.Services.Editing.Highway;
 using DotCharter.UI.Controls;
+using DotCharter.Services.Editing.ChordShapes;
 using static DotCharter.Tests.Services.Editing.HandShapes.ChordHandShapePlannerTests;
 
 namespace DotCharter.Tests.UI.Controls;
@@ -30,7 +31,7 @@ public sealed class SongMapSuggestionMarksTests
         [.. Enumerable.Range(0, 64).Select(i => new BeatMarker { Time = i * BeatMs, Bpm = 120 })];
 
     private readonly ChordKeyboardMutationTests.Harness _h = new();
-    private readonly HandShapeSuggestionLatch _latch = new();
+    private readonly HandShapeSuggestionLatch _latch = new(FixedChordNamingPolicy.Default);
     private readonly List<SongMapMark> _marks = [];
     private HandShapeSuggestionSet _set = HandShapeSuggestionSet.Empty;
     private long _version;
@@ -73,7 +74,7 @@ public sealed class SongMapSuggestionMarksTests
         var am = _marks[1].Bounds;
 
         // Accept the first: its band goes, the other stays where it was.
-        var acceptor = new HandShapeSuggestionAcceptor(_h.History, new FakeAppLogger());
+        var acceptor = new HandShapeSuggestionAcceptor(FixedChordNamingPolicy.Default, _h.History, new FakeAppLogger());
         Assert.Equal(1, acceptor.Accept(_h.Arrangement, Level, [_set.Suggestions[0]], arpeggio: false));
         _version++;
         Frame();

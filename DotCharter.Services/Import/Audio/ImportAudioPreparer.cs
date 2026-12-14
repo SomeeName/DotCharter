@@ -156,7 +156,10 @@ public static class ImportAudioPreparer
         }
 
         var target = Path.Combine(projectDir, WorkingOggFileName);
-        var args = BuildEncodeArgs(sourcePath, target, filter);
+        // The bake encodes the editor's decode, so the baked song starts where the
+        // verbatim copy would play: ffmpeg alone drops an MP3's priming samples.
+        using var input = EditorTimedInput.For(sourcePath);
+        var args = BuildEncodeArgs(input.Path, target, filter);
 
         bool ok;
         try

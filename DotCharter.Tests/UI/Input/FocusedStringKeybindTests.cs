@@ -8,6 +8,7 @@ using DotCharter.Services.Editing.Tracks;
 using DotCharter.Tests.Services.Editing.Highway;
 using DotCharter.UI.Input;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.Input;
 
@@ -111,15 +112,15 @@ public sealed class FocusedStringKeybindTests
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), Edit.State, config,
                 FakeLocalization.KeysOnly());
             var editor = new ChartEditorViewModel(Edit.State, transport, Edit.History, Edit.Selection, tempo,
-                Tracks, FakeLocalization.KeysOnly());
+                Tracks, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
             var targets = new EditTargetService(Edit.Selection, Edit.Scope, config);
             var pen = new ChartPenService(Edit.State, Edit.Scope, Edit.History, Edit.Selection,
-                new StrictCollisionService(), tempo, Edit.Service, targets, config, logger);
+                new StrictCollisionService(), tempo, Edit.Service, targets, config, logger, FixedChordNamingPolicy.Default);
             Keys = new ChartKeybindHandler(() => false, logger);
             // Like RegistrarKeybindReplacementTests, capture unused collaborators.
             // These dispatches reach only the real pen and highway services.
             var registrar = new AppKeybindRegistrar(Keys, Edit.State, editor, transport, null!, Edit.Service, pen,
-                config, null!, null!, null!, null!, null!, null!, new MatchPatternStore(config));
+                config, null!, null!, null!, null!, null!, null!, new MatchPatternStore(config), null!);
             registrar.RegisterAll();
             Keys.RefreshBinds();
             Tracks.Focus(Focused);

@@ -7,6 +7,7 @@ using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Session;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Session;
 
@@ -226,7 +227,7 @@ public sealed class ProjectSessionSaveThreadingTests : IDisposable
             var history = new HistoryService(logger);
             var editor = new ChartEditorViewModel(
                 state, transport, history, selection,
-                new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
             editor.ApplyProject(project, resetHistory: true);
             state.CurrentProjectPath = projectPath;

@@ -307,7 +307,7 @@
 
                 <!-- VIEW -->
                 <StackPanel Classes="TbGroup" ToolTip.Tip="{localization:Loc Toolbar_GroupZoom}">
-                    <Button Theme="{StaticResource ToolbarBtn}" Command="{Binding ZoomOutCommand}"
+                    <Button Theme="{StaticResource ToolbarBtn}" Command="{Binding EditCommands.ZoomOutCommand}"
                             AutomationProperties.Name="{localization:Loc Menu_ZoomOut}">
                         <ToolTip.Tip>
                             <MultiBinding Converter="{x:Static converters:StringFormatMultiConverter.Instance}">
@@ -318,7 +318,7 @@
                         </ToolTip.Tip>
                         <PathIcon Data="{DynamicResource IconMagnifyMinus}" />
                     </Button>
-                    <Button Theme="{StaticResource ToolbarBtn}" Command="{Binding ZoomInCommand}"
+                    <Button Theme="{StaticResource ToolbarBtn}" Command="{Binding EditCommands.ZoomInCommand}"
                             AutomationProperties.Name="{localization:Loc Menu_ZoomIn}">
                         <ToolTip.Tip>
                             <MultiBinding Converter="{x:Static converters:StringFormatMultiConverter.Instance}">
@@ -445,6 +445,20 @@
                 </Button.Flyout>
             </Button>
 
+            <!-- ROCKSMITH MIX: plays the game's balance in place of the editor mix (the mix popover's rows show
+                 disabled meanwhile). The dot lights while the limiter holds the sum down: the chart would clip in the game. -->
+            <ToggleButton x:Name="RocksmithMixButton" Theme="{StaticResource ToolbarToggleBtn}"
+                          IsChecked="{Binding Transport.RocksmithMix.IsOn, Mode=TwoWay}"
+                          ToolTip.Tip="{Binding Transport.RocksmithMix.Tip}"
+                          AutomationProperties.Name="{localization:Loc Toolbar_RocksmithMix}">
+                <Panel>
+                    <PathIcon Data="{DynamicResource IconVolumeHigh}" />
+                    <Ellipse x:Name="RocksmithMixClipDot" Width="6" Height="6" Fill="{DynamicResource FireDanger}"
+                             HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-3,0"
+                             IsVisible="{Binding Transport.RocksmithMix.IsLimiting}" />
+                </Panel>
+            </ToggleButton>
+
             <!-- Rig tuner (also in the Tools flyout). It wears IconSineWave, not
                  IconTune: the inspector toggle below took the slider glyph back
                  (it is what the deleted icon rail used for it, and it is the one
@@ -467,7 +481,7 @@
                  from the dock. The rail claimed to be navigation and was mostly
                  this; here they are honestly panel state. -->
             <ToggleButton Theme="{StaticResource ToolbarToggleBtn}"
-                          IsChecked="{Binding IsInspectorVisible, Mode=TwoWay}"
+                          IsChecked="{Binding Panels.IsInspectorVisible, Mode=TwoWay}"
                           AutomationProperties.Name="{localization:Loc Main_ToggleInspector}">
                 <ToolTip.Tip>
                     <MultiBinding Converter="{x:Static converters:StringFormatMultiConverter.Instance}">
@@ -479,7 +493,7 @@
                 <PathIcon Data="{DynamicResource IconTune}" />
             </ToggleButton>
             <ToggleButton Theme="{StaticResource ToolbarToggleBtn}"
-                          IsChecked="{Binding IsPreviewVisible, Mode=TwoWay}"
+                          IsChecked="{Binding Panels.IsPreviewVisible, Mode=TwoWay}"
                           AutomationProperties.Name="{localization:Loc Main_TogglePreview}">
                 <ToolTip.Tip>
                     <MultiBinding Converter="{x:Static converters:StringFormatMultiConverter.Instance}">
@@ -491,7 +505,7 @@
                 <PathIcon Data="{DynamicResource IconCube}" />
             </ToggleButton>
             <ToggleButton Theme="{StaticResource ToolbarToggleBtn}"
-                          IsChecked="{Binding IsSheetMusicVisible, Mode=TwoWay}"
+                          IsChecked="{Binding Panels.IsSheetMusicVisible, Mode=TwoWay}"
                           ToolTip.Tip="{localization:Loc Main_ToggleSheetMusic}"
                           AutomationProperties.Name="{localization:Loc Main_ToggleSheetMusic}">
                 <PathIcon Data="{DynamicResource IconSheetMusic}" />

@@ -1,4 +1,4 @@
-﻿# DotCharter.Analysis Agent Guide
+# DotCharter.Analysis Agent Guide
 
 Offline **audio → chart** analysis ("Pillar A"): turns raw mono audio into an
 auto-detected beat map and lyric timings. Deterministic, streaming, and
@@ -56,6 +56,47 @@ update it in the same change.
   nearest-beat error, 2026-10-13): median 5.0 ms, p90 20.3 ms (#784: 9.9 / 168). Its
   nearest-beat metric cannot see a whole-beat slip, and on the one song whose tab beat
   is 1.5 reference beats it cannot go below ~58 ms median on a correct alignment.
+- `Features/` — **what a recording holds, for the MCP's audio reads.** `AudioFeatureAnalyzer.Analyze` reads mono
+  once: log spectral flux (1024-point Hann, 5 ms hop, `FluxPeakLeadMs` as the aligner) in four bands (all, <150 Hz,
+  150 Hz-2 kHz, >5 kHz) scaled to each band's 99th percentile, onsets picked as 30 ms local maxima over the local
+  median, a 10 ms curve by max-pooling, and every 50 ms a 4096-point chroma (square-root magnitude, each bin shared by
+  its two nearest semitones) and a five-harmonic-sum note. Measured on synthetic clicks and sines
+  (`AudioFeatureAnalyzerTests`): onsets within ±10 ms, A2/A3/E4 sines and a D3 pluck named right. The three bands rise on
+  square-root magnitude (the whole spectrum on log magnitude), so a click's spread into the low bins does not read as
+  a kick. `TempoCurveTracker.Analyze` tracks beats over that strength with a dynamic programme (per-beat cost, a weak
+  120 BPM prior, a squared-log-ratio penalty on each interval change), so ramps and odd meters survive; downbeats are
+  suggested from accents, never from an assumed meter. Measured (`TempoCurveTrackerTests`): a 165 to 230 BPM ramp in
+  6/4 within ±15 ms with a rising curve, bars of 5 and 6 read as such, 120 BPM read as 120. `ChartAudioOffsets.Match`
+  finds the shift between chart and recording onsets by search (voted differences, F-measure, a runner-up 60 ms away
+  must score under 85 % of the best) and returns no shift, never 0, when nothing matches or a repeating pattern allows
+  several (`ChartAudioOffsetsTests`). `StemPitchTrack.Analyze` is the shared read every stem check builds on: per 10 ms frame, the
+  spectrum (170 ms Hann window STARTING at the frame, zero-padded 2x) level of each semitone MIDI 21-112 and the frame's peak.
+  `StemNoteCheck.Check` names the note heard at a charted note: the lowest of note, octave down, octave up heard through its
+  fundamental or through its 2nd AND 3rd partials (the 3rd tells an octave apart), a semitone counting only as a local top within
+  `PresentDb` of the peak. Measured on synthetic plucks and sines E1-G3 (`StemNoteCheckTests`): a wrong pitch and a wrong octave
+  flagged with the played note, nothing else; a power chord's fifth is no octave error. `StemAnalysis.Analyze` bundles what the
+  stem checks read from one decode: that track, the `AudioFeatureAnalyzer` onsets as plucks (`StemPlucks`: at least 0.5 strong,
+  since a held synthetic E2's partials beat into onsets of about 0.3 every 85 ms) and a copy decimated to ~11 kHz for YIN
+  (`StemFinePitch`, on demand). `StemPitchProbe` ranks candidates by fundamental + 2nd + 3rd partial and reads a slide's shape in
+  20 ms steps; `StemGapFinder` finds plucks with no chart note (re-plucks inside held notes) and notes with no pluck
+  (`StemPitchProbeTests`, `StemGapFinderTests`). `StemTimingCheck` tells a measure off as a whole (the beat map) from one
+  note off; `StemSustain` reads where a note's semitone falls under a threshold (held notes of 0.4 to 1.3 s within 40 ms);
+  `StemMuteFinder` lists hits with no stable YIN pitch as mute hints (`StemTimingSustainMuteTests`). `StemAnalysis` also keeps a
+  2 ms level and slope envelope (`StemAttacks`: each note's peak, rise, RMS-frequency brightness and sharpness) and a pitch curve
+  of 40 ms YIN readings; `StemPitchTechniques` reads slides, hammer-ons/pull-offs, bends and vibrato off the curve and
+  `StemAttackTechniques` accents, ghost notes, slaps and pops off the attacks (`StemTechniqueTests`).
+  `StemAnalysis` also carries `StemSoundProfile` (per 20 ms: level, centroid, flatness,
+  crest; drive = half crest 6 -> 2 dB, half flatness -50 -> -20 dB; modulation = level/centroid wobble around a straight
+  line over 320 ms away from plucks; echo = a 3 dB rise after a free-ringing pluck, a pluck 3 dB quieter than one just
+  before being its repeat; five band powers, the bands a tone clip's summary uses, give a summary's spectrum shape) and `DrumHits` (`StemDrumHits`); `StemRhythmCheck` compares attacks with hits per bar and
+  section. Measured on synthetic parts (`StemSoundProfileTests`, `StemRhythmCheckTests`): clean plucks drive ~0.1, the
+  same hard-clipped ~0.5, change placed within 300 ms; a 5 Hz tremolo and a 300 ms repeat 10 dB down are read.
+  `StemSoundAnalysis` reads only the plucks and the sound (no pitch track, over half the cost) and gives the same `SoundOf`
+  (#1860; the tone render is read with it).
+  `ToneSoundMatch.Compare` (#1597) sets two such summaries side by side, a tone's render and the stem, for a distance
+  and plain directions; a driven tone is the closer match to a driven part and a clean one is told "more gain"
+  (`ToneSoundMatchTests`).
+  `StemPitchMap` turns the track into the timeline's stem pitch lane (bytes over a 48 dB range, a max-pooled level per zoom, each frame shown at its window's middle so a note rises where it starts) and `StemPitchMarks` gives that lane the stem checks' verdicts (`StemPitchMapTests`).
 - `Lyrics/` — **pasted lyrics → syllable onsets** (CTC forced alignment). Pure:
   no I/O; the aligner reads a frames × symbols log-probability matrix the
   Services layer hands it, and `VocalEnvelope` + `VocalEndRefiner` read a vocal

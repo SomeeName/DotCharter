@@ -79,7 +79,10 @@ Part of the inspector / misc-surfaces reference. Router: [../misc-surfaces.md](.
     `UI/ColumnFlowTiersTests` (the tiers and paging plans) and
     `Perf/NoteShellUiPerfSmokeTests` (every section at 530x370, 480x370, 640x450 and
     1100x450 with 6 and 8 strings: one card, the footer pinned and uncut, both
-    strips one row); both headless classes are in the release's culture filter.
+    strips one row) and `Perf/ShapeFooterOverlapUiPerfSmokeTests` (#1190: the pinned strips and the
+    cards share one body between the section strip and the footer, so in a short pane the strips scroll
+    and the footer stays on the pane's foot, never under the marked-changes strip); all three headless
+    classes are in the release's culture filter.
   - **A chord's "Per string" header IS the string mask (#601).** One chip per
     string the selected chords play (`StringMaskViewModel.Chips`, synced from
     `NotifyMaskScopeChanged`), in the string's colour and named the way the lane
@@ -102,7 +105,7 @@ Part of the inspector / misc-surfaces reference. Router: [../misc-surfaces.md](.
 - **Sound fingering rows share the Chord panel's `DisplayStringInputs`.**
   They follow `ProjectState.InvertStrings` live; Up/Down between fret boxes uses
   `ChordTemplateEditorViewModel.AdjacentStringInput` in that visual order. String and pitch labels use
-  `Core/Utilities/TuningDisplayNames`; persisted `Arrangement.Tuning` is not a
+  `Core/Labels/TuningDisplayNames`; persisted `Arrangement.Tuning` is not a
   display spelling table. `NewChordNames` gives the inspector, Shapes panel, and
   Edit Shape dialog the same spelling used to name new templates. Suggestion
   lists remove enharmonic duplicates. The selected naming style's resolved key
@@ -344,7 +347,7 @@ Part of the inspector / misc-surfaces reference. Router: [../misc-surfaces.md](.
   which is why nothing reported it: the gap check only ever compared tone changes
   against the arrangement's slots, so every psarc-opened chart validated clean
   while not one of its tone changes could be heard. Matching goes through
-  `Core/Utilities/ChartToneNames`, which resolves the way the rig does (trimmed,
+  `Core/Labels/ChartToneNames`, which resolves the way the rig does (trimmed,
   case-insensitive, key OR name) — anything stricter calls a tone missing that
   the rig then plays.
 - **Strings are named ONE way: the lane gutter's (#118).** Every place the
@@ -412,7 +415,7 @@ Part of the inspector / misc-surfaces reference. Router: [../misc-surfaces.md](.
   a multi-selection; `SoundSectionsViewModel.HasChordScope`) nothing pins a
   ladder, so edits stay on the selection. Pinned by `ChordTechniqueApplyToTests`
   (default gate) and `NoteSectionStripUiPerfSmokeTests.OverTheTechniques_*` (headless).
-- **Apply step: optional, OFF by default (#805).** Settings ▸ Editor ▸ "Inspector edits wait for Apply"
+- **Apply step: optional, OFF by default (#805).** Settings ▸ Editor ▸ "Stage Inspector edits until Apply"
   (`AppConfig.InspectorApplyStep`, mirrored live into `ProjectState.InspectorApplyStep` at startup and on the
   tab's Save; read as `InspectorStagedEdits.ApplyStep`). OFF: a page still stages, but
   `StagedPageViewModel.Staged` → `InspectorStagedPages.Staged` writes it at once through
@@ -637,7 +640,7 @@ Part of the inspector / misc-surfaces reference. Router: [../misc-surfaces.md](.
   (`InspectorViewModel.NotePitchName` / `.HasNotePitch`, `x:Name`
   `NotePitchReadout`). Chord: a column in every per-string row
   (`StringFingeringInput.PitchName`). Both go through
-  `ViewModels/Editor/SoundingPitchReadout` over `Core/Utilities/SoundingPitch`,
+  `ViewModels/Editor/SoundingPitchReadout` over `Core/Fretboard/SoundingPitch`,
   which is the ONE derivation that folds in the tuning offsets
   (`TuningOffsetResolution`), the capo and the bass octave (`NameFor` also
   moves an A220 reference's octave into the name: a guitar-path 5/6-string bass's
@@ -763,6 +766,19 @@ with it in P9).
   Existing right-click deletion remains. Coverage: `LyricInlineEditorViewModelTests`
   and `LyricInlineEditingUiPerfSmokeTests`.
 
+- Several syllables at once (#1446): the row's pointer lives in `UI/Input/Tools/LyricRowInteraction`.
+  Ctrl+click adds or drops a syllable, Shift+click takes the run from the last click across lines,
+  Ctrl+Shift+click (Alt+drag pans) or a click on an empty spot inside a line takes the whole line,
+  and a drag from an empty spot draws a box (Shift or Ctrl adds). The picks are
+  `ISelectionService.SelectedLyrics`; `SelectedLyric` is always one of them (the last click), and
+  setting it to a syllable outside the set makes it the only one, so single-lyric code is unchanged.
+  Dragging a selected syllable moves the whole set (`LyricGroupDragGesture` over the pure
+  `LyricGroupDrag`): the grabbed one snaps, the rest keep their gaps, the group stops at the nearest
+  syllable OUTSIDE it, and the release is one `CompositeAction` of `MoveLyricAction`s plus the
+  neighbour ends and `MoveLyricPhraseAction` for a line whose first or last syllable moved (a single
+  drag adds that too). Delete removes every selected syllable in one step. Lyrics have no keyboard
+  nudge. Coverage: `LyricGroupDragTests`, `LyricRowSelectionTests`, `LyricMultiSelectUiPerfSmokeTests`.
+
 - Auto-sync captures its destination before any model download or inference.
   Completion requires the same project, active vocal track and live track
   membership; a switch or removal discards the result. An initially missing
@@ -851,7 +867,14 @@ The footer's Save and next / Save & next missing print where they go under their
 Every edit is a DRAFT until Save / Save and next / Save & next missing; Undo
 save takes back exactly that save. **A grip edit writes hand shapes and
 templates only and never adds a note**, even with a chord of the grip selected
-(`GripInspectorViewModelTests`). The page's scope IS the footer's Apply-to rung
+(`GripInspectorViewModelTests`). **The Note column is what the shape's opening
+strikes, a chord or a single note** (`GripOpenings`; #1198): typing a fret
+re-frets that note or adds one on an empty string (a single note becomes a chord,
+a chord gains a string, each bound to a template resolved or created by shape),
+clearing it removes the note (a two-note chord becomes a single note), and the
+opening's last note stays. A note added on a ghost string clears its authored
+ghost mark. A greyed Note cell says why in its tooltip (no opening, outside the
+mask, muted) (`GripInspectorNoteColumnTests`). The page's scope IS the footer's Apply-to rung
 (`ChordTemplateEditor.ApplyRung`, two-way). A ghosted grip edited from the
 chord-template editor rebinds every target of the rung through
 `GripInspectorTargets.Resolve`, each bar keeping its own ghost mask; on Every

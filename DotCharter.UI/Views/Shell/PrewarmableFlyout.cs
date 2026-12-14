@@ -1,3 +1,4 @@
+using DotCharter.UI.Diagnostics;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;

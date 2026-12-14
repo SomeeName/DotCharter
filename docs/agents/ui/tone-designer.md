@@ -5,7 +5,7 @@ the Tone Designer dialog, its history actions, or its preview path.**
 
 **Two different surfaces share the word "designer", and this file is the DIALOG
 one.** The *Tone Designer dialog* below authors the project's Rocksmith
-`Tone2014` definitions (gear slots, knob metadata, arrangement tone slots) and
+`Tone2014` definitions (gear slots, knob metadata, which tones each arrangement uses) and
 opens from Tools → Tone Designer. The rig's *"Design a tone"* panel is an AI
 prompt over the in-house DSP chain and is documented in
 [pedalboard/ai-tone-design.md](pedalboard/ai-tone-design.md) — since W4
@@ -34,7 +34,7 @@ the THREE owners of that chain lives.
   in 0.51** — a 1160 px card over a 560 px body of THREE columns: 196 px of
   project tones (+ Add / Duplicate / Delete under them), the flexible editor
   (key + name, volume, descriptors, then the 14 gear slots), and a 360 px
-  scrolling column for the ARRANGEMENT TONE SLOTS and the IMPORTED TONE
+  scrolling column for the ARRANGEMENT TONE CARDS and the IMPORTED TONE
   DEFINITIONS. Those last two used to be collapsed `Expander`s under the editor,
   i.e. the two things the dialog exists to produce were the two things it hid;
   do not put them back behind a disclosure.
@@ -48,6 +48,12 @@ the THREE owners of that chain lives.
     byte-identical). Pinned by `Perf/DialogWindowFitUiPerfSmokeTests`, which also
     holds every other hosted dialog to the same head / body / footer relation at
     1280×720.
+  - **The footer row has no spare width.** A footer that wraps onto a second line
+    takes its height from the body once the card is clamped: in German, "Play
+    bars" dropped a line and a 1920×1080 window lost 2 px of the 560. Preview's
+    greyed reason (`ToneActionReason`) therefore stands UNDER the toggle in
+    `PreviewColumn`, not beside it (`UI/ToneDesignerReasonMarkupTests`). Run
+    `DialogWindowFitUiPerfSmokeTests` in de-DE and ja-JP after any footer change.
   - **The gear PICKER is per row now, revealed by
     `$parent[ListBoxItem].IsSelected`, not one shared ComboBox re-pointed at the
     selected slot.** That shared box is what made an `ItemsSource` swap write
@@ -99,25 +105,12 @@ the THREE owners of that chain lives.
     `ToggleButton` for the footer's two-state "Preview" — an Avalonia type
     selector matches its type EXACTLY, so `Button.DlgLink` never reached it.
 - **An open costs its ROWS (#141, #173).** The view model is new on every open,
-  so every list row is rebuilt every time: the arrangement slot cards, the gear
-  rows and the selected slot's knobs. Two things keep that inside the budget:
-  - `ArrangementSlotRows` virtualizes, so only the cards the column shows are
-    built (`Perf/SurfaceShowRewarmUiPerfSmokeTests.TheToneDesigner_BuildsOnlyTheSlotCardsItsColumnShows`).
-  - **Each slot is a `DotCharter.UI/Controls/DeferredAutoCompleteBox.cs`, not an
-    `AutoCompleteBox` (#173).** At rest it is a bordered `TextBlock` drawn from the
-    Fluent TextBox resource keys (pixel-identical in a capture); the first focus,
-    by Tab or click, builds the real box in place, moves the focus into its
-    `TextBox` and takes itself out of the tab order. `Text` relays both ways,
-    `ItemsSource` is handed over, `AutomationProperties.Name` is copied, and at
-    rest its own peer is a named Edit with a value pattern. An `AutoCompleteBox`
-    is a templated `TextBox` plus a popup, ~10 ms each in Debug, five per card:
-    most of what an open cost. Pinned by
-    `Perf/ToneDesignerSlotEditorUiPerfSmokeTests` (an open, first or second,
-    builds no `AutoCompleteBox`; a focused slot is the real box, keeps its name,
-    height and tab order, edits the row, offers completion and commits on Done).
-    `UI/AccessibleNameTests` lists it among the row input controls, so it must
-    carry `AutomationProperties.Name` like any input.
-  - Measured headless, Debug, steady state, on a busy box (medians of 15 opens,
+  so every list row is rebuilt every time: the arrangement cards, the gear
+  rows and the selected slot's knobs. `ArrangementToneRows` virtualizes, so only the cards
+  the column shows are built (`Perf/SurfaceShowRewarmUiPerfSmokeTests.TheToneDesigner_BuildsOnlyTheArrangementCardsItsColumnShows`).
+  Until #1275 each card held five slot fields (`DeferredAutoCompleteBox`, #173); a card is
+  now a tick and a star per tone, plain `CheckBox` / `ToggleButton` rows.
+  - Measured before #1275 (with the slot fields), headless, Debug, steady state, on a busy box (medians of 15 opens,
     two runs): 2 arrangements / 5 tones 133-285 ms before, 96-162 ms after;
     6 arrangements / 27 tones 143-197 ms before, 93-103 ms after. A slot's first
     focus costs ~7-10 ms (30-50 ms the first time in the process). What is left
@@ -139,33 +132,35 @@ the THREE owners of that chain lives.
 - **History granularity rule:** gear/knob/volume/descriptor edits BUFFER in the
   editor and flush as ONE `UpsertToneDefinitionAction` (body re-serialized by
   `RsToneJsonWriter`) on tone switch / dialog close — never per-knob history
-  actions. Add/duplicate/delete/"Add to project" commit immediately. Slot
-  assignment (per-arrangement Base/A–D rows, a `DeferredAutoCompleteBox` over the
-  authored keys) flushes on close as `AssignArrangementTonesAction` — sets
-  the slots plus the DERIVED `ToneNames` (distinct non-empty A–D) and
-  `StartingTone` (follows base), and deliberately touches nothing when the
-  row wasn't edited (imported ToneNames orderings survive). All actions in
-  `DotCharter.Services/Editing/Tones/ToneDefinitionActions.cs`; undo works and the dirty
-  tracker picks the edits up like any other chart action.
+  actions. Add/duplicate/delete/"Add to project" commit immediately.
+- **Tone ticks and the default star (#1275), no slot row.** Each arrangement card
+  (`ToneDesignerArrangementItem`, one `ToneDesignerToneMark` per project tone, then one per
+  ticked name the project has no body for, marked with the Song tab's words) shows a tick
+  (the arrangement uses the tone, `Arrangement.ToneNames`) and a star (its default,
+  `ToneBase` + `StartingTone`). Each is ONE undo step at once, built by
+  `ArrangementToneTicks` (Services: `TickAction`, `UntickAction`, `DefaultAction`). An
+  untick the chart still needs (tone changes switch to it, or it is the default) is
+  refused: the card's `RefusalNote` says why, and the box shows the tick again (the binding drops the
+  mark's re-raised value while the box writes, so `ToneDesignerDialogView.OnToneMarkChanged` puts the box back
+  after the click; the edits themselves are `ToneMarkEdits`). Starring
+  an unticked tone ticks it; the old default stays ticked. The card counts the tones
+  (`Dialog_Tones_ToneCount`) and, past `ToneSlotPlan.TonesWithoutMod` switched tones,
+  says the rest need the Extended Range mod. Export works the slots out with
+  `ToneSlotPlanner` (#1274), and each tone wears the slot it will get (`ToneSlotTag`,
+  `ToneDesignerArrangementItem.SlotText`: "Base", "Slot A".."Slot Z", "Base, Slot A" for an
+  imported default that also sits in A, "No slot" past Z, nothing for a tone no change
+  switches to), so what the old Base/A-D row showed is still on screen. All actions in `DotCharter.Services/Editing/Tones/`;
+  pinned by `ToneDesignerViewModelTests.Ticks.cs` and
+  `Perf/DialogConstructionUiPerfSmokeTests.ToneDesigner_ShowsATickAndAStarPerTone_AndARefusedUntickSaysWhy`.
+  The event dialog's tone picker lists only the arrangement's ticked tones, then
+  "Add tone…" (`EventViewModel.AddTone`: a new default tone, ticked, one undo step).
 - **A KEY edit is a rename of the tone EVERYWHERE (#181).**
   `CommitPendingEdit` hands a changed key to `ToneKeyEdits.PlanRename` with the
   buffered body as the replacement, so the definition, every arrangement's slots,
   starting tone and declared names, and every tone change move as ONE undo step;
-  The rename then `RetargetSlotRows` the
-  open slot cards to the new key, or `CommitSlotAssignments` would read
-  the stale row text as an edit and write the old key back on close. Rules and
+  the cards then read the arrangements again. Rules and
   the collision policy: [../services/editing-invariants/undo.md](../services/editing-invariants/undo.md).
   `ToneDesignerViewModelTests.A_key_edit_renames_the_tone_everywhere_as_one_undo_step`.
-- **A slot naming a key the project has no tone for is MARKED in place (#195).**
-  `ToneDesignerArrangementItem.IsTone{Base,A,B,C,D}Undefined` read the designer's
-  live `ProjectTones` (key match, trim- and case-insensitive, like the Song tab's
-  mark) and follow the slot text as it is typed; `OnTonesChanged` re-asks every
-  row after an add, a key edit or a delete. The view puts the dialog grammar's
-  notice strip (`Border.DlgStrip.Notice`, the twin of the Inspector's
-  `FieldIssue.Warn`) under the field, with the Song tab's words
-  (`Inspector_Tones_NotDefined` / `…Tip`). Pinned by
-  `ToneDesignerViewModelTests.A_slot_naming_an_undefined_key_is_marked_and_the_mark_follows_the_tones`
-  and `Perf/DialogConstructionUiPerfSmokeTests.ToneDesigner_MarksTheSlotThatNamesAnUndefinedKey_AndOnlyThatOne`.
 - **Preview contract (mirror of `RsTonePlaybackCoordinator`):** the Preview
   toggle converts the edited tone via `RsToneConverter.ConvertFilled` and
   applies it with the DI `DcRigApplier` off the UI thread (latest-wins version
@@ -191,11 +186,13 @@ the THREE owners of that chain lives.
   export, kept in `DialogMemory.ImportedTones` for the project it was imported for
   (held weakly) and read back by the export dialog through
   `DialogMemory.ImportedToneBodiesFor(project)` — the authored set overlays it at
-  build time. The per-arrangement slot rows need no passthrough any more: they are
-  committed to the arrangements when the designer closes, and the export reads the
+  build time. Ticks and stars land on the arrangements at once, and the export reads the
   arrangements. "Add to project" and "Add all" copy bodies verbatim into the project.
   The card shows only while the list holds something.
-- **One "Import…" button (`ImportCommand`, #1143)** with one file picker. The CONTENT says what the file is:
+- **One "Import…" button (`ImportCommand`, #1143)** with one file picker. DotCharter's own files go first, by extension
+  (#1187): `DotCharterToneFiles` (Services) reads a `.dcsong` through the untrusted `DcSongPackage` and a `.dcproj` /
+  `.rscp` through the project parser, and takes the project's tone definitions. No add-on, nothing written. For
+  everything else the CONTENT says what the file is:
   `ToneFileImport.IsBinaryAsync` sends a binary file to the package reader (`PackageTones`; the tree holds no
   container magic, #892), and
   `RsToneFileReader` (Tone) tells a tone JSON body, `Tone2014` XML (either DataContract namespace) and a
@@ -209,6 +206,15 @@ the THREE owners of that chain lives.
 - **The rail is three rows of two** (`ToneRailActions`): Add / From tone rig, Duplicate / Delete, Import /
   Export; Undo and Redo are icons beside the PROJECT TONES caption. The first column is content-sized so no
   label clips in German or Japanese (`DialogConstructionUiPerfSmokeTests.ToneDesigner_TheRail_IsThreeRows_AndNothingIsClipped`).
+
+## The sound card (#1603)
+
+The right column starts with the selected tone's measured sound: a small EQ curve (`Controls/SoundSummaryCurve`) and
+rows for gain, drive, modulation and echo. `ToneSoundSummaryCardViewModel` (Presentation) converts the edited tone
+(`Editor.BuildTone`) and hands it to `Tone/Audio/Dsp/Spectrum/ToneSoundSummarizer` on the offline rig
+(`IOfflineRigHost`, never the live chain) 300 ms after the last edit; only the newest request lands. Without the
+native engine the card says so. The same summary is `get_tone_summary` over MCP. Smoke test:
+`Perf/ToneSoundSummaryCardUiPerfSmokeTests`.
 
 ## From the tone rig (the inverse of `RsToneConverter`)
 

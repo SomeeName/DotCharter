@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace DotCharter.Tests.Infrastructure;
@@ -74,12 +73,10 @@ public sealed class PluginNeutralityLintTests
             foreach (var (rule, pattern) in Rules)
                 if (pattern.IsMatch(relative)) offenders.Add($"{relative} ({rule}: the path itself)");
 
-            var full = Path.Combine(root, relative);
-            if (!File.Exists(full)) continue; // deleted in the work tree
-            var bytes = File.ReadAllBytes(full);
-            if (PersonalDataLintTests.IsBinary(bytes)) continue;
+            var text = RepoSnapshot.Text(relative); // null: deleted in the work tree, or binary
+            if (text is null) continue;
             scanned++;
-            offenders.AddRange(Scan(Encoding.UTF8.GetString(bytes)).Select(hit => $"{relative} ({hit})"));
+            offenders.AddRange(Scan(text).Select(hit => $"{relative} ({hit})"));
         }
 
         // A scan over nothing would pass.

@@ -15,7 +15,7 @@
 ///     the authored chart.
 ///
 ///     The DP state is (candidate, hand position): a hand position p covers the
-///     frets [p, p+HandSpan−1], so a cross-string phrase inside one position is
+///     frets [p, p+HandModel.HandWidth−1], so a cross-string phrase inside one position is
 ///     genuinely free while a single-string run of the same pitches pays real
 ///     position shifts. All-open sounds have no position (the hand is free to
 ///     travel during them). Beam: chord shape candidates are capped at
@@ -41,9 +41,6 @@ internal sealed class RefretPlanner
 {
     private const int LinkNextToleranceMs = 10;
     private const int LegatoMaxGapMs = 500;
-
-    /// <summary>Frets the fret hand covers without shifting (index → pinky).</summary>
-    private const int HandSpan = 4;
 
     private const double Epsilon = 1e-9;
 
@@ -787,7 +784,7 @@ internal sealed class RefretPlanner
 
     /// <summary>
     ///     Expands a unit's candidates into DP states. A state's hand position
-    ///     covers [pos, pos+HandSpan−1]; chord shapes only get positions that
+    ///     covers [pos, pos+HandModel.HandWidth−1]; chord shapes only get positions that
     ///     cover the whole shape. All-open candidates get position 0 — they are
     ///     transparent to movement (the hand travels freely during them).
     /// </summary>
@@ -809,7 +806,7 @@ internal sealed class RefretPlanner
             // shape (possibly empty for grandfathered over-span originals).
             var high = candidate.EntryFret;
             var low = Math.Max(1, (candidate.MaxFretted > 0 ? candidate.MaxFretted : candidate.EntryFret)
-                                  - (HandSpan - 1));
+                                  - (HandModel.HandWidth - 1));
             if (low > high) low = high; // grandfathered over-span shape
 
             // Internal shift: a note run whose exit fret leaves the entry
@@ -826,7 +823,7 @@ internal sealed class RefretPlanner
                 var shiftCost = 0.0;
                 if (candidate.ExitFret > 0)
                 {
-                    exitPos = Math.Clamp(pos, Math.Max(1, candidate.ExitFret - (HandSpan - 1)),
+                    exitPos = Math.Clamp(pos, Math.Max(1, candidate.ExitFret - (HandModel.HandWidth - 1)),
                         candidate.ExitFret);
                     if (exitPos != pos)
                         shiftCost = _opt.MovementWeight * Math.Abs(exitPos - pos) * TimeFactor(internalDt);

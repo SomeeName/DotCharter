@@ -400,7 +400,7 @@ internal sealed class ChartSynthEngineDriver
     }
 
     /// <summary>
-    ///     Called from <c>JuceAudioPlaybackService.AttachPerPlayerStateToEngine</c>: a
+    ///     Called from <c>JuceAudioPlaybackService.RegisterEngineStateReplays</c>: a
     ///     rebuilt engine starts with the chart source off and empty and its instruments
     ///     at the engine defaults. Nothing requested and nothing uploaded = nothing to
     ///     say, so a user who never touched the synth costs a rebuild no P/Invokes —

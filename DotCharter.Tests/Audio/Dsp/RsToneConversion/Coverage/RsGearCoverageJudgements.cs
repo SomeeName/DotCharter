@@ -188,7 +188,7 @@ public static class RsGearCoverageJudgements
         return
         [
             new("Mic type and position", micState,
-                $"{withMic} of {cabs.Count} mic/position cabinet keys get a `micpos` layer after the cab (RsToneConverter.BuildCabMic)."),
+                $"{withMic} of {cabs.Count} mic/position cabinet keys get a `micpos` layer after the cab (RsCabMapper.BuildCabMic)."),
             new("Mic distance and room", CoverageStatus.Modelled,
                 "Rocksmith exposes neither. The mic layer sits at a fixed 15 cm (the farthest `micpos` goes before its floor reflection) with no room."),
             new("Amps: Rocksmith's own chains", chains == amps.Count ? CoverageStatus.Approximated : CoverageStatus.Missing,
@@ -198,7 +198,7 @@ public static class RsGearCoverageJudgements
             new("Amp switches and extra tone controls", ampFolds.Length == 0 ? CoverageStatus.Modelled : CoverageStatus.Approximated,
                 ampFolds.Length == 0 ? "every amp knob lands" : "folded: " + ampFolds),
             new("Knob tapers", CoverageStatus.Approximated,
-                "Amp knobs run through the game's own RTPC curves (rsamp, #88), and four pedals through the curves in RsGameCurves; every other RS knob is mapped LINEARLY from its catalogue range onto the param range (RsToneConverter.Norm01). None is calibrated against a Rocksmith render."),
+                "Amp knobs run through the game's own RTPC curves (rsamp, #88), and four pedals through the curves in RsGameCurves; every other RS knob is mapped LINEARLY from its catalogue range onto the param range (RsKnobMath.Norm01). None is calibrated against a Rocksmith render."),
             new("Gain staging / tone volume", CoverageStatus.Approximated,
                 "Playback levels each converted tone by its RENDERED loudness (RsToneLevelling: a fixed phrase through the real chain on the offline rig, -24 LUFS under a -5 dBFS peak ceiling, RsToneLoudnessPolicy); until that measurement lands the tone plays on the walker's estimate plus the per-amp-model trim (RsAmpLevelTrims.ByKey). The RS `Volume` is not a level here; only its difference from the song's other tones is kept, ±3 dB. Rocksmith's own output levels are unknown, so 'as loud as in Rocksmith' is not claimed: see RsToneFidelityHarnessTests."),
             new("Signal order (pre / loop / rack)", CoverageStatus.Approximated,

@@ -7,6 +7,7 @@ using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
 using DotCharter.Services.Parsing.Rscp;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing;
 
@@ -119,7 +120,7 @@ public sealed class SelectLikePatternTests
             var config = new FakeConfigurationService();
             var scope = new EditingScope(State);
             var highway = new HighwayEditingService(State, Selection, history, new StrictCollisionService(),
-                config, scope, new EditTargetService(Selection, scope, config), logger);
+                config, scope, new EditTargetService(Selection, scope, config), logger, FixedChordNamingPolicy.Default);
 
             var project = new ChartProject();
             for (var i = 0; i < 64; i++) project.Beats.Add(new BeatMarker { Time = i * 500, Bpm = 120 });
@@ -137,8 +138,8 @@ public sealed class SelectLikePatternTests
             Coordinator = new GlobalEditingCoordinator(State, Selection, history,
                 new ClipboardService(logger), new TempoService(logger), new BeatScaleService(logger),
                 highway, config, new SelectLikeService(logger), new FingeringGenerationService(),
-                tracks, new PhraseCatalogService(catalogDir, new RscpChartSerializer(), logger), logger,
-                FakeLocalization.English());
+                tracks, new PhraseCatalogService(FixedChordNamingPolicy.Default, catalogDir, new RscpChartSerializer(), logger), logger,
+                FakeLocalization.English(), FixedChordNamingPolicy.Default);
         }
 
         public ProjectState State { get; } = new();

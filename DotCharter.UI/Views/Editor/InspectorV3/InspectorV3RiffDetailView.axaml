@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3RiffDetailView"
+             x:DataType="vm:PhraseCatalogViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The selected riff's detail: its name (typed over, written on Enter or when the box loses focus), the preview,
+         its length, content, source and fit, Paste at playhead and Delete (a second press deletes), and where a paste
+         lands. The preview takes the spare height, from 92 px up to 212. -->
+    <Grid x:Name="V3RiffDetail" RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+        <TextBox x:Name="V3RiffName" Theme="{StaticResource V3Input}" Text="{Binding RenameText, Mode=TwoWay}"
+                 AutomationProperties.Name="{localization:Loc PhraseCatalog_RenameBox}" ToolTip.Tip="{localization:Loc InspectorV3_Riff_RenameTip}">
+            <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding RenameSelectedCommand}" />
+            </TextBox.KeyBindings>
+        </TextBox>
+        <v3:InspectorV3RiffPreview x:Name="V3RiffPreview" Grid.Row="1" Entry="{Binding SelectedEntry}" MinHeight="92" MaxHeight="212"
+                                   Background="{DynamicResource V3PlotFill}" LineBrush="{DynamicResource V3Line2}" TextBrush="{DynamicResource V3Muted}"
+                                   AutomationProperties.Name="{localization:Loc InspectorV3_Riff_Preview}" />
+        <Grid Grid.Row="2" ColumnDefinitions="72,*">
+            <TextBlock Text="{localization:Loc InspectorV3_Riff_Length}" Foreground="{DynamicResource V3Muted}" />
+            <TextBlock Grid.Column="1" Text="{Binding SelectedLength}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold" />
+        </Grid>
+        <Grid Grid.Row="3" ColumnDefinitions="72,*">
+            <TextBlock Text="{localization:Loc InspectorV3_Riff_Content}" Foreground="{DynamicResource V3Muted}" />
+            <TextBlock Grid.Column="1" Text="{Binding SelectedContent}" TextWrapping="Wrap" />
+        </Grid>
+        <Grid Grid.Row="4" ColumnDefinitions="72,*">
+            <TextBlock Text="{localization:Loc InspectorV3_Riff_Source}" Foreground="{DynamicResource V3Muted}" />
+            <TextBlock Grid.Column="1" Text="{Binding SelectedSource}" TextWrapping="Wrap" />
+        </Grid>
+        <Grid Grid.Row="5" ColumnDefinitions="72,*" MinHeight="22">
+            <TextBlock Text="{localization:Loc InspectorV3_Riff_Fit}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+            <Border x:Name="V3RiffFits" Grid.Column="1" Theme="{StaticResource V3Tag}" Classes="V3Tag gn" HorizontalAlignment="Left"
+                    IsVisible="{Binding !CompatibilityIsProblem}">
+                <TextBlock Text="{Binding FitText}" />
+            </Border>
+            <TextBlock x:Name="V3RiffMisfit" Grid.Column="1" Text="{Binding FitText}" TextWrapping="Wrap" Foreground="{DynamicResource V3Staged}"
+                       IsVisible="{Binding CompatibilityIsProblem}" />
+        </Grid>
+        <Grid Grid.Row="6" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Button x:Name="V3RiffPaste" Theme="{StaticResource V3Button}" Classes="bt p" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Command="{Binding PasteSelectedCommand}" Content="{localization:Loc PhraseCatalog_PasteAtPlayhead}"
+                    AutomationProperties.Name="{localization:Loc PhraseCatalog_PasteAtPlayhead}" ToolTip.Tip="{localization:Loc PhraseCatalog_PasteAtPlayheadTip}" />
+            <Button x:Name="V3RiffDelete" Grid.Column="1" Theme="{StaticResource V3Button}" Classes="bt dz" Command="{Binding DeleteSelectedCommand}"
+                    Content="{Binding DeleteCaption}" AutomationProperties.Name="{localization:Loc PhraseCatalog_Delete}" />
+        </Grid>
+        <TextBlock x:Name="V3RiffPastesAt" Grid.Row="7" Text="{Binding PastesAtLine}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap"
+                   IsVisible="{Binding PastesAtLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </Grid>
+</UserControl>

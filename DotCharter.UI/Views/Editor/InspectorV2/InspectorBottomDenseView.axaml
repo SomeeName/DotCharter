@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV2.InspectorBottomDenseView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- Bottom dock, layout C "Dense table": the head without the strings filter, the dense table (rows wrap under the fret
+         column on a narrow panel), and the findings strip right under the table, kept in view at the bottom once the table
+         scrolls. -->
+    <Grid x:Name="DenseRoot" RowDefinitions="Auto,*,Auto" Background="{DynamicResource V3Bg}">
+        <v3view:InspectorV3HeadView Grid.Row="0" ShowsScope="False" />
+        <v3:InspectorV3BodyStack Grid.Row="1">
+            <ScrollViewer x:Name="DenseScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+                <Border Theme="{StaticResource V3Card}" Classes="V3Card" Margin="8" Padding="8">
+                    <Panel>
+                        <v3view:InspectorV3DenseView x:Name="DenseTable" IsHybrid="False" IsVisible="{Binding !IsNote}" />
+                        <!-- A note gets the design's dense note form instead of the string table. -->
+                        <v3view:InspectorV3NoteDenseView x:Name="DenseNote" IsHybrid="False" IsVisible="{Binding IsNote}" />
+                    </Panel>
+                </Border>
+            </ScrollViewer>
+            <Panel x:Name="DenseStripHost" Margin="8,0,8,6" IsVisible="{Binding Shape.HasFindingRows}">
+                <v3view:InspectorV3FindingStripView x:Name="DenseStrip" />
+            </Panel>
+        </v3:InspectorV3BodyStack>
+        <v3view:InspectorV3FooterView Grid.Row="2" />
+    </Grid>
+</UserControl>

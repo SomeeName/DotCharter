@@ -84,6 +84,11 @@ public sealed class AudioDeviceRecoveryStateMachine
     private readonly int _debounceTicks;
     private readonly int _cooldownTicks;
     private readonly int _deadRetryTicks;
+    private readonly int _maxFailedAttempts;
+    // Failed attempts since the loss; a success or a manual retry clears it.
+    private int _failedAttempts;
+    // The user asked for another attempt; the next probe starts it.
+    private bool _retryRequested;
 
     private int _debounce;
     private int _cooldown;
@@ -105,6 +110,14 @@ public sealed class AudioDeviceRecoveryStateMachine
     public AudioDeviceRecoveryState State { get; private set; } = AudioDeviceRecoveryState.Healthy;
 
     /// <summary>
+    /// True once <c>maxFailedAttempts</c> attempts in a row failed. The
+    /// timed retries on a dead engine then stop, and the app asks the user to
+    /// replug the interface. A replug (a device-list change) and
+    /// <see cref="RequestRetry"/> still start an attempt; a success clears it.
+    /// </summary>
+    public bool GaveUp { get; private set; }
+
+    /// <summary>
     /// True when the last <see cref="Tick"/> was the first probe to see the lost
     /// (or not yet used) configured device again: it reappeared in the list, or
     /// a new device showed up while its name never left the list (ASIO). The
@@ -119,11 +132,26 @@ public sealed class AudioDeviceRecoveryStateMachine
     /// attempt before the machine returns to watching (≥ 1).</param>
     /// <param name="deadRetryTicks">Consecutive dead-engine probes after which a
     /// missing device re-arms a recovery attempt without a topology change (≥ 1).</param>
-    public AudioDeviceRecoveryStateMachine(int debounceTicks = 1, int cooldownTicks = 5, int deadRetryTicks = 10)
+    /// <param name="maxFailedAttempts">Failed attempts in a row after which the
+    /// timed retries stop and <see cref="GaveUp"/> turns true (≥ 1).</param>
+    public AudioDeviceRecoveryStateMachine(
+        int debounceTicks = 1, int cooldownTicks = 5, int deadRetryTicks = 10, int maxFailedAttempts = int.MaxValue)
     {
         _debounceTicks = Math.Max(1, debounceTicks);
         _cooldownTicks = Math.Max(1, cooldownTicks);
         _deadRetryTicks = Math.Max(1, deadRetryTicks);
+        _maxFailedAttempts = Math.Max(1, maxFailedAttempts);
+    }
+
+    /// <summary>
+    /// The user pressed Retry. While the device is lost, the next probe starts
+    /// an attempt at once, with no settle wait or back-off, and the failure count
+    /// starts over. Ignored while healthy or while an attempt runs.
+    /// </summary>
+    public void RequestRetry()
+    {
+        if (State is AudioDeviceRecoveryState.Healthy or AudioDeviceRecoveryState.RecoveryPending) return;
+        _retryRequested = true;
     }
 
     public AudioDeviceRecoveryAction Tick(AudioDeviceProbe probe)
@@ -133,6 +161,16 @@ public sealed class AudioDeviceRecoveryStateMachine
         SawDeviceReturn = returned
             && (State != AudioDeviceRecoveryState.Healthy || (probe.EngineAlive && !probe.EngineOnDesiredDevice));
         if (SawDeviceReturn) _sightingSinceAttempt = true;
+        if (_retryRequested && State != AudioDeviceRecoveryState.RecoveryPending)
+        {
+            _retryRequested = false;
+            if (State != AudioDeviceRecoveryState.Healthy)
+            {
+                _failedAttempts = 0;
+                GaveUp = false;
+                return StartAttempt();
+            }
+        }
         return TickState(probe);
     }
 
@@ -151,6 +189,8 @@ public sealed class AudioDeviceRecoveryStateMachine
                     _debounce = 0;
                     _quickRetryUsed = false;
                     _sightingSinceAttempt = false;
+                    _failedAttempts = 0;
+                    GaveUp = false;
                     return AudioDeviceRecoveryAction.ReportLost;
                 }
                 if (!probe.EngineOnDesiredDevice
@@ -215,17 +255,22 @@ public sealed class AudioDeviceRecoveryStateMachine
         _armed = false;
         _quickRetryUsed = false;
         _sightingSinceAttempt = false;
+        _failedAttempts = 0;
+        GaveUp = false;
     }
 
     /// <summary>
     /// The recovery attempt failed (engine could not be restarted on the
     /// configured device). Back off; a new attempt requires the cooldown to
     /// elapse AND a subsequent topology change (fresh hot-plug evidence).
+    /// Returns true when this failure is the one that made <see cref="GaveUp"/> true.
     /// </summary>
-    public void NotifyRecoveryFailed()
+    public bool NotifyRecoveryFailed()
     {
-        if (State != AudioDeviceRecoveryState.RecoveryPending) return;
+        if (State != AudioDeviceRecoveryState.RecoveryPending) return false;
         State = AudioDeviceRecoveryState.Cooldown;
+        var gaveUpBefore = GaveUp;
+        if (++_failedAttempts >= _maxFailedAttempts) GaveUp = true;
         // The attempt started on the very first probe that saw the device back,
         // with no settle wait. If the driver was not ready yet, try once more
         // two probes later instead of backing off for the full time.
@@ -239,6 +284,7 @@ public sealed class AudioDeviceRecoveryStateMachine
         // back-off shrinks to a single probe instead of losing that replug.
         _cooldown = _armed ? 1 : _cooldownTicks;
         _debounce = 0;
+        return GaveUp && !gaveUpBefore;
     }
 
     /// <summary>
@@ -254,6 +300,9 @@ public sealed class AudioDeviceRecoveryStateMachine
         _armed = false;
         _quickRetryUsed = false;
         _sightingSinceAttempt = false;
+        _failedAttempts = 0;
+        _retryRequested = false;
+        GaveUp = false;
     }
 
     private AudioDeviceRecoveryAction TickCooldown(AudioDeviceProbe probe)
@@ -284,7 +333,8 @@ public sealed class AudioDeviceRecoveryStateMachine
         }
         if (++_deadTicks < _deadRetryTicks) return;
         _deadTicks = 0;
-        _armed = true;
+        // After too many failures only a replug or the user's Retry starts the next one.
+        if (!GaveUp) _armed = true;
     }
 
     private AudioDeviceRecoveryAction StartAttempt()

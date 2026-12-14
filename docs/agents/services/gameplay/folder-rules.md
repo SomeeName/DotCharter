@@ -65,7 +65,7 @@ manifest registers no profile and creates no data directory.
   **A new consumer of `GetAll()` that deletes, prunes or evicts asks
   `IsStoreAuthoritative` first.**
 - **An own chart's song key is its PROJECT PATH, so a path change must move the
-  stores keyed by it** (`LivePlayViewModel.ProfileSongKey`;
+  stores keyed by it** (`LivePlayProfileRecorder.SongKeyFor`;
   `PlaySongItem.SongIdentity`). The `.rscp` to `.dcproj` migration does it
   through `IProjectPathRekey` (`ProjectPathRekey`, called by
   `ProjectSaver.SaveToPickedPathAsync` right after the write, and only for the

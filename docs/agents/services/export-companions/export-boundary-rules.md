@@ -182,7 +182,7 @@
   (`Übergang` → `Ubergang`), dashes/brackets/separators become one space
   (`Solo (fast)` → `Solo fast`), the rest is dropped, and an empty result is
   `phrase{n}`. `SanitizeAll` keeps rewritten names UNIQUE (`Riff!`, `Riff?` next
-  to `Riff` → `Riff 2`, `Riff 3`), judged on the 31 characters the SNG holds.
+  to `Riff` → `Riff 2`, `Riff 3`), judged on the 30 characters the export keeps.
   Truncated legal names also enter that allocation: two names sharing their first
   31 characters get distinct bounded spellings. Unchanged legal names reserve
   their spellings first, including names that already end in a numeric suffix.

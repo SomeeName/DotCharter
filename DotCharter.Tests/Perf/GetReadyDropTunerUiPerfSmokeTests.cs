@@ -10,6 +10,7 @@ using DotCharter.Services.Gameplay.Stats;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.Views.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf;
 
@@ -43,7 +44,7 @@ public sealed class GetReadyDropTunerUiPerfSmokeTests : IDisposable
             var (window, view, vm) = Build();
             try
             {
-                vm.PreparePrePlay();
+                vm.GetReady.PreparePrePlay();
                 vm.CurrentScreen = PlayModeScreen.TuningCheck;
                 view.UpdateLayout();
                 var panel = Find(view, "GetReadyPathPanel");
@@ -77,7 +78,7 @@ public sealed class GetReadyDropTunerUiPerfSmokeTests : IDisposable
 
                 // A Drop D path: the engine shifts every string together, so the switch is off and
                 // disabled, with its own reason printed.
-                vm.SelectedFlowArrangement = vm.FlowArrangements[1];
+                vm.GetReady.SelectedFlowArrangement = vm.GetReady.FlowArrangements[1];
                 view.UpdateLayout();
                 Assert.False(drop.IsEffectivelyEnabled);
                 Assert.False(drop.IsChecked);
@@ -87,7 +88,7 @@ public sealed class GetReadyDropTunerUiPerfSmokeTests : IDisposable
                 Capture(window, "getready-droptuner-refused.png");
 
                 // An E-standard path: nothing to shift, so no row.
-                vm.SelectedFlowArrangement = vm.FlowArrangements[2];
+                vm.GetReady.SelectedFlowArrangement = vm.GetReady.FlowArrangements[2];
                 view.UpdateLayout();
                 Assert.False(Find(view, "GetReadyDropTuner").IsVisible);
             }

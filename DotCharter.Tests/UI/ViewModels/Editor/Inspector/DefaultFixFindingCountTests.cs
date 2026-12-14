@@ -1,5 +1,6 @@
 using DotCharter.Tests.Services.Editing.Validation;
 using DotCharter.UI.ViewModels.Editor.Inspector;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor.Inspector;
 
@@ -30,7 +31,7 @@ public sealed class DefaultFixFindingCountTests
             var covered = HandShapeGapFixTests.Covered(project);
             var issue = before[i];
             var arr = project.Arrangements[0];
-            var fix = arr.Levels.Select(l => IssueFixViewModel.DefaultFix(issue, arr, l, project.Beats, project))
+            var fix = arr.Levels.Select(l => IssueFixViewModel.DefaultFix(FixedChordNamingPolicy.Default, issue, arr, l, project.Beats, project))
                 .FirstOrDefault(f => f != null);
             if (fix == null) continue;
 

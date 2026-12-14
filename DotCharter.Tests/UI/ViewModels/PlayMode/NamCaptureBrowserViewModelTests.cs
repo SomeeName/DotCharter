@@ -3,7 +3,7 @@ using DotCharter.Tone.Audio.Dsp.RsToneConversion;
 using DotCharter.Tone.Audio.Dsp.Scenes;
 using DotCharter.Tone.Online;
 using DotCharter.Tone.Online.Tone3000;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;

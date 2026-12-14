@@ -172,6 +172,7 @@ public sealed partial class StatusBarViewModel : ObservableObject, IDisposable
         RefreshEditReadouts();
         _audio.DeviceReconnected += OnAudioDeviceChanged;
         _audio.DeviceLost += OnAudioDeviceLost;
+        _audio.DeviceRecoveryGaveUp += OnAudioDeviceRecoveryGaveUp;
         _audio.DeviceBufferFramesChanged += OnAudioBufferChanged;
         _audio.PositionChanged += OnAudioPositionChanged;
 
@@ -885,9 +886,11 @@ public sealed partial class StatusBarViewModel : ObservableObject, IDisposable
         var buf = _audio.ActualBufferFrames;
         var problem = _audioHealth.Evaluate(rate, buf, _audio.IsDeviceLost, _audio.DropoutCount, Environment.TickCount64);
         HasAudioProblem = problem != AudioRailProblem.None;
+        IsAudioRetryVisible = problem == AudioRailProblem.DeviceLost && _audio.IsDeviceRecoveryGaveUp;
+        if (!IsAudioRetryVisible) IsDeviceRestartVisible = false;
         if (problem == AudioRailProblem.DeviceLost)
         {
-            AudioStatus = _localization["StatusBar_Audio_DeviceLost"];
+            AudioStatus = _localization[IsAudioRetryVisible ? "StatusBar_Audio_RecoveryGaveUp" : "StatusBar_Audio_DeviceLost"];
             return;
         }
         if (problem == AudioRailProblem.NoDevice)
@@ -938,6 +941,7 @@ public sealed partial class StatusBarViewModel : ObservableObject, IDisposable
         _selection?.SelectionChanged -= OnSelectionChanged;
         _audio.DeviceReconnected -= OnAudioDeviceChanged;
         _audio.DeviceLost -= OnAudioDeviceLost;
+        _audio.DeviceRecoveryGaveUp -= OnAudioDeviceRecoveryGaveUp;
         _audio.DeviceBufferFramesChanged -= OnAudioBufferChanged;
         _audio.PositionChanged -= OnAudioPositionChanged;
         foreach (var t in ActiveTasks) t.PropertyChanged -= OnTaskPropertyChanged;

@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:conv="using:DotCharter.UI.Converters"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3FooterView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The v3 footer bar: the shortcut hint, ? and Next, which only moves on (each edit is already written). A chord
+         with other uses adds the "All N uses" switch: while it is on, the next edits land on every use of the shape.
+         With the setting "Stage Inspector edits until Apply", staged edits show an amber bar instead: the count, each
+         staged change (× undoes only it), Undo, "All N uses" and Apply & next. Nothing selected has no bar. -->
+    <Panel x:Name="SoundFooter" Height="40" IsVisible="{Binding Footer.IsShown}">
+        <Border x:Name="V3FooterIdle" Background="{DynamicResource V3Bg}" BorderBrush="{DynamicResource V3Line}" BorderThickness="0,1,0,0"
+                Padding="10,0" IsVisible="{Binding !ShowsStagedBar}">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Text="{Binding IdleHint}" Foreground="{DynamicResource V3Muted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <Button x:Name="SoundFooterAllUsesSwitch" Grid.Column="1" Theme="{StaticResource V3Button}" Classes="bt g sm" Classes.on="{Binding Footer.AllUsesOn}"
+                        Content="{Binding Footer.AllUsesText}" Command="{Binding Footer.ToggleAllUsesCommand}" ToolTip.Tip="{Binding Footer.AllUsesTip}"
+                        AutomationProperties.Name="{localization:Loc InspectorV3_AllUses_Name}">
+                    <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="Footer.ShowsAllUses" />
+                            <Binding Path="!StagesEdits" />
+                        </MultiBinding>
+                    </Button.IsVisible>
+                </Button>
+                <Button x:Name="SoundFooterKeys" Grid.Column="2" Theme="{StaticResource V3Button}" Classes="bt g sm" Content="?" Command="{Binding ToggleKeysCommand}"
+                        IsVisible="{Binding Footer.IsStepping}" AutomationProperties.Name="{localization:Loc InspectorV2_KeysTip}" ToolTip.Tip="{localization:Loc InspectorV2_KeysTip}" />
+                <Button x:Name="SoundFooterNext" Grid.Column="3" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV2_Next}"
+                        Command="{Binding NextSoundCommand}" IsVisible="{Binding Footer.IsStepping}" AutomationProperties.Name="{localization:Loc InspectorV2_Next}" />
+            </Grid>
+        </Border>
+        <Border x:Name="V3FooterStaged" Background="{DynamicResource V3BarStaged}" BorderBrush="{DynamicResource V3BarStagedLine}" BorderThickness="0,1,0,0"
+                Padding="10,0" IsVisible="{Binding ShowsStagedBar}">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+                <Border Theme="{StaticResource V3Tag}" Classes="V3Tag am" VerticalAlignment="Center">
+                    <TextBlock x:Name="SoundFooterCount" Text="{Binding PendingSummary}" FontWeight="SemiBold" />
+                </Border>
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding PendingItems}" VerticalAlignment="Center" ClipToBounds="True">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="v2:PendingItemRow">
+                            <Button Theme="{StaticResource V3Button}" Classes="stg" Command="{Binding UndoCommand}" AutomationProperties.Name="{Binding Text}"
+                                    ToolTip.Tip="{localization:Loc InspectorV2_UndoItemTip}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="{Binding Text}" />
+                                    <TextBlock Text="×" Foreground="{DynamicResource V3Muted}" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="bt g" Content="{localization:Loc InspectorV2_Undo}"
+                        Command="{Binding UndoAllCommand}" AutomationProperties.Name="{localization:Loc InspectorV2_Undo}" ToolTip.Tip="{localization:Loc InspectorV2_UndoTip}" />
+                <Button x:Name="SoundFooterAllUses" Grid.Column="3" Theme="{StaticResource V3Button}" Classes="bt" Content="{Binding Footer.AllUsesText}"
+                        Command="{Binding ApplyAllUsesCommand}" IsVisible="{Binding Footer.ShowsAllUses}"
+                        AutomationProperties.Name="{localization:Loc InspectorV3_AllUses_Name}" ToolTip.Tip="{Binding Footer.AllUsesTip}" />
+                <Button x:Name="SoundFooterApply" Grid.Column="4" Theme="{StaticResource V3Button}" Classes="bt p" Content="{Binding Footer.ApplyText}"
+                        Command="{Binding ApplyCommand}" AutomationProperties.Name="{localization:Loc InspectorV3_Apply}"
+                        ToolTip.Tip="{Binding Footer.ApplyTip}" />
+            </Grid>
+        </Border>
+    </Panel>
+</UserControl>

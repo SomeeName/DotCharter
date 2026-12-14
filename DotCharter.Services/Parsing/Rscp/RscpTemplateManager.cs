@@ -215,7 +215,7 @@ public class RscpTemplateManager
             if (byId.Find(hs.TemplateId) != null) continue;
 
             var firstChord = level.Chords.FirstOrDefault(c =>
-                c.Position >= hs.Position && c.Position < hs.EndPosition);
+                hs.Covers(c.Position));
             if (firstChord == null) continue;
 
             hs.TemplateId = firstChord.TemplateId;

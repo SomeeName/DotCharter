@@ -3,9 +3,12 @@ using System.Text.RegularExpressions;
 namespace DotCharter.Tests.UI;
 
 /// <summary>
-///     One home per mix control. The Mixer tab's Levels and Playback FX sections went; every
-///     control they carried must now be bound in a toolbar popover (Mix for the levels, their mute /
-///     solo and the pan, Tempo for speed and pitch), and the tab must not bind any of them again.
+///     The mix controls' homes. The classic Mixer tab's Levels and Playback FX sections went; every
+///     control they carried must be bound in a toolbar popover (Mix for the levels, their mute /
+///     solo and the pan, Tempo for speed and pitch), and the classic tab must not bind any of them again.
+///     The one second home is the v3 Mixer view (#1517): the owner's v3 design is the newer spec and puts
+///     the Levels back in the Mixer tab. It writes the same transport properties the popover binds (see
+///     <c>MixerV3LevelsSyncTests</c>), so a change in one home shows in the other and nothing can drift.
 ///     <para>
 ///         The table below IS the migration: one row per control the two removed sections held. A
 ///         control missing from the popovers is a function removed, which the owner ruled out.
@@ -54,6 +57,25 @@ public sealed class MixerLevelsInPopoversTests
         Assert.True(offenders.Count == 0, "still bound in the Mixer tab AND a popover:\n  " + string.Join("\n  ", offenders));
         foreach (var gone in new[] { "MixerLevelsCard", "MixerPlaybackFxBody", "MixerRailLevels", "MixerRailPlaybackFx" })
             Assert.DoesNotContain(gone, mixer);
+    }
+
+    [Fact]
+    public void OnlyTheV3MixerView_BindsTheLevelsASecondTime()
+    {
+        var homes = new[] { Path.Combine("Views", "Shell", "Popovers"), Path.Combine("Views", "Editor", "InspectorV3") };
+        var root = Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI");
+        var levels = Controls.Where(c => c.Popover == "Mix").ToList();
+        var offenders = RepoSnapshot.EnumerateFiles(Path.Combine(root, "Views"), "*.axaml", SearchOption.AllDirectories)
+            .Where(file => !homes.Any(home => Path.GetRelativePath(root, file).StartsWith(home, StringComparison.Ordinal)))
+            .SelectMany(file => levels.Where(c => Binds(Markup(Path.GetRelativePath(root, file)), c.Property))
+                .Select(c => $"{Path.GetFileName(file)}: {c.Control} (Transport.{c.Property})"))
+            .ToList();
+
+        Assert.True(offenders.Count == 0, "a third home for a mix level:\n  " + string.Join("\n  ", offenders));
+        // The v3 view reaches them through its channel strips, built over the same transport properties.
+        var v3 = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(root, "ViewModels", "Editor", "Inspector", "MixerV3ViewModel.cs")));
+        foreach (var property in new[] { "Volume", "SongVolume", "InputVolume", "MidiVolume", "IsMasterMuted", "IsSongSoloed" })
+            Assert.Contains("t." + property, v3);
     }
 
     [Fact]

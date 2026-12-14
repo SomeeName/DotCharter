@@ -433,6 +433,22 @@ public sealed class TonelabSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task ALauncherThatThrows_SaysTheStartFailed_AndLogsTheException()
+    {
+        var logger = new FakeAppLogger();
+        var boom = new IOException("the mirror folder is locked (test)");
+        using var session = new TonelabSession(() => [], null, logger, Quick, time: ReplyClock)
+        {
+            Launcher = new FakeLauncher(null) { Throw = boom }
+        };
+
+        Assert.Equal(TonelabSessionState.Disconnected, await session.LaunchAsync(Ct));
+
+        Assert.Equal(GameToneLaunchFailure.StartFailed, session.LastLaunchFailure);
+        Assert.Contains(logger.Entries, e => e.Level == "WARN" && ReferenceEquals(e.Exception, boom));
+    }
+
+    [Fact]
     public async Task WithoutALauncher_ThereIsNothingToLaunch()
     {
         using var session = new TonelabSession(new FakeAppLogger(), [], null);
@@ -657,8 +673,11 @@ public sealed class TonelabSessionTests : IDisposable
 
         public GameToneLaunchFailure LastFailure => pid is null ? Failure : GameToneLaunchFailure.None;
 
+        public Exception? Throw { get; init; }
+
         public Task<IGameToneLaunch?> LaunchAsync(CancellationToken ct) =>
-            Task.FromResult<IGameToneLaunch?>(pid is { } id ? Launch = new FakeLaunch(id, StartedByApp) : null);
+            Throw is { } ex ? Task.FromException<IGameToneLaunch?>(ex)
+            : Task.FromResult<IGameToneLaunch?>(pid is { } id ? Launch = new FakeLaunch(id, StartedByApp) : null);
     }
 
     private sealed class FakeLaunch(int pid, bool startedByApp) : IGameToneLaunch

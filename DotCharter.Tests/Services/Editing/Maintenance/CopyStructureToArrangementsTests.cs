@@ -93,7 +93,7 @@ public sealed class CopyStructureToArrangementsTests
         project.Arrangements.Add(target);
         var before = ChartProjectCloner.Clone(project, retainIdentities: true);
 
-        Assert.True(h.Maintenance.CopyStructureToOtherArrangements() > 0);
+        Assert.True(h.Maintenance.CopyStructureToOtherArrangements().Succeeded);
         Assert.Contains("END", target.Phrases);
         Assert.DoesNotContain(PhraseMarkers.All(target), marker => marker.Name == "END");
         var copied = ChartProjectCloner.Clone(project, retainIdentities: true);
@@ -128,14 +128,14 @@ public sealed class CopyStructureToArrangementsTests
         target.Phrases.Add("verse");
         target.PhraseIterations.Add(new PhraseIteration(new FractionalPosition(4), 0));
 
-        Assert.True(ChartMaintenanceService.MergeStructureInto(source, target) > 0);
+        Assert.True(StructureMaintenance.MergeStructureInto(source, target) > 0);
 
         Assert.Equal("solo", Assert.Single(PhraseMarkers.All(target)).Name);
         var iterations = PhraseMarkers.Iterations(target);
         Assert.Equal("solo", iterations.Phrases[Assert.Single(iterations.Iterations).PhraseId]);
         Assert.True(target.PhraseInfos["solo"].Solo);
         Assert.Equal(0, target.PhraseInfos["solo"].MaxDifficulty);
-        Assert.Equal(0, ChartMaintenanceService.MergeStructureInto(source, target));
+        Assert.Equal(0, StructureMaintenance.MergeStructureInto(source, target));
     }
 
     [Theory]
@@ -160,7 +160,7 @@ public sealed class CopyStructureToArrangementsTests
         h.State.ActiveProject!.Arrangements.Add(target);
 
         var before = ChartProjectCloner.Clone(h.State.ActiveProject!, retainIdentities: true);
-        Assert.True(h.Maintenance.CopyStructureToOtherArrangements() > 0);
+        Assert.True(h.Maintenance.CopyStructureToOtherArrangements().Succeeded);
         var after = ChartProjectCloner.Clone(h.State.ActiveProject!, retainIdentities: true);
         Assert.True(target.PhraseInfos["solo"].Solo);
         Assert.Single(h.History.GetUndoSteps());
@@ -170,7 +170,7 @@ public sealed class CopyStructureToArrangementsTests
         h.History.Redo();
         Assert.True(target.PhraseInfos["solo"].Solo);
         Assert.Empty(DeepCompare.Diff("redo", after, h.State.ActiveProject!, new HashSet<string>()));
-        Assert.Equal(0, h.Maintenance.CopyStructureToOtherArrangements());
+        Assert.False(h.Maintenance.CopyStructureToOtherArrangements().Succeeded);
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class CopyStructureToArrangementsTests
         var source = ArrangementWith(("intro", "intro", 0), ("verse", "verse", 8));
         var target = new Arrangement { Name = "Rhythm" };
 
-        var written = ChartMaintenanceService.MergeStructureInto(source, target);
+        var written = StructureMaintenance.MergeStructureInto(source, target);
 
         Assert.Equal(2, written);
         Assert.Equal(2, target.EventPoints.Count);
@@ -193,7 +193,7 @@ public sealed class CopyStructureToArrangementsTests
         var source = ArrangementWith(("chorus", "chorus", 4));
         var target = ArrangementWith(("verse", "verse", 4));
 
-        var written = ChartMaintenanceService.MergeStructureInto(source, target);
+        var written = StructureMaintenance.MergeStructureInto(source, target);
 
         Assert.Equal(1, written);
         var only = Assert.Single(target.EventPoints);
@@ -212,7 +212,7 @@ public sealed class CopyStructureToArrangementsTests
         var source = ArrangementWith(("intro", "intro", 0));
         var target = ArrangementWith(("solo", "solo", 16));
 
-        ChartMaintenanceService.MergeStructureInto(source, target);
+        StructureMaintenance.MergeStructureInto(source, target);
 
         Assert.Equal(2, target.EventPoints.Count);
         Assert.Contains(target.EventPoints, e => e.Section == "solo");
@@ -224,8 +224,8 @@ public sealed class CopyStructureToArrangementsTests
         var source = ArrangementWith(("intro", "intro", 0), ("verse", "verse", 8));
         var target = new Arrangement { Name = "Rhythm" };
 
-        Assert.Equal(2, ChartMaintenanceService.MergeStructureInto(source, target));
-        Assert.Equal(0, ChartMaintenanceService.MergeStructureInto(source, target));
+        Assert.Equal(2, StructureMaintenance.MergeStructureInto(source, target));
+        Assert.Equal(0, StructureMaintenance.MergeStructureInto(source, target));
         Assert.Equal(2, target.EventPoints.Count);
     }
 
@@ -235,7 +235,7 @@ public sealed class CopyStructureToArrangementsTests
         var source = ArrangementWith(("verse", "verse", 8), ("intro", "intro", 0));
         var target = ArrangementWith(("bridge", "bridge", 4));
 
-        ChartMaintenanceService.MergeStructureInto(source, target);
+        StructureMaintenance.MergeStructureInto(source, target);
 
         Assert.Equal(
             target.EventPoints.OrderBy(e => e.Position).Select(e => e.Position).ToList(),
@@ -250,7 +250,7 @@ public sealed class CopyStructureToArrangementsTests
         source.EventPoints[0].Status = SectionStatus.Done;
         var target = new Arrangement { Name = "Bass" };
 
-        ChartMaintenanceService.MergeStructureInto(source, target);
+        StructureMaintenance.MergeStructureInto(source, target);
 
         var copied = Assert.Single(target.EventPoints);
         Assert.Equal("B0,B1", copied.Events);
@@ -269,7 +269,7 @@ public sealed class CopyStructureToArrangementsTests
         source.PhraseInfos["solo"] = new PhraseInfo(0, true);
         var target = new Arrangement { Name = "Rhythm" };
 
-        ChartMaintenanceService.MergeStructureInto(source, target);
+        StructureMaintenance.MergeStructureInto(source, target);
 
         Assert.True(target.PhraseInfos.TryGetValue("solo", out var info));
         Assert.True(info!.Solo);
@@ -290,7 +290,7 @@ public sealed class CopyStructureToArrangementsTests
         var target = new Arrangement { Name = "Rhythm" };
         target.Levels.Add(new ChartLevel { DifficultyIndex = 0 });
 
-        ChartMaintenanceService.MergeStructureInto(source, target);
+        StructureMaintenance.MergeStructureInto(source, target);
 
         Assert.Equal(0, target.PhraseInfos["verse"].MaxDifficulty);
     }
@@ -308,7 +308,7 @@ public sealed class CopyStructureToArrangementsTests
         target.Levels.Add(new ChartLevel { DifficultyIndex = 1 });
         target.PhraseInfos["solo"] = new PhraseInfo(1, false);
 
-        ChartMaintenanceService.MergeStructureInto(source, target);
+        StructureMaintenance.MergeStructureInto(source, target);
 
         Assert.Equal(1, target.PhraseInfos["solo"].MaxDifficulty);
         Assert.True(target.PhraseInfos["solo"].Solo);
@@ -320,7 +320,7 @@ public sealed class CopyStructureToArrangementsTests
         var source = ArrangementWith(("chorus", "", 4));
         var target = new Arrangement { Name = "Rhythm" };
 
-        ChartMaintenanceService.MergeStructureInto(source, target);
+        StructureMaintenance.MergeStructureInto(source, target);
 
         Assert.Empty(target.PhraseInfos);
     }
@@ -338,5 +338,26 @@ public sealed class CopyStructureToArrangementsTests
         }
 
         return arrangement;
+    }
+
+    [Theory]
+    [InlineData(false, "noguitar")]
+    [InlineData(true, "transition")]
+    public void TheMenuCopy_NamesANoguitarSectionOverTheTargetsNotes_OnlyWhenFitted(bool fit, string expected)
+    {
+        var h = new ChartPowerToolsTests.Harness();
+        var project = h.State.ActiveProject!;
+        var source = h.State.ActiveArrangement!;
+        source.EventPoints.Add(new EventPoint { Position = new FractionalPosition(0), Section = "noguitar" });
+        var target = new Arrangement { Name = "Rhythm" };
+        var level = new ChartLevel();
+        level.Notes.Add(new GuitarNote { Position = new FractionalPosition(2), Fret = 5 });
+        target.Levels.Add(level);
+        project.Arrangements.Add(target);
+
+        Assert.True(h.Maintenance.CopyStructureToOtherArrangements(fit).Succeeded);
+
+        var rhythm = h.State.ActiveProject!.Arrangements.Single(a => a.Name == "Rhythm");
+        Assert.Equal(expected, rhythm.EventPoints.Single(e => e.Position == new FractionalPosition(0)).Section);
     }
 }

@@ -183,7 +183,7 @@ public sealed class PhraseAnchorFixerTests
         // own default, which used to be a hard-coded fret 1.
         arrangement.Levels[0].Anchors.Clear();
 
-        new ArrangementAutoFixService().Fix(arrangement, new ArrangementFixResult());
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arrangement, new ArrangementFixResult());
 
         var minted = arrangement.Levels[0].Anchors.Single(a => a.Position == new FractionalPosition(0));
         Assert.True(minted.Fret > arrangement.Capo,
@@ -196,7 +196,7 @@ public sealed class PhraseAnchorFixerTests
         var arrangement = ImportedArrangement();
         arrangement.Levels[0].Anchors.Clear();
 
-        new ArrangementAutoFixService().Fix(arrangement, new ArrangementFixResult());
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arrangement, new ArrangementFixResult());
 
         var minted = arrangement.Levels[0].Anchors.Single(a => a.Position == new FractionalPosition(0));
         Assert.Equal(1, minted.Fret);

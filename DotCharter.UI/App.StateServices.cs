@@ -13,10 +13,11 @@ using DotCharter.UI.Platform;
 
 namespace DotCharter.UI;
 
-public partial class App
+internal static class AppStateServices
 {
-    private static void AddStateServices(IServiceCollection services)
+    internal static void AddStateServices(IServiceCollection services)
     {
+        services.AddSingleton(TimeProvider.System);
         // Parsing. TRANSIENT, not singleton: a serializer owns a writer which owns
         // an RscpTemplateManager, and four call sites serialize on worker threads
         // that can overlap — the save path, the auto-backup timer, the recovery
@@ -28,7 +29,8 @@ public partial class App
         services.AddKeyedTransient<IChartSerializer, XmlChartSerializer>("xml");
 
         // State & Orchestration
-        services.AddSingleton<ProjectState>();
+        services.AddSingleton(sp => DotCharter.Presentation.CommandResultText.NewState(sp.GetRequiredService<ILocalizationService>()));
+        services.AddChordNamingPolicy();
         services.AddSingleton<AudioPlaybackCoordinator>();
         services.AddSingleton<StemWaveformCoordinator>();
         // RS in-game-tone live switching (0.16 Phase 2): the minimal-diff applier

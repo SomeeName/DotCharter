@@ -7,20 +7,8 @@ using DotCharter.Services.Parsing.GuitarPro;
 using DotCharter.Tone.Diagnostics;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
-using DotCharter.UI.ViewModels.CommandPalette;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace DotCharter.Tests.UI.ViewModels.Panels;
-
-/// <summary>
-///     <see cref="NewChordNames" /> is process-wide, so the tests that turn it off run alone:
-///     a parallel test minting a chord would otherwise see the switch mid-flip.
-/// </summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class ChordAutoNamingSerializedCollection
-{
-    public const string Name = "ChordAutoNamingSerialized";
-}
 
 /// <summary>
 ///     "Name new chords automatically" (Settings ▸ Editor, <c>AppConfig.AutoNameNewChords</c>):
@@ -29,28 +17,15 @@ public sealed class ChordAutoNamingSerializedCollection
 ///     No name is never filled. The switch is wired the way the app wires it — a read of the
 ///     config — so flipping the setting is what flips the behaviour.
 /// </summary>
-[Collection(ChordAutoNamingSerializedCollection.Name)]
-public sealed class ChordAutoNamingTests : IDisposable
+public sealed class ChordAutoNamingTests
 {
     // x 0 2 2 1 0: A minor, which the suggester always names.
     private static readonly (int String, int Fret)[] Am = [(1, 0), (2, 2), (3, 2), (4, 1), (5, 0)];
 
     private readonly FakeConfigurationService _config = new();
-    private readonly Action _restoreTracker;
+    private readonly ConfigChordNamingPolicy _naming;
 
-    public ChordAutoNamingTests()
-    {
-        var previousTracker = AppCommand.Tracker;
-        _restoreTracker = () => AppCommand.Tracker = previousTracker;
-        using var services = new ServiceCollection().AddSingleton<IConfigurationService>(_config).BuildServiceProvider();
-        DotCharter.UI.AppStatics.Wire(services);
-    }
-
-    public void Dispose()
-    {
-        NewChordNames.Configure(static () => true);
-        _restoreTracker();
-    }
+    public ChordAutoNamingTests() => _naming = new ConfigChordNamingPolicy(_config);
 
     [Theory]
     [InlineData(false, false, true)]
@@ -62,10 +37,10 @@ public sealed class ChordAutoNamingTests : IDisposable
         _config.AppConfig.KeepPowerChordNames = keepPower;
         var frets = new Dictionary<int, int> { [0] = 3, [1] = 5 };
 
-        Assert.Equal(named, NewChordNames.For(Guitar(), frets).Length > 0);
+        Assert.Equal(named, NewChordNames.For(_naming, Guitar(), frets).Length > 0);
         _config.AppConfig.SuppressDoubleStopChordNames = true;
         _config.AppConfig.KeepPowerChordNames = false;
-        Assert.Empty(NewChordNames.For(Guitar(), frets));
+        Assert.Empty(NewChordNames.For(_naming, Guitar(), frets));
     }
 
     private static Dictionary<int, int> Frets((int String, int Fret)[] grip) => grip.ToDictionary(g => g.String, g => g.Fret);
@@ -101,18 +76,18 @@ public sealed class ChordAutoNamingTests : IDisposable
             case "resolver":
             {
                 var created = new List<ChordTemplate>();
-                return ChordTemplateResolver.Resolve(Tune(Guitar()), Frets(Am), ArpeggioFlavour.Plain, null, created).Name;
+                return ChordTemplateResolver.Resolve(_naming, Tune(Guitar()), Frets(Am), ArpeggioFlavour.Plain, null, created).Name;
             }
             case "guitarPro":
             {
                 var arrangement = Tune(Guitar());
                 arrangement.Levels[0].Chords.Add(ChordOf(Am));
-                ChordHandShapeBuilder.BuildAndTrim(arrangement.Levels[0], arrangement);
+                ChordHandShapeBuilder.BuildAndTrim(_naming, arrangement.Levels[0], arrangement);
                 return arrangement.ChordTemplates.Single().Name;
             }
             case "reshape":
             {
-                var h = new Harness(_config);
+                var h = new Harness(_config, _naming);
                 Tune(h.Arrangement);
                 // One fret off A minor; moving it back reshapes the chord onto a new template.
                 var chord = ChordOf([(1, 0), (2, 2), (3, 2), (4, 1), (5, 1)]);
@@ -124,7 +99,7 @@ public sealed class ChordAutoNamingTests : IDisposable
             }
             case "generateFingerings":
             {
-                var h = new Harness(_config);
+                var h = new Harness(_config, _naming);
                 var chord = ChordOf(Am);
                 h.Arrangement.Levels[0].Chords.Add(chord);
                 var vm = h.ChordEditor();
@@ -133,7 +108,7 @@ public sealed class ChordAutoNamingTests : IDisposable
             }
             case "panelSeed":
             {
-                var h = new Harness(_config);
+                var h = new Harness(_config, _naming);
                 Tune(h.Arrangement);
                 var chord = ChordOf(Am);
                 h.Arrangement.Levels[0].Chords.Add(chord);
@@ -181,7 +156,7 @@ public sealed class ChordAutoNamingTests : IDisposable
         _config.AppConfig.AutoNameNewChords = automatic;
         _config.AppConfig.SuppressDoubleStopChordNames = suppress;
         _config.AppConfig.KeepPowerChordNames = keepPower;
-        var h = new Harness(_config);
+        var h = new Harness(_config, _naming);
         var grip = automatic ? [(0, 3), (1, 5)] : Am;
         var template = new ChordTemplate { Id = 0, Unnamed = true, Frets = Frets(grip) };
         h.Arrangement.ChordTemplates.Add(template);
@@ -207,7 +182,7 @@ public sealed class ChordAutoNamingTests : IDisposable
         var names = new GpAuthoredChordNames();
         names.Set(new FractionalPosition(0), "Am/C");
 
-        ChordHandShapeBuilder.BuildAndTrim(arrangement.Levels[0], arrangement, authoredChordNames: names);
+        ChordHandShapeBuilder.BuildAndTrim(_naming, arrangement.Levels[0], arrangement, authoredChordNames: names);
 
         Assert.Equal("Am/C", arrangement.ChordTemplates.Single().Name);
     }
@@ -218,7 +193,7 @@ public sealed class ChordAutoNamingTests : IDisposable
     {
         _config.AppConfig.AutoNameNewChords = false;
 
-        var template = ChordTemplateResolver.Resolve(Guitar(), Frets(Am), ArpeggioFlavour.Plain, "Dmin", []);
+        var template = ChordTemplateResolver.Resolve(_naming, Guitar(), Frets(Am), ArpeggioFlavour.Plain, "Dmin", []);
 
         Assert.Equal("Dmin", template.Name);
     }
@@ -227,7 +202,7 @@ public sealed class ChordAutoNamingTests : IDisposable
     [Fact]
     public void GenerateFingerings_NeverFillsATemplateMarkedNoName()
     {
-        var h = new Harness(_config);
+        var h = new Harness(_config, _naming);
         var unnamed = new ChordTemplate { Id = 0, Name = "", Unnamed = true, Frets = Frets(Am) };
         var empty = new ChordTemplate { Id = 1, Name = "", Frets = Frets([(0, 3), (1, 2), (2, 0), (3, 0), (4, 0), (5, 3)]) };
         h.Arrangement.ChordTemplates.Add(unnamed);
@@ -249,18 +224,19 @@ public sealed class ChordAutoNamingTests : IDisposable
     {
         var ui = Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI");
         var pattern = doubleStopPolicy
-            ? @"NewChordNames\.Configure\([^,\r\n]+,\s*\(\) => NewChordNames\.OptionsFor\(\w+\.LoadAppConfig\(\)\),"
-            : @"NewChordNames\.Configure\(\(\) => \w+\.LoadAppConfig\(\)\.AutoNameNewChords(?:,|\))";
+            ? @"public DoubleStopNameOptions DoubleStops => NewChordNames\.OptionsFor\(config\.LoadAppConfig\(\)\);"
+            : @"public bool AutomaticNaming => config\.LoadAppConfig\(\)\.AutoNameNewChords;";
 
-        Assert.Matches(pattern, File.ReadAllText(Path.Combine(ui, "App.Statics.cs")));
-        Assert.Contains("AppStatics.Wire(Services);", File.ReadAllText(Path.Combine(ui, "App.axaml.cs")));
+        Assert.Matches(pattern, File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Services", "Editing", "ChordShapes", "IChordNamingPolicy.cs")));
+        Assert.Contains("new ConfigChordNamingPolicy(", File.ReadAllText(Path.Combine(ui, "ChordNamingPolicyRegistration.cs")));
+        Assert.Contains("services.AddChordNamingPolicy();", File.ReadAllText(Path.Combine(ui, "App.StateServices.cs")));
     }
 
     private sealed class Harness
     {
         private readonly FakeConfigurationService _config;
 
-        public Harness(FakeConfigurationService config)
+        public Harness(FakeConfigurationService config, IChordNamingPolicy naming)
         {
             _config = config;
             var logger = new FakeAppLogger();
@@ -273,7 +249,7 @@ public sealed class ChordAutoNamingTests : IDisposable
             State.ActiveLevel = Arrangement.Levels[0];
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), State, config, FakeLocalization.KeysOnly());
             Editor = new ChartEditorViewModel(State, transport, History, Selection, new TempoService(logger),
-                new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly());
+                new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly(), naming);
         }
 
         public Arrangement Arrangement { get; }

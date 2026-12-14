@@ -24,6 +24,10 @@ public sealed class PlayheadFloor
     private double _ms;
     private long _epoch;
 
+    // The epoch of the last Reset, or -1. While the interpolator is parked in that
+    // same epoch, the reset's value IS the position.
+    private long _parkedEpoch = -1;
+
     /// <summary>The last value published; what a reader gets when there is nothing newer.</summary>
     public double Ms => Volatile.Read(ref _ms);
 
@@ -35,6 +39,23 @@ public sealed class PlayheadFloor
         {
             Volatile.Write(ref _ms, ms);
             if (epoch > _epoch) _epoch = epoch;
+            if (epoch >= _epoch) _parkedEpoch = epoch;
+        }
+    }
+
+    /// <summary>
+    ///     The position a <see cref="Reset" /> set in <paramref name="epoch" />, when nothing
+    ///     has moved the epoch since: where a paused, stopped or seeked transport IS. A parked
+    ///     reader returns this instead of re-deriving it from the native position minus the
+    ///     output latency, which would put the playhead one latency behind where it was left
+    ///    . False when the last reset is from an older epoch.
+    /// </summary>
+    public bool TryGetParked(long epoch, out double ms)
+    {
+        lock (_gate)
+        {
+            ms = _ms;
+            return epoch == _parkedEpoch && epoch == _epoch;
         }
     }
 

@@ -48,7 +48,7 @@ Helix / Quad Cortex / Fractal are the reference for every convention below.
   together — a switch built from the half-applied chain would put the half-old
   rig back. While `PresetBrowserViewModel.IsApplying` (`ToneApplyQueue.IsBusy`),
   `SelectSceneAt` only remembers the scene; `OnPresetApplied` switches it on the
-  new tone (`ApplyDeferredScene`), and `ResyncAll` drops it.
+  new tone (`RigSceneController.ApplyDeferred`), and `ResyncAll` drops it.
 - **Engine rebuild** — scene values are params, so the chain restore replays the
   sound; `ToneSessionService` persists the scenes with the live rig
   (`UserTonePresetDto.Scenes` → `RigSceneSetDto`, omitted from the JSON when null,

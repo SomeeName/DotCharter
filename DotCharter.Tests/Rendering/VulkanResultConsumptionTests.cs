@@ -43,7 +43,7 @@ public sealed class VulkanResultConsumptionTests
     private static readonly string[] SourceFolders = ["Vulkan", "Vulkan2D"];
 
     private static IEnumerable<string> SourceFiles() =>
-        SourceFolders.SelectMany(folder => Directory.EnumerateFiles(
+        SourceFolders.SelectMany(folder => RepoSnapshot.EnumerateFiles(
             Path.Combine(TestPaths.RepoRoot(), "DotCharter.Rendering", folder), "*.cs",
             SearchOption.AllDirectories));
 
@@ -59,7 +59,7 @@ public sealed class VulkanResultConsumptionTests
     [MemberData(nameof(RendererSources))]
     public void EveryCreationResultIsConsumed(string relativePath)
     {
-        var source = StripCommentsAndStrings(File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), relativePath)));
+        var source = StripCommentsAndStrings(RepoSnapshot.ReadAllText(Path.Combine(TestPaths.RepoRoot(), relativePath)));
 
         foreach (Match m in Call.Matches(source))
         {
@@ -85,7 +85,7 @@ public sealed class VulkanResultConsumptionTests
         {
             var inVulkan2D = file.Contains($"{Path.DirectorySeparatorChar}Vulkan2D{Path.DirectorySeparatorChar}",
                 StringComparison.Ordinal);
-            var source = StripCommentsAndStrings(File.ReadAllText(file));
+            var source = StripCommentsAndStrings(RepoSnapshot.ReadAllText(file));
             foreach (Match m in Call.Matches(source))
             {
                 found++;

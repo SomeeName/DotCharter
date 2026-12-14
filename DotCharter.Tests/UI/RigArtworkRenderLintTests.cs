@@ -33,7 +33,7 @@ public sealed class RigArtworkRenderLintTests
         var root = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone.UI");
         var offenders = new List<string>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        foreach (var file in RepoSnapshot.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
         {
             if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)) continue;
             var name = Path.GetFileName(file);

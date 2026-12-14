@@ -73,7 +73,7 @@ public sealed class AllocationAssertionLintTests
 
         var offenders = sources
             .Where(f => !IsExempt(f))
-            .Where(f => SourceText.StripCommentLines(File.ReadAllText(f))
+            .Where(f => SourceText.StripCommentLines(RepoSnapshot.ReadAllText(f))
                 .Contains("GC.GetTotalAllocatedBytes", StringComparison.Ordinal))
             .Select(f => Path.GetRelativePath(TestsRoot(), f))
             .ToList();
@@ -100,7 +100,7 @@ public sealed class AllocationAssertionLintTests
 
         var offenders = sources
             .Where(f => !IsExempt(f))
-            .Where(f => handRolled.IsMatch(SourceText.StripCommentLines(File.ReadAllText(f))))
+            .Where(f => handRolled.IsMatch(SourceText.StripCommentLines(RepoSnapshot.ReadAllText(f))))
             .Select(f => Path.GetRelativePath(TestsRoot(), f))
             .ToList();
 
@@ -128,7 +128,7 @@ public sealed class AllocationAssertionLintTests
 
         var probeUsers = sources
             .Where(f => !ExemptFiles.Contains(Path.GetFileName(f), StringComparer.Ordinal))
-            .Count(f => SourceText.StripCommentLines(File.ReadAllText(f))
+            .Count(f => SourceText.StripCommentLines(RepoSnapshot.ReadAllText(f))
                 .Contains("AllocationProbe", StringComparison.Ordinal));
 
         Assert.True(probeUsers >= 5,
@@ -138,7 +138,7 @@ public sealed class AllocationAssertionLintTests
     }
 
     private static List<string> TestSources() =>
-        Directory.EnumerateFiles(TestsRoot(), "*.cs", SearchOption.AllDirectories)
+        RepoSnapshot.EnumerateFiles(TestsRoot(), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
                             StringComparison.Ordinal) &&
                         !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}",

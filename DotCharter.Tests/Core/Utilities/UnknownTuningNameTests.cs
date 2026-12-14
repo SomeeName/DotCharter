@@ -3,6 +3,7 @@ using DotCharter.Tone.Audio.Tuner;
 using DotCharter.Services.Editing.Catalog;
 using DotCharter.Services.Parsing.Rscp;
 using DotCharter.UI.Controls;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Core.Utilities;
 
@@ -223,7 +224,7 @@ public sealed class UnknownTuningNameTests
             arrangement.TuningPitches.Add(new TuningOffset(step));
 
         var fragment = PhraseCatalogFragment.Build(
-            "riff", arrangement,
+            FixedChordNamingPolicy.Default, "riff", arrangement,
             [new GuitarNote { Position = FractionalPosition.Zero, StringIndex = 0, Fret = 3 }],
             [], [], []);
 

@@ -61,12 +61,12 @@ public sealed class MixerSoundRoutingUiPerfSmokeTests
                 window.Show();
                 vm.SelectedTabIndex = InspectorViewModel.MixerTabIndex;
                 vm.MixerSections.ChooseCommand.Execute(MixerSection.Midi);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var mixer = view.GetVisualDescendants().OfType<MixerInspectorView>().Single();
                 var routing = NarrowWidthLayout.Named<ChartSoundRoutingView>(mixer, "ChartSoundRouting");
                 var card = routing.GetVisualAncestors().OfType<ColumnFlowCard>().First();
                 NarrowWidthLayout.Named<ColumnFlowPanel>(mixer, "MixerMidiBody").ShowPage(card);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var where = $"{culture} @{width}x{height}";
                 AssertRows(mixer, routing, where);
                 NarrowWidthLayout.Capture(window, $"mixer-routing-{width}x{height}-{culture}");
@@ -90,7 +90,7 @@ public sealed class MixerSoundRoutingUiPerfSmokeTests
                          })
                 {
                     stage();
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                     AssertRows(mixer, routing, $"{state} {where}");
                     AssertState(routing, live.SoundRouting, $"{state} {where}");
                     NarrowWidthLayout.Capture(window, $"mixer-routing-{state}-{width}x{height}-{culture}");

@@ -6,6 +6,7 @@ using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Diagnostics;
 using DotCharter.Services.Session;
 using DotCharter.Tone.Audio.Abstractions;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Session;
 
@@ -324,7 +325,7 @@ public sealed partial class ProjectSessionAttachAudioTests
         {
             var store = new CheckpointsViewModelTests.FakeCheckpointService { RestoredProject = next };
             var edit = new ChartEditDialogServices(h.Editor, h.History, h.State, h.Config,
-                FakeLocalization.English(), h.Logger);
+                FakeLocalization.English(), h.Logger, FixedChordNamingPolicy.Default);
             var vm = new CheckpointsViewModel(store, h.Documents, edit, h.Transport, h.Session,
                 new ScriptedPrompt());
             await ((IAsyncRelayCommand)vm.RestoreCommand).ExecuteAsync(vm.Checkpoints[0]);

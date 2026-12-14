@@ -3,18 +3,13 @@ using DotCharter.Services.Export;
 using DotCharter.Services.Export.Rocksmith;
 using DotCharter.Services.Export.Validation;
 using DotCharter.Services.Library.Index;
+using DotCharter.Tests.Services.Tempo;
 
 namespace DotCharter.Tests.Services.Export;
 
 public sealed class ChartExportValidatorTests
 {
-    private static List<BeatMarker> CreateBeats(int count = 32)
-    {
-        var beats = new List<BeatMarker>(count);
-        for (var i = 0; i < count; i++)
-            beats.Add(new BeatMarker { Time = i * 500.0, IsMeasure = i % 4 == 0 });
-        return beats;
-    }
+    private static List<BeatMarker> CreateBeats(int count = 32) => BeatGridFixtures.Even(count, markMeasures: true);
 
     private static FractionalPosition Pos(IList<BeatMarker> beats, double ms) => TimelineMath.PositionFromMs(ms, beats);
 
@@ -424,6 +419,7 @@ public sealed class ChartExportValidatorTests
         arrangement.ToneA = "clean";
         arrangement.ToneB = "lead";
         arrangement.ToneChanges.Add(new ToneChange { Position = Pos(beats, 2000), ToneName = "clean" });
+        arrangement.ToneChanges.Add(new ToneChange { Position = Pos(beats, 2500), ToneName = "lead" });
         project.ToneDefinitions.Add(new ToneDefinition { Key = "clean", Name = "Clean", Json = "{}" });
 
         var findings = Validate(project);
@@ -458,19 +454,17 @@ public sealed class ChartExportValidatorTests
     }
 
     [Fact]
-    public void More_than_four_distinct_tones_is_an_error()
+    public void More_than_twenty_six_distinct_tones_is_an_error_and_five_is_not()
     {
         var project = CreateValidProject();
         var beats = project.Beats;
         var arrangement = project.Arrangements[0];
         for (var i = 0; i < 5; i++)
-        {
-            arrangement.ToneChanges.Add(new ToneChange
-            {
-                Position = Pos(beats, 2000 + i * 500),
-                ToneName = $"tone{i}"
-            });
-        }
+            arrangement.ToneChanges.Add(new ToneChange { Position = Pos(beats, 2000 + i * 500), ToneName = $"tone{i}" });
+        Assert.DoesNotContain(Validate(project), f => f.MessageKey == ChartExportValidator.KeyTooManyTones);
+
+        for (var i = 5; i < 27; i++)
+            arrangement.ToneChanges.Add(new ToneChange { Position = Pos(beats, 2000 + i * 50), ToneName = $"tone{i}" });
 
         Assert.Contains(Validate(project), f => f.MessageKey == ChartExportValidator.KeyTooManyTones);
     }

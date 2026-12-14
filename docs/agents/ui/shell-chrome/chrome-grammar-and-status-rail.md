@@ -1,4 +1,4 @@
-# Shell chrome — menu bar, toolbar, status rail, popovers (UI deep reference) — the chart editor chrome grammar; the status rail's readouts and its one message; the activity rail
+# Shell chrome — menu bar, toolbar, status rail, popovers (UI deep reference) — the chart editor chrome grammar; the status rail's readouts and its one message; the title bar's places
 
 ## The chart editor CHROME grammar (`Views/Shell/ShellChromeStyles.axaml`)
 
@@ -144,40 +144,52 @@
   (`HasRecentLogMessages`) — log noise must never wear the lint colours.
   Pinned by `StatusBarLintBadgeTests`.
 
-## The top-level nav is the ACTIVITY RAIL
+## The top-level nav is the TITLE BAR'S PLACES
 
-- **`Views/Shell/ActivityRailView`** — 76 px down the left edge of the whole
-  shell, spanning `TitleContentGrid`'s title-bar row AND its content row, so
-  the window edge reads as one column from the top down to the status rail.
-  Its grammar is `Styles/Fire/FireShellRail.axaml` (`FireRailToggle`,
-  `Border.FireActivityRail`, `.FireRailItem/Stack/Glyph/Caption/Rule`) — in the
-  Fire tree, because `UI/FireStyleClassTests` requires every `Fire*` selector
-  to live there.
-- **Every DESTINATION is a `RadioButton`**, two-way through `IntEqualsConverter`
-  onto `MainWindowViewModel.SelectedMainTabIndex`. Never a ToggleButton: one
-  unchecks itself when the current destination is clicked again and the rail
-  then lights nothing at all. The rig row IS a `ToggleButton` and is outside the
-  group on purpose — it is an overlay over whichever destination is showing, and
-  it is the rig's only door in BOTH directions: the rig draws no ✕ in the
-  editor (`AmpFxRigViewModel.ShowCloseButton`, false only there).
-  `UI/EditorChromeTests` asserts the RadioButton rule per ROW and reads the tab
-  indices off the shell's own constants; `UI/RigDismissalTests` owns the rig's
-  doors.
+- **`Views/Shell/TitleBarPlacesView`** — Home, Library, Chart and Rig as one
+  segmented pill in the editor's title bar (`TitleBarRow`), and Settings as a
+  gear (`TitleSettings`) beside the window buttons. It replaced the 76 px
+  activity rail down the left edge, so the workspace keeps its full width.
+  Its grammar is `Styles/Fire/FireShellPlaces.axaml` (`FirePlaceToggle`,
+  `FirePlacesPillBorder`, `FirePlacesDividerBorder`, `FirePlaceCaptionText`,
+  `RadioButton.FirePlaceItem`, `PathIcon.FirePlaceGlyph`) — in the Fire tree,
+  because `UI/FireStyleClassTests` requires every `Fire*` selector to live there.
+- **Where the pill sits is decided in code**, by
+  `WindowChromeView.PlaceTitleBarPlaces` over the pure
+  `Presentation/Shared/TitleBarPlacesLayout.Decide`: centred in the whole bar
+  when it clears the menu and the right-hand cluster; else right after the menu
+  behind a divider; else icons only; and last "Go to anything" drops its words
+  too. `Presentation/TitleBarPlacesLayoutTests` pins the rule,
+  `Perf/TitleBarPlacesUiPerfSmokeTests` the real bar at several widths in
+  en-US / de-DE / ja-JP. The pill sits on the drag strip's column, so
+  `Perf/TitleBarDragUiPerfSmokeTests` checks the strip still takes presses
+  around it.
+- **Every DESTINATION is a `RadioButton`** in the `ShellPlaces` group, two-way
+  through `IntEqualsConverter` onto `MainWindowViewModel.SelectedMainTabIndex`
+  (the Settings gear included: it lights while Settings shows). Never a
+  ToggleButton: one unchecks itself when the current destination is clicked
+  again and the pill then lights nothing at all. The Rig place IS a
+  `ToggleButton` and is outside the group on purpose — it is an overlay over
+  whichever destination is showing, and it is the rig's only door in BOTH
+  directions: the rig draws no ✕ in the editor
+  (`AmpFxRigViewModel.ShowCloseButton`, false only there).
+  `UI/EditorChromeTests` asserts the RadioButton rule per place and reads the
+  tab indices off the shell's own constants; `UI/RigDismissalTests` owns the
+  rig's doors.
 - **Chrome is ONE flag: `MainWindowViewModel.IsShellChromeVisible`**
-  (`!IsGameplayPresentation && !IsHomeVisible && !IsPlayModeVisible`). The rail,
-  the title bar and the status rail all bind it, because they are one decision.
-  Home and Play Mode are FULL-BLEED; the chart editor, the library and settings
-  carry all three. The title bar's ROW height is bound too
+  (`!IsGameplayPresentation && !IsHomeVisible && !IsPlayModeVisible`). The
+  title bar (and so the places) and the status rail both bind it, because they
+  are one decision. Home and Play Mode are FULL-BLEED; the chart editor, the
+  library and settings carry both. The title bar's ROW height is bound too
   (`TitleBarRowHeight`) — hiding a control inside a fixed 38 px row keeps the
   band, and a full-bleed screen would start 38 px down under nothing.
-- **PLAY IS NOT A RAIL ROW.** It was one for a single commit in 0.62 and came
-  straight back out: the rail does not exist on the Play surface, so the row
-  would light itself and then vanish with the control it lives on. Home's
-  destination card carries the route; the File menu is the second door.
-- **It replaced `MainNavSwitcher`** (a three-segment strip in the 38 px menu
-  bar) and the separated "back to Play Mode" button beside it, both 0.50–0.62.
-  It is NOT a return of the 54 px icon rail 0.50 deleted: that one was panel
-  toggles the View menu already carried; this one is destinations only.
+- **PLAY IS NOT A PLACE.** The title bar does not exist on the Play surface,
+  so a Play place would light itself and then vanish with the control it lives
+  on. Home's destination card carries the route; the File menu is the second
+  door.
+- **History:** the places replaced the activity rail (0.62 to v1.5.1), which
+  had replaced `MainNavSwitcher` (a three-segment strip in the menu bar,
+  0.50–0.62).
 
 ## The status rail's ONE message carries a severity (`Views/Shell/StatusBar.axaml`)
 

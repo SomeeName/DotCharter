@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.UI.ViewModels.Editor;
 
 namespace DotCharter.UI.ViewModels.Panels;
@@ -31,7 +32,8 @@ internal sealed class ChordFingeringBatch(
         var arrangement = _editor.ActiveArrangement;
         if (arrangement == null) return;
 
-        var actions = ChordTemplateFingeringBackfill.Plan(arrangement, _fingeringService, _editor, _chordNaming(arrangement));
+        var actions = ChordTemplateFingeringBackfill.Plan(_editor.ChordNaming, arrangement, _fingeringService, _editor, _editor.ActiveProject,
+            _chordNaming(arrangement));
         if (actions.Count == 0) return;
         _historyService.Do(new CompositeAction(actions) { LabelKey = "History_GenerateFingerings", LinkPolicyOverride = LinkPolicy.ShareFirstChanged });
 

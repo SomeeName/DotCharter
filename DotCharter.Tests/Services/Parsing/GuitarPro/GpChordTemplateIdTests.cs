@@ -55,7 +55,7 @@ public sealed class GpChordTemplateIdTests
         level.Chords.Add(Chord(0, (4, 5), (3, 6), (2, 7), (1, 7), (0, 5)));
         level.Chords.Add(Chord(4, (1, 4), (2, 6), (3, 4)));
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         Assert.All(level.Chords, c =>
             Assert.True(c.TemplateId >= 0, $"chord at {c.Position} still carries the -1 sentinel"));
@@ -79,7 +79,7 @@ public sealed class GpChordTemplateIdTests
         level.Chords.Add(Chord(0, (1, 4), (2, 6)));
         level.Chords.Add(Chord(8, (1, 4), (2, 6)));
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         // The >= 0 matters: two chords both left on the -1 sentinel are also
         // "equal", so without it this passes against the very bug it guards.

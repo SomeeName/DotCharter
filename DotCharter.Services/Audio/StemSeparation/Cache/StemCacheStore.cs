@@ -14,15 +14,24 @@ public sealed class StemCacheStore
     private readonly IAppLogger? _logger;
     private readonly Func<DateTime> _clock;
     private readonly Func<TimeSpan, CancellationToken, Task>? _lockRetryDelay;
+    private readonly Func<string, double?> _probeSeconds;
+
+    // Archives a lookup found to disagree with their source audio. The ONE
+    // way such an archive is replaced is the next normal save under the same key;
+    // nothing deletes it. In memory only: a restart re-checks and marks it again.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _stale =
+        new(StringComparer.Ordinal);
 
     public StemCacheStore(
         IStemEncoder? encoder = null,
         IAppLogger? logger = null,
         string? rootOverride = null,
         Func<DateTime>? clock = null,
-        Func<TimeSpan, CancellationToken, Task>? lockRetryDelay = null)
+        Func<TimeSpan, CancellationToken, Task>? lockRetryDelay = null,
+        Func<string, double?>? probeSeconds = null)
     {
         _lockRetryDelay = lockRetryDelay;
+        _probeSeconds = probeSeconds ?? StemLengthCheck.ProbeSeconds;
         _encoder = encoder ?? new FfmpegStemEncoder(logger);
         _logger = logger;
         _clock = clock ?? (() => DateTime.UtcNow);
@@ -206,7 +215,7 @@ public sealed class StemCacheStore
     /// <para><b>They orphan on every hard exit.</b> <see cref="SaveAsync"/> stages
     /// a full copy of every encoded stem PLUS the finished archive under
     /// <c>.staging-&lt;token&gt;-&lt;guid&gt;/</c>, removed only by that call's own
-    /// <c>finally</c> — and the app's normal exit path is <c>App.TerminateNow</c> →
+    /// <c>finally</c> — and the app's normal exit path is <c>AppShutdown.TerminateNow</c> →
     /// <c>TerminateProcess</c>, which runs no <c>finally</c> at all. Quitting during
     /// a cache save therefore left hundreds of MB (GB, on the WAV fallback) behind
     /// permanently, and it was invisible in both directions: <see cref="MeasureUsage"/>
@@ -342,6 +351,35 @@ public sealed class StemCacheStore
     }
 
     /// <summary>
+    /// Every route into the cache stores only stems that fit their source audio: one
+    /// made from another version of the song (a kept or stale WAV in the stems folder)
+    /// would be served for this audio on every later lookup. Skipped and logged.
+    /// </summary>
+    private List<StemTrack> WithoutMismatchedLengths(List<StemTrack> stems, string? sourceAudioPath)
+    {
+        if (string.IsNullOrWhiteSpace(sourceAudioPath) || stems.Count == 0) return stems;
+        var mismatched = StemLengthCheck.FindMismatches(stems.Select(s => (s.Name, s.Path)), sourceAudioPath, _probeSeconds);
+        if (mismatched.Count == 0) return stems;
+        _logger?.Warning(AppLogCategory.Audio,
+            $"Stem cache save: skipping stems that do not match the audio ({StemLengthCheck.Describe(mismatched)}).");
+        var skip = new HashSet<string>(mismatched.Select(m => m.Path), StringComparer.OrdinalIgnoreCase);
+        return stems.Where(s => !skip.Contains(s.Path)).ToList();
+    }
+
+    /// <summary>
+    /// Records that the archive under <paramref name="key" /> holds stems whose length
+    /// disagrees with its source audio: lookups treat it as a miss, separation may run,
+    /// and the next <see cref="SaveAsync" /> under that key replaces it.
+    /// </summary>
+    public void MarkStale(StemCacheKey key) => _stale[key.Canonical] = 0;
+
+    /// <summary>True after <see cref="MarkStale" /> until a save replaces the archive.</summary>
+    public bool IsMarkedStale(StemCacheKey key) => _stale.ContainsKey(key.Canonical);
+
+    /// <summary>A lookup found the archive matching its audio again.</summary>
+    public void ClearStale(StemCacheKey key) => _stale.TryRemove(key.Canonical, out _);
+
+    /// <summary>
     /// Encodes the freshly separated WAV stems, packages them (plus a manifest)
     /// into the archive, and publishes it atomically only if none exists.
     /// The encoder chooses the codec (Opus when ffmpeg is present, else WAV), recorded in the
@@ -355,11 +393,14 @@ public sealed class StemCacheStore
         string modelId,
         string appVersion,
         CancellationToken ct = default,
-        string? sourceFullHash = null)
+        string? sourceFullHash = null,
+        string? sourceAudioPath = null)
     {
         // A cache archive is the only durable copy. Even a decode outage or a
-        // second save with more stems must never replace it.
-        if (File.Exists(ArchivePath(key))) return;
+        // second save with more stems must never replace it. The one exception is
+        // an archive a lookup proved wrong for its audio (MarkStale).
+        var replacesStale = IsMarkedStale(key);
+        if (File.Exists(ArchivePath(key)) && !replacesStale) return;
         if (wavStems.Count == 0)
         {
             _logger?.Warning(AppLogCategory.Audio, "Stem cache save skipped: no stems to store.");
@@ -375,7 +416,9 @@ public sealed class StemCacheStore
         try
         {
             var target = _encoder.PreferredCodec;
-            var usable = wavStems.Where(s => !string.IsNullOrWhiteSpace(s.Path) && File.Exists(s.Path)).ToList();
+            var usable = WithoutMismatchedLengths(
+                wavStems.Where(s => !string.IsNullOrWhiteSpace(s.Path) && File.Exists(s.Path)).ToList(),
+                sourceAudioPath);
             if (usable.Count == 0)
             {
                 _logger?.Warning(AppLogCategory.Audio, "Stem cache save skipped: no encodable stems on disk.");
@@ -421,6 +464,7 @@ public sealed class StemCacheStore
             var manifest = new StemCacheManifest
             {
                 SchemaVersion = StemCacheManifest.CurrentSchemaVersion,
+                AudioTiming = StemCacheManifest.CurrentAudioTiming,
                 Key = key.Canonical,
                 LogicalId = identity.LogicalId,
                 Codec = actualCodec,
@@ -440,7 +484,14 @@ public sealed class StemCacheStore
             Directory.CreateDirectory(_root);
             // Same-volume publication without overwrite: another save may have
             // won since the early probe. Its archive wins, byte for byte.
-            if (!AtomicFile.PublishNew(tmpArchive, finalPath))
+            if (replacesStale && File.Exists(finalPath))
+            {
+                AtomicFile.Publish(tmpArchive, finalPath);
+                _stale.TryRemove(key.Canonical, out _);
+                _logger?.Info(AppLogCategory.Audio,
+                    $"Stem cache: replaced the archive whose stems did not match their audio (token={key.DirectoryToken}).");
+            }
+            else if (!AtomicFile.PublishNew(tmpArchive, finalPath))
             {
                 _logger?.Info(AppLogCategory.Audio, "Stem cache: another save published first; keeping its archive.");
                 return;

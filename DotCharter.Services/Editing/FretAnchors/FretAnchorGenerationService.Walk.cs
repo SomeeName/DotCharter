@@ -33,6 +33,15 @@ public sealed partial class FretAnchorGenerationService
 
         public int GroupHigh;
 
+        /// <summary>
+        ///     Where the walk last planted because a note did not fit (P3-P5), and the
+        ///     fret it moved DOWN from when that move was one fret (null otherwise).
+        ///     <see cref="HoldsLanding" /> reads both.
+        /// </summary>
+        public FractionalPosition? PlantedAt;
+
+        public int? OneFretDipFrom;
+
         /// <summary>The shape whose free double stop the hand plays from where it already
         /// is (CanHoldFreeShape); null when no shape is being held.</summary>
         public FractionalPosition? HeldShapeStart;
@@ -88,7 +97,7 @@ public sealed partial class FretAnchorGenerationService
             }
         }
 
-        var shapeHint = new AnchorHint(ClampRoot(shapeRoot, BaseAnchorWidth),
+        var shapeHint = new AnchorHint(ClampRoot(shapeRoot, HandModel.HandWidth),
             ComputeHandShapeWidth(shape, shapeRoot));
 
         // A held shape keeps the anchor in force for its whole length.
@@ -126,7 +135,7 @@ public sealed partial class FretAnchorGenerationService
     /// <summary>P2: Slide destination.</summary>
     private void StepSlideDestination(AnchorWalk walk, FractionalPosition position, int forcedRoot)
     {
-        var destRoot = ClampRoot(forcedRoot, BaseAnchorWidth);
+        var destRoot = ClampRoot(forcedRoot, HandModel.HandWidth);
         var destHint = new AnchorHint(destRoot, ComputeBaseWidth(destRoot, position));
         if (walk.Current != destHint)
         {
@@ -191,6 +200,9 @@ public sealed partial class FretAnchorGenerationService
                 return;
             }
 
+            var landedLow = BassLandingAnchor(walk, position, struck, octaveRoot, ref need);
+            walk.OneFretDipFrom = landedLow || walk.Current?.AnchorFret == need.AnchorFret + 1 ? need.AnchorFret + 1 : null;
+            walk.PlantedAt = position;
             walk.Hints[position] = need;
             RuleTrace?[position] = octaveRoot
                 ? new AnchorRuleTrace(AnchorRule.P0OctaveRoot, RootSource.LowestFret)
@@ -205,7 +217,8 @@ public sealed partial class FretAnchorGenerationService
             if (octaveRoot) walk.Pinned.Add(position);
         }
         else if (ComputeHardRoot(struck) is null &&
-                 AbandonmentRoot(position, walk.Current!.Value.AnchorFret) is { } abandonRoot)
+                 AbandonmentRoot(position, walk.Current!.Value.AnchorFret) is { } abandonRoot &&
+                 !(_bassArrangement && HoldsLanding(walk, position, struck, abandonRoot)))
         {
             // The window [root, root+3] still fits this note, so the plain
             // walk would HOLD — but the fret hand has demonstrably left the
@@ -218,7 +231,7 @@ public sealed partial class FretAnchorGenerationService
             // so an arpeggio that comes back down within a phrase keeps its
             // one anchor. An explicit finger-1/barre root (ComputeHardRoot)
             // still wins, so authored fingering is never overridden.
-            var abandonHint = new AnchorHint(abandonRoot, BaseAnchorWidth);
+            var abandonHint = new AnchorHint(abandonRoot, HandModel.HandWidth);
             walk.Hints[position] = abandonHint;
             RuleTrace?[position] = new AnchorRuleTrace(AnchorRule.P6Abandonment, RootSource.LowestFret);
             walk.Current = abandonHint;
@@ -237,6 +250,50 @@ public sealed partial class FretAnchorGenerationService
     }
 
     /// <summary>
+    ///     Bass: a plant well above the hand lands once on the box that holds the next
+    ///     notes too (9 9 8 7 6 7 is one position at 6, not 7 then 6). True when
+    ///     <paramref name="need" /> was lowered.
+    /// </summary>
+    private bool BassLandingAnchor(AnchorWalk walk, FractionalPosition position, List<SoundAtPosition> struck,
+        bool octaveRoot, ref AnchorHint need)
+    {
+        if (!_bassArrangement || octaveRoot || walk.Current is not { } held ||
+            held.AnchorFret + HandAbandonment.BassStayReach >= need.AnchorFret || ComputeHardRoot(struck) is not null ||
+            !_struckOrdinal.TryGetValue(position, out var ordinal) ||
+            HandAbandonment.LandingRoot(this, ordinal, need.AnchorFret) is not { } landingRoot ||
+            ClampRoot(landingRoot, need.Width) != landingRoot)
+        {
+            return false;
+        }
+
+        need = new AnchorHint(landingRoot, Math.Max(need.Width, struck.Max(s => s.Fret) - landingRoot + 1));
+        return true;
+    }
+
+    /// <summary>
+    ///     Bass: the hand stays where the walk just moved it, rather than re-planting
+    ///     (P6) at once. Two cases, both "move on the note that leaves the
+    ///     position, then keep it while the notes fit":
+    ///     <list type="bullet">
+    ///         <item>the note straight after a move, when it plays within
+    ///         <see cref="HandAbandonment.BassStayReach" /> of where the hand landed: a
+    ///         climb 5 7 9 11 13 forced to 9 plays 11 from there and moves again for 13;</item>
+    ///         <item>a move one fret down (7 to 6) is not taken straight back up to the
+    ///         fret it left while the open group is still the one that move opened: 9 8 7
+    ///         6 7 7 9 keeps 6, which reaches every note after it.</item>
+    ///     </list>
+    ///     Bass FHP on the chart-style floor fixture: 1,004 with the landing look-ahead
+    ///     alone, 1,003 with these too (1,003 without either); the dip alone is neutral.
+    /// </summary>
+    private bool HoldsLanding(AnchorWalk walk, FractionalPosition position, List<SoundAtPosition> struck, int abandonRoot)
+    {
+        if (walk.PlantedAt is not { } planted || walk.GroupPos != planted) return false;
+        if (walk.OneFretDipFrom == abandonRoot) return true;
+        return _struckOrdinal.TryGetValue(planted, out var from) && _struckOrdinal.TryGetValue(position, out var here) &&
+               here == from + 1 && struck.Max(s => s.Fret) <= walk.Current!.Value.AnchorFret + HandAbandonment.BassStayReach;
+    }
+
+    /// <summary>
     ///     A single-note pitched slide that LANDS in a later hand shape whose anchor is decided. The shape's
     ///     anchor wins at the landing (P1 over P2), so when the hand in force would start the slide on another finger
     ///     than the one the shape lands it on (I43), the anchor at the slide START moves so the sliding finger is the
@@ -252,13 +309,13 @@ public sealed partial class FretAnchorGenerationService
         if (FindActiveHandShape(position + slide.Sustain) is not { } shape || shape.Start <= position) return null;
         if (!_handShapeStartRoot.TryGetValue(shape.Start, out var shapeRoot)) return null;
 
-        var landRoot = ClampRoot(shapeRoot, BaseAnchorWidth);
+        var landRoot = ClampRoot(shapeRoot, HandModel.HandWidth);
         var slideTo = slide.SlideTo.Value;
         var landFinger = FingerOf(slideTo, landRoot, ComputeHandShapeWidth(shape, shapeRoot));
         if (current is { } held && FingerOf(slide.Fret, held.AnchorFret, held.Width) == landFinger) return null;
 
         var root = Math.Min(landRoot - (slideTo - slide.Fret), slide.Fret);
-        if (ClampRoot(root, BaseAnchorWidth) != root) return null;
+        if (ClampRoot(root, HandModel.HandWidth) != root) return null;
         var hint = new AnchorHint(root, ComputeBaseWidth(root, position));
         return FingerOf(slide.Fret, hint.AnchorFret, hint.Width) == landFinger ? hint : null;
     }

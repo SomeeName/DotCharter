@@ -62,9 +62,9 @@ public sealed class LyricClickSelectionTests
     public void TheLyricPress_SelectsThroughTheHelper()
     {
         var source = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "Input", "Tools",
-            "EventInteractionTool.cs")));
-        var press = source[source.IndexOf("private void HandleLyricPress", StringComparison.Ordinal)..];
-        press = press[..press.IndexOf("public void OnPointerMoved", StringComparison.Ordinal)];
+            "LyricRowInteraction.cs")));
+        var press = source[source.IndexOf("public void Press(", StringComparison.Ordinal)..];
+        press = press[..press.IndexOf("public bool Release(", StringComparison.Ordinal)];
 
         Assert.Contains("SelectLyricAlone(", press);
         Assert.DoesNotContain("selection.SelectedLyric = lyric;", press);

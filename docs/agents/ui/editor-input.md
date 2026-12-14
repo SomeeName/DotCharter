@@ -13,6 +13,23 @@ One file per subject under `editor-input/`. Read the one you need:
 selection, or places one split chord on the two lowest strings at the keyboard pen.
 It honours the string mask when choosing sounds, converts a chord as a whole and stays
 off the Inspector's "Apply to" ladder. Selection and hand-shape cuts around scrapes share its undo node.
+It sets the pick-scrape mark (`IGuitarSound.PickScrape`); the menu row lives in Edit ▸ Technique ▸ Marks.
+
+## Section and phrase keys (#1457)
+
+EOF's chords. `PlaceSection` (`Shift+S`) and `PlacePhrase` (`Shift+P`) open one small hosted dialog
+(`IPlaceMarkerScreen`, `Presentation/Screens/Dialogs/PlaceMarkerViewModel.cs`) at the playhead snapped by the
+editor's own grid snap, the one notes use (`IChartEditorSurface.SnapToGrid`: the toolbar's Grid snap, and a note
+start nearer than the grid line wins), #1467; the "where" line reads `M21 beat 2.5`. Sections pick from the closed Rocksmith list
+(last used preselected, typing filters, `SectionNameSearch`) and write through `SectionMarkerWrite`, the
+timeline popover's own edit; phrases take free text, prefilled with the next `pN`. A spot that already has
+that kind of marker (within `EventMarkerEdit.EventToleranceMs`) opens with its name and Enter renames it: one phrase per spot. `StampSection`
+(`Shift+M`) repeats the last section without a dialog (`SectionStampKey`); it and the two dialogs say on
+the status line why when they cannot act, never skip silently. Wave 5 of
+`JsonConfigurationService.NormalizeKeybinds` moved the old `Shift+S` stamp and leaves a new verb unbound
+when its chord is already taken. Tests: `PlaceMarkerViewModelTests`, `SectionStampKeyTests`,
+`PhraseMarkerEditsTests`, `Perf/PlaceMarkerDialogUiPerfSmokeTests`. The Phrases row's right-click menu
+offers the same phrase dialog for the clicked spot, snapped the same way (`PlaceMarkerRequest.Target`, #1462).
 
 ## MIDI controller binds (#310)
 

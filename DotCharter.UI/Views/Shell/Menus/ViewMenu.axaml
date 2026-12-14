@@ -5,7 +5,8 @@
           xmlns:converters="using:DotCharter.UI.Converters"
           x:Class="DotCharter.UI.Views.Shell.Menus.ViewMenu"
           x:DataType="viewModels:MainWindowViewModel"
-          Classes="FireMenuTop" Header="{localization:Loc Menu_View}">
+          Classes="FireMenuTop" Header="{localization:Loc Menu_View}"
+          SubmenuOpened="ViewMenu_SubmenuOpened">
     <!-- Panel visibility — mirrors the sidebar toggles so panes closed
          from the dock (tab X / float-window X) are recoverable here.
          Only the four things that own an area of the window; the
@@ -17,13 +18,13 @@
                 Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
         </MenuItem.Icon>
         <MenuItem Header="{localization:Loc Menu_PanelInspector}" ToggleType="CheckBox"
-                  IsChecked="{Binding IsInspectorVisible, Mode=TwoWay}"
+                  IsChecked="{Binding Panels.IsInspectorVisible, Mode=TwoWay}"
                   InputGesture="{Binding ProjectState.Keybinds.ToggleInspector, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}" />
         <MenuItem Header="{localization:Loc Menu_Panel3DPreview}" ToggleType="CheckBox"
-                  IsChecked="{Binding IsPreviewVisible, Mode=TwoWay}"
+                  IsChecked="{Binding Panels.IsPreviewVisible, Mode=TwoWay}"
                   InputGesture="{Binding ProjectState.Keybinds.TogglePreview3D, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}" />
         <MenuItem Header="{localization:Loc Menu_PanelSheetMusic}" ToggleType="CheckBox"
-                  IsChecked="{Binding IsSheetMusicVisible, Mode=TwoWay}" />
+                  IsChecked="{Binding Panels.IsSheetMusicVisible, Mode=TwoWay}" />
     </MenuItem>
     <!-- The Inspector's tabs in the tab strip's order; `TabMenu` (an InspectorTabMenu)
          ticks the open Inspector's selected tab. Mixer and Riff library keep their
@@ -48,12 +49,29 @@
                   Command="{Binding TabMenu.ShowRowCommand}" CommandParameter="5"
                   IsChecked="{Binding TabMenu.ActiveIndex, Converter={x:Static converters:IntEqualsConverter.Instance}, ConverterParameter=5, Mode=OneWay}" />
         <MenuItem Header="{localization:Loc Menu_PanelPhraseCatalog}" ToggleType="Radio"
-                  Command="{Binding TogglePhraseCatalogCommand}"
+                  Command="{Binding Panels.TogglePhraseCatalogCommand}"
                   IsChecked="{Binding TabMenu.ActiveIndex, Converter={x:Static converters:IntEqualsConverter.Instance}, ConverterParameter=6, Mode=OneWay}"
                   InputGesture="{Binding ProjectState.Keybinds.TogglePhraseCatalog, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}" />
         <MenuItem Header="{localization:Loc Inspector_Tab_Mixer}" ToggleType="Radio"
                   Command="{Binding TabMenu.ShowRowCommand}" CommandParameter="1"
                   IsChecked="{Binding TabMenu.ActiveIndex, Converter={x:Static converters:IntEqualsConverter.Instance}, ConverterParameter=1, Mode=OneWay}" />
+    </MenuItem>
+    <!-- Where the Inspector sits (the bottom dock, the default, or a full-height side panel) and its
+         layout: Classic and the four v2 layouts of that dock. The five layout rows get their caption,
+         command and tick each time the View menu opens (ViewMenu.FillInspectorLayouts). -->
+    <MenuItem Classes="InspectorLayoutMenu" Header="{localization:Loc Menu_InspectorLayout}">
+        <MenuItem Header="{localization:Loc Menu_InspectorAtBottom}" ToggleType="Radio" GroupName="InspectorDock"
+                  Command="{Binding Panels.SideInspector.ShowAtBottomCommand}"
+                  IsChecked="{Binding Panels.SideInspector.IsAtBottom, Mode=OneWay}" />
+        <MenuItem Header="{localization:Loc Menu_InspectorAtSide}" ToggleType="Radio" GroupName="InspectorDock"
+                  Command="{Binding Panels.SideInspector.ShowAtSideCommand}"
+                  IsChecked="{Binding Panels.SideInspector.IsAtSide, Mode=OneWay}" />
+        <Separator />
+        <MenuItem Classes="InspectorLayoutRow" ToggleType="Radio" GroupName="InspectorLayout" />
+        <MenuItem Classes="InspectorLayoutRow" ToggleType="Radio" GroupName="InspectorLayout" />
+        <MenuItem Classes="InspectorLayoutRow" ToggleType="Radio" GroupName="InspectorLayout" />
+        <MenuItem Classes="InspectorLayoutRow" ToggleType="Radio" GroupName="InspectorLayout" />
+        <MenuItem Classes="InspectorLayoutRow" ToggleType="Radio" GroupName="InspectorLayout" />
     </MenuItem>
     <Separator />
     <!-- TIMELINE ROWS: the `ChartEditor.ActiveRibbon` flags (one visibility
@@ -79,19 +97,19 @@
               IsChecked="{Binding ProjectState.ShowWaveform, Mode=TwoWay}"
               InputGesture="{Binding ProjectState.Keybinds.ToggleWaveform, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}" />
     <MenuItem Header="{localization:Loc Menu_PanelStackedTracks}" ToggleType="CheckBox"
-              IsChecked="{Binding IsStackedTracksVisible, Mode=TwoWay}" />
+              IsChecked="{Binding Panels.IsStackedTracksVisible, Mode=TwoWay}" />
     <MenuItem Header="{localization:Loc Menu_ShowMinimap}" ToggleType="CheckBox"
-              IsChecked="{Binding IsMinimapVisible, Mode=TwoWay}" />
+              IsChecked="{Binding Panels.IsMinimapVisible, Mode=TwoWay}" />
     <MenuItem Header="{localization:Loc Menu_ShowSuggestedHandShapes}" ToggleType="CheckBox"
               IsChecked="{Binding ProjectState.ShowSuggestedHandShapes, Mode=TwoWay}" />
     <MenuItem Header="{localization:Loc Menu_TabStringOrder}" ToggleType="CheckBox"
               IsChecked="{Binding StringOrder.IsTab, Mode=TwoWay}" />
     <Separator />
-    <MenuItem Header="{localization:Loc Menu_ZoomIn}" Command="{Binding ZoomInCommand}"
+    <MenuItem Header="{localization:Loc Menu_ZoomIn}" Command="{Binding EditCommands.ZoomInCommand}"
               InputGesture="{Binding ProjectState.Keybinds.ZoomIn, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}" />
-    <MenuItem Header="{localization:Loc Menu_ZoomOut}" Command="{Binding ZoomOutCommand}"
+    <MenuItem Header="{localization:Loc Menu_ZoomOut}" Command="{Binding EditCommands.ZoomOutCommand}"
               InputGesture="{Binding ProjectState.Keybinds.ZoomOut, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}" />
     <Separator />
-    <MenuItem Header="{localization:Loc Menu_FloatTimeline}" Command="{Binding PopOutTimelineCommand}" />
-    <MenuItem Header="{localization:Loc Menu_ResetLayout}" Command="{Binding ResetLayoutCommand}" />
+    <MenuItem Header="{localization:Loc Menu_FloatTimeline}" Command="{Binding Panels.PopOutTimelineCommand}" />
+    <MenuItem Header="{localization:Loc Menu_ResetLayout}" Command="{Binding Panels.ResetLayoutCommand}" />
 </MenuItem>

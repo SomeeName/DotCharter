@@ -29,7 +29,7 @@ public sealed class GpLetRingBarlineHandShapeTests
             Ring(level, letRing, new FractionalPosition(bar + 2), 4, 8);
         }
 
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, new Arrangement(), letRing, bars: FourFour);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, new Arrangement(), letRing, bars: FourFour);
 
         Assert.Equal(2, level.HandShapes.Count);
         Assert.True(level.HandShapes[0].EndPosition.CompareTo(new FractionalPosition(4)) <= 0);
@@ -44,7 +44,7 @@ public sealed class GpLetRingBarlineHandShapeTests
         Ring(level, letRing, new FractionalPosition(0), 1, 12);
         Ring(level, letRing, new FractionalPosition(2), 2, 14, new Fraction(5, 2));
 
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, new Arrangement(), letRing, bars: FourFour);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, new Arrangement(), letRing, bars: FourFour);
 
         Assert.Equal(new FractionalPosition(4), Assert.Single(level.HandShapes).EndPosition);
     }
@@ -61,7 +61,7 @@ public sealed class GpLetRingBarlineHandShapeTests
         Ring(level, letRing, FractionalPosition.Zero, 1, 12, new Fraction(1, 2));
         Ring(level, letRing, swung, 2, 14, new Fraction(1, 2));
 
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, new Arrangement(), letRing, bars: bars);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, new Arrangement(), letRing, bars: bars);
 
         Assert.Equal(new FractionalPosition(1), Assert.Single(level.HandShapes).EndPosition);
     }
@@ -117,7 +117,7 @@ public sealed class GpLetRingBarlineHandShapeTests
         var path = LegacyGpFixtureBuilder.WriteFile("5.10", [bar], globalShuffle: true);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var level = Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList())).Levels[0];
 
@@ -143,7 +143,7 @@ public sealed class GpLetRingBarlineHandShapeTests
         };
         level.Notes.Add(tail);
 
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, new Arrangement(), letRing, bars: FourFour);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, new Arrangement(), letRing, bars: FourFour);
         return (level, tail);
     }
 
@@ -169,7 +169,7 @@ public sealed class GpLetRingBarlineHandShapeTests
                 writer.Write(gpif);
             }
 
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
         }

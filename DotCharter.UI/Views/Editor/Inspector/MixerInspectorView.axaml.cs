@@ -24,6 +24,6 @@ public partial class MixerInspectorView : UserControl
     /// <summary>The VST instrument picker is the Practice tools popover's: this link opens it.</summary>
     private void OpenVstInstrumentPicker(object? sender, RoutedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this)?.DataContext is MainWindowViewModel shell) shell.RequestPopover(TransportPopover.Tools);
+        if (TopLevel.GetTopLevel(this)?.DataContext is MainWindowViewModel shell) shell.Panels.RequestPopover(TransportPopover.Tools);
     }
 }

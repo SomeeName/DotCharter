@@ -1,0 +1,122 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- The v3 design's Mixer and Riff library parts: a mixer strip box, the design's dropdown, and its range
+         slider (an accent rail up to a round accent thumb, the rest of the rail grey), lying or standing. Control themes
+         only, so nothing here attaches to a control that does not name one. -->
+    <Styles.Resources>
+        <!-- the design's plot well (#101216): the EQ graph's and the riff preview's ground. -->
+        <SolidColorBrush x:Key="V3PlotFill" Color="#101216" />
+        <!-- strip: one channel of the Levels section, on the design's box colour. -->
+        <ControlTheme x:Key="V3Strip" TargetType="Border">
+            <Style Selector="^.V3Strip">
+                <Setter Property="Background" Value="{DynamicResource V3Box}" />
+                <Setter Property="CornerRadius" Value="{StaticResource V3PopupRadius}" />
+                <Setter Property="Padding" Value="8,6" />
+            </Style>
+        </ControlTheme>
+
+        <!-- select: the design's dropdown, the value at the start, a chevron at the end, the placeholder while nothing is picked. -->
+        <ControlTheme x:Key="V3MixSelect" TargetType="ComboBox">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <Border x:Name="PART_Cell" Background="{DynamicResource V3WellFill}" BorderBrush="{DynamicResource V3Line}" BorderThickness="{StaticResource V3Hairline}"
+                                CornerRadius="{StaticResource V3PopupRadius}" Padding="8,0,6,0">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                <TextBlock Text="{TemplateBinding PlaceholderText}" Foreground="{DynamicResource V3Text}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" IsVisible="{Binding SelectedItem, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNull}}" />
+                                <ContentControl Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding ItemTemplate}"
+                                                Foreground="{DynamicResource V3Text}" VerticalAlignment="Center" ClipToBounds="True" />
+                                <Path Grid.Column="1" Data="{StaticResource V3IconChevron}" Stroke="{DynamicResource V3Text}" StrokeThickness="2" Width="12" Height="12"
+                                      Stretch="Uniform" VerticalAlignment="Center" StrokeLineCap="Round" StrokeJoin="Round" />
+                            </Grid>
+                        </Border>
+                        <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}" PlacementTarget="PART_Cell"
+                               MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                               IsLightDismissEnabled="True" InheritsTransform="True" WindowManagerAddShadowHint="False">
+                            <Border Background="{DynamicResource V3CardFill}" BorderBrush="{DynamicResource V3Line2}" BorderThickness="{StaticResource V3Hairline}"
+                                    CornerRadius="{StaticResource V3PopupRadius}" Padding="2">
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:focus-visible /template/ Border#PART_Cell">
+                <Setter Property="BorderBrush" Value="{DynamicResource V3SelLine}" />
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="0.4" />
+            </Style>
+        </ControlTheme>
+
+        <!-- slider: the design's range input. Its own template, so the app's global slider rail and thumb styles (which
+             reach any Track's buttons and Thumb by type) do not repaint it: values set in a template outrank styles. -->
+        <ControlTheme x:Key="V3Slider" TargetType="Slider">
+            <Setter Property="Foreground" Value="{DynamicResource V3Accent}" />
+            <Setter Property="ClipToBounds" Value="False" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid Background="Transparent">
+                        <Track x:Name="PART_Track" Orientation="{TemplateBinding Orientation}" IsDirectionReversed="{TemplateBinding IsDirectionReversed}"
+                               Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" Value="{TemplateBinding Value, Mode=TwoWay}">
+                            <Track.DecreaseButton>
+                                <RepeatButton x:Name="V3Fill" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="{DynamicResource V3Accent}" AutomationProperties.AccessibilityView="Raw">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate>
+                                            <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource RadiusTrack}" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseButton>
+                            <Track.IncreaseButton>
+                                <RepeatButton x:Name="V3Rest" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="{DynamicResource V3Thumb}" AutomationProperties.AccessibilityView="Raw">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate>
+                                            <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource RadiusTrack}" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseButton>
+                            <Thumb x:Name="PART_Thumb" Width="16" Height="16" ClipToBounds="False">
+                                <Thumb.Template>
+                                    <ControlTemplate>
+                                        <Border Width="16" Height="16" CornerRadius="{StaticResource RadiusMd}" Background="{DynamicResource V3Accent}" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:horizontal">
+                <Setter Property="Height" Value="28" />
+            </Style>
+            <Style Selector="^:horizontal /template/ RepeatButton#V3Fill">
+                <Setter Property="Height" Value="4" />
+            </Style>
+            <Style Selector="^:horizontal /template/ RepeatButton#V3Rest">
+                <Setter Property="Height" Value="4" />
+            </Style>
+            <Style Selector="^:vertical">
+                <Setter Property="Width" Value="28" />
+                <Setter Property="MinHeight" Value="60" />
+            </Style>
+            <Style Selector="^:vertical /template/ RepeatButton#V3Fill">
+                <Setter Property="Width" Value="4" />
+            </Style>
+            <Style Selector="^:vertical /template/ RepeatButton#V3Rest">
+                <Setter Property="Width" Value="4" />
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="0.4" />
+            </Style>
+        </ControlTheme>
+    </Styles.Resources>
+
+</Styles>

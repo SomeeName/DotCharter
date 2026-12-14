@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewModels="using:DotCharter.UI.ViewModels.Shell"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             xmlns:converters="using:DotCharter.UI.Converters"
+             x:Class="DotCharter.UI.Views.Shell.TitleBarPlacesView"
+             x:DataType="viewModels:MainWindowViewModel">
+    <!-- The app's top-level places, in the title bar. Every place writes the SAME
+         `MainWindowViewModel.SelectedMainTabIndex` the menu, the palette and Home
+         drive, so every other way into a screen still lights the right place.
+
+         The indices are stated as ConverterParameters here and read back off the
+         shell's own constants by `UI/EditorChromeTests`, so renumbering the tabs
+         fails in the gate rather than in a bug report about the wrong screen.
+
+         PLAY IS DELIBERATELY NOT HERE. The title bar exists only on the workbench
+         surfaces; a run is a GAME and hides every piece of chrome. Play is reached
+         from HOME and from the File menu (`UI/PlayModeReachableFromEditorTests`). -->
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Border x:Name="PlacesDivider" Theme="{StaticResource FirePlacesDividerBorder}"
+                Classes="FirePlacesDivider" IsVisible="False" />
+
+        <Border x:Name="PlacesPill" Theme="{StaticResource FirePlacesPillBorder}" Classes="FirePlacesPill">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+                <RadioButton x:Name="PlaceHome" Classes="FirePlaceItem" GroupName="ShellPlaces"
+                             ToolTip.Tip="{localization:Loc Nav_Home_Tip}"
+                             AutomationProperties.Name="{localization:Loc Nav_Home}"
+                             IsChecked="{Binding SelectedMainTabIndex, Mode=TwoWay,
+                                         Converter={x:Static converters:IntEqualsConverter.Instance},
+                                         ConverterParameter=4}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <PathIcon Classes="FirePlaceGlyph" Data="{DynamicResource IconHome}" />
+                        <TextBlock x:Name="PlaceHomeCaption" Theme="{StaticResource FirePlaceCaptionText}"
+                                   Classes="FirePlaceCaption" Text="{localization:Loc Nav_Home}" />
+                    </StackPanel>
+                </RadioButton>
+
+                <RadioButton x:Name="PlaceLibrary" Classes="FirePlaceItem" GroupName="ShellPlaces"
+                             ToolTip.Tip="{localization:Loc Nav_Library_Tip}"
+                             AutomationProperties.Name="{localization:Loc Menu_SongBrowser}"
+                             IsChecked="{Binding SelectedMainTabIndex, Mode=TwoWay,
+                                         Converter={x:Static converters:IntEqualsConverter.Instance},
+                                         ConverterParameter=1}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <PathIcon Classes="FirePlaceGlyph" Data="{DynamicResource IconLibraryMusic}" />
+                        <TextBlock x:Name="PlaceLibraryCaption" Theme="{StaticResource FirePlaceCaptionText}"
+                                   Classes="FirePlaceCaption" Text="{localization:Loc Nav_Library}" />
+                    </StackPanel>
+                </RadioButton>
+
+                <RadioButton x:Name="PlaceChart" Classes="FirePlaceItem" GroupName="ShellPlaces"
+                             ToolTip.Tip="{localization:Loc Main_ChartEditor}"
+                             AutomationProperties.Name="{localization:Loc Main_ChartEditor}"
+                             IsChecked="{Binding SelectedMainTabIndex, Mode=TwoWay,
+                                         Converter={x:Static converters:IntEqualsConverter.Instance},
+                                         ConverterParameter=0}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <PathIcon Classes="FirePlaceGlyph" Data="{DynamicResource IconChartLine}" />
+                        <TextBlock x:Name="PlaceChartCaption" Theme="{StaticResource FirePlaceCaptionText}"
+                                   Classes="FirePlaceCaption" Text="{localization:Loc Nav_Chart}" />
+                    </StackPanel>
+                </RadioButton>
+
+                <!-- The rig is an OVERLAY over the current screen, not a place, so it
+                     is a real ToggleButton outside the group: it opens over whichever
+                     place is showing and the switcher keeps saying which one that is.
+                     It is also the rig's door in BOTH directions in the editor, where
+                     the rig draws no close button of its own. -->
+                <ToggleButton x:Name="PlaceRig" Theme="{StaticResource FirePlaceToggle}"
+                              IsChecked="{Binding ToneRig.IsPedalboardOpen, Mode=TwoWay}"
+                              ToolTip.Tip="{localization:Loc Toolbar_Pedalboard_Tip}"
+                              AutomationProperties.Name="{localization:Loc Toolbar_Pedalboard}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <PathIcon Classes="FirePlaceGlyph" Data="{DynamicResource IconAmp}" />
+                        <TextBlock x:Name="PlaceRigCaption" Theme="{StaticResource FirePlaceCaptionText}"
+                                   Classes="FirePlaceCaption" Text="{localization:Loc Nav_Rig}" />
+                    </StackPanel>
+                </ToggleButton>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

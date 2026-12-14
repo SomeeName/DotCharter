@@ -248,7 +248,7 @@ public sealed class SongTableColumnsUiPerfSmokeTests
         window.Show();
         try
         {
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, capture);
             assert(view);
         }

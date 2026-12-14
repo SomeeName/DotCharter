@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.VisualTree;
 using DotCharter.UI.Views.Editor;
 using DotCharter.UI.Views.Editor.Inspector;
+using DotCharter.UI.Views.Editor.InspectorV2;
 using DotCharter.UI.Views.Shell;
 
 namespace DotCharter.Tests.Perf;
@@ -51,7 +52,8 @@ public sealed class InspectorPrewarmUiPerfSmokeTests(ITestOutputHelper output)
             var hidden = inspector.HiddenSurfaces();
 
             // Pinned against InspectorView.axaml's InspectorTabPanels Grid: seven
-            // tab UserControls, one of them active. Re-count the markup when a
+            // tab panels, one of them active (the Note tab's panel holds Classic and the
+            // Inspector v2 host, so it is still one panel). Re-count the markup when a
             // tab is added or removed — a hard-coded count over derived markup is
             // the failure mode this suite keeps having. After them come the hidden
             // SECTIONS of the tabs with sections (the Mixer's strip, #751), every one
@@ -62,7 +64,8 @@ public sealed class InspectorPrewarmUiPerfSmokeTests(ITestOutputHelper output)
             Assert.DoesNotContain(hidden, c => c is SoundInspectorView);
             var sections = hidden.Except(tabs).ToList();
             Assert.NotEmpty(sections);
-            Assert.All(sections, c => Assert.Contains(c.Name, InspectorView.NestedPaneNames));
+            // …and the Inspector v2 layouts the host is not showing.
+            Assert.All(sections.Where(c => c.Parent is not InspectorV2Host), c => Assert.Contains(c.Name, InspectorView.NestedPaneNames));
         });
 
     /// <summary>
@@ -229,7 +232,9 @@ public sealed class InspectorPrewarmUiPerfSmokeTests(ITestOutputHelper output)
             Assert.True(panels.Count >= 2, "InspectorView has no tab panels — the harness measured nothing");
             for (var i = 1; i < panels.Count; i++) panels[i].IsVisible = false;
 
-            var soundTab = panels.OfType<SoundInspectorView>().Single();
+            // the Note tab's slot builds Classic (no v2 layout is picked) on its first measure; build it now (#1683).
+            foreach (var slot in inspector.LayoutSlots) slot.EnsureBuilt();
+            var soundTab = inspector.SoundTab!; // the tree inside the Note tab's layout slot
             foreach (var name in SoundInspectorView.SectionBodyNames)
             {
                 var card = soundTab.FindControl<Control>(name);
@@ -240,7 +245,7 @@ public sealed class InspectorPrewarmUiPerfSmokeTests(ITestOutputHelper output)
             }
 
             // the Mixer's section strip shows ONE section, as in the app (its first, Stems)
-            foreach (var body in panels.OfType<MixerInspectorView>().Single().Bodies.Skip(1)) body.IsVisible = false;
+            foreach (var body in grid.GetVisualDescendants().OfType<MixerInspectorView>().Single().Bodies.Skip(1)) body.IsVisible = false;
 
             var window = new Window { Width = W, Height = H, Content = inspector };
             window.Show();

@@ -61,6 +61,7 @@ public static class ExportFindingFixes
     /// <summary>Keys with no automatic fix, each with the reason a machine should not decide it.</summary>
     public static IReadOnlyDictionary<string, string> NoAutomaticFix { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        [ChartExportValidator.KeyProjectKeyClash] = "Which of two songs keeps the key is the charter's choice; the dialog's key field is where it changes.",
         [ChartExportValidator.KeyNoBeatMap] = "The beat map is the song's tempo; it comes from the charter or the beat detector, not from a repair.",
         [ChartExportValidator.KeyNoArrangements] = "There is nothing to repair: the project has no instrumental arrangement to chart.",
         [ChartExportValidator.KeyNoNotes] = "The notes ARE the charting; an empty arrangement is untick-or-chart, not a fix.",

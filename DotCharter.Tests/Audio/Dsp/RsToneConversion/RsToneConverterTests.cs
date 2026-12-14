@@ -73,8 +73,8 @@ public sealed class RsToneConverterTests
         // mic layer's fixed distance and unity level.
         Assert.Equal(1f, Param(m[3], "mic"), 0.001);
         Assert.Equal(0f, Param(m[3], "position"), 0.001);
-        Assert.Equal(RsToneConverter.MicLayerDistanceCm, Param(m[3], "distanceCm"), 0.001);
-        Assert.Equal(RsToneConverter.MicLayerUnityLevel, Param(m[3], "level"), 0.001);
+        Assert.Equal(RsCabMapper.MicLayerDistanceCm, Param(m[3], "distanceCm"), 0.001);
+        Assert.Equal(RsCabMapper.MicLayerUnityLevel, Param(m[3], "level"), 0.001);
 
         // eq (Rack_StudioEQ): gains are dB passthrough; frequencies and Q go
         // through the GAME'S knob curves (RsGameCurves) since 2026-10 — the labels
@@ -103,7 +103,7 @@ public sealed class RsToneConverterTests
         Assert.Equal(0.3f + 0.5556f * 7.7f, Param(m[6], "decayS"), 0.001);
         Assert.Equal(0.7172f, Param(m[6], "diffusion"), 0.001);
         Assert.Equal(1.5f + 0.2525f * 14.5f, Param(m[6], "dampingKHz"), 0.001);
-        Assert.Equal(RsToneConverter.RsReverbMixScale * 0.1515f, Param(m[6], "mix"), 0.001);
+        Assert.Equal(RsTimeEffectMapper.RsReverbMixScale * 0.1515f, Param(m[6], "mix"), 0.001);
         Assert.Equal(1f, Param(m[6], "space"), 0.001);
 
         // delay (Pedal_ModDelay): Time ms passthrough, Feedback %, Mix %
@@ -116,7 +116,7 @@ public sealed class RsToneConverterTests
         // Rocksmith's own mix bus, not ours).
         var body = m.Take(m.Count - 1).ToList();
         Assert.Equal(
-            RsToneConverter.TrailingGainDb(body),
+            RsAmpMapper.TrailingGainDb(body),
             Param(m[8], "gainDb"), 0.001);
         // …and the discard is recorded for the fidelity badge.
         Assert.Contains(report.Notes, n =>
@@ -158,7 +158,7 @@ public sealed class RsToneConverterTests
 
         // Trailing master gain comes from the loudness normalizer, not the RS Volume.
         Assert.Equal(
-            RsToneConverter.TrailingGainDb(
+            RsAmpMapper.TrailingGainDb(
                 preset.Modules.Take(preset.Modules.Count - 1).ToList()),
             Param(preset.Modules[^1], "gainDb"), 0.001);
     }
@@ -193,7 +193,7 @@ public sealed class RsToneConverterTests
         Assert.Equal(3f, Param(preset.Modules[3], "mic"), 0.001);
         Assert.Equal(1f, Param(preset.Modules[3], "position"), 0.001);
         Assert.Equal(
-            RsToneConverter.TrailingGainDb(
+            RsAmpMapper.TrailingGainDb(
                 preset.Modules.Take(preset.Modules.Count - 1).ToList()),
             Param(preset.Modules[^1], "gainDb"), 0.001);
     }
@@ -257,7 +257,7 @@ public sealed class RsToneConverterTests
         Assert.Equal(0.3f + (74f - 1f) / 99f * 7.7f, Param(reverb, "decayS"), 0.001);
         // RS-parity calibration: our reverbs are wetter per unit mix than
         // Rocksmith's engine, so converted mixes scale down (RsReverbMixScale).
-        Assert.Equal(RsToneConverter.RsReverbMixScale * (20f - 1f) / 99f, Param(reverb, "mix"), 0.001);
+        Assert.Equal(RsTimeEffectMapper.RsReverbMixScale * (20f - 1f) / 99f, Param(reverb, "mix"), 0.001);
         // The pedal carries no `space` pin, and the converter emits SPARSE
         // params by design — so `space` is left for FillDefaults to supply
         // (Hall), not written here.
@@ -278,7 +278,7 @@ public sealed class RsToneConverterTests
         var spring = preset.Modules.Single(m => m.ModuleTypeId == "springreverb");
         Assert.Equal((74f - 1f) / 99f, Param(spring, "decay"), 0.001);
         Assert.Equal((50f - 1f) / 99f, Param(spring, "drip"), 0.001);
-        Assert.Equal(RsToneConverter.RsReverbMixScale * (20f - 1f) / 99f, Param(spring, "mix"), 0.001);
+        Assert.Equal(RsTimeEffectMapper.RsReverbMixScale * (20f - 1f) / 99f, Param(spring, "mix"), 0.001);
         Assert.DoesNotContain(report.Notes, n => n.GearKey == "Pedal_SpringReverb");
     }
 
@@ -295,7 +295,7 @@ public sealed class RsToneConverterTests
         Assert.Equal((66f - 1f) / 99f, Param(plate, "decay"), 0.001);
         Assert.Equal(1f - (60f - 1f) / 99f, Param(plate, "damping"), 0.001);
         Assert.Equal((80f - 1f) / 99f, Param(plate, "width"), 0.001);
-        Assert.Equal(RsToneConverter.RsReverbMixScale * (50f - 1f) / 99f, Param(plate, "mix"), 0.001);
+        Assert.Equal(RsTimeEffectMapper.RsReverbMixScale * (50f - 1f) / 99f, Param(plate, "mix"), 0.001);
     }
 
     [Fact]
@@ -329,7 +329,7 @@ public sealed class RsToneConverterTests
         // #451: Feedback 92 is a per-repeat gain of 0.92, NOT the BBD knob at
         // 0.92 — that is past the knob's self-oscillation point (~0.82) and the
         // repeats grew without end.
-        Assert.Equal(0.92f, RsToneConverter.BbdRegen(Param(bbd, "feedback")), 0.001);
+        Assert.Equal(0.92f, RsTimeEffectMapper.BbdRegen(Param(bbd, "feedback")), 0.001);
         Assert.True(Param(bbd, "feedback") < 0.82f);
         Assert.DoesNotContain(preset.Modules, m => m.ModuleTypeId == "tapedelay");
     }

@@ -133,6 +133,9 @@ internal sealed class RsXmlSongReader
             }
         }
 
+        // An imported arrangement uses every tone it names (base, A to D, tone changes).
+        ToneSlotPlanner.TickNamedTones(arr);
+
         // ── Phrases ─────────────────────────────────────────────────────
         ReadPhrases(song, arr);
 

@@ -35,7 +35,7 @@ public interface IDspTonePresetService
 
     // There is deliberately NO ByCategory here (deleted 0.60, zero callers). The
     // preset browser's category rail filters through
-    // DotCharter.Tone.UI.Controls.Dsp.PresetBrowserFilter.Filter, which does STRICTLY
+    // DotCharter.Tone.UI.Logic.PresetBrowserFilter.Filter, which does STRICTLY
     // MORE than a category match: it also hides a tone whose algorithmic original
     // has a capture-backed `nam-` twin. A plain category filter here would list
     // both halves of 70 pairs — anything using it would be WRONG, not merely

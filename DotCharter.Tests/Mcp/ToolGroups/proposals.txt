@@ -1,0 +1,14 @@
+# The "proposals" tool group, in list order: name, read or change, chart (refused with no chart open) or any, byte budget, a minimal call.
+# Each row's budget: the most bytes that tool may take in the tool list (name, description, input schema as JSON). The group's cap is the sum. A tool that grows raises its own number only.
+list_proposals read chart 704 {}
+wait_proposal read any 640 {"id":"x","timeoutSeconds":1}
+get_proposal_conflicts read chart 576 {"id":"x"}
+get_proposal_pictures read chart 704 {"id":"x"}
+recheck_proposal change chart 576 {"id":"x"}
+list_operations read any 576 {}
+propose_anchors change chart 1600 {"start":"1.1","anchors":[],"notes":[],"chords":[],"arrangement":0,"arrangementName":"Lead","revision":0}
+propose_fingering change chart 1088 {"chords":[],"arrangement":0,"arrangementName":"Lead","revision":0}
+propose_chord_names change chart 1088 {"chords":[],"arrangement":0,"arrangementName":"Lead","revision":0}
+propose_structure change chart 1408 {"changes":[],"arrangement":0,"arrangementName":"Lead","revision":0}
+propose_steps change chart 17920 {"projectRevision":0,"steps":[]}
+describe_op read any 576 {"name":"powerChord"}

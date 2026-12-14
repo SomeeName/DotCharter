@@ -6,7 +6,7 @@ namespace DotCharter.Services.Editing.Preparation;
 
 /// <summary>
 /// The Fix beside an export finding: the chart verb that repairs it, run IN PLACE on a project
-///     the caller owns — <c>ChartMaintenanceService</c> hands it a snapshot clone and records the
+///     the caller owns — <c>ExportFixMaintenance</c> hands it a snapshot clone and records the
 ///     before/after pair as ONE undo node. Every fix is an existing verb; this class only picks
 ///     it and keeps it off the charter's hand work (a level's fret-hand positions are only ever
 ///     filled in before its first anchor, never moved).

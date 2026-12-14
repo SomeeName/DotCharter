@@ -57,7 +57,7 @@ public sealed class InspectorStringDisplayUiPerfSmokeTests
                 foreach (var invert in new[] { false, true, false })
                 {
                     state.InvertStrings = invert;
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     // The Shape page's grid (#751 design D): the chord's fret box (Note) of each string row.
                     var rows = view.GetLogicalDescendants().OfType<ItemsControl>().Single(c => c.Name == "SoundShapeRowList");
                     Assert.True(rows.Bounds is { Width: > 1, Height: > 1 });
@@ -67,14 +67,14 @@ public sealed class InspectorStringDisplayUiPerfSmokeTests
                     Assert.Equal(expected, boxes.Select(b => ((GripRow)b.DataContext!).StringIndex));
                     Assert.Equal("Eb", ((GripRow)boxes[invert ? 5 : 0].DataContext!).Label.Split(' ')[1]);
                     vm.GripInspector.ShowPageCommand.Execute("1");
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     var suggested = view.GetLogicalDescendants().OfType<Button>()
                         .Where(button => ReferenceEquals(button.Command, vm.GripInspector.UseNameCommand))
                         .Select(button => ((GripNameSuggestion)button.CommandParameter!).Name);
                     Assert.Equal(new[] { "Ab" }, suggested);
                     Assert.Equal("Ab", template.Name);
                     vm.GripInspector.ShowPageCommand.Execute("0");
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     var dir = Environment.GetEnvironmentVariable("DOTCHARTER_729_CAPTURE_DIR");
                     if (dir != null)
                     {
@@ -114,14 +114,4 @@ public sealed class InspectorStringDisplayUiPerfSmokeTests
                 Dispatcher.UIThread.RunJobs();
             }
         }, CancellationToken.None);
-
-    private static void Settle(Window window)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-    }
 }

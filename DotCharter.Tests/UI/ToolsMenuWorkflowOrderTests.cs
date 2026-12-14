@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using DotCharter.Services.Editing;
 using DotCharter.Services.Editing.Maintenance;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.UI.ViewModels.Shell;
@@ -26,32 +27,32 @@ public sealed class ToolsMenuWorkflowOrderTests
     [
         ("GenerateFhpCommand", "tools.generateFhp"),
         ("GenerateFhpForSelectionCommand", "tools.generateFhpForSelection"),
-        ("GenerateHandShapeCommand", "tools.generateHandShape"),
-        ("GenerateArpeggioCommand", "tools.generateArpeggio"),
-        ("GenerateHandShapesForArrangementCommand", "tools.generateHandShapesArrangement"),
-        ("AcceptSuggestedHandShapesCommand", "tools.acceptSuggestedHandShapes"),
-        ("AcceptSuggestedArpeggiosCommand", "tools.acceptSuggestedArpeggios"),
-        ("ApplyHandShapeTemplateToChordsCommand", "tools.applyHandShapeTemplate"),
-        ("ConvertToPowerChordSmallCommand", "tools.powerChordSmall"),
-        ("ConvertToPowerChordBigCommand", "tools.powerChordBig"),
-        ("MergeNotesIntoChordCommand", "tools.mergeNotesIntoChord"),
-        ("SplitChordsIntoNotesCommand", "tools.splitChordsIntoNotes"),
-        ("ToggleOctaveFingeringCommand", "tools.toggleOctaveFingering"),
-        ("TogglePowerChordFingeringCommand", "tools.togglePowerChordFingering"),
-        ("MutedStrumsToChordCommand", "tools.mutedStrumsToChord"),
-        ("ToggleGhostGemsCommand", "tools.toggleGhostGems"),
-        ("TappedHarmonicCommand", "tools.tappedHarmonic"),
+        ("EditCommands.GenerateHandShapeCommand", "tools.generateHandShape"),
+        ("EditCommands.GenerateArpeggioCommand", "tools.generateArpeggio"),
+        ("EditCommands.GenerateHandShapesForArrangementCommand", "tools.generateHandShapesArrangement"),
+        ("EditCommands.AcceptSuggestedHandShapesCommand", "tools.acceptSuggestedHandShapes"),
+        ("EditCommands.AcceptSuggestedArpeggiosCommand", "tools.acceptSuggestedArpeggios"),
+        ("ChordTools.ApplyHandShapeTemplateToChordsCommand", "tools.applyHandShapeTemplate"),
+        ("ChordTools.ConvertToPowerChordSmallCommand", "tools.powerChordSmall"),
+        ("ChordTools.ConvertToPowerChordBigCommand", "tools.powerChordBig"),
+        ("ChordTools.MergeNotesIntoChordCommand", "tools.mergeNotesIntoChord"),
+        ("ChordTools.SplitChordsIntoNotesCommand", "tools.splitChordsIntoNotes"),
+        ("ChordTools.ToggleOctaveFingeringCommand", "tools.toggleOctaveFingering"),
+        ("ChordTools.TogglePowerChordFingeringCommand", "tools.togglePowerChordFingering"),
+        ("ChordTools.MutedStrumsToChordCommand", "tools.mutedStrumsToChord"),
+        ("ChordTools.ToggleGhostGemsCommand", "tools.toggleGhostGems"),
+        ("ChordTools.TappedHarmonicCommand", "tools.tappedHarmonic"),
         ("ImproveChartCommand", "tools.improveChart"),
         ("AutoFixChartCommand", "tools.autoFixChart"),
-        ("RemoveDoubleStopChordNamesCommand", "tools.removeDoubleStopNames"),
-        ("RefretCommand", "tools.refret"),
-        ("GenerateStructureCommand", "tools.generateStructure"),
-        ("PropagatePhraseCommand", "tools.propagatePhrase"),
+        ("EditCommands.RemoveDoubleStopChordNamesCommand", "tools.removeDoubleStopNames"),
+        ("EditCommands.RefretCommand", "tools.refret"),
+        ("EditCommands.GenerateStructureCommand", "tools.generateStructure"),
+        ("EditCommands.PropagatePhraseCommand", "tools.propagatePhrase"),
         // The palette's edit.linkIdentical calls the method, not this command, so no id is matched here.
         ("ChartEditor.LinkedMeasures.LinkIdenticalCommand", null),
         ("ShellDialogs.OpenLinkGroupsCommand", "tools.linkedMeasures"),
         ("ShellDialogs.OpenLevelGenerationCommand", "tools.generateLevels"),
-        ("SquashLevelsCommand", "tools.squashLevels"),
+        ("EditCommands.SquashLevelsCommand", "tools.squashLevels"),
         ("ShellDialogs.OpenTunerCommand", "tools.tuner"),
         ("ShellDialogs.OpenToneDesignerCommand", "tools.toneDesigner"),
         ("ToneRig.OpenPedalboardCommand", "tools.pedalboard"),
@@ -115,17 +116,18 @@ public sealed class ToolsMenuWorkflowOrderTests
         Assert.Equal("{Binding FhpGeneration.GenerateFhpForScopeCommand}", (string?)row.Attribute("Command"));
         Assert.Equal("{Binding EditingAvailability.GenerateFhpLabel}", (string?)row.Attribute("Header"));
 
-        var maintenance = DispatchProxy.Create<IChartMaintenanceService, CallLog>();
+        var maintenance = DispatchProxy.Create<ITestMaintenance, CallLog>();
         var selection = new SelectionService();
+        var state = new ProjectState();
         var fhp = new FhpGenerationViewModel(maintenance,
-            new EditingAvailability(selection, new ProjectState(), FakeLocalization.KeysOnly()));
+            new EditingAvailability(selection, state, FakeLocalization.KeysOnly()), state, FakeLocalization.KeysOnly());
 
         fhp.GenerateFhpForScopeCommand.Execute(null);
         selection.SelectedNotes.Add(new GuitarNote());
         fhp.GenerateFhpForScopeCommand.Execute(null);
 
         Assert.Equal(
-            [nameof(IChartMaintenanceService.GenerateFhp), nameof(IChartMaintenanceService.GenerateFhpForSelection)],
+            [nameof(ITestMaintenance.GenerateFhp), nameof(ITestMaintenance.GenerateFhpForSelection)],
             ((CallLog)(object)maintenance).Calls);
     }
 
@@ -137,7 +139,7 @@ public sealed class ToolsMenuWorkflowOrderTests
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             Calls.Add(targetMethod!.Name);
-            return null;
+            return targetMethod.ReturnType == typeof(CommandResult) ? CommandResult.Silent : null;
         }
     }
 
@@ -169,22 +171,22 @@ public sealed class ToolsMenuWorkflowOrderTests
         {
             "Menu_GroupGenerate",
             [
-                "FhpGeneration.GenerateFhpForScopeCommand", "GenerateHandShapeCommand", "GenerateArpeggioCommand",
-                "GenerateHandShapesForArrangementCommand", "AcceptSuggestedHandShapesCommand",
-                "AcceptSuggestedArpeggiosCommand", "ApplyHandShapeTemplateToChordsCommand", "GenerateStructureCommand",
+                "FhpGeneration.GenerateFhpForScopeCommand", "EditCommands.GenerateHandShapeCommand", "EditCommands.GenerateArpeggioCommand",
+                "EditCommands.GenerateHandShapesForArrangementCommand", "EditCommands.AcceptSuggestedHandShapesCommand",
+                "EditCommands.AcceptSuggestedArpeggiosCommand", "ChordTools.ApplyHandShapeTemplateToChordsCommand", "EditCommands.GenerateStructureCommand",
                 "ShellDialogs.OpenLevelGenerationCommand",
             ]
         },
         {
             "Menu_GroupFixChart",
             [
-                "ShellDialogs.FixChartCommand", "ApplyDlcBuilderFixesCommand", "RefretCommand", "RemoveDoubleStopChordNamesCommand", "SquashLevelsCommand",
+                "ShellDialogs.FixChartCommand", "EditCommands.ApplyDlcBuilderFixesCommand", "EditCommands.RefretCommand", "EditCommands.RemoveDoubleStopChordNamesCommand", "EditCommands.SquashLevelsCommand",
             ]
         },
         {
             "Menu_GroupRepeats",
             [
-                "PropagatePhraseCommand", "ChartEditor.LinkedMeasures.LinkIdenticalCommand",
+                "EditCommands.PropagatePhraseCommand", "ChartEditor.LinkedMeasures.LinkIdenticalCommand",
                 "ShellDialogs.OpenLinkGroupsCommand",
             ]
         },

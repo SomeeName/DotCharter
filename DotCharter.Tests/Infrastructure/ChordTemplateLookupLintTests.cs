@@ -22,11 +22,11 @@ public sealed class ChordTemplateLookupLintTests
         var sources = ProductionSources();
         Assert.True(sources.Count > 1000, $"only {sources.Count} production sources were enumerated: the glob is broken.");
 
-        var callers = sources.Count(f => File.ReadAllText(f).Contains("FindChordTemplate(", StringComparison.Ordinal));
+        var callers = sources.Count(f => RepoSnapshot.ReadAllText(f).Contains("FindChordTemplate(", StringComparison.Ordinal));
         Assert.True(callers >= 10, $"only {callers} files call FindChordTemplate: the lint's subject is gone.");
 
         var offenders = sources
-            .Where(f => InlineLookup.IsMatch(SourceText.StripCommentLines(File.ReadAllText(f))))
+            .Where(f => InlineLookup.IsMatch(SourceText.StripCommentLines(RepoSnapshot.ReadAllText(f))))
             .Select(f => Path.GetRelativePath(TestPaths.RepoRoot(), f))
             .ToList();
 
@@ -49,7 +49,7 @@ public sealed class ChordTemplateLookupLintTests
         SourceRoots
             .Select(r => Path.Combine(TestPaths.RepoRoot(), r))
             .Where(Directory.Exists)
-            .SelectMany(r => Directory.EnumerateFiles(r, "*.cs", SearchOption.AllDirectories))
+            .SelectMany(r => RepoSnapshot.EnumerateFiles(r, "*.cs", SearchOption.AllDirectories))
             .Where(f => !Regex.IsMatch(f, @"[\/](obj|bin)[\/]"))
             .ToList();
 }

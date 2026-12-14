@@ -1,6 +1,7 @@
 using System.Globalization;
 using DotCharter.Services.Export.Sng;
 using DotCharter.Services.Parsing.Xml.Song;
+using DotCharter.Tests.Services.Tempo;
 
 namespace DotCharter.Tests.Services.Export;
 
@@ -16,13 +17,7 @@ public sealed class PhraseStoreExportParityTests
 {
     private const int SongLengthMs = 32_000;
 
-    private static List<BeatMarker> CreateBeats()
-    {
-        var beats = new List<BeatMarker>(64);
-        for (var i = 0; i < 64; i++)
-            beats.Add(new BeatMarker { Time = i * 500.0, IsMeasure = i % 4 == 0, Bpm = 120, BeatsInMeasure = 4, NoteDenominator = 4 });
-        return beats;
-    }
+    private static List<BeatMarker> CreateBeats() => BeatGridFixtures.Even(64, markMeasures: true);
 
     private static FractionalPosition Pos(IList<BeatMarker> beats, double ms) => TimelineMath.PositionFromMs(ms, beats);
 

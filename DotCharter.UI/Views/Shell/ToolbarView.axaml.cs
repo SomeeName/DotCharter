@@ -22,6 +22,9 @@ public partial class ToolbarView : UserControl
 
     private MainWindowViewModel? _subscribedShell;
 
+    // Reads the Rocksmith mix's limiter for its clip dot; runs only while the switch is on and the toolbar is shown.
+    private readonly DispatcherTimer _mixClipClock = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
+
     public ToolbarView()
     {
         InitializeComponent();
@@ -40,6 +43,11 @@ public partial class ToolbarView : UserControl
 
         DataContextChanged += (_, _) => ResubscribePopoverRequests();
         DetachedFromVisualTree += (_, _) => Unsubscribe();
+
+        _mixClipClock.Tick += (_, _) => (DataContext as MainWindowViewModel)?.Transport.RocksmithMix.Poll();
+        RocksmithMixButton.IsCheckedChanged += (_, _) => SyncMixClipClock();
+        AttachedToVisualTree += (_, _) => SyncMixClipClock();
+        DetachedFromVisualTree += (_, _) => _mixClipClock.Stop();
 
         // Overflow affordance (P2-16): the » button exists exactly while the
         // core rail is narrower than its content. ScrollChanged fires on every
@@ -177,7 +185,7 @@ public partial class ToolbarView : UserControl
     {
         Unsubscribe();
         if (DataContext is not MainWindowViewModel shell) return;
-        shell.PopoverRequested += OnPopoverRequested;
+        shell.Panels.PopoverRequested += OnPopoverRequested;
         _subscribedShell = shell;
     }
 
@@ -186,7 +194,7 @@ public partial class ToolbarView : UserControl
         _historyOpenTimer.Stop();
         _historyCloseTimer.Stop();
         if (_subscribedShell is null) return;
-        _subscribedShell.PopoverRequested -= OnPopoverRequested;
+        _subscribedShell.Panels.PopoverRequested -= OnPopoverRequested;
         _subscribedShell = null;
     }
 
@@ -257,5 +265,14 @@ public partial class ToolbarView : UserControl
         {
             if (DataContext is MainWindowViewModel vm) vm.ChartEditor.RefreshHistoryPreviews();
         }, DispatcherPriority.Background);
+    }
+
+    /// <summary>Test seam: whether the clip dot's clock runs.</summary>
+    internal bool IsMixClipClockRunning => _mixClipClock.IsEnabled;
+
+    private void SyncMixClipClock()
+    {
+        if (RocksmithMixButton.IsChecked == true && TopLevel.GetTopLevel(this) is not null) _mixClipClock.Start();
+        else _mixClipClock.Stop();
     }
 }

@@ -77,6 +77,10 @@ public sealed class TonelabPipeClient(string pipeName, TonelabTimeouts? timeouts
     public Task<TonelabResult> DumpAsync(string path, CancellationToken ct = default) =>
         RunAsync(TonelabProtocol.Dump(path), _timeouts.ApplyFile, ct, "dumped");
 
+    /// <summary><c>tone state</c>: whether the game plays the last tone it accepted; see <see cref="TonelabToneLoadReports" />.</summary>
+    public Task<TonelabResult> ToneStateAsync(CancellationToken ct = default) =>
+        RunAsync(TonelabToneLoadReports.Command, _timeouts.Command, ct);
+
     public Task<TonelabResult> PerfAsync(bool whileHidden, int framesPerSecond, CancellationToken ct = default) =>
         RunAsync(TonelabProtocol.Perf(whileHidden, framesPerSecond), _timeouts.Command, ct);
 

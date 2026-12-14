@@ -1,5 +1,6 @@
 using DotCharter.Services.Editing.HandShapes;
 using DotCharter.Tests.Services.Editing.Highway;
+using DotCharter.Services.Editing.ChordShapes;
 using static DotCharter.Tests.Services.Editing.HandShapes.ChordHandShapePlannerTests;
 
 namespace DotCharter.Tests.Services.Editing.HandShapes;
@@ -35,7 +36,7 @@ public sealed class HandShapeSuggestionAcceptorTests
         var level = h.Arrangement.Levels[0];
         Pick(level, 0, COpenArpeggio);
         Pick(level, 6, AmAt5);
-        return (h, level, new HandShapeSuggestionAcceptor(h.History, new FakeAppLogger()));
+        return (h, level, new HandShapeSuggestionAcceptor(FixedChordNamingPolicy.Default, h.History, new FakeAppLogger()));
     }
 
     [Fact]
@@ -140,14 +141,14 @@ public sealed class HandShapeSuggestionAcceptorTests
         var (h, level, _) = Chart();
         var first = HandShapeSuggester.Suggest(h.Arrangement, level)[0];
 
-        Assert.False(string.IsNullOrEmpty(HandShapeSuggestionAcceptor.ToPreview(h.Arrangement, first).Name));
+        Assert.False(string.IsNullOrEmpty(HandShapeSuggestionAcceptor.ToPreview(FixedChordNamingPolicy.Default, h.Arrangement, first).Name));
 
         h.Arrangement.ChordTemplates.Add(new ChordTemplate
         {
             Id = 3, Name = "Cadd", Frets = new Dictionary<int, int> { [1] = 3, [2] = 2, [3] = 0, [4] = 1, [5] = 0 }
         });
         var reused = HandShapeSuggester.Suggest(h.Arrangement, level)[0];
-        var preview = HandShapeSuggestionAcceptor.ToPreview(h.Arrangement, reused);
+        var preview = HandShapeSuggestionAcceptor.ToPreview(FixedChordNamingPolicy.Default, h.Arrangement, reused);
         Assert.Equal(("Cadd", 3), (preview.Name, preview.TemplateId));
         Assert.Equal((first.Position, first.EndPosition), (preview.Position, preview.EndPosition));
     }

@@ -142,21 +142,49 @@ share one bounded denominator. Ordinary exact fractions remain exact.
   (`GpImportApplier.DefaultReplacesTempoMap`), because a charted project's map
   is usually synced to the recording by hand. Unticked, or with the map locked
   (`IsBeatMapLocked`, shown as a disabled box with the reason), `project.Beats`
-  stays bit-identical, there is no D110 "tempo from tab" spot and `GpSourceBars`
+  keeps every existing beat bit-identical, there is no D110 "tempo from tab" spot and `GpSourceBars`
   is left alone; key and score metadata are still copied.
   `GpMeterGrid.OntoMeasures` then puts score bar `i` on the map's measure `i`
   (`MeasureGrid`), keeping each position's FRACTION OF THE BAR: where the beats
   per bar differ (6/8 score on a 3/4 map, a bar the user re-barred) the bar's
   notes scale into the map's bar rather than spill over its barline, so every
   later bar still starts on its own downbeat. The map's last measure counts at
-  its signature's length; score bars past it continue beat for beat. Spacing is
-  enforced after the fit, against the kept map. Pinned by `GpImportTempoMapTests`.
+  its signature's length. A kept (unlocked) map with fewer measures than the
+  score has bars first gets measures appended through `TempoMapBeats.AppendMeasures`
+  (the "Add measures at end" path), carrying on the last measure's tempo and time
+  signature, in the import's undo step and named on the status line (#1183); a
+  locked map is not touched, so score bars past it continue beat for beat. Spacing
+  is enforced after the fit, against the kept map. Pinned by `GpImportTempoMapTests`.
+- **Replace measures of the current arrangement** (#1202, `GpImportMode.ReplaceMeasures`,
+  `GpMeasureRange`, counted from 1, both ends included). One chosen track goes through the same
+  `GpMeterGrid.OntoMeasures` fit onto the project's kept map, so score bar N (the PLAYED bar, after
+  repeats unfold) lands on chart measure N; nothing about the tempo map, key or metadata changes.
+  `GpMeasureRangeReplacer` swaps the notes, chords, hand shapes and anchors that START inside the
+  span in the active level, resolves the tab's grips into the chart through
+  `ChordTemplateResolver.ResolveAuthored` (fingering, ghost strings and flags kept), cuts a chart shape
+  that runs into the span and a tab shape that runs out of it at the edge, carries the tab's hand
+  position onto the span's first beat and restores the chart's after it. Link groups, sections, tones
+  and fret-hand mutes are untouched. A range that is empty or past the tab's or the chart's end is
+  refused before the undo step opens. Pinned by `GpMeasureRangeImportTests`.
 - Add-new Guitar Pro imports on the score's beat grid save `dcGpSource` v1
   with written bar IDs, repeat passes, alternate-ending masks, playback block
   edges, and rehearsal marks. `GpDirections` reads GPIF names such as `DaSegno`
   and the equivalent GP5 direction slots. D.C. and D.S. returns play the final
   ending of each repeated block once before an active Fine or Coda exit.
   `GpRepeatUnfoldTests` pins the GP5 and GPIF playback order.
+- Every add-new import records the file it read (`ChartProject.GpSourceFile`, the
+  `file` attribute of `dcGpSource`), for the MCP `get_tab` (#1389, `GpTabReading`). `get_tab` reads that file again on
+  demand for the tab's timing and raw slide flags (#1486): the gpif parser keeps each
+  sound's `Slide` bits in `GpNoteParser.SlideFlags` (copied to `GpImportResult.SlideFlags`),
+  and nothing of it is saved in the project.
+- **Stored tabs (#1642):** an add-new or replace-notes import also copies the file into
+  `<project folder>/.dotcharter/tabs/<id>/` (`Import/GuitarPro/ProjectTabStore.cs`, saved as `dcStoredTabs` by
+  `Parsing/Rscp/RscpStoredTabs.cs`). One `StoredTab` per source file, a `StoredTabVersion` per import, the newest five kept,
+  and a `TabLink` per arrangement, keyed by `Arrangement.Id` (a stable id made on first link, saved as the `id` attribute; an old name link is converted on load) with version and track. `GpImportApplier.KeepTab` stores and links; a re-import leaves
+  `TakeTabOffer()` for the other arrangements still on an older version (`Presentation/Screens/Dialogs/GpTabUpdater.cs`,
+  also the Arrangement menu's Update tab). `get_tab` and `diff_tab` read the stored copy first, then `GpSourceFile`.
+  A `.gp` over 50 MB is stored without its embedded audio; a file still over 50 MB needs the dialog's box ticked. The Tabs
+  list is in the song details (`StoredTabRows`). Save As and the first save copy the folder (`SaveAsMediaReferences`, `ProjectTabStore.CopyTo`); a project never saved keeps its copies in `%TEMP%\DotCharter\pending-tabs` until then. The MCP `importGuitarPro` step stores a copy on apply unless `keepTab:false`.
   Rehearsal marks guide link suggestions
   regardless of the setting that shows them as chart sections.
   `GpSourceMap` checks measure geometry before reusing the saved provenance.
@@ -270,15 +298,18 @@ share one bounded denominator. Ordinary exact fractions remain exact.
   left "New Song" / an empty artist in Song Metadata. gpif reads them in
   `GpMetadataParser.Populate`; the binary path captures them in
   `ReadSongAttributes` → `GpLegacyParseResult`. The import dialog's
-  `ApplyScoreMetadata` (AddNew mode only) copies a NON-EMPTY value onto
+  `ApplyScoreMetadata` (AddNew mode only) FILLS
   `ChartData.SongName`/`Artist`/`AlbumName` — exactly the fields the
-  `.rscp` round-trips, per the field-with-no-writer rule — and an empty one
-  never erases an authored value (GP writes blank strings for unfilled score
-  properties). `Tabber` is the tab author, NOT the chart author: it is parsed
+  `.rscp` round-trips, per the field-with-no-writer rule — only where the
+  chart's field is empty (a song name still at a fresh project's placeholder
+  counts as empty); a value the user set is never replaced (#1320), and an
+  empty score value never erases anything (GP writes blank strings for
+  unfilled score properties). The log line lists the fields filled and kept. `Tabber` is the tab author, NOT the chart author: it is parsed
   but never written to `Charter` (#848; new projects get `DefaultCharterName`, pinned by `GpImportCharterTests`).
   Songsterr is deliberately untouched: its dialog already fills
   the project from the API's song metadata. Pinned by `GpScoreMetadataTests`
-  (both importers) and `GpImportViewModelTests` (the apply rule).
+  (both importers), `GpAddNewImportScoreMetadataTests` and
+  `GpImportViewModelTests` (the apply rule).
 - **Track names are normalized at every READ — `GpTrackNames.Normalize`
   (0.58): whitespace runs collapse to one space, ends trim.** The doubled
   space is IN real files' bytes (the Ave Mujica reference GP5's second track
@@ -361,7 +392,7 @@ share one bounded denominator. Ordinary exact fractions remain exact.
   short origin note N frets below/above the target that slides into it, with the
   target pushed back by a 16th. **N is the owner setting
   `GpImportSettings.SlideInFretDistance` (0.34.1, `AppConfig.
-  GpImportSlideInFretDistance`, the "slide-in distance" General-settings row),
+  ExportSlideInFretDistance`, the "slide-in distance" General-settings row),
   default 2 (Log Charter's choice; EOF uses 1), clamped 1–3 by the materializer**
   — a deliberate divergence from the 0.33 EOF cross-tool baseline, so the
   slide-in origin-fret tests assert the default 2 end-to-end while `distance=1`
@@ -372,6 +403,11 @@ share one bounded denominator. Ordinary exact fractions remain exact.
   direction markers, preserving the note and its mute. A slide-in inside a CHORD
   materializes an origin CHORD of just the sliding strings (a single origin note
   for one string), the shape `ApplyChordGraces` gives a GP5 "sl." chord grace.
+  That origin chord is a NORMAL chord, not split into notes (#1358): the
+  hand-shape pass gives it a find-or-create chord template and its own hand
+  shape, and the target chord keeps its own shape and its link landing. On a
+  tab import only a pick scrape (`GpPickScrape`) is `Chord.SplitIntoNotes`.
+  The GP3-5 binary path reaches the same code through `GpPostProcessor.Run`.
   `MaterializeSlideIns` returns how many it made; `GpImportResult.
   SlideInsMaterialized` carries that per arrangement, because in the chart the
   origin is an ordinary slide and the tab-corpus census has no other way to
@@ -401,6 +437,25 @@ share one bounded denominator. Ordinary exact fractions remain exact.
   chord after single notes, is never linked by it. Pinned by
   `GpTiedBendLinkImportTests`, `GpBendContinuationChordTests`,
   `GpLegacyBendContinuationTests`.
+  **A tie that stays two sounds holds the bend (#1344, gpif AND GP3-5, single
+  notes AND chords)**: `MergeTiedNotes` keeps a written tie as two linked
+  sounds when the halves differ (vibrato, tremolo, harmonic, mute, slide). GP
+  still holds the bent pitch across the tie, so a tied sound with no bend of
+  its own gets the step the sound before it ENDS on, as a point at its start
+  and one at its end (the same points an explicit Full-to-Full hold imports
+  as; `GpBendUtilities.HoldAcrossTie`). A bend released to zero leaves nothing
+  to hold. A chord that stays its own chord does this per string. Pinned by
+  `GpTieHoldsBendImportTests`.
+  **Slides on a tie (`GpTieSlides`, #999, #1346, gpif AND GP3-5, single notes
+  AND chords)**: `MergeTiedNotes` folds a tie into one sound when neither half
+  slides, when both halves carry the same slide (GP copies a slide-out onto both
+  sides), when only the first half has a dead-note marker, or when only the
+  SECOND half has a PITCHED slide or a dead-note marker (the slide moves onto
+  the merged sound: a slide tied across a bar line stays one slide). An
+  UNPITCHED slide-out on the second half only stays two sounds: the held first
+  half links into the second, which slides off, because GP holds the note and
+  slides only at the end. Pinned by `GpTiedSlideOutImportTests` and
+  `GpImportKeepsChordsAndSlidesWholeTests`.
   **Dead-note slide-outs (`GpDeadNoteSlide`, #712)** are fret-hand-muted,
   unpitched slides, with no tap, tremolo, ignore or link-next. GPIF flags 4
   (down) / 8 (up) and GP5 bits 0x04 / 0x08 use the same rule; GP4's discrete
@@ -440,7 +495,11 @@ share one bounded denominator. Ordinary exact fractions remain exact.
   `GpDeadNoteSlideImportTests`, `GpDeadNoteSlideEdgeTests` and
   `GpDeadNoteSlideScopeTests`.
   **A PICK SCRAPE (`GpPickScrape`)** is **tap + tremolo + an unpitched slide
-  (`slideUnpitchTo`) in its direction + ignore**, with **no string mute**.
+  (`slideUnpitchTo`) in its direction + ignore**, with **no string mute**, in
+  every Rocksmith-bound file. Since #1424 the chart holds it as its own mark
+  (`IGuitarSound.PickScrape`, the start fret and the unpitched landing) and
+  `RocksmithMarks` writes the convention at export, so imported tabs export
+  byte for byte as before.
   A multi-string scrape is one `Chord.SplitIntoNotes` chord with `Chord.Ignore`
   and those techniques on every string; a one-string scrape is a note. Export
   projects split chords as individual notes without a chord box or hand shape.
@@ -522,6 +581,16 @@ share one bounded denominator. Ordinary exact fractions remain exact.
   `SngLinkLandingBreakupTests`; the never-expected half by
   `LiveNoteMatcherPickScrapeTests`; the findings by `SplitChordFindingsTests`;
   drawn by `HeadlessPickScrapeRenderTests`.
+  **A note added over a ringing chord (`GpHeldChordTies`, #1193).** Guitar Pro
+  writes it as one beat that repeats the chord's strings as tie destinations and
+  adds the new note, so it looks like a bigger chord. `MergeTiedNotes` folds
+  chords first and resolves such a tie string by string: the held strings extend
+  the earlier chord at its own start, and the beat keeps only the strings struck
+  fresh (one string becomes a single note at its own time). The single-note pass
+  runs after the chords, so a later tie of the added note folds into it. The
+  chord's hand shape then runs to the end of the tie with the grip widened by the
+  added strings, marked ghost on the HAND SHAPE (held, not struck with the chord;
+  owner's rule). Pinned by `GpTiePerStringImportTests`.
   **`GpPostProcessor.RemoveDuplicateSounds` (0.33.2)**: two sounds on ONE string
   at ONE instant are physically impossible and nothing downstream deleted them
   (`ChartSpacingEnforcer` only SHORTENS sustains). A standalone note loses to a
@@ -776,14 +845,17 @@ share one bounded denominator. Ordinary exact fractions remain exact.
   every binary-format tapping passage, and `AdjustSustains` re-derived every
   DESCENDING tapped note into a `PullOff`. `Tap` needs no `tapOriginated`
   exemption for that last one — only a `HammerOn` is ever re-derived, which is
-  why gpif passes that set solely for the LEFT-hand taps it normalises to
-  hammer-ons on purpose. **An authored STACCATO imports as a STRIKE: sustain 0,
-  NO accent** (owner spec). GP3-5: note fx2 bit `0x01` (alphaTab
+  why gpif passes that set solely for the LEFT-hand taps. Those import as their
+  own mark since #1425 (`IGuitarSound.LeftHandTap`, no hammer-on on the note);
+  only the Rocksmith export spells them as hammer-ons (`RocksmithMarks.Hopo`),
+  so its output is what the old normalising import gave. **An authored STACCATO imports as an ACCENTED STRIKE:
+  sustain 0 AND an accent** (owner spec, #1318: Rocksmith has no staccato mark, so a
+  chart spells it as a short accented note; single notes and chord notes alike). GP3-5: note fx2 bit `0x01` (alphaTab
   `Gp3To5Importer.readNoteEffects`); the accents are the note header's `0x40` and
   GP5 `0x02`. gpif: `<Accent>` is a BIT FIELD (alphaTab `GpifParser`/`GpifWriter`):
-  `0x01` staccato, `0x04` heavy accent, `0x08` accent, `0x10` tenuto; only
-  `0x04`/`0x08` accent. Both read UNGATED. A staccato note never takes the
-  short-rest accent below, and a strum run ending on a staccato ends its bar half
+  `0x01` staccato, `0x04` heavy accent, `0x08` accent, `0x10` tenuto; `0x04`/`0x08`
+  accent with their length, `0x01` accents as a strike. Both read UNGATED. A staccato
+  note already carries its accent, so the short-rest rule below skips it, and a strum run ending on a staccato ends its bar half
   the strum's written value after it (`ChordHandShapePlanOptions.EndRunsAtStaccatoStrike`,
   import only). **There is no staccato SETTING** — do not add one to a single
   importer. Pinned by `GpStaccatoImportTests` (both readers, and the bit values
@@ -997,7 +1069,7 @@ share one bounded denominator. Ordinary exact fractions remain exact.
   Two bounds, both measured, both load-bearing: the descend reaches back at most
   `DescendReach` = 3 STRUCK POSITIONS (unbounded, i.e. EOF's own rule, scores
   77.6% — the charter's corrections are more local than EOF's merging), and the
-  merged reach may not exceed `BaseAnchorWidth` = 4, which is what EOF's
+  merged reach may not exceed `HandModel.HandWidth` = 4, which is what EOF's
   `eof_fret_range_tolerances` defaults to across the whole neck. Slide landings
   open their own descendable group; handshape locks close it (a strum re-plants
   the hand, so its root is authored, not derived).
@@ -1065,6 +1137,24 @@ share one bounded denominator. Ordinary exact fractions remain exact.
   because `IsOnBeat` KEEPS exactly those points and nothing then applied them.
   The epsilon is shared with `IsOnBeat` so the two cannot disagree, and it is
   what makes a 3/4 bar's stored `0.333333` land on beat 1 rather than one early.
+  **A `<Linear>true</Linear>` tempo automation glides to the next point** (`GpTempoPoint.IsLinear`,
+  `GpBeatMapBuilder.GlideBpm`, #1476/#1477): the tempo moves in a straight line over the music (quarter
+  notes from the first bar), each beat taking the tempo where it starts, the same glide Tempo map ▸ Tempo
+  ramp writes. A linear LAST point has nothing to glide to and holds. GP3-5 files carry no such flag; a
+  beat's "accel." / "rit." text without the flag is not guessed at. (`GpLinearTempoTests`)
+  **Audio sync points line the map up with the tab's own audio** (`GpSyncPoint`, `GpBeatMapBuilder.AlignToSyncPoints`,
+  #1477): a `SyncPoint` automation names a written bar and its pass (`BarIndex`, `BarOccurrence`) and the frame
+  (44.1 kHz, whatever the file's rate) it starts at in the padded audio; the bar's audio time is
+  `(FrameOffset - FramePadding) / 44.1` ms, as alphaTab reads it. Only when the project's audio IS the tab's
+  (`GpTabAudio.IsProjectAudio`: SHA-1 of the project's audio = the tab's `OriginalFileSha1`, or = the embedded
+  `Content/Assets/...` file) is `GpImportMetadata.UsesTabAudio` set (the import dialog off the UI thread, the MCP
+  `importGuitarPro` step with the project path); then every sync bar starts on its point, the beats between two points
+  keep their share (a ramp stays a ramp), the beats after the last point scale by `OriginalTempo / ModifiedTempo`, and
+  each beat's tempo is read off its spacing. (`GpSyncPointTests`)
+  **Fermatas hold their beat** (`GpFermata`, `GpBeatMapBuilder.FermataStretch`, #1489): `<MasterBar><Fermatas>` is
+  read per unfolded bar (`Offset` in quarter notes, as alphaTab reads it); the beat it falls in lasts `1 + Length`
+  times as long (no length: short 1/4, medium 1/2, long 1), is marked `HasFermata`, and the later beats shift. Guitar
+  Pro's playback (and its audio track) follows fermatas. (`GpFermataImportTests`)
   **The OPENING tempo is `GpBeatMapBuilder.InitialBpm`, never
   `TempoPoints.FirstOrDefault()`.** The list is in PARSE order, not bar order —
   `GpMetadataParser` walks `<Automations>` in document order and fans a repeated
@@ -1082,7 +1172,9 @@ share one bounded denominator. Ordinary exact fractions remain exact.
   gone (owner report, measures 40-41 of a real GP8 file at 220 bpm). RS has no
   staccato mark and the charting convention spells staccato as an **ACCENT**, so
   the setting has two halves that never overlap:
-  **(a) NOTES** — `GpBeatCarry.ObserveStaccatoBeat` accents a note whose
+  **(a) NOTES** — `GpBeatCarry.ObserveStaccatoBeat` accents a note written
+  SHORTER than a quarter (a quarter or longer is a held note that simply ends, owner
+  rule #1318; this is what keeps a quarter slide-out before an eighth rest plain) whose
   following rest run is no longer than the note's own authored value AND no
   longer than a quarter, and only when something sounds again after it (both
   length rules keep a phrase ENDING from reading as staccato). **The decision is
@@ -1119,6 +1211,24 @@ constants), strings are compared by sounding pitch when the string counts differ
 (`TabChartStrings`), and bars the two sides cut differently are compared by time
 (`TabChartBarring`). Nothing in the app calls it; the sources are private (see
 `tools/tab-vs-chart/README.md`).
+
+## Tone changes from Guitar Pro sounds
+
+- **gpif only** (`GpToneChanges`). A track lists its sounds under `Track/Sounds`; each switch is a track
+  automation of type `Sound` whose `Value` is `path;name;User|Factory`. Its `Position` counts QUARTER NOTES from
+  the bar start (real tabs carry `3` and `2.5` in 4/4 bars) — unlike the master track's tempo automations, where
+  the same element is a fraction of the bar (`GpMetadataParser`). A switch in a repeated bar fires on every pass.
+- The parser adds the switches as raw tone changes at their written spot; `GpImporter` places them last, after
+  `GpMeterGrid.ToBeatGrid` and the hand-shape pass, on the import's own beat map: the sound playing at the first
+  note is `ToneBase`; every later switch to a different sound becomes one change a 32nd before the first note at
+  or after it (`ToneChangeNudge.ThirtySecondEarlier`). Switches onto one note keep the last; a switch with no note
+  after it is dropped. When a note sits on the 32nd spot or a phrase/section start lies inside the 32nd, the change
+  goes halfway between that spot and the note. Only the first `ToneSlotPlan.TonesWithoutMod` tones are kept; the
+  rest go in `GpImportResult.DroppedTones` and the add-new status line.
+- The dialog's "Import tone changes" box (`AppConfig.GpImportToneChanges`, remembered on import) shows in add-new
+  only; the merge modes never parse tones. GP3–5 binary tabs are not read for tones: their mix table carries only
+  a MIDI program number, no named sound.
+- Pinned by `GpToneChangeImportTests` (placement, the tone rules reporting nothing) and `ExportBytePinTests`.
 
 ## `Import/` — YouTube, audio + metadata
 
@@ -1200,6 +1310,19 @@ constants), strings are compared by sounding pitch when the string counts differ
   `AudioSpliceAction` (a project snapshot that also reloads the audio both
   ways); at the start `Editing/Maintenance/SilenceSpliceTimeline` moves every
   absolute-ms field (`SilenceSpliceTimelineTests` fails on a new one) and adds
-  to `MainAudioOffsetAdded`. An unsaved session is refused: there is no
+  to `MainAudioOffsetAdded` (a negative lead, from Put the first beat at, cuts the front and subtracts it). An unsaved session is refused: there is no
   project folder to write into. `StemMixerViewModel` rebuilds on
   `CurrentAudioFileName`, which is how the padded stems reach the engine.
+- **Stems separated after an Add silence step follow its undo and redo.** The
+  snapshot only knows the stems it recorded; a set separated later was made from
+  the audio playing then, and its own project's empty stem list would also let
+  the mixer adopt the top of `stems/` again. `ProjectSilencePadder.SwitchSide`
+  keeps such a set and lines it up with the audio the step switches to: an
+  answer it already found (`SpliceStemMemo`), else
+  `IAudioSilenceSplicer.AlignStemsAsync` (a cached set made from that audio,
+  else each stem trimmed with `WavSilencePadder.TryTrim` or padded, written to
+  `stems/aligned-N/`; the originals stay). Until the files exist the old audio
+  and its stems keep playing together, so they never drift. A stem that cannot
+  be lined up stays in the list MUTED and is named on the status rail
+  (`Status_AddSilenceStemsNotAligned`). `AddSilenceSpliceTests` pins both
+  directions, trailing silence and the plain case.

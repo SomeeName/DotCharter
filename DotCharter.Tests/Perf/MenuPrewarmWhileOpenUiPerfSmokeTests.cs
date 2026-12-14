@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Layout;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using DotCharter.UI;
 using DotCharter.UI.ViewModels.Shell;
 using DotCharter.UI.Views.Shell;
@@ -57,17 +56,17 @@ public sealed class MenuPrewarmWhileOpenUiPerfSmokeTests(ITestOutputHelper outpu
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var top = view.TopLevelMenus().Single(m => m.GetType() == menuType);
                 if (!prewarmWhileOpen) MenuFlyoutPrewarmer.Realize(top, Slot);
 
                 top.Open();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(top.IsSubMenuOpen, $"{menuType.Name} did not open");
 
                 // The product's drain step for this menu, landing while it is open.
                 if (prewarmWhileOpen) MenuFlyoutPrewarmer.Realize(top, Slot);
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 // Captured before the checks, so a red run still leaves its picture.
                 Capture(window, $"prewarm-open-{menuType.Name}{(prewarmWhileOpen ? "" : "-prewarm-first")}.png");
@@ -87,7 +86,7 @@ public sealed class MenuPrewarmWhileOpenUiPerfSmokeTests(ITestOutputHelper outpu
                 output.WriteLine($"{menuType.Name} (prewarm {(prewarmWhileOpen ? "while open" : "first")}): "
                     + $"{rows.Count} rows, last bottom {previousBottom:F0}");
                 top.Close();
-                Settle(window);
+                HeadlessSettle.Settle(window);
             }
             finally
             {
@@ -98,16 +97,6 @@ public sealed class MenuPrewarmWhileOpenUiPerfSmokeTests(ITestOutputHelper outpu
     private static MainWindowViewModel Shell() =>
         (App.Services ?? throw new InvalidOperationException("the headless app session did not boot"))
         .GetRequiredService<MainWindowViewModel>();
-
-    private static void Settle(Window window)
-    {
-        for (var round = 0; round < 3; round++)
-        {
-            for (var pass = 0; pass < 3; pass++) window.UpdateLayout();
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-    }
 
     private static void Capture(Window window, string file)
     {

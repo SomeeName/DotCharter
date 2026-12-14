@@ -1,6 +1,6 @@
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using DotCharter.Tone.Audio;
+using DotCharter.Tone.Audio.Midi;
+using DotCharter.Tests.Services.Tempo;
 
 namespace DotCharter.Tests.Services.Audio;
 
@@ -11,27 +11,14 @@ public class NoteLegatoIndexTests
     [InlineData(true, new[] { 5, 4, 3, 2, 1, 0, 6, 7, 8 })]
     public void Instrument_channels_keep_all_supported_strings_independent(bool ample, int[] expected)
     {
-        // This leaf reads only the Ample flag; no constructor, engine or device is needed.
-        var service = (JuceAudioPlaybackService)RuntimeHelpers.GetUninitializedObject(typeof(JuceAudioPlaybackService));
-        typeof(JuceAudioPlaybackService).GetField("_instrumentIsAmpleGuitar", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(service, ample);
-        var channelFor = typeof(JuceAudioPlaybackService).GetMethod("StringChannelForInstrument",
-            BindingFlags.Instance | BindingFlags.NonPublic)!;
         var channels = Enumerable.Range(0, StandardOpenStrings.MaxStringCount)
-            .Select(s => (int)channelFor.Invoke(service, [s])!).ToArray();
+            .Select(s => ChartMidiPreview.StringChannelForInstrument(s, ample)).ToArray();
 
         Assert.Equal(expected, channels);
         Assert.Equal(StandardOpenStrings.MaxStringCount, channels.Distinct().Count());
     }
 
-    private static List<BeatMarker> BuildBeats(int count, double bpm = 120.0)
-    {
-        var beats = new List<BeatMarker>();
-        var msPerBeat = 60000.0 / bpm;
-        for (var i = 0; i < count; i++)
-            beats.Add(new BeatMarker { Time = i * msPerBeat, Bpm = bpm });
-        return beats;
-    }
+    private static List<BeatMarker> BuildBeats(int count, double bpm = 120.0) => BeatGridFixtures.Even(count, bpm);
 
     private static GuitarNote NoteAt(int stringIndex, int beat) => new()
     {

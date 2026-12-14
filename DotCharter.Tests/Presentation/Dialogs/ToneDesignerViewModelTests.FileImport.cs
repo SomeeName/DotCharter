@@ -135,7 +135,7 @@ public sealed partial class ToneDesignerViewModelTests
     }
 
     [Fact]
-    public async Task FromToneRig_AcceptAddsANewToneInAFreeSlot_AsOneUndoStep()
+    public async Task FromToneRig_AcceptAddsANewTone_TickedForTheArrangement_AsOneUndoStep()
     {
         var project = CreateProject();
         project.ToneDefinitions.Add(AuthoredTone("clean", "Clean"));
@@ -154,7 +154,8 @@ public sealed partial class ToneDesignerViewModelTests
         var added = Assert.Single(project.ToneDefinitions, t => t.Key == RigToneImport.NewKeyStem);
         Assert.True(RsToneJsonParser.TryParse(added.Json, out var tone));
         Assert.True(DotCharter.Services.Ai.Generate.RsToneCatalogValidation.IsValid(tone, RsGearCatalog.Shared));
-        Assert.Equal(RigToneImport.NewKeyStem, project.Arrangements[0].ToneC);
+        Assert.Contains(RigToneImport.NewKeyStem, project.Arrangements[0].ToneNames);
+        Assert.Equal("", project.Arrangements[0].ToneC);
         Assert.Contains(RigToneImport.NewKeyStem, vm.ImportStatus);
 
         harness.History.Undo();

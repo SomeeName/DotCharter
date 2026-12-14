@@ -7,9 +7,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DotCharter.UI;
 
-public partial class App
+internal static class AppGameplayServices
 {
-    private static void AddGameplayServices(IServiceCollection services)
+    internal static void AddGameplayServices(IServiceCollection services)
     {
         services.AddSingleton<DotCharter.Services.Gameplay.Profiles.IPlayerProfileService>(sp =>
             new DotCharter.Services.Gameplay.Profiles.PlayerProfileService(

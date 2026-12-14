@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Presentation.Fakes.Dialogs;
 using DotCharter.UI.Views.Dialogs;
@@ -34,7 +33,7 @@ public sealed class SongNamesDialogsUiPerfSmokeTests
                 plain.ShowSortFields = true;
                 plainView.DataContext = null;
                 plainView.DataContext = plain;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertRowMeasured(plainView, "Inspector_Project_JapaneseArtist");
                 AssertRowMeasured(plainView, "Inspector_Project_JapaneseSong");
                 AssertRowMeasured(plainView, "Dialog_ArtistSort");
@@ -99,7 +98,7 @@ public sealed class SongNamesDialogsUiPerfSmokeTests
         window.Show();
         try
         {
-            Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, capture);
 
             // The Japanese, sort and DLC fields sit behind ONE collapsed "Advanced" expander.
@@ -107,7 +106,7 @@ public sealed class SongNamesDialogsUiPerfSmokeTests
             Assert.False(advanced.IsExpanded, "the Advanced expander starts open");
             Assert.DoesNotContain(view.GetVisualDescendants().OfType<Control>(), c => c.Name == "ShowJapaneseFields" && c.IsEffectivelyVisible);
             advanced.IsExpanded = true;
-            Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, capture + "-advanced");
             check(window);
         }
@@ -145,13 +144,4 @@ public sealed class SongNamesDialogsUiPerfSmokeTests
     }
 
     private static string LocalizedLabel(string key) => DotCharter.Localization.LocalizationService.Instance[key];
-
-    private static void Settle(Window window)
-    {
-        for (var pass = 0; pass < 3; pass++)
-        {
-            Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-            window.UpdateLayout();
-        }
-    }
 }

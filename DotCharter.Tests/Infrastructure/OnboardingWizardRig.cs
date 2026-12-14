@@ -91,6 +91,17 @@ internal sealed class OnboardingWizardRig
         AudioSettings.OutputCountProbe.GetAwaiter().GetResult();
     }
 
+    /// <summary>
+    ///     The footer button (<c>PrimaryCommand</c>) pressed once, then the audio probe settled:
+    ///     a bare press from the Audio page ran <c>Save</c> on the test thread while the probe's
+    ///     landing rebaselined on the pool (issue 1251).
+    /// </summary>
+    public void PressPrimary()
+    {
+        Vm.PrimaryCommand.Execute(null);
+        SettleAudioProbe();
+    }
+
     /// <summary>The rig's stand-in UI thread. Read collections the audio probe
     /// rebuilds through <see cref="InlineDispatcher.Read{T}" />.</summary>
     public InlineDispatcher Ui { get; } = new();

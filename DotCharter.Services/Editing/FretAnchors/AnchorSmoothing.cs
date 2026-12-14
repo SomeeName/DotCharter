@@ -69,10 +69,6 @@ internal static class AnchorSmoothing
     /// </summary>
     internal const int PullBackRun = 2;
 
-    // The four-fret box a pulled-back anchor must cover (EOF's flat tolerance,
-    // the walk's BaseAnchorWidth).
-    private const int HandWidth = 4;
-
     // How far above a lower anchor a folded higher one may sit: the ring finger.
     private const int RingReach = 2;
 
@@ -176,7 +172,7 @@ internal static class AnchorSmoothing
                 if (minFret <= a.AnchorFret) break;
                 var newLow = Math.Min(low, minFret);
                 var high = Math.Max(spanHi, struck.MaxFretAt(i));
-                if (high - newLow + 1 > HandWidth) break;
+                if (high - newLow + 1 > HandModel.HandWidth) break;
                 if (struck.HardRootAt(i) is { } hard && hard != newLow) break;
                 start = i;
                 low = newLow;

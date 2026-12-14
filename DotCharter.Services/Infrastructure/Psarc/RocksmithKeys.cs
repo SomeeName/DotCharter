@@ -20,6 +20,8 @@ namespace DotCharter.Services.Infrastructure.Psarc;
 public static class RocksmithKeys
 {
     private static readonly AsyncLocal<Func<RocksmithKeysConfig?>?> TestScope = new();
+    private static readonly AsyncLocal<Func<bool>?> RemovedTestScope = new();
+    private static volatile Func<bool>? _removedSource;
     private static readonly Lock Sync = new();
     private static volatile Func<RocksmithKeysConfig?>? _source;
     private static bool _pinned;
@@ -37,6 +39,13 @@ public static class RocksmithKeys
     /// <summary>Why a configured value was not used (field names only, never key
     /// content); null when every value is empty or well-formed. For the log only.</summary>
     public static string? LoadProblem => Loaded.Problem;
+
+    /// <summary>
+    ///     Whether there are no keys now although the user had set them before (the
+    ///     fingerprint record, <see cref="IConfigurationService.RocksmithKeysRemoved" />).
+    ///     A refused encrypted package then says that, not just "can't be read".
+    /// </summary>
+    public static bool WereRemoved => Current == null && ((RemovedTestScope.Value ?? _removedSource)?.Invoke() ?? false);
 
     private static LoadedKeys Loaded
     {
@@ -62,6 +71,7 @@ public static class RocksmithKeys
         {
             if (_pinned) return;
             _source = SourceFor(configuration);
+            _removedSource = () => configuration.RocksmithKeysRemoved;
             _last = null;
         }
     }
@@ -86,6 +96,15 @@ public static class RocksmithKeys
     /// async flow. Dispose to restore.</summary>
     internal static IDisposable UseConfigurationForTesting(IConfigurationService configuration) =>
         UseSourceForTesting(SourceFor(configuration));
+
+    /// <summary>Test-only: what <see cref="WereRemoved" /> reads for the calling async
+    /// flow. Dispose to restore.</summary>
+    internal static IDisposable UseRemovedForTesting(bool removed)
+    {
+        var previous = RemovedTestScope.Value;
+        RemovedTestScope.Value = () => removed;
+        return new RemovedScope(previous);
+    }
 
     private static IDisposable UseSourceForTesting(Func<RocksmithKeysConfig?> source)
     {
@@ -120,6 +139,11 @@ public static class RocksmithKeys
     private sealed class Scope(Func<RocksmithKeysConfig?>? previous) : IDisposable
     {
         public void Dispose() => TestScope.Value = previous;
+    }
+
+    private sealed class RemovedScope(Func<bool>? previous) : IDisposable
+    {
+        public void Dispose() => RemovedTestScope.Value = previous;
     }
 }
 

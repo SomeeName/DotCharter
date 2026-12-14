@@ -62,6 +62,17 @@ public static class TonelabBootGate
         return stage;
     }
 
+    /// <summary>How many of the log's last lines a boot that ended early copies into DotCharter's log.</summary>
+    public const int TailLines = 20;
+
+    /// <summary>The last <paramref name="lines" /> non-empty lines of <paramref name="logText" />, joined by newlines; empty when there is no text.</summary>
+    public static string Tail(string? logText, int lines = TailLines)
+    {
+        if (string.IsNullOrEmpty(logText)) return "";
+        var all = logText.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => line.Length > 0).ToList();
+        return string.Join("\n", all.Skip(Math.Max(0, all.Count - lines)));
+    }
+
     /// <summary>The log's text, opened shared (the game keeps writing it); null when it is not there or cannot be read.</summary>
     public static string? ReadShared(string path)
     {

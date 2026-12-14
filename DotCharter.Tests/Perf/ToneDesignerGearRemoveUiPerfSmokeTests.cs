@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Dialogs;
@@ -31,7 +30,7 @@ public sealed class ToneDesignerGearRemoveUiPerfSmokeTests
             Assert.False(slot.HasGear, $"the slot still holds {slot.SelectedOption.DisplayName}");
             Assert.DoesNotContain("Rack_StudioPlate", project.ToneDefinitions[0].Json, StringComparison.Ordinal);
             host.CloseTop();
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.DoesNotContain("Rack_StudioPlate", project.ToneDefinitions[0].Json, StringComparison.Ordinal);
         });
 
@@ -46,12 +45,12 @@ public sealed class ToneDesignerGearRemoveUiPerfSmokeTests
             var away = new Point(window.Bounds.Width - 2, window.Bounds.Height - 2);
             window.MouseMove(away);
             window.MouseUp(away, MouseButton.Left);
-            Settle(window);
+            HeadlessSettle.Settle(window);
 
             Assert.True(slot.HasGear, "a press dragged off the row still removed the reverb");
             Assert.Contains("Rack_StudioPlate", project.ToneDefinitions[0].Json, StringComparison.Ordinal);
             host.CloseTop();
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Contains("Rack_StudioPlate", project.ToneDefinitions[0].Json, StringComparison.Ordinal);
         });
 
@@ -66,19 +65,19 @@ public sealed class ToneDesignerGearRemoveUiPerfSmokeTests
             SurfaceShowRewarmUiPerfSmokeTests.WithDialogHost(provider, (host, window) =>
             {
                 _ = host.ShowAsync<IToneDesignerScreen, bool>();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var view = host.OpenViews[^1];
                 var vm = Assert.IsType<ToneDesignerViewModel>(view.DataContext);
                 var slot = vm.Editor.GearSlots.Single(s => s.SelectedOption.Gear?.Key == "Rack_StudioPlate");
                 vm.Editor.SelectedGearSlot = slot;
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 var picker = view.GetVisualDescendants().OfType<DeferredChoiceBox>().Single(c => c.IsEffectivelyVisible);
                 Assert.True(picker.Bounds.Width > 1 && picker.Bounds.Height > 1, $"the picker laid out {picker.Bounds}");
                 var point = picker.TranslatePoint(new Point(20, picker.Bounds.Height / 2), window)!.Value;
                 window.MouseDown(point, MouseButton.Left);
                 window.MouseUp(point, MouseButton.Left);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(picker.IsOpen, "the click did not open the list");
                 act(window, picker, slot, project, host);
             });
@@ -87,7 +86,7 @@ public sealed class ToneDesignerGearRemoveUiPerfSmokeTests
     private static ListBoxItem OpenListRow(Window window, DeferredChoiceBox picker)
     {
         picker.List!.ScrollIntoView(0);
-        Settle(window);
+        HeadlessSettle.Settle(window);
         return picker.List.GetVisualDescendants().OfType<ListBoxItem>()
             .First(i => i.DataContext is ChoiceRow { Choice: ToneGearOption { Gear: null } });
     }
@@ -102,16 +101,9 @@ public sealed class ToneDesignerGearRemoveUiPerfSmokeTests
     private static void Remove(Window window, DeferredChoiceBox picker, string gesture, string emptyName)
     {
         if (gesture != "click-empty-row") window.KeyTextInput(emptyName);
-        Settle(window);
+        HeadlessSettle.Settle(window);
         if (gesture == "type-empty-enter") window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         else Click(window, OpenListRow(window, picker));
-        Settle(window);
-    }
-
-    private static void Settle(Window window)
-    {
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
-        Dispatcher.UIThread.RunJobs();
+        HeadlessSettle.Settle(window);
     }
 }

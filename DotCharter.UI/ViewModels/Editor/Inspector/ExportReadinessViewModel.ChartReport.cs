@@ -78,7 +78,7 @@ public sealed partial class ExportReadinessViewModel
         _reporter = reporter;
         _ui = ui;
         _logger = logger;
-        ProjectFindings = new ProjectFindingsList(_localization, _projectState, () => _chartEditor.ActiveArrangement,
+        ProjectFindings = new ProjectFindingsList(_localization, _projectState, _chartEditor.ChordNaming, () => _chartEditor.ActiveArrangement,
             arrangement => _chartEditor.ActiveArrangement = arrangement);
     }
 

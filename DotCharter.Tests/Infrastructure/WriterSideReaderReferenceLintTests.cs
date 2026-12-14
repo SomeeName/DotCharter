@@ -42,10 +42,10 @@ public sealed class WriterSideReaderReferenceLintTests
         var scanned = 0;
         foreach (var folder in WriterFolders)
         {
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(root, folder), "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(Path.Combine(root, folder), "*.cs", SearchOption.AllDirectories))
             {
                 scanned++;
-                offenders.AddRange(Offenders(Path.GetRelativePath(root, file), File.ReadAllText(file)));
+                offenders.AddRange(Offenders(Path.GetRelativePath(root, file), RepoSnapshot.ReadAllText(file)));
             }
         }
 

@@ -34,7 +34,7 @@ public static class ChartTimelineDescription
         var total = selection.SelectedNotes.Count + selection.SelectedChords.Count +
                     selection.SelectedHandShapes.Count + selection.SelectedAnchors.Count +
                     selection.SelectedEventPoints.Count + selection.SelectedTones.Count +
-                    (selection.SelectedLyric is null ? 0 : 1);
+                    Math.Max(selection.SelectedLyrics.Count, selection.SelectedLyric is null ? 0 : 1);
         if (total == 0) return loc["Inspector_Selection_None"];
         if (total > 1) return DescribeMany(selection, total, beats, loc);
 
@@ -102,6 +102,8 @@ public static class ChartTimelineDescription
         };
         if (chord.IsFullyMuted() || chord.IsPalmMuted()) parts.Add(loc["Pattern_Technique_Mute"]);
         if (chord.Accent) parts.Add(loc["Pattern_Technique_Accent"]);
+        if (chord.Staccato) parts.Add(loc["Technique_Staccato"]);
+        if (chord.ChordNotes.Any(cn => cn.PickScrape)) parts.Add(loc["Technique_PickScrape"]);
         return Join(loc, [.. parts]);
     }
 
@@ -122,6 +124,11 @@ public static class ChartTimelineDescription
         if (note.Tremolo) parts.Add(loc["Pattern_Technique_Tremolo"]);
         if (note.Mute != MuteType.None) parts.Add(loc["Pattern_Technique_Mute"]);
         if (note.Accent) parts.Add(loc["Pattern_Technique_Accent"]);
+        if (note.Staccato) parts.Add(loc["Technique_Staccato"]);
+        if (note.PickScrape) parts.Add(loc["Technique_PickScrape"]);
+        if (note.SlideIn != SlideInDirection.None)
+            parts.Add(loc[note.SlideIn == SlideInDirection.FromBelow ? "Technique_SlideIn_Below" : "Technique_SlideIn_Above"]);
+        if (note.LeftHandTap) parts.Add(loc["Technique_LeftHandTap"]);
         return Join(loc, [.. parts]);
     }
 

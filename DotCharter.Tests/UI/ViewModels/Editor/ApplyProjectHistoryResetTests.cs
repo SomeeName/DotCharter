@@ -1,6 +1,7 @@
 using DotCharter.Services.Editing.Selection;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -17,7 +18,7 @@ namespace DotCharter.Tests.UI.ViewModels.Editor;
 ///     action's captured before/after state — was pinned for the session.
 ///     <para>
 ///         The flag is deliberately opt-IN, not automatic: <c>ApplyProject</c> is also
-///         called from inside an undoable action (ChartMaintenanceService's snapshot
+///         called from inside an undoable action (TestMaintenance's snapshot
 ///         restore), where clearing the history would destroy the very stack being
 ///         replayed.
 ///     </para>
@@ -40,7 +41,7 @@ public sealed class ApplyProjectHistoryResetTests
     [Fact]
     public void An_in_place_graph_swap_keeps_the_undo_stack()
     {
-        // ChartMaintenanceService.RestoreProjectSnapshot swaps the graph from INSIDE an
+        // ChartSnapshotUndo.RestoreProjectSnapshot swaps the graph from INSIDE an
         // undoable action. Clearing here would destroy the stack mid-replay.
         var h = new Harness();
         h.PushAnEdit();
@@ -119,7 +120,7 @@ public sealed class ApplyProjectHistoryResetTests
 
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), State, config, FakeLocalization.KeysOnly());
             var trackContexts = new TrackContextRegistry(State, Selection);
-            Editor = new ChartEditorViewModel(State, transport, History, Selection, tempo, trackContexts, FakeLocalization.KeysOnly());
+            Editor = new ChartEditorViewModel(State, transport, History, Selection, tempo, trackContexts, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         }
 
         public ProjectState State { get; } = new();

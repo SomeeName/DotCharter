@@ -101,6 +101,23 @@ public sealed class WavSilencePadderTests : IDisposable
     }
 
     [Fact]
+    public void Trimming_what_was_padded_gives_back_the_original_file()
+    {
+        var samples = Samples(4 * 100);
+        var original = Wav(1000, 2, 16, samples, listBefore: true, listAfter: true);
+        var source = Write("a.wav", original);
+        var padded = Path.Combine(_dir, "a-silence1.wav");
+        var trimmed = Path.Combine(_dir, "a-trimmed.wav");
+
+        Assert.True(WavSilencePadder.TryPad(source, padded, 0.5, 0.25));
+        Assert.True(WavSilencePadder.TryTrim(padded, trimmed, 0.5, 0.25));
+
+        Assert.Equal(original, File.ReadAllBytes(trimmed));
+        Assert.False(WavSilencePadder.TryTrim(source, Path.Combine(_dir, "nothing-left.wav"), 0.05, 0.05));
+        Assert.False(File.Exists(Path.Combine(_dir, "nothing-left.wav")));
+    }
+
+    [Fact]
     public void An_odd_frame_size_keeps_the_RIFF_word_alignment()
     {
         // Mono 24-bit: three bytes a frame, so the data chunk can be odd and needs its pad byte.

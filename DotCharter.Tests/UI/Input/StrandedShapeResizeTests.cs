@@ -1,6 +1,6 @@
 using DotCharter.Services.Editing.Fingering;
 using DotCharter.UI.Input;
-using DotCharter.UI.Input.Actions;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.Input;
 
@@ -104,7 +104,7 @@ public sealed class StrandedShapeResizeTests
         next.EndPosition = new FractionalPosition(end);
         List<ResizeHandShapesAction.GripRewrite> grips = [];
         List<ChordTemplate> minted = [];
-        TimelineWheelAdjuster.RebuildGrips(new FingeringGenerationService(), _arrangement, true,
+        TimelineWheelAdjuster.RebuildGrips(FixedChordNamingPolicy.Default, new FingeringGenerationService(), _arrangement, true,
             Level.Notes, Level.Chords, Level.HandShapes, [bar], [next], grips, minted);
         return TimelineWheelAdjuster.BuildResize(Level.HandShapes, _arrangement, [bar], [old], [next], grips, minted,
             null);

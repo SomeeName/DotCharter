@@ -1,0 +1,240 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:conv="using:DotCharter.UI.Converters"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:part="using:DotCharter.UI.Views.Editor.InspectorV2"
+             xmlns:ctl="using:DotCharter.UI.Controls"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3DenseView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- Layouts C and D on the bottom dock: every string on one row (its fret, finger, ghost, mute, HOPO, harmonic and
+         flags), lines continuing under the fret column when the panel is narrow; then the board (C, beside the table
+         when there is room) or the whole-chord panel with its bends (D, beside, with the board below while it fits),
+         the icon legend and the Frets / Name line (C ends it with the Bends picker). -->
+    <StackPanel x:Name="V3Dense" Spacing="6">
+        <v3:InspectorV3WrapRow x:Name="V3DenseTop" ItemSpacing="12" LineSpacing="8">
+            <StackPanel x:Name="V3DenseTable" Spacing="3" VerticalAlignment="Top">
+                <Grid x:Name="V3DenseHead" ColumnDefinitions="44,*">
+                    <TextBlock Text="{localization:Loc InspectorV2_Column_String}" Foreground="{DynamicResource V3Muted}" FontSize="{StaticResource V3Size11}"
+                               VerticalAlignment="Top" />
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding DenseColumns, Converter={x:Static part:InspectorDenseRules.HeadOf}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel ItemSpacing="4" LineSpacing="2" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.DataTemplates>
+                            <DataTemplate DataType="part:DenseHeadCore">
+                                <StackPanel Orientation="Horizontal" Spacing="4" Height="14">
+                                    <Panel Width="32" IsVisible="{Binding $parent[v3view:InspectorV3DenseView].ShowsPitch}" />
+                                    <TextBlock Width="58" Text="{localization:Loc InspectorV2_Column_Fret}" TextAlignment="Center" Foreground="{DynamicResource V3Muted}"
+                                               FontSize="{StaticResource V3Size11}" />
+                                    <TextBlock Width="{Binding $parent[v3view:InspectorV3DenseView].FingerWidth}" Text="{localization:Loc InspectorV2_Column_Finger}"
+                                               TextAlignment="Center" Foreground="{DynamicResource V3Muted}" FontSize="{StaticResource V3Size11}" />
+                                    <Panel Width="20" IsVisible="{Binding $parent[UserControl].((v2:InspectorSoundViewModel)DataContext).IsChord}" Background="Transparent"
+                                           ToolTip.Tip="{localization:Loc InspectorV2_Column_Ghost}">
+                                        <Ellipse Width="10" Height="10" Fill="{DynamicResource V3Muted}" Opacity="0.6" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Panel>
+                                </StackPanel>
+                            </DataTemplate>
+                            <DataTemplate DataType="v2:SoundColumn">
+                                <TextBlock Text="{Binding Caption}" Height="14" TextAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource V3Muted}"
+                                           FontSize="{StaticResource V3Size11}">
+                                    <TextBlock.Width>
+                                        <MultiBinding Converter="{x:Static part:InspectorDenseRules.ColumnWidth}">
+                                            <Binding Path="Field" />
+                                            <Binding Path="$parent[v3view:InspectorV3DenseView].IsHybrid" />
+                                        </MultiBinding>
+                                    </TextBlock.Width>
+                                </TextBlock>
+                            </DataTemplate>
+                            <DataTemplate DataType="part:DenseHeadFlags">
+                                <ItemsControl ItemsSource="{Binding Columns}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="v2:SoundColumn">
+                                            <Panel Width="{Binding $parent[v3view:InspectorV3DenseView].FlagWidth}" Height="14" Background="Transparent"
+                                                   ToolTip.Tip="{Binding Caption}" AutomationProperties.Name="{Binding Caption}">
+                                                <ctl:InspectorTechniqueGlyph Glyph="{Binding Glyph}" Width="14" Height="14" Foreground="{DynamicResource V3Muted}" />
+                                            </Panel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DataTemplate>
+                        </ItemsControl.DataTemplates>
+                    </ItemsControl>
+                </Grid>
+                <ItemsControl x:Name="V3DenseRows" ItemsSource="{Binding Columns}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Spacing="3" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="v2:SoundStringRow">
+                            <Border CornerRadius="4" IsVisible="{Binding IsShown}" BorderBrush="{DynamicResource V3Line}" MinHeight="{Binding $parent[v3view:InspectorV3DenseView].RowHeight}"
+                                    BorderThickness="{Binding $parent[v3view:InspectorV3DenseView].RowRule}" Padding="{Binding $parent[v3view:InspectorV3DenseView].RowPad}">
+                                <Grid ColumnDefinitions="44,*">
+                                    <Border Grid.ColumnSpan="2" Background="{DynamicResource V3Pick}" CornerRadius="4" IsVisible="{Binding IsFocused}" />
+                                    <Button Theme="{StaticResource V3Button}" Classes="dn" VerticalAlignment="Top" Command="{Binding SelectCommand}" CommandParameter="{Binding Index}"
+                                            AutomationProperties.Name="{Binding Label}" ToolTip.Tip="{localization:Loc InspectorV2_PickStringTip}">
+                                        <TextBlock Text="{Binding Caption}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold">
+                                            <TextBlock.Foreground>
+                                                <MultiBinding Converter="{x:Static conv:StringBrushConverter.Instance}">
+                                                    <Binding Path="Index" />
+                                                    <Binding Path="$parent[UserControl].((v2:InspectorSoundViewModel)DataContext).Board.Colors" />
+                                                </MultiBinding>
+                                            </TextBlock.Foreground>
+                                        </TextBlock>
+                                    </Button>
+                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Converter={x:Static part:InspectorDenseRules.LineOf}}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel ItemSpacing="4" LineSpacing="2" /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.DataTemplates>
+                                            <DataTemplate DataType="part:DenseCore">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <TextBlock Width="32" Text="{Binding Row.Pitch}" FontFamily="{StaticResource FireFontMono}" Foreground="{DynamicResource V3Muted}"
+                                                               VerticalAlignment="Center" IsVisible="{Binding $parent[v3view:InspectorV3DenseView].ShowsPitch}" />
+                                                    <Border Theme="{StaticResource V3Well}" Classes="V3Well" Height="22" Width="58" Padding="0" Classes.unpl="{Binding !Row.IsPlayed}"
+                                                            Classes.bad="{Binding Row.IsFlagged}">
+                                                        <Grid ColumnDefinitions="17,*,17">
+                                                            <Button Theme="{StaticResource V3Button}" Classes="stm" Content="−" Command="{Binding Row.FretDown.Command, FallbackValue={x:Null}}"
+                                                                    CommandParameter="{Binding Row.FretDown.Pick, FallbackValue={x:Null}}"
+                                                                    AutomationProperties.Name="{Binding Row.FretDown.Name, FallbackValue=''}" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding Row.FretText}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold"
+                                                                       HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                                <TextBlock.IsVisible>
+                                                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                                        <Binding Path="Row.IsPlayed" />
+                                                                        <Binding Path="!Row.IsStaged" />
+                                                                    </MultiBinding>
+                                                                </TextBlock.IsVisible>
+                                                            </TextBlock>
+                                                            <TextBlock Grid.Column="1" Text="{Binding Row.FretText}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold"
+                                                                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource V3Staged}">
+                                                                <TextBlock.IsVisible>
+                                                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                                        <Binding Path="Row.IsPlayed" />
+                                                                        <Binding Path="Row.IsStaged" />
+                                                                    </MultiBinding>
+                                                                </TextBlock.IsVisible>
+                                                            </TextBlock>
+                                                            <TextBlock Grid.Column="1" Text="–" FontFamily="{StaticResource FireFontMono}" Opacity="0.7"
+                                                                       Foreground="{DynamicResource V3Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Row.IsPlayed}" />
+                                                            <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="stm" Content="+" Command="{Binding Row.FretUp.Command, FallbackValue={x:Null}}"
+                                                                    CommandParameter="{Binding Row.FretUp.Pick, FallbackValue={x:Null}}"
+                                                                    AutomationProperties.Name="{Binding Row.FretUp.Name, FallbackValue=''}" />
+                                                        </Grid>
+                                                    </Border>
+                                                    <Border Theme="{StaticResource V3Well}" Classes="V3Well" Height="22" Padding="0" Width="{Binding $parent[v3view:InspectorV3DenseView].FingerWidth}"
+                                                            Classes.bad="{Binding Row.IsFlagged}">
+                                                        <ItemsControl ItemsSource="{Binding Row.Cells, Converter={x:Static part:InspectorDenseRules.FingerOf}}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="v2:SoundCell">
+                                                                    <Button Theme="{StaticResource V3Button}" Classes="mini" Classes.on="{Binding IsSelected}" Classes.none="{Binding IsNone}"
+                                                                            Content="{Binding Text}" Command="{Binding Command}" CommandParameter="{Binding Pick}"
+                                                                            AutomationProperties.Name="{Binding Name}" />
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </Border>
+                                                    <Button Theme="{StaticResource V3Button}" Classes="fl" Classes.on="{Binding Row.IsGhost}" IsEnabled="{Binding Row.CanGhost}"
+                                                            IsVisible="{Binding $parent[UserControl].((v2:InspectorSoundViewModel)DataContext).IsChord}"
+                                                            Command="{Binding Row.GhostCommand}" CommandParameter="{Binding Row.Index}"
+                                                            AutomationProperties.Name="{Binding Row.GhostName}" ToolTip.Tip="{Binding Row.GhostName}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                            <DataTemplate DataType="v2:SoundCellGroup">
+                                                <Panel>
+                                                    <Panel.Width>
+                                                        <MultiBinding Converter="{x:Static part:InspectorDenseRules.ColumnWidth}">
+                                                            <Binding Path="Field" />
+                                                            <Binding Path="$parent[v3view:InspectorV3DenseView].IsHybrid" />
+                                                        </MultiBinding>
+                                                    </Panel.Width>
+                                                    <!-- The slide target: − value +, "—" for no slide. -->
+                                                    <Border Theme="{StaticResource V3Well}" Classes="V3Well" Height="22" Padding="0" IsVisible="{Binding IsStepper}">
+                                                        <Grid ColumnDefinitions="17,*,17">
+                                                            <Button Theme="{StaticResource V3Button}" Classes="stm" Content="−" Command="{Binding First.Command}"
+                                                                    CommandParameter="{Binding First.Pick}" AutomationProperties.Name="{Binding First.Name}"
+                                                                    ToolTip.Tip="{Binding First.Name}" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding Text}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold"
+                                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="stm" Content="+" Command="{Binding Second.Command}"
+                                                                    CommandParameter="{Binding Second.Pick}" AutomationProperties.Name="{Binding Second.Name}"
+                                                                    ToolTip.Tip="{Binding Second.Name}" />
+                                                        </Grid>
+                                                    </Border>
+                                                    <Border Theme="{StaticResource V3Well}" Classes="V3Well" Height="22" Padding="0" IsVisible="{Binding !IsStepper}">
+                                                        <ItemsControl ItemsSource="{Binding Cells}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="v2:SoundCell">
+                                                                    <Button Theme="{StaticResource V3Button}" Classes="mini" Classes.on="{Binding IsSelected}" Classes.none="{Binding IsNone}"
+                                                                            Command="{Binding Command}" CommandParameter="{Binding Pick}"
+                                                                            AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding Name}">
+                                                                        <Panel>
+                                                                            <TextBlock Text="{Binding Text}" IsVisible="{Binding !HasGlyph}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                            <ctl:InspectorTechniqueGlyph Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" Width="14" Height="14" />
+                                                                        </Panel>
+                                                                    </Button>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </Border>
+                                                </Panel>
+                                            </DataTemplate>
+                                            <DataTemplate DataType="part:DenseFlags">
+                                                <ItemsControl ItemsSource="{Binding Flags}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="v2:SoundCellGroup">
+                                                            <Button Theme="{StaticResource V3Button}" Classes="fl" Classes.on="{Binding First.IsSelected}"
+                                                                    Width="{Binding $parent[v3view:InspectorV3DenseView].FlagWidth}"
+                                                                    Command="{Binding First.Command}" CommandParameter="{Binding First.Pick}"
+                                                                    AutomationProperties.Name="{Binding First.Name}" ToolTip.Tip="{Binding First.Name}">
+                                                                <ctl:InspectorTechniqueGlyph Glyph="{Binding First.Glyph}" Width="14" Height="14" />
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </DataTemplate>
+                                        </ItemsControl.DataTemplates>
+                                    </ItemsControl>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+            <ContentControl x:Name="V3DenseRight" VerticalAlignment="Top" />
+        </v3:InspectorV3WrapRow>
+        <ContentControl x:Name="V3DenseFlat" />
+        <ItemsControl x:Name="V3DenseLegend" ItemsSource="{Binding Legend}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="2" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="v2:SoundColumn">
+                    <StackPanel Orientation="Horizontal" Spacing="3">
+                        <ctl:InspectorTechniqueGlyph Glyph="{Binding Glyph}" Width="12" Height="12" Foreground="{DynamicResource V3Muted}" />
+                        <TextBlock Text="{Binding Caption}" Foreground="{DynamicResource V3Muted}" FontSize="{StaticResource V3Size11}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ContentControl x:Name="V3DenseBelow" />
+        <ContentControl x:Name="V3DenseFoot" />
+    </StackPanel>
+</UserControl>

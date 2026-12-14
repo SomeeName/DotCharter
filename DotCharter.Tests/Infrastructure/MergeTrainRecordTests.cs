@@ -177,6 +177,8 @@ public sealed class MergeTrainRecordTests : IDisposable
             $global:Calls = @(); $global:Landings = 0; $global:Precleared = $true
             function global:powershell {
                 if ($args -notcontains '-File' -or ([string]$args[2]) -notlike '*Invoke-Gate.ps1') { throw "unexpected child: $args" }
+                # The lint sweep before the lanes (#1433) is green here: these cases are about lane records.
+                if ($args -contains '-Lints') { $global:LASTEXITCODE = 0; return }
                 $lanes = @()
                 if ($args -contains '-Gate') { $lanes += 'gate' }
                 if ($args -contains '-ReleaseLane') { $lanes += 'release' }

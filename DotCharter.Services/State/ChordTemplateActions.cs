@@ -19,7 +19,7 @@ public sealed class EditTemplateGlobalAction : IMergeableAction, ILinkPolicyActi
     /// 8-character rename would be eight nodes.</summary>
     public const string NameMergeVerb = "chord-template-name";
 
-    private readonly IChartEditorSurface _editor;
+    private readonly IChartEditorSurface? _editor;
     private List<Chord> _newChords;
     private ChordTemplate _newTemplate;
     private readonly List<Chord> _oldChords;
@@ -29,7 +29,7 @@ public sealed class EditTemplateGlobalAction : IMergeableAction, ILinkPolicyActi
 
     public EditTemplateGlobalAction(
         ChordTemplate template, ChordTemplate oldTemplate, ChordTemplate newTemplate,
-        List<Chord> targetChords, List<Chord> newChords, IChartEditorSurface editor,
+        List<Chord> targetChords, List<Chord> newChords, IChartEditorSurface? editor,
         string mergeVerb = "")
     {
         _template = template;
@@ -89,7 +89,7 @@ public sealed class EditTemplateGlobalAction : IMergeableAction, ILinkPolicyActi
         for (var i = 0; i < _targetChords.Count; i++)
             _targetChords[i].CopyChordNotesFrom(_newChords[i]);
 
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 
     public void Undo()
@@ -108,7 +108,7 @@ public sealed class EditTemplateGlobalAction : IMergeableAction, ILinkPolicyActi
         for (var i = 0; i < _targetChords.Count; i++)
             _targetChords[i].CopyChordNotesFrom(_oldChords[i]);
 
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 }
 
@@ -122,7 +122,7 @@ public sealed class SwitchTemplateAction : IChartAction, ILinkPolicyAction, ITem
     /// <summary>Linked measures: an editing gesture, copied to every linked placement.</summary>
     public LinkPolicy LinkPolicy => LinkPolicy.Propagate;
 
-    private readonly IChartEditorSurface _editor;
+    private readonly IChartEditorSurface? _editor;
     private readonly List<Chord> _newChords;
     private readonly List<HandShape> _newHandShapes;
     private readonly List<Chord> _oldChords;
@@ -133,7 +133,7 @@ public sealed class SwitchTemplateAction : IChartAction, ILinkPolicyAction, ITem
     public SwitchTemplateAction(
         List<Chord> targetChords, List<Chord> newChords,
         List<HandShape> targetHandShapes, List<HandShape> newHandShapes,
-        IChartEditorSurface editor)
+        IChartEditorSurface? editor)
     {
         _targetChords = targetChords;
         _oldChords = targetChords.Select(c => c.Clone()).ToList();
@@ -160,7 +160,7 @@ public sealed class SwitchTemplateAction : IChartAction, ILinkPolicyAction, ITem
 
         for (var i = 0; i < _targetHandShapes.Count; i++)
             _targetHandShapes[i].TemplateId = _newHandShapes[i].TemplateId;
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 
     public void Undo()
@@ -173,7 +173,7 @@ public sealed class SwitchTemplateAction : IChartAction, ILinkPolicyAction, ITem
 
         for (var i = 0; i < _targetHandShapes.Count; i++)
             _targetHandShapes[i].TemplateId = _oldHandShapes[i].TemplateId;
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 }
 
@@ -212,7 +212,7 @@ public sealed class CreateAndSwitchTemplateAction : IChartAction, ILinkPolicyAct
     public LinkPolicy LinkPolicy => LinkPolicy.Propagate;
 
     private readonly ObservableCollection<ChordTemplate> _templates;
-    private readonly IChartEditorSurface _editor;
+    private readonly IChartEditorSurface? _editor;
     private readonly List<Chord> _newChords;
     private readonly List<HandShape> _newHandShapes;
     private readonly ChordTemplate _newTemplate;
@@ -226,7 +226,7 @@ public sealed class CreateAndSwitchTemplateAction : IChartAction, ILinkPolicyAct
         ChordTemplate newTemplate,
         List<Chord> targetChords, List<Chord> newChords,
         List<HandShape> targetHandShapes, List<HandShape> newHandShapes,
-        IChartEditorSurface editor)
+        IChartEditorSurface? editor)
     {
         _templates = templates;
         _newTemplate = newTemplate;
@@ -261,7 +261,7 @@ public sealed class CreateAndSwitchTemplateAction : IChartAction, ILinkPolicyAct
 
         for (var i = 0; i < _targetHandShapes.Count; i++)
             _targetHandShapes[i].TemplateId = _newHandShapes[i].TemplateId;
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 
     public void Undo()
@@ -280,7 +280,7 @@ public sealed class CreateAndSwitchTemplateAction : IChartAction, ILinkPolicyAct
 
         for (var i = 0; i < _targetHandShapes.Count; i++)
             _targetHandShapes[i].TemplateId = _oldHandShapes[i].TemplateId;
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 }
 
@@ -302,7 +302,7 @@ public sealed class SetTemplateFingersAction : IChartAction, ILinkPolicyAction
     /// <summary>Linked measures: an editing gesture, copied to every linked placement.</summary>
     public LinkPolicy LinkPolicy => LinkPolicy.Propagate;
 
-    private readonly IChartEditorSurface _editor;
+    private readonly IChartEditorSurface? _editor;
     private readonly Dictionary<int, int> _newFingers;
     private readonly Dictionary<int, int> _oldFingers;
     private readonly bool _oldFollowed;
@@ -310,7 +310,7 @@ public sealed class SetTemplateFingersAction : IChartAction, ILinkPolicyAction
     private readonly ChordTemplate _template;
 
     public SetTemplateFingersAction(ChordTemplate template,
-        Dictionary<int, int> oldFingers, Dictionary<int, int> newFingers, IChartEditorSurface editor)
+        Dictionary<int, int> oldFingers, Dictionary<int, int> newFingers, IChartEditorSurface? editor)
     {
         _template = template;
         _oldFingers = oldFingers;
@@ -322,7 +322,7 @@ public sealed class SetTemplateFingersAction : IChartAction, ILinkPolicyAction
 
     /// <summary>Keeps <paramref name="template" />'s fingers and marks them
     /// AUTHORED: a hand edit resolved onto a template the FHP generator minted.</summary>
-    public static SetTemplateFingersAction MarkAuthored(ChordTemplate template, IChartEditorSurface editor) =>
+    public static SetTemplateFingersAction MarkAuthored(ChordTemplate template, IChartEditorSurface? editor) =>
         new(template, new Dictionary<int, int>(template.Fingers), new Dictionary<int, int>(template.Fingers), editor);
 
     public bool HasEffect => _oldFollowed || ClearsFingerless || !FingersDictHelper.Equal(_oldFingers, _newFingers);
@@ -334,7 +334,7 @@ public sealed class SetTemplateFingersAction : IChartAction, ILinkPolicyAction
         _template.Fingers = new Dictionary<int, int>(_newFingers);
         _template.FollowedFingering = false;
         if (ClearsFingerless) _template.Fingerless = false;
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 
     public void Undo()
@@ -342,7 +342,7 @@ public sealed class SetTemplateFingersAction : IChartAction, ILinkPolicyAction
         _template.Fingers = new Dictionary<int, int>(_oldFingers);
         _template.FollowedFingering = _oldFollowed;
         _template.Fingerless = _oldFingerless;
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 }
 
@@ -358,7 +358,7 @@ public sealed class SetTemplateNameAction : IChartAction, ILinkPolicyAction
     /// <summary>Linked measures: an editing gesture, copied to every linked placement.</summary>
     public LinkPolicy LinkPolicy => LinkPolicy.Propagate;
 
-    private readonly IChartEditorSurface _editor;
+    private readonly IChartEditorSurface? _editor;
     private readonly string _newName;
     private readonly string _oldName;
     private readonly ChordTemplate _template;
@@ -366,7 +366,7 @@ public sealed class SetTemplateNameAction : IChartAction, ILinkPolicyAction
     private readonly bool _newUnnamed;
 
     public SetTemplateNameAction(ChordTemplate template, string oldName, string newName,
-        IChartEditorSurface editor, bool? unnamed = null)
+        IChartEditorSurface? editor, bool? unnamed = null)
     {
         _template = template;
         _oldName = oldName;
@@ -382,14 +382,14 @@ public sealed class SetTemplateNameAction : IChartAction, ILinkPolicyAction
     {
         _template.Name = _newName;
         _template.Unnamed = _newUnnamed;
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 
     public void Undo()
     {
         _template.Name = _oldName;
         _template.Unnamed = _oldUnnamed;
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 }
 
@@ -403,10 +403,10 @@ public sealed class SetTemplateIdsAction : IChartAction, ILinkPolicyAction
     /// <summary>Linked measures: an editing gesture, copied to every linked placement.</summary>
     public LinkPolicy LinkPolicy => LinkPolicy.Propagate;
 
-    private readonly IChartEditorSurface _editor;
+    private readonly IChartEditorSurface? _editor;
     private readonly List<(Chord chord, int oldId, int newId)> _entries;
 
-    public SetTemplateIdsAction(IEnumerable<(Chord, int, int)> entries, IChartEditorSurface editor)
+    public SetTemplateIdsAction(IEnumerable<(Chord, int, int)> entries, IChartEditorSurface? editor)
     {
         _entries = entries.ToList();
         _editor = editor;
@@ -417,13 +417,13 @@ public sealed class SetTemplateIdsAction : IChartAction, ILinkPolicyAction
     public void Execute()
     {
         foreach (var (chord, _, newId) in _entries) chord.TemplateId = newId;
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 
     public void Undo()
     {
         foreach (var (chord, oldId, _) in _entries) chord.TemplateId = oldId;
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 }
 
@@ -435,10 +435,10 @@ public sealed class SetHandShapeTemplateIdsAction : IChartAction, ILinkPolicyAct
     /// <summary>Linked measures: an editing gesture, copied to every linked placement.</summary>
     public LinkPolicy LinkPolicy => LinkPolicy.Propagate;
 
-    private readonly IChartEditorSurface _editor;
+    private readonly IChartEditorSurface? _editor;
     private readonly List<(HandShape hs, int oldId, int newId)> _entries;
 
-    public SetHandShapeTemplateIdsAction(IEnumerable<(HandShape, int, int)> entries, IChartEditorSurface editor)
+    public SetHandShapeTemplateIdsAction(IEnumerable<(HandShape, int, int)> entries, IChartEditorSurface? editor)
     {
         _entries = entries.ToList();
         _editor = editor;
@@ -449,13 +449,13 @@ public sealed class SetHandShapeTemplateIdsAction : IChartAction, ILinkPolicyAct
     public void Execute()
     {
         foreach (var (hs, _, newId) in _entries) hs.TemplateId = newId;
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 
     public void Undo()
     {
         foreach (var (hs, oldId, _) in _entries) hs.TemplateId = oldId;
-        _editor.RequestRedraw();
+        _editor?.RequestRedraw();
     }
 }
 

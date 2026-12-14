@@ -20,7 +20,7 @@ public sealed class GpLegacyHopoOriginTests
         var path = LegacyGpFixtureBuilder.WriteFile("5.00", measures);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var arr = Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
             return [.. Assert.Single(arr.Levels).Notes.OrderBy(n => n.Position)];
@@ -134,7 +134,7 @@ public sealed class GpLegacyHopoOriginTests
             writer.Write(gpif);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var arr = importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList()).Arrangements.Single();
             return [.. Assert.Single(arr.Levels).Notes.OrderBy(n => n.Position)];

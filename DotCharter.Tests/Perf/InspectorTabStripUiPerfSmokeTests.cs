@@ -49,7 +49,7 @@ public sealed class InspectorTabStripUiPerfSmokeTests
             foreach (var tab in tabs)
             {
                 vm.SelectedTabIndex = TagOf(tab);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertStrip(width, strip, row, tabs, tab);
                 if (TagOf(tab) == 3) NarrowWidthLayout.Capture(window, $"tabstrip-{width}");
             }
@@ -75,7 +75,7 @@ public sealed class InspectorTabStripUiPerfSmokeTests
             var (strip, row) = Strip(view);
             var tabs = Tabs(row);
             vm.SelectedTabIndex = 0;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             var overflow = row.OverflowTabs.OfType<ToggleButton>().ToList();
             Assert.True(overflow.Count > 0, $"nothing overflows at {width} px ({row.Mode}) - this case tests nothing; repoint it");
@@ -86,7 +86,7 @@ public sealed class InspectorTabStripUiPerfSmokeTests
 
             var menu = Assert.IsType<MenuFlyout>(more.Flyout);
             menu.ShowAt(more);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             try
             {
                 var items = menu.Items.OfType<MenuItem>().Where(i => i.IsVisible).ToList();
@@ -102,7 +102,7 @@ public sealed class InspectorTabStripUiPerfSmokeTests
                 var picked = items[^1];
                 picked.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                 menu.Hide();
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
 
                 var target = overflow[^1];
                 Assert.Equal(TagOf(target), vm.SelectedTabIndex);
@@ -132,13 +132,13 @@ public sealed class InspectorTabStripUiPerfSmokeTests
             var vm = (InspectorViewModel)view.DataContext!;
             var window = (Window)TopLevel.GetTopLevel(view)!;
             window.Height = 370;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var (strip, row) = Strip(view);
             var tabs = Tabs(row);
             foreach (var tab in tabs)
             {
                 vm.SelectedTabIndex = TagOf(tab);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertStrip(width, strip, row, tabs, tab);
                 Assert.True(row.OverflowTabs.Count == 0,
                     $"at {width} px ({culture}, tab {tab.Tag} active, {row.Mode}) tabs are two clicks away in More: " +
@@ -171,7 +171,7 @@ public sealed class InspectorTabStripUiPerfSmokeTests
                     var more = Assert.IsType<ToggleButton>(row.OverflowButton);
                     var menu = Assert.IsType<MenuFlyout>(more.Flyout);
                     menu.ShowAt(more);
-                    NarrowWidthLayout.Settle((Window)TopLevel.GetTopLevel(view)!);
+                    HeadlessSettle.Settle((Window)TopLevel.GetTopLevel(view)!);
                     try
                     {
                         AssertRowCarriesBadge(menu.Items.OfType<MenuItem>().Single(i => Equals(i.Tag, "4")), count, $"at {width} px, the Issues row");

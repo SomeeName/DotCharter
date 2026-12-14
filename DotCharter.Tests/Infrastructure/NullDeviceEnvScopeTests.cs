@@ -68,13 +68,13 @@ public sealed partial class NullDeviceEnvScopeTests
         ];
         var offenders = new List<string>();
         var scanned = 0;
-        foreach (var file in Directory.EnumerateFiles(testRoot, "*.cs", SearchOption.AllDirectories))
+        foreach (var file in RepoSnapshot.EnumerateFiles(testRoot, "*.cs", SearchOption.AllDirectories))
         {
             var relative = Path.GetRelativePath(testRoot, file).Replace('\\', '/');
             if (relative.StartsWith("bin/", StringComparison.Ordinal) || relative.StartsWith("obj/", StringComparison.Ordinal)) continue;
             scanned++;
             if (allowed.Contains(Path.GetFileName(file))) continue;
-            var code = SourceText.StripCommentsKeepingLines(File.ReadAllText(file));
+            var code = SourceText.StripCommentsKeepingLines(RepoSnapshot.ReadAllText(file));
             foreach (Match match in VariableName().Matches(code))
                 offenders.Add($"DotCharter.Tests/{relative}:{SourceText.LineAt(code, match.Index)}: {match.Value}");
         }

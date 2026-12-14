@@ -577,7 +577,7 @@ public sealed class RsToneFidelityHarnessTests : IClassFixture<RsToneFidelityHar
     private void RequireNative() => RequireNative(_fx);
 
     private static void RequireNative(Fixture fx)
-        => Assert.SkipWhen(!fx.Harness.Available, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
+        => NativeRequirement.SkipWhenUnavailable(!fx.Harness.Available, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
 
     /// <summary>
     ///     The voicing-trim re-measurement, ~100 s of renders on its own: a class of its
@@ -594,26 +594,26 @@ public sealed class RsToneFidelityHarnessTests : IClassFixture<RsToneFidelityHar
         [Fact]
         public void AmpVoicingTrims_MatchTheRig()
         {
-            // RsToneConverter.AmpVoicingTrimDb is a MEASUREMENT of the native amp
+            // RsAmpMapper.AmpVoicingTrimDb is a MEASUREMENT of the native amp
             // roster; this re-takes it the same way so a change to dcdsp_amp.h that
             // moves a voicing's level fails here instead of silently unlevelling
             // every converted tone on that voicing.
             RequireNative(_fx);
             var drift = new List<string>();
             var measuredAll = new List<string>();
-            for (var v = 0; v < RsToneConverter.AmpVoicingTrimDb.Length; v++)
+            for (var v = 0; v < RsAmpMapper.AmpVoicingTrimDb.Length; v++)
             {
                 var measured = MeasureVoicingTrimDb(_fx, v);
                 measuredAll.Add(measured.ToString("F1", CultureInfo.InvariantCulture));
-                if (Math.Abs(measured - RsToneConverter.AmpVoicingTrimDb[v]) > 1.5)
+                if (Math.Abs(measured - RsAmpMapper.AmpVoicingTrimDb[v]) > 1.5)
                 {
                     drift.Add(string.Create(CultureInfo.InvariantCulture,
-                        $"voicing {v}: committed {RsToneConverter.AmpVoicingTrimDb[v]:F1} dB, measured {measured:F1} dB"));
+                        $"voicing {v}: committed {RsAmpMapper.AmpVoicingTrimDb[v]:F1} dB, measured {measured:F1} dB"));
                 }
             }
 
             Assert.True(drift.Count == 0,
-                "re-measure RsToneConverter.AmpVoicingTrimDb:\n" + string.Join("\n", drift) +
+                "re-measure RsAmpMapper.AmpVoicingTrimDb:\n" + string.Join("\n", drift) +
                 "\nmeasured now: " + string.Join(", ", measuredAll));
         }
     }

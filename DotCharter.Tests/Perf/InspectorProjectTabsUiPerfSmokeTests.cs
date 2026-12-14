@@ -65,9 +65,13 @@ public sealed class InspectorProjectTabsUiPerfSmokeTests
                         window.Show();
                         try
                         {
-                            NarrowWidthLayout.Settle(window);
+                            HeadlessSettle.Settle(window);
                             var at = $"{tab} in {culture} at {width:0}x{height:0}";
-                            var host = view.FindControl<Grid>("InspectorTabPanels")!.Children.Single(c => c.IsVisible);
+                            // The tab's panel holds one layout slot, which built only the Classic tree.
+                            var tabPanel = view.FindControl<Grid>("InspectorTabPanels")!.Children.Single(c => c.IsVisible);
+                            var host = tabPanel is Panel modes && modes.Children.OfType<InspectorLayoutSlot>().SingleOrDefault() is { Child: { } tree }
+                                ? tree
+                                : tabPanel;
                             Assert.Equal(spec.View, host.GetType());
                             NarrowWidthLayout.Capture(window, $"p7b-{tab}-{culture}-{width:0}x{height:0}");
                             var cards = NarrowWidthLayout.Named<ColumnFlowPanel>(host, spec.Panel);
@@ -76,7 +80,7 @@ public sealed class InspectorProjectTabsUiPerfSmokeTests
                             foreach (var card in all)
                             {
                                 cards.ShowPage(card);
-                                NarrowWidthLayout.Settle(window);
+                                HeadlessSettle.Settle(window);
                                 Assert.Contains(card, cards.ShownCards);
                                 foreach (var shown in cards.ShownCards)
                                     Assert.True(shown.Bounds is { Width: > 40, Height: > 40 }, $"{at}: {shown.Name} laid out {shown.Bounds}");
@@ -170,14 +174,14 @@ public sealed class InspectorProjectTabsUiPerfSmokeTests
 
                 // the editor window at a laptop size: the inspector is a third of its bottom dock. Never closed here
                 // (closing the SHELL ends the testhost); the dispatch releases it.
-                shell.IsGameplayPresentation = false;
+                shell.Panels.IsGameplayPresentation = false;
                 shell.SelectedMainTabIndex = 0;
-                shell.IsInspectorVisible = true;
+                shell.Panels.IsInspectorVisible = true;
                 // The DEFAULT editor layout, whatever an earlier case in this process saved: the window restores the
                 // saved dock layout on Loaded, and one with the sheet strip open takes 126 px from the bottom dock at
                 // 1280x720 and leaves the riff cards 27 px tall (#1062). That squeeze is EditorRowFloors' own rule.
                 shell.AppConfig.DockLayout = null;
-                shell.IsSheetMusicVisible = false;
+                shell.Panels.IsSheetMusicVisible = false;
                 var main = new MainWindow { DataContext = shell, Width = 1280, Height = 720 };
                 main.Show();
                 foreach (var culture in Cultures)
@@ -200,7 +204,7 @@ public sealed class InspectorProjectTabsUiPerfSmokeTests
 
     private static void AssertEveryRiffCardHoldsItsText(Window window, Visual root, string at)
     {
-        NarrowWidthLayout.Settle(window);
+        HeadlessSettle.Settle(window);
         var view = root.GetVisualDescendants().OfType<PhraseCatalogView>().Single(v => v.IsEffectivelyVisible);
         NarrowWidthLayout.Capture(window, $"p7b-riff-texts-{at.Replace(' ', '-')}");
         var cards = NarrowWidthLayout.Named<ColumnFlowPanel>(view, "RiffCards");
@@ -209,7 +213,7 @@ public sealed class InspectorProjectTabsUiPerfSmokeTests
         foreach (var card in all)
         {
             cards.ShowPage(card);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Contains(card, cards.ShownCards);
             foreach (var shown in cards.ShownCards)
             {

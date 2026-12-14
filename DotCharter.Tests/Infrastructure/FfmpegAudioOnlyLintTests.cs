@@ -19,10 +19,10 @@ public sealed class FfmpegAudioOnlyLintTests
     public void Every_audio_encode_from_a_user_file_maps_the_audio_stream_only()
     {
         var root = TestPaths.RepoRoot();
-        var encoders = Directory.EnumerateFiles(Path.Combine(root, "DotCharter.Services"), "*.cs", SearchOption.AllDirectories)
+        var encoders = RepoSnapshot.EnumerateFiles(Path.Combine(root, "DotCharter.Services"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                         && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Select(f => (Path: Path.GetRelativePath(root, f).Replace(Path.DirectorySeparatorChar, '/'), Text: File.ReadAllText(f)))
+            .Select(f => (Path: Path.GetRelativePath(root, f).Replace(Path.DirectorySeparatorChar, '/'), Text: RepoSnapshot.ReadAllText(f)))
             .Where(f => f.Text.Contains("\"-c:a\"", StringComparison.Ordinal))
             .ToList();
 

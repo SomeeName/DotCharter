@@ -27,7 +27,7 @@ public sealed class AlignBeatGridDialogUiPerfSmokeTests
     private const double HostWidth = 1280;
     private const double HostHeight = 720;
 
-    private static readonly string[] MeasuredParts = ["OffsetInput", "OffNowValue", "OffAfterValue"];
+    private static readonly string[] MeasuredParts = ["OffsetInput", "StartInput", "OffNowValue", "OffAfterValue"];
 
     [Fact]
     public async Task TheRealDialog_LaysOut_AndTheAfterReadoutFollowsTheBox()
@@ -57,6 +57,14 @@ public sealed class AlignBeatGridDialogUiPerfSmokeTests
                     Dispatcher.UIThread.RunJobs();
 
                     Assert.Equal(now.Text, after.Text);
+
+                    // "Start M1 at" (#1173): typing a start far past ±1000 ms moves the ms box with it.
+                    var start = view.FindControl<NumericUpDown>("StartInput")!;
+                    var firstBeat = h.State.ActiveProject!.Beats[0].Time;
+                    start.Value = 12.5m;
+                    Dispatcher.UIThread.RunJobs();
+
+                    Assert.Equal(12500 - firstBeat, (double)input.Value!.Value, 0.5);
                 });
         }, TestContext.Current.CancellationToken);
     }

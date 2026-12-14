@@ -3,6 +3,7 @@ using DotCharter.Services.Editing.Collisions;
 using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Highway;
 
@@ -149,7 +150,7 @@ public sealed class AnchorCollisionTests
             var config = new FakeConfigurationService();
             var scope = new EditingScope(State);
             Service = new HighwayEditingService(State, Selection, History, new StrictCollisionService(),
-                config, scope, new EditTargetService(Selection, scope, config), logger);
+                config, scope, new EditTargetService(Selection, scope, config), logger, FixedChordNamingPolicy.Default);
 
             for (var i = 0; i < 32; i++) _project.Beats.Add(new BeatMarker { Time = i * 500, Bpm = 120 });
 

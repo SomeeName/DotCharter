@@ -17,7 +17,8 @@ public interface IDspChainService
     /// (<c>dca_engine*</c>); pass <see cref="nint.Zero"/> to detach. Called by
     /// the audio service on every engine (re)create. Until attached, the static
     /// catalogue still works but engine-scoped ops fail safely.
-    /// <para>A handle CHANGE resets the managed mirror (a different handle is a
+    /// <para>The handle is an identity token, never dereferenced: production
+    /// passes <see cref="EngineToken" />. A handle CHANGE resets the managed mirror (a different handle is a
     /// different, freshly created and therefore EMPTY native chain; a zero handle
     /// is no chain at all) and raises <see cref="NodesChanged"/>. Re-attaching the
     /// SAME handle — what an in-place device reconfigure does — keeps it, because
@@ -26,20 +27,28 @@ public interface IDspChainService
 
     /// <summary>
     ///     The LIVE form of <see cref="AttachEngine(nint)" />: hands the chain
-    ///     the wrapper object as well as the handle, which is what lets the real
-    ///     interop go through <c>JuceDspChain</c> (pinned) instead of a bare
-    ///     <c>dca_engine*</c>. Pass null to detach.
+    ///     the wrapper object, which is what the real interop drives through
+    ///     <c>JuceDspChain</c> (every call pinned). Pass null to detach.
     ///     <para>
-    ///         Production always uses this one. The handle-only overload remains
-    ///         because the handle is still the identity token the mirror-reset
-    ///         rule is expressed in, and because a test can name an engine that
-    ///         does not exist. The default implementation here forwards to it, so
-    ///         an in-memory fake keeps working unchanged and simply never gets a
-    ///         wrapper.
+    ///         Production always uses this one. The handle passed on is NOT a
+    ///         <c>dca_engine*</c> (JuceSharp keeps that internal): it is
+    ///         <see cref="EngineToken" />, the engine's process-unique id, and
+    ///         only the identity token the mirror-reset rule is expressed in.
+    ///         The token-only overload remains because a test can name an engine
+    ///         that does not exist. The default implementation here forwards to
+    ///         it, so an in-memory fake keeps working unchanged and simply never
+    ///         gets a wrapper.
     ///     </para>
     /// </summary>
     void AttachEngine(JuceSharp.JuceAudioEngine? engine)
-        => AttachEngine(engine?.NativeHandle ?? nint.Zero);
+        => AttachEngine(EngineToken(engine));
+
+    /// <summary>The identity token for <paramref name="engine" />: its
+    /// <see cref="JuceSharp.JuceAudioEngine.InstanceId" /> while it is alive,
+    /// zero (not attached) for null or a disposed engine. A new engine always
+    /// gets a new token, so a rebuild always resets the mirror.</summary>
+    static nint EngineToken(JuceSharp.JuceAudioEngine? engine)
+        => engine is { IsAlive: true } ? (nint)engine.InstanceId : nint.Zero;
 
     /// <summary>
     ///     Which SEAT's native chain this service drives (ABI v28). The

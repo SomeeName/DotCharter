@@ -165,15 +165,6 @@ internal static class RocksmithExportSupport
         }
     }
 
-    /// <summary>The version typed in the dialog becomes the song's, as one undo step.</summary>
-    public static void CommitVersion(IHistoryService history, ChartData? chart, string version, string previewStartText)
-    {
-        CommitPreviewStart(history, chart, previewStartText);
-        if (chart is null || version == chart.Version) return;
-        var before = SongMetadataFields.From(chart);
-        history.Do(new SetSongMetadataAction(chart, before, before with { Version = version }));
-    }
-
     /// <summary>The preview start typed in the dialog becomes the song's, as one undo step (blank = automatic, unreadable = kept).</summary>
     public static bool CommitPreviewStart(IHistoryService history, ChartData? chart, string text, double? shownVolume = null, string previewAudio = "")
     {
@@ -317,11 +308,12 @@ internal static class RocksmithExportSupport
     public static (bool KeepAudio, bool KeepPreview) RestoreDraft(
         RocksmithExportViewModel screen, ChartData chart, AppConfig config, ExportDraft? draft)
     {
-        screen.DlcKey = draft?.DlcKey ?? "";
+        // The key is the song's own (the Song metadata dialog shows the same one), never a stale draft.
+        screen.DlcKey = chart.DlcKey;
         screen.Version = string.IsNullOrWhiteSpace(chart.Version) ? "1" : chart.Version;
-        screen.PreviewAudioPath = draft?.PreviewAudioPath ?? "";
+        screen.PreviewAudioPath = draft?.PreviewAudioPath ?? chart.ExportPreviewAudioPath;
         screen.PreviewStartText = draft?.PreviewStartText ?? PreviewStartTime.Format(chart.PreviewStartMs);
-        screen.AlbumArtPath = draft?.AlbumArtPath ?? "";
+        screen.AlbumArtPath = draft?.AlbumArtPath ?? chart.ExportAlbumArtPath;
         screen.AppId = draft?.AppId ?? (string.IsNullOrWhiteSpace(config.LastExportAppId) ? "248750" : config.LastExportAppId);
         screen.IncludeVocals = draft?.IncludeVocals ?? config.ExportIncludeVocals;
         screen.FixLowBassTuning = draft?.FixLowBassTuning ?? config.ExportFixLowBassTuning;

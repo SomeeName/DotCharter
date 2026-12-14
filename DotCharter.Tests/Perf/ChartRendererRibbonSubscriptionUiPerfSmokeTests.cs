@@ -3,6 +3,7 @@ using DotCharter.Services.Editing.Selection;
 using DotCharter.UI.Controls;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -95,6 +96,6 @@ public sealed class ChartRendererRibbonSubscriptionUiPerfSmokeTests
 
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, config, FakeLocalization.KeysOnly());
         var tracks = new TrackContextRegistry(state, selection);
-        return new ChartEditorViewModel(state, transport, history, selection, new TempoService(logger), tracks, FakeLocalization.KeysOnly());
+        return new ChartEditorViewModel(state, transport, history, selection, new TempoService(logger), tracks, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
     }
 }

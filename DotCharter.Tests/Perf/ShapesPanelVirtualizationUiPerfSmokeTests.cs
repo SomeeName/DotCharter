@@ -26,7 +26,7 @@ public sealed class ShapesPanelVirtualizationUiPerfSmokeTests
             var view = new ShapesPanelView { DataContext = rig.Screen };
             var window = NarrowWidthLayout.NewWindow(width, height, view);
             window.Show();
-            ShapesPanelCards.Settle(view);
+            HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
             try
             {
                 Assert.True(view.Bounds is { Width: > 0, Height: > 0 });
@@ -46,7 +46,7 @@ public sealed class ShapesPanelVirtualizationUiPerfSmokeTests
                 Assert.True(card.Bounds is { Width: > 0, Height: > 0 });
                 Assert.InRange(ShapesPanelCards.Realized(view).Count(), 1, 12 * columns);
                 rig.Screen.SearchText = "Shape 63";
-                ShapesPanelCards.Settle(view);
+                HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
                 Assert.Single(rig.Screen.Rows);
                 Assert.Same(last, ShapesPanelCards.Realized(view).Single().DataContext);
             }
@@ -85,7 +85,7 @@ public sealed class ShapesPanelVirtualizationUiPerfSmokeTests
             var view = new ShapesPanelView { DataContext = rig.Screen };
             var window = NarrowWidthLayout.NewWindow(600, 524, view);
             window.Show();
-            ShapesPanelCards.Settle(view);
+            HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
             try
             {
                 var before = (ShapesPanelCards.Realized(view).ToList(), view.RowsList.Items.Cast<ShapeCardStrip>().ToList(), Built(view));
@@ -94,7 +94,7 @@ public sealed class ShapesPanelVirtualizationUiPerfSmokeTests
 
                 rig.Chart.State.ActiveArrangement = rig.Chart.Project.Arrangements[1];
                 rig.Dispatcher.Drain();
-                ShapesPanelCards.Settle(view);
+                HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
 
                 Assert.NotSame(rows, rig.Screen.Rows);
                 Assert.Same(rig.Chart.Project.Arrangements[1].ChordTemplates[0], rig.Screen.AllRows[0].Template);
@@ -111,7 +111,7 @@ public sealed class ShapesPanelVirtualizationUiPerfSmokeTests
             var view = new ShapesPanelView { DataContext = rig.Screen };
             var window = NarrowWidthLayout.NewWindow(600, 524, view);
             window.Show();
-            ShapesPanelCards.Settle(view);
+            HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
             try
             {
                 // The Shape card's name box follows the current shape: a box rebound mid-edit commits to the
@@ -121,15 +121,15 @@ public sealed class ShapesPanelVirtualizationUiPerfSmokeTests
                 var lastName = last.NameText;
                 rig.Screen.CurrentRow = first;
                 view.Cards.ShowPage(view.FindControl<Control>("ShapesShapeCard")!);
-                ShapesPanelCards.Settle(view);
+                HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
                 var box = view.FindControl<TextBox>("ShapeName")!;
                 Assert.True(box.Focus());
                 box.Text = "Revised shape";
                 rig.Screen.CurrentRow = last;
-                ShapesPanelCards.Settle(view);
+                HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
                 Assert.Same(last, box.DataContext);
                 view.FindControl<TextBox>("ShapesSearch")!.Focus();
-                ShapesPanelCards.Settle(view);
+                HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
 
                 Assert.Equal("Revised shape", first.Template.Name);
                 Assert.Equal(lastName, last.NameText);

@@ -40,22 +40,26 @@ public sealed class MainWindowLayoutController
 
     private bool _sideColumnClampHooked;
 
+    // The Inspector at the side (View ▸ Inspector at the side); null until bound.
+    private SideInspectorLayout? _sideInspector;
+
     public MainWindowLayoutController(Window window) => _window = window;
 
 
     public void Bind(MainWindowViewModel vm)
     {
+        _sideInspector ??= SideInspectorLayout.Attach(_window, vm);
         ApplyBottomDockRowSizing(vm);
         UpdateStackedRowSizing(vm);
 
-        vm.PropertyChanged += (_, e) =>
+        vm.Panels.PropertyChanged += (_, e) =>
         {
             switch (e.PropertyName)
             {
-                case nameof(MainWindowViewModel.IsBottomDockVisible):
+                case nameof(EditorPanelLayout.IsBottomDockVisible):
                     Dispatcher.UIThread.Post(() => ApplyBottomDockRowSizing(vm));
                     break;
-                case nameof(MainWindowViewModel.IsStackedTracksVisible):
+                case nameof(EditorPanelLayout.IsStackedTracksVisible):
                     Dispatcher.UIThread.Post(() => UpdateStackedRowSizing(vm));
                     break;
             }
@@ -88,7 +92,7 @@ public sealed class MainWindowLayoutController
         // (not pixels) so the row remains proportional and shrinks together with
         // the window when the user resizes it. Pixel units would pin the dock at
         // a fixed height and push the 3D preview off the bottom of the window.
-        if (vm.IsBottomDockVisible &&
+        if (vm.Panels.IsBottomDockVisible &&
             _window.FindControl<Grid>("MainSplitGrid") is { } mainGrid &&
             mainGrid.RowDefinitions.Count >= 3 &&
             cfg.LayoutDockHeight is { } dockPx && dockPx >= MinDockRowPx)
@@ -119,6 +123,8 @@ public sealed class MainWindowLayoutController
         // whenever a split changes size; the clamp narrows the columns, not the preferred widths.
         HookSideColumnClamp();
         Dispatcher.UIThread.Post(ClampSideColumns, DispatcherPriority.Background);
+        // The side Inspector's width is fitted to the restored window the same way.
+        if (_sideInspector is { } side) Dispatcher.UIThread.Post(side.Apply, DispatcherPriority.Background);
     }
 
     /// <summary>
@@ -372,7 +378,7 @@ public sealed class MainWindowLayoutController
         // dock, and OnClosing never passes through the restore. See
         // ShellGeometryPersistPolicy — this is the close-the-APP half of the bug
         // SheetStripHeightPolicy ended on the close-the-strip path.
-        var inRun = vm.IsGameplayPresentation;
+        var inRun = vm.Panels.IsGameplayPresentation;
 
         if (_window.FindControl<Grid>("MainSplitGrid") is { } mainGrid &&
             mainGrid.RowDefinitions.Count >= 3)
@@ -380,7 +386,7 @@ public sealed class MainWindowLayoutController
             // Only persist while the dock is visible — when hidden, ActualHeight
             // is 0 and saving that would lose the user's previous size.
             if (ShellGeometryPersistPolicy.DockHeightToPersistPx(
-                    mainGrid.RowDefinitions[2].ActualHeight, vm.IsBottomDockVisible, inRun) is { } px)
+                    mainGrid.RowDefinitions[2].ActualHeight, vm.Panels.IsBottomDockVisible, inRun) is { } px)
             {
                 cfg.LayoutDockHeight = px;
                 cfg.LayoutTimelineAreaHeight = mainGrid.RowDefinitions[0].ActualHeight;
@@ -410,7 +416,7 @@ public sealed class MainWindowLayoutController
             // Only while visible — the collapsed row reports 0 and saving that
             // would lose the user's previous size — and never during a run,
             // where the row is capped at SheetStripHeightPolicy.GameplayMaxPx.
-            if (vm.IsSheetMusicVisible &&
+            if (vm.Panels.IsSheetMusicVisible &&
                 Views.Shell.SheetStripHeightPolicy.HeightToPersistPx(
                     sheetGrid.RowDefinitions[0].ActualHeight, inRun) is { } px)
             {
@@ -433,7 +439,7 @@ public sealed class MainWindowLayoutController
         if (_window.FindControl<Grid>("MainSplitGrid") is not { } grid || grid.RowDefinitions.Count < 3)
             return;
 
-        var visible = vm.IsBottomDockVisible;
+        var visible = vm.Panels.IsBottomDockVisible;
         var splitterRow = grid.RowDefinitions[1];
         var dockRow = grid.RowDefinitions[2];
 
@@ -443,7 +449,7 @@ public sealed class MainWindowLayoutController
             // nothing above the highway, 6 under the notation band. This runs POSTED after a run
             // starts (the run hides the Inspector), and writing 6 here put the splitter back over
             // an empty band (EditorRowSplitterPolicy).
-            if (!vm.IsGameplayPresentation)
+            if (!vm.Panels.IsGameplayPresentation)
             {
                 splitterRow.Height = _savedDockSplitterHeight.IsAuto || _savedDockSplitterHeight.Value <= 0
                     ? new GridLength(6)
@@ -490,7 +496,7 @@ public sealed class MainWindowLayoutController
         var row = StackedRowIndex(grid, host);
         if (row < 0) return;
 
-        var visible = vm.IsStackedTracksVisible;
+        var visible = vm.Panels.IsStackedTracksVisible;
         var count = visible ? vm.MultiTrackOverlay.StackedEntries.Count : 0;
         // The stacked row gets N stars so each of its N children is 1*,
         // identical to the renderer's row. When hidden or empty it collapses

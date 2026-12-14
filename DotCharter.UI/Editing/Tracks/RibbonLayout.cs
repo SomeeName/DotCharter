@@ -8,7 +8,7 @@ namespace DotCharter.UI.Editing.Tracks;
 public static class RibbonVisibilityLayout
 {
     public static RibbonLayout BuildLayout(this RibbonVisibility visibility) =>
-        new(visibility.Lanes(), visibility.Density());
+        new(visibility.Lanes(), visibility.Density(), (float)visibility.StemPitchHeight);
 
     /// <summary>The user toggles as one <see cref="RibbonLanes" /> set.</summary>
     public static RibbonLanes Lanes(this RibbonVisibility visibility) =>
@@ -18,7 +18,10 @@ public static class RibbonVisibilityLayout
         | (visibility.ShowLyrics ? RibbonLanes.Lyrics : RibbonLanes.None)
         | (visibility.ShowMeasureMetadata ? RibbonLanes.MeasureMetadata : RibbonLanes.None)
         | (visibility.ShowLinks ? RibbonLanes.Links : RibbonLanes.None)
-        | (visibility.ShowShowlights ? RibbonLanes.Showlights : RibbonLanes.None);
+        | (visibility.ShowShowlights ? RibbonLanes.Showlights : RibbonLanes.None)
+        | RibbonLanes.Tempo
+        | (visibility.ShowTempoLane ? RibbonLanes.TempoOpen : RibbonLanes.None)
+        | (visibility.ShowStemPitch ? RibbonLanes.StemPitch : RibbonLanes.None);
 
     /// <summary>The lanes whose toggle the user switched on this session: they keep a row while empty.</summary>
     public static RibbonLanes ForcedLanes(this RibbonVisibility visibility) =>
@@ -56,6 +59,17 @@ public enum RibbonLanes
     /// <summary>The song's showlights: a block per cue. Song-wide like lyrics; not in
     ///     <see cref="All" /> so a layout built for a stacked track never has it.</summary>
     Showlights = 1 << 6,
+
+    /// <summary>The TEMPO lane under the measure band: always there on the main timeline, as a thin strip with
+    ///     its toggle when closed. Song-wide like showlights; not in <see cref="All" />.</summary>
+    Tempo = 1 << 7,
+
+    /// <summary>The tempo lane is open: the tempo curve and its points (needs <see cref="Tempo" />).</summary>
+    TempoOpen = 1 << 8,
+
+    /// <summary>The STEM PITCH lane under the tempo lane: the stem's pitch map with the chart's notes over it.
+    ///     Song-wide like the tempo lane; off by default and not in <see cref="All" />.</summary>
+    StemPitch = 1 << 9,
 
     /// <summary>The content lanes every chart can have.</summary>
     All = Tones | Sections | Phrases | Lyrics | MeasureMetadata
@@ -169,6 +183,24 @@ public readonly struct RibbonLayout
     /// <summary>The measure pill in compact density: it fills its band like the normal one.</summary>
     public const float CompactPillHeight = 13f;
 
+    /// <summary>The open tempo lane: its own row between the measure band and the note lanes (the approved mockup).</summary>
+    public const float TempoLaneHeight = 58f;
+
+    /// <summary>The closed tempo lane: a strip just tall enough for its toggle, the same chip as in the open lane.</summary>
+    public const float TempoStripHeight = 22f;
+
+    /// <summary>The stem pitch lane's height until the user drags its splitter.</summary>
+    public const float DefaultStemPitchHeight = 140f;
+
+    /// <summary>The shortest the stem pitch lane's splitter makes it.</summary>
+    public const float MinStemPitchHeight = 60f;
+
+    /// <summary>The tallest the stem pitch lane's splitter makes it.</summary>
+    public const float MaxStemPitchHeight = 480f;
+
+    /// <summary>How far above the lane's bottom edge the splitter can be grabbed.</summary>
+    public const float StemPitchSplitterGrab = 5f;
+
     /// <summary>The event rows, top to bottom — the one place their ORDER lives.
     ///     A new lane is a flag and an entry here.</summary>
     private static readonly RibbonLanes[] EventRowOrder =
@@ -177,7 +209,7 @@ public readonly struct RibbonLayout
             RibbonLanes.Links
         ];
 
-    public RibbonLayout(RibbonLanes lanes, RibbonDensity density = RibbonDensity.Normal)
+    public RibbonLayout(RibbonLanes lanes, RibbonDensity density = RibbonDensity.Normal, float stemPitchHeight = DefaultStemPitchHeight)
     {
         Lanes = lanes;
         Density = density;
@@ -202,7 +234,11 @@ public readonly struct RibbonLayout
 
         var ribbonBottom = y + RibbonBottomPadding;
         MetadataY = ribbonBottom;
-        TotalHeight = ribbonBottom + ((lanes & RibbonLanes.MeasureMetadata) != 0 ? Band : 0f) + SeparatorHeight;
+        TempoY = ribbonBottom + ((lanes & RibbonLanes.MeasureMetadata) != 0 ? Band : 0f);
+        TempoHeight = (lanes & RibbonLanes.Tempo) == 0 ? 0f : (lanes & RibbonLanes.TempoOpen) != 0 ? TempoLaneHeight : TempoStripHeight;
+        StemPitchY = TempoY + TempoHeight;
+        StemPitchHeight = (lanes & RibbonLanes.StemPitch) == 0 ? 0f : ClampStemPitchHeight(stemPitchHeight);
+        TotalHeight = StemPitchY + StemPitchHeight + SeparatorHeight;
     }
 
     /// <summary>Where <paramref name="lane" />'s row starts: under every VISIBLE row
@@ -233,6 +269,12 @@ public readonly struct RibbonLayout
     public bool ShowLinks => (Lanes & RibbonLanes.Links) != 0;
     public bool ShowShowlights => (Lanes & RibbonLanes.Showlights) != 0;
 
+    /// <summary>The tempo lane takes height, open or as its closed strip.</summary>
+    public bool ShowTempoLane => (Lanes & RibbonLanes.Tempo) != 0;
+
+    /// <summary>The tempo lane is open: the curve is drawn.</summary>
+    public bool TempoLaneOpen => ShowTempoLane && (Lanes & RibbonLanes.TempoOpen) != 0;
+
     /// <summary>This layout's row pitch: <see cref="RowHeight" />, or <see cref="CompactRowHeight" />.</summary>
     public float RowPitch { get; }
 
@@ -252,6 +294,36 @@ public readonly struct RibbonLayout
     public float LinkY { get; }
     public float ShowlightY { get; }
     public float MetadataY { get; }
+
+    /// <summary>Top of the tempo lane: right under the measure band.</summary>
+    public float TempoY { get; }
+
+    /// <summary>The tempo lane's height: <see cref="TempoLaneHeight" /> open, <see cref="TempoStripHeight" /> closed, 0 without it.</summary>
+    public float TempoHeight { get; }
+
+    /// <summary>True when <paramref name="y" /> is inside the tempo lane, open or closed.</summary>
+    public bool IsInTempoLane(double y) => TempoHeight > 0 && y >= TempoY && y < TempoY + TempoHeight;
+
+    /// <summary>The stem pitch lane takes height.</summary>
+    public bool ShowStemPitch => StemPitchHeight > 0;
+
+    /// <summary>Top of the stem pitch lane: right under the tempo lane.</summary>
+    public float StemPitchY { get; }
+
+    /// <summary>The stem pitch lane's height, 0 without it.</summary>
+    public float StemPitchHeight { get; }
+
+    /// <summary>True when <paramref name="y" /> is inside the stem pitch lane (its splitter included).</summary>
+    public bool IsInStemPitchLane(double y) => StemPitchHeight > 0 && y >= StemPitchY && y < StemPitchY + StemPitchHeight + SeparatorHeight;
+
+    /// <summary>True when <paramref name="y" /> is on the lane's bottom edge, where its height is dragged.</summary>
+    public bool IsOnStemPitchSplitter(double y) =>
+        StemPitchHeight > 0 && y >= StemPitchY + StemPitchHeight - StemPitchSplitterGrab && y < StemPitchY + StemPitchHeight + SeparatorHeight;
+
+    /// <summary>A stem pitch lane height inside <see cref="MinStemPitchHeight" /> and <see cref="MaxStemPitchHeight" />.</summary>
+    public static float ClampStemPitchHeight(double height) =>
+        double.IsFinite(height) ? (float)Math.Clamp(height, MinStemPitchHeight, MaxStemPitchHeight) : DefaultStemPitchHeight;
+
     public float TotalHeight { get; }
 
     /// <summary>Top Y of the chip inside the row at <paramref name="rowY" />, in THIS layout's density.</summary>
@@ -270,6 +342,22 @@ public readonly struct RibbonLayout
     /// <see cref="EventRow.None"/> if the click is below the ribbon
     /// (i.e. inside the lane / metadata area).
     /// </summary>
+    /// <summary>Where <paramref name="row" />'s row starts, when this layout shows it.</summary>
+    public bool TryRowTop(EventRow row, out float y)
+    {
+        (var shown, y) = row switch
+        {
+            EventRow.Tone => (ShowTones, ToneY),
+            EventRow.Section => (ShowSections, SectionY),
+            EventRow.Phrase => (ShowPhrases, PhraseY),
+            EventRow.Lyric => (ShowLyrics, LyricY),
+            EventRow.Showlight => (ShowShowlights, ShowlightY),
+            EventRow.Link => (ShowLinks, LinkY),
+            _ => (false, 0f)
+        };
+        return shown;
+    }
+
     public EventRow HitTestRow(double y)
     {
         if (ShowTones && y >= ToneY && y < ToneY + RowPitch) return EventRow.Tone;

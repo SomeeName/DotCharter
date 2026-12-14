@@ -116,22 +116,29 @@ public sealed class PlayheadFloorTests
         static string Read(string file) => SourceText.StripCommentLines(File.ReadAllText(
             Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone", "Audio", file)));
 
-        var transport = Read("JuceAudioPlaybackService.Transport.cs");
-        var seek = transport[transport.IndexOf("public void SeekTo(double timeMs)", StringComparison.Ordinal)..];
-        var resetInterp = seek.IndexOf("_playhead.Reset();", StringComparison.Ordinal);
-        var resetFloor = seek.IndexOf("_lastKnownPosition.Reset(Math.Max(0.0, timeMs), _playhead.Epoch);",
-            StringComparison.Ordinal);
+        var transport = Read(Path.Combine("Engine", "TransportClock.cs"));
+        // SeekTo, Stop and PauseAt all park through PlayheadReadback.Park (#1236),
+        // which resets the interpolator first, then the floor with the new epoch.
+        foreach (var verb in new[] { "public void SeekTo(double timeMs)", "public void Stop()", "public void PauseAt(double timeMs)" })
+        {
+            var body = transport[transport.IndexOf(verb, StringComparison.Ordinal)..];
+            Assert.Contains("PlayheadReadback.Park(_playhead, _lastKnownPosition,", body);
+        }
+
+        var park = Read(Path.Combine("Engine", "PlayheadReadback.cs"));
+        park = park[park.IndexOf("internal static void Park(", StringComparison.Ordinal)..];
+        var resetInterp = park.IndexOf("playhead.Reset();", StringComparison.Ordinal);
+        var resetFloor = park.IndexOf("floor.Reset(ms, playhead.Epoch);", StringComparison.Ordinal);
         Assert.True(resetInterp >= 0 && resetFloor > resetInterp,
-            "SeekTo must reset the interpolator, then the floor with the new epoch.");
+            "Park must reset the interpolator, then the floor with the new epoch.");
 
-        var service = Read("JuceAudioPlaybackService.cs");
+        var service = transport;
         var epochRead = service.IndexOf("var epoch = _playhead.Epoch;", StringComparison.Ordinal);
-        var nativeRead = service.IndexOf("nativeMs = src.AudiblePosition.TotalMilliseconds;", StringComparison.Ordinal);
+        var nativeRead = service.IndexOf("nativeMs = PlayheadReadback.ReadAudioClock(_host.Current, src, _playhead, speed, out anchorTicks);", StringComparison.Ordinal);
         Assert.True(epochRead >= 0 && nativeRead > epochRead, "The tick must read the epoch before the native position.");
-        Assert.Contains("_playhead.TryTick(nativeMs, nowTicks, speed, epoch, out var reportMs)", service);
+        Assert.Contains("_playhead.TryTick(nativeMs, anchorTicks, nowTicks, speed, epoch, out var reportMs)", service);
 
-        var getter = Read("JuceAudioPlaybackService.Playhead.cs");
-        Assert.Contains("Engine.PlayheadReadback.Read(_source, _playhead, _lastKnownPosition", getter);
+        Assert.Contains("PlayheadReadback.Read(_master(), _playhead, _lastKnownPosition", transport);
         var readback = Read(Path.Combine("Engine", "PlayheadReadback.cs"));
         Assert.Contains("floor.Clamp(lat, epoch)", readback);
 

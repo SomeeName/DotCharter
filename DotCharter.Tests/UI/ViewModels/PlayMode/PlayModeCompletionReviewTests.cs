@@ -15,6 +15,8 @@ using DotCharter.Tone.Diagnostics;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Services.Editing.ChordShapes;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 
@@ -148,7 +150,7 @@ internal sealed class PlayModeReviewHarness : IDisposable
         var loop = new EditorLoopService(State, new EditTargetService(selection, scope, Config), scope, logger);
         Transport = new TransportViewModel(Audio, State, Config, FakeLocalization.English(), null, logger, loop);
         var editor = new ChartEditorViewModel(State, Transport, new HistoryService(logger), selection,
-            new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.English());
+            new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.English(), FixedChordNamingPolicy.Default);
         Coordinator = new AudioPlaybackCoordinator(Audio, Transport, editor, State, loop, Ui);
         Live = LivePlayTestFactory.Create(Audio, State, logger, Config, Store);
         _stemMixer = stems?.Invoke(State, Audio);
@@ -159,7 +161,7 @@ internal sealed class PlayModeReviewHarness : IDisposable
 
     public void Begin()
     {
-        Invoke(Vm, "BeginGameplay");
+        Vm.Starter.BeginGameplay();
         Assert.True(Live.IsActive);
         Get<LivePlayDetectionPump>(Live, "_pump").Stop();
         Ui.Flush();
@@ -174,8 +176,8 @@ internal sealed class PlayModeReviewHarness : IDisposable
         return clock;
     }
 
-    public void Tick() => Invoke(Live, "TickCore");
-    public void EndWatch() => Invoke(Vm, "EndWatchTick");
+    public void Tick() => Live.Worker.Tick();
+    public void EndWatch() => Vm.Starter.EndWatchTick();
     public static object? Invoke(object owner, string name, params object?[] args)
         => owner.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(owner, args);
     public static T Get<T>(object owner, string name)
@@ -188,13 +190,13 @@ internal sealed class PlayModeReviewHarness : IDisposable
         Get<LivePlaySessionService>(Live, "_session").CompleteAt(1000);
         var report = Invoke(Live, "StopCore");
         Live.IsActive = false;
-        Invoke(Vm, "OnSessionCompleted", report);
+        Vm.Run.OnSessionCompleted((LivePlaySessionReport)report!);
         Assert.Equal(PlayModeScreen.Results, Vm.CurrentScreen);
     }
 
     public void Dispose()
     {
-        Vm.BackToSongSelectCommand.Execute(null);
+        Vm.Run.BackToSongSelectCommand.Execute(null);
         Live.IsActive = false;
         _stemMixer?.Dispose();
         BestEffortDelete.Directory(_directory);
@@ -226,6 +228,13 @@ internal sealed class PlayModeReviewHarness : IDisposable
         {
             BeforePause?.Invoke();
             base.Pause();
+            AfterPause?.Invoke();
+        }
+
+        public new void PauseAt(double timeMs)
+        {
+            BeforePause?.Invoke();
+            base.PauseAt(timeMs);
             AfterPause?.Invoke();
         }
 

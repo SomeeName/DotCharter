@@ -17,6 +17,7 @@ using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Session;
 using DotCharter.Presentation.Shared.Library;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -665,7 +666,7 @@ public sealed class SongLibrarySearchProfileUiPerfSmokeTests
             var selection = new SelectionService();
             var editor = new ChartEditorViewModel(
                 state, transport, new HistoryService(logger), selection,
-                new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
             Vm = new SongBrowserViewModel(
                 new FakeFileStorageService(), config, new StubLibraryService(library), logger,

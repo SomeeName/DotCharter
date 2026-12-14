@@ -27,12 +27,12 @@ public sealed class ChordAllStringsTechniqueUiPerfSmokeTests
             Select(pane, chord);
             Open(pane, SoundSection.Technique);
             pane.Vm.ChordTemplateEditor.ChooseApplyRungCommand.Execute(ChordApplyRung.Selected);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             var sound = Sound(pane);
             Named<ColumnFlowPanel>(sound, "NoteCards").ShowPage(Named<ColumnFlowCard>(sound, "NoteChordAllStringsCard"));
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
 
-            foreach (var name in new[] { "ChordAllTechniqueRows", "ChordAllMuteRow", "ChordAllHopoRow", "ChordAllHarmonicRow", "ChordAllPickingRow" })
+            foreach (var name in new[] { "ChordAllTechniqueRows", "ChordAllMuteRow", "ChordAllHopoRow", "ChordAllHarmonicRow", "ChordAllPickingRow", "ChordAllSlideInRow" })
             {
                 var part = Named<Control>(sound, name);
                 Assert.True(part.IsEffectivelyVisible && part.Bounds is { Width: > 0, Height: > 0 }, $"'{name}' is not laid out");
@@ -46,7 +46,7 @@ public sealed class ChordAllStringsTechniqueUiPerfSmokeTests
             var fullMute = Named<WrapPanel>(sound, "ChordAllMuteRow").Children.OfType<ToggleButton>()
                 .Single(b => Equals(b.CommandParameter, "1"));
             fullMute.Command!.Execute(fullMute.CommandParameter);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             var apply = Named<Button>(sound, "NoteFooterApplyButton");
             if (pane.Vm.Staged.Engine.ApplyStep) ApplyStaged(pane, apply);
 
@@ -56,7 +56,33 @@ public sealed class ChordAllStringsTechniqueUiPerfSmokeTests
             Capture(pane, "chord-all-strings-after-600");
 
             history.Undo();
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.Equal(before, chord.ChordNotes.Select(n => n.Mute).ToList());
+
+            // #1423: the Slide-in row marks every string of the chord in one click and one undo step.
+            var fromBelow = Named<WrapPanel>(sound, "ChordAllSlideInRow").Children.OfType<ToggleButton>()
+                .Single(b => Equals(b.CommandParameter, "1"));
+            fromBelow.Command!.Execute(fromBelow.CommandParameter);
+            HeadlessSettle.Settle(pane.Window);
+            if (pane.Vm.Staged.Engine.ApplyStep) ApplyStaged(pane, apply);
+            Assert.All(chord.ChordNotes, n => Assert.Equal(SlideInDirection.FromBelow, n.SlideIn));
+            Assert.True(fromBelow.IsChecked, "the row does not light From below after the click");
+            history.Undo();
+            HeadlessSettle.Settle(pane.Window);
+            Assert.All(chord.ChordNotes, n => Assert.Equal(SlideInDirection.None, n.SlideIn));
+
+            // #1424: the Pick slide toggle marks every string of the chord in one click and one undo step.
+            var scrape = Named<ToggleButton>(sound, "ChordAllPickScrapeToggle");
+            Assert.True(scrape.Bounds is { Width: > 1, Height: > 1 }, $"ChordAllPickScrapeToggle laid out as {scrape.Bounds}");
+            var stepsBefore = history.GetUndoSteps().Count;
+            scrape.Command!.Execute(null);
+            HeadlessSettle.Settle(pane.Window);
+            if (pane.Vm.Staged.Engine.ApplyStep) ApplyStaged(pane, apply);
+            Assert.All(chord.ChordNotes, n => Assert.True(n.PickScrape, $"string {n.StringIndex} is not marked"));
+            Assert.Equal(stepsBefore + 1, history.GetUndoSteps().Count);
+            Assert.True(scrape.IsChecked, "the toggle does not light after the click");
+            history.Undo();
+            HeadlessSettle.Settle(pane.Window);
+            Assert.All(chord.ChordNotes, n => Assert.False(n.PickScrape));
         }), CancellationToken.None);
 }

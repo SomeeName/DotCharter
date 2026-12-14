@@ -17,6 +17,7 @@ using DotCharter.UI.Input;
 using DotCharter.UI.ViewModels.Editor;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -193,7 +194,7 @@ public sealed class LeftyTimelineUiPerfSmokeTests
         var selection = new SelectionService();
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, config, FakeLocalization.KeysOnly());
         var editor = new ChartEditorViewModel(state, transport, new HistoryService(logger), selection,
-            new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly());
+            new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         return (editor, state, transport);
     }
 

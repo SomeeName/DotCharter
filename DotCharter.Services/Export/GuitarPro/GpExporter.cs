@@ -385,8 +385,8 @@ public static class GpExporter
     /// <summary>
     ///     Whether the re-import would ACCENT this slot's note although the chart has no accent
     ///     on it. The importer's SHORT-REST rule (<c>GpBeatCarry.ObserveStaccatoBeat</c>)
-    ///     accents a single note followed by a rest of at most its own value and at most a
-    ///     quarter: the way a tab spells staccato. A note written at its authored value with the
+    ///     accents a single note shorter than a quarter followed by a rest of at most its own
+    ///     value and at most a quarter: the way a tab spells staccato. A note written at its authored value with the
     ///     next onset a little later (the shape two merged voices leave) is exactly that, so such
     ///     a note is written up to the next onset instead. Only a note whose chart sustain is
     ///     zero and whose new length stays under a beat qualifies: the re-import then trims the
@@ -395,7 +395,7 @@ public static class GpExporter
     /// </summary>
     private static bool ReadsBackAsStaccato(EventSlot slot, int noteTicks, int gap, int denominator)
     {
-        if (slot.Events.Count != 1 || slot.Primary.Note is not { Accent: false } note) return false;
+        if (slot.Events.Count != 1 || slot.Primary.Note is not { Accent: false, Staccato: false } note) return false;
         if (note.Sustain > FractionalPosition.Zero || gap >= TicksPerBeat) return false;
         var rest = gap - noteTicks;
         return rest > 0 && rest <= noteTicks && rest <= TicksPerBeat * denominator / 4;
@@ -744,6 +744,11 @@ public static class GpExporter
         if (sound.Vibrato) note.Vibrato = AT.VibratoType.Slight;
         if (owner is GuitarNote { Accent: true } || (owner is Chord && sound.Accent))
             note.Accentuated = AT.AccentuationType.Normal;
+        // Guitar Pro has the staccato mark, so it goes over as itself; a whole-chord staccato marks every string.
+        if (sound.Staccato || owner is Chord { Staccato: true }) note.IsStaccato = true;
+        // So does the slide-in: the importer reads these two flags back into the same mark.
+        if (sound.SlideIn == SlideInDirection.FromBelow) note.SlideInType = AT.SlideInType.IntoFromBelow;
+        else if (sound.SlideIn == SlideInDirection.FromAbove) note.SlideInType = AT.SlideInType.IntoFromAbove;
 
         if (scrape)
         {
@@ -765,7 +770,8 @@ public static class GpExporter
         // Domain flags the hammer-on/pull-off DESTINATION; alphaTab marks the
         // origin and resolves the destination during Score.Finish.
         if (legato.Origins.Contains(sound)) note.IsHammerPullOrigin = true;
-        if (legato.LeftHandTaps.Contains(sound)) note.IsLeftHandTapped = true;
+        // The left-hand tap mark goes over as itself; so does a hammer-on with nothing before it on its string.
+        if (sound.LeftHandTap || legato.LeftHandTaps.Contains(sound)) note.IsLeftHandTapped = true;
 
         return note;
     }

@@ -42,7 +42,7 @@ public sealed class HandShapeGhostGemCaptureTests
         level.Chords.Add(chord);
         var tapped = new GuitarNote { Position = new FractionalPosition(5), StringIndex = 3, Fret = 17, Sustain = new FractionalPosition(1) };
         level.Notes.Add(tapped);
-        GhostGems.Ghost(arrangement, level, [], [chord], s => s == 2).Action!.Execute();
+        GhostGems.Ghost(FixedChordNamingPolicy.Default, arrangement, level, [], [chord], s => s == 2).Action!.Execute();
         GhostGems.TappedHarmonic(arrangement, level, [tapped], 12).Action!.Execute();
 
         Capture(arrangement, level, beats, Path.Combine(dir!, "ghost_gems_timeline.png"));

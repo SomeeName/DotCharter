@@ -46,7 +46,7 @@ public sealed class GpSlideRecoveryTests
         var path = WriteGpFile(gpif);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var arrangements = importer.ImportTracks(path, tracks.Select(t => t.Id).ToList());
             return Assert.Single(arrangements);
@@ -171,7 +171,7 @@ public sealed class GpSlideRecoveryTests
             Note(0, 1, 3, Slide(16)),
             QuarterRhythm);
 
-        var level = ImportSingleTrack(gpif).Levels[0];
+        var level = RocksmithSlideIns.ForRocksmith(ImportSingleTrack(gpif)).Levels[0];
         var notes = level.Notes.OrderBy(n => n.Position).ToList();
         Assert.Equal(2, notes.Count);
 
@@ -199,7 +199,7 @@ public sealed class GpSlideRecoveryTests
             Note(0, 1, 7, Slide(32)),
             QuarterRhythm);
 
-        var notes = ImportSingleTrack(gpif).Levels[0].Notes.OrderBy(n => n.Position).ToList();
+        var notes = RocksmithSlideIns.ForRocksmith(ImportSingleTrack(gpif)).Levels[0].Notes.OrderBy(n => n.Position).ToList();
         Assert.Equal(2, notes.Count);
         Assert.Equal(9, notes[0].Fret);
         Assert.Equal(7, notes[0].SlideTo);
@@ -226,7 +226,7 @@ public sealed class GpSlideRecoveryTests
             SlideTo = GpNoteParser.SlideInFromBelow, Sustain = new FractionalPosition(1)
         });
 
-        GpPostProcessor.MaterializeSlideIns(level, distance);
+        SlideInExportTestHelper.MarkAndTranslate(level, distance);
 
         var lead = level.Notes.OrderBy(n => n.Position).First();
         Assert.Equal(expectedOriginFret, lead.Fret);
@@ -268,7 +268,7 @@ public sealed class GpSlideRecoveryTests
         GpImportResult result;
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             result = importer.ImportTracksWithMetadata(path, [.. importer.GetAvailableTracks(path).Select(t => t.Id)]);
         }
         finally
@@ -276,7 +276,8 @@ public sealed class GpSlideRecoveryTests
             File.Delete(path);
         }
 
-        var arrangement = Assert.Single(result.Arrangements);
+        var imported = Assert.Single(result.Arrangements);
+        var arrangement = RocksmithSlideIns.ForRocksmith(imported);
         var chords = arrangement.Levels[0].Chords.OrderBy(c => c.Position).ToList();
         Assert.Equal(2, chords.Count);
         var origin = chords[0];
@@ -286,7 +287,48 @@ public sealed class GpSlideRecoveryTests
         Assert.All(origin.ChordNotes, cn => Assert.True(cn.LinkNext));
         Assert.True(chords[1].Position.CompareTo(FractionalPosition.Zero) > 0);
         Assert.All(chords[1].ChordNotes, cn => Assert.Null(cn.SlideTo));
-        Assert.Equal(2, result.SlideInsMaterialized[arrangement]);
+        Assert.Equal(2, result.SlideInsMarked[imported]);
+    }
+
+    /// <summary>
+    ///     A double stop sliding in from below: the lead-in is a normal chord.
+    ///     Only a pick scrape may be split into notes on a tab import, so the lead-in
+    ///     gets its own chord template at the lower frets and its own hand shape.
+    /// </summary>
+    [Fact]
+    public void SlideInDoubleStop_LeadInIsARealChordWithTemplateAndHandShape()
+    {
+        var gpif = Envelope(
+            "0",
+            """<Beat id="0"><Rhythm ref="0" /><Notes>0 1</Notes></Beat>""",
+            Note(0, 1, 5, Slide(16)) + Note(1, 2, 7, Slide(16)),
+            QuarterRhythm);
+        var path = WriteGpFile(gpif);
+        GpImportResult result;
+        try
+        {
+            var importer = new GpImporter(TestChordNaming.Policy);
+            result = importer.ImportTracksWithMetadata(path, [.. importer.GetAvailableTracks(path).Select(t => t.Id)]);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        var arrangement = RocksmithSlideIns.ForRocksmith(Assert.Single(result.Arrangements));
+        var level = arrangement.Levels[0];
+        var chords = level.Chords.OrderBy(c => c.Position).ToList();
+        Assert.Equal(2, chords.Count);
+        var leadIn = chords[0];
+        Assert.False(leadIn.SplitIntoNotes);
+        var template = Assert.Single(arrangement.ChordTemplates, t => t.Id == leadIn.TemplateId);
+        Assert.Equal(new Dictionary<int, int> { [1] = 3, [2] = 5 }, template.Frets);
+        var shape = Assert.Single(level.HandShapes, hs => hs.Covers(leadIn.Position));
+        Assert.Equal(leadIn.TemplateId, shape.TemplateId);
+        Assert.True(shape.EndPosition.CompareTo(chords[1].Position) <= 0);
+        // The written chord keeps its own grip and shape.
+        Assert.NotEqual(leadIn.TemplateId, chords[1].TemplateId);
+        Assert.Contains(level.HandShapes, hs => hs.Position == chords[1].Position && hs.TemplateId == chords[1].TemplateId);
     }
 
     /// <summary>A lone sliding string inside a chord gets a single origin note, and no
@@ -304,7 +346,7 @@ public sealed class GpSlideRecoveryTests
         chord.ChordNotes.Add(new ChordNote { StringIndex = 2, Fret = 0, Sustain = new FractionalPosition(1) });
         level.Chords.Add(chord);
 
-        Assert.Equal(1, GpPostProcessor.MaterializeSlideIns(level));
+        Assert.Equal(1, SlideInExportTestHelper.MarkAndTranslate(level));
 
         Assert.Null(chord.ChordNotes[0].SlideTo);
         var origin = Assert.Single(level.Notes);
@@ -375,7 +417,7 @@ public sealed class GpSlideRecoveryTests
 
     /// <summary>A slide-in sentinel that reaches <see cref="GpPostProcessor.LinkSlides"/>
     /// unmaterialized (the notation-only sidecar voices run that pass without
-    /// <see cref="GpPostProcessor.MaterializeSlideIns"/>) is scrubbed — a negative
+    /// <see cref="GpPostProcessor.MarkSlideIns"/>) is scrubbed — a negative
     /// fret must never reach the chart.</summary>
     [Fact]
     public void LinkSlides_ScrubsAnUnmaterializedSlideInSentinel()
@@ -628,7 +670,7 @@ public sealed class GpSlideRecoveryTests
         Arrangement arr;
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             arr = Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
         }
@@ -679,7 +721,7 @@ public sealed class GpSlideRecoveryTests
         letRing.Add(slid.Position);
         letRing.Add(plain2.Position);
 
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, letRing);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, arr, letRing);
 
         Assert.Single(level.HandShapes); // the run became one hand shape
         Assert.Equal(FractionalPosition.Zero, plain.Sustain);
@@ -713,7 +755,7 @@ public sealed class GpSlideRecoveryTests
             letRing.Add(note.Position);
         }
 
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, letRing);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, arr, letRing);
 
         var shape = Assert.Single(level.HandShapes);
         var template = Assert.Single(arr.ChordTemplates);
@@ -754,7 +796,7 @@ public sealed class GpSlideRecoveryTests
             letRing.Add(note.Position);
         }
 
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, letRing);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, arr, letRing);
 
         var shape = Assert.Single(level.HandShapes);
         var template = Assert.Single(arr.ChordTemplates);
@@ -799,7 +841,7 @@ public sealed class GpSlideRecoveryTests
         nextChord.ChordNotes.Add(new ChordNote { StringIndex = 2, Fret = 12, Sustain = FractionalPosition.Zero });
         level.Chords.Add(nextChord);
 
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, letRing);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, arr, letRing);
 
         var shape = Assert.Single(level.HandShapes);
         Assert.Equal(FractionalPosition.Zero, shape.Position);
@@ -841,7 +883,7 @@ public sealed class GpSlideRecoveryTests
             Position = new FractionalPosition(1), StringIndex = 3, Fret = 4, Sustain = FractionalPosition.Zero
         });
 
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, letRing);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, arr, letRing);
 
         var shape = Assert.Single(level.HandShapes);
         Assert.Equal(new FractionalPosition(1), shape.EndPosition); // clipped to the next sound, not 3/2
@@ -897,7 +939,7 @@ public sealed class GpSlideRecoveryTests
         letRing.Add(chord.Position);
 
         // NOTHING sounds after the run — no next onset for the fallback to borrow.
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, letRing);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, arr, letRing);
 
         var shape = Assert.Single(level.HandShapes);
         Assert.Equal(FractionalPosition.Zero, shape.Position);

@@ -100,6 +100,12 @@ public sealed partial class RepeatChordSelectionTests
     ///     navigation, select-uses and every verb treat a repeat like any chord. The repeat set reaches the
     ///     app through the two renderers (<c>ChartRenderer</c>, <c>Preview3DRenderDriver</c>) and the
     ///     inspector's read-only line, and nowhere else.
+    ///     <para>
+    ///         The one exception is chord-template NAMING, which selects nothing and moves no chord in time:
+    ///         "Name only the first chord of a hand shape" and finding D113 must know which chords the export ships
+    ///         as repeats, because an unnamed copy on such a chord costs the repeat. Those files are listed here by
+    ///         name, so a new reader still fails.
+    ///     </para>
     /// </summary>
     [Fact]
     public void NothingThatSelectsOrEdits_ReadsTheRepeatDecision()
@@ -111,12 +117,20 @@ public sealed partial class RepeatChordSelectionTests
                 Path.Combine(root, "DotCharter.Services", "Editing"),
                 Path.Combine(root, "DotCharter.Services", "State")
             }
-            .SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
+            .SelectMany(d => RepoSnapshot.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
             .ToList();
         Assert.True(scanned.Count > 50, $"only {scanned.Count} file(s) scanned — the lint is pointed at the wrong place");
 
+        string[] naming =
+        [
+            Path.Combine("DotCharter.Services", "Editing", "ChordShapes", "RepeatedChordNames.cs"),
+            Path.Combine("DotCharter.Services", "Editing", "ChordShapes", "UnnamedTemplateCopies.cs"),
+            Path.Combine("DotCharter.Services", "Editing", "HandShapes", "ArrangementHandShapeGenerator.cs")
+        ];
+        Assert.All(naming, n => Assert.True(File.Exists(Path.Combine(root, n)), $"{n} moved: update the naming exception"));
         var offenders = scanned
-            .Where(f => RepeatDecision().IsMatch(LineComment().Replace(File.ReadAllText(f), string.Empty)))
+            .Where(f => !naming.Contains(Path.GetRelativePath(root, f)))
+            .Where(f => RepeatDecision().IsMatch(LineComment().Replace(RepoSnapshot.ReadAllText(f), string.Empty)))
             .Select(f => Path.GetRelativePath(root, f))
             .ToList();
 

@@ -1,0 +1,11 @@
+# The "chart-reads" tool group, in list order: name, read or change, chart (refused with no chart open) or any, byte budget, a minimal call.
+# Each row's budget: the most bytes that tool may take in the tool list (name, description, input schema as JSON). The group's cap is the sum. A tool that grows raises its own number only.
+get_project read chart 704 {}
+get_beats read chart 832 {"arrangement":0,"arrangementName":"Lead"}
+get_structure read chart 768 {"arrangement":0,"arrangementName":"Lead"}
+get_events read chart 960 {"arrangement":0,"arrangementName":"Lead"}
+get_sounds read chart 960 {"arrangement":0,"arrangementName":"Lead"}
+get_notes read chart 1344 {"arrangement":0,"arrangementName":"Lead"}
+get_chord_templates read chart 1024 {"arrangement":0,"arrangementName":"Lead"}
+get_anchors read chart 1024 {"arrangement":0,"arrangementName":"Lead"}
+get_hand_shapes read chart 960 {"arrangement":0,"arrangementName":"Lead"}

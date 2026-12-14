@@ -22,14 +22,14 @@ public sealed class PenEscapeReachabilityTests
     public void TheEscapeChainAsksThePenBeforeItClearsTheSelection()
     {
         var source = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(
-            TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.cs")));
+            TestPaths.RepoRoot(), "DotCharter.UI", "Input", "ShellEscapeChain.cs")));
 
         var chainStart = source.IndexOf("public void HandleEscapeKey()", StringComparison.Ordinal);
         Assert.True(chainStart >= 0, "HandleEscapeKey is the only Esc route; it must still exist.");
 
         var chain = source[chainStart..];
-        var penIndex = chain.IndexOf("_pen.RevertPendingEntry()", StringComparison.Ordinal);
-        var clearIndex = chain.IndexOf("ChartEditor.Selection.ClearSelections()", StringComparison.Ordinal);
+        var penIndex = chain.IndexOf("pen.RevertPendingEntry()", StringComparison.Ordinal);
+        var clearIndex = chain.IndexOf("chartEditor.Selection.ClearSelections()", StringComparison.Ordinal);
 
         Assert.True(penIndex >= 0,
             "Esc must revert the keyboard pen's in-progress fret entry — the branch is gone, so the " +

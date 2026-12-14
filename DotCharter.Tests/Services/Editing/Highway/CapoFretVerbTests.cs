@@ -1,5 +1,6 @@
 using DotCharter.Services.Editing;
 using DotCharter.Services.Editing.Highway.HighwayCommands;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Highway;
 
@@ -175,7 +176,7 @@ public sealed class CapoFretVerbTests
     {
         var targets = new SelectedSoundMutationTargets(
             h.State.PlacedNotes, h.State.PlacedChords, [], [chord],
-            h.Arrangement, h.State.StringEditMask, null);
+            h.Arrangement, h.State.StringEditMask, null, FixedChordNamingPolicy.Default);
         SelectedNoteMutationCommands.TransposeShapeTo(targets, fret).Execute(h.History);
     }
 

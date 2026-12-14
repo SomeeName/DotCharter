@@ -18,6 +18,7 @@ internal sealed class MutationViewState
             Capture(selection.SelectedNotes), Capture(selection.SelectedChords),
             Capture(selection.SelectedEventPoints), Capture(selection.SelectedTones),
             Capture(selection.SelectedHandShapes), Capture(selection.SelectedAnchors),
+            Capture(selection.SelectedLyrics),
             Capture(selection.PreviewNotes), Capture(selection.PreviewChords),
             Capture(selection.PreviewHandShapes), Capture(selection.PreviewEventPoints),
             Capture(selection.PreviewAnchors)

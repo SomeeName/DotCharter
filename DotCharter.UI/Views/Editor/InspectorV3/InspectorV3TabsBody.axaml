@@ -1,0 +1,140 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:conv="using:DotCharter.UI.Converters"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3TabsBody"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- Layout B ("Tabs"): the lead (a chord's shape, a note's position) stays put and the other sections are tabs in
+         one pane, with the findings strip in view. On a bottom dock under 840 px the lead becomes the first tab; on the
+         side dock the lead, the strip and the pane stack. With nothing selected (Next up, Export readiness, Chord
+         library) or several sounds (Move, Set on all, Selection) every section is a tab and there is no lead.
+         InspectorV3TabsBody.axaml.cs places them. -->
+    <Grid x:Name="V3TabsRoot" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+        <Border x:Name="V3TabsLead" Theme="{StaticResource V3Card}" Classes="V3Card" Padding="10,8" Grid.Row="2" VerticalAlignment="Stretch">
+            <ScrollViewer x:Name="V3TabsLeadScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+                <ContentControl x:Name="V3TabsLeadHost" />
+            </ScrollViewer>
+        </Border>
+        <v3:InspectorV3Section x:Name="V3TabsLeadSection" Grid.ColumnSpan="2" Title="{localization:Loc InspectorV2_Section_Shape}"
+                               Summary="{Binding Shape.Summary}" IsVisible="False">
+            <ContentControl x:Name="V3TabsSideHost" />
+        </v3:InspectorV3Section>
+        <Panel x:Name="V3TabsStripHost" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,8,0,0">
+            <v3view:InspectorV3FindingStripView x:Name="V3TabsStrip" IsVisible="{Binding Shape.HasFindingRows}" />
+        </Panel>
+        <Border x:Name="V3TabsPane" Theme="{StaticResource V3Card}" Classes="V3Card" Grid.Row="2" Grid.Column="1" Padding="0">
+            <Grid RowDefinitions="Auto,*">
+                <Border BorderBrush="{DynamicResource V3Line}" BorderThickness="0,0,0,1" Padding="6,4">
+                    <Border Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0" HorizontalAlignment="Left">
+                        <!-- Each caption keeps room for its bold (picked) look under it, so picking a tab never moves the strip. -->
+                        <StackPanel x:Name="V3TabStrip" Orientation="Horizontal">
+                            <Button x:Name="V3TabShape" Theme="{StaticResource V3Button}" Classes="seg tab" Click="Tab_Click"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_Section_Shape}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Panel VerticalAlignment="Center">
+                                        <TextBlock Text="{localization:Loc InspectorV2_Section_Shape}" FontWeight="SemiBold" Opacity="0" />
+                                        <TextBlock x:Name="V3TabShapeText" Text="{localization:Loc InspectorV2_Section_Shape}" VerticalAlignment="Center" />
+                                    </Panel>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="V3TabTechnique" Theme="{StaticResource V3Button}" Classes="seg tab" Click="Tab_Click"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_Section_Technique}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Panel VerticalAlignment="Center">
+                                        <TextBlock Text="{localization:Loc InspectorV2_Section_Technique}" FontWeight="SemiBold" Opacity="0" />
+                                        <TextBlock x:Name="V3TabTechniqueText" Text="{localization:Loc InspectorV2_Section_Technique}" VerticalAlignment="Center" />
+                                    </Panel>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="V3TabFindings" Theme="{StaticResource V3Button}" Classes="seg tab" Click="Tab_Click"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_Section_Findings}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Panel VerticalAlignment="Center">
+                                        <TextBlock Text="{localization:Loc InspectorV2_Section_Findings}" FontWeight="SemiBold" Opacity="0" />
+                                        <TextBlock x:Name="V3TabFindingsText" Text="{localization:Loc InspectorV2_Section_Findings}" VerticalAlignment="Center" />
+                                    </Panel>
+                                    <Border Theme="{StaticResource V3Tag}" Classes="V3Tag" IsVisible="{Binding Shape.HasFindingsBadge}" VerticalAlignment="Center"
+                                            Classes.o="{Binding Shape.FindingsTone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=o}"
+                                            Classes.gn="{Binding Shape.FindingsTone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=gn}">
+                                        <TextBlock Text="{Binding Shape.FindingsBadge}" FontWeight="SemiBold" />
+                                    </Border>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="V3TabBends" Theme="{StaticResource V3Button}" Classes="seg tab" Click="Tab_Click"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_Section_Bends}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Panel VerticalAlignment="Center">
+                                        <TextBlock Text="{localization:Loc InspectorV2_Section_Bends}" FontWeight="SemiBold" Opacity="0" />
+                                        <TextBlock x:Name="V3TabBendsText" Text="{localization:Loc InspectorV2_Section_Bends}" VerticalAlignment="Center" />
+                                    </Panel>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="V3TabNextUp" Theme="{StaticResource V3Button}" Classes="seg tab" Click="Tab_Click"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_Section_NextUp}">
+                                <Panel VerticalAlignment="Center">
+                                    <TextBlock Text="{localization:Loc InspectorV2_Section_NextUp}" FontWeight="SemiBold" Opacity="0" />
+                                    <TextBlock x:Name="V3TabNextUpText" Text="{localization:Loc InspectorV2_Section_NextUp}" VerticalAlignment="Center" />
+                                </Panel>
+                            </Button>
+                            <Button x:Name="V3TabReadiness" Theme="{StaticResource V3Button}" Classes="seg tab" Click="Tab_Click"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_Section_Readiness}">
+                                <Panel VerticalAlignment="Center">
+                                    <TextBlock Text="{localization:Loc InspectorV2_Section_Readiness}" FontWeight="SemiBold" Opacity="0" />
+                                    <TextBlock x:Name="V3TabReadinessText" Text="{localization:Loc InspectorV2_Section_Readiness}" VerticalAlignment="Center" />
+                                </Panel>
+                            </Button>
+                            <Button x:Name="V3TabLibrary" Theme="{StaticResource V3Button}" Classes="seg tab" Click="Tab_Click"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_Section_Library}">
+                                <Panel VerticalAlignment="Center">
+                                    <TextBlock Text="{localization:Loc InspectorV2_Section_Library}" FontWeight="SemiBold" Opacity="0" />
+                                    <TextBlock x:Name="V3TabLibraryText" Text="{localization:Loc InspectorV2_Section_Library}" VerticalAlignment="Center" />
+                                </Panel>
+                            </Button>
+                            <Button x:Name="V3TabMove" Theme="{StaticResource V3Button}" Classes="seg tab" Click="Tab_Click"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_Section_Move}">
+                                <Panel VerticalAlignment="Center">
+                                    <TextBlock Text="{localization:Loc InspectorV2_Section_Move}" FontWeight="SemiBold" Opacity="0" />
+                                    <TextBlock x:Name="V3TabMoveText" Text="{localization:Loc InspectorV2_Section_Move}" VerticalAlignment="Center" />
+                                </Panel>
+                            </Button>
+                            <Button x:Name="V3TabSetAll" Theme="{StaticResource V3Button}" Classes="seg tab" Click="Tab_Click"
+                                    AutomationProperties.Name="{Binding Multi.SetAllTitle}">
+                                <Panel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Multi.SetAllTitle}" FontWeight="SemiBold" Opacity="0" />
+                                    <TextBlock x:Name="V3TabSetAllText" Text="{Binding Multi.SetAllTitle}" VerticalAlignment="Center" />
+                                </Panel>
+                            </Button>
+                            <Button x:Name="V3TabSelection" Theme="{StaticResource V3Button}" Classes="seg tab" Click="Tab_Click"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_Section_Selection}">
+                                <Panel VerticalAlignment="Center">
+                                    <TextBlock Text="{localization:Loc InspectorV2_Section_Selection}" FontWeight="SemiBold" Opacity="0" />
+                                    <TextBlock x:Name="V3TabSelectionText" Text="{localization:Loc InspectorV2_Section_Selection}" VerticalAlignment="Center" />
+                                </Panel>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </Border>
+                <ScrollViewer x:Name="V3TabScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+                    <Panel Margin="10,6">
+                        <ContentControl x:Name="V3TabShapeHost" />
+                        <v3view:InspectorV3TechniqueView x:Name="V3TabTechniqueBody" ShowsMatrix="True" ShowsScope="False" />
+                        <v3view:InspectorV3FindingsView x:Name="V3TabFindingsBody" />
+                        <v3view:InspectorV3BendsView x:Name="V3TabBendsBody" DataContext="{Binding $parent[ed:InspectorView].DataContext}" />
+                        <v3view:InspectorV3NextUpView x:Name="V3TabNextUpBody" DataContext="{Binding $parent[ed:InspectorView].DataContext}" />
+                        <v3view:InspectorV3ReadinessView x:Name="V3TabReadinessBody" DataContext="{Binding $parent[ed:InspectorView].DataContext}" />
+                        <v3view:InspectorV3LibraryView x:Name="V3TabLibraryBody" DataContext="{Binding $parent[ed:InspectorView].DataContext}" />
+                        <v3view:InspectorV3MoveView x:Name="V3TabMoveBody" />
+                        <v3view:InspectorV3SetAllView x:Name="V3TabSetAllBody" />
+                        <v3view:InspectorV3SelectionView x:Name="V3TabSelectionBody" />
+                    </Panel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

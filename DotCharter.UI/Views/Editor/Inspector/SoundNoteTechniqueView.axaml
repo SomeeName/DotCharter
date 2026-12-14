@@ -6,12 +6,12 @@
              x:Class="DotCharter.UI.Views.Editor.Inspector.SoundNoteTechniqueView"
              x:DataType="viewModels:InspectorViewModel">
     <!-- The Technique page of a note, its TECHNIQUES card (#751 P4, design D's "Note techniques"): mute, legato,
-         harmonics and pop/slap as one-click segmented choices (a choice's index is its value; #879), Accent and Tremolo, and Reset — all
+         harmonics, pop/slap and the slide-in as one-click segmented choices (a choice's index is its value; #879), Accent and Tremolo, and Reset — all
          STAGED (Staged.NoteTechnique) and written by the footer's Apply on this note or every selected note. -->
     <StackPanel Spacing="{StaticResource SpaceXs}">
         <TextBlock Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowHeading"
                    Text="{localization:Loc Inspector_Staged_NoteTechniques}" />
-        <Grid x:Name="NoteTechniqueRows" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto"
+        <Grid x:Name="NoteTechniqueRows" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
               ColumnSpacing="{StaticResource SpaceSm}" RowSpacing="{StaticResource SpaceXs}">
             <TextBlock Grid.Row="0" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowLabel" VerticalAlignment="Center"
                        Text="{localization:Loc Inspector_Mute}" />
@@ -112,6 +112,35 @@
                     <PathIcon Data="{DynamicResource IconTechSlap}" />
                 </ToggleButton>
             </WrapPanel>
+            <TextBlock Grid.Row="4" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowLabel" VerticalAlignment="Center"
+                       Text="{localization:Loc Inspector_SlideIn}" />
+            <WrapPanel Grid.Row="4" Grid.Column="1" x:Name="NoteSlideInRow" Orientation="Horizontal" LineSpacing="{StaticResource SpaceXxs}">
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="—"
+                              AutomationProperties.Name="{localization:Loc Inspector_None}"
+                              ToolTip.Tip="{localization:Loc Inspector_None}"
+                              IsChecked="{Binding Staged.NoteTechnique.SlideIn, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0, Mode=OneWay}"
+                              Command="{Binding Staged.NoteTechnique.SetSlideInCommand}" CommandParameter="0" />
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg"
+                              AutomationProperties.Name="{localization:Loc Technique_SlideIn_Below}"
+                              ToolTip.Tip="{localization:Loc Technique_SlideIn_Below}"
+                              IsChecked="{Binding Staged.NoteTechnique.SlideIn, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1, Mode=OneWay}"
+                              Command="{Binding Staged.NoteTechnique.SetSlideInCommand}" CommandParameter="1">
+                    <PathIcon Data="{DynamicResource IconTechSlideUp}" />
+                </ToggleButton>
+                <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg"
+                              AutomationProperties.Name="{localization:Loc Technique_SlideIn_Above}"
+                              ToolTip.Tip="{localization:Loc Technique_SlideIn_Above}"
+                              IsChecked="{Binding Staged.NoteTechnique.SlideIn, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2, Mode=OneWay}"
+                              Command="{Binding Staged.NoteTechnique.SetSlideInCommand}" CommandParameter="2">
+                    <PathIcon Data="{DynamicResource IconTechSlideDown}" />
+                </ToggleButton>
+                <NumericUpDown x:Name="NoteSlideInFretField" Classes="InspectorNumber" Width="72" Margin="4,0,0,0"
+                               Value="{Binding Staged.NoteTechnique.SlideInFret}" Minimum="0" Maximum="24"
+                               IsEnabled="{Binding Staged.NoteTechnique.HasSlideIn}" ShowButtonSpinner="False"
+                               PlaceholderText="{localization:Loc Inspector_SlideInFret}"
+                               AutomationProperties.Name="{localization:Loc Inspector_SlideInFret}"
+                               ToolTip.Tip="{localization:Loc Inspector_SlideInFretTip}" />
+            </WrapPanel>
         </Grid>
         <UniformGrid Columns="2" ColumnSpacing="{StaticResource SpaceXs}">
             <ToggleButton x:Name="NoteAccentToggle" Theme="{StaticResource ColumnFlowToggle}" Classes="ColumnFlowToggle"
@@ -119,11 +148,26 @@
                           IsChecked="{Binding Staged.NoteTechnique.Accent}"
                           AutomationProperties.Name="{localization:Loc Inspector_Accent}"
                           ToolTip.Tip="{localization:Loc Inspector_AccentTip}" />
+            <ToggleButton x:Name="NoteStaccatoToggle" Theme="{StaticResource ColumnFlowToggle}" Classes="ColumnFlowToggle"
+                          HorizontalAlignment="Stretch" Content="{localization:Loc Inspector_Staccato}"
+                          IsChecked="{Binding Staged.NoteTechnique.Staccato}"
+                          AutomationProperties.Name="{localization:Loc Inspector_Staccato}"
+                          ToolTip.Tip="{localization:Loc Inspector_StaccatoTip}" />
             <ToggleButton x:Name="NoteTremoloToggle" Theme="{StaticResource ColumnFlowToggle}" Classes="ColumnFlowToggle"
                           HorizontalAlignment="Stretch" Content="{localization:Loc Inspector_Tremolo}"
                           IsChecked="{Binding Staged.NoteTechnique.Tremolo}"
                           AutomationProperties.Name="{localization:Loc Inspector_Tremolo}"
                           ToolTip.Tip="{localization:Loc Inspector_TremoloTip}" />
+            <ToggleButton x:Name="NoteLeftHandTapToggle" Theme="{StaticResource ColumnFlowToggle}" Classes="ColumnFlowToggle"
+                          HorizontalAlignment="Stretch" Content="{localization:Loc Inspector_LeftHandTap}"
+                          IsChecked="{Binding Staged.NoteTechnique.LeftHandTap}"
+                          AutomationProperties.Name="{localization:Loc Inspector_LeftHandTap}"
+                          ToolTip.Tip="{localization:Loc Inspector_LeftHandTapTip}" />
+            <ToggleButton x:Name="NotePickScrapeToggle" Theme="{StaticResource ColumnFlowToggle}" Classes="ColumnFlowToggle"
+                          HorizontalAlignment="Stretch" Content="{localization:Loc Inspector_PickScrape}"
+                          IsChecked="{Binding Staged.NoteTechnique.PickScrape}"
+                          AutomationProperties.Name="{localization:Loc Inspector_PickScrape}"
+                          ToolTip.Tip="{localization:Loc Inspector_PickScrapeTip}" />
         </UniformGrid>
         <Button x:Name="NoteTechniqueReset" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
                 HorizontalAlignment="Left" Content="{localization:Loc Inspector_ResetFlags}"

@@ -9,6 +9,7 @@ using Avalonia.Input;
 using DotCharter.UI.Input;
 using DotCharter.UI.ViewModels.CommandPalette;
 using DotCharter.UI.ViewModels.Shell;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Shell;
 
@@ -30,7 +31,7 @@ public sealed class EditingAvailabilityTests
             var scope = new EditingScope(State);
             var config = new FakeConfigurationService();
             var service = new HighwayEditingService(State, Selection, new HistoryService(logger),
-                new StrictCollisionService(), config, scope, new EditTargetService(Selection, scope, config), logger);
+                new StrictCollisionService(), config, scope, new EditTargetService(Selection, scope, config), logger, FixedChordNamingPolicy.Default);
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), State, config, loc);
             Nudge = new TimeNudgeViewModel(service, Selection, transport, State, loc);
         }

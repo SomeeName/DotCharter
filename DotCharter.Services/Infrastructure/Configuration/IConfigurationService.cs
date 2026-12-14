@@ -23,6 +23,14 @@ public interface IConfigurationService : IRigConfigService
     }
 
     AppConfig LoadAppConfig();
+
+    /// <summary>
+    ///     True when the last load found the keys in <c>appconfig.json</c> empty while the
+    ///     record beside it says they were set before. The user is told at start
+    ///     and wherever an encrypted package is refused. A service without that record
+    ///     answers false.
+    /// </summary>
+    bool RocksmithKeysRemoved => false;
     void SaveAppConfig(AppConfig config);
 
     /// <summary>

@@ -145,7 +145,7 @@ public sealed class FretHandPositionRuleTests
     }
 
     [Fact]
-    public void AnAvoidableHandMoveOnAHammerOnTarget_IsD53_ButNotWithoutAMoveForAStretchOrOnAPullOff()
+    public void AHandMoveOnAHammerOnTarget_IsD53_ButNotWithoutAMoveOrOnAPullOff()
     {
         var arr = Arr();
         var level = arr.Levels[0];
@@ -164,10 +164,11 @@ public sealed class FretHandPositionRuleTests
         shift.Fret = 5;
         Assert.Empty(Run(arr));
 
-        // From fret 5 the new FHP on 6 cannot hold the picked note: the stretch needs the move.
+        // From fret 5 the new FHP on 6 cannot hold the picked note, but the FHP on 5 already holds the hammer-on on 8:
+        // the move is still on the hammer-on, and it belongs past the legato run (#1546).
         shift.Fret = 6;
         picked.Fret = 5;
-        Assert.Empty(Run(arr));
+        Assert.Equal("Validation_AnchorOnHammerOnTarget_PreviousHolds", Assert.Single(Run(arr)).MessageKey);
         picked.Fret = 6;
 
         shift.Fret = 6;

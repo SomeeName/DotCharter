@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:conv="using:DotCharter.UI.Converters"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:part="using:DotCharter.UI.Views.Editor.InspectorV2"
+             xmlns:ctl="using:DotCharter.UI.Controls"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3NeckView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The upright neck of the side layouts C and D: the fret pager, then one column per string (lowest on the left)
+         with its name (click: edit that string only), fret (type a number, x for not played), finger and, in D, ghost,
+         then the board stood on end. The cells' first column is the board's fret-number gutter, so they line up. -->
+    <StackPanel x:Name="V3Neck" Spacing="4" MaxWidth="{Binding $parent[v3view:InspectorV3NeckView].BoxWidth}">
+        <Grid x:Name="V3NeckPager" ColumnDefinitions="46,*,6">
+            <Border Grid.Column="1" Theme="{StaticResource V3Well}" Classes="V3Well" HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <Button Theme="{StaticResource V3Button}" Classes="st" Content="‹" Command="{Binding Shape.PagePreviousCommand}" IsEnabled="{Binding Shape.CanPagePrevious}"
+                            AutomationProperties.Name="{localization:Loc InspectorV2_PrevFrets}" ToolTip.Tip="{localization:Loc InspectorV2_PrevFrets}" />
+                    <TextBlock Text="{Binding Shape.PagerText}" Margin="4,0" VerticalAlignment="Center" />
+                    <Button Theme="{StaticResource V3Button}" Classes="st" Content="›" Command="{Binding Shape.PageNextCommand}" IsEnabled="{Binding Shape.CanPageNext}"
+                            AutomationProperties.Name="{localization:Loc InspectorV2_NextFrets}" ToolTip.Tip="{localization:Loc InspectorV2_NextFrets}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    <Grid x:Name="V3NeckNames" ColumnDefinitions="46,*,6" Height="22">
+
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding Columns}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="v2:SoundStringRow">
+                    <Button Theme="{StaticResource V3Button}" Classes="vname" Classes.on="{Binding IsFocused}" HorizontalAlignment="Stretch" Height="22" Margin="2,0"
+                            Command="{Binding SelectCommand}" CommandParameter="{Binding Index}" AutomationProperties.Name="{Binding Label}"
+                            ToolTip.Tip="{localization:Loc InspectorV2_PickStringTip}">
+                        <TextBlock Text="{Binding Label}" FontFamily="{StaticResource FireFontMono}" FontWeight="Bold" HorizontalAlignment="Center">
+                            <TextBlock.Foreground>
+                                <MultiBinding Converter="{x:Static conv:StringBrushConverter.Instance}">
+                                    <Binding Path="Index" />
+                                    <Binding Path="$parent[UserControl].((v2:InspectorSoundViewModel)DataContext).Board.Colors" />
+                                </MultiBinding>
+                            </TextBlock.Foreground>
+                        </TextBlock>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </Grid>
+    <Grid x:Name="V3NeckFrets" ColumnDefinitions="46,*,6" Height="26">
+        <TextBlock Text="{localization:Loc InspectorV2_Column_Fret}" Foreground="{DynamicResource V3Muted}" FontSize="{StaticResource V3Size11}"
+                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding Shape.Rows}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="v2:SoundShapeRow">
+                    <TextBox Theme="{StaticResource V3Input}" Classes="vin" Classes.unpl="{Binding IsUnplayed}" Classes.stg="{Binding IsStaged}" Margin="2,0"
+                             MinHeight="26" Height="26" Padding="0" CornerRadius="5" HorizontalContentAlignment="Center" TextAlignment="Center" MaxLength="2"
+                             FontFamily="{StaticResource FireFontMono}" Text="{Binding FretText, Mode=OneWay}" Tag="{Binding Index}"
+                             AutomationProperties.Name="{Binding Name}" KeyDown="Fret_KeyDown" LostFocus="Fret_LostFocus" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </Grid>
+    <Grid x:Name="V3NeckFingers" ColumnDefinitions="46,*,6" Height="26">
+        <TextBlock Text="{localization:Loc InspectorV2_Column_Finger}" Foreground="{DynamicResource V3Muted}" FontSize="{StaticResource V3Size11}"
+                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding Shape.Rows}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="v2:SoundShapeRow">
+                    <ComboBox Theme="{StaticResource V3Select}" Margin="2,0" HorizontalAlignment="Stretch" FontFamily="{StaticResource FireFontMono}"
+                              FontSize="{StaticResource V3Size12}" ItemsSource="{Binding Fingers}" IsEnabled="{Binding !IsUnplayed}" AutomationProperties.Name="{Binding Name}"
+                              SelectionChanged="Finger_SelectionChanged" AttachedToVisualTree="Finger_Attached">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="v2:SoundChoice">
+                                <TextBlock Text="{Binding Caption}" HorizontalAlignment="Center" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </Grid>
+    <Grid x:Name="V3NeckGhosts" ColumnDefinitions="46,*,6" Height="26" IsVisible="{Binding $parent[v3view:InspectorV3NeckView].ShowsGhost}">
+        <TextBlock Text="{localization:Loc InspectorV2_Column_Ghost}" Foreground="{DynamicResource V3Muted}" FontSize="{StaticResource V3Size11}"
+                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding Shape.Rows}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="v2:SoundShapeRow">
+                    <CheckBox Theme="{StaticResource V3Check}" HorizontalAlignment="Center" IsChecked="{Binding IsGhost, Mode=OneWay}" IsEnabled="{Binding CanGhost}"
+                              Command="{Binding GhostCommand}" AutomationProperties.Name="{Binding GhostName}" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </Grid>
+        <v3:InspectorV3Board x:Name="V3NeckBoard" IsUpright="True" State="{Binding Board}" PickCommand="{Binding PickCommand}"
+                             Page="{Binding Shape.BoardPage}" ShownCount="{Binding Shape.BoardCount, Mode=OneWayToSource}"
+                             UprightFrets="{Binding $parent[v3view:InspectorV3NeckView].Frets}"
+                             AutomationProperties.Name="{localization:Loc InspectorV2_Section_Shape}" />
+    </StackPanel>
+</UserControl>

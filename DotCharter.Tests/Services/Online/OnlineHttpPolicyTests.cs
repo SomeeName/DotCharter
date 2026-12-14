@@ -71,12 +71,12 @@ public sealed class OnlineHttpPolicyTests
 
         foreach (var folder in GovernedFolders)
         {
-            foreach (var file in Directory.EnumerateFiles(
+            foreach (var file in RepoSnapshot.EnumerateFiles(
                      RepoPath(folder), "*.cs", SearchOption.AllDirectories))
             {
                 if (string.Equals(Path.GetFileName(file), "OnlineHttp.cs", StringComparison.Ordinal)) continue;
 
-                var src = StripLineComments(File.ReadAllText(file));
+                var src = StripLineComments(RepoSnapshot.ReadAllText(file));
                 if (src.Contains("new HttpClient(", StringComparison.Ordinal))
                     offenders.Add(Path.GetFileName(file));
             }
@@ -151,13 +151,13 @@ public sealed class OnlineHttpPolicyTests
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var offenders = new[] { "DotCharter.Services", "DotCharter.Tone" }
-            .SelectMany(p => Directory.EnumerateFiles(RepoPath(p), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(p => RepoSnapshot.EnumerateFiles(RepoPath(p), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
                         && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
             .Where(f => !GovernedFolders.Any(g =>
                 f.StartsWith(RepoPath(g) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
             .Where(f => !known.Contains(Path.GetFileName(f)))
-            .Where(f => StripLineComments(File.ReadAllText(f))
+            .Where(f => StripLineComments(RepoSnapshot.ReadAllText(f))
                 .Contains("new HttpClient(", StringComparison.Ordinal))
             .Select(Path.GetFileName)
             .ToArray();

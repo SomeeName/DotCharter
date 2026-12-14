@@ -6,6 +6,14 @@ An `ArrangementIssue` keeps its original domain-field equality and hash identity
 `MessageKey` and `MessageArgs` render the English sentence in another language and
 do not split the same finding into different identities on repeated validation passes.
 
+Lyric findings (D13, `LyricStyleRule.CheckAll`) are read through
+`IArrangementValidationService.ValidateLyrics`, never the rule directly: the Issues tab and
+`ChartQualityReporter` (so the export readiness card and the MCP findings tools) all go through it.
+That is the one place the **Check lyrics** setting (`AppConfig.CheckLyrics`, off by default) applies:
+while it is off the WARNINGS are left out. Lyric errors the export gate stops on come from
+`ChartExportValidator` and are reported either way. The config is read per call, and the Issues tab
+re-runs when `ProjectState.CheckLyrics` flips on a Settings save.
+
 The inspector (`ArrangementValidationService` over the `Rules/` set) and
 `ArrangementAutoFixService` are two halves of one contract: the rule says what is
 wrong, the fixer repairs exactly that and nothing else. Both re-run constantly —
@@ -30,7 +38,9 @@ Tests: `ToneChangeNudgeTests`, `IssueFixViewModelTests`, `InspectorIssuesViewMod
 
 **D50-D56 (`Rules/FretHandPositionRule`)**: where an FHP sits and what it asks of the hand. D50 before
 the level's first sound (inside COUNT too), D51 between sounds or after the last, D52 inside a ringing
-sustain, D53 a hand move ON a hammer-on target that could have come one note earlier, D54 an anchor on
+sustain, D53 any hand move ON a hammer-on target struck from an earlier note (#1546: wherever the picked note sits;
+the generator's `Editing/FretAnchors/LegatoShiftPass` never makes one: it moves the change onto the picked note,
+past the legato run, or widens the FHP before it to at most 5 frets), D54 an anchor on
 fret 22-24, D55 above 24 (Important), D56 a bend on finger 4 (the stated finger, else fret = FHP + 3).
 Placement is `Editing/Validation/FhpPlacement.Classify`: a sound, a playable phrase start, a mover phrase,
 a pitched slide landing and a HAND-SHAPE START are all good spots (the generator anchors every shape
@@ -43,6 +53,71 @@ inside a hand shape. The generator itself trips none of D50-D56 on the chart-sty
 one fret when an unfingered bend would fall to the pinky and every fretted sound and pitched slide
 landing it governs still fits the four-fret box there (above the capo, on the neck); otherwise D56 is a
 real finding. Tests: `FretHandPositionRuleTests`, `FhpGeneratorFindingsTests`, `IssueFixFhpMoveTests`.
+
+**D123 (`PitchedSlideWithoutFhpShift`, `Rules/SlideHandShiftRule`, #1417)**: a pitched slide on a note or a
+chord ends on another fret while the FHP in force at its end has the same fret as at its start, so the
+chart says the hand stayed. L05 misses it when the slide ends inside the old FHP's span. Unpitched slides
+are I47's; a slide that ends inside a hand shape is skipped (the shape holds one FHP, I20). What counts
+and the placement are `Editing/Validation/SlideHandShift.Plan`: the landing FHP is the start FHP moved by
+the slide's distance, same width (the generator's P2 rule, so the sliding finger stays). When a later
+sound before the next FHP falls outside it, the hand comes back, and the finished charts slide with a
+higher finger instead: an FHP on the slide's start moved against the slide, landing where the hand
+started (10 to 12 under FHP 10, then a 10: FHP 8 on the slide, FHP 10 where it lands). When that does
+not fit the sounds at the start, the start FHP is stated again on the first sound out of reach (never
+inside a hand shape or on a hammer-on / pull-off). The fix (`SlideHandShift.Fix`, through
+`IssueFixPlanner.Placement`, so the Issues tab, fixFinding and fixAll) writes that as one undo step. The
+generator runs the same placement as its last slide pass (`Editing/FretAnchors/SlideLandingPass`): the
+walk's landing FHP was pulled back down by a later lower note. On the 190 finished arrangements: 22
+findings on the charters' own FHPs (11 arrangements, of 4,020 slides), the fix clears all 22 with no
+other finding; auto FHP left 855, none after the pass, and chart-eval FHP agreement rose (bass +0.2 /
++0.5 pp, guitar flat) (`SlideHandShiftCorpusProbeTests` with `DOTCHARTER_GRIP_CORPUS`). Tests:
+`SlideHandShiftRuleTests`.
+
+**D124 (`FingerRunOffIndex`, `Rules/FingerRunRule`, #1426)**: under one FHP, three or more single notes in
+a row fall on the ring finger and pinky (at least one on the pinky) while the lowest fretted sound that FHP
+governs sits on neither the index nor the middle finger: 9 9 9 8 from FHP 6. The finger is fret minus FHP
+plus one. Skipped: an FHP wider than four frets, a span with a slide (or one still sounding from before),
+a passage whose lowest note is above fret 21, and a ring-only run (the finished charts play the fret two
+above the index with the ring all the time: 149 such runs on the reference charts). The fix
+(`Editing/Validation/FingerRuns`) moves the FHP onto the lowest note, same width; when the FHP before or
+after then says the same, that one goes instead (one the next phrase needs stays).
+
+**D125 to D127 (`FhpWidthOnlyChange`, `FhpRepeated`, `FhpOneFretBounce`, `Rules/FhpChangeRule`, #1426)**,
+an FHP change that does nothing for the hand (`Editing/Validation/FhpRedundancy`). D125: same fret as the
+FHP before, wider than four and than any sound or pitched slide target in its span needs; narrowing back
+and a needed widening are real. D126: identical fret and width to the FHP before, at most half a beat
+later, and not the only FHP between its phrase's start and first sound (E06). D127: A, then A ± 1, then
+back to A within one beat, the middle span holds only single notes with no stated finger and no slide,
+all inside A's box, none on the new index fret and, for a move up, none on A's top fret (the move frees
+no finger). An FHP on a pitched slide's end is D123's and never judged here; the charting rule D121 skips
+the two shifts of a D127 bounce. Fixes: a repeat goes; a bounce goes with its return (unless the return
+has its own width or a phrase needs it); a width-only FHP goes, or (phrase start, or a narrower FHP
+before it) takes the width its sounds need. The D123 fix drops an FHP it would place next to an
+identical one. All fixes go through `IssueFixPlanner.Placement` (Issues tab, fixFinding, fixAll),
+guarded so no phrase loses its own FHP, and `ChartProposalRuleGate` refuses proposals that add any of
+the four. Counts on the 190 finished arrangements (`FhpHandFindingsCorpusProbeTests` with
+`DOTCHARTER_GRIP_CORPUS`), charters' FHPs: D124 10 (5 arrangements), D125 3 (1), D126 13 (11), D127 1
+(1); every fix clears its finding with no other code; auto FHP: none of the four. Tuning: a 2-beat
+repeat window gave D126 105 (60 arrangements), the charters make about 2,400 one-fret moves straight back
+(D127 keeps only the ones that free no finger), and ring-only runs number 149, which is why those stay quiet. Tests:
+`FingerRunRuleTests`, `FhpChangeRuleTests`, `ChartingRulesRuleTests`, `FhpGeneratorFindingsTests`.
+
+**D132 and D133 (`BassNoteOffGuitarChord`, `NoteOutsideKey`, `Rules/BassAgainstChordRule`,
+`Rules/NoteOutsideKeyRule`, #1582, #1583)**, harmony hints (Warning, no fix), read off the project, so they
+stay silent without one. The shared reading is `Editing/Validation/Harmony/`: `PitchClasses` (12-bit
+masks, a chord name's root), `GuitarChords` (the reference guitar part's chords over time: rhythm, then combo,
+then lead, hardest level; a struck chord or notes struck together hold until the guitar's next sound, at least
+their sustain and at most four beats; a hand shape holds for its length; the later one wins), `KeyEstimator`
+(Krumhansl-Kessler over note lengths of every part's hardest level; no key under 24 notes or a fit under 0.6;
+a section with 16+ notes takes its own key when it fits 0.15 better), `MelodicLine` (a level's pitched
+single notes in order) and `SongHarmony` (all of it indexed once per pass, shared by both rules through a
+weak table keyed on the context). D132: a bass note neither the root nor a tone of the guitar's chord then;
+a chord without a third lets the bass play either third. D133: a single note outside the key that no guitar
+chord in its bar holds; a key accepts its scale plus the notes rock borrows (major: blue third, flat
+seventh; minor: blue fifth, Dorian sixth, leading tone); a bass note under a guitar chord is left to D132.
+Both skip passing and neighbour notes (a weak beat, a step of one or two semitones in and out, within a
+beat) and notes whose pitch moves (bend, slide). `ChartProposalFindings` leaves both out of the proposal
+gate. Tests: `HarmonyRuleTests`.
 
 **D17/D18 (`SustainCrossesBoundary`, `HandShapeCrossesBoundary`, `Rules/BoundaryCrossingRule`)**: a
 sustain, a Link-Next chain or a hand shape across a phrase start, a section start or past END. The
@@ -59,10 +134,10 @@ grid, one finding per position and level. The grid (`Editing/Validation/BeatGrid
 multiple of 1/16 of a beat (straight) or 1/24 (triplets), so triplet-feel swing (off-beats at 2/3,
 sixteenths at 1/6 and 5/6) is ON the grid; quintuplets and finer tuplets are not. Distance is in ms
 through the beat map: under 1 ms counts as on the grid (timestamp rounding), 1 to 3 ms is a D40,
-beyond is a D41 with no fix. `BeatGridSnap.Snap` moves a D40's note or chord with the hand shapes and
+beyond is a D41. `BeatGridSnap.Snap` moves a D40 (or a D41 up to 6 ms off, `MaxRunSnapMs`) note or chord with the hand shapes and
 anchors that start with it onto the nearest line (a sustain keeps its end), one undo step, through
 `IssueFixViewModel` and Fix all; none for a bend, a Link-Next or sustain ending on it, or an occupied
-line. **D42-D44 (`LeadInShort`, `TailShort`, `NoCountMeasure`, `Rules/LeadInRule`)** are Warning
+line. A Guitar Pro tuplet run (fifths, sevenths) is snapped at import by `BeatGridSnap.SnapRuns` (from `GpPostProcessor.FinishHandShapes`) only when every sound of the run is within 6 ms and each can move; `GpTupletRunSnapTests`. **D42-D44 (`LeadInShort`, `TailShort`, `NoCountMeasure`, `Rules/LeadInRule`)** are Warning
 suggestions: first note under 10 s (from 1 s; below that D02 and the export gate's unchanged 1 s check
 speak), under 2 s from the last sound to the end of the audio (only with a known audio length), and no
 empty measure before the first note. Nothing touches the beat map; the messages point at Tempo map ▸
@@ -181,7 +256,7 @@ sources and the finding's chord/hand-shape backreference.
   every tie became a bare sustain running past its own hand shape — 27 links in
   one run on the owner's chart. See `export-companions.md`.
 - **PHRASES LIVE IN TWO STORES and a rule that reads one is SILENT on every
-  imported chart.** Read them through `Core/Utilities/PhraseMarkers`, or via
+  imported chart.** Read them through `Core/Timing/PhraseMarkers`, or via
   `ArrangementValidationContext.Phrases` / `.PlayablePhrases`, which build them
   once per pass (three rules want them and `PhraseMarkers.All` allocates a list
   plus a hash set per call). This trap has now caught FIVE pieces of code: the
@@ -342,13 +417,20 @@ offers no Fix for it. Generated chord names spell a major seventh `Maj7` in BOTH
 naming styles, and an ESTIMATED key in a down-tuned arrangement takes the flat enharmonic
 (`ChordKeyEstimator.FlatSpelling`: G#m becomes Abm); authored names and authored keys never change.
 "Name only the first chord of a hand shape" (`AppConfig.NameOnlyFirstChordInHandShape`, on;
-`Editing/ChordShapes/RepeatedChordNames`): Guitar Pro import (`GpPostProcessor.Run`) and Generate hand
-shapes (`ArrangementHandShapeGenerator.BuildActions`) point a later chord that repeats the same NAMED
+`Editing/ChordShapes/RepeatedChordNames`): Guitar Pro import (`GpPostProcessor.Run`, last step) and Generate
+hand shapes (`ArrangementHandShapeGenerator.BuildActions`) point a later chord that plays the same NAMED
 grip inside one hand shape at an unnamed twin (empty name, `Unnamed`, reused when the arrangement
-holds one). Only chords the flow itself assigns move; loading never runs it. TWINS (`Editing/ChordShapes/ChordTemplateTwins.AreTwins`): two template
+holds one), but never at the cost of a repeat (#1282): a chord that would ship as the game's repeat box
+(`Export/Rocksmith/RepeatChords`, judged with every chord on its named grip) plays whatever the chord
+before it plays, because a copy is another chord id to the export. Only chords the flow itself assigns
+move; loading never runs it. D113 (`Editing/ChordShapes/UnnamedTemplateCopies`, one finding per
+arrangement) flags only chords whose repeat an exact unnamed copy breaks (verdict `SameGripOtherName`,
+and a repeat once both play one template); its one-click fix moves those chords onto the template of
+the chord before them, one undo step, and leaves intended copies alone. TWINS (`Editing/ChordShapes/ChordTemplateTwins.AreTwins`): two template
 objects, exactly one with an empty name, otherwise the same grip (frets, fingers, ghost mask, arpeggio,
 Nop and Fingerless flags), judged BEFORE an edit. An in-place fret or fingering edit to either one
 (the chord card's `ChordTemplateEditPlanner.EditInPlace`, the Chord shapes panel's Suggest fingering)
 carries onto the other through an `EditTemplateGlobalAction` in the same undo node
 (`ChordTemplateTwins.Follow`), so the pair never drifts. A pitched slide on the second half of a tie merges into the tied note
-(`GpPostProcessor.TieSlidesCompatible`), so a slide tied across a bar line imports as one slide.
+(`GpTieSlides.Compatible`), so a slide tied across a bar line imports as one slide. An UNPITCHED
+slide-out on the second half only stays two linked sounds (#1346).

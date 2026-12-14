@@ -51,7 +51,7 @@ public sealed class ShapesBulkEditUiPerfSmokeTests
                 var view = new InspectorView { DataContext = inspector };
                 window = NarrowWidthLayout.NewWindow(Width, Height, view);
                 window.Show();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var tab = view.GetVisualDescendants().OfType<ShapesPanelView>().Single();
                 var selectionBar = tab.FindControl<StackPanel>("ShapesSelectionBar")!;
                 Assert.All(BulkVerbs, name => Assert.False(tab.FindControl<Button>(name)!.IsEnabled, $"{name} is on with nothing ticked"));
@@ -60,7 +60,7 @@ public sealed class ShapesBulkEditUiPerfSmokeTests
                 foreach (var template in arrangement.ChordTemplates.Take(3)) TickByClick(window, tab, screen, template);
                 Assert.True(LocalizedText.Matches("Shapes_Selection", screen.SelectionText), $"the selection text '{screen.SelectionText}' is not Shapes_Selection's format");
                 ShowCard(tab, "ShapesCheckedCard");
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(selectionBar.IsEffectivelyVisible && selectionBar.Bounds is { Width: > 1, Height: > 1 }, $"the bulk bar laid out {selectionBar.Bounds}");
                 foreach (var name in BulkVerbs)
                 {
@@ -73,7 +73,7 @@ public sealed class ShapesBulkEditUiPerfSmokeTests
                 Assert.Equal(3, tickedRows.Count);
                 var away = tab.FindControl<TextBox>("ShapesSearch")!.TranslatePoint(new Point(4, 4), window)!.Value;
                 window.MouseMove(away);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.All(tickedRows, row =>
                 {
                     var card = ShapesPanelCards.Card(tab, row);
@@ -83,12 +83,12 @@ public sealed class ShapesBulkEditUiPerfSmokeTests
                 });
                 tab.Scroll.Offset = default;
                 ShowCard(tab, "ShapesCheckedCard");
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, "shapes-bulk-ticked");
 
                 // Merge into one: the bar says what moves where, nothing changes until its yes.
                 Click(window, tab.FindControl<Button>("ShapesMergeSelected")!);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var bar = tab.FindControl<StackPanel>("ShapesPendingBar")!;
                 Assert.True(bar.IsEffectivelyVisible && bar.Bounds is { Width: > 1, Height: > 1 }, $"the confirmation bar laid out {bar.Bounds}");
                 Assert.True(LocalizedText.Matches("Shapes_Pending_MergeMany", screen.PendingText, (0, "3")) || LocalizedText.Matches("Shapes_Pending_MergeManyOne", screen.PendingText, (0, "3")),
@@ -98,7 +98,7 @@ public sealed class ShapesBulkEditUiPerfSmokeTests
                 var confirm = tab.FindControl<Button>("ShapesConfirm")!;
                 Assert.True(confirm.IsEffectivelyVisible && confirm.Bounds is { Width: > 1, Height: > 1 }, $"the Merge button laid out {confirm.Bounds}");
                 Click(window, confirm);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(4, arrangement.ChordTemplates.Count);
                 Assert.False(bar.IsEffectivelyVisible, "the bar stayed after the merge");
                 Assert.False(screen.HasSelection, "the ticks stayed after the merge");
@@ -107,21 +107,21 @@ public sealed class ShapesBulkEditUiPerfSmokeTests
 
                 history.Undo();
                 Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(6, screen.Rows.Count);
 
                 // Delete: the two copies of the Am grip outside the first card move onto it; the danger button asks once.
                 foreach (var template in arrangement.ChordTemplates.Skip(1).Take(2)) TickByClick(window, tab, screen, template);
                 ShowCard(tab, "ShapesCheckedCard");
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Click(window, tab.FindControl<Button>("ShapesDeleteSelected")!);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(bar.IsEffectivelyVisible && screen.IsPendingDestructive, "the delete did not wait in the bar");
                 var danger = tab.FindControl<Button>("ShapesConfirmDanger")!;
                 Assert.True(danger.IsEffectivelyVisible && danger.Bounds is { Width: > 1, Height: > 1 }, $"the danger button laid out {danger.Bounds}");
                 NarrowWidthLayout.Capture(window, "shapes-bulk-delete");
                 Click(window, danger);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(4, arrangement.ChordTemplates.Count);
                 Assert.False(bar.IsEffectivelyVisible, "the bar stayed after the delete");
             }
@@ -142,15 +142,15 @@ public sealed class ShapesBulkEditUiPerfSmokeTests
         var row = screen.AllRows.Single(r => ReferenceEquals(r.Template, template));
         var card = ShapesPanelCards.Card(tab, row);
         card.BringIntoView();
-        Settle(window);
+        HeadlessSettle.Settle(window);
         window.MouseMove(card.TranslatePoint(new Point(card.Bounds.Width - 6, 6), window)!.Value);
-        Settle(window);
+        HeadlessSettle.Settle(window);
         var tick = card.GetVisualDescendants().OfType<CheckBox>().First(b => b.Name == "ShapeTick");
         tick.BringIntoView();
-        Settle(window);
+        HeadlessSettle.Settle(window);
         Assert.True(tick.IsEffectivelyVisible && tick.Bounds is { Width: > 1, Height: > 1 }, $"the tick laid out {tick.Bounds} on a line");
         Click(window, tick);
-        Settle(window);
+        HeadlessSettle.Settle(window);
         Assert.True(row.IsSelected, "the click did not tick the card");
     }
 
@@ -161,15 +161,6 @@ public sealed class ShapesBulkEditUiPerfSmokeTests
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
         Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var pass = 0; pass < 3; pass++)
-        {
-            Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-            window.UpdateLayout();
-        }
     }
 
     /// <summary>

@@ -8,6 +8,7 @@ using DotCharter.Services.Export.Validation;
 using DotCharter.Tone.Audio.Dsp.Tones;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.Tone.Parsing.Psarc;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Presentation.Dialogs;
 
@@ -23,57 +24,39 @@ public sealed partial class ToneDesignerViewModelTests : IDisposable
 
     public void Dispose() => BestEffortDelete.Directory(_tempDir);
 
-    // ---- the generated tone's SLOT is an undoable edit -----------------------
+    // ---- ticking a tone is an undoable edit ------------------------------------
 
     /// <summary>
-    ///     A generated tone is declared in a free A–D slot, and that write used to go
-    ///     straight into the arrangement: undo removed the body and left the slot
-    ///     declared, and nothing marked the project dirty for it.
+    ///     A generated tone is ticked for the arrangement as one undo step; A to D stay as they were (export picks the
+    ///     slots), and undo unticks it.
     /// </summary>
     [Fact]
-    public void AGeneratedTonesSlot_IsOneUndoableEdit()
+    public void TickingAGeneratedTone_IsOneUndoableEdit_AndWritesNoSlot()
     {
         var arrangement = new Arrangement { Name = "Lead", ToneBase = "clean", ToneA = "clean" };
         arrangement.ToneNames.Add("clean");
         arrangement.StartingTone = "clean";
 
-        var before = ToneSlotAssignment.Capture(arrangement);
-        ToneSlotDeclaration.DeclareInAFreeSlot(arrangement, "Clean Verse");
-        ToneSlotDeclaration.DeclareInAFreeSlot(arrangement, "Lead Solo");
-
-        var action = ToneSlotDeclaration.BuildSlotAssignmentAction(arrangement, before);
+        var action = ArrangementToneTicks.TickAction(arrangement, "Clean Verse", "Lead Solo");
         Assert.NotNull(action);
-        Assert.Equal("", arrangement.ToneB);   // rewound: nothing applies until Do
+        Assert.Equal(["clean"], arrangement.ToneNames);   // nothing applies until Do
 
         var history = new HistoryService(new FakeAppLogger());
         Assert.True(history.Do(action!));
-        Assert.Equal("Clean Verse", arrangement.ToneB);
-        Assert.Equal("Lead Solo", arrangement.ToneC);
         Assert.Equal(["clean", "Clean Verse", "Lead Solo"], arrangement.ToneNames);
+        Assert.Equal("", arrangement.ToneB);
         Assert.Equal("clean", arrangement.StartingTone);
 
         history.Undo();
-        Assert.Equal("", arrangement.ToneB);
-        Assert.Equal("", arrangement.ToneC);
         Assert.Equal(["clean"], arrangement.ToneNames);
     }
 
     [Fact]
-    public void AGenerationThatMovedNoSlot_RecordsNothing()
+    public void TickingAToneAlreadyUsed_RecordsNothing()
     {
         var arrangement = new Arrangement { Name = "Lead", ToneA = "clean" };
         arrangement.ToneNames.Add("clean");
-        var before = ToneSlotAssignment.Capture(arrangement);
-        ToneSlotDeclaration.DeclareInAFreeSlot(arrangement, "clean");
-        Assert.Null(ToneSlotDeclaration.BuildSlotAssignmentAction(arrangement, before));
-    }
-
-    [Fact]
-    public void PastFourSlots_TheDeclarationStops_WithoutOverwriting()
-    {
-        var arrangement = new Arrangement { Name = "Lead", ToneA = "a", ToneB = "b", ToneC = "c", ToneD = "d" };
-        ToneSlotDeclaration.DeclareInAFreeSlot(arrangement, "fifth");
-        Assert.Equal(["a", "b", "c", "d"], [arrangement.ToneA, arrangement.ToneB, arrangement.ToneC, arrangement.ToneD]);
+        Assert.Null(ArrangementToneTicks.TickAction(arrangement, "CLEAN "));
     }
 
     // ---- a greyed action owes its reason -------------------------------------
@@ -88,7 +71,7 @@ public sealed partial class ToneDesignerViewModelTests : IDisposable
         Assert.False(vm.HasSelectedTone);
         Assert.True(vm.Preview.IsAvailable, "the fake chain is a real rig");
         Assert.False(vm.CanPreviewNow);
-        Assert.Equal(FakeLocalization.English()["Dialog_Tones_PickAToneFirst"], vm.ToneActionUnavailableReason);
+        Assert.Equal("", vm.ToneActionUnavailableReason); // the editor column carries the "pick a tone" sentence, once
         vm.IsPreviewOn = true;
         Assert.False(vm.IsPreviewOn);
     }
@@ -159,17 +142,6 @@ public sealed partial class ToneDesignerViewModelTests : IDisposable
         Assert.Equal(RsToneAuthoring.DefaultVolumeDb, vm.Editor.VolumeDb, 3);
         Assert.True(vm.Editor.GearSlots[0].HasGear);
         Assert.NotEmpty(vm.Editor.GearSlots[0].Knobs);
-        Assert.Equal(["clean", "dist"], vm.AuthoredToneKeys);
-    }
-
-    [Fact]
-    public void Open_prefills_arrangement_rows_from_the_tone_slots()
-    {
-        var vm = new Harness(CreateProject()).Open();
-        Assert.True(vm.HasArrangements);
-        Assert.Equal(["Lead", "Bass"], vm.Arrangements.Select(a => a.Name));
-        var lead = vm.Arrangements[0];
-        Assert.Equal(("clean", "clean", "dist", ""), (lead.ToneBase, lead.ToneA, lead.ToneB, lead.ToneC));
     }
 
     /// <summary>An arrangement named after its type shows no type tag: the cards read "Lead [Lead]"
@@ -179,20 +151,6 @@ public sealed partial class ToneDesignerViewModelTests : IDisposable
     {
         var vm = new Harness(CreateProject()).Open();
         Assert.All(vm.Arrangements, a => Assert.Equal("", a.TypeLabel));
-    }
-
-    /// <summary>The row's own slot shape: distinct non-empty slots, the base falling back to the first.</summary>
-    [Fact]
-    public void An_arrangement_row_reads_as_distinct_slots_and_a_base()
-    {
-        var row = new ToneDesignerArrangementItem
-        {
-            Name = "Lead", TypeLabel = "Lead", Arrangement = new Arrangement(), ToneBase = " ",
-            ToneA = "  lead_a ", ToneB = "lead_a", ToneC = "lead_c"
-        };
-        var (toneBase, slots) = row.ToToneSlots();
-        Assert.Equal("lead_a", toneBase);
-        Assert.Equal(["lead_a", "lead_c"], slots);
     }
 
     // -------------------------------------------------------------- tone CRUD
@@ -402,38 +360,6 @@ public sealed partial class ToneDesignerViewModelTests : IDisposable
         Assert.False(harness.History.CanUndo, "the delete must be ONE undo step");
     }
 
-    /// <summary>
-    ///     #195: a slot naming a key the project has no tone for is marked in place. The mark follows
-    ///     the slot's text as it is typed, and the project's tones as they are added or renamed.
-    /// </summary>
-    [Fact]
-    public void A_slot_naming_an_undefined_key_is_marked_and_the_mark_follows_the_tones()
-    {
-        var project = CreateProject();   // Lead: base clean, A clean, B dist
-        project.ToneDefinitions.Add(AuthoredTone("clean", "Clean"));
-        var vm = new Harness(project).Open();
-        var lead = vm.Arrangements[0];
-        Assert.Equal((false, false, true, false, false),
-            (lead.IsToneBaseUndefined, lead.IsToneAUndefined, lead.IsToneBUndefined, lead.IsToneCUndefined, lead.IsToneDUndefined));
-
-        var raised = new List<string?>();
-        lead.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
-        lead.ToneC = "typo";
-        Assert.True(lead.IsToneCUndefined);
-        Assert.Contains(nameof(lead.IsToneCUndefined), raised);
-        lead.ToneC = " CLEAN ";   // trim- and case-insensitive, like every tone-key match
-        Assert.False(lead.IsToneCUndefined);
-
-        // A new tone renamed to the slot's key defines it, and the mark goes.
-        raised.Clear();
-        vm.AddToneCommand.Execute(null);
-        vm.Editor.EditKey = "dist";
-        vm.SelectedTone = vm.ProjectTones[0];   // a switch commits the key edit
-        Assert.Contains(project.ToneDefinitions, t => t.Key == "dist");
-        Assert.False(lead.IsToneBUndefined);
-        Assert.Contains(nameof(lead.IsToneBUndefined), raised);
-    }
-
     [Fact]
     public void A_duplicate_key_is_flagged_and_never_committed()
     {
@@ -482,26 +408,7 @@ public sealed partial class ToneDesignerViewModelTests : IDisposable
         Assert.Equal(2, pedal.SlotIndex);
     }
 
-    // --------------------------------------------------------- slot assignment
-
-    [Fact]
-    public void Close_commits_edited_slot_assignments_with_tonenames_and_undo()
-    {
-        var project = CreateProject();
-        var lead = project.Arrangements[0];
-        var harness = new Harness(project);
-        var vm = harness.Open();
-        vm.Arrangements[0].ToneC = "lead_x";
-        vm.CloseCommand.Execute(null);
-
-        Assert.Equal("lead_x", lead.ToneC);
-        Assert.Equal("clean", lead.ToneBase);
-        Assert.Equal("clean", lead.StartingTone);
-        Assert.Equal(["clean", "dist", "lead_x"], lead.ToneNames);
-        harness.History.Undo();
-        Assert.Equal("", lead.ToneC);
-        Assert.Empty(lead.ToneNames);
-    }
+    // ------------------------------------------------------------------- close
 
     [Fact]
     public void Close_without_slot_edits_touches_nothing()
@@ -777,9 +684,9 @@ public sealed partial class ToneDesignerViewModelTests : IDisposable
         {
             var logger = new FakeAppLogger();
             var services = new ChartEditDialogServices(RecordingProxy.Create<IChartEditorSurface>().Proxy, History, State, Config,
-                FakeLocalization.English(), logger);
+                FakeLocalization.English(), logger, FixedChordNamingPolicy.Default);
             _vm = new ToneDesignerViewModel(services, Storage, FakeTonelabSession.Targets(new TonePreviewSession(_chain, new DcRigApplier(_chain))),
-                Memory, Features, LiveEdit);
+                Memory, Features, DotCharter.Tests.Presentation.Dialogs.NoOfflineRig.Instance, new ToneChartPlayback(LiveEdit));
             _vm.Preview.OffThreadRunner = action =>
             {
                 action();

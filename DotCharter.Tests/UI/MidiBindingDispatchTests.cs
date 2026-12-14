@@ -150,10 +150,10 @@ public sealed class MidiBindingDispatchTests
     public void EveryMidiBindableVerb_IsRegisteredUnderItsOwnName_AndOnlyTheDigitFamiliesAreNot()
     {
         var uiRoot = Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI");
-        var plain = Directory.EnumerateFiles(uiRoot, "*.cs", SearchOption.AllDirectories)
+        var plain = RepoSnapshot.EnumerateFiles(uiRoot, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                         && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .SelectMany(f => PlainRegistration.Matches(File.ReadAllText(f)).Select(m => m.Groups["verb"].Value))
+            .SelectMany(f => PlainRegistration.Matches(RepoSnapshot.ReadAllText(f)).Select(m => m.Groups["verb"].Value))
             .ToHashSet(StringComparer.Ordinal);
         var verbs = typeof(KeybindConfig).GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.PropertyType == typeof(KeyChord) && p.CanRead && p.CanWrite)
@@ -172,7 +172,7 @@ public sealed class MidiBindingDispatchTests
     [Fact]
     public void TheAppStartsTheDispatch_AndRedrawsAfterIt()
     {
-        var app = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "App.axaml.cs"));
+        var app = RepoSnapshot.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "AppStartupSequence.cs"));
 
         Assert.Contains("GetRequiredService<MidiBindingDispatch>()", app, StringComparison.Ordinal);
         Assert.Contains("midiBindings.Dispatched += window.RequestChartFrame;", app, StringComparison.Ordinal);

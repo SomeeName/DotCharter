@@ -4,6 +4,7 @@ using DotCharter.Services.Editing.Tracks;
 using DotCharter.Tone.Diagnostics;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Panels;
 
@@ -34,7 +35,7 @@ public sealed class ChordTemplateStrandedShapeTests
         var config = new FakeConfigurationService();
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), _state, config, FakeLocalization.KeysOnly());
         _editor = new ChartEditorViewModel(_state, transport, _history, _selection, new TempoService(logger),
-            new TrackContextRegistry(_state, _selection), FakeLocalization.KeysOnly());
+            new TrackContextRegistry(_state, _selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         _planner = new ChordTemplateEditPlanner(_editor, _history, new FingeringGenerationService(), config, logger);
     }
 

@@ -16,11 +16,11 @@ Part of the Amp & FX rig reference. Router: [../pedalboard.md](../pedalboard.md)
 > - Both **routing INVARIANTS** — exactly ONE junction pair (`AnySplitter`, not
 >   the first non-bypassed splitter; `EnsureClosingMerger` reuses; `RoutingSerial`
 >   sweeps every junction) and *the routing properties are a LAYOUT input*. They
->   live on `PedalboardViewModel.Routing.cs`, not on any view, and
+>   live on `RigRoutingEditor.cs` (forwarded by the board), not on any view, and
 >   `UI/ViewModels/PlayMode/PedalboardSplitViewModelTests` is their real guard.
-> - The pure `SplitRegionLayout` (`Controls/Dsp/SplitRegionLayout.cs`,
+> - The pure `SplitRegionLayout` (`Logic/SplitRegionLayout.cs`,
 >   `SplitRegionLayoutTests`) and the pure `PedalDragMath`
->   (`Controls/Dsp/PedalDragMath.cs`) both survive the rack.
+>   (`Logic/PedalDragMath.cs`) both survive the rack.
 > - `GearRailTests` still gates that every `DcRigTargetCatalog.ModuleTypeIds` id
 >   yields a drawable face.
 >

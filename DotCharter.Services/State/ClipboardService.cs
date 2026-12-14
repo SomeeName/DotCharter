@@ -99,6 +99,8 @@ public class ClipboardService : IClipboardService
 
     public ClipboardService(IAppLogger logger) => _logger = logger;
 
+    public event Action? Copied;
+
     public bool HasData => _payload != null && (_payload.Notes.Count > 0 || _payload.Chords.Count > 0 ||
                                                 _payload.HandShapes.Count > 0 || _payload.EventPoints.Count > 0 ||
                                                 _payload.ToneChanges.Count > 0 || _payload.Anchors.Count > 0);
@@ -157,6 +159,7 @@ public class ClipboardService : IClipboardService
 
         _logger.Info(AppLogCategory.Editing,
             $"Copied to clipboard: notes={noteList.Count}, chords={chordList.Count}, handShapes={hsList.Count}, events={epList.Count}, tones={toneList.Count}, anchors={anchorList.Count}, basePosition={minPos}.");
+        Copied?.Invoke();
     }
 
     public ClipboardPayload? GetPastedData(FractionalPosition targetPos)

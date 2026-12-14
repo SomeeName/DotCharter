@@ -38,7 +38,7 @@ public sealed partial class LegacyButtonThemeRatchetTests
         var root = TestPaths.RepoRoot();
         foreach (var file in MarkupFiles())
         {
-            var text = Comment().Replace(File.ReadAllText(file), "");
+            var text = Comment().Replace(RepoSnapshot.ReadAllText(file), "");
             foreach (Match m in Reference().Matches(text))
             {
                 if (uses.TryGetValue(m.Groups["key"].Value, out var list))
@@ -51,7 +51,7 @@ public sealed partial class LegacyButtonThemeRatchetTests
 
     private static IEnumerable<string> DefinedIn(string key) =>
         MarkupFiles()
-            .Where(f => Comment().Replace(File.ReadAllText(f), "").Contains($"x:Key=\"{key}\"", StringComparison.Ordinal))
+            .Where(f => Comment().Replace(RepoSnapshot.ReadAllText(f), "").Contains($"x:Key=\"{key}\"", StringComparison.Ordinal))
             .Select(f => Path.GetRelativePath(TestPaths.RepoRoot(), f).Replace('\\', '/'));
 
     private static IEnumerable<string> MarkupFiles()
@@ -60,7 +60,7 @@ public sealed partial class LegacyButtonThemeRatchetTests
         return MarkupRoots
             .Select(r => Path.Combine(root, r))
             .Where(Directory.Exists)
-            .SelectMany(d => Directory.EnumerateFiles(d, "*.axaml", SearchOption.AllDirectories))
+            .SelectMany(d => RepoSnapshot.EnumerateFiles(d, "*.axaml", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
     }

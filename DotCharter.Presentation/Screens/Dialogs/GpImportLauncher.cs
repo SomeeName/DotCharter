@@ -1,10 +1,8 @@
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Dialogs;
-using DotCharter.Services.Infrastructure.Configuration;
 using DotCharter.Tone.Diagnostics;
 using DotCharter.Tone.Infrastructure.Configuration;
-using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.Tone.Logging;
 using DotCharter.Services.Parsing.GuitarPro;
 using DotCharter.Services.State;
@@ -18,12 +16,12 @@ namespace DotCharter.Presentation.Screens.Dialogs;
 /// </summary>
 public sealed class GpImportLauncher(
     IDialogs dialogs,
-    IFileStorageService storage,
-    IConfigurationService config,
+    GpFilePicker picker,
     IStatusBarService statusBar,
     ProjectState state,
     IAppLogger logger,
-    ILocalizationService localization)
+    ILocalizationService localization,
+    GpImporterFactory importers)
 {
     public const string ReadTaskId = "import.gp.read";
 
@@ -32,15 +30,13 @@ public sealed class GpImportLauncher(
     /// <summary>True once a score was imported.</summary>
     public async Task<bool> PickAsync()
     {
-        var filePath = await storage.OpenFilePickerAsync(localization["Picker_SelectGpFile"],
-            [FilePickerFilters.GuitarPro, FilePickerFilters.AllFiles], config.LoadAppConfig().LastGpDir);
+        var filePath = await picker.PickAsync();
         if (string.IsNullOrEmpty(filePath))
         {
             logger.Info(AppLogCategory.Import, "Guitar Pro import file picker canceled.");
             return false;
         }
 
-        config.RememberDirectory(filePath, (c, d) => c.LastGpDir = d);
         return await OpenAsync(filePath);
     }
 
@@ -59,7 +55,7 @@ public sealed class GpImportLauncher(
         statusBar.BeginTask(ReadTaskId, localization.Format("Status_ImportingFile", Path.GetFileName(filePath)));
         try
         {
-            tracks = await Task.Run(() => new GpImporter().GetAvailableTracks(filePath));
+            tracks = await Task.Run(() => importers.Create().GetAvailableTracks(filePath));
         }
         catch (Exception ex)
         {

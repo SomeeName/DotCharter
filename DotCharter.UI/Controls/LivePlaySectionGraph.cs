@@ -192,10 +192,10 @@ public sealed class LivePlaySectionGraph : Control
 
         var section = sections[index];
         // Clicking the section that is already looping clears the loop.
-        if (vm.LoopActive && vm.LoopLabel.Length > 0 && IsCurrentLoop(vm, section))
-            vm.ClearLoopCommand.Execute(null);
+        if (vm.Loops.LoopActive && vm.Loops.LoopLabel.Length > 0 && IsCurrentLoop(vm, section))
+            vm.Loops.ClearLoopCommand.Execute(null);
         else
-            vm.LoopSectionAt((section.StartMs + section.EndMs) / 2);
+            vm.Loops.LoopSectionAt((section.StartMs + section.EndMs) / 2);
         e.Handled = true;
     }
 

@@ -9,7 +9,7 @@ it (`UI/Input/TimelineWheelRouterTests` pins both the table and the call site):
 
 | Gesture | Does |
 |---|---|
-| wheel | the `TimelineWheelAdjuster` chain: selected sustain → hand-shape length → preview fret → preview FHP fret → lyric length; a notch NOTHING claims does **nothing** |
+| wheel | the `TimelineWheelAdjuster` chain: selected sustain → hand-shape length → preview fret → preview FHP fret → lyric length; a notch NOTHING claims does **nothing**. A hand-shape lengthen step that the spacing pass would pull back to its start steps on past the note (`HandShapeLengthStep`, #1353) |
 | Ctrl+wheel | zoom (around pointer when Follow is off, playhead when on) |
 | Alt+wheel | pan the viewport along time (`TimelineNavigation.PanByWheel`) — never a seek, never an edit |
 | Shift+wheel | adjusts, same as bare — Shift is deliberately NOT consulted (precision touchpads report Shift-wheel as a horizontal delta, so a Shift verb would be device-dependent) |
@@ -61,7 +61,7 @@ SETS the bar's length — stretch the last note until the bar comes out right,
 generate, then shrink every tail again — and the second half of that loop is dead
 work once the shape exists. Exception: a sound whose tail CARRIES the technique
 keeps its length, because a bend / slide / vibrato / tremolo / link-next is drawn
-ALONG the tail and is unreadable without it. `Core/Utilities/TailTechniques` is
+ALONG the tail and is unreadable without it. `Core/Fretboard/TailTechniques` is
 the rule (head techniques — mute, HOPO, harmonic, accent — say as much with no
 tail); a CHORD keeps its length when any of its notes needs one. The trim rides
 in the same history node as the bar.
@@ -88,6 +88,12 @@ strings, then `ChordTemplateResolver.ResolveAuthored`), hand shapes whose source
 AND target sounds all matched, and anchors whose governed region the target
 plays entirely alike. Note edits never cross tunings. Same strings and tuning
 keep the index sync above unchanged. Pinned by `ArrangementPitchSyncTests`.
+**A different capo (#1367)** is allowed on both paths: frets are absolute, so a
+fretted note is the same pitch and the same hand under any capo, and note edits
+copy as usual. A sound on an open string or the capo fret in either arrangement
+rings at that capo, so it is skipped and counted (`OpenStringsSkipped`, shown by the
+dialog and `preview_sync`), and an anchor on or below the target's capo stays
+behind (`AnchorsLeft`). Pinned by `ArrangementCapoSyncTests`.
 **Re-voiced chords, by rule (#914)** — a reduced part re-voices what its strings
 cannot play (a 7-string B5 becomes F#2+B2 on the six), consistently. Before the
 pitch pass, `ArrangementRuleSync` learns each mapping (source chord's sounding
@@ -148,7 +154,7 @@ set — the flag the chord-template panel's box writes.
 
 **A hand-shape resize also rebuilds the bar's GRIP** — the frets it now covers,
 fingering filled in — but only on a template the bar owns ALONE
-(`Core/Utilities/HandShapeAutoTemplate`). Ownership checks every difficulty's
+(`Core/Chords/HandShapeAutoTemplate`). Ownership checks every difficulty's
 chords and hand shapes and every notation voice's chords; any other user prevents
 an in-place rebuild. Both halves ride in ONE mergeable action
 (`Input/Actions/ResizeHandShapesAction`) so a whole wheel sweep stays a single
@@ -192,7 +198,7 @@ declines.
   above the composed 3D panel.
 - On a note/chord (near-miss tolerant, the same `ChartHitTester` pass every
   click uses; #490): Cut · Copy · Duplicate · Delete · Set fret (0–24
-  submenu) · Technique ▸ (the 10 toggles of Edit ▸ Technique) · Chord ▸ (the
+  submenu) · Technique ▸ (the toggles of Edit ▸ Technique, the written marks in its Marks ▸ submenu) · Chord ▸ (the
   rows of Edit ▸ Chord: merge needs 2 notes, split and
   the fingerings need a chord) · Move & resize ▸ (snap selected, sustain steps,
   and earlier/later nudges by grid step, 10 ms or 1 ms) · Add hand shape / Hand shapes from let ring / Arpeggio from selection ·
@@ -248,6 +254,12 @@ timeline, `IPrewarmableSurfaces`) hosts both over `Presentation/Screens/Dialogs/
   add-section-or-event verb open a name box under the row with the known section names as
   suggestions; "More..." hands the typed name to the full event dialog (`EventRequest.SectionName`).
   Double-clicking an existing marker or any other event row still opens the dialog.
+- **Phrase** (#1462): right-click on an empty Phrases row opens a two-row menu
+  (`TimelineContextMenuBuilder.ForPhraseRow`): Place phrase (the Shift+P dialog, on the bar nearest the
+  click, in the clicked arrangement) and "More…", the full event dialog opened with
+  `EventRequest.FromPhrasesRow`. That open does not repeat the last section or event codes on empty
+  ground (only the last phrase) and puts focus in the phrase name (`IEventScreen.FocusesPhrase`).
+  Opens from the Sections row still repeat the last marker.
 - Both commit through the dialogs' own edits (`FhpAnchorEdit`, `EventMarkerEdit`): ONE undo step.
 - **Clicking away CANCELS** (focus leaving the card): nothing is written the user did not confirm.
 - Position: `Input/InlineEditPlacement` maps the editor's song time through

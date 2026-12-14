@@ -44,6 +44,13 @@ public sealed class McpPipeHost : IDisposable, IAsyncDisposable
     /// <summary>The most bridges served at once; one past it is closed at once.</summary>
     public const int MaxClients = 8;
 
+    /// <summary>
+    ///     The longest wait for a bridge to read its goodbye. Only a bridge that does not read at all
+    ///     costs the full wait; on a busy machine a slower one still gets its goodbye and exits instead
+    ///     of waiting for an app that was turned off.
+    /// </summary>
+    public static readonly TimeSpan GoodbyeWait = TimeSpan.FromSeconds(5);
+
     private readonly object _gate = new();
     private readonly List<Connection> _connections = [];
     private readonly ILoggerFactory? _loggers;
@@ -97,11 +104,11 @@ public sealed class McpPipeHost : IDisposable, IAsyncDisposable
 
     /// <summary>
     ///     Stops on a pool thread: the container may dispose this on the UI thread, and
-    ///     <see cref="StopAsync" />'s awaits would otherwise queue onto the thread this blocks.
+    ///     <see cref="ReleaseAsync" />'s awaits would otherwise queue onto the thread this blocks.
     /// </summary>
-    public void Dispose() => Task.Run(StopAsync).GetAwaiter().GetResult();
+    public void Dispose() => Task.Run(ReleaseAsync).GetAwaiter().GetResult();
 
-    public async ValueTask DisposeAsync() => await StopAsync();
+    public async ValueTask DisposeAsync() => await ReleaseAsync();
 
     /// <summary>Opens the pipe. A name another process holds answers <see cref="McpPipeStart.InUse" />.</summary>
     public McpPipeStart Start()
@@ -125,9 +132,22 @@ public sealed class McpPipeHost : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>Closes the pipe and every bridge on it; each bridge then exits.</summary>
-    public async Task StopAsync()
+    /// <summary>Closes the pipe and every bridge on it; each bridge is told goodbye first, so it exits.</summary>
+    public Task StopAsync() => CloseAsync(goodbye: true);
+
+    /// <summary>
+    ///     Closes the pipe and every bridge on it without a goodbye, as the app does when it quits:
+    ///     each bridge waits and reconnects to the DotCharter that runs next.
+    /// </summary>
+    public Task ReleaseAsync() => CloseAsync(goodbye: false);
+
+    /// <summary>Closes every connected bridge, each told goodbye first so it exits; the pipe stays open for new ones.</summary>
+    public Task DisconnectAllAsync() => CloseAllAsync(goodbye: true);
+
+    private async Task CloseAsync(bool goodbye)
     {
+        // The goodbye goes out while the servers still run: stopping cancels them.
+        if (goodbye) await SayGoodbyeAsync();
         Task? accept;
         lock (_gate)
         {
@@ -140,7 +160,7 @@ public sealed class McpPipeHost : IDisposable, IAsyncDisposable
         }
 
         if (accept is not null) await accept;
-        await DisconnectAllAsync();
+        await CloseAllAsync(goodbye: false);
         lock (_gate)
         {
             _stop?.Dispose();
@@ -148,10 +168,10 @@ public sealed class McpPipeHost : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>Closes every connected bridge; the pipe stays open for new ones.</summary>
-    public async Task DisconnectAllAsync()
+    private async Task CloseAllAsync(bool goodbye)
     {
         Connection[] all;
+        if (goodbye) await SayGoodbyeAsync();
         lock (_gate) all = [.. _connections];
         foreach (var c in all) c.Pipe.Dispose();
         foreach (var c in all) await c.Done;
@@ -264,6 +284,28 @@ public sealed class McpPipeHost : IDisposable, IAsyncDisposable
                 ClientsChanged?.Invoke(this, EventArgs.Empty);
             }
         }, CancellationToken.None);
+    }
+
+    private async Task SayGoodbyeAsync()
+    {
+        Connection[] all;
+        lock (_gate) all = [.. _connections];
+        await Task.WhenAll(all.Select(SayGoodbyeToAsync));
+    }
+
+    // Bounded: a bridge that does not read within GoodbyeWait is closed all the same.
+    private static async Task SayGoodbyeToAsync(Connection connection)
+    {
+        using var wait = new CancellationTokenSource(GoodbyeWait);
+        try
+        {
+            await connection.Server.SendNotificationAsync(McpPipeName.GoodbyeMethod, wait.Token);
+            await Task.Run(connection.Pipe.WaitForPipeDrain, wait.Token).WaitAsync(wait.Token);
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException or InvalidOperationException)
+        {
+            // The bridge is gone already or does not read; closing the pipe ends it either way.
+        }
     }
 
     private sealed record Connection(NamedPipeServerStream Pipe, McpServer Server, Task Done);

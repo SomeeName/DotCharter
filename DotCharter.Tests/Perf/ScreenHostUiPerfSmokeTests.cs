@@ -90,12 +90,6 @@ public sealed class ScreenHostUiPerfSmokeTests
         return (window, screens, dialogs);
     }
 
-    private static void Settle(Window window)
-    {
-        Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-        for (var pass = 0; pass < 3; pass++) window.UpdateLayout();
-    }
-
     [Fact]
     public async Task Show_creates_one_child_per_contract_flips_visibility_and_Back_reuses_it()
     {
@@ -107,7 +101,7 @@ public sealed class ScreenHostUiPerfSmokeTests
             try
             {
                 host.Navigator.Show<IStartScreen>();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var start = host.ViewOf(typeof(IStartScreen))!;
                 var startModel = start.DataContext;
                 Assert.True(start.IsVisible);
@@ -115,7 +109,7 @@ public sealed class ScreenHostUiPerfSmokeTests
                 Assert.True(start.Bounds is { Width: > 1000, Height: > 500 }, $"Start laid out as {start.Bounds}");
 
                 host.Navigator.Show<ISongSelectScreen>();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var menu = host.ViewOf(typeof(ISongSelectScreen))!;
                 Assert.False(start.IsVisible);
                 Assert.True(menu.IsVisible);
@@ -123,7 +117,7 @@ public sealed class ScreenHostUiPerfSmokeTests
                 Assert.Equal([start], host.HiddenSurfaces());
 
                 Assert.True(host.Navigator.Back());
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Same(start, host.ViewOf(typeof(IStartScreen)));
                 Assert.Same(startModel, start.DataContext);
                 Assert.True(start.IsVisible);
@@ -153,7 +147,7 @@ public sealed class ScreenHostUiPerfSmokeTests
             {
                 host.Flow = ScreenCatalog.Default.FlowOf(ScreenCatalog.PlayMode);
                 host.Navigator.Show<ISongSelectScreen>();
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 var before = host.ViewOf(typeof(IStartScreen));
                 var after = host.ViewOf(typeof(ITuningCheckScreen));
@@ -172,7 +166,7 @@ public sealed class ScreenHostUiPerfSmokeTests
 
                 Assert.Equal(2, host.HiddenSurfaces().Count);
                 host.Navigator.Show<IStartScreen>();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Same(before, host.ViewOf(typeof(IStartScreen)));
                 Assert.True(before.IsVisible);
             }
@@ -196,7 +190,7 @@ public sealed class ScreenHostUiPerfSmokeTests
             {
                 var app = services.GetRequiredService<IDialogs>();
                 var answer = app.MessageAsync("Discard?", "The tones go too.", isConfirmation: true);
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 Assert.True(app.HasOpenDialog);
                 Assert.True(dialogs.Scrim.IsVisible);
@@ -211,7 +205,7 @@ public sealed class ScreenHostUiPerfSmokeTests
                 // The view model completes its result on a pool continuation that then posts
                 // back here; pump until it lands. A deadlock detector, not a budget.
                 PumpUntil(() => answer.IsCompleted);
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 Assert.True(answer.IsCompletedSuccessfully);
                 Assert.True(answer.Result);
@@ -242,7 +236,7 @@ public sealed class ScreenHostUiPerfSmokeTests
                 host.Navigator.Show<ISongSelectScreen>();
                 var first = dialogs.MessageAsync("First", "");
                 var second = dialogs.MessageAsync("Second", "", isConfirmation: true);
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 Assert.Equal(2, dialogs.OpenViews.Count);
                 var scrimAt = dialogs.Children.IndexOf(dialogs.Scrim);
@@ -250,7 +244,7 @@ public sealed class ScreenHostUiPerfSmokeTests
                 Assert.True(dialogs.Children.IndexOf(dialogs.OpenViews[0]) < scrimAt, "the scrim must dim the lower dialog");
 
                 PressEscape(host);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(second.IsCompletedSuccessfully);
                 Assert.False(second.Result);
                 Assert.False(first.IsCompleted);
@@ -258,12 +252,12 @@ public sealed class ScreenHostUiPerfSmokeTests
                 Assert.Equal(dialogs.Children.IndexOf(dialogs.OpenViews[0]) - 1, dialogs.Children.IndexOf(dialogs.Scrim));
 
                 PressEscape(host);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(first.IsCompletedSuccessfully);
                 Assert.Equal(typeof(ISongSelectScreen), host.Navigator.Current);
 
                 PressEscape(host);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(typeof(IStartScreen), host.Navigator.Current);
             }
             finally
@@ -293,11 +287,11 @@ public sealed class ScreenHostUiPerfSmokeTests
                 Assert.Equal(surfaces, dialogs.HiddenSurfaces());
 
                 _ = dialogs.MessageAsync("Hello", "");
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Same(warm, Assert.Single(dialogs.OpenViews));
                 Assert.NotNull(warm.DataContext);
                 dialogs.CloseTop();
-                Settle(window);
+                HeadlessSettle.Settle(window);
             }
             finally
             {

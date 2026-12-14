@@ -50,4 +50,44 @@ internal static class GpBendUtilities
 
         SortUniqueBends(target);
     }
+
+    /// <summary>
+    ///     Holds a bend across a written tie that stays two sounds (the tied half adds
+    ///     vibrato, say). Guitar Pro keeps the bent pitch across a tie, so a tied sound
+    ///     with no bend of its own starts and stays at the step the sound before it ends
+    ///     on: a point at its start and one at its end, the same points an explicit hold
+    ///     (Full to Full) imports as. Nothing changes when that step is zero.
+    /// </summary>
+    /// <param name="origin">The sound the tie starts on.</param>
+    /// <param name="tail">The tied sound.</param>
+    /// <param name="tailStart">Where the tied sound starts (a chord note has no position of its own).</param>
+    public static void HoldAcrossTie(IGuitarSound origin, IGuitarSound tail, FractionalPosition tailStart)
+    {
+        if (tail.BendValues.Count > 0 || origin.BendValues.Count == 0) return;
+        var last = origin.BendValues[0];
+        foreach (var bend in origin.BendValues)
+        {
+            if (bend.Position.CompareTo(last.Position) > 0) last = bend;
+        }
+
+        if (last.Step <= 0) return;
+        tail.BendValues.Add(new BendValue(tailStart, last.Step));
+        var tailEnd = tailStart + tail.Sustain;
+        if (tailEnd.CompareTo(tailStart) > 0) tail.BendValues.Add(new BendValue(tailEnd, last.Step));
+    }
+
+    /// <summary>A tied chord that stays its own chord holds each bent string at the pitch its
+    /// bend ended on (<see cref="HoldAcrossTie" />). Always returns <see langword="false" />: the two
+    /// chords stay apart.</summary>
+    public static bool HoldAcrossChordTie(Chord current, Chord next)
+    {
+        foreach (var cn in current.ChordNotes)
+        {
+            if (!cn.LinkNext) continue;
+            var nn = next.ChordNotes.FirstOrDefault(n => n.StringIndex == cn.StringIndex);
+            if (nn != null && nn.Fret == cn.Fret) HoldAcrossTie(cn, nn, next.Position);
+        }
+
+        return false;
+    }
 }

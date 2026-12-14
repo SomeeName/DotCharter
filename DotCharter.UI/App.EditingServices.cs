@@ -3,11 +3,13 @@
 // project session, the dialog services, usage tracking, the song library and theming.
 
 using DotCharter.Services.Diagnostics;
-using DotCharter.Services.Editing.Refret;
+using DotCharter.Services.Editing.ExternalPaste;
 using DotCharter.Services.Library;
 using DotCharter.Services.Parsing;
+using DotCharter.Services.State.Checkpoints;
 using DotCharter.Services.Library.Cache;
 using DotCharter.UI.Input;
+using DotCharter.UI.Platform;
 using DotCharter.UI.Services;
 using DotCharter.UI.Theming;
 using DotCharter.UI.ViewModels.Shell;
@@ -18,9 +20,9 @@ using DotCharter.Services.Infrastructure.Recovery;
 
 namespace DotCharter.UI;
 
-public partial class App
+internal static class AppEditingServices
 {
-    private static void AddEditingServices(IServiceCollection services)
+    internal static void AddEditingServices(IServiceCollection services)
     {
         services.AddSingleton<IStrictCollisionService, StrictCollisionService>();
         services.AddSingleton<ITrackContextRegistry, TrackContextRegistry>();
@@ -44,6 +46,8 @@ public partial class App
         // magnet-snaps to a nearer existing sound) over TempoService.SnapToGrid.
         // SnapService/ISnapService survive as a pure, unit-tested helper only.
         services.AddSingleton<IClipboardService, ClipboardService>();
+        services.AddSingleton<IClipboardFileSource, AvaloniaClipboardFileSource>();
+        services.AddSingleton<GuitarProClipboardPaste>();
         services.AddSingleton<ChartingSessionLog>();
         services.AddSingleton<IHistoryService>(sp => new HistoryService(
             sp.GetRequiredService<IAppLogger>(),
@@ -57,7 +61,7 @@ public partial class App
         // pen rung is wired to IChartPenService below.
         services.AddSingleton<DotCharter.Services.Editing.Targets.IEditTargetService,
             DotCharter.Services.Editing.Targets.EditTargetService>();
-        services.AddSingleton<IHighwayEditingService, HighwayEditingService>();
+        services.AddHighwayEditing();
         // The editor's A/B loop region + per-selection audition (0.35, editing
         // rework stage 3). It shares LivePlayLoop's normalization and wrap test
         // with Live Play's practice repeater; AudioPlaybackCoordinator drives it
@@ -80,29 +84,18 @@ public partial class App
         // project fragment, so the project serializer owns its field knowledge.
         services.AddSingleton<DotCharter.Services.Editing.Catalog.IPhraseCatalogService>(sp =>
             new DotCharter.Services.Editing.Catalog.PhraseCatalogService(
+                sp.GetRequiredService<DotCharter.Services.Editing.ChordShapes.IChordNamingPolicy>(),
                 sp.GetRequiredKeyedService<IChartSerializer>("rscp"),
                 sp.GetService<IAppLogger>()));
         services.AddSingleton<IGlobalEditingCoordinator, GlobalEditingCoordinator>();
-        services.AddSingleton<IChartImprovementService, ChartImprovementService>();
-        services.AddSingleton<ILevelSquashService, LevelSquashService>();
-        // Charting power tools (0.22): level generation is the inverse of the
-        // squash (self-authored charts otherwise export as ONE difficulty), and
-        // phrase propagation replays one iteration's content into every repeat.
-        services.AddSingleton<ILevelGenerationService, LevelGenerationService>();
-        services.AddSingleton<DotCharter.Services.Editing.Phrases.IPhraseIterationPropagationService,
-            DotCharter.Services.Editing.Phrases.PhraseIterationPropagationService>();
-        services.AddSingleton<IFretAnchorGenerationService, FretAnchorGenerationService>();
-        services.AddSingleton<IFingeringGenerationService, FingeringGenerationService>();
-        // Refret engine (v0.24 charting power tool): DP fretting optimizer —
-        // same pitches, new string/fret positions, minimal hand movement.
-        services.AddSingleton<IRefretService, RefretService>();
+        services.AddChartingPowerTools();
         // Add silence as a real splice: padded copies of the song and its stems, cached.
         services.AddSingleton<DotCharter.Services.Import.Audio.IAudioSilenceSplicer>(sp =>
             new DotCharter.Services.Import.Audio.AudioSilenceSplicer(
                 sp.GetService<IConfigurationService>(),
                 sp.GetService<DotCharter.Services.Audio.StemSeparation.Cache.StemCacheStore>(),
                 sp.GetService<IAppLogger>()));
-        services.AddSingleton<IChartMaintenanceService, ChartMaintenanceService>();
+        services.AddChartMaintenance();
         // Crash recovery (0.12.0): snapshot store under ConfigRoot/recovery +
         // the coordinator that drives the autosave cadence and lifecycle.
         services.AddSingleton<DotCharter.Services.Infrastructure.Recovery.IRecoverySnapshotStore>(_ =>
@@ -110,10 +103,10 @@ public partial class App
         services.AddSingleton<ICrashRecoveryService, CrashRecoveryService>();
         // Named checkpoints (project history): restart-surviving whole-project
         // snapshots under ConfigRoot/checkpoints, keyed by project identity.
-        services.AddSingleton<DotCharter.Services.State.Checkpoints.ICheckpointService>(_ =>
-            new DotCharter.Services.State.Checkpoints.CheckpointService());
+        services.AddSingleton<ICheckpointService>(_ =>
+            new CheckpointService(timeProvider: _.GetRequiredService<TimeProvider>()));
         AddExportServices(services);
-        services.AddSingleton<DotCharter.Services.Session.ProjectViewMemory>();
+        services.AddSessionSupport();
         services.AddSingleton<IProjectSessionService, ProjectSessionService>();
         services.AddSingleton<ITimelineInteractionFactory, TimelineInteractionFactory>();
         services.AddSingleton<IDiagnosticsDialogService>(sp =>
@@ -183,10 +176,13 @@ public partial class App
     }
 
     // The document-backed export doors: save companion, DLC Builder project writer, .dcsong exporter.
-    private static void AddExportServices(IServiceCollection services)
+    internal static void AddExportServices(IServiceCollection services)
     {
         services.AddSingleton<DotCharter.Services.Export.ISaveCompanionService,
             DotCharter.Services.Export.SaveCompanionService>();
+        // The MCP server's export tool builds through the same service as the save companion.
+        services.AddSingleton<DotCharter.Services.Export.IRocksmithProjectExporter>(sp =>
+            (DotCharter.Services.Export.SaveCompanionService)sp.GetRequiredService<DotCharter.Services.Export.ISaveCompanionService>());
         // Export ▸ Rocksmith ▸ DLC Builder project: the writer rides the project document service, so it lives
         // with the app's other services (the dialogs module has no document service to give it).
         services.AddSingleton<DotCharter.Services.Export.DlcBuilder.IDlcBuilderProjectWriter,

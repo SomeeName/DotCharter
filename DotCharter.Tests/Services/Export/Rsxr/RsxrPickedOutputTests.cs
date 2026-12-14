@@ -296,7 +296,7 @@ public sealed class RsxrPickedOutputTests : IDisposable
 
     private static RocksmithExportViewModel Open(ExportHarness harness, Prompt prompt) =>
         new(harness.Edit, harness.Io with { Prompt = prompt }, harness.Dialogs, harness.Memory,
-            RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>().Proxy,
+            RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>().Proxy,
             harness.DlcBuilderWriter, harness.IssuesDoor);
 
     private void SetAudio(RocksmithExportViewModel vm)

@@ -35,7 +35,11 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
             new("gpMarkers", "Settings_GpMarkersToSections", "Settings_Tip_GpMarkersToSections"),
             new("gpTimeSignatures", "Settings_GpImportTimeSignatures", "Settings_Tip_GpImportTimeSignatures"),
             new("gpMidBeatTempo", "Settings_GpDropMidBeatTempo", "Settings_Tip_GpDropMidBeatTempo"),
-            new("gpSlideIn", "Settings_GpSlideInDistance", "Settings_Tip_GpSlideInDistance")),
+            new("gpStaccatoMark", "Settings_GpStaccatoMark", "Settings_Tip_GpStaccatoMark"),
+            new("gpAccentMark", "Settings_GpAccentMark", "Settings_Tip_GpAccentMark"),
+            new("gpLeftHandTapMark", "Settings_GpLeftHandTapMark", "Settings_Tip_GpLeftHandTapMark"),
+            new("gpPickScrapeMark", "Settings_GpPickScrapeMark", "Settings_Tip_GpPickScrapeMark"),
+            new("gpSlideIns", "Settings_GpSlideIns", "Settings_Tip_GpSlideIns")),
         new("Settings_PsarcOpen_Title", "Settings_PsarcOpen_Subtitle",
             new SettingsRowSpec("psarcHardestOnly", "Settings_PsarcOpenHardestOnly", "Settings_Tip_PsarcOpenHardestOnly")),
         new("Settings_SaveCompanions", "Settings_SaveCompanions_Subtitle",
@@ -46,6 +50,7 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
             new("rs2dlc", "Settings_SaveCompanionRs2Dlc_RowLabel", "Settings_Tip_SaveCompanionRs2Dlc"),
             new("rsXmlSixString", "Settings_RsXmlSixString_RowLabel", "Settings_Tip_RsXmlSixString"),
             new("rsXmlMoverPhrases", "Settings_RsXmlMoverPhrases_RowLabel", "Settings_Tip_RsXmlMoverPhrases"),
+            new("slideInStart", "Settings_SlideInDistance", "Settings_Tip_SlideInDistance"),
             new("dlcBuilderFixes", "Settings_ExportDlcBuilderFixes_RowLabel", "Settings_Tip_ExportDlcBuilderFixes"),
             new("xmlHardestOnly", "Settings_ExportXmlHardestOnly_RowLabel", "Settings_Tip_ExportXmlHardestOnly"),
             new("ddMlModel", "Settings_ExportDdMlModel_RowLabel", "Settings_Tip_ExportDdMlModel")),
@@ -80,7 +85,8 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
         nameof(AutoBackupKeepCount), nameof(PsarcOpenHardestLevelOnly), nameof(GpImportTruncateShortNotes),
         nameof(GpImportTruncateShortChords), nameof(GpImportPreserveShortRests), nameof(OnlineLatinNameLookup),
         nameof(GpImportBeatTextTechniques), nameof(GpImportMarkersToSections), nameof(GpImportTimeSignatures),
-        nameof(GpImportDropMidBeatTempoChanges), nameof(GpImportSlideInFretDistance),
+        nameof(GpImportDropMidBeatTempoChanges), nameof(GpImportStaccatoMark), nameof(GpImportAccentMark),
+        nameof(GpImportLeftHandTapMark), nameof(GpImportPickScrapeMark), nameof(GpImportSlideIns), nameof(ExportSlideInFretDistance),
         nameof(RecoveryEnabled), nameof(RecoveryAutosaveSeconds), nameof(YtDlpPath)
     ];
 
@@ -123,7 +129,12 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
     [ObservableProperty] private bool _gpImportMarkersToSections;
     [ObservableProperty] private bool _gpImportTimeSignatures = true;
     [ObservableProperty] private bool _gpImportDropMidBeatTempoChanges;
-    [ObservableProperty] private int _gpImportSlideInFretDistance = 2;
+    [ObservableProperty] private bool _gpImportStaccatoMark = true;
+    [ObservableProperty] private bool _gpImportAccentMark = true;
+    [ObservableProperty] private bool _gpImportLeftHandTapMark = true;
+    [ObservableProperty] private bool _gpImportPickScrapeMark = true;
+    [ObservableProperty] private int _gpImportSlideIns;
+    [ObservableProperty] private int _exportSlideInFretDistance = 2;
     [ObservableProperty] private bool _recoveryEnabled = true;
     [ObservableProperty] private int _recoveryAutosaveSeconds = 60;
     [ObservableProperty] private string _ytDlpPath = "";
@@ -230,7 +241,12 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
         GpImportMarkersToSections = config.GpImportMarkersToSections;
         GpImportTimeSignatures = config.GpImportTimeSignatures;
         GpImportDropMidBeatTempoChanges = config.GpImportDropMidBeatTempoChanges;
-        GpImportSlideInFretDistance = config.GpImportSlideInFretDistance;
+        GpImportStaccatoMark = config.GpImportStaccatoMark;
+        GpImportAccentMark = config.GpImportAccentMark;
+        GpImportLeftHandTapMark = config.GpImportLeftHandTapMark;
+        GpImportPickScrapeMark = config.GpImportPickScrapeMark;
+        GpImportSlideIns = Math.Clamp(config.GpImportSlideIns, 0, 2);
+        ExportSlideInFretDistance = config.ExportSlideInFretDistance;
         RecoveryEnabled = config.RecoveryEnabled;
         RecoveryAutosaveSeconds = Math.Clamp(config.RecoveryAutosaveSeconds, MinRecoverySeconds, MaxRecoverySeconds);
         YtDlpPath = config.YtDlpPath;
@@ -263,7 +279,12 @@ public sealed partial class FilesSettingsViewModel : ObservableObject,
         config.GpImportMarkersToSections = GpImportMarkersToSections;
         config.GpImportTimeSignatures = GpImportTimeSignatures;
         config.GpImportDropMidBeatTempoChanges = GpImportDropMidBeatTempoChanges;
-        config.GpImportSlideInFretDistance = Math.Clamp(GpImportSlideInFretDistance, 1, 3);
+        config.GpImportStaccatoMark = GpImportStaccatoMark;
+        config.GpImportAccentMark = GpImportAccentMark;
+        config.GpImportLeftHandTapMark = GpImportLeftHandTapMark;
+        config.GpImportPickScrapeMark = GpImportPickScrapeMark;
+        config.GpImportSlideIns = Math.Clamp(GpImportSlideIns, 0, 2);
+        config.ExportSlideInFretDistance = Math.Clamp(ExportSlideInFretDistance, 1, 3);
         config.RecoveryEnabled = RecoveryEnabled;
         config.RecoveryAutosaveSeconds = Math.Clamp(RecoveryAutosaveSeconds, MinRecoverySeconds, MaxRecoverySeconds);
         // Quotes from a pasted "Copy as path" would make the file look missing.

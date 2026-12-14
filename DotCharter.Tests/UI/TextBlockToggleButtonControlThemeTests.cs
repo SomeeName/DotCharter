@@ -176,7 +176,7 @@ public sealed class TextBlockToggleButtonControlThemeTests
         var offenders = new List<string>();
         foreach (var file in MarkupFiles())
         {
-            foreach (var control in XDocument.Parse(File.ReadAllText(file)).Descendants().Where(e => e.Name.LocalName == type))
+            foreach (var control in XDocument.Parse(RepoSnapshot.ReadAllText(file)).Descendants().Where(e => e.Name.LocalName == type))
             {
                 controls++;
                 var classes = ClassesOf(control);
@@ -226,11 +226,11 @@ public sealed class TextBlockToggleButtonControlThemeTests
         var files = 0;
         foreach (var root in MarkupRoots)
         {
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), root), "*.cs", SearchOption.AllDirectories)
+            foreach (var file in RepoSnapshot.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), root), "*.cs", SearchOption.AllDirectories)
                          .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
             {
                 files++;
-                var source = File.ReadAllText(file);
+                var source = RepoSnapshot.ReadAllText(file);
                 // `x.Classes.Add("X")` and a `new TextBlock { Classes = { "X" } }` initializer
                 var added = Regex.Matches(source, @"Classes\.Add\(""(?<c>[A-Za-z0-9_]+)""\)")
                     .Select(m => m.Groups["c"].Value)
@@ -304,7 +304,7 @@ public sealed class TextBlockToggleButtonControlThemeTests
         var templates = 0;
         foreach (var file in MarkupFiles())
         {
-            var doc = XDocument.Parse(File.ReadAllText(file));
+            var doc = XDocument.Parse(RepoSnapshot.ReadAllText(file));
             foreach (var template in doc.Descendants().Where(e => e.Name.LocalName == "ControlTemplate"))
             {
                 templates++;
@@ -379,7 +379,7 @@ public sealed class TextBlockToggleButtonControlThemeTests
     {
         foreach (var file in MarkupFiles())
         {
-            foreach (var theme in XDocument.Parse(File.ReadAllText(file)).Descendants()
+            foreach (var theme in XDocument.Parse(RepoSnapshot.ReadAllText(file)).Descendants()
                          .Where(e => e.Name.LocalName == "ControlTheme" && e.Attribute("TargetType")?.Value.Split(':')[^1] == type))
             {
                 var key = theme.Attributes().FirstOrDefault(a => a.Name.LocalName == "Key")?.Value;
@@ -405,7 +405,7 @@ public sealed class TextBlockToggleButtonControlThemeTests
 
     /// <summary>The selector of every <c>Style</c> in a file that sits outside a ControlTheme.</summary>
     private static IEnumerable<string> GlobalStyles(string file) =>
-        XDocument.Parse(File.ReadAllText(file)).Descendants()
+        XDocument.Parse(RepoSnapshot.ReadAllText(file)).Descendants()
             .Where(e => e.Name.LocalName == "Style" && e.Ancestors().All(a => a.Name.LocalName != "ControlTheme"))
             .Select(e => e.Attribute("Selector")?.Value)
             .OfType<string>();
@@ -425,7 +425,7 @@ public sealed class TextBlockToggleButtonControlThemeTests
     }
 
     private static IEnumerable<string> MarkupFiles() => MarkupRoots
-        .SelectMany(r => Directory.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), r), "*.axaml", SearchOption.AllDirectories))
+        .SelectMany(r => RepoSnapshot.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), r), "*.axaml", SearchOption.AllDirectories))
         .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                     && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
 
@@ -438,7 +438,7 @@ public sealed class TextBlockToggleButtonControlThemeTests
         {
             if (seen.Contains(path, StringComparer.Ordinal)) return;
             seen.Add(path);
-            foreach (Match m in Regex.Matches(File.ReadAllText(path), @"<StyleInclude\s+Source=""avares://(?<asm>[^/]+)/(?<path>[^""]+)"""))
+            foreach (Match m in Regex.Matches(RepoSnapshot.ReadAllText(path), @"<StyleInclude\s+Source=""avares://(?<asm>[^/]+)/(?<path>[^""]+)"""))
             {
                 var project = m.Groups["asm"].Value switch
                 {

@@ -50,8 +50,6 @@ namespace DotCharter.Services.Editing.FretAnchors;
 // replaced, so an uncapoed chart generates byte-identical anchors.
 public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationService, IStruckSounds
 {
-    private const int BaseAnchorWidth = 4;
-
     private const int NotFree = SoundAtPosition.NotFree;
 
     // The free double-stop hold (CanHoldFreeShape): how far below the grip's
@@ -88,7 +86,7 @@ public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationS
     //
     // 3 sits on the flat 2..5 top rather than on a spike, and it is where the
     // over/under bias crosses zero. Bounding the MERGED reach is the other half
-    // and is BaseAnchorWidth: EOF's eof_fret_range_tolerances defaults to a flat
+    // and is HandModel.HandWidth: EOF's eof_fret_range_tolerances defaults to a flat
     // 4 across the neck, and 3 vs 4 differed by 5 points in 12,279 — noise, so
     // the physically meaningful 4-fret box wins.
     private const int DescendReach = 3;
@@ -211,6 +209,29 @@ public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationS
         Func<ChordTemplate, ChordTemplate?>? freeGrip = null,
         Arrangement? tuning = null)
     {
+        if (!RocksmithSlideIns.HasAny(level))
+            return GenerateAnchorsCore(level, rangeStart, rangeEnd, chordTemplates, capo, bassArrangement, freeGrip, tuning);
+
+        // A slide-in is played from a few frets away: the hand reaches the start fret first, so the anchors are
+        // worked out on the chart as Rocksmith plays it (RocksmithSlideIns), and only the anchors come back.
+        var scratch = ChartProjectCloner.CloneLevel(level, retainIdentities: true);
+        var played = new Arrangement { Capo = capo };
+        foreach (var template in chordTemplates ?? []) played.ChordTemplates.Add(template);
+        RocksmithSlideIns.ApplyInPlace(played, scratch, RocksmithSlideIns.DefaultFretDistance, followHand: false);
+        return GenerateAnchorsCore(scratch, rangeStart, rangeEnd, [.. played.ChordTemplates], capo, bassArrangement, freeGrip,
+            tuning);
+    }
+
+    private IReadOnlyList<FretAnchor> GenerateAnchorsCore(
+        ChartLevel level,
+        FractionalPosition? rangeStart,
+        FractionalPosition? rangeEnd,
+        IReadOnlyList<ChordTemplate>? chordTemplates,
+        int capo,
+        bool bassArrangement,
+        Func<ChordTemplate, ChordTemplate?>? freeGrip,
+        Arrangement? tuning)
+    {
         using var _ = _logger?.BeginTimedOperation(AppLogCategory.Editing, "Fret Anchor Generation",
             $"notes={level.Notes.Count}, chords={level.Chords.Count}, handShapes={level.HandShapes.Count}, capo={capo}");
 
@@ -236,7 +257,10 @@ public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationS
         Smooth(walk.Hints, walk.Pinned);
         var result = BuildAnchors(allPositions, walk.Hints);
         BendFingerShift.Apply(result, level, chordTemplates, _capo, rangeEnd);
+        SlideLandingPass.Apply(result, level, _capo, rangeStart, rangeEnd);
         AnchorLeadingOpenSounds(result, level, rangeStart, rangeEnd);
+        LegatoShiftPass.Apply(result, level);
+        FhpTidyPass.Apply(result, level, _capo);
         _logger?.Info(AppLogCategory.Editing,
             $"Generated {result.Count} fret anchors from {allPositions.Count} candidate positions.");
         return result;
@@ -308,7 +332,7 @@ public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationS
         // If this position belongs to a tap/pull-off run, the run's min
         // is the true anchor root (the hand is parked there across the
         // whole run, even on the seed note that reaches higher).
-        var runWidth = BaseAnchorWidth;
+        var runWidth = HandModel.HandWidth;
         if (_runSpanByPosition.TryGetValue(position, out var run))
         {
             // Only let the run pull the root DOWN when no explicit
@@ -325,7 +349,7 @@ public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationS
         }
 
         var width = Math.Max(runWidth, maxF - root + 1);
-        width = Math.Max(BaseAnchorWidth, width);
+        width = Math.Max(HandModel.HandWidth, width);
         return new AnchorHint(ClampRoot(root, width), width);
     }
 
@@ -402,9 +426,9 @@ public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationS
         if (hardRoot.HasValue && hardRoot.Value != newLow) return false;
 
         var newHigh = Math.Max(groupHigh, GroupHighOf(need, struck));
-        if (newHigh - newLow + 1 > (_bassArrangement ? BassDescendWidth : BaseAnchorWidth)) return false;
+        if (newHigh - newLow + 1 > (_bassArrangement ? BassDescendWidth : HandModel.HandWidth)) return false;
 
-        var merged = new AnchorHint(newLow, Math.Max(BaseAnchorWidth, newHigh - newLow + 1));
+        var merged = new AnchorHint(newLow, Math.Max(HandModel.HandWidth, newHigh - newLow + 1));
         hints[groupPos.Value] = merged;
         RuleTrace?[groupPos.Value] = new AnchorRuleTrace(AnchorRule.P4P5StruckWalk, RootSource.GroupDescend);
         current = merged;
@@ -570,7 +594,7 @@ public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationS
 
     private int ComputeBaseWidth(int root, FractionalPosition position)
     {
-        var width = BaseAnchorWidth;
+        var width = HandModel.HandWidth;
         if (_runSpanByPosition.TryGetValue(position, out var run))
             width = Math.Max(width, run.Max - Math.Min(root, run.Min) + 1);
         return width;
@@ -584,7 +608,7 @@ public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationS
         // playable hand span (a wide shape is made non-locking up front, so a
         // locking shape always fits — the clamp is defensive).
         var maxFret = ShapeMaxFret(shape, root);
-        return Math.Clamp(maxFret - root + 1, BaseAnchorWidth, MaxHandSpanWidth(root));
+        return Math.Clamp(maxFret - root + 1, HandModel.HandWidth, HandModel.Reach(root));
     }
 
     // The highest fret a shape's hand must reach. End is EXCLUSIVE, as in
@@ -605,15 +629,6 @@ public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationS
 
         return maxFret;
     }
-
-    // Max playable hand span (window width) rooted at baseFret. Mirrors Log
-    // Charter's canBeExtended: a wider window is only realistic higher up the
-    // neck, where the frets are physically closer. A sequential run reaching
-    // beyond this must MOVE the hand (a new anchor), not stretch one.
-    private static int MaxHandSpanWidth(int baseFret) =>
-        baseFret >= 18 ? 7 :
-        baseFret >= 13 ? 6 :
-        baseFret >= 7 ? 5 : 4;
 
     // True when `current` already satisfies `need` and nothing at this
     // position physically demands a fresh anchor.
@@ -675,7 +690,7 @@ public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationS
     // (HandAbandonment). Null holds the current anchor.
     private int? AbandonmentRoot(FractionalPosition position, int currentFret) =>
         _struckOrdinal.TryGetValue(position, out var ordinal) && !(_bassArrangement && RootFollowsBelow(ordinal))
-            ? HandAbandonment.Root(this, ordinal, currentFret, _bassArrangement, MinAnchorFret, Math.Max(MinAnchorFret, FretLimits.MaxAnchorFretFor(BaseAnchorWidth)))
+            ? HandAbandonment.Root(this, ordinal, currentFret, _bassArrangement, MinAnchorFret, Math.Max(MinAnchorFret, FretLimits.MaxAnchorFretFor(HandModel.HandWidth)))
             : null;
 
     // Bass: a single note whose very next note plays the same fret on a LOWER
@@ -709,7 +724,7 @@ public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationS
             if (sound.UnpitchedSlide) continue;
             var destPos = position + sound.Sustain;
             var shift = sound.SlideTo!.Value - sound.Fret;
-            var destRoot = ClampRoot(sourceAnchor.AnchorFret + shift, BaseAnchorWidth);
+            var destRoot = ClampRoot(sourceAnchor.AnchorFret + shift, HandModel.HandWidth);
             if (!pending.TryGetValue(destPos, out var existing) || destRoot < existing)
                 pending[destPos] = destRoot;
         }
@@ -791,7 +806,7 @@ public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationS
                 // fret 2 → 9). Marking it wide lets the struck-note walk break
                 // it into multiple anchors that follow the hand, instead of one
                 // over-wide window that "stretches fret 2 to cover fret 7".
-                if (ShapeMaxFret(shape, root) - root + 1 > MaxHandSpanWidth(root))
+                if (ShapeMaxFret(shape, root) - root + 1 > HandModel.Reach(root))
                     _wideShapeStarts.Add(shape.Start);
             }
 
@@ -876,7 +891,7 @@ public sealed partial class FretAnchorGenerationService : IFretAnchorGenerationS
             }
 
             if (minF == int.MaxValue) continue;
-            if (maxF - minF + 1 <= BaseAnchorWidth) continue; // no widening needed
+            if (maxF - minF + 1 <= HandModel.HandWidth) continue; // no widening needed
 
             for (var j = start; j <= end; j++)
                 _runSpanByPosition[positions[j]] = (minF, maxF);

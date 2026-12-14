@@ -998,10 +998,10 @@ public class MinimapOverviewControl : Control
         // 6.6); the playhead line below stays on the transport position.
         var viewAnchorMs = _projectState?.TimelineViewAnchorEffectiveMs ?? 0;
         // NOT `width`: that is the MAP's width, and the map is not the timeline
-        // (MinimapViewportMath explains the 118 px the caption cell costs).
+        // (MinimapViewportMath explains the width the caption cell costs).
         var timelineWidth = MinimapViewportMath.ResolveTimelineWidth(
             TimelineViewportWidth,
-            _projectState?.EditorUi.TimelineViewportWidthPx ?? 0,
+            Editor?.TimelineView.TimelineViewportWidthPx ?? 0,
             width);
         var (boxX, boxWidth) = MinimapViewportMath.ViewportBox(
             viewAnchorMs, ChartEditorConstants.PlayheadX, PixelsPerMs, timelineWidth, scale);

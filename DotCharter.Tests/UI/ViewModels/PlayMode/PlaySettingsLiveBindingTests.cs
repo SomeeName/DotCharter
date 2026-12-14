@@ -23,6 +23,8 @@ public sealed class PlaySettingsLiveBindingTests
         public bool ShowGameplayToneHud { get; set; } = true;
 
         public float ReadBackdropInputPeak() => 0f;
+
+        public void OpenFullSettings() { }
     }
 
     private static (PlaySettingsViewModel Settings, DotCharter.UI.ViewModels.Editor.LivePlayViewModel Live, FakeHost Host,
@@ -56,12 +58,12 @@ public sealed class PlaySettingsLiveBindingTests
         settings.ResumeRewindIndex = 2;
         settings.Save();
 
-        Assert.Equal(2, live.HitWindowIndex);
-        Assert.Equal(0, live.ChordStrictnessIndex);
-        Assert.False(live.UseCqtVerifier);
-        Assert.True(live.JudgeSlides);
-        Assert.True(live.JudgeVibrato);
-        Assert.True(live.IsSpeedLadderEnabled);
+        Assert.Equal(2, live.Judging.HitWindowIndex);
+        Assert.Equal(0, live.Judging.ChordStrictnessIndex);
+        Assert.False(live.Judging.UseCqtVerifier);
+        Assert.True(live.Judging.JudgeSlides);
+        Assert.True(live.Judging.JudgeVibrato);
+        Assert.True(live.Judging.IsSpeedLadderEnabled);
         Assert.True(host.UseInGameTones);
         Assert.False(host.ShowGameplayToneHud);
         Assert.Equal("Strict", config.AppConfig.LivePlayHitWindow);
@@ -74,8 +76,8 @@ public sealed class PlaySettingsLiveBindingTests
     public void AFlipInPlayModesWindow_IsWhatSettingsPlayShowsNextTime()
     {
         var (settings, live, host, _) = NewRig();
-        live.HitWindowIndex = 0;
-        live.JudgeBends = false;
+        live.Judging.HitWindowIndex = 0;
+        live.Judging.JudgeBends = false;
         host.UseInGameTones = true;
 
         settings.Load();

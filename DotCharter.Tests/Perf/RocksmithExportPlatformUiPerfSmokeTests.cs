@@ -1,7 +1,6 @@
 using DotCharter.Services.Export;
 using DotCharter.Tone.Infrastructure.Storage;
 using Avalonia.Controls;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Tests.UI.ViewModels.Dialogs;
@@ -41,7 +40,7 @@ public sealed class RocksmithExportPlatformUiPerfSmokeTests
                 Assert.True(input.Bounds is { Width: > 1, Height: > 1 });
                 input.BringIntoView();
                 var window = (Window)TopLevel.GetTopLevel(view)!;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, "export-main-audio");
             });
         }, CancellationToken.None);
@@ -68,7 +67,7 @@ public sealed class RocksmithExportPlatformUiPerfSmokeTests
                     path.Focus();
                     path.CaretIndex = path.Text!.Length;
                     var window = (Window)TopLevel.GetTopLevel(view)!;
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                     NarrowWidthLayout.Capture(window, "export-default-path");
                     Assert.Equal("DotCharter_Dialog-Song_v1_p.psarc", Path.GetFileName(vm.OutputPath));
                 });
@@ -109,14 +108,14 @@ public sealed class RocksmithExportPlatformUiPerfSmokeTests
             WithView(vm, view =>
             {
                 Pick(vm, ExportPlatform.Mac);
-                Settle(view);
+                HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
                 AssertNote(view, reason);
                 var blocked = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "ExportBlockedText");
                 Assert.True(blocked.IsEffectivelyVisible);
                 Assert.Contains(Loc.Format("Dialog_Export_MacUnavailable", reason), blocked.Text!.Split('\n'));
 
                 Pick(vm, ExportPlatform.PcAndMac);
-                Settle(view);
+                HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
                 AssertNote(view, Loc.Format("Dialog_Export_PcOnlyBecause", reason));
                 Assert.DoesNotContain(Loc.Format("Dialog_Export_MacUnavailable", reason), vm.ExportBlockedReason.Split('\n'));
             });
@@ -138,7 +137,7 @@ public sealed class RocksmithExportPlatformUiPerfSmokeTests
                 var note = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PlatformNoteHint");
                 note.BringIntoView();
                 var window = (Window)TopLevel.GetTopLevel(view)!;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, "export-file-note");
                 AssertNote(view, Loc.Format("Dialog_Export_WritesFour", "seven_rsxr_p.psarc", "seven_rsxr_m.psarc", "seven_p.psarc", "seven_m.psarc"));
             });
@@ -168,7 +167,7 @@ public sealed class RocksmithExportPlatformUiPerfSmokeTests
                 check.IsChecked = false;
                 Assert.False(vm.WriteStandardPackage);
                 vm.Arrangements.Single(a => a.Name == "Seven").IsSelected = false;
-                Settle(view);
+                HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
                 Assert.False(option.IsEffectivelyVisible);
             });
         }, CancellationToken.None);
@@ -205,12 +204,12 @@ public sealed class RocksmithExportPlatformUiPerfSmokeTests
                 Assert.Equal(Loc.Format("Dialog_Export_LowBassTuningReason", "Low Bass"), vm.LowBassTuningReason);
                 Assert.False(warning.IsEffectivelyVisible);
                 option.BringIntoView();
-                Settle(view);
+                HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
                 if (UiSweepRunner.CaptureEnabled)
                     NarrowWidthLayout.Capture((Window)TopLevel.GetTopLevel(view)!, "export-low-bass-on");
 
                 check.IsChecked = false;
-                Settle(view);
+                HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
                 Assert.False(vm.FixLowBassTuning);
                 Assert.True(warning.IsEffectivelyVisible);
                 Assert.True(warning.Bounds is { Width: > 1, Height: > 1 }, $"warning laid out as {warning.Bounds}");
@@ -264,11 +263,11 @@ public sealed class RocksmithExportPlatformUiPerfSmokeTests
                     // Encrypted: no warning. Picking Plain brings it, through the real binding.
                     Assert.False(PlainWarning(view).IsEffectivelyVisible);
                     vm.Target.SelectedPackageOption = vm.Target.PackageOptions.First(o => o.Plain);
-                    Settle(view);
+                    HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
                     Assert.True(PlainWarning(view).IsEffectivelyVisible);
                     Assert.True(PlainWarning(view).Bounds is { Width: > 1, Height: > 1 }, $"warning laid out as {PlainWarning(view).Bounds}");
                     picker.SelectedItem = vm.Target.PackageOptions[^1];
-                    Settle(view);
+                    HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
                     Assert.True(vm.Target.SelectedPackageOption.Plain);
                     Assert.True(PlainWarning(view).IsEffectivelyVisible);
                     CapturePicker(view, picker, "rsxr-export-package-picker");
@@ -285,7 +284,7 @@ public sealed class RocksmithExportPlatformUiPerfSmokeTests
                     Assert.Equal(1, picker.ItemCount);
                     Assert.True(picker.Bounds is { Width: > 1, Height: > 1 });
                     picker.SelectedItem = vm.Target.PackageOptions[^1];
-                    Settle(view);
+                    HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
                     Assert.True(vm.Target.SelectedPackageOption.Plain);
                     Assert.True(((ExportPackageChoice)picker.SelectedItem!).Plain);
                     Assert.True(PlainWarning(view).IsEffectivelyVisible);
@@ -330,7 +329,7 @@ public sealed class RocksmithExportPlatformUiPerfSmokeTests
         try
         {
             var window = (Window)TopLevel.GetTopLevel(view)!;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, name);
         }
         finally
@@ -358,19 +357,13 @@ public sealed class RocksmithExportPlatformUiPerfSmokeTests
         window.Show();
         try
         {
-            Settle(view);
+            HeadlessSettle.Settle(TopLevel.GetTopLevel(view)!);
             assert(view);
         }
         finally
         {
             window.Close();
         }
-    }
-
-    private static void Settle(Control view)
-    {
-        Dispatcher.UIThread.RunJobs();
-        view.UpdateLayout();
     }
 
     private static void AssertNote(RocksmithExportDialogView view, string expected)

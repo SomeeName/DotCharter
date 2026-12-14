@@ -2,6 +2,7 @@ using AlphaTab;
 using AlphaTab.Importer;
 using AlphaTab.Model;
 using DotCharter.Services.Export.Sheet;
+using DotCharter.Services.Editing.ChordShapes;
 using DomainChord = DotCharter.Core.Domain.Guitar.Chord;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
@@ -74,7 +75,7 @@ public class AlphaTexNotationEdgeCaseTests
             });
         }
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         Assert.Contains("{sou}", tex);
         Assert.DoesNotContain("{ss}", tex);
@@ -92,7 +93,7 @@ public class AlphaTexNotationEdgeCaseTests
         chord.ChordNotes.Add(new ChordNote { StringIndex = 1, Fret = 7 });
         level.Chords.Add(chord);
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
         var played = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats.First(b => !b.IsRest).Notes;
 
         Assert.Contains("5.6{ac}", tex);
@@ -138,7 +139,7 @@ public class AlphaTexNotationEdgeCaseTests
         });
         level.Notes.Add(Note(6)); // bar 2, beat 3
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var barSegments = tex.Split('|');
         Assert.True(barSegments.Length >= 2);
@@ -156,7 +157,7 @@ public class AlphaTexNotationEdgeCaseTests
         level.Notes.Add(Note(3)); // bar 1, beat 4, sustain 0
         level.Notes.Add(Note(5)); // bar 2, beat 2
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var barSegments = tex.Split('|');
         Assert.True(barSegments.Length >= 2);
@@ -172,7 +173,7 @@ public class AlphaTexNotationEdgeCaseTests
         level.Notes.Add(Note(3)); // bar 1, beat 4
         level.Notes.Add(Note(4)); // bar 2, beat 1 (downbeat) — no gap, no tie needed
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var barSegments = tex.Split('|');
         Assert.DoesNotContain("-.", barSegments[1]);
@@ -191,7 +192,7 @@ public class AlphaTexNotationEdgeCaseTests
         });
         level.Notes.Add(Note(10)); // bar 3, beat 3
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var barSegments = tex.Split('|');
         Assert.True(barSegments.Length >= 3);
@@ -212,7 +213,7 @@ public class AlphaTexNotationEdgeCaseTests
         });
         level.Notes.Add(Note(3));
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var beatsParsed = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats;
         Assert.Equal(4, beatsParsed.Count); // quarter, rest, rest, quarter
@@ -235,7 +236,7 @@ public class AlphaTexNotationEdgeCaseTests
         });
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(3), StringIndex = 0, Fret = 7 });
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         Assert.Contains("-.", tex);
         Assert.True(AnyTieDestination(Parse(tex)));
@@ -252,7 +253,7 @@ public class AlphaTexNotationEdgeCaseTests
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(0, new Fraction(1, 3)), StringIndex = 0, Fret = 2 });
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(0, new Fraction(2, 3)), StringIndex = 0, Fret = 3 });
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var parsed = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats;
         Assert.Equal(Duration.Eighth, parsed[0].Duration);
@@ -279,7 +280,7 @@ public class AlphaTexNotationEdgeCaseTests
         chord.ChordNotes.Add(new ChordNote { StringIndex = 4, Fret = 3 });
         level.Chords.Add(chord);
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var score = Parse(tex);
         var beat = score.Tracks[0].Staves[0].Bars[0].Voices[0].Beats
@@ -304,7 +305,7 @@ public class AlphaTexNotationEdgeCaseTests
             Sustain = new FractionalPosition(1)
         });
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         Assert.True(AnyTieDestination(Parse(tex)), "link-next chain should tie");
     }
@@ -334,7 +335,7 @@ public class AlphaTexNotationEdgeCaseTests
             level.Chords.Add(c);
         }
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         Assert.Equal(1, CountOccurrences(tex, "ch \"Am\""));
         Assert.Equal(1, CountOccurrences(tex, "ch \"G\""));
@@ -354,7 +355,7 @@ public class AlphaTexNotationEdgeCaseTests
             beats.Add(new BeatMarker { Time = i * 500, Bpm = 120, BeatsInMeasure = 4, NoteDenominator = 4 });
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(0), StringIndex = 0, Fret = 3 });
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
         var score = Parse(tex);
         var staff = score.Tracks[0].Staves[0];
 
@@ -383,7 +384,7 @@ public class AlphaTexNotationEdgeCaseTests
             beats.Add(new BeatMarker { Time = i * 500, Bpm = 120, BeatsInMeasure = 4, NoteDenominator = 4 });
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(0), StringIndex = 0, Fret = 0 });
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
         var score = Parse(tex);
         var staff = score.Tracks[0].Staves[0];
 
@@ -417,7 +418,7 @@ public class AlphaTexNotationEdgeCaseTests
         });
         level.Notes.Add(Note(9)); // bar 3 beat 2 — bar 3 opens with a rest
 
-        var export = AlphaTexExporter.Export(project, arr, level, beats);
+        var export = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats);
         var score = Parse(export.AlphaTex);
         var bars = score.Tracks[0].Staves[0].Bars;
 

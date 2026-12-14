@@ -135,8 +135,8 @@ internal static class EofNoteBuilder
         SetTimes(raw, note.Position, note.EndPosition, beats);
         raw.Frets[note.StringIndex] = EncodeFret(note.Fret, capo, raw.PositionMs, subject, report);
 
-        var flags = BuildTechniqueFlags(note.Mute, note.Hopo, note.Harmonic, note.BassPicking,
-            note.LinkNext, note.Vibrato, note.Accent);
+        var flags = BuildTechniqueFlags(note.Mute, RocksmithMarks.Hopo(note), note.Harmonic, note.BassPicking,
+            note.LinkNext, note.Vibrato, RocksmithMarks.Accent(note));
         ApplySlide(raw, ref flags, note.UnpitchedSlide, note.SlideTo,
             currentFret: note.Fret, lowestFrettedFret: note.Fret > 0 ? note.Fret : null, capo, subject, report);
         var bendTech = ApplyBend(raw, ref flags, note.BendValues, note.Position, note.EndPosition, beats,
@@ -301,11 +301,11 @@ internal static class EofNoteBuilder
         ReportChordUniformityLoss(chordNotes, raw.PositionMs, subject, report);
         var uniformMute = chordNotes.All(cn => cn.Mute == first.Mute);
         var flags = BuildTechniqueFlags(uniformMute ? first.Mute : MuteType.None,
-            chordNotes.Select(cn => cn.Hopo).FirstOrDefault(h => h != HopoType.None),
+            chordNotes.Select(RocksmithMarks.Hopo).FirstOrDefault(h => h != HopoType.None),
             chordNotes.Select(cn => cn.Harmonic).FirstOrDefault(h => h != HarmonicType.None),
             chordNotes.Select(cn => cn.BassPicking).FirstOrDefault(b => b != BassPickingType.None),
             chordNotes.Any(cn => cn.LinkNext), chordNotes.Any(cn => cn.Vibrato),
-            chord.Accent || chordNotes.Any(cn => cn.Accent));
+            RocksmithMarks.Accent(chord) || chordNotes.Any(RocksmithMarks.Accent));
         if (!uniformMute)
         {
             foreach (var cn in chordNotes.Where(cn => cn.Mute == MuteType.Full))
@@ -432,7 +432,7 @@ internal static class EofNoteBuilder
             }
         }
 
-        Check(chordNotes.All(cn => cn.Hopo == first.Hopo), EofLoss.ChordMixedHopo, "HOPO status");
+        Check(chordNotes.All(cn => RocksmithMarks.Hopo(cn) == RocksmithMarks.Hopo(first)), EofLoss.ChordMixedHopo, "HOPO status");
         Check(chordNotes.All(cn => cn.Harmonic == first.Harmonic), EofLoss.ChordMixedHarmonic, "harmonic status");
         Check(chordNotes.All(cn => cn.BassPicking == first.BassPicking), EofLoss.ChordMixedSlapPop, "slap/pop status");
         Check(chordNotes.All(cn => cn.Vibrato == first.Vibrato), EofLoss.ChordMixedVibrato, "vibrato status");

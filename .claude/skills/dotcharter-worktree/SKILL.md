@@ -59,6 +59,8 @@ context:
   agents have already swapped each other's half-finished work through it
 - the gate is `tools/agent/Invoke-Gate.ps1`, run from the worktree (raw
   `dotnet build/test` is blocked by a hook)
+- before every push, `tools/agent/Invoke-Gate.ps1 -Lints` (every lint class,
+  about a minute; the merge train runs it first and stops on red)
 - write files with **LF** line endings (see below)
 - the submodule copy is plain sources: JuceSharp commits cannot be made from
   this worktree. Native changes that must land in the submodule go back to

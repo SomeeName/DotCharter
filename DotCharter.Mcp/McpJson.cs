@@ -18,12 +18,17 @@ internal static class McpJson
     {
         TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        // A chart step's op may stand anywhere in it.
+        AllowOutOfOrderMetadataProperties = true,
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         NumberHandling = JsonNumberHandling.Strict,
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) }
     };
+
+    /// <summary>The end of a refusal for a call the served tool list does not know, or one with an older argument shape.</summary>
+    public const string ReloadHint = "if your tool list is from before DotCharter was updated or restarted, reload it (tools/list) and try again";
 
     /// <summary>The input schema the tool list shows for <typeparamref name="T" />.</summary>
     public static JsonElement SchemaOf<T>()
@@ -38,6 +43,28 @@ internal static class McpJson
         }
 
         return JsonSerializer.SerializeToElement(node, Options);
+    }
+
+    /// <summary><paramref name="schema" /> with an optional string field <paramref name="name" /> added.</summary>
+    public static JsonElement WithStringField(JsonElement schema, string name)
+    {
+        var node = JsonNode.Parse(schema.GetRawText())!.AsObject();
+        node["properties"]!.AsObject()[name] = new JsonObject { ["type"] = "string" };
+        return JsonSerializer.SerializeToElement(node, Options);
+    }
+
+    /// <summary>
+    ///     Takes the string field <paramref name="name" /> out of <paramref name="arguments" /> (an object's JSON) and returns
+    ///     it; null when the call did not send it.
+    /// </summary>
+    public static string? TakeString(ref string arguments, string name)
+    {
+        if (JsonNode.Parse(arguments) is not JsonObject args || !args.TryGetPropertyValue(name, out var field)) return null;
+        if (field is not JsonValue value || !value.TryGetValue<string>(out var text))
+            throw new McpToolException($"malformed arguments: {name} must be a string");
+        args.Remove(name);
+        arguments = args.ToJsonString(Options);
+        return text;
     }
 
     /// <summary>The arguments as one JSON object (an absent argument list is the empty object).</summary>
@@ -62,7 +89,10 @@ internal static class McpJson
         }
         catch (JsonException e)
         {
-            throw new McpToolException("malformed arguments: " + FirstLine(e.Message));
+            // The path names the field at fault ($.steps[1].tempo) when the message itself does not.
+            var message = FirstLine(e.Message);
+            throw new McpToolException("malformed arguments: " + message +
+                (e.Path is { Length: > 1 } path && !message.Contains(path, StringComparison.Ordinal) ? $" (at {path})" : "") + "; " + ReloadHint);
         }
     }
 

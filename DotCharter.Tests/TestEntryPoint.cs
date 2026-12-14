@@ -6,11 +6,15 @@ namespace DotCharter.Tests;
 /// <c>dotnet test</c> runs the default gate instead of everything. The body is
 /// the generated one plus <see cref="DefaultRunFilter.Apply"/>; see
 /// <c>DotCharter.Tests/README.md</c> for the fast, full and headless commands.
+/// It also isolates the process from the user's real folders first
+/// (<see cref="Infrastructure.TestProcessIsolation" />).
 /// </summary>
 internal static class TestEntryPoint
 {
     public static int Main(string[] args)
     {
+        // Before anything else: no test may reach the user's real config, logs or caches.
+        Infrastructure.TestProcessIsolation.Apply();
         var run = args.Any(arg => arg is "--server" or "--internal-msbuild-node")
             ? Xunit.MicrosoftTestingPlatform.TestPlatformTestFramework.RunAsync(
                 DefaultRunFilter.Apply(args), SelfRegisteredExtensions.AddSelfRegisteredExtensions)

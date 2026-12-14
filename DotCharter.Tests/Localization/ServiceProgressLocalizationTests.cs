@@ -17,14 +17,14 @@ public sealed class ServiceProgressLocalizationTests
         // DotCharter.Tone holds the audio host and the tone rig that used to
         // live in Services; their progress lines answer to the same rule.
         var files = new[] { "DotCharter.Services", "DotCharter.Tone" }
-            .SelectMany(p => Directory.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), p), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(p => RepoSnapshot.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), p), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .ToList();
         var reports = 0;
         var literal = new List<string>();
         foreach (var file in files)
         {
-            var source = File.ReadAllText(file);
+            var source = RepoSnapshot.ReadAllText(file);
             reports += Regex.Matches(source, @"\b(status|progress)\?\.Report\(").Count;
             literal.AddRange(Regex.Matches(source, @"\b(status|progress)\?\.Report\(\s*\$?""[^""]*""")
                 .Select(m => $"{Path.GetFileName(file)}: {m.Value}"));

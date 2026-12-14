@@ -90,4 +90,26 @@ public static class FirstNoteCountInPlan
             clicks[i] = new Click(window[startIndex + i], CountInPlan.IsAccent(i, beatsPerMeasure));
         return clicks;
     }
+
+    /// <summary>Chart time of the first expected sound (note or chord) in
+    /// <paramref name="level" /> — the anchor the pre-first-note count-in leads
+    /// into. Null when there is no level, no beat grid or no chart content.</summary>
+    public static double? FirstExpectedSoundMs(ChartLevel? level, IList<BeatMarker> beats)
+    {
+        if (level == null) return null;
+        if (beats.Count == 0) return null;
+
+        var earliest = double.PositiveInfinity;
+        foreach (var note in level.Notes)
+        {
+            var ms = note.GetTimeMs(beats);
+            if (ms < earliest) earliest = ms;
+        }
+        foreach (var chord in level.Chords)
+        {
+            var ms = chord.GetTimeMs(beats);
+            if (ms < earliest) earliest = ms;
+        }
+        return double.IsFinite(earliest) ? earliest : null;
+    }
 }

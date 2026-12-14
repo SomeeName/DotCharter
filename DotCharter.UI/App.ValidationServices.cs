@@ -1,5 +1,5 @@
 // Composition root, validation slice: the arrangement validation service with EVERY
-// IArrangementRule (registration order is what DI injects as one IEnumerable), the
+// IArrangementRule (AppArrangementRules, in the order DI injects them), the
 // auto-fix service, the batch + audio chart lints, and the lyric parsing/auto-sync stack.
 // A static class beside App, not an App partial (SplitTypePartialRatchetTests).
 
@@ -15,38 +15,7 @@ internal static class AppValidationServices
     internal static void AddValidationServices(IServiceCollection services)
     {
         services.AddSingleton<IArrangementValidationService, ArrangementValidationService>();
-        // Keep the rules together. DI injects them in registration order.
-        services.AddSingleton<IArrangementRule, PhraseRule>();
-        services.AddSingleton<IArrangementRule, NoteRule>();
-        services.AddSingleton<IArrangementRule, ChordRule>();
-        services.AddSingleton<IArrangementRule, SongEndAudioRule>();
-        services.AddSingleton<IArrangementRule, AnchorRule>();
-        services.AddSingleton<IArrangementRule, HandShapeRule>();
-        services.AddSingleton<IArrangementRule, LinkNextRule>();
-        services.AddSingleton<IArrangementRule, CapoAnchorRangeRule>();
-        services.AddSingleton<IArrangementRule, SlideTechniqueRule>();
-        services.AddSingleton<IArrangementRule, TemplateAndOverlapRule>();
-        services.AddSingleton<IArrangementRule, ToneSilenceAndPhraseRule>();
-        services.AddSingleton<IArrangementRule, IndexFingerAnchorRule>();
-        services.AddSingleton<IArrangementRule, HandShapeContentRule>();
-        services.AddSingleton<IArrangementRule, PhraseAnchorRule>();
-        services.AddSingleton<IArrangementRule, OpenNoteBendRule>();
-        services.AddSingleton<IArrangementRule, ChordOutsideHandShapeRule>();
-        services.AddSingleton<IArrangementRule, ShowlightRule>();
-        services.AddSingleton<IArrangementRule, DifficultyLevelRule>();
-        services.AddSingleton<IArrangementRule, HandShapeGapRule>();
-        services.AddSingleton<IArrangementRule, SectionNameVarietyRule>();
-        services.AddSingleton<IArrangementRule, BoundaryCrossingRule>();
-        services.AddSingleton<IArrangementRule, ToneConventionRule>();
-        services.AddSingleton<IArrangementRule, CustomTuningRule>();
-        services.AddSingleton<IArrangementRule, PhraseStructureRule>();
-        services.AddSingleton<IArrangementRule, FretHandPositionRule>();
-        services.AddSingleton<IArrangementRule, OffGridRule>();
-        services.AddSingleton<IArrangementRule, LeadInRule>();
-        services.AddSingleton<IArrangementRule, TechniqueCombinationRule>();
-        services.AddSingleton<IArrangementRule, TempoMapRule>();
-        services.AddSingleton<IArrangementRule, SustainSpacingRule>();
-        services.AddSingleton<IArrangementRule, AudioCheckRule>();
+        services.AddArrangementRules();
         services.AddSingleton<IArrangementAutoFixService, ArrangementAutoFixService>();
         // Batch library lint over a folder of projects; IChartSerializer is only registered keyed.
         services.AddSingleton<DotCharter.Services.Editing.Linting.IBatchChartLintService>(sp =>

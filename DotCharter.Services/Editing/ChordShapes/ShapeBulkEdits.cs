@@ -116,7 +116,7 @@ public static class ShapeBulkEdits
     ///     ticked shape hands its chords (and, while <paramref name="syncHandShapes" />, its hand shapes) to it and is
     ///     removed once nothing uses it, in the same undo node.
     /// </summary>
-    internal static ShapeEditPlan PlanTogether(ShapeEditInput input, ShapeEditDraft draft, bool syncHandShapes, IChartEditorSurface editor)
+    internal static ShapeEditPlan PlanTogether(ShapeEditInput input, ShapeEditDraft draft, bool syncHandShapes, IChartEditorSurface? editor)
     {
         var arrangement = input.Arrangement;
         var primary = input.Shape;
@@ -160,7 +160,7 @@ public static class ShapeBulkEdits
 
         actions.Add(new SwitchTemplateAction(chords, [.. chords.Select(c => ShapeEditPlanner.Projected(c, grip))],
             handShapes, [.. handShapes.Select(h => ShapeEditPlanner.Repointed(h, keeper.Id))], editor));
-        actions.Add(new RemoveStrandedShapesAction(arrangement, others, editor.RequestRedraw));
+        actions.Add(new RemoveStrandedShapesAction(arrangement, others, editor is null ? null : editor.RequestRedraw));
 
         var outside = !rewrite && !group.Contains(keeper) ? keeper : null;
         var affected = syncHandShapes ? reach.HandShapes.Count : ShapeEditPlanner.HandShapesUnder(arrangement, reach.Chords, reach.HandShapes);

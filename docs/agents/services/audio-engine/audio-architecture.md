@@ -39,7 +39,7 @@ unusable: dropping one dropped BOTH. `IPlayerInputRouting.SetPlayerInputPitchShi
 are the managed writers; seat 0 IS `IAudioPlaybackService.InputPitchShiftSemitones`,
 which now routes through them so the property and the replayed state cannot
 drift. **It is the FOURTH piece of per-seat state in
-`PlayerInputRoutingState`/`AttachPerPlayerStateToEngine`** — the count, the
+`PlayerInputRoutingState`/`RegisterEngineStateReplays`** — the count, the
 channels and the trims each shipped MISSING from that replay, and a dropped drop
 tune is the loudest of the four (the guitar comes back a whole step out of tune
 with the song, mid-run). Only SEAT 0 is persisted: `AppConfig.InputPitchShiftSemis`
@@ -79,7 +79,7 @@ samples. Guarded by `UI/RigTunerSeatTests`.
    `_activeEngineConfig`**, so a device change / NAM 48 kHz request / watchdog
    recovery silently ends the per-seat routing.
    `Audio/Abstractions/PlayerInputRoutingState` records them and
-   `AttachPerPlayerStateToEngine` replays them wherever the DSP rigs are
+   `RegisterEngineStateReplays` replays them wherever the DSP rigs are
    re-attached to a live engine.
 
 **The live SEAT COUNT follows the input CONFIGURATION (0.44.3).** The owner reported two guitars on a Focusrite's inputs 0 and 1

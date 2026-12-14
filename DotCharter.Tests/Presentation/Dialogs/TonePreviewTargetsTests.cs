@@ -6,6 +6,7 @@ using DotCharter.Tone.Audio.Dsp.RsToneConversion;
 using DotCharter.Tone.Audio.Dsp.Tones;
 using DotCharter.Tone.Audio.Tonelab;
 using DotCharter.Tone.Infrastructure.Storage;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Presentation.Dialogs;
 
@@ -68,6 +69,31 @@ public sealed class TonePreviewTargetsTests : IDisposable
         Assert.True(targets.CanUseInGame);
     }
 
+    /// <summary>#1233: a boot that exited is started again and the status says so; a game that closed mid-session offers Start again.</summary>
+    [Fact]
+    public void ARestartAfterAnExit_AndAClosedGame_SayWhatHappened()
+    {
+        var english = FakeLocalization.English();
+        var session = new FakeTonelabSession
+        {
+            CanLaunch = true, State = TonelabSessionState.Starting, LaunchAttempt = 2, MaxLaunchAttempts = 3, RestartingAfterExit = true
+        };
+        using var targets = Targets(session);
+        Assert.Equal(string.Format(System.Globalization.CultureInfo.CurrentCulture, english["Dialog_Tones_InGameStartingAgain"], 2, 3),
+            targets.InGameUnavailableReason);
+
+        session.RestartingAfterExit = false;
+        Assert.Contains("attempt 2 of 3", targets.InGameUnavailableReason, StringComparison.Ordinal);
+        Assert.NotEqual(english["Dialog_Tones_InGameStartingAgain"], english["Dialog_Tones_InGameStartingRetry"]);
+
+        session.State = TonelabSessionState.Disconnected;
+        session.LastLaunchFailure = GameToneLaunchFailure.GameExited;
+        Assert.Equal(english["Dialog_Tones_InGameGameExited"], targets.InGameUnavailableReason);
+        Assert.True(targets.CanLaunch);
+        session.LastLaunchFailure = GameToneLaunchFailure.ExitedDuringStart;
+        Assert.Equal(english["Dialog_Tones_InGameExitedDuringStart"], targets.InGameUnavailableReason);
+    }
+
     [Fact]
     public void AFailedLaunch_PrintsItsReason_SteamNotRunningByName()
     {
@@ -78,7 +104,15 @@ public sealed class TonePreviewTargetsTests : IDisposable
         Assert.Contains("Steam is not running", targets.InGameUnavailableReason, StringComparison.Ordinal);
 
         session.LastLaunchFailure = GameToneLaunchFailure.InjectFailed;
+        Assert.Equal(english["Dialog_Tones_InGameInjectFailed"], targets.InGameUnavailableReason);
+
+        session.LastLaunchFailure = GameToneLaunchFailure.StartFailed;
         Assert.Equal(english["Dialog_Tones_InGameLaunchFailed"], targets.InGameUnavailableReason);
+
+        session.LastLaunchFailure = GameToneLaunchFailure.UnknownGameBuild;
+        Assert.Equal(english["Dialog_Tones_InGameUnknownBuild"], targets.InGameUnavailableReason);
+        Assert.Contains("September 2022", targets.InGameUnavailableReason, StringComparison.Ordinal);
+        Assert.Contains("Learn & Play", targets.InGameUnavailableReason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -258,9 +292,9 @@ public sealed class TonePreviewTargetsTests : IDisposable
         var logger = new FakeAppLogger();
         var history = new HistoryService(logger);
         var edit = new ChartEditDialogServices(RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy, history,
-            new ProjectState { ActiveProject = project }, new FakeConfigurationService(), FakeLocalization.English(), logger);
+            new ProjectState { ActiveProject = project }, new FakeConfigurationService(), FakeLocalization.English(), logger, FixedChordNamingPolicy.Default);
         var vm = new ToneDesignerViewModel(edit, new FakeFileStorageService(), targets, new DialogMemory(),
-            DotCharter.Services.Plugins.PackageFeatures.All);
+            DotCharter.Services.Plugins.PackageFeatures.All, DotCharter.Tests.Presentation.Dialogs.NoOfflineRig.Instance);
 
         Assert.True(vm.HasSelectedTone);
         vm.IsPreviewOn = true;
@@ -277,6 +311,41 @@ public sealed class TonePreviewTargetsTests : IDisposable
         await targets.InGame.LastTask;
         Assert.Equal(1, session.Restores);
         Assert.False(targets.Clone.IsActive);
+    }
+
+    [Fact]
+    public async Task AToneTheGameNeverLoaded_IsShown_KeepsRocksmithThroughTheRestart_AndClearsWhenActive()
+    {
+        var english = FakeLocalization.English();
+        var session = new FakeTonelabSession { State = TonelabSessionState.Ready };
+        using var targets = Targets(session);
+        targets.IsInGame = true;
+        targets.Apply(RsToneAuthoring.CreateDefaultTone("tl", "TL", RsGearCatalog.Shared));
+        _scheduler.Elapse();
+        await targets.InGame.LastTask;
+        Assert.False(targets.HasInGameLoadFailure);
+
+        session.ToneLoadFailed = true;
+        session.Change(TonelabSessionState.Ready);
+        Assert.True(targets.HasInGameLoadFailure);
+        Assert.Equal(english["Dialog_Tones_InGameLoadFailed"], targets.InGameLoadFailure);
+
+        // The session restarts the game: Rocksmith stays chosen, and the tone goes to the restarted game.
+        session.RecoveringToneLoad = true;
+        session.Change(TonelabSessionState.Disconnected);
+        Assert.True(targets.IsInGame);
+        Assert.Equal(english["Dialog_Tones_InGameLoadRecovering"], targets.InGameLoadFailure);
+
+        session.RecoveringToneLoad = false;
+        session.Change(TonelabSessionState.Ready);
+        Assert.True(targets.IsInGame);
+        _scheduler.Elapse();
+        await targets.InGame.LastTask;
+        Assert.Equal(2, session.AppliedFiles.Count);
+
+        session.ToneLoadFailed = false;
+        session.Change(TonelabSessionState.Ready);
+        Assert.False(targets.HasInGameLoadFailure);
     }
 
     private TonePreviewTargets Targets(ITonelabSession session)

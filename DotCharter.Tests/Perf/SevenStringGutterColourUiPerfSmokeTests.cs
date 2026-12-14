@@ -10,6 +10,7 @@ using DotCharter.UI.Controls.Themes;
 using DotCharter.UI.Editing.Tracks;
 using DotCharter.UI.ViewModels.Editor;
 using Microsoft.Extensions.DependencyInjection;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -186,6 +187,6 @@ public sealed class SevenStringGutterColourUiPerfSmokeTests
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, config, FakeLocalization.KeysOnly());
         var tracks = new TrackContextRegistry(state, selection);
         return new ChartEditorViewModel(state, transport, new HistoryService(logger), selection,
-            new TempoService(logger), tracks, FakeLocalization.KeysOnly());
+            new TempoService(logger), tracks, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
     }
 }

@@ -10,12 +10,23 @@ public sealed class CheckpointServiceTests : IDisposable
     private const string Identity = "C:/charts/song.rscp";
 
     private readonly string _root;
+    private readonly ManualClock _clock = new();
     private readonly CheckpointService _service;
 
     public CheckpointServiceTests()
     {
         _root = Path.Combine(Path.GetTempPath(), $"dc_checkpoints_{Guid.NewGuid():N}");
-        _service = new CheckpointService(_root);
+        _service = new CheckpointService(_root, timeProvider: _clock);
+    }
+
+    /// <summary>Wall-clock time that moves only when a test advances it.</summary>
+    private sealed class ManualClock : TimeProvider
+    {
+        private DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan by) => _now += by;
     }
 
     public void Dispose() => BestEffortDelete.Directory(_root);
@@ -185,9 +196,9 @@ public sealed class CheckpointServiceTests : IDisposable
     public void MultipleCheckpoints_AreListedNewestFirst()
     {
         _service.Create(Identity, "first", BuildProject("Song", 1));
-        Thread.Sleep(5);
+        _clock.Advance(TimeSpan.FromSeconds(1));
         _service.Create(Identity, "second", BuildProject("Song", 2));
-        Thread.Sleep(5);
+        _clock.Advance(TimeSpan.FromSeconds(1));
         _service.Create(Identity, "third", BuildProject("Song", 3));
 
         var list = _service.List(Identity);
@@ -257,6 +268,7 @@ public sealed class CheckpointServiceTests : IDisposable
     public void ALockedManifest_RefusesTheWrite_RatherThanUnlistingEveryCheckpoint()
     {
         _service.Create(Identity, "first", BuildProject("Song", 1));
+        _clock.Advance(TimeSpan.FromSeconds(1));
         _service.Create(Identity, "second", BuildProject("Song", 2));
         var manifest = Path.Combine(_root, CheckpointService.ComputeKey(Identity), "manifest.json");
 

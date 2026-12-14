@@ -81,6 +81,16 @@ public sealed record LyricAlignmentOptions
     ///     none, so this is a no-op for the shipping model.
     /// </summary>
     public bool InsertWordDelimiters { get; init; } = true;
+
+    /// <summary>
+    ///     Log-probability per token for leaving a whole sheet line out of the forced path, or null
+    ///     to keep every line in sheet order. A line is only left out when both heads' paths leave
+    ///     it out at this price; see <see cref="LyricSkippedLines" />.
+    /// </summary>
+    public double? LineSkipLogProbPerToken { get; init; } = DefaultLineSkipLogProbPerToken;
+
+    /// <summary>The shipped line-skip cost, measured in lyric-alignment.md ("Lines out of place").</summary>
+    public const double DefaultLineSkipLogProbPerToken = -5.5;
 }
 
 /// <summary>One syllable placed on the song's timeline.</summary>
@@ -166,18 +176,26 @@ public static class LyricAligner
 
         var endFrame = AnchoredCtcAligner.VoiceEndFrame(emissions, envelope);
         var anchors = LyricAnchors.Find(emissions, sheet, tokenization, vocabulary, cancellationToken);
+        var pooledEnd = Math.Min(endFrame, emissions.Pooled?.FrameCount ?? endFrame);
+        var pooledAnchors = emissions.Pooled is { } p ? LyricAnchors.Find(p, sheet, tokenization, vocabulary, cancellationToken) : null;
+        var skip = MisplacedLines(emissions, tokenization, vocabulary, anchors, pooledAnchors, options, endFrame, pooledEnd, cancellationToken);
         var alignment = AnchoredCtcAligner.Align(emissions, tokenization, vocabulary, anchors, options.StarLogProb,
-            endFrame, cancellationToken);
+            endFrame, cancellationToken, skip);
         if (alignment.Succeeded && emissions.Pooled is { } pooled)
         {
-            var pooledAnchors = LyricAnchors.Find(pooled, sheet, tokenization, vocabulary, cancellationToken);
-            var pooledPath = AnchoredCtcAligner.Align(pooled, tokenization, vocabulary, pooledAnchors, options.StarLogProb,
-                Math.Min(endFrame, pooled.FrameCount), cancellationToken);
+            var pooledPath = AnchoredCtcAligner.Align(pooled, tokenization, vocabulary, pooledAnchors!, options.StarLogProb,
+                pooledEnd, cancellationToken, skip);
             alignment = LyricPooledPath.Merge(alignment, pooledPath, tokenization, emissions.SecondsPerFrame);
         }
 
         if (!alignment.Succeeded)
             return LyricAlignmentResult.Failed(alignment.Failure!);
+
+        // The path that kept every line, for the left-out lines' best guess.
+        var everyLine = skip == null ? null : AnchoredCtcAligner.Align(emissions, tokenization, vocabulary, anchors, options.StarLogProb,
+            endFrame, cancellationToken);
+        alignment = LyricSkippedLines.Place(alignment, everyLine, emissions, tokenization.Tokens, vocabulary, options.StarLogProb,
+            endFrame, out var skippedTokens, cancellationToken);
 
         var spf = emissions.SecondsPerFrame;
         var bias = options.OnsetBiasSeconds;
@@ -189,7 +207,7 @@ public static class LyricAligner
         foreach (var syllable in tokenization.Syllables)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (syllable.TokenCount == 0) continue;
+            if (syllable.TokenCount == 0 || alignment.Tokens[syllable.TokenStart].IsSkipped) continue;
 
             var first = alignment.Tokens[syllable.TokenStart];
             var last = alignment.Tokens[syllable.TokenStart + syllable.TokenCount - 1];
@@ -222,7 +240,42 @@ public static class LyricAligner
         for (var i = 0; i < placed.Length; i++) placed[i] = placed[i] with { ReviewReasons = reasons[i] };
         var repaired = envelope == null ? placed : LyricLocalRepair.Repair(
             sheet, vocabulary, emissions, placed, envelope, options, cancellationToken);
-        return new LyricAlignmentResult(repaired, tokenization.DroppedCharacters, null);
+        // After the repair, whose flag pass takes the reasons afresh, and on its final scores.
+        var marked = LyricUnplacedStretch.Mark(repaired);
+        // A line the path left out is only a guess wherever it landed: say so.
+        foreach (var syllable in tokenization.Syllables)
+        {
+            if (syllable.TokenCount > 0 && skippedTokens[syllable.TokenStart])
+                marked[syllable.SyllableIndex] = marked[syllable.SyllableIndex] with { ReviewReasons = marked[syllable.SyllableIndex].ReviewReasons | LyricReviewReason.Unplaced };
+        }
+
+        return new LyricAlignmentResult(marked, tokenization.DroppedCharacters, null);
+    }
+
+    /// <summary>
+    ///     The sheet lines to leave out of the forced path: those that BOTH heads' paths
+    ///     leave out when every line may be left out at <see cref="LyricAlignmentOptions.LineSkipLogProbPerToken" />.
+    ///     A quiet line sung in place is cheap to leave out on one head's path and not the other's;
+    ///     a line out of place, whose keeping pushes its neighbours onto the wrong singing, is left out
+    ///     by both. Without a second head nothing is left out. Null when no line is.
+    /// </summary>
+    private static LyricLineSkipPlan? MisplacedLines(
+        CtcEmissions emissions, LyricTokenization tokenization, LyricVocabulary vocabulary, List<LyricAnchor> anchors,
+        List<LyricAnchor>? pooledAnchors, LyricAlignmentOptions options, int endFrame, int pooledEnd, CancellationToken ct)
+    {
+        if (options.LineSkipLogProbPerToken is not { } cost || emissions.Pooled is not { } pooled || pooledAnchors == null) return null;
+
+        var trial = new LyricLineSkipPlan(cost, null);
+        var blended = AnchoredCtcAligner.Align(emissions, tokenization, vocabulary, anchors, options.StarLogProb, endFrame, ct, trial);
+        if (!blended.Succeeded) return null;
+        var lines = LyricLineSkipPlan.SkippedLines(blended, tokenization.Tokens, vocabulary.StarId);
+        if (lines.Count == 0) return null;
+
+        var pooledPath = AnchoredCtcAligner.Align(pooled, tokenization, vocabulary, pooledAnchors, options.StarLogProb, pooledEnd, ct, trial);
+        if (!pooledPath.Succeeded) return null;
+        var poolLines = LyricLineSkipPlan.SkippedLines(pooledPath, tokenization.Tokens, vocabulary.StarId);
+        lines.IntersectWith(poolLines);
+        return lines.Count == 0 ? null : new LyricLineSkipPlan(null, lines);
     }
 
     /// <summary>

@@ -2,6 +2,7 @@ using AlphaTab;
 using AlphaTab.Importer;
 using AlphaTab.Model;
 using DotCharter.Services.Export.Sheet;
+using DotCharter.Services.Editing.ChordShapes;
 using Chord = DotCharter.Core.Domain.Guitar.Chord;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
@@ -50,7 +51,7 @@ public class AlphaTexNotationHintTests
         });
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(1), StringIndex = 0, Fret = 7 });
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var parsed = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats;
         Assert.Equal(Duration.Eighth, parsed[0].Duration);
@@ -66,7 +67,7 @@ public class AlphaTexNotationHintTests
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(0), StringIndex = 0, Fret = 5 });
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(1), StringIndex = 0, Fret = 7 });
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var parsed = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats;
         Assert.Equal(Duration.Quarter, parsed[0].Duration);
@@ -84,7 +85,7 @@ public class AlphaTexNotationHintTests
         });
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(2), StringIndex = 0, Fret = 7 });
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var parsed = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats;
         Assert.Equal(Duration.Quarter, parsed[0].Duration);
@@ -108,7 +109,7 @@ public class AlphaTexNotationHintTests
             level.Chords.Add(chord);
         }
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var parsed = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats;
         Assert.Equal(3.0, parsed[0].TupletNumerator);
@@ -129,7 +130,7 @@ public class AlphaTexNotationHintTests
         });
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(1), StringIndex = 0, Fret = 7 });
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var parsed = Parse(tex).Tracks[0].Staves[0].Bars[0].Voices[0].Beats;
         Assert.Equal(Duration.Quarter, parsed[0].Duration); // clamped to the gap

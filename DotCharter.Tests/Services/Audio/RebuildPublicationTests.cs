@@ -1,4 +1,3 @@
-using DotCharter.Tone.Audio;
 using DotCharter.Tone.Audio.ChartSynth;
 using DotCharter.Tone.Audio.Engine;
 using DotCharter.Tone.Audio.Vst;
@@ -259,9 +258,9 @@ public sealed class RebuildPublicationTests
         public Action? BeforeOpen { get; set; }
         public MediaSource? Opened { get; private set; }
         public MediaSource? Published { get; private set; }
-        public JuceAudioPlaybackService.StemMixerSnapshot Snapshot { get; } = new(
+        public StemPlayer.MixerSnapshot Snapshot { get; } = new(
             [("guitar", "g.wav", 0.4, true, false, 125), ("bass", "b.wav", 0.8, false, true, -50)], true);
-        public JuceAudioPlaybackService.StemMixerSnapshot? LiveStems { get; private set; }
+        public StemPlayer.MixerSnapshot? LiveStems { get; private set; }
         public void Request(string identity)
         {
             lock (_playbackGate) Volatile.Write(ref _request, new MediaLoadRequest(identity, _request.Generation + 1));
@@ -272,7 +271,7 @@ public sealed class RebuildPublicationTests
             var snapshot = _loadedRequest;
             var engine = Engine;
             LiveStems = null;
-            MediaRebuildReplay.Replay<MediaSource, JuceAudioPlaybackService.StemMixerSnapshot>(_mediaGate, _playbackGate, snapshot, () => Volatile.Read(ref _request),
+            MediaRebuildReplay.Replay<MediaSource, StemPlayer.MixerSnapshot>(_mediaGate, _playbackGate, snapshot, () => Volatile.Read(ref _request),
                 engine, () => Engine, () =>
                 {
                     BeforeOpen?.Invoke();

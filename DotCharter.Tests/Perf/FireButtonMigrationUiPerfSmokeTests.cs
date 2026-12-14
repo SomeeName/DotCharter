@@ -4,7 +4,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using DotCharter.Presentation.Fakes.Home;
 using DotCharter.UI;
 using DotCharter.UI.ViewModels.Editor;
@@ -35,7 +34,7 @@ public sealed class FireButtonMigrationUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(view.Bounds is { Width: > 1, Height: > 1 }, $"HomeView laid out as {view.Bounds}");
                 var buttons = new[] { "HomeSettings", "HomeCommandPalette", "HomePlayRecent", "HomeOpenChart" }
                     .Select(name => view.FindControl<Button>(name) ?? throw new InvalidOperationException($"{name} is gone"))
@@ -47,7 +46,7 @@ public sealed class FireButtonMigrationUiPerfSmokeTests
                 foreach (var state in new[] { ":pointerover", ":pressed" })
                 {
                     foreach (var button in buttons) ((IPseudoClasses)button.Classes).Set(state, true);
-                    Settle(window);
+                    HeadlessSettle.Settle(window);
                     foreach (var button in buttons)
                         Assert.True(button.Bounds is { Width: > 1, Height: > 1 }, $"{button.Name} collapsed when {state}");
                     Capture(window, $"home{state.Replace(':', '-')}.png");
@@ -86,7 +85,7 @@ public sealed class FireButtonMigrationUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(view.Bounds is { Width: > 1, Height: > 1 }, $"{viewType.Name} laid out as {view.Bounds}");
                 foreach (var toggle in view.GetLogicalDescendantsOfType<ToggleButton>().Where(t => t.Classes.Contains("Seg")))
                     Assert.Equal("FireSegToggle", ThemeKey(toggle));
@@ -155,7 +154,7 @@ public sealed class FireButtonMigrationUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(fontSize, button.FontSize);
                 Assert.Equal(Enum.Parse<Avalonia.Media.FontWeight>(weight), button.FontWeight);
                 Assert.True(Math.Abs(button.Bounds.Width - width) < 0.5 && Math.Abs(button.Bounds.Height - height) < 0.5,
@@ -202,18 +201,6 @@ public sealed class FireButtonMigrationUiPerfSmokeTests
         return LegacyThemes.Concat(["FireSegToggle", "FireGhostButton", "FirePrimaryButton"])
             .FirstOrDefault(key => Application.Current!.TryGetResource(key, null, out var found) && ReferenceEquals(found, theme))
             ?? "an unlisted theme";
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-
-        Dispatcher.UIThread.RunJobs();
     }
 
     private static void Capture(Window window, string file)

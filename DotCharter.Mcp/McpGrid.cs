@@ -1,4 +1,5 @@
 using System.Globalization;
+using DotCharter.Services.Editing.Tempo;
 
 namespace DotCharter.Mcp;
 
@@ -24,6 +25,19 @@ internal sealed class McpGrid
         if (_measureStarts.Count == 0 || _measureStarts[0] > 0) _measureStarts.Insert(0, 0);
     }
 
+    /// <summary>
+    ///     This grid with <paramref name="measures" /> whole measures added after the last beat, as an addMeasures step at
+    ///     the end adds them (<see cref="TempoMapBeats.AppendMeasures(IList{BeatMarker}, double, int)" />), so the steps
+    ///     after it can name positions in the new bars. The beat map itself is not touched.
+    /// </summary>
+    public McpGrid WithMeasuresAppended(int measures, double projectBpm)
+    {
+        if (_beats.Count == 0 || measures < 1) return this;
+        var beats = _beats.Select(b => b.Clone()).ToList();
+        TempoMapBeats.AppendMeasures(beats, projectBpm, measures);
+        return new McpGrid(beats);
+    }
+
     /// <summary>How many measures the beat map has.</summary>
     public int MeasureCount => _beats.Count == 0 ? 0 : _measureStarts.Count;
 
@@ -46,6 +60,20 @@ internal sealed class McpGrid
         var text = string.Create(CultureInfo.InvariantCulture, $"{index + 1}.{beat - _measureStarts[index] + 1}");
         return position.Fraction.Numerator == 0 ? text : $"{text}+{position.Fraction}";
     }
+
+    /// <summary>
+    ///     The grid spelling of a time in milliseconds: the nearest 1/192 of a beat, so a time between grid
+    ///     points is spelled near it. Null on a chart without a beat map or for a time off it.
+    /// </summary>
+    public string? SpellMs(double ms)
+    {
+        if (PositionAtMs(ms) is not { } position) return null;
+        return position < FractionalPosition.Zero || position.BeatId >= _beats.Count ? null : Spell(position);
+    }
+
+    /// <summary>The position of a time in milliseconds (the nearest 1/192 of a beat); null for no time or no beat map.</summary>
+    public FractionalPosition? PositionAtMs(double? ms) =>
+        ms is { } time && _beats.Count >= 2 && double.IsFinite(time) ? TimelineMath.PositionFromMs(time, _beats) : null;
 
     /// <summary>The 1-based measure a position falls in.</summary>
     public int MeasureOf(FractionalPosition position)

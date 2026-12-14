@@ -317,6 +317,18 @@
                    Classes="StatusAudioDot" Classes.Problem="{Binding HasAudioProblem}" />
           <TextBlock Theme="{StaticResource FireMonoText}" Classes="FireMono Warn" Text="{Binding AudioStatus}"
                      IsVisible="{Binding HasAudioProblem}" VerticalAlignment="Center" />
+          <!-- The watchdog gave up reconnecting a stuck or lost device. -->
+          <Button x:Name="StatusAudioRetry" Classes="StatusChipButton" IsVisible="{Binding IsAudioRetryVisible}"
+                  Command="{Binding RetryAudioDeviceCommand}"
+                  ToolTip.Tip="{localization:Loc StatusBar_Audio_Retry_Tip}">
+            <TextBlock Theme="{StaticResource FireMonoText}" Classes="FireMono" Text="{localization:Loc StatusBar_Audio_Retry}" />
+          </Button>
+          <!-- The reopen failed and the interface's USB device is known: restart it (one admin prompt). -->
+          <Button x:Name="StatusAudioRestartDevice" Classes="StatusChipButton" IsVisible="{Binding IsDeviceRestartVisible}"
+                  Command="{Binding RestartAudioDeviceCommand}"
+                  ToolTip.Tip="{localization:Loc StatusBar_Audio_RestartDevice_Tip}">
+            <TextBlock Theme="{StaticResource FireMonoText}" Classes="FireMono" Text="{localization:Loc StatusBar_Audio_RestartDevice}" />
+          </Button>
         </StackPanel>
 
         <!-- ⚠ chart-lint warnings (live audit #7). These chips used to count

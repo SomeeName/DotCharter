@@ -156,7 +156,7 @@ public static class WritablePaths
             throw new ArgumentException("File name must not be empty.", nameof(fileName));
 
         if (_overrideConfigRoot != null || UserDataFolders.IsRedirected)
-            return Path.Combine(ConfigRoot, fileName);
+            return UserDataFolders.GuardAgainstRealFolders(Path.Combine(ConfigRoot, fileName));
 
         // Honor an existing portable file in the app directory if it is
         // still readable; otherwise fall through to the user dir.
@@ -181,6 +181,9 @@ public static class WritablePaths
 
         if (Path.IsPathRooted(path))
         {
+            // Checked before the folder is created or probed: a test process
+            // must not even make an empty folder in the user's real profile.
+            UserDataFolders.GuardAgainstRealFolders(path);
             var dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir) && (Directory.Exists(dir) || TryCreateDirectory(dir))
                                           && IsDirectoryWritable(dir))
@@ -207,6 +210,7 @@ public static class WritablePaths
     {
         if (_overrideConfigRoot != null)
         {
+            UserDataFolders.GuardAgainstRealFolders(_overrideConfigRoot);
             TryCreateDirectory(_overrideConfigRoot);
             return _overrideConfigRoot;
         }
@@ -237,6 +241,7 @@ public static class WritablePaths
     {
         if (_overrideLogRoot != null)
         {
+            UserDataFolders.GuardAgainstRealFolders(_overrideLogRoot);
             TryCreateDirectory(_overrideLogRoot);
             return _overrideLogRoot;
         }

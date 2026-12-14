@@ -23,7 +23,7 @@ public sealed class RegistrarKeybindReplacementTests
         property.SetValue(state.Keybinds, new KeyChord(Key.D0, modifiers));
         var handler = new ChartKeybindHandler(() => false, new FakeAppLogger());
         var registrar = new AppKeybindRegistrar(handler, state, null!, null!, null!, null!, null!,
-            config, null!, null!, null!, null!, null!, null!, new MatchPatternStore(config));
+            config, null!, null!, null!, null!, null!, null!, new MatchPatternStore(config), null!);
         registrar.RegisterAll();
         handler.RefreshBinds();
         Assert.Equal(family, handler.DescribeBinding(new KeyChord(Key.D1, modifiers)));
@@ -50,7 +50,7 @@ public sealed class RegistrarKeybindReplacementTests
         // Registration only captures these collaborators; this test dispatches
         // the waveform toggle, which depends solely on ProjectState.
         var registrar = new AppKeybindRegistrar(handler, state, null!, null!, null!, null!, null!,
-            config, null!, null!, null!, null!, null!, null!, new MatchPatternStore(config));
+            config, null!, null!, null!, null!, null!, null!, new MatchPatternStore(config), null!);
         registrar.RegisterAll();
         handler.RefreshBinds();
         using var settings = new KeybindsSettingsViewModel(config, state, handler, FakeLocalization.English(), new FakeMidiTriggerInput());

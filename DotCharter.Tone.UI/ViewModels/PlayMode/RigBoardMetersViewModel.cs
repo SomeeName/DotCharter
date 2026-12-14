@@ -1,7 +1,8 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DotCharter.Core.Signal;
 using DotCharter.Tone.Audio.Dsp;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 
 namespace DotCharter.Tone.UI.ViewModels.PlayMode;
 
@@ -101,5 +102,5 @@ public sealed class RigBoardMetersViewModel(
 /// <summary>Linear amplitude to dBFS, shared by the rig's meters.</summary>
 public static class RigMeterMath
 {
-    public static double ToDb(float linear) => linear > 0 ? 20 * Math.Log10(linear) : double.NegativeInfinity;
+    public static double ToDb(float linear) => DbMath.ToDb(linear, double.NegativeInfinity);
 }

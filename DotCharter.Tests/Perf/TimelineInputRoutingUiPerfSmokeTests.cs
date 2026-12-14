@@ -12,8 +12,8 @@ using DotCharter.UI.Controls;
 using DotCharter.UI.Input;
 using DotCharter.UI.Input.Tools;
 using DotCharter.UI.ViewModels.Shell;
-using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.Views;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf;
 
@@ -65,7 +65,7 @@ public sealed class TimelineInputRoutingUiPerfSmokeTests
 
             window.MouseDown(point, MouseButton.Right, RawInputModifiers.Shift);
             window.MouseUp(point, MouseButton.Right, RawInputModifiers.Shift);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             var header = DotCharter.Localization.LocalizationService.Instance["Menu_GripsFromHeldNotes"];
             var popupRows = window.GetVisualDescendants().OfType<OverlayPopupHost>()
@@ -86,14 +86,14 @@ public sealed class TimelineInputRoutingUiPerfSmokeTests
             Prepare(renderer, vm);
             var note = new GuitarNote { Position = new(1), StringIndex = 2, Fret = 7, Sustain = new(1) };
             vm.ChartEditor.Notes.Add(note);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var y = ChartHitTester.GetLaneY(renderer.Bounds.Height, renderer.TopMargin, renderer.BottomMargin, 6, 2,
                 vm.ProjectState.InvertStrings);
             var point = At(window, renderer, 500, y);
 
             window.MouseDown(point, MouseButton.Right, RawInputModifiers.Shift);
             window.MouseUp(point, MouseButton.Right, RawInputModifiers.Shift);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             var header = DotCharter.Localization.LocalizationService.Instance["Menu_HandShapesFromLetRing"];
             var rows = window.GetVisualDescendants().OfType<OverlayPopupHost>()
@@ -111,9 +111,9 @@ public sealed class TimelineInputRoutingUiPerfSmokeTests
     public Task DelegatedEscapeSearchClearDoesNotNavigateOnRepeat() =>
         HeadlessSessionFixture.Dispatch(() => TimelineMiddlePanUiPerfSmokeTests.WithShell((window, renderer, vm) =>
         {
-            vm.OpenPlayModeCommand.Execute(null);
+            vm.Navigator.OpenPlayModeCommand.Execute(null);
             vm.PlayMode.CurrentScreen = PlayModeScreen.SongSelect;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var box = window.GetVisualDescendants().OfType<TextBox>()
                 .First(b => b.IsEffectivelyVisible && SearchBoxKeys.GetClearOnEscape(b));
             box.Text = "synthetic";
@@ -140,7 +140,7 @@ public sealed class TimelineInputRoutingUiPerfSmokeTests
             vm.ChartEditor.Selection.ClearAll();
             vm.ChartEditor.Selection.SelectedNotes.Add(note);
             vm.ShellDialogs.InlineEdit.ShowFhp(2000, null);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var box = window.GetVisualDescendants().OfType<DotCharter.UI.Views.Editor.InlineEditOverlayView>()
                 .First(v => v.IsEffectivelyVisible).FindControl<TextBox>("FhpFretBox")!;
             Assert.True(box.Focus());
@@ -220,7 +220,7 @@ public sealed class TimelineInputRoutingUiPerfSmokeTests
             else vm.ChartEditor.Notes.Add(tailNote);
             if (chordHead) vm.ChartEditor.Chords.Add(chord);
             else vm.ChartEditor.Notes.Add(note);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var y = ChartHitTester.GetLaneY(renderer.Bounds.Height, renderer.TopMargin, renderer.BottomMargin, 6, 2, inverted);
             var point = At(window, renderer, 595, y);
             SetMoveTicks(window, 0);
@@ -259,7 +259,7 @@ public sealed class TimelineInputRoutingUiPerfSmokeTests
             var marker = new EventPoint { Position = original, Section = "verse" };
             vm.ProjectState.ActiveArrangement!.EventPoints.Clear();
             vm.ProjectState.ActiveArrangement.EventPoints.Add(marker);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var y = gesture switch
             {
                 "ruler" => renderer.Bounds.Height - 8,
@@ -310,7 +310,7 @@ public sealed class TimelineInputRoutingUiPerfSmokeTests
             if (gesture == "handshape") vm.ChartEditor.HandShapes.Add(new HandShape { Position = original, EndPosition = new FractionalPosition(2) });
             if (gesture is "draw" or "marquee")
                 vm.ChartEditor.Notes.Add(new GuitarNote { Position = TimelineMath.PositionFromMs(gesture == "draw" ? 600 : 875, beats), StringIndex = 2, Fret = 7 });
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var laneBottom = renderer.Bounds.Height - renderer.BottomMargin;
             var y = gesture switch
             {
@@ -369,7 +369,7 @@ public sealed class TimelineInputRoutingUiPerfSmokeTests
             var original = property.GetValue(vm.ProjectState.Keybinds);
             var requests = 0;
             void Requested(TransportPopover _) => requests++;
-            vm.PopoverRequested += Requested;
+            vm.Panels.PopoverRequested += Requested;
             try
             {
                 property.SetValue(vm.ProjectState.Keybinds, new KeyChord(Key.F24));
@@ -388,7 +388,7 @@ public sealed class TimelineInputRoutingUiPerfSmokeTests
             }
             finally
             {
-                vm.PopoverRequested -= Requested;
+                vm.Panels.PopoverRequested -= Requested;
                 property.SetValue(vm.ProjectState.Keybinds, original);
                 vm.KeybindHandler.ResetHeldKeys();
                 vm.KeybindHandler.RefreshBinds();

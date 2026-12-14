@@ -128,7 +128,14 @@ public static class HiddenSubtreePrewarmer
             if (stale.Count == 0) break;
             found += stale.Count;
 
-            foreach (var node in stale)
+            // A node whose measure is still valid needs only its arrange, which the real layout manager's arrange
+            // queue does in place. A panel that measures its children at trial widths (the v3 column flow) leaves
+            // such text behind on every measure, so re-measuring the chain for it would only leave it again.
+            ArrangeInPlace(stale);
+            var remeasure = stale.Where(node => !node.IsMeasureValid).ToList();
+            if (remeasure.Count == 0) continue;
+
+            foreach (var node in remeasure)
             {
                 for (var v = node as Visual; v is not null && !ReferenceEquals(v, part); v = v.GetVisualParent())
                     (v as Layoutable)?.InvalidateMeasure();
@@ -138,6 +145,16 @@ public static class HiddenSubtreePrewarmer
         }
 
         return found;
+    }
+
+    /// <summary>Arranges each measured but unarranged node in its last slot, parents first (the list is in tree order).</summary>
+    private static void ArrangeInPlace(List<Layoutable> stale)
+    {
+        foreach (var node in stale)
+        {
+            if (!node.IsMeasureValid || node.IsArrangeValid) continue;
+            node.Arrange(LayoutInformation.GetPreviousArrangeBounds(node) ?? node.Bounds);
+        }
     }
 
     private const int MaxStalePasses = 4;

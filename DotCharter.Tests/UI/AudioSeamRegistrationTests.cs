@@ -106,7 +106,9 @@ public sealed class AudioSeamRegistrationTests
         using var provider = services.BuildServiceProvider();
 
         Assert.Same(audio, provider.GetRequiredService<IAudioPlaybackService>());
-        foreach (var seam in RegisteredSeams)
+        // The stem mixer is the one exception: the Rocksmith mix's gate in front of the service.
+        Assert.IsType<DotCharter.Services.Audio.Coordination.RocksmithMixStemGate>(provider.GetRequiredService<IStemMixer>());
+        foreach (var seam in RegisteredSeams.Where(s => s != typeof(IStemMixer)))
         {
             Assert.True(ReferenceEquals(audio, provider.GetRequiredService(seam)),
                 $"{seam.Name} resolved to a different object than IAudioPlaybackService.");

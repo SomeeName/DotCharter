@@ -1,5 +1,5 @@
 using DotCharter.Core.Domain.Project;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Charts;
 using DotCharter.Tone.Infrastructure.Configuration;
 using DotCharter.Services.Audio.Tuning;
 using DotCharter.Services.Editing.Arrangements;

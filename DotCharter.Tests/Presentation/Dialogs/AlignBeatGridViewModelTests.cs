@@ -98,6 +98,67 @@ public sealed class AlignBeatGridViewModelTests
         Assert.False(h.History.CanUndo);
     }
 
+    /// <summary>"Start M1 at" (#1173) and the ms box are one value: typing either moves the other.</summary>
+    [Fact]
+    public void StartM1At_AndTheMsBox_StayInStep()
+    {
+        var h = Build(gridErrorMs: -121);
+        var firstBeat = h.State.ActiveProject!.Beats[0].Time;
+        var vm = Open(h);
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        vm.StartSeconds = 12.5;
+
+        Assert.Equal(12500 - firstBeat, vm.OffsetMs, 6);
+        Assert.Contains(nameof(IAlignBeatGridScreen.OffsetMs), raised);
+
+        vm.OffsetMs = 250;
+
+        Assert.Equal((firstBeat + 250) / 1000.0, vm.StartSeconds, 9);
+        Assert.Contains(nameof(IAlignBeatGridScreen.StartSeconds), raised);
+    }
+
+    /// <summary>No ±1000 ms limit on a typed start, and never a first beat before 0:00.</summary>
+    [Fact]
+    public void StartM1At_HasNo1000MsLimit_AndStopsAt0()
+    {
+        var vm = Open(MoveBeatGridTests.Build());
+
+        vm.StartSeconds = 30;
+        Assert.Equal(26000, vm.OffsetMs, 6);
+
+        vm.StartSeconds = 0.5;
+        Assert.Equal(-3500, vm.OffsetMs, 6);
+        Assert.Equal(-4000, vm.MinOffsetMs);
+
+        vm.StartSeconds = -2;
+        Assert.Equal(0, vm.StartSeconds, 9);
+        Assert.Equal(-4000, vm.OffsetMs, 6);
+    }
+
+    /// <summary>Apply after a typed start lands the first beat exactly there, notes kept, one undo step.</summary>
+    [Fact]
+    public async Task Apply_AfterATypedStart_PutsTheFirstBeatThere()
+    {
+        var h = MoveBeatGridTests.Build();
+        var times = MoveBeatGridTests.NoteTimes(h);
+        var spacing = MoveBeatGridTests.Spacing(h.State.ActiveProject!.Beats);
+        var vm = Open(h);
+
+        vm.StartSeconds = 1.25;
+        vm.ApplyCommand.Execute(null);
+
+        Assert.True(await vm.Result);
+        var beats = h.State.ActiveProject!.Beats;
+        Assert.Equal(1250, beats[0].Time, 6);
+        Assert.Equal(spacing, MoveBeatGridTests.Spacing(beats), new MoveBeatGridTests.Within(1e-6));
+        Assert.Equal(times, MoveBeatGridTests.NoteTimes(h), new MoveBeatGridTests.Within(1.0));
+        h.History.Undo();
+        Assert.False(h.History.CanUndo);
+        Assert.Equal(4000, h.State.ActiveProject!.Beats[0].Time, 6);
+    }
+
     [Fact]
     public void Conforms_to_its_contract() =>
         Assert.Empty(ContractConformanceTests.Violations(typeof(IAlignBeatGridScreen), Open(Build(gridErrorMs: -121))));

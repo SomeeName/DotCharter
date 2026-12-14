@@ -144,7 +144,7 @@ public sealed class ArrangementRuleSyncTests
         var targetIndex = project.Arrangements.IndexOf(target);
         var before = target.Levels[0].Chords.Select(c => c.TemplateId).ToArray();
 
-        var summary = h.Maintenance.SyncArrangement(source, target);
+        var summary = h.Maintenance.SyncArrangement(source, target).Summary;
 
         Assert.Equal(3, summary.RuleFingerings);
         var synced = project.Arrangements[targetIndex];

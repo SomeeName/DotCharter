@@ -54,6 +54,8 @@ public sealed class SettingsConstructionUiPerfSmokeTests
     [
         nameof(GeneralSettingsView),
         nameof(EditorSettingsView),
+        nameof(ChartingRulesSettingsView),
+        nameof(ChartingRulesNotesSettingsView),
         nameof(PlaySettingsView),
         nameof(GraphicsSettingsView),
         nameof(AudioSettingsView),
@@ -177,6 +179,48 @@ public sealed class SettingsConstructionUiPerfSmokeTests
         }, CancellationToken.None);
     }
 
+    /// <summary>The Check lyrics row measures, starts off and its switch binds both ways.</summary>
+    [Fact]
+    public async Task EditorTab_CheckLyricsRowMeasuresAndBinds()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            var screen = FakeEditorSettingsScreen.Default();
+            var tab = new EditorSettingsView { DataContext = screen };
+            WithLaidOutTab(tab, () =>
+            {
+                var row = tab.GetLogicalDescendants().OfType<Grid>().Single(g => g.Name == "EditorCheckLyricsRow");
+                var toggle = tab.GetLogicalDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "EditorCheckLyricsToggle");
+                Assert.True(row.IsEffectivelyVisible && row.Bounds is { Width: > 0, Height: > 0 }, $"the row laid out as {row.Bounds}");
+                Assert.True(toggle.Bounds is { Width: > 0, Height: > 0 }, $"the switch laid out as {toggle.Bounds}");
+                Assert.False(toggle.IsChecked);
+                toggle.IsChecked = true;
+                Assert.True(screen.CheckLyrics);
+            });
+        }, CancellationToken.None);
+    }
+
+    /// <summary>#1233: the "keep Rocksmith running" row measures and its switch binds both ways.</summary>
+    [Fact]
+    public async Task EditorTab_KeepRocksmithRunningRowMeasuresAndBinds()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            var screen = FakeEditorSettingsScreen.Default();
+            var tab = new EditorSettingsView { DataContext = screen };
+            WithLaidOutTab(tab, () =>
+            {
+                var row = tab.GetLogicalDescendants().OfType<Grid>().Single(g => g.Name == "EditorKeepRocksmithRunningRow");
+                var toggle = tab.GetLogicalDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "EditorKeepRocksmithRunningToggle");
+                Assert.True(row.IsEffectivelyVisible && row.Bounds is { Width: > 0, Height: > 0 }, $"the row laid out as {row.Bounds}");
+                Assert.True(toggle.Bounds is { Width: > 0, Height: > 0 }, $"the switch laid out as {toggle.Bounds}");
+                Assert.False(toggle.IsChecked);
+                toggle.IsChecked = true;
+                Assert.True(screen.KeepRocksmithRunning);
+            });
+        }, CancellationToken.None);
+    }
+
     [Fact]
     public async Task EditorTab_LyricSpanSettingsMeasureAndBind()
     {
@@ -220,6 +264,8 @@ public sealed class SettingsConstructionUiPerfSmokeTests
         nameof(GeneralSettingsView) => new GeneralSettingsView { DataContext = FakeGeneralSettingsScreen.Default() },
         nameof(EditorSettingsView) => new EditorSettingsView { DataContext = FakeEditorSettingsScreen.Default() },
         nameof(PlaySettingsView) => new PlaySettingsView { DataContext = FakePlaySettingsScreen.Full() },
+        nameof(ChartingRulesSettingsView) => new ChartingRulesSettingsView { DataContext = FakeChartingRulesSettingsScreen.LongText() },
+        nameof(ChartingRulesNotesSettingsView) => new ChartingRulesNotesSettingsView { DataContext = FakeChartingRulesNotesScreen.LongText() },
         nameof(FilesSettingsView) => new FilesSettingsView { DataContext = FakeFilesSettingsScreen.LongText() },
         nameof(GraphicsSettingsView) => new GraphicsSettingsView { DataContext = FakeGraphicsSettingsScreen.Full() },
         nameof(AudioSettingsView) => new AudioSettingsView { DataContext = FakeAudioSettingsScreen.Full() },
@@ -982,7 +1028,7 @@ public sealed class SettingsConstructionUiPerfSmokeTests
     private static void CaptureTab(Control tab, string name)
     {
         var window = (Window)TopLevel.GetTopLevel(tab)!;
-        NarrowWidthLayout.Settle(window);
+        HeadlessSettle.Settle(window);
         NarrowWidthLayout.Capture(window, name);
     }
 

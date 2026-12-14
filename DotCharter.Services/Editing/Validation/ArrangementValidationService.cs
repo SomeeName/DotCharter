@@ -16,16 +16,30 @@ public sealed class ArrangementValidationService : IArrangementValidationService
 {
     private readonly IAppLogger _logger;
     private readonly IArrangementRule[] _rules;
+    private readonly IConfigurationService? _config;
 
     /// <summary>
     ///     DI-friendly constructor. Register each rule against
     ///     <see cref="IArrangementRule"/>; execution order is the order they
-    ///     are resolved (i.e. registration order).
+    ///     are resolved (i.e. registration order). With <paramref name="config" />
+    ///     the lyric warnings follow <see cref="AppConfig.CheckLyrics" />; without it
+    ///     they are always reported.
     /// </summary>
-    public ArrangementValidationService(IAppLogger logger, IEnumerable<IArrangementRule> rules)
+    public ArrangementValidationService(IAppLogger logger, IEnumerable<IArrangementRule> rules,
+        IConfigurationService? config = null)
     {
         _logger = logger;
         _rules = rules.ToArray();
+        _config = config;
+    }
+
+    /// <summary>The project's lyric findings. While Check lyrics is off the warnings are left
+    /// out, read from the config on every call so a Settings change applies at the next check.</summary>
+    public IReadOnlyList<ArrangementIssue> ValidateLyrics(ChartProject? project, IList<BeatMarker> beats)
+    {
+        var issues = LyricStyleRule.CheckAll(project, beats);
+        if (_config == null || _config.LoadAppConfig().CheckLyrics) return issues;
+        return [.. issues.Where(issue => issue.Severity != ArrangementIssueSeverity.Warning)];
     }
 
     /// <summary>
@@ -43,12 +57,13 @@ public sealed class ArrangementValidationService : IArrangementValidationService
         new NoteRule(),
         new ChordRule(),
         new SongEndAudioRule(),
-        new AnchorRule(),
+        config == null ? new AnchorRule() : new AnchorRule(config),
         new HandShapeRule(),
         new IndexFingerAnchorRule(),
+        new GripPlayabilityRule(),
         new HandShapeContentRule(),
         new ChordOutsideHandShapeRule(),
-        new PhraseAnchorRule(),
+        config == null ? new PhraseAnchorRule() : new PhraseAnchorRule(config),
         new OpenNoteBendRule(),
         new LinkNextRule(),
         // Cross-engine ports (Log Charter + Editor on Fire parity):
@@ -64,7 +79,17 @@ public sealed class ArrangementValidationService : IArrangementValidationService
         new BoundaryCrossingRule(),
         new ToneConventionRule(),
         new CustomTuningRule(),
+        new UnnamedTemplateCopyRule(),
+        new ChordNameLengthRule(),
+        new BassAgainstChordRule(),
+        new NoteOutsideKeyRule(),
+        new NearRepeatRule(),
         new FretHandPositionRule(),
+        new SlideHandShiftRule(),
+        new FingerRunRule(),
+        new FhpChangeRule(),
+        new HeldGripWithoutHandShapeRule(),
+        new HandShiftTimingRule(),
         new OffGridRule(),
         new LeadInRule(),
         new TechniqueCombinationRule(),
@@ -73,6 +98,7 @@ public sealed class ArrangementValidationService : IArrangementValidationService
         new PhraseStructureRule(),
         config == null ? new SustainSpacingRule() : new SustainSpacingRule(config),
         new AudioCheckRule(),
+        config == null ? new ChartingRulesRule() : new ChartingRulesRule(config),
     };
 
     /// <summary><paramref name="project" /> lets rules see PROJECT-level facts the
@@ -113,8 +139,14 @@ public sealed class ArrangementValidationService : IArrangementValidationService
         var context = ArrangementValidationContext.Build(arrangement, beats, totalAudioLengthMs, project);
         var issues = new List<ArrangementIssue>();
 
+        var switches = _config?.LoadAppConfig().ChartingRules;
+        var keyCheckOn = switches?.NoteOutsideKey == true;
+        var nearRepeatOn = switches?.NearRepeatBar == true;
         foreach (var rule in _rules)
         {
+            // D133 and D134 are charting rules, off until the charter switches them on: nothing is judged while off.
+            if (rule is NoteOutsideKeyRule && !keyCheckOn) continue;
+            if (rule is NearRepeatRule && !nearRepeatOn) continue;
             try
             {
                 rule.Validate(context, issues);
@@ -130,6 +162,17 @@ public sealed class ArrangementValidationService : IArrangementValidationService
                 issues.Add(ArrangementIssues.Make(ArrangementIssueType.ValidationRuleCrashed,
                     "Validation_ValidationRuleCrashed", args: [ruleName, ex.GetType().Name]));
             }
+        }
+
+        // D129 comes from the same rule as D128, which stays on: drop only the hint while its switch is off.
+        if (switches?.FhpOneNoteMicroshift != true) issues.RemoveAll(i => i.Type == ArrangementIssueType.FhpOneNoteMicroshift);
+
+        // An issue names a chart anchor, never an implied phrase-start copy: the fixers look it up in the level
+        // and a copy is new on every pass, so the same finding would differ between two passes.
+        for (var i = 0; i < issues.Count; i++)
+        {
+            if (issues[i].Anchor is { } anchor && context.ChartAnchorOf(anchor) is { } real && !ReferenceEquals(real, anchor))
+                issues[i] = issues[i] with { Anchor = real };
         }
 
         // Stable order: non-positional first (TimeMs == null), then ascending

@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Localization;
 using DotCharter.UI;
@@ -170,7 +169,7 @@ public sealed class MixerScrollHostUiPerfSmokeTests
                 // down its card to park at every viewport row. Without the synth (the headless session has none) design D
                 // keeps the card disabled with its reason; a disabled dropdown cannot be clicked, so the card is let live.
                 mixer.View.GetVisualDescendants().OfType<Panel>().Single(p => p.Name == "MidiPlayStyleRows").IsEnabled = true;
-                Settle(window);
+                SettleHitTesting(window);
                 var combo = mixer.View.GetVisualDescendants().OfType<ComboBox>().Last(c => c.IsEffectivelyVisible && c.Bounds.Height > 0);
                 var host = HostOf(mixer, combo);
                 ParkUnderViewportY(mixer, host, combo, atViewportY);
@@ -182,7 +181,7 @@ public sealed class MixerScrollHostUiPerfSmokeTests
 
                 window.MouseDown(arrow, MouseButton.Left);
                 window.MouseUp(arrow, MouseButton.Left);
-                Settle(window);
+                SettleHitTesting(window);
 
                 Assert.True(combo.IsDropDownOpen, "the click did not open the dropdown — nothing was tested.");
                 Assert.True(Math.Abs(host.Offset.Y - offset) < 0.5,
@@ -190,7 +189,7 @@ public sealed class MixerScrollHostUiPerfSmokeTests
                 Assert.Equal(comboAt, combo.TranslatePoint(default, window)!.Value);
 
                 combo.IsDropDownOpen = false;
-                Settle(window);
+                SettleHitTesting(window);
                 Assert.True(Math.Abs(host.Offset.Y - offset) < 0.5,
                     $"closing the dropdown scrolled the Mixer from {offset:0} to {host.Offset.Y:0}.");
             }
@@ -218,13 +217,13 @@ public sealed class MixerScrollHostUiPerfSmokeTests
                 var card = mixer.QSlider.GetVisualAncestors().OfType<ColumnFlowCard>().First();
                 var host = HostOf(mixer, mixer.QSlider);
                 host.Offset = default;
-                Settle(window);
+                SettleHitTesting(window);
                 var target = card.GetVisualDescendants().OfType<Control>()
                     .Last(c => c.Focusable && c.IsEffectivelyEnabled && c.IsEffectivelyVisible && c.Bounds.Height > 0);
                 Assert.False(IsInViewport(host, target), $"{target.GetType().Name} must start below the fold.");
 
                 Assert.True(target.Focus(NavigationMethod.Tab), $"{target.GetType().Name} did not take Tab focus.");
-                Settle(window);
+                SettleHitTesting(window);
 
                 Assert.True(host.Offset.Y > 0, "Tab focus on an off-screen control no longer scrolls the Mixer to it.");
                 Assert.True(IsInViewport(host, target), "Tab focus scrolled the Mixer, but not far enough to show the control.");
@@ -254,7 +253,7 @@ public sealed class MixerScrollHostUiPerfSmokeTests
         for (var y = viewportTop + 10; y < viewportTop + host.Viewport.Height - 5; y += 9)
         {
             host.Offset = default;
-            Settle(window);
+            SettleHitTesting(window);
             var point = new Point(x, y);
 
             foreach (var direction in new[] { -1, 1 })
@@ -291,7 +290,7 @@ public sealed class MixerScrollHostUiPerfSmokeTests
         var card = control.GetVisualAncestors().OfType<ColumnFlowCard>().First();
         var panel = card.GetVisualAncestors().OfType<ColumnFlowPanel>().First();
         panel.ShowPage(card);
-        Settle(mixer.Window);
+        SettleHitTesting(mixer.Window);
         return card.GetVisualDescendants().OfType<ScrollViewer>().First();
     }
 
@@ -313,7 +312,7 @@ public sealed class MixerScrollHostUiPerfSmokeTests
         root.Children.Add(view);
         var window = new Window { Width = MixerWidth, Height = MixerHeight + above, Content = root };
         window.Show();
-        Settle(window);
+        SettleHitTesting(window);
 
         // The headless session opens no audio device, so the app's own EQ is the
         // DISABLED module, whose sliders and plot take no input at all — a test on
@@ -322,13 +321,13 @@ public sealed class MixerScrollHostUiPerfSmokeTests
         var eqView = view.GetVisualDescendants().OfType<EqModuleView>().Single();
         var eq = new EqModuleViewModel(new FakeAudioPlaybackService { SupportsParametricEq = true }, LocalizationService.Instance);
         eqView.DataContext = eq;
-        Settle(window);
+        SettleHitTesting(window);
         Assert.True(eq.IsLive, "the EQ module under test is not live — every control in it is disabled.");
 
         // The Q slider is the one bound to SelectedQNormalized: give it a value
         // no other slider holds and find it by that, rather than by row order.
         eq.SelectedQNormalized = 0.4375;
-        Settle(window);
+        SettleHitTesting(window);
         var qSlider = eqView.GetVisualDescendants().OfType<Slider>().Single(s => Math.Abs(s.Value - eq.SelectedQNormalized) < 1e-9);
         var plot = eqView.GetVisualDescendants().OfType<ColumnFlowEqPlot>().Single();
 
@@ -340,7 +339,7 @@ public sealed class MixerScrollHostUiPerfSmokeTests
                 "MixerMidiBody" => MixerSection.Midi,
                 _ => throw new ArgumentOutOfRangeException(nameof(section), section, "no such Mixer section")
             });
-            Settle(window);
+            SettleHitTesting(window);
         }
 
         return new Mixer(window, view, eq, qSlider, plot);
@@ -356,14 +355,14 @@ public sealed class MixerScrollHostUiPerfSmokeTests
         var centreInContent = control.TranslatePoint(new Point(0, control.Bounds.Height / 2), host)!.Value.Y + host.Offset.Y;
         var max = host.Extent.Height - host.Viewport.Height;
         host.Offset = new Vector(0, Math.Clamp(centreInContent - atViewportY, 0, max));
-        Settle(mixer.Window);
+        SettleHitTesting(mixer.Window);
 
         var centre = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), mixer.Window)!.Value;
         // Hit testing reads the composed scene, which can trail the layout after a programmatic
         // scroll; tick until it catches up (bounded, #55), then fail with what it hit instead.
         Visual? Hit() => mixer.Window.InputHitTest(centre) as Visual;
         bool OnControl() => Hit() is { } h && (h == control || control.IsVisualAncestorOf(h));
-        RenderQuiescence.WaitUntil(OnControl, () => Settle(mixer.Window), () =>
+        RenderQuiescence.WaitUntil(OnControl, () => SettleHitTesting(mixer.Window), () =>
         {
             var hit = Hit();
             return $"{control.GetType().Name} is not under the pointer at {centre} (hit {hit?.GetType().Name ?? "nothing"} " +
@@ -377,19 +376,20 @@ public sealed class MixerScrollHostUiPerfSmokeTests
     {
         // The notch is routed by the composed scene's hit test, which can trail the previous notch's
         // scroll under load (#55): wait until the scene under the pointer stops changing first.
-        SettleAt(window, point);
+        HitTestAt(window, point);
         window.MouseWheel(point, new Vector(0, direction), modifiers);
-        Settle(window);
+        SettleHitTesting(window);
     }
 
     /// <summary>Settles, then ticks until hit testing at <paramref name="point" /> returns the same
     /// visual on two consecutive frames — layout is idle, so the scene has caught up there.</summary>
-    private static void SettleAt(Window window, Point point)
+    private static void HitTestAt(Window window, Point point)
     {
-        Settle(window);
+        SettleHitTesting(window);
         Visual? last = null;
         var first = true;
-        RenderQuiescence.WaitUntil(
+        HeadlessSettle.Until(
+            window,
             () =>
             {
                 var hit = window.InputHitTest(point) as Visual;
@@ -397,8 +397,7 @@ public sealed class MixerScrollHostUiPerfSmokeTests
                 (first, last) = (false, hit);
                 return same;
             },
-            () => SettleOnce(window),
-            () => $"hit testing at {point} kept changing ({last?.GetType().Name ?? "nothing"} on the last frame).");
+            $"hit testing at {point} to stop changing");
     }
 
     /// <summary>
@@ -407,29 +406,18 @@ public sealed class MixerScrollHostUiPerfSmokeTests
     ///     <c>ForceRenderTimerTick</c> only prompts a render, so under load the scene used for hit
     ///     testing can trail layout, and a wheel at a stale position reads as a product fault.
     /// </summary>
-    private static void Settle(Window window)
+    private static void SettleHitTesting(Window window)
     {
-        SettleOnce(window);
+        HeadlessSettle.Settle(window);
         var probe = FindProbe(window);
         if (probe is null) return;
 
         var (control, centre) = probe.Value;
         Visual? Hit() => window.InputHitTest(centre) as Visual;
-        RenderQuiescence.WaitUntil(
+        HeadlessSettle.Until(
+            window,
             () => Hit() is { } h && (h == control || control.IsVisualAncestorOf(h)),
-            () => SettleOnce(window),
-            () => $"{control.GetType().Name} {control.Name} at layout position {centre} but hit testing found " +
-                  $"{Hit()?.GetType().Name ?? "nothing"}.");
-    }
-
-    private static void SettleOnce(Window window)
-    {
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
-        // Hit testing reads the last RENDERED scene, not the layout just run:
-        // without a frame the pointer "hits" where the content used to be.
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Dispatcher.UIThread.RunJobs();
+            $"{control.GetType().Name} {control.Name} at layout position {centre} to be hit testable");
     }
 
     /// <summary>A visible, hit-testable control whose centre is inside every scroll viewport above it.

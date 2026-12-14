@@ -62,7 +62,7 @@ public sealed class MainMenuLabelsTests
             .Where(p => !screens.Contains(p.Command) && !tabs.Contains(p.Command))
             .ToList();
         Assert.True(openers.Count > 20, $"only {openers.Count} dialog openers matched — the pattern no longer fits the menu");
-        foreach (var screen in screens) Assert.Contains($"{{Binding {screen}}}", menu);
+        foreach (var screen in screens) Assert.Contains($"{{Binding Navigator.{screen}}}", menu);
         foreach (var tab in tabs) Assert.Contains($"{{Binding ShellDialogs.{tab}}}", menu);
 
         var bare = openers

@@ -1,10 +1,10 @@
 using System.Text.RegularExpressions;
 using Avalonia.Media;
+using DotCharter.Presentation.Screens.Editor;
 using DotCharter.Rendering.Data;
 using DotCharter.UI.Controls.Layers;
 using DotCharter.UI.Controls.Themes;
 using DotCharter.UI.Theming;
-using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Editor.Inspector;
 
 namespace DotCharter.Tests.UI.Theming;
@@ -87,7 +87,7 @@ public sealed class StringColorIdentityTests
         "DotCharter.UI/Controls/PhrasePreviewControl.cs",
         "DotCharter.UI/Controls/ChordBoxControl.cs",
         "DotCharter.UI/Controls/ChordDiagramControl.cs",
-        "DotCharter.UI/ViewModels/Editor/LiveStringConfidenceViewModel.cs",
+        "DotCharter.Presentation/Screens/Editor/LiveStringConfidenceViewModel.cs",
         "DotCharter.UI/ViewModels/Editor/Inspector/StringMaskViewModel.cs",
         "DotCharter.Rendering/Components/BoardGeometryComponent.cs",
         "DotCharter.Rendering/Components/EnhancedHitFeedbackRenderComponent.cs",
@@ -115,7 +115,7 @@ public sealed class StringColorIdentityTests
         {
             var path = Path.Combine(TestPaths.RepoRoot(), relative);
             Assert.True(File.Exists(path), $"{relative} moved — repoint this lint at its new home");
-            var text = File.ReadAllText(path);
+            var text = RepoSnapshot.ReadAllText(path);
             if (!MappingCall.IsMatch(text)) offenders.Add($"{relative}: never asks StringColorSlots");
             foreach (Match m in RawPaletteIndex.Matches(text))
                 offenders.Add($"{relative}: indexes a string palette by raw string index: {m.Value}");
@@ -142,12 +142,12 @@ public sealed class StringColorIdentityTests
         var offenders = new List<string>();
         var scanned = 0;
         var obj = $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}";
-        var files = roots.SelectMany(root => Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        var files = roots.SelectMany(root => RepoSnapshot.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
             .Where(file => !file.Contains(obj) && !exempt.Contains(Path.GetFileName(file)));
         foreach (var file in files)
         {
             scanned++;
-            foreach (Match m in RawPaletteIndex.Matches(File.ReadAllText(file)))
+            foreach (Match m in RawPaletteIndex.Matches(RepoSnapshot.ReadAllText(file)))
                 offenders.Add($"{Path.GetRelativePath(TestPaths.RepoRoot(), file)}: {m.Value}");
         }
 

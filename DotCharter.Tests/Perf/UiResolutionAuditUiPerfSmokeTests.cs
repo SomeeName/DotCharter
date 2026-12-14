@@ -23,7 +23,7 @@ using DotCharter.Tone.UI.Controls;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 using DotCharter.Tone.UI.Views.PlayMode;
 using DotCharter.UI;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.Controls.Fire;
 using DotCharter.UI.Services;
 using DotCharter.UI.ViewModels.PlayMode;
@@ -101,7 +101,7 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
 
     // ── the two cases ─────────────────────────────────────────────────────
 
-    /// <summary>Every <see cref="PlayModeScreen" /> at every resolution, over a
+    /// <summary>Every <see cref="global::DotCharter.Presentation.Screens.PlayMode.PlayModeScreen" /> at every resolution, over a
     /// populated profile/practice store — the screens the owner's complaint is
     /// about.</summary>
     [Fact]
@@ -132,7 +132,7 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
                     Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
                     window.UpdateLayout();
 
-                    foreach (var screen in Enum.GetValues<PlayModeScreen>())
+                    foreach (var screen in Enum.GetValues<global::DotCharter.Presentation.Screens.PlayMode.PlayModeScreen>())
                     {
                         vm.CurrentScreen = screen;
                         Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
@@ -339,9 +339,9 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
     public static TheoryData<string, string, string, double> FigureScreens => new()
     {
         // screen · the Viewbox that carries it · its design box · floor @4K
-        { nameof(PlayModeScreen.Countdown), "CountdownScreenFrame", "CountdownScreenRoot", 0.06 },
-        { nameof(PlayModeScreen.Paused), "PauseScreenFrame", "PauseScreenRoot", 0.20 },
-        { nameof(PlayModeScreen.Failed), "FailedScreenFrame", "FailedScreenRoot", 0.10 }
+        { nameof(global::DotCharter.Presentation.Screens.PlayMode.PlayModeScreen.Countdown), "CountdownScreenFrame", "CountdownScreenRoot", 0.06 },
+        { nameof(global::DotCharter.Presentation.Screens.PlayMode.PlayModeScreen.Paused), "PauseScreenFrame", "PauseScreenRoot", 0.20 },
+        { nameof(global::DotCharter.Presentation.Screens.PlayMode.PlayModeScreen.Failed), "FailedScreenFrame", "FailedScreenRoot", 0.10 }
     };
 
     /// <summary>
@@ -382,7 +382,7 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
         string screen, string frameName, string designName, double floorAt4K) =>
         HeadlessSessionFixture.Dispatch(() =>
         {
-            var target = Enum.Parse<PlayModeScreen>(screen);
+            var target = Enum.Parse<global::DotCharter.Presentation.Screens.PlayMode.PlayModeScreen>(screen);
             var measured = new List<(int Width, int Height, double Coverage, Rect Frame, Rect Design)>();
 
             foreach (var (_, width, height) in Resolutions.Where(r => r.Width != 2560))
@@ -480,7 +480,7 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
 
             WithPlayMode(width, height, (view, vm) =>
             {
-                vm.CurrentScreen = PlayModeScreen.Paused;
+                vm.CurrentScreen = global::DotCharter.Presentation.Screens.PlayMode.PlayModeScreen.Paused;
                 Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
                 for (var pass = 0; pass < 3; pass++) view.UpdateLayout();
 
@@ -560,7 +560,7 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
 
             WithPlayMode(width, height, (view, vm) =>
             {
-                vm.CurrentScreen = PlayModeScreen.Results;
+                vm.CurrentScreen = global::DotCharter.Presentation.Screens.PlayMode.PlayModeScreen.Results;
 
                 var (defaultCap, defaultPrimary, defaultDetail) =
                     ResultsLayout(view, UiBreakpoint.Default);
@@ -725,7 +725,7 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
             {
                 WithPlayMode(width, height, (view, vm) =>
                 {
-                    vm.CurrentScreen = PlayModeScreen.TuningCheck;
+                    vm.CurrentScreen = global::DotCharter.Presentation.Screens.PlayMode.PlayModeScreen.TuningCheck;
                     Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
                     for (var pass = 0; pass < 3; pass++) view.UpdateLayout();
 
@@ -806,7 +806,7 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
             UiBreakpointController.Apply(window, UiBreakpoint.Default);
             // Results starts a staged reveal; leaving the screen cancels it
             // rather than letting the chain outlive the window.
-            vm.CurrentScreen = PlayModeScreen.SongSelect;
+            vm.CurrentScreen = global::DotCharter.Presentation.Screens.PlayMode.PlayModeScreen.SongSelect;
             window.Close();
         }
     }
@@ -1011,12 +1011,6 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
         view.GetVisualDescendants().OfType<ScreenTabHost>()
             .SelectMany(host => host.Children.OfType<UserControl>());
 
-    private static void Settle(Window window)
-    {
-        Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-        for (var pass = 0; pass < 3; pass++) window.UpdateLayout();
-    }
-
     /// <summary>The resolved <c>ColumnCount</c> of every tab that opted into the
     /// two-column flow, keyed by the tab type's name. A tab that did not opt in
     /// is ABSENT rather than 1 — which is what lets the caller assert the
@@ -1027,7 +1021,7 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
         foreach (var item in RailItems(view))
         {
             item.SelectCommand.Execute(null);
-            Settle(window);
+            HeadlessSettle.Settle(window);
 
             foreach (var panel in view.GetVisualDescendants().OfType<MasonryPanel>())
             {
@@ -1055,7 +1049,7 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
         foreach (var item in items)
         {
             item.SelectCommand.Execute(null);
-            Settle(window);
+            HeadlessSettle.Settle(window);
         }
 
         var worst = 0.0;
@@ -1063,7 +1057,7 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
         {
             var started = Stopwatch.GetTimestamp();
             item.SelectCommand.Execute(null);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             worst = Math.Max(worst, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         }
 
@@ -1104,7 +1098,7 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
         foreach (var item in items)
         {
             item.SelectCommand.Execute(null);
-            Settle(window);
+            HeadlessSettle.Settle(window);
 
             foreach (var tab in TabBodies(view))
             {
@@ -2082,7 +2076,7 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
         var metadata = new DotCharter.Tone.Audio.Dsp.JuceDspChainService();
         metadata.LoadCatalog();
         var catalogue = metadata.Catalog;
-        Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+        NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
         var type = catalogue.SingleOrDefault(m => m.Id == moduleId);
         Assert.SkipWhen(type is null, $"the native catalogue has no '{moduleId}'");
 
@@ -2287,7 +2281,7 @@ public sealed class UiResolutionAuditUiPerfSmokeTests : IDisposable
         var metadata = new DotCharter.Tone.Audio.Dsp.JuceDspChainService();
         metadata.LoadCatalog();
         var catalogue = metadata.Catalog;
-        Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+        NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
 
         var chain = new DotCharter.Tests.Infrastructure.FakeDspChainService(catalogue);
         using var rig = TestRigBuilders.Pedalboard(

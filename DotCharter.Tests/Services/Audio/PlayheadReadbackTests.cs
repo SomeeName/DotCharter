@@ -84,6 +84,7 @@ public sealed class PlayheadReadbackTests
                 return TimeSpan.FromMilliseconds(raw);
             }
         }
+        public int StretcherLatencySamples => 0;
         public TimeSpan Position => TimeSpan.FromMilliseconds(raw);
         public TimeSpan Length => TimeSpan.FromSeconds(20);
         public float Volume { get; set; }

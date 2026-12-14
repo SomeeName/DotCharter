@@ -5,6 +5,7 @@ using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Highway;
 
@@ -127,7 +128,7 @@ public sealed class HandShapeSplitSyncTests
             History = new HistoryService(logger);
             var scope = new EditingScope(State);
             Service = new HighwayEditingService(State, Selection, History, new StrictCollisionService(),
-                Config, scope, new EditTargetService(Selection, scope, Config), logger);
+                Config, scope, new EditTargetService(Selection, scope, Config), logger, FixedChordNamingPolicy.Default);
 
             for (var i = 0; i < 32; i++)
                 _project.Beats.Add(new BeatMarker { Time = i * 500, Bpm = 120 });

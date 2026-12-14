@@ -171,7 +171,7 @@ public sealed class ChordOutsideHandShapeRuleTests
         Assert.Equal(3, Run(arr).Count); // beats 2 (level 0), 0 and 1 (level 1)
 
         var first = new ArrangementFixResult();
-        new ArrangementAutoFixService().Fix(arr, first);
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, first);
 
         Assert.Empty(Run(arr));
         Assert.Equal(2, first.Changes.GetValueOrDefault("handShapesAddedOverChords"));
@@ -180,7 +180,7 @@ public sealed class ChordOutsideHandShapeRuleTests
         Assert.Single(arr.Levels[1].HandShapes); // two strums, one bar
 
         var second = new ArrangementFixResult();
-        new ArrangementAutoFixService().Fix(arr, second);
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, second);
         Assert.Equal(0, second.Changes.GetValueOrDefault("handShapesAddedOverChords"));
         Assert.Equal(0, second.TotalChanges);
     }

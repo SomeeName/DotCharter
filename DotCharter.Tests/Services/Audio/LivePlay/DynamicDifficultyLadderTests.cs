@@ -1,4 +1,5 @@
 using DotCharter.Services.Audio.LivePlay;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Audio.LivePlay;
 
@@ -31,7 +32,7 @@ public sealed class DynamicDifficultyLadderTests
         var level = arrangement.Levels[0];
         var notes = level.Notes.ToList();
 
-        var ladder = DynamicDifficultyLadder.For(arrangement, Beats());
+        var ladder = DynamicDifficultyLadder.For(FixedChordNamingPolicy.Default, arrangement, Beats());
 
         Assert.NotSame(arrangement, ladder);
         Assert.Equal(DynamicDifficultyLadder.GeneratedLevels, ladder.Levels.Count);
@@ -56,7 +57,7 @@ public sealed class DynamicDifficultyLadderTests
         var raw = new LivePlaySessionService();
         raw.Start(arrangement, null, beats, options);
         var generated = new LivePlaySessionService();
-        generated.Start(DynamicDifficultyLadder.For(arrangement, beats), null, beats, options);
+        generated.Start(DynamicDifficultyLadder.For(FixedChordNamingPolicy.Default, arrangement, beats), null, beats, options);
 
         Assert.All(raw.PhraseSpans, s => Assert.Equal(0, s.MaxDifficulty));
         Assert.NotEmpty(generated.PhraseSpans);
@@ -69,7 +70,7 @@ public sealed class DynamicDifficultyLadderTests
         var arrangement = OneLevel();
         arrangement.Levels.Add(new ChartLevel { DifficultyIndex = 1 });
 
-        Assert.Same(arrangement, DynamicDifficultyLadder.For(arrangement, Beats()));
+        Assert.Same(arrangement, DynamicDifficultyLadder.For(FixedChordNamingPolicy.Default, arrangement, Beats()));
         Assert.False(DynamicDifficultyLadder.IsGenerated(arrangement));
     }
 
@@ -80,6 +81,6 @@ public sealed class DynamicDifficultyLadderTests
         arrangement.Levels.Add(new ChartLevel());
 
         Assert.False(DynamicDifficultyLadder.CanLadder(arrangement));
-        Assert.Same(arrangement, DynamicDifficultyLadder.For(arrangement, Beats()));
+        Assert.Same(arrangement, DynamicDifficultyLadder.For(FixedChordNamingPolicy.Default, arrangement, Beats()));
     }
 }

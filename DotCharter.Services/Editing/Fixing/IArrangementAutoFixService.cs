@@ -6,7 +6,7 @@ namespace DotCharter.Services.Editing.Fixing;
 ///     Auto-fix engine ported from Log Charter's <c>ArrangementFixer</c>
 ///     (services/data/fixers): a deterministic, ordered pipeline of safe
 ///     structural corrections applied to an arrangement in place. Callers
-///     are responsible for undo snapshots (see ChartMaintenanceService).
+///     are responsible for undo snapshots (see ChartSnapshotUndo).
 /// </summary>
 public interface IArrangementAutoFixService
 {

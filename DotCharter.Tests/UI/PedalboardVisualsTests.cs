@@ -1,5 +1,5 @@
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 
 namespace DotCharter.Tests.UI;
 
@@ -205,7 +205,7 @@ public class PedalboardVisualsTests
     public void Every_NATIVE_module_has_a_visual_mapping_and_a_mirror_entry()
     {
         var native = TryLoadNativeCatalog();
-        Assert.SkipWhen(native.Count == 0,
+        NativeRequirement.SkipWhenUnavailable(native.Count == 0,
             "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
 
         var mirror = DcRigTargetCatalog.ModuleTypeIds.ToHashSet(StringComparer.Ordinal);

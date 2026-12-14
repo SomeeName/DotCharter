@@ -593,7 +593,7 @@ five-shared-modules tone switch.
 The owner's v8 mockup draws a split as a recessed panel whose lanes stack vertically and
 merge back, and the flat board could not ("it should split and let above and
 below have units and then merge back"). The board now renders
-**`AmpFxRigViewModel.BoardSegments`** — `RigSerialSegment` (a horizontal run of
+**`AmpFxRigViewModel.BoardSegments`** (folded by its `RigBoardFold`, #1762) — `RigSerialSegment` (a horizontal run of
 compact tiles) and `RigSplitSegment` (the parallel region) — folded
 through the SAME pure `SplitRegionLayout` the native routing mirrors through.
 Rules that keep it honest:

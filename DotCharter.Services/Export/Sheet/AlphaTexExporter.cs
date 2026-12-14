@@ -86,6 +86,7 @@ public static class AlphaTexExporter
     private static readonly string[] SharpNames = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
 
     public static ExportResult Export(
+        IChordNamingPolicy policy,
         ChartProject? project,
         Arrangement? arrangement,
         ChartLevel? level,
@@ -117,9 +118,9 @@ public static class AlphaTexExporter
         AppendStaffMetadata(sb, arrangement, stringCount);
 
         var isBass = IsBassArrangement(arrangement, stringCount);
-        // Frets are emitted through this map, never raw — see StaffMap for why a
+        // Frets are emitted through this map, never raw — see AlphaTexStaffMap for why a
         // capoed arrangement must emit CAPO-RELATIVE frets.
-        var staff = new StaffMap(stringCount, arrangement.Capo);
+        var staff = new AlphaTexStaffMap(stringCount, arrangement.Capo);
 
         var measures = BuildMeasures(beats);
         if (measures.Count == 0)
@@ -144,7 +145,7 @@ public static class AlphaTexExporter
 
         if (sidecars.Count > 0) sb.Append("\\voice ");
 
-        var naming = NewChordNames.NamingFor(arrangement, project?.Chart);
+        var naming = NewChordNames.NamingFor(policy, arrangement, project?.Chart);
         var slots = BuildSlots(arrangement, level.Notes, level.Chords, measures, naming);
         var state = new EmitState();
         EmitVoiceBars(sb, project, measures, slots, staff, isBass, state, beatMap, measureSpans,
@@ -196,7 +197,7 @@ public static class AlphaTexExporter
         ChartProject? project,
         List<Measure> measures,
         List<Slot> slots,
-        StaffMap staff,
+        AlphaTexStaffMap staff,
         bool isBass,
         EmitState state,
         List<SheetBeat> beatMap,
@@ -541,7 +542,7 @@ public static class AlphaTexExporter
         List<Measure> measures,
         int measureIndex,
         List<Slot> slots,
-        StaffMap staff,
+        AlphaTexStaffMap staff,
         TieState carry,
         EmitState state,
         List<SheetBeat> beatMap)
@@ -694,7 +695,7 @@ public static class AlphaTexExporter
     /// struck in an earlier bar and ties across the barline.
     /// </summary>
     private static void EmitTiedContinuation(
-        StringBuilder sb, Slot slot, StaffMap staff, int ticks, EmitState state,
+        StringBuilder sb, Slot slot, AlphaTexStaffMap staff, int ticks, EmitState state,
         int measureIndex, int startTick, List<SheetBeat> beatMap)
     {
         var cursor = startTick;
@@ -784,7 +785,7 @@ public static class AlphaTexExporter
         StringBuilder sb,
         Slot slot,
         Slot? next,
-        StaffMap staff,
+        AlphaTexStaffMap staff,
         int durationTicks,
         EmitState state,
         int measureIndex,
@@ -859,7 +860,7 @@ public static class AlphaTexExporter
     /// <param name="slot">The onset whose grace hints are collected.</param>
     /// <param name="staff">Domain → alphaTex string/fret coordinate map.</param>
     /// <param name="state">Emit state carrying the running <c>:duration</c> token.</param>
-    private static void AppendGraceBeat(StringBuilder sb, Slot slot, StaffMap staff, EmitState state)
+    private static void AppendGraceBeat(StringBuilder sb, Slot slot, AlphaTexStaffMap staff, EmitState state)
     {
         List<(int StringIndex, int Fret)>? graces = null;
 
@@ -990,13 +991,14 @@ public static class AlphaTexExporter
     private readonly record struct PlayedNote(
         int StringIndex, int Fret, MuteType Mute, HopoType Hopo, HarmonicType Harmonic,
         bool Slide, bool UnpitchedSlide, bool Vibrato, int VibratoStrength, bool Accent,
-        bool LinkNext, int[]? Bend, int Finger = -1);
+        bool LinkNext, int[]? Bend, int Finger = -1, bool Staccato = false,
+        SlideInDirection SlideIn = SlideInDirection.None);
 
     /// <summary>
     ///     The slot's playable entries, one per string.
     ///     <para>
     ///         <b>A sound off the neck is dropped, not clamped.</b>
-    ///         <see cref="StaffMap.String" /> CLAMPS an out-of-range domain string
+    ///         <see cref="AlphaTexStaffMap.String" /> CLAMPS an out-of-range domain string
     ///         into 1..StringCount, so a note left behind on string 7 after an
     ///         arrangement was narrowed to six (the settings dialog changes
     ///         `StringCount` and nothing rewrites the notes) mapped onto the same
@@ -1006,7 +1008,7 @@ public static class AlphaTexExporter
     ///         not got; the slot still carries the sound, so it stays clickable.
     ///     </para>
     /// </summary>
-    private static List<PlayedNote> CollectPlayed(Slot slot, StaffMap staff)
+    private static List<PlayedNote> CollectPlayed(Slot slot, AlphaTexStaffMap staff)
     {
         var list = new List<PlayedNote>(4);
         foreach (var n in slot.Notes)
@@ -1014,7 +1016,7 @@ public static class AlphaTexExporter
             if (!staff.IsOnTheNeck(n.StringIndex)) continue;
             AddUnique(list, new PlayedNote(n.StringIndex, n.Fret, n.Mute, n.Hopo, n.Harmonic,
                 n.SlideTo.HasValue, n.UnpitchedSlide, n.Vibrato, n.VibratoStrength, n.Accent,
-                n.LinkNext, BuildBendSequence(n.BendValues, n.Position)));
+                n.LinkNext, BuildBendSequence(n.BendValues, n.Position), Staccato: n.Staccato, SlideIn: n.SlideIn));
         }
         foreach (var c in slot.Chords)
         {
@@ -1024,7 +1026,8 @@ public static class AlphaTexExporter
                 AddUnique(list, new PlayedNote(cn.StringIndex, cn.Fret, cn.Mute, cn.Hopo, cn.Harmonic,
                     cn.SlideTo.HasValue, cn.UnpitchedSlide, cn.Vibrato, cn.VibratoStrength, c.Accent || cn.Accent,
                     cn.LinkNext, BuildBendSequence(cn.BendValues, c.Position),
-                    slot.Fingers != null && slot.Fingers.TryGetValue(cn.StringIndex, out var f) ? f : -1));
+                    slot.Fingers != null && slot.Fingers.TryGetValue(cn.StringIndex, out var f) ? f : -1,
+                    c.Staccato || cn.Staccato, cn.SlideIn));
             }
         }
 
@@ -1072,7 +1075,7 @@ public static class AlphaTexExporter
         return seq.ToArray();
     }
 
-    private static void AppendBeatHead(StringBuilder sb, Slot slot, Slot? next, StaffMap staff, EmitState state)
+    private static void AppendBeatHead(StringBuilder sb, Slot slot, Slot? next, AlphaTexStaffMap staff, EmitState state)
     {
         var played = CollectPlayed(slot, staff);
         if (played.Count == 0)
@@ -1095,7 +1098,7 @@ public static class AlphaTexExporter
             state.LastByString[p.StringIndex] = (p.Fret, p.LinkNext, p.Slide || p.UnpitchedSlide);
     }
 
-    private static void AppendPlayedNote(StringBuilder sb, PlayedNote p, Slot? next, StaffMap staff, EmitState state)
+    private static void AppendPlayedNote(StringBuilder sb, PlayedNote p, Slot? next, AlphaTexStaffMap staff, EmitState state)
     {
         // Rocksmith "link next" chains render as real ties: the destination of a
         // pure link (same string, same fret, no slide in between, no fresh
@@ -1131,7 +1134,9 @@ public static class AlphaTexExporter
             isLetRing: false,
             p.Bend,
             isTap: p.Hopo == HopoType.Tap,
-            finger: p.Finger);
+            finger: p.Finger,
+            staccato: p.Staccato,
+            slideIn: p.SlideIn);
     }
 
     /// <summary>
@@ -1162,7 +1167,7 @@ public static class AlphaTexExporter
         return false;
     }
 
-    private static void AppendTiedHead(StringBuilder sb, Slot slot, StaffMap staff)
+    private static void AppendTiedHead(StringBuilder sb, Slot slot, AlphaTexStaffMap staff)
     {
         var played = CollectPlayed(slot, staff);
         if (played.Count == 0)
@@ -1182,7 +1187,7 @@ public static class AlphaTexExporter
     }
 
     private static void AppendFretAndString(
-        StringBuilder sb, int fret, int domainString, MuteType mute, StaffMap staff)
+        StringBuilder sb, int fret, int domainString, MuteType mute, AlphaTexStaffMap staff)
     {
         if (mute == MuteType.Full)
             sb.Append('x');
@@ -1204,10 +1209,15 @@ public static class AlphaTexExporter
         bool isLetRing,
         int[]? bend = null,
         bool isTap = false,
-        int finger = -1)
+        int finger = -1,
+        bool staccato = false,
+        SlideInDirection slideIn = SlideInDirection.None)
     {
         var any = false;
         if (hopoOriginToNext) Open(sb, ref any).Append('h');
+        // The slide-in mark engraves as itself: `sib` from below, `sia` from above.
+        if (slideIn == SlideInDirection.FromBelow) Open(sb, ref any).Append("sib");
+        else if (slideIn == SlideInDirection.FromAbove) Open(sb, ref any).Append("sia");
         // `ss` = SHIFT slide: the clean diagonal connector line, exactly how
         // GP renders a picked slide. `sl` (legato) additionally draws a slur
         // arc + "sl." label per slide — on a run of slides those arcs stack
@@ -1223,6 +1233,7 @@ public static class AlphaTexExporter
         if (vibrato) Open(sb, ref any).Append(vibratoStrength > 1 ? "vw" : "v");
         if (palmMute) Open(sb, ref any).Append("pm");
         if (accent) Open(sb, ref any).Append("ac");
+        if (staccato) Open(sb, ref any).Append("st");
         if (isLetRing) Open(sb, ref any).Append("lr");
         // HopoType.Tap is a real domain value that would otherwise engrave as an ORDINARY
         // note — the reader would be told to pick a note the charter marked as tapped.
@@ -1258,49 +1269,6 @@ public static class AlphaTexExporter
         }
 
         return sb;
-    }
-
-    /// <summary>
-    /// The staff's string/fret coordinate map — everything that converts a
-    /// domain (string, fret) pair into the alphaTex one.
-    /// <para><b>Capo.</b> AlphaTab ADDS <c>\capo</c> to every fret when it derives
-    /// pitch (probe-verified against the bundled 1.8.3 importer: fret 5 under
-    /// <c>\capo 3</c> reports <c>RealValue</c> 48, i.e. fret 8). DotCharter frets
-    /// are ABSOLUTE on the un-capoed neck, with fret 0 meaning "open" — which a
-    /// capo stops AT the capo fret. The sounding offset is therefore
-    /// <c>max(fret, capo)</c>, the same derivation
-    /// <see cref="ChordNameSuggester"/>, <c>RefretPlanner.SoundingMidi</c> and
-    /// <c>LivePitchAcceptance.SoundingMidi</c> use. So every emitted fret is
-    /// CAPO-RELATIVE: <c>max(fret − capo, 0)</c>. That makes AlphaTab's
-    /// <c>+capo</c> land back on the absolute fret (correct notation pitch) and
-    /// is also how tab under a capo is written everywhere — 0 is the capo.
-    /// Emitting the absolute fret engraved every fretted note <i>capo</i>
-    /// semitones sharp while open strings stayed right.</para>
-    /// <para>Clamping at 0 also keeps a malformed negative fret from emitting
-    /// <c>-1.6</c>, which alphaTex would read as the <c>-</c> tie marker.</para>
-    /// </summary>
-    private readonly record struct StaffMap(int StringCount, int Capo)
-    {
-        /// <summary>
-        ///     Whether this staff HAS the given domain string. <see cref="String" />
-        ///     clamps, which is right for the emitted token and wrong as a filter:
-        ///     an out-of-range index clamps onto a string that already has a note,
-        ///     and the beat then carries two notes on one line.
-        /// </summary>
-        public bool IsOnTheNeck(int domainStringIndex) =>
-            domainStringIndex >= 0 && domainStringIndex < StringCount;
-
-        /// <summary>Domain: 0 = lowest pitch (low E). AlphaTex: 1 = highest pitch (high E).</summary>
-        public int String(int domainStringIndex)
-        {
-            var s = StringCount - domainStringIndex;
-            if (s < 1) s = 1;
-            if (s > StringCount) s = StringCount;
-            return s;
-        }
-
-        /// <summary>Absolute domain fret → the capo-relative fret alphaTex expects.</summary>
-        public int Fret(int absoluteFret) => Math.Max(absoluteFret - Math.Max(0, Capo), 0);
     }
 
     private static Dictionary<int, ChordTemplate> BuildTemplateIndex(Arrangement arrangement)

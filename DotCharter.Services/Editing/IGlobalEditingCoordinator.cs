@@ -79,14 +79,14 @@ public interface IGlobalEditingCoordinator
 
     /// <summary>Accepts every suggested hand shape that holds a selected sound, as
     /// ONE undo node — plain bars, or arpeggio bars when <paramref name="arpeggio" />.</summary>
-    void AcceptSuggestedHandShapesInSelection(bool arpeggio);
+    CommandResult AcceptSuggestedHandShapesInSelection(bool arpeggio);
 
     /// <summary>Splits the hand shape covering each selected sound AT that
     /// sound, so a bar that spans a hand position change becomes two.</summary>
     void SplitHandShapeAtSelection();
-    void GripsFromHeldNotes();
+    CommandResult GripsFromHeldNotes();
 
-    void HandShapesFromLetRing();
+    CommandResult HandShapesFromLetRing();
     void DeleteSelected(EditorFocusArea focusArea);
     void DeleteSelectedRelated(EditorFocusArea focusArea);
     void SendSelectionToArrangement(Arrangement target);

@@ -14,6 +14,7 @@ using DotCharter.Tests.UI.ViewModels.PlayMode;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.Views.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf;
 
@@ -152,7 +153,7 @@ public sealed class PlaySetlistUiPerfSmokeTests : IDisposable
             Assert.False(Find(view, "ResultsSetlistComplete").IsVisible);
             var actions = Find(view, "ResultsActions");
             Assert.DoesNotContain(actions.GetVisualDescendants().OfType<Button>(),
-                b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, vm.BackToSongSelectCommand));
+                b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, vm.Run.BackToSongSelectCommand));
 
             await vm.Setlists.NextSetlistSongCommand.ExecuteAsync(null);
             vm.CurrentScreen = PlayModeScreen.Results;
@@ -161,7 +162,7 @@ public sealed class PlaySetlistUiPerfSmokeTests : IDisposable
             AssertLaidOut(view, "ResultsSetlistComplete");
             Assert.False(Find(view, "ResultsSetlistNext").IsVisible);
             Assert.Contains(actions.GetVisualDescendants().OfType<Button>(),
-                b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, vm.BackToSongSelectCommand));
+                b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, vm.Run.BackToSongSelectCommand));
             LeaveResults(view, vm);
         });
     }
@@ -310,7 +311,7 @@ public sealed class PlaySetlistUiPerfSmokeTests : IDisposable
     private void Pick(PlayModeViewModel vm)
     {
         var entry = Entry("A Song With A Rather Long Title, Picked On Song Select", "Lead");
-        vm.SelectedSong = PlaySongItem.FromProject(entry.SongKey, true, LocalizationService.Instance);
+        vm.LaunchScreen.SelectedSong = PlaySongItem.FromProject(entry.SongKey, true, LocalizationService.Instance);
     }
 
     private static void UseList(PlayModeViewModel vm, params PlaySetlistEntry[] entries)

@@ -94,7 +94,7 @@ DotCharter additive extensions, appended after that order:
 `dcNotationVoices`, `dcSynthPlayStyle`, `dcProjectId`, `dcProvenance`, `dcVersion`,
 `dcLinkGroups`, `dcGpSource`, `dcAudioVolume`, `dcPreviewVolume`, `dcAudioVolumeSig`, `dcPreviewVolumeSig`,
 `dcAudioVolumeManual`, `dcPreviewVolumeManual`,
-`dcTitleSort`, `dcAlbumSort`, `dcDlcKey`, `dcPreviewStartMs`, `dcIgnoredFindings`.
+`dcTitleSort`, `dcAlbumSort`, `dcDlcKey`, `dcPreviewStartMs`, `dcExportPreviewAudio`, `dcExportAlbumArt`, `dcExportOutput`, `dcExportTestFolder`, `dcIgnoredFindings`, `dcAudioTiming`, `dcProposalHistory`, `dcStoredTabs`.
 <!-- frozen-root-elements: end -->
 
 **The `<project>` root carries NO attributes**, and that is frozen too
@@ -284,6 +284,20 @@ stores the grid geometry, written bar index, repeat pass, ending mask,
 playback block boundaries, and optional rehearsal mark. The detector uses
 the provenance when the current grid still matches it. Projects without it
 can still detect repeats from their chart content.
+
+Since #1389 the element may carry `file`: the Guitar Pro file the last add-new import
+read (`ChartProject.GpSourceFile`), so the MCP `get_tab` can read the tab again. It is
+written even when no bars are (an import onto a kept grid), and it is resolved like any
+path out of a project file before it is opened. An older reader ignores the attribute.
+
+## Stored tabs — `dcStoredTabs` (#1642)
+
+`dcStoredTabs` v1 lists the Guitar Pro files the project keeps a copy of. Each `tab` has an `id`
+(also its folder name under `.dotcharter/tabs/`), the `source` path it was imported from and one
+`version` per stored copy (`n`, `file`, `at`, `bytes`, `stripped`). Each `link` names the arrangement by its `arrangementId` (the arrangement's own `id` attribute) and says which
+version and track its notes came from. A first-build `link arrangement="name"` is converted on load. Only the newest five versions of a file are
+kept. A project with only `dcGpSource file=` still works: that path is read as an outside file.
+An older reader keeps the node as an unknown root node.
 
 ## Linked measures — `dcLinkGroups` (#76)
 

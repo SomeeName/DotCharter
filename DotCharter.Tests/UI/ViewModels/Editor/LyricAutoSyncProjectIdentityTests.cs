@@ -9,6 +9,7 @@ using DotCharter.Services.Parsing.Lrc;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -201,7 +202,7 @@ public sealed class LyricAutoSyncProjectIdentityTests : IDisposable
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state,
             new FakeConfigurationService(), FakeLocalization.KeysOnly());
         var editor = new ChartEditorViewModel(state, transport, history, selection,
-            new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly())
+            new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default)
         {
             CurrentChart = project.Chart,
             ActiveVocalTrack = track

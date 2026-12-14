@@ -1,10 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:editorVms="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:editorVms="using:DotCharter.Presentation.Screens.Editor"
+             xmlns:livePlay="using:DotCharter.Services.Audio.LivePlay"
              xmlns:conv="using:DotCharter.UI.Converters"
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
              x:Class="DotCharter.UI.Views.Editor.LiveDetectionMonitorView"
-             x:DataType="editorVms:LivePlayViewModel">
+             x:DataType="editorVms:DetectionMonitorViewModel">
 
     <!-- The live analysis monitor: everything the analyzer hears, newest first,
          under a strip that says how SURE the detector has been on each string
@@ -77,7 +78,7 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <ItemsControl ItemsSource="{Binding DetectionLog}">
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="editorVms:LiveDetectionEntry">
+                        <DataTemplate x:DataType="livePlay:LiveDetectionEntry">
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceMd}">
                                 <TextBlock Text="{Binding Text}"
                                            Theme="{StaticResource MonoText}" Classes="Mono"

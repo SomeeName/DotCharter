@@ -114,6 +114,16 @@ public sealed class LinkNextRule : IArrangementRule
             return;
         }
 
+        // The slide ends ON the target, so the target is what carries the tail the player sees.
+        if (source.SlideTo.HasValue && next.Sustain == FractionalPosition.Zero)
+        {
+            issues.Add(landingChord != null
+                ? ArrangementIssues.Chord(ArrangementIssueType.SlideTargetWithoutSustain, landingChord, nextTimeMs,
+                    "Validation_ChordSlideTargetWithoutSustain", source.StringIndex)
+                : ArrangementIssues.Note(ArrangementIssueType.SlideTargetWithoutSustain, next, nextTimeMs,
+                    "Validation_NoteSlideTargetWithoutSustain"));
+        }
+
         if (source.Fret != next.Fret)
         {
             if (source.SlideTo is { } slideTo)

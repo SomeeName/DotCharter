@@ -12,15 +12,15 @@ public sealed record FixChartChangeRow(string Text) : IFixChartChange;
 
 /// <summary>
 ///     Tools ▸ Fix chart…, one instance per open. On opening it runs the two existing operations on a
-///     snapshot of the chart (<see cref="IChartMaintenanceService.PreviewFixChartAsync" />, off the UI thread) and lists the
+///     snapshot of the chart (<see cref="IChartGenerationMaintenance.PreviewFixChartAsync" />, off the UI thread) and lists the
 ///     counts per kind, so nothing changes before Apply. The Polish list follows what Apply would do:
 ///     counted after the Errors group when that is ticked, on its own when not. Apply runs the ticked groups as ONE undo step
-///     through <see cref="IChartMaintenanceService.FixChart" />.
+///     through <see cref="IChartGenerationMaintenance.FixChart" />.
 /// </summary>
 public sealed class FixChartViewModel : DialogViewModel<bool>, IFixChartScreen, IDialogSetup<FixChartRequest>, ICancelableDialog
 {
     private readonly ChartEditDialogServices _edit;
-    private readonly IChartMaintenanceService _maintenance;
+    private readonly IChartGenerationMaintenance _maintenance;
     private readonly RelayCommand _apply;
     private FixChartPreview? _both;
     private FixChartPreview? _polishAlone;
@@ -35,7 +35,7 @@ public sealed class FixChartViewModel : DialogViewModel<bool>, IFixChartScreen, 
     private string _totalSummary;
     private int _shownTotal;
 
-    public FixChartViewModel(ChartEditDialogServices edit, IChartMaintenanceService maintenance)
+    public FixChartViewModel(ChartEditDialogServices edit, IChartGenerationMaintenance maintenance)
     {
         _edit = edit;
         _maintenance = maintenance;
@@ -185,7 +185,7 @@ public sealed class FixChartViewModel : DialogViewModel<bool>, IFixChartScreen, 
     private void Apply()
     {
         if (!CanApply) return;
-        _maintenance.FixChart(Groups);
+        _edit.State.Show(_maintenance.FixChart(Groups), _edit.Localization);
         Close(true);
     }
 }

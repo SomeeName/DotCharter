@@ -59,6 +59,33 @@ public interface IAudioDeviceControl
     event EventHandler? DeviceLost;
     event EventHandler<AudioDeviceReconnectedEventArgs>? DeviceReconnected;
 
+    /// <summary>
+    ///     True after the device watchdog gave up reconnecting a lost device on its own
+    ///    : the user is asked to replug it and can press Retry.
+    /// </summary>
+    bool IsDeviceRecoveryGaveUp => false;
+
+    /// <summary>Raised once when the watchdog gives up its timed reconnect attempts. Any thread.</summary>
+    event EventHandler? DeviceRecoveryGaveUp
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>
+    ///     The USB device behind the configured output device, for the "Restart audio device"
+    ///     fallback (<see cref="AudioDeviceRestartPlan" />). Null when none or several match.
+    /// </summary>
+    Task<PnpAudioDevice?> FindRestartableDeviceAsync() => Task.FromResult<PnpAudioDevice?>(null);
+
+    /// <summary>Restarts that USB device through one Windows admin prompt. Only on the user's click.</summary>
+    Task<bool> RestartDeviceAsync(PnpAudioDevice device) => Task.FromResult(false);
+
+    /// <summary>Asks the watchdog to try reconnecting the lost device now. Returns at once.</summary>
+    void RetryDeviceRecovery()
+    {
+    }
+
     void ApplyAudioConfiguration(RigConfig config);
 
     /// <summary>
@@ -66,6 +93,18 @@ public interface IAudioDeviceControl
     ///     restart. The service keeps the value and replays it on every engine rebuild.
     /// </summary>
     void SetMasterLimiter(MasterLimiterSetting setting);
+
+    /// <summary>
+    ///     A limiter that replaces the user's one until it is cleared with null (the
+    ///     editor's Rocksmith mix). The user's setting is kept untouched; both are
+    ///     replayed on every engine rebuild.
+    /// </summary>
+    void SetMasterLimiterOverride(MasterLimiterSetting? setting)
+    {
+    }
+
+    /// <summary>The master limiter's recent deepest gain reduction in positive dB; 0 while idle or off.</summary>
+    float MasterLimiterReductionDb => 0f;
     void EnsureAsioDevicesProbed(RigConfig config);
     void EnsureWasapiDevicesProbed(RigConfig config);
 

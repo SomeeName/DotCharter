@@ -58,10 +58,10 @@ public sealed class GpExporterExclusivityLintTests
         foreach (var file in AlphaTabConsumers
                      .Select(p => Path.Combine(TestPaths.RepoRoot(), p))
                      .Where(Directory.Exists)
-                     .SelectMany(dir => Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+                     .SelectMany(dir => RepoSnapshot.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
                      .Where(f => !Path.GetFileName(f).Equals(TheGateItself, StringComparison.Ordinal)))
         {
-            var code = SourceText.StripCommentLines(File.ReadAllText(file));
+            var code = SourceText.StripCommentLines(RepoSnapshot.ReadAllText(file));
             var regions = ExclusiveRegions(code);
 
             foreach (var (call, why) in GlobalStateCalls)
@@ -100,7 +100,7 @@ public sealed class GpExporterExclusivityLintTests
     [Fact]
     public void SheetRenderer_LoadsAlphaSkiaBehindACompletionBarrier()
     {
-        var source = SourceText.StripCommentLines(File.ReadAllText(Path.Combine(
+        var source = SourceText.StripCommentLines(RepoSnapshot.ReadAllText(Path.Combine(
             TestPaths.RepoRoot(), "DotCharter.Services", "Export", "Sheet", "SheetMusicRenderer.cs")));
         var start = source.IndexOf("private static void EnsureAlphaSkiaLoaded()", StringComparison.Ordinal);
         Assert.True(start >= 0,
@@ -161,7 +161,7 @@ public sealed class GpExporterExclusivityLintTests
     [Fact]
     public void RunExclusive_ActuallyTakesTheSameLockAsCreateSettings()
     {
-        var gate = SourceText.StripCommentLines(File.ReadAllText(Path.Combine(
+        var gate = SourceText.StripCommentLines(RepoSnapshot.ReadAllText(Path.Combine(
             TestPaths.RepoRoot(), "DotCharter.Services", "Infrastructure", TheGateItself)));
 
         foreach (var member in new[] { "RunExclusive", "CreateSettings" })
@@ -186,7 +186,7 @@ public sealed class GpExporterExclusivityLintTests
     [Fact]
     public void GpExporter_ResetsIdsInsideItsExclusiveRegion_NotBeforeIt()
     {
-        var source = SourceText.StripCommentLines(File.ReadAllText(Path.Combine(
+        var source = SourceText.StripCommentLines(RepoSnapshot.ReadAllText(Path.Combine(
             TestPaths.RepoRoot(), "DotCharter.Services", "Export", "GuitarPro", "GpExporter.cs")));
 
         var region = source.IndexOf("AlphaTabRuntime.RunExclusive", StringComparison.Ordinal);

@@ -10,6 +10,9 @@ public interface ISettingsTab : INotifyPropertyChanged
 
     Type? Screen { get; }
 
+    /// <summary>A second part of this tab, drawn at the bottom of its page after every other tab there; null for none.</summary>
+    Type? TrailingScreen => null;
+
     void Load();
 
     void Save();
@@ -36,6 +39,13 @@ public interface ISettingsPagedTab
 
     /// <summary>Discards the unsaved edits in <paramref name="groups" /> and keeps every other one.</summary>
     void ResetGroups(IReadOnlySet<int> groups);
+}
+
+/// <summary>A tab with a row that opens another settings page; the shell answers <see cref="PageRequested" /> by selecting it.</summary>
+public interface ISettingsPageLinks
+{
+    /// <summary>Raised with a page key (<see cref="SettingsPageKeys" />) or a tab key.</summary>
+    event Action<string>? PageRequested;
 }
 
 /// <summary>The keys a split tab hides because the page on screen does not show them, merged into what its search

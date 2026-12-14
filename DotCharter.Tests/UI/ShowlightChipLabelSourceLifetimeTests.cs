@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Reflection;
 using DotCharter.UI.Controls;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI;
 
@@ -54,7 +55,7 @@ public sealed class ShowlightChipLabelSourceLifetimeTests
             new FakeAudioPlaybackService(), state, config, localization);
         var tracks = new DotCharter.Services.Editing.Tracks.TrackContextRegistry(state, selection);
         var editor = new DotCharter.UI.ViewModels.Editor.ChartEditorViewModel(state, transport,
-            new HistoryService(logger), selection, new TempoService(logger), tracks, localization);
+            new HistoryService(logger), selection, new TempoService(logger), tracks, localization, FixedChordNamingPolicy.Default);
         var baseline = Subscribers(localization);
         var driver = new Preview3DRenderDriver(() => false);
         try

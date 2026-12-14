@@ -110,8 +110,8 @@ public static class MatchTargetAudio
             peak = Math.Max(peak, rms[b]);
         }
 
-        var absolute = Math.Pow(10.0, AbsoluteFloorDbfs / 20.0);
-        var gate = Math.Max(peak * Math.Pow(10.0, -GateDb / 20.0), absolute);
+        var absolute = DbMath.FromDb(AbsoluteFloorDbfs);
+        var gate = Math.Max(peak * DbMath.FromDb(-GateDb), absolute);
 
         var first = -1;
         var last = -1;

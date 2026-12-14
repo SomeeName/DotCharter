@@ -11,7 +11,7 @@ using DotCharter.Tone.Audio.Dsp;
 using DotCharter.Tone.Audio.Dsp.Presets;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
 using DotCharter.Tone.Online.Tone3000;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 using DotCharter.Tone.UI.Views.PlayMode;
 using DotCharter.UI.ViewModels.PlayMode;
@@ -158,7 +158,7 @@ public sealed class RigTonesRedesignUiPerfSmokeTests(ITestOutputHelper output)
         var metadata = new JuceDspChainService();
         metadata.LoadCatalog();
         var catalogue = metadata.Catalog;
-        Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+        NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
 
         var service = new RichDesignService();
         var panel = host == DesignerHost.DotCharter
@@ -211,7 +211,7 @@ public sealed class RigTonesRedesignUiPerfSmokeTests(ITestOutputHelper output)
         try
         {
             rig.IsBrowserOpen = enterMode;
-            Settle(window);
+            HeadlessSettle.Settle(window);
             body(view, model, rig, window);
         }
         finally
@@ -222,17 +222,6 @@ public sealed class RigTonesRedesignUiPerfSmokeTests(ITestOutputHelper output)
 
     /// <summary>Lays out, runs what the layout posted (the designer's follow-the-
     /// conversation scroll is a Background post), and lays out again.</summary>
-    private static void Settle(Window window)
-    {
-        for (var round = 0; round < 3; round++)
-        {
-            for (var pass = 0; pass < 3; pass++) window.UpdateLayout();
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        }
-
-        window.UpdateLayout();
-    }
-
     private static Control Find(Visual root, string name) =>
         root.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == name)
         ?? throw new Xunit.Sdk.XunitException($"'{name}' is not in the tree");
@@ -270,7 +259,7 @@ public sealed class RigTonesRedesignUiPerfSmokeTests(ITestOutputHelper output)
     {
         await HeadlessSessionFixture.Dispatch(() => WithTones((view, _, _, window) =>
         {
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var root = Find(view, "RigTonesMode");
             Assert.True(root.Bounds is { Width: > 1, Height: > 1 }, $"the Tones mode laid out as {root.Bounds}");
             var grid = Find(view, search.Length > 0 ? "RigBrowserEmpty" : "RigBrowserCards");
@@ -387,7 +376,7 @@ public sealed class RigTonesRedesignUiPerfSmokeTests(ITestOutputHelper output)
             var box = Find(view, "ToneDesignPrompt");
             double Top()
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 return box.TranslatePoint(new Point(0, 0), window)!.Value.Y;
             }
 
@@ -425,7 +414,7 @@ public sealed class RigTonesRedesignUiPerfSmokeTests(ITestOutputHelper output)
             };
             Dictionary<string, double> Xs()
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 return watched.ToDictionary(n => n, n => Find(view, n).TranslatePoint(new Point(0, 0), window)!.Value.X);
             }
 
@@ -530,7 +519,7 @@ public sealed class RigTonesRedesignUiPerfSmokeTests(ITestOutputHelper output)
         await HeadlessSessionFixture.Dispatch(() => WithTones((view, _, rig, window) =>
         {
             rig.Browser.ApplyCard(rig.Browser.Cards.First(c => c.IsUser));
-            Settle(window);
+            HeadlessSettle.Settle(window);
 
             var panel = Painted(Find(view, "RigToneBrowser"), window);
             foreach (var name in new[]

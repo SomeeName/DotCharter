@@ -1,6 +1,7 @@
 using DotCharter.Services.Editing.Validation.Rules;
 using DotCharter.Tests.Services.Editing.HandShapes;
 using DotCharter.UI.ViewModels.Editor.Inspector;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -37,7 +38,7 @@ public sealed class IssueFixFhpMoveTests
     {
         var (arr, between) = Build();
         var history = new HistoryService(new FakeAppLogger());
-        var vm = new IssueFixViewModel(history, FakeLocalization.English());
+        var vm = new IssueFixViewModel(history, FakeLocalization.English(), FixedChordNamingPolicy.Default);
 
         vm.Offer(Assert.Single(Findings(arr), i => i.Type == ArrangementIssueType.AnchorBetweenNotes), arr, arr.Levels[0], Beats());
 
@@ -59,11 +60,11 @@ public sealed class IssueFixFhpMoveTests
     {
         var (arr, between) = Build();
         var findings = Findings(arr);
-        var fix = IssueFixViewModel.DefaultFix(Assert.Single(findings, i => i.Type == ArrangementIssueType.AnchorBetweenNotes),
+        var fix = IssueFixViewModel.DefaultFix(FixedChordNamingPolicy.Default, Assert.Single(findings, i => i.Type == ArrangementIssueType.AnchorBetweenNotes),
             arr, arr.Levels[0], Beats());
         Assert.NotNull(fix);
 
-        Assert.False(IssueFixViewModel.CanOffer(Assert.Single(findings, i => i.Type == ArrangementIssueType.AnchorFretAbove21),
+        Assert.False(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, Assert.Single(findings, i => i.Type == ArrangementIssueType.AnchorFretAbove21),
             arr, arr.Levels[0], Beats()));
 
         fix.Execute();

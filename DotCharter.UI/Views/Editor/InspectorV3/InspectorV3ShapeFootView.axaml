@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:conv="using:DotCharter.UI.Converters"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3ShapeFootView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The shape's last line: the Frets code and the Name (Enter stages them), and the Arpeggio and Double-stop chips at
+         the right until they wrap; layout C ends it with the Bends picker. -->
+    <v3:InspectorV3WrapRow x:Name="V3Foot" ItemSpacing="8" LineSpacing="6">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Text="{localization:Loc InspectorV2_Frets}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+        <TextBox Theme="{StaticResource V3Input}" MinHeight="28" Padding="8,0" CornerRadius="6"
+                 Background="{DynamicResource V3WellFill}" BorderBrush="{DynamicResource V3Line}" Foreground="{DynamicResource V3Text}" Width="104" FontFamily="{StaticResource FireFontMono}" Text="{Binding Shape.Code, Mode=OneWay}"
+                 x:Name="V3ShapeCode" KeyDown="Field_KeyDown" LostFocus="Field_LostFocus"
+                 AutomationProperties.Name="{localization:Loc InspectorV2_CodeName}" ToolTip.Tip="{localization:Loc InspectorV2_CodeTip}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Text="{localization:Loc InspectorV2_Name}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+        <TextBox Theme="{StaticResource V3Input}" MinHeight="28" Padding="8,0" CornerRadius="6"
+                 Background="{DynamicResource V3WellFill}" BorderBrush="{DynamicResource V3Line}" Foreground="{DynamicResource V3Text}" Width="84" Text="{Binding Name, Mode=OneWay}"
+                 x:Name="V3ShapeName" KeyDown="Field_KeyDown" LostFocus="Field_LostFocus" IsEnabled="{Binding IsChord}"
+                 AutomationProperties.Name="{localization:Loc InspectorV2_ChordName}" />
+        </StackPanel>
+        <Button Theme="{StaticResource V3Button}" Classes="ch" Content="{localization:Loc InspectorV2_Arpeggio}" v3:InspectorV3WrapRow.PushesRight="True"
+                Classes.on="{Binding Options.IsArpeggio}" Command="{Binding Options.ToggleArpeggioCommand}"
+                AutomationProperties.Name="{localization:Loc InspectorV2_Arpeggio}" />
+        <Button Theme="{StaticResource V3Button}" Classes="ch" Content="{localization:Loc InspectorV2_DoubleStop}"
+                Classes.on="{Binding Options.IsDoubleStop}" Command="{Binding Options.ToggleDoubleStopCommand}"
+                AutomationProperties.Name="{localization:Loc InspectorV2_DoubleStop}" />
+        <v3view:InspectorV3BendPicker x:Name="V3FootBends" IsVisible="False" DataContext="{Binding $parent[ed:InspectorView].DataContext}" />
+    </v3:InspectorV3WrapRow>
+</UserControl>

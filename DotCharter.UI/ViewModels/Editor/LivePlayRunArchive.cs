@@ -22,7 +22,7 @@ namespace DotCharter.UI.ViewModels.Editor;
 ///         neither, and every member is then a cheap no-op.
 ///     </para>
 /// </summary>
-public sealed class LivePlayRunArchive
+public sealed class LivePlayRunArchive : ILiveRunArchive
 {
     private readonly IPracticeProfileService _profiles;
     private readonly IAppLogger _logger;

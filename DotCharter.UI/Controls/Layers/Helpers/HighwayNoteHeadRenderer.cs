@@ -39,7 +39,8 @@ public static class HighwayNoteHeadRenderer
         var c = rc.StringColorFor(data.StringIndex);
 
         var isLinkedTarget = (data.Flags & NoteFlags.LinkPrevious) != 0;
-        var isAccent = (data.Flags & NoteFlags.Accent) != 0;
+        // The accent as written, not Rocksmith's (which a staccato also sets): the editor shows the real marks.
+        var isAccent = (data.Flags & NoteFlags.WrittenAccent) != 0;
         var isSelected = (data.Flags & NoteFlags.IsSelected) != 0;
         var isHovered = (data.Flags & NoteFlags.IsHovered) != 0;
         var isGhost = (data.Flags & NoteFlags.IsGhost) != 0;
@@ -125,7 +126,12 @@ public static class HighwayNoteHeadRenderer
         var numberColor = active ? whiteAlpha : RepeatChordInk.Darken(whiteAlpha, data.Dimmed);
 
         var mute = (MuteType)data.Mute;
-        var hopo = (HopoType)data.Hopo;
+        // The 2D timeline shows the marks as written: a left-hand tap draws its own mark, not the hammer-on Rocksmith
+        // gets for it, and a pick scrape draws its mark, not the tap Rocksmith gets for it (the snapshot's Hopo is
+        // Rocksmith's, RocksmithMarks.Hopo, for the 3D preview).
+        var leftHandTap = (data.Flags & NoteFlags.LeftHandTap) != 0;
+        var pickScrape = (data.Flags & NoteFlags.PickScrape) != 0;
+        var hopo = pickScrape || (leftHandTap && (HopoType)data.Hopo == HopoType.HammerOn) ? HopoType.None : (HopoType)data.Hopo;
         var harmonic = (HarmonicType)data.Harmonic;
 
         var strokeThick = isSelected
@@ -369,6 +375,10 @@ public static class HighwayNoteHeadRenderer
         }
 
         DrawHopoIcon(batcher, x, y, baseRadius, hopo, alpha, whiteAlpha, polish);
+        if (leftHandTap) DrawLeftHandTapMark(batcher, x, y, baseRadius, alpha, whiteAlpha);
+        if (pickScrape) DrawPickScrapeMark(batcher, x, y - baseRadius - 6f, alpha);
+        if ((data.Flags & NoteFlags.Staccato) != 0) DrawStaccatoDot(batcher, x, y + outerR, alpha, whiteAlpha);
+        if (data.SlideIn != 0) DrawSlideInRamp(batcher, x - outerR, y, (SlideInDirection)data.SlideIn, alpha, whiteAlpha);
         DrawBassPickingIcon(batcher, x, y, baseRadius, (BassPickingType)data.BassPicking, alpha, whiteAlpha);
 
         if (rc.DrawNoteLabels)
@@ -418,6 +428,67 @@ public static class HighwayNoteHeadRenderer
         }
 
         DrawSpecularCap(batcher, x, y, innerR, alpha, dimmed);
+    }
+
+    /// <summary>The staccato mark: a white dot under the head, as notation writes it, on a dark rim.</summary>
+    private static void DrawStaccatoDot(TimelineBatcher batcher, float x, float headBottom, byte alpha, Color dot)
+    {
+        const float dotR = 3f;
+        var cy = headBottom + dotR + 2f;
+        batcher.AddSprite(x - dotR - 1f, cy - dotR - 1f, (dotR + 1f) * 2f, (dotR + 1f) * 2f, Color.FromArgb(alpha, 0, 0, 0), 1f);
+        batcher.AddSprite(x - dotR, cy - dotR, dotR * 2f, dotR * 2f, dot, 1f);
+    }
+
+    /// <summary>The pick-scrape mark: an amber zigzag above the head, where a tap's glyph would sit (Rocksmith
+    /// charts the scrape as a tap), so it reads as a scratch along the string, on a dark rim.</summary>
+    internal static void DrawPickScrapeMark(TimelineBatcher batcher, float x, float iconY, byte alpha)
+    {
+        const float halfWidth = 7f;
+        const float halfHeight = 3f;
+        const int teeth = 4;
+        var rim = Color.FromArgb(alpha, 0, 0, 0);
+        var ink = Color.FromArgb(alpha, ChartTheme.AmberColor.R, ChartTheme.AmberColor.G, ChartTheme.AmberColor.B);
+        var step = halfWidth * 2f / teeth;
+        for (var pass = 0; pass < 2; pass++)
+        {
+            for (var i = 0; i < teeth; i++)
+            {
+                var x0 = x - halfWidth + i * step;
+                var y0 = iconY + (i % 2 == 0 ? halfHeight : -halfHeight);
+                var y1 = iconY + (i % 2 == 0 ? -halfHeight : halfHeight);
+                batcher.AddThickLine(x0, y0, x0 + step, y1, pass == 0 ? 4f : 1.8f, pass == 0 ? rim : ink);
+            }
+        }
+    }
+
+    /// <summary>The slide-in mark: a short line into the head's left side, rising from below or falling from above,
+    /// as notation writes it; white on a dark rim like the other technique glyphs.</summary>
+    internal static void DrawSlideInRamp(TimelineBatcher batcher, float headLeft, float y, SlideInDirection direction,
+        byte alpha, Color ink)
+    {
+        const float run = 11f;
+        const float rise = 7f;
+        var fromY = direction == SlideInDirection.FromAbove ? y - rise : y + rise;
+        var fromX = headLeft - run;
+        var toX = headLeft + 1f;
+        batcher.AddThickLine(fromX, fromY, toX, y, 4f, Color.FromArgb(alpha, 0, 0, 0));
+        batcher.AddThickLine(fromX, fromY, toX, y, 1.8f, ink);
+    }
+
+    /// <summary>
+    ///     The left-hand tap mark above the head: the tap's ring and dot with the colours swapped (a white ring, a
+    ///     sky-blue dot), so it reads as a tap but never as the right-hand one.
+    /// </summary>
+    private static void DrawLeftHandTapMark(TimelineBatcher batcher, float x, float y, float baseRadius, byte alpha, Color white)
+    {
+        const float ringR = 5f;
+        const float dotR = 2.2f;
+        var iconY = y - baseRadius - 6f;
+        var outline = Color.FromArgb(alpha, ChartTheme.TopMarginBgColor.R, ChartTheme.TopMarginBgColor.G, ChartTheme.TopMarginBgColor.B);
+        var sky = Color.FromArgb(alpha, ChartTheme.SkyBlueColor.R, ChartTheme.SkyBlueColor.G, ChartTheme.SkyBlueColor.B);
+        batcher.AddSprite(x - ringR - 1f, iconY - ringR - 1f, (ringR + 1f) * 2f, (ringR + 1f) * 2f, outline, 1f);
+        batcher.AddSprite(x - ringR, iconY - ringR, ringR * 2f, ringR * 2f, white, 1f);
+        batcher.AddSprite(x - dotR, iconY - dotR, dotR * 2f, dotR * 2f, sky, 1f);
     }
 
     /// <summary>Subtle spherical shading (0.15.5 D2): a very-low-alpha white

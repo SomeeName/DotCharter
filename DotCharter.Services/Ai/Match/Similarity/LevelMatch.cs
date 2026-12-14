@@ -64,8 +64,8 @@ public static class LevelMatch
         var rms = Math.Sqrt(sq / audio.Samples.Length);
         if (rms < 1e-9 || peak <= 0) return audio;
 
-        var gain = Math.Pow(10.0, TargetRmsDbfs / 20.0) / rms;
-        var ceiling = Math.Pow(10.0, PeakCeilingDbfs / 20.0);
+        var gain = DbMath.FromDb(TargetRmsDbfs) / rms;
+        var ceiling = DbMath.FromDb(PeakCeilingDbfs);
         if (peak * gain > ceiling) gain = ceiling / peak;
 
         var scaled = new float[audio.Samples.Length];

@@ -79,7 +79,7 @@ public sealed class TonePreviewReachabilityTests
 
         // Leaving the editor stops it: the rig has ONE owner and Play Mode is the
         // tab most likely to be next.
-        Assert.Contains("if (value != ChartEditorTabIndex) ToneRig.StopTonePreviewOutsideTheEditor();", shell);
+        Assert.Contains("if (value != ShellTabs.Chart) ToneRig.StopTonePreviewOutsideTheEditor();", shell);
         Assert.Contains("_tonePreview?.StopOutsideTheEditor();", toneRig);
 
         // #138: coming back resumes a synth that is still on, and the synth's
@@ -206,11 +206,11 @@ public sealed class TonePreviewReachabilityTests
     [Fact]
     public void TheTransportIsTheMixerTheControllerReadsAndRestores()
     {
-        var mixer = Read("DotCharter.UI", "ViewModels", "Editor", "TransportViewModel.Mixer.cs");
-        Assert.Contains("public partial class TransportViewModel : IGuitarMonitorMixer", mixer);
-        Assert.Contains("public bool IsAnythingSoloed =>", mixer);
-        // One definition of "any solo", shared with the mix itself.
-        Assert.Contains("var anySolo = IsAnythingSoloed;", mixer);
+        var mixer = Read("DotCharter.UI", "ViewModels", "Editor", "TransportViewModel.cs");
+        Assert.Contains("public partial class TransportViewModel : ViewModelBase, IEditorTransport, IGuitarMonitorMixer", mixer);
+        // One definition of "any solo", shared with the mix itself: both read the one TransportMix.
+        Assert.Contains("public bool IsAnythingSoloed => CurrentMix.AnySoloed;", mixer);
+        Assert.Contains("_gainStage.Apply(CurrentMix, HasInstrumentVst)", mixer);
     }
 
     [Fact]

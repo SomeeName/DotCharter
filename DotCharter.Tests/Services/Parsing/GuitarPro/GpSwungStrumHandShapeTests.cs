@@ -73,7 +73,7 @@ public sealed class GpSwungStrumHandShapeTests
         var path = LegacyGpFixtureBuilder.WriteFile("5.10", [first, second]);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
         }
@@ -95,7 +95,7 @@ public sealed class GpSwungStrumHandShapeTests
                 writer.Write(Gpif());
             }
 
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
         }

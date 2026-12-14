@@ -33,6 +33,13 @@ internal sealed class RocksmithExportSongNames(ILocalizationService loc)
         return before;
     }
 
+    /// <summary>The output path after the version changed: a name derived from the old version follows; a typed one stays (null).</summary>
+    public string? Retitle(ChartProject project, string outputPath, string oldVersion, string newVersion, bool mac)
+    {
+        Advance(project, newVersion);
+        return RocksmithReleaseName.Rename(outputPath, project, oldVersion, newVersion, mac);
+    }
+
     /// <summary>The output path after the names changed: a name derived from the previous names follows; a typed one stays.</summary>
     public string? Follow(ChartProject project, string version, string outputPath)
     {

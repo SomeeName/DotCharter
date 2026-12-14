@@ -89,14 +89,14 @@ public sealed class MixerWaveformToggleTests
 
         foreach (var culture in new[] { "", ".de-DE", ".ja-JP" })
         {
-            var resx = File.ReadAllText(RepoPath($"DotCharter.Localization/Resources{culture}.resx"));
+            var resx = RepoSnapshot.ReadAllText(RepoPath($"DotCharter.Localization/Resources{culture}.resx"));
             foreach (var key in RetiredKeys)
                 Assert.DoesNotContain($"name=\"{key}\"", resx, StringComparison.Ordinal);
         }
 
         // The window answers IsStemMixerVisible with the mixer tab; the Inspector tab menu row opens the same tab.
         var window = UiSourceTree.ReadAllText(RepoPath("DotCharter.UI/Views/MainWindow.axaml.cs"));
-        Assert.Matches(@"IsStemMixerVisible\)\s*vm\.ShowInspectorTab\(InspectorViewModel\.MixerTabIndex\)", window);
+        Assert.Matches(@"IsStemMixerVisible\)\s*vm\.Panels\.ShowInspectorTab\(InspectorViewModel\.MixerTabIndex\)", window);
         var menu = UiSourceTree.ReadAllText(RepoPath("DotCharter.UI/Views/Shell/Menus/ViewMenu.axaml"));
         Assert.Contains("Inspector_Tab_Mixer", menu, StringComparison.Ordinal);
         Assert.Contains("TabMenu.ShowRowCommand", menu, StringComparison.Ordinal);

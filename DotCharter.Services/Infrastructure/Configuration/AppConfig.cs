@@ -2,7 +2,7 @@
 
 namespace DotCharter.Services.Infrastructure.Configuration;
 
-public class AppConfig : ClickConfig
+public class AppConfig : TabImportConfig
 {
     public string LastProjectPath { get; set; } = string.Empty;
 
@@ -262,7 +262,7 @@ public class AppConfig : ClickConfig
     /// costs 40 px of permanent vertical budget, so a charter who closes it
     /// means it, and having to close it again every launch is the complaint
     /// this exists to prevent. Owned by
-    /// <c>MainWindowViewModel.IsMinimapVisible</c>; the gameplay presentation
+    /// <c>EditorPanelLayout.IsMinimapVisible</c>; the gameplay presentation
     /// hides the strip WITHOUT touching this.</summary>
     public bool ShowMinimap { get; set; } = true;
 
@@ -399,8 +399,17 @@ public class AppConfig : ClickConfig
     /// </summary>
     public bool SyncAnchorToChordFingering { get; set; }
 
+    /// <summary>Arrangements ▸ "Fit to each arrangement": Copy structure fits the copied markers to each arrangement's notes, and the choice is kept between sessions.</summary>
+    public bool FitCopiedStructure { get; set; }
+
     /// <summary>Inspector edits wait as a draft for Apply; off by default.</summary>
     public bool InspectorApplyStep { get; set; }
+
+    /// <summary>
+    ///     The Rocksmith DotCharter started for the tone preview keeps running when DotCharter closes, so the next preview
+    ///     adopts it in about a second instead of a ~40 s boot. Off by default: today's behaviour, the game ends with the app.
+    /// </summary>
+    public bool KeepRocksmithRunning { get; set; }
 
     /// <summary>
     ///     Leave two-string shapes without an automatic chord name, and strip any they already carry on
@@ -427,9 +436,10 @@ public class AppConfig : ClickConfig
 
     /// <summary>
     ///     Within one hand shape only the first chord shows its name: Guitar Pro import and Generate hand
-    ///     shapes point a later chord that repeats the same grip at an unnamed copy of it. Never renames a
-    ///     chord that already plays a template, and loading a project never runs it. On by default. Read
-    ///     through <c>RepeatedChordNames</c>.
+    ///     shapes point a later chord that plays the same grip at an unnamed copy of it, unless that chord
+    ///     would ship as the game's repeat box (the copy is another chord id, which would cost the repeat; the
+    ///     repeat box shows no name anyway). Never renames a chord that already plays a template, and loading
+    ///     a project never runs it. On by default. Read through <c>RepeatedChordNames</c>.
     /// </summary>
     public bool NameOnlyFirstChordInHandShape { get; set; } = true;
 
@@ -460,6 +470,19 @@ public class AppConfig : ClickConfig
     ///     across it reads as a sustain that was never sung.
     /// </summary>
     public bool LyricSpanPhraseGap { get; set; }
+
+    /// <summary>
+    ///     Settings ▸ Editor ▸ Check lyrics. Off by default: lyric style warnings
+    ///     (D13) are left out of every list of findings. Export-blocking lyric
+    ///     errors always show.
+    /// </summary>
+    public bool CheckLyrics { get; set; }
+
+    /// <summary>
+    ///     Settings ▸ Charting rules: the charter's own rules, the same for every project and never stored in one.
+    ///     Each built-in rule is off by default. See <see cref="ChartingRulesConfig" />.
+    /// </summary>
+    public ChartingRulesConfig ChartingRules { get; set; } = new();
 
     public MinNoteDistanceMode MinNoteDistanceMode { get; set; } = MinNoteDistanceMode.MeasureFraction;
     public double MinNoteDistanceMs { get; set; } = 10.0;
@@ -498,8 +521,8 @@ public class AppConfig : ClickConfig
     public bool PasteIncludeEvents { get; set; } = true;
     public bool PasteIncludeTones { get; set; } = true;
 
-    // 3D preview overlays (off by default). Toggleable via hotkey.
-    public bool Show3DFingering { get; set; }
+    // 3D preview fingering overlay (on by default). Toggleable via hotkey.
+    public bool Show3DFingering { get; set; } = true;
 
     /// <summary>
     ///     Home's hero moves: the aurora drifts, the beams sway, the lit band sweeps the dot wall,
@@ -676,6 +699,9 @@ public class AppConfig : ClickConfig
     public bool RibbonShowMeasureInfo { get; set; } = true;
     public bool RibbonShowLinks { get; set; } = true;
     public bool RibbonShowShowlights { get; set; } = true;
+    public bool RibbonShowTempoLane { get; set; } = true;
+    public bool RibbonShowStemPitch { get; set; }
+    public double RibbonStemPitchHeight { get; set; } = 140;
     // Timeline lane menu: global, like the five row toggles above.
     public bool RibbonAutoHideEmpty { get; set; } = true;
     public bool RibbonCompactRows { get; set; }
@@ -801,102 +827,6 @@ public class AppConfig : ClickConfig
     public string YtDlpPath { get; set; } = string.Empty;
     public string FfmpegPath { get; set; } = string.Empty;
 
-    // ------ Guitar Pro / tab import ------------------------------------------
-
-    // NOTE (v0.33.2): GpImportDeadStrumsAsOpenMutes was REMOVED. It zeroed the
-    // frets of a fully fret-hand-muted strum, which destroyed the authored shape
-    // and forced a bogus all-open chord template; EOF and Charter both preserve
-    // the shape, so preserving it is now unconditional (GpPostProcessor.
-    // CleanDeadChordNotes). Old config files still carrying the key are fine —
-    // System.Text.Json ignores unknown properties on read.
-
-    /// <summary>
-    ///     Ported EOF setting <c>eof_gp_import_truncate_short_notes</c>: a single
-    ///     note whose authored sustain is SHORTER than one quarter note has its
-    ///     sustain dropped on import. Default on (EOF default) — this is also the
-    ///     app's pre-existing behaviour, so ON changes nothing; turning it OFF is
-    ///     the new capability (short single-note sustains are preserved). Flows
-    ///     through <c>GpImportSettings</c> to <c>GpPostProcessor</c>, so
-    ///     gpif, legacy binary and Songsterr all honour it. Sounds that need a
-    ///     sustain to render a technique (bend / slide / vibrato / tremolo /
-    ///     link-next) are never truncated.
-    /// </summary>
-    public bool GpImportTruncateShortNotes { get; set; } = true;
-
-    /// <summary>
-    ///     Ported EOF setting <c>eof_gp_import_truncate_short_chords</c>: a chord
-    ///     whose authored sustain is shorter than a quarter note has its sustain
-    ///     dropped. Default OFF (EOF default) because the tab-import handshape
-    ///     convention already carries a chord's duration on its hand-shape bar and
-    ///     renders the chord as a short strike — turning this ON additionally
-    ///     drops the sustain of short chords that a sustain-visible technique
-    ///     would otherwise keep.
-    /// </summary>
-    public bool GpImportTruncateShortChords { get; set; }
-
-    /// <summary>
-    ///     Honour the SHORT RESTS a tab writes between repeated attacks, which
-    ///     Rocksmith has no way to spell. Default ON.
-    ///     <para>
-    ///     Rocksmith drops a sub-quarter sustain, so a riff written as
-    ///     eighth-note / eighth-rest / eighth-note (owner report,
-    ///     measures 40-41 of a real GP8 file at 220 bpm) arrives as a run of
-    ///     bare strikes with the articulation gone. RS has no staccato mark, and
-    ///     the charting convention is to spell staccato as an ACCENT — so a note
-    ///     followed by a rest of at most its own value (and at most a
-    ///     quarter) is imported accented.
-    ///     </para>
-    ///     <para>
-    ///     CHORDS take the other half of the same rule and need no accent: a
-    ///     hand-shape bar already carries duration, so a rest between two
-    ///     identical strums simply BREAKS the shared bar instead of being
-    ///     swallowed by it (<c>ChordHandShapeBuilder</c>'s 2-beat merge gap).
-    ///     </para>
-    /// </summary>
-    public bool GpImportPreserveShortRests { get; set; } = true;
-
-    /// <summary>
-    ///     When a new project's audio tags are in a non-Latin script, ask
-    ///     MusicBrainz for the official Latin-script artist and title. Default
-    ///     ON — the request is anonymous, rate-gated and fire-and-forget, and
-    ///     NOTHING is applied automatically: the answer arrives as a suggestion
-    ///     the charter accepts with one click, because the artist half is
-    ///     reliable and the title half is best-effort.
-    /// </summary>
-    public bool OnlineLatinNameLookup { get; set; } = true;
-
-    /// <summary>
-    ///     Ported EOF setting: a beat text of "T", "S" or "P" (case-insensitive,
-    ///     trimmed) marks that note as tap / slap / pop. Default on. gpif and
-    ///     legacy binary honour it; Songsterr has no beat-text channel.
-    /// </summary>
-    public bool GpImportBeatTextTechniques { get; set; } = true;
-
-    /// <summary>
-    ///     Ported EOF setting: Guitar Pro section markers (and qualifying beat
-    ///     texts) import as RS phrases, and — when the marker name is a valid RS
-    ///     section name — also as section EventPoints. Default OFF. gpif only.
-    /// </summary>
-    public bool GpImportMarkersToSections { get; set; }
-
-    /// <summary>
-    ///     How far (in frets) below/above the target a materialized GP slide-in
-    ///     starts when the file names no origin fret (GP <c>Slide</c> 16/32). The
-    ///     owner default is 2 (Log Charter's choice); EOF uses 1. Valid 1–3 — the
-    ///     importer clamps out-of-range values.
-    /// </summary>
-    public int GpImportSlideInFretDistance { get; set; } = 2;
-
-    /// <summary>
-    ///     Ported EOF setting: import the Guitar Pro time signatures into the
-    ///     project's beat map. Default on. When off, the beat map is built as 4/4
-    ///     regardless of the file's meters.
-    /// </summary>
-    public bool GpImportTimeSignatures { get; set; } = true;
-
-    /// <summary>Ported EOF setting: drop tempo changes off a beat when building the beat map (EOF default off).</summary>
-    public bool GpImportDropMidBeatTempoChanges { get; set; }
-
     // ------ Rocksmith package export -----------------------------------------
     // Last-used export dialog values.
     public string LastExportAppId { get; set; } = "248750";
@@ -1015,6 +945,23 @@ public class AppConfig : ClickConfig
         get;
         set => field = RocksmithAutoVolume.ClampTarget(value);
     } = RocksmithAutoVolume.DefaultTargetLufs;
+
+    /// <summary>The editor's Rocksmith mix: plays the in-game balance instead of the editor mix.</summary>
+    public bool RocksmithMixEnabled { get; set; }
+
+    /// <summary>The game's Music slider the Rocksmith mix copies (0..100, linear).</summary>
+    public int RocksmithMixMusic
+    {
+        get;
+        set => field = Math.Clamp(value, 0, 100);
+    } = 100;
+
+    /// <summary>The game's instrument slider the Rocksmith mix copies (0..100, linear).</summary>
+    public int RocksmithMixInstrument
+    {
+        get;
+        set => field = Math.Clamp(value, 0, 100);
+    } = 100;
 
     // User-authored "what does ALIKE mean" patterns for select-like and the
     // pattern search, each carrying its own keybinds. Managed by

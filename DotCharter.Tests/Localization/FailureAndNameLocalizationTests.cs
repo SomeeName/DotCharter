@@ -105,10 +105,10 @@ public sealed class FailureAndNameLocalizationTests
         var dir = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Services", "Audio", "StemSeparation");
         var calls = 0;
         var offenders = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+        foreach (var file in RepoSnapshot.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
         {
             if (Path.GetFileName(file) == "IStemSeparationService.cs") continue;
-            var source = File.ReadAllText(file);
+            var source = RepoSnapshot.ReadAllText(file);
             foreach (Match m in Regex.Matches(source, @"StemSeparationResult\.Failure\((?<args>[^;]*?)\);"))
             {
                 calls++;
@@ -130,7 +130,7 @@ public sealed class FailureAndNameLocalizationTests
     [InlineData("DotCharter.Tone/Online/Tone3000/Tone3000AuthService.cs", 1)]
     public void ShellOpenProcesses_AreDisposed(string relative, int expectedStarts)
     {
-        var source = File.ReadAllText(Path.Combine([TestPaths.RepoRoot(), .. relative.Split('/')]));
+        var source = RepoSnapshot.ReadAllText(Path.Combine([TestPaths.RepoRoot(), .. relative.Split('/')]));
         var code = source.Split('\n').Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)).ToList();
         var starts = code.Count(l => l.Contains("Process.Start(", StringComparison.Ordinal));
         var disposed = code.Count(l => Regex.IsMatch(l, @"using var \w+ = Process\.Start\("));

@@ -46,7 +46,9 @@ the bullets describe the 0.49 card grammar, which Graphite replaced.
   `ISettingsPagedTab`) shows on each page only that page's groups: Appearance's
   interface group on Display and its colours on Colours, Graphics wholly on Display,
   General over General, Import & Export and Advanced, Files over Import & Export and
-  Library, Audio's process group on Advanced. Every row shows on exactly one page, and
+  Library, Audio's process group on Advanced, Editor's charting conventions (hand shapes,
+  chord names, note spacing, lyrics) on Charting rules (#1410; import options stay on
+  Import & Export, and a Charting rules row opens that page through `ISettingsPageLinks`). Every row shows on exactly one page, and
   no page except a list page (Keybinds, Colours) holds more than 30 rows
   (`SettingsModuleTests.EverySetting_IsShownOnExactlyOnePage`, `NoPage_ShowsMoreThanTheCap`).
   A split view's root panel sets `settings:SettingsFirstGroup.IsEnabled="True"`, which
@@ -129,6 +131,11 @@ the bullets describe the 0.49 card grammar, which Graphite replaced.
   `Views/Settings/StemModelsSettingsView.axaml`,
   `Views/Settings/Tone3000SettingsView.axaml`,
   `Views/Settings/AiSettingsView.axaml`,
+  `Views/Settings/ChartingRulesSettingsView.axaml` (Charting rules, its own page under Editor: the
+  charter's rules in `AppConfig.ChartingRules`, checked as D118-D122 by `ChartingRulesRule`, read over MCP
+  by `get_charting_rules`; a save moves `ProjectState.ChartingRulesRevision`, which re-runs the Issues tab; its notes
+  group is `Views/Settings/ChartingRulesNotesSettingsView.axaml`, the tab's `ISettingsTab.TrailingScreen`, which the
+  shell stacks after every other tab of the page so the notes end it),
   `Views/Settings/AiAppsSettingsView.axaml` (AI apps (MCP), drawn on Online & AI between AI and
   TONE3000; [mcp.md](../services/mcp.md)) and
   `Views/Settings/UpdatesSettingsView.axaml` over view models in
@@ -561,7 +568,7 @@ the bullets describe the 0.49 card grammar, which Graphite replaced.
   the index, and the Save that finally records the right name restarted nothing,
   leaving the engine on whatever the startup fallback opened. All five names
   (both outputs, both inputs, the mirror) and **`MidiOutputDevice`** are in the
-  comparison now — `ApplyMidiDevice` is reached from
+  comparison now — `ChartMidiRoute.ApplyDevice` is reached from
   `ApplyAudioConfigurationCore` and nowhere else, so picking another MIDI port
   and pressing SAVE CHANGES used to leave the old one open for the session.
   The two DELAY trims are deliberately NOT in that check: they are pushed

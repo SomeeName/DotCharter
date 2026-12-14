@@ -31,7 +31,7 @@ public sealed class RigAmpliTubeLayoutUiPerfSmokeTests
         HeadlessSessionFixture.Dispatch(() =>
         {
             var catalogue = Catalogue();
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             using var rig = Rig(catalogue, "compressor", "rat", "namamp", "cab", "delay");
             rig.SelectNodeAt(rig.Nodes.IndexOf(rig.Nodes.Single(n => n.ModuleTypeId == "rat")));
             var model = new AmpFxRigViewModel(rig);
@@ -102,7 +102,7 @@ public sealed class RigAmpliTubeLayoutUiPerfSmokeTests
         HeadlessSessionFixture.Dispatch(() =>
         {
             var catalogue = Catalogue();
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             using var rig = Rig(catalogue, "overdrive", "namamp", "cab");
             rig.SelectNodeAt(1);
             var model = new AmpFxRigViewModel(rig, new RigBoardFaceplateUiPerfSmokeTests.SeededLibrary(40));
@@ -170,7 +170,7 @@ public sealed class RigAmpliTubeLayoutUiPerfSmokeTests
         HeadlessSessionFixture.Dispatch(() =>
         {
             var catalogue = Catalogue();
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             using var rig = Rig(catalogue, "overdrive");
             var model = new AmpFxRigViewModel(rig);
             Show(model, 1920, 1080, (window, view) =>
@@ -236,7 +236,7 @@ public sealed class RigAmpliTubeLayoutUiPerfSmokeTests
         HeadlessSessionFixture.Dispatch(() =>
         {
             var catalogue = Catalogue();
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             using var rig = Rig(catalogue, "overdrive", "splitter", "delay", "chorus", "reverb", "cab");
             var merger = rig.Nodes.First(n => n.IsMerger);
             if (lanes == 3) rig.RoutingSplit3Command.Execute(null);
@@ -315,7 +315,7 @@ public sealed class RigAmpliTubeLayoutUiPerfSmokeTests
         HeadlessSessionFixture.Dispatch(() =>
         {
             var catalogue = Catalogue();
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             using var rig = Rig(catalogue, "overdrive", "namamp", "cab", "micpos", "delay", "reverb");
             rig.SelectNodeAt(0);
             var model = new AmpFxRigViewModel(rig);

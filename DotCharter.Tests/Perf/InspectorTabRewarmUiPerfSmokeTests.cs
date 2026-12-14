@@ -1,10 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.UI.Views.Editor;
 using DotCharter.UI.Views.Editor.Inspector;
+using DotCharter.UI.Views.Editor.InspectorV3;
 using DotCharter.UI.Views.Shell;
 
 namespace DotCharter.Tests.Perf;
@@ -25,8 +27,13 @@ public sealed class InspectorTabRewarmUiPerfSmokeTests
     private const double W = 1200;
     private const double H = 820;
 
-    [Fact]
-    public Task AChangeBehindAHiddenTab_IsLaidOutInTheBackground_BeforeTheClick() =>
+    /// <summary>One row per v3 Mixer section: the EQ and Chart sound sections lay their parts out in columns, and a
+    /// column plan that measures at one width and arranges at another leaves their text stale after every rewarm.</summary>
+    [Theory]
+    [InlineData("V3MixerStemsBody")]
+    [InlineData("V3MixerEqBody")]
+    [InlineData("V3MixerChartBody")]
+    public Task AChangeBehindAHiddenTab_IsLaidOutInTheBackground_BeforeTheClick(string v3Section) =>
         HeadlessSessionFixture.Dispatch(() =>
         {
             var inspector = new InspectorView();
@@ -35,6 +42,15 @@ public sealed class InspectorTabRewarmUiPerfSmokeTests
             var panels = grid!.Children.OfType<Control>().ToList();
             for (var i = 1; i < panels.Count; i++) panels[i].IsVisible = false;
             Assert.Equal(panels.Count, inspector.TabRewarmers.Count);
+            // Each Mixer area shows ONE section, as in the app; with no view model every body would show at once.
+            // The Mixer tab builds only the chosen layout's tree (#1683): here the v3 area, as a v2 layout would.
+            var mixerTab = panels.Single(p => p.Name == "MixerTabPanel");
+            var mixerSlot = ((Panel)mixerTab).Children.OfType<InspectorLayoutSlot>().Single();
+            mixerSlot.ShowsV3 = true;
+            mixerSlot.EnsureBuilt();
+            var v3Bodies = Assert.IsType<InspectorV3MixerView>(mixerSlot.Child).Bodies;
+            foreach (var body in v3Bodies) body.IsVisible = body.Name == v3Section;
+            var v3Shown = v3Bodies.Single(b => b.IsVisible);
 
             var window = new Window { Width = W, Height = H, Content = inspector };
             window.Show();
@@ -51,12 +67,17 @@ public sealed class InspectorTabRewarmUiPerfSmokeTests
 
                 foreach (var tab in new Control[]
                          {
-                             panels.OfType<MixerInspectorView>().Single(),
-                             panels.OfType<SongInspectorView>().Single(),
+                             mixerTab,
+                             // the Song tab is its panel, around the slot that built the classic view.
+                             panels.OfType<Panel>().Single(p => p.Name == "SongTabPanel"),
                          })
                 {
                     // What a project switch does behind the hidden tab: content changes.
-                    var text = tab.GetVisualDescendants().OfType<TextBlock>()
+                    // In the Mixer, the change lands in the v3 section on show.
+                    var content = ReferenceEquals(tab, mixerTab) ? v3Shown
+                        : tab is Panel { Name: "SongTabPanel" } songTab ? songTab.GetLogicalDescendants().OfType<SongInspectorView>().Single() : tab;
+                    Assert.True(content == tab || content.IsVisible, $"the {content.GetType().Name} is not the mode its tab shows — the harness proves nothing");
+                    var text = content.GetVisualDescendants().OfType<TextBlock>()
                         .First(t => t.IsVisible && t.Bounds.Width > 0);
                     text.Text = new string('W', 60);
                     Assert.True(StaleNodes(tab).Count > 0,

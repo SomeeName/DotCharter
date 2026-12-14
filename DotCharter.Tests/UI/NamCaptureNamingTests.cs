@@ -1,5 +1,5 @@
 using DotCharter.Tone.Online.Tone3000;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 
 namespace DotCharter.Tests.UI;
 

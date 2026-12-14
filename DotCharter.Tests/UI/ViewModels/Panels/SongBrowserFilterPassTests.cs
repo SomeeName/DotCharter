@@ -6,6 +6,7 @@ using DotCharter.UI.ViewModels.Panels;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Session;
 using DotCharter.Presentation.Shared.Library;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Panels;
 
@@ -907,7 +908,7 @@ public sealed class SongBrowserFilterPassTests
             var selection = new SelectionService();
             var editor = new ChartEditorViewModel(
                 state, transport, new HistoryService(logger), selection,
-                new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
             Vm = new SongBrowserViewModel(
                 new FakeFileStorageService(), config, Library, logger,

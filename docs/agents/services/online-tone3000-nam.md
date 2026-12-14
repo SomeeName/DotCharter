@@ -132,7 +132,7 @@ The designer never sees a PATH: the validator resolves an id to the file name an
   and downloading the A1 file after an A2 search would make the filter look
   inert. The rule itself is `Tone3000ModelPicker.Pick` (DotCharter.Tone) since
   2026-09-26, shared with the AI designer's capture search
-  (`Ai/NamCaptureSource.cs`, see [ai.md](ai.md)).
+  (`DotCharter.Tone.Ai/NamCaptureSource.cs`, see [ai.md](ai.md)).
   **Response shape** (`PaginatedResponse<Tone[]>`): the list is under `data`;
   a tone carries `gear` (not `gear_type`), `format` (a scalar, not a list),
   `sizes`, `downloads_count`, and its architecture ONLY as the per-architecture
@@ -215,7 +215,7 @@ The designer never sees a PATH: the validator resolves an id to the file name an
   resolves the ext via `NamCaptureIndex.ExtensionFor`
   (`NormalizeFormat(nam/aidax/ir)` → else the `modelUrl`'s own ext → else `.nam`;
   **never `.bin`**), and `NamCaptureLibrary.MigrateFileExtensions()` (called once
-  at startup in `App.axaml.cs`) repairs pre-fix files: rename to the correct ext
+  at startup in `AppStartupSequence.cs`) repairs pre-fix files: rename to the correct ext
   (manifest format, else a content sniff — `"architecture"`⇒nam, `"in_shape"`⇒
   aidax) + rewrite the sidecar, idempotent + throw-free, case-only renames via a
   temp step. `Tone3000Json` probes several license key spellings so the chip/

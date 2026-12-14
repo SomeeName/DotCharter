@@ -6,14 +6,14 @@ namespace DotCharter.Tests.Presentation.Dialogs;
 
 /// <summary>
 ///     Tempo map ▸ Start &amp; end… (#494): the five edge operations are ONE dialog. The choice picks the
-///     operation; Apply calls the same <c>IChartMaintenanceService</c> member the five dialogs did.
+///     operation; Apply calls the same <c>ITestMaintenance</c> member the five dialogs did.
 /// </summary>
 public sealed class StartEndDialogTests
 {
     private static (TempoMapOperationViewModel Vm, RecordingProxy Recorder) Open(TempoMapOperation operation)
     {
-        var (maintenance, recorder) = RecordingProxy.Create<IChartMaintenanceService>();
-        var vm = new TempoMapOperationViewModel(maintenance, new FakeConfigurationService(), FakeLocalization.English(),
+        var (maintenance, recorder) = RecordingProxy.Create<ITestMaintenance>();
+        var vm = new TempoMapOperationViewModel(maintenance, new ProjectState(), new FakeConfigurationService(), FakeLocalization.English(),
             new FakeAppLogger());
         vm.Configure(new TempoMapOperationRequest(operation));
         return (vm, recorder);
@@ -23,9 +23,9 @@ public sealed class StartEndDialogTests
         [.. Enum.GetValues<TempoMapOperation>().Where(o => o != TempoMapOperation.InsertMeasuresAtPlayhead)];
 
     [Fact]
-    public void The_choice_lists_all_five_operations_and_starts_on_the_one_it_was_opened_for()
+    public void The_choice_lists_all_six_operations_and_starts_on_the_one_it_was_opened_for()
     {
-        Assert.Equal(5, EdgeOperations.Length);
+        Assert.Equal(6, EdgeOperations.Length);
         foreach (var operation in EdgeOperations)
         {
             var (vm, _) = Open(operation);
@@ -43,6 +43,7 @@ public sealed class StartEndDialogTests
     [InlineData(TempoMapOperation.AddSilenceAtEnd, "AddSilenceAtEndAsync(2.5)")]
     [InlineData(TempoMapOperation.AddMeasuresAtStart, "AddMeasuresAtStart(3)")]
     [InlineData(TempoMapOperation.AddMeasuresAtEnd, "AddMeasuresAtEnd(3)")]
+    [InlineData(TempoMapOperation.PutFirstBeatAt, "PutFirstBeatAtAsync(2.5)")]
     public void Picking_an_operation_in_the_open_dialog_and_applying_runs_that_operation(TempoMapOperation picked, string call)
     {
         // Opened on the first operation, as the menu row does; the user then picks another.
@@ -119,5 +120,28 @@ public sealed class StartEndDialogTests
         Assert.Equal("0", vm.FormatString);
         Assert.Equal(FakeLocalization.English()["Dialog_TempoMap_MeasureCount_Label"], vm.Label);
         Assert.NotEqual(subtitle, vm.Subtitle);
+    }
+
+    /// <summary>#1456: Put the first beat at starts on the default start silence, where a new
+    /// project's first beat lands, in seconds.</summary>
+    [Fact]
+    public void Put_the_first_beat_at_starts_on_the_default_start_silence()
+    {
+        var config = new FakeConfigurationService();
+        config.LoadAppConfig().LeadingSilenceSeconds = 10;
+        var (maintenance, recorder) = RecordingProxy.Create<ITestMaintenance>();
+        var vm = new TempoMapOperationViewModel(maintenance, new ProjectState(), config, FakeLocalization.English(), new FakeAppLogger());
+        vm.Configure(new TempoMapOperationRequest(TempoMapOperation.PutFirstBeatAt));
+        var english = FakeLocalization.English();
+
+        Assert.Equal(TempoMapOperation.PutFirstBeatAt, vm.SelectedChoice!.Operation);
+        Assert.Equal(english["Dialog_TempoMap_PutFirstBeatAt_Title"], vm.SelectedChoice.Label);
+        Assert.Equal(english["Dialog_TempoMap_PutFirstBeatAt_Subtitle"], vm.Subtitle);
+        Assert.Equal(english["Dialog_TempoMap_FirstBeatSeconds_Label"], vm.Label);
+        Assert.Equal((10d, 0d, 600d, "0.###"), (vm.Value, vm.Minimum, vm.Maximum, vm.FormatString));
+
+        vm.ApplyCommand.Execute(null);
+
+        Assert.Equal(["PutFirstBeatAtAsync(10)"], recorder.Calls);
     }
 }

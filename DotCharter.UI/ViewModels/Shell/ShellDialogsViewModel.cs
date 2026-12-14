@@ -46,17 +46,16 @@ public sealed partial class ShellDialogsViewModel : ViewModelBase, IFhpEditLaunc
         IPlaybackTransport playback,
         ChartIssuesDoor issuesDoor,
         SelectionEditsViewModel selectionEdits,
-        InlineEditViewModel inlineEdit)
+        InlineEditViewModel inlineEdit, DotCharter.Presentation.Screens.Editor.ConvertTuningMenu convertTuning)
     {
         _projectState = projectState;
         _chartEditor = chartEditor;
         _hostedDialogs = hostedDialogs;
         _latencyCalibration = latencyCalibration;
-        _logger = logger;
-        _localization = localization;
+        (_logger, _localization) = (logger, localization);
         _playback = playback;
         _issuesDoor = issuesDoor;
-        SelectionEdits = selectionEdits;
+        (SelectionEdits, ConvertTuning) = (selectionEdits, convertTuning);
         InlineEdit = inlineEdit;
         inlineEdit.OpenEventDialog = request => OpenEvent(request.TimeMs, request.Target, request.SectionName);
     }
@@ -69,6 +68,9 @@ public sealed partial class ShellDialogsViewModel : ViewModelBase, IFhpEditLaunc
 
     /// <summary>The timeline's in-place fret-hand position and section editors (bound by the overlay over the timeline).</summary>
     public InlineEditViewModel InlineEdit { get; }
+
+    /// <summary>Arrangements ▸ Convert tuning: a copy of the arrangement in another tuning or string count.</summary>
+    public DotCharter.Presentation.Screens.Editor.ConvertTuningMenu ConvertTuning { get; }
 
 
     /// <summary>Edit ▸ Paste special, from the menu, the palette and its keybind.</summary>
@@ -117,6 +119,10 @@ public sealed partial class ShellDialogsViewModel : ViewModelBase, IFhpEditLaunc
     internal void OpenEvent(double timeMs, Arrangement? arrangement, string? sectionName) =>
         Launch(() => _hostedDialogs.ShowAsync(new EventRequest(timeMs, arrangement, sectionName)), "event");
 
+    /// <summary>The Phrases row's "More…": the event dialog with no section repeated and the phrase name focused.</summary>
+    internal void OpenPhraseEvent(double timeMs, Arrangement? arrangement) =>
+        Launch(() => _hostedDialogs.ShowAsync(new EventRequest(timeMs, arrangement, FromPhrasesRow: true)), "event (phrase)");
+
     /// <summary>
     ///     The fret-hand position editor ON the timeline row of <paramref name="viewport" />; the dialog when that
     ///     timeline cannot host it (another timeline's click, or none on screen).
@@ -138,6 +144,28 @@ public sealed partial class ShellDialogsViewModel : ViewModelBase, IFhpEditLaunc
     {
         if (InlineEdit.Hosts(viewport)) InlineEdit.ShowSection(timeMs, arrangement);
         else OpenEvent(timeMs, arrangement);
+    }
+
+    /// <summary>
+    ///     Place section / Place phrase at the playhead; the status line says why when there is no arrangement or no
+    ///     beat grid to put it on.
+    /// </summary>
+    internal void PlaceMarkerAtPlayhead(PlaceMarkerKind kind) => PlaceMarkerAt(kind, _projectState.CurrentTimeMs, null);
+
+    /// <summary>
+    ///     The Place dialog for <paramref name="timeMs" />, snapped to the grid, of <paramref name="arrangement" /> (the
+    ///     active one when null): the keys pass the playhead, the Phrases row's menu the clicked spot.
+    /// </summary>
+    internal void PlaceMarkerAt(PlaceMarkerKind kind, double timeMs, Arrangement? arrangement)
+    {
+        if (PlaceMarkerViewModel.UnplaceableReason(arrangement ?? _chartEditor.ActiveArrangement, _chartEditor.Beats) is { } reason)
+        {
+            _projectState.SetMessage(_localization[reason]);
+            _logger.Info(AppLogCategory.Events, $"Place {kind} not opened: {reason}.");
+            return;
+        }
+
+        Launch(() => _hostedDialogs.ShowAsync(new PlaceMarkerRequest(kind, timeMs, arrangement)), $"place {kind}");
     }
 
     /// <summary>The beat editor on the grid's beat at <paramref name="index" />.</summary>
@@ -438,7 +466,7 @@ public sealed partial class ShellDialogsViewModel : ViewModelBase, IFhpEditLaunc
         Launch(() => _hostedDialogs.ShowAsync<IAlignToRecordingScreen, bool>(), "align to recording");
     }
 
-    /// <summary>Tempo map ▸ Start &amp; end…: the one dialog over the five operations below, opened on the first.</summary>
+    /// <summary>Tempo map ▸ Start &amp; end…: the one dialog over the six operations below, opened on the first.</summary>
     [RelayCommand]
     private void OpenStartEndDialog() => ShowTempoMapOperation(TempoMapOperation.DefaultStartSilence);
 
@@ -460,6 +488,35 @@ public sealed partial class ShellDialogsViewModel : ViewModelBase, IFhpEditLaunc
     /// <summary>Tempo map ▸ Insert measures at playhead…: the dialog alone, on that verb.</summary>
     [RelayCommand]
     private void OpenInsertMeasuresAtPlayheadDialog() => ShowTempoMapOperation(TempoMapOperation.InsertMeasuresAtPlayhead);
+
+    /// <summary>
+    ///     Tempo map ▸ Tempo ramp…, the timeline's right-click and its keybind: the dialog on the selected notes' beats,
+    ///     or on the playhead's measure when nothing is selected. A locked beat map says so instead.
+    /// </summary>
+    [RelayCommand]
+    private void OpenTempoRampDialog()
+    {
+        var project = _projectState.ActiveProject;
+        if (project == null) return;
+        if (project.IsBeatMapLocked)
+        {
+            _projectState.SetMessage(_localization["Status_BeatMapLocked"]);
+            return;
+        }
+
+        var beats = project.Beats;
+        var (startMs, endMs) = TempoScaleCoordinator.SelectionTimeRange(_chartEditor.Selection, beats);
+        if (startMs < 0) startMs = endMs = _projectState.CurrentTimeMs;
+        if (TempoRampEdit.RangeAround(beats, startMs, endMs) is not { } range) return;
+        if (TempoRampEdit.MeasureAndBeatOf(beats, range.Start) is not { } start ||
+            TempoRampEdit.MeasureAndBeatOf(beats, range.End) is not { } end)
+        {
+            start = (1, 1);
+            end = (2, 1);
+        }
+
+        Launch(() => _hostedDialogs.ShowAsync(new TempoRampRequest(start.Measure, start.Beat, end.Measure, end.Beat)), "tempo ramp");
+    }
 
     /// <summary>Tempo map ▸ Sync arrangements.</summary>
     [RelayCommand]

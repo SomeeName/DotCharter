@@ -66,7 +66,7 @@ public sealed class PlayOnlyExportGuardCoverageTests
     {
         var root = TestPaths.RepoRoot();
         var missing = GuardedEntryPoints
-            .Where(e => !SourceText.StripComments(File.ReadAllText(Path.Combine(root, e.Source))).Contains(e.Token))
+            .Where(e => !SourceText.StripComments(RepoSnapshot.ReadAllText(Path.Combine(root, e.Source))).Contains(e.Token))
             .Select(e => $"{e.What}: {e.Source} no longer contains '{e.Token}'")
             .ToList();
 
@@ -91,9 +91,9 @@ public sealed class PlayOnlyExportGuardCoverageTests
         Assert.Contains("GpExporter", exporterTypes);
         Assert.Contains("RocksmithPackageBuilder", exporterTypes);
 
-        var sources = Directory.EnumerateFiles(services, "*.cs", SearchOption.AllDirectories)
+        var sources = RepoSnapshot.EnumerateFiles(services, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
-            .Select(f => (Path: Path.GetFullPath(f), Text: File.ReadAllText(f)))
+            .Select(f => (Path: Path.GetFullPath(f), Text: RepoSnapshot.ReadAllText(f)))
             .ToList();
 
         var unguarded = new List<string>();
@@ -124,10 +124,10 @@ public sealed class PlayOnlyExportGuardCoverageTests
         var unguarded = new List<string>();
         foreach (var project in new[] { "DotCharter.UI", "DotCharter.Presentation" })
         {
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")) continue;
-                foreach (Match m in command.Matches(SourceText.StripComments(File.ReadAllText(file))))
+                foreach (Match m in command.Matches(SourceText.StripComments(RepoSnapshot.ReadAllText(file))))
                 {
                     var name = m.Groups["name"].Value;
                     found.Add(name);

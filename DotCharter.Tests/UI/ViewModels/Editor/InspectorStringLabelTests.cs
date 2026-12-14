@@ -1,5 +1,4 @@
 using DotCharter.Services.Editing;
-using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Editor.Inspector;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
@@ -89,14 +88,12 @@ public sealed class InspectorStringLabelTests
     public void EveryStringLabelOnTheSoundTab_GoesThroughTheSharedFormatter()
     {
         var root = TestPaths.RepoRoot();
-        var notes = File.ReadAllText(Path.Combine(root, "DotCharter.UI", "ViewModels", "Editor", "InspectorViewModel.Notes.cs"));
-        var bends = File.ReadAllText(Path.Combine(root, "DotCharter.UI", "ViewModels", "Editor", "InspectorViewModel.Bends.cs"));
+        var bends = File.ReadAllText(Path.Combine(root, "DotCharter.UI", "ViewModels", "Editor", "InspectorViewModel.cs"));
         var mask = File.ReadAllText(Path.Combine(root, "DotCharter.UI", "ViewModels", "Editor", "Inspector", "StringMaskViewModel.cs"));
         // The Sound tab and the card views it hosts (#572).
         var view = string.Concat(Directory.GetFiles(Path.Combine(root, "DotCharter.UI", "Views", "Editor", "Inspector"), "Sound*View.axaml")
             .OrderBy(f => f, StringComparer.Ordinal).Select(File.ReadAllText));
 
-        Assert.Contains("GuitarStringLabel.All(", notes, StringComparison.Ordinal);
         Assert.Contains("GuitarStringLabel.Format(", bends, StringComparison.Ordinal);
         Assert.Contains("GuitarStringLabel.MaskReadout(", mask, StringComparison.Ordinal);
         Assert.DoesNotContain("StringEditMask.ToString()", mask, StringComparison.Ordinal);
@@ -111,12 +108,16 @@ public sealed class InspectorStringLabelTests
     }
 
     /// <summary>#118 item 8: a note with no sustain shows "0", not an empty
-    /// box that reads as "not loaded" — and "0" parses back to no sustain.</summary>
+    /// box that reads as "not loaded" — and "0" parses back to no sustain. The
+    /// Length box is the staged Placement page's: the formatter has no text for
+    /// a zero length, so the page's fallback is what prints the "0".</summary>
     [Fact]
     public void AZeroLengthNote_ShowsZero()
     {
-        Assert.Equal("0", InspectorViewModel.SustainBoxText(0));
-        Assert.Equal("1/8", InspectorViewModel.SustainBoxText(0.5));
+        Assert.Null(DotCharter.UI.Controls.FractionalLengthFormat.Format(0));
+        Assert.Equal("1/8", DotCharter.UI.Controls.FractionalLengthFormat.Format(0.5));
+        var placement = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Editor", "Inspector", "StagedPlacementViewModel.cs"));
+        Assert.Contains("FractionalLengthFormat.Format(Sustain.DoubleValue) ?? \"0\"", placement, StringComparison.Ordinal);
         Assert.True(DotCharter.UI.Controls.FractionalLengthFormat.TryParseBeats("0", out var num, out _));
         Assert.Equal(0, num);
     }

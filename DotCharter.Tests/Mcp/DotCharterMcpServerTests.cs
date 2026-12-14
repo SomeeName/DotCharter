@@ -11,13 +11,8 @@ namespace DotCharter.Tests.Mcp;
 /// </summary>
 public sealed class DotCharterMcpServerTests
 {
-    private static readonly string[] PinnedTools =
-    [
-        "get_project", "get_beats", "get_structure", "get_sounds", "get_chord_templates", "get_anchors", "get_hand_shapes",
-        "get_findings", "get_tones", "get_tone", "get_gear_catalog", "get_tone_slots", "list_proposals", "propose_anchors",
-        "propose_fingering", "propose_chord_names", "propose_structure", "propose_tone", "propose_tone_edit", "propose_tone_rename",
-        "propose_tone_delete", "propose_tone_slots", "withdraw_proposal"
-    ];
+    /// <summary>Every tool name in list order, from the per-group pin files (<see cref="McpToolPins" />).</summary>
+    internal static readonly string[] PinnedTools = [.. McpToolPins.Tools.Select(t => t.Name)];
 
     private static readonly int[] PowerC = [-1, 3, 5, 5, -1, -1];
     private static readonly int[] PowerG = [3, 5, 5, -1, -1, -1];
@@ -30,10 +25,15 @@ public sealed class DotCharterMcpServerTests
         var tools = await rig.Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(PinnedTools, tools.Select(t => t.Name));
+        foreach (var group in McpToolPins.Groups)
+            Assert.Equal(group.Tools.Select(t => t.Name), rig.Server.ToolGroups.Where(g => g.Group == group.Name).Select(g => g.Tool));
+        Assert.Equal(McpToolPins.Groups.Select(g => g.Name + ".txt").Order(StringComparer.Ordinal),
+            Directory.GetFiles(McpToolPins.Folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        var readOnly = McpToolPins.Tools.ToDictionary(t => t.Name, t => t.ReadOnly);
         foreach (var tool in tools.Select(t => t.ProtocolTool))
         {
-            Assert.Equal(tool.Name.StartsWith("get_", StringComparison.Ordinal) || tool.Name == "list_proposals",
-                tool.Annotations?.ReadOnlyHint);
+            Assert.Equal(readOnly[tool.Name], tool.Annotations?.ReadOnlyHint);
+            if (tool.Name.Split('_')[0] is "propose" or "export" or "set") Assert.False(readOnly[tool.Name], tool.Name);
             Assert.Equal("object", tool.InputSchema.GetProperty("type").GetString());
             Assert.False(tool.InputSchema.GetProperty("additionalProperties").GetBoolean(), tool.Name);
         }
@@ -106,7 +106,7 @@ public sealed class DotCharterMcpServerTests
     }
 
     [Fact]
-    public async Task Get_sounds_pages_past_the_cap_and_refuses_a_cursor_after_an_edit()
+    public async Task Get_sounds_pages_past_the_cap_and_refuses_a_cursor_after_an_edit_inside_its_page()
     {
         var fixture = new ChartProposalFixture();
         for (var i = 0; i < 1100; i++)
@@ -117,9 +117,12 @@ public sealed class DotCharterMcpServerTests
         var first = await rig.ReadAsync("get_sounds", args);
         var second = await rig.ReadAsync("get_sounds", new { args.arrangement, args.arrangementName, cursor = first.GetProperty("nextCursor").GetString() });
 
+        // The fixture's own 20 sounds come first; the page ends at the item cap or the byte budget, whichever is first.
+        var firstCount = first.GetProperty("sounds").GetArrayLength();
         Assert.Equal(1120, first.GetProperty("total").GetInt32());
-        Assert.Equal(500, first.GetProperty("sounds").GetArrayLength());
-        Assert.Equal(500, second.GetProperty("sounds").GetArrayLength());
+        Assert.InRange(firstCount, 100, McpPaging.MaxSounds);
+        Assert.InRange(second.GetProperty("sounds").GetArrayLength(), 100, McpPaging.MaxSounds);
+        fixture.Level.Notes.Single(n => n.Position == new FractionalPosition(28, new Fraction(firstCount - 20 + 1, 1100))).Fret = 2;
         fixture.Arrangement.MarkEdited();
         var (text, isError) = await rig.CallAsync("get_sounds",
             new { args.arrangement, args.arrangementName, cursor = second.GetProperty("nextCursor").GetString() });
@@ -139,7 +142,7 @@ public sealed class DotCharterMcpServerTests
 
         var c5 = Assert.Single(templates.GetProperty("templates").EnumerateArray());
         Assert.Equal("C5", c5.GetProperty("name").GetString());
-        Assert.Equal(6, c5.GetProperty("useCount").GetInt32());
+        Assert.Equal(7, c5.GetProperty("useCount").GetInt32());
         Assert.Equal([5, 3, 3, 1], anchors.GetProperty("anchors").EnumerateArray().Select(a => a.GetProperty("fret").GetInt32()));
         var shape = Assert.Single(shapes.GetProperty("handShapes").EnumerateArray());
         Assert.Equal("3.1", shape.GetProperty("start").GetProperty("at").GetString());
@@ -169,9 +172,10 @@ public sealed class DotCharterMcpServerTests
         await using var rig = await McpTestRig.StartAsync();
         rig.Chart.Project = null;
 
-        foreach (var (tool, args) in MinimalCalls())
+        // The pins mark the tools that read no chart (ping, the operation list, the finding codes, the riff library...) or
+        // work on a scratch, which is its own copy.
+        foreach (var (tool, args) in MinimalCalls(needsChart: true))
         {
-            if (tool == "withdraw_proposal") continue;
             var (text, isError) = await rig.CallAsync(tool, args);
             Assert.True(isError, tool);
             Assert.Contains("no chart is open", text, StringComparison.Ordinal);
@@ -257,6 +261,145 @@ public sealed class DotCharterMcpServerTests
     }
 
     [Fact]
+    public async Task Propose_steps_holds_a_copy_of_structure_and_refuses_a_stale_project_or_a_bad_target()
+    {
+        var fixture = new ChartProposalFixture();
+        var bass = new Arrangement { Name = "Bass", Tuning = ["E", "A", "D", "G"] };
+        var level = new ChartLevel();
+        for (var beat = 16; beat < 32; beat += 2) level.Notes.Add(new GuitarNote { Position = new FractionalPosition(beat), StringIndex = 0, Fret = 3 });
+        level.Anchors.Add(new FretAnchor(new FractionalPosition(0), 1, 4));
+        level.Anchors.Add(new FretAnchor(new FractionalPosition(16), 1, 4));
+        bass.Levels.Add(level);
+        fixture.Project.Arrangements.Add(bass);
+        fixture.Project.MarkEdited();
+        await using var rig = await McpTestRig.StartAsync(fixture);
+        var revision = (await rig.ReadAsync("get_project")).GetProperty("projectRevision").GetInt64();
+        static object Steps(long quoted, string toName) => new
+        {
+            projectRevision = quoted,
+            steps = new[] { new { op = "copyStructure", from = new { arrangement = 0, arrangementName = "Lead" }, to = new { arrangement = 1, arrangementName = toName } } }
+        };
+
+        var held = await rig.ReadAsync("propose_steps", Steps(revision, "Bass"));
+        var stale = await rig.ReadAsync("propose_steps", Steps(revision + 1, "Bass"));
+        var wrong = await rig.ReadAsync("propose_steps", Steps(revision, "Rhythm"));
+        var (unknown, isError) = await rig.CallAsync("propose_steps", new { projectRevision = revision, steps = new[] { new { op = "deleteEverything", from = new { arrangement = 0, arrangementName = "Lead" }, to = new { arrangement = 1, arrangementName = "Bass" } } } });
+
+        Assert.True(held.GetProperty("status").GetString() == "held", held.ToString());
+        var listed = (await rig.ReadAsync("list_proposals")).GetProperty("proposals").EnumerateArray().Single();
+        Assert.Equal("steps", held.GetProperty("kind").GetString());
+        Assert.Equal(ChartProposalRejectionCodes.StaleRevision, Rejection(stale, null));
+        Assert.Equal(ChartProposalRejectionCodes.UnknownArrangement, Rejection(wrong, null));
+        Assert.True(isError, unknown);
+        Assert.StartsWith("malformed arguments", unknown, StringComparison.Ordinal);
+        Assert.Equal("steps", listed.GetProperty("kind").GetString());
+        Assert.False(listed.TryGetProperty("arrangement", out _));
+        var proposal = Assert.Single(rig.Fixture.Host.List(ChartProposalFixture.Client));
+        Assert.Equal(fixture.Project.GetRevision(), proposal.Operations!.ProjectRevision);
+        Assert.Empty(bass.EventPoints);
+    }
+
+    [Fact]
+    public async Task Tempo_map_steps_are_read_and_proposed_and_a_field_of_another_step_is_refused()
+    {
+        var fixture = new ChartProposalFixture();
+        foreach (var beat in fixture.Project.Beats) beat.Time += 2000;
+        fixture.Project.Chart.MainAudioOffsetAdded = 1940;
+        await using var rig = await McpTestRig.StartAsync(fixture);
+        var project = await rig.ReadAsync("get_project");
+        var revision = project.GetProperty("projectRevision").GetInt64();
+
+        var held = await rig.ReadAsync("propose_steps", new
+        {
+            projectRevision = revision,
+            steps = new object[]
+            {
+                new { op = "addMeasures", count = 1, atStart = true },
+                new { op = "moveGrid", firstMeasureAtMs = 1000.0 }
+            }
+        });
+        var slow = await rig.ReadAsync("propose_steps", new { projectRevision = revision, steps = new[] { new { op = "setTempo", fromMeasure = 1, toMeasure = 1, bpm = 12.0 } } });
+        var early = await rig.ReadAsync("propose_steps", new { projectRevision = revision, steps = new[] { new { op = "moveGrid", offsetMs = -3000.0 } } });
+        var (mixed, isError) = await rig.CallAsync("propose_steps", new { projectRevision = revision, steps = new[] { new { op = "moveGrid", offsetMs = 10.0, bpm = 90.0 } } });
+
+        Assert.Equal(1940, project.GetProperty("leadingSilenceMs").GetDouble());
+        Assert.Equal(2000, project.GetProperty("firstMeasureMs").GetDouble());
+        Assert.Equal(2000, project.GetProperty("firstNoteMs").GetDouble());
+        Assert.False(project.GetProperty("beatMapLocked").GetBoolean());
+        Assert.True(held.GetProperty("status").GetString() == "held", held.ToString());
+        Assert.Equal(ChartProposalRejectionCodes.BeforeZero, Rejection(early, null));
+        Assert.Equal(ChartProposalRejectionCodes.TempoRange, Rejection(slow, null));
+        Assert.True(isError, mixed);
+        Assert.Contains("takes only", mixed, StringComparison.Ordinal);
+        Assert.Equal(2000, fixture.Project.Beats[0].Time);
+    }
+
+    [Fact]
+    public async Task Fix_and_generator_steps_are_proposed_and_a_field_of_another_step_is_refused()
+    {
+        var fixture = new ChartProposalFixture();
+        CopyEditsStepProposalTests.MakeLeadClean(fixture);
+        await using var rig = await McpTestRig.StartAsync(fixture);
+        var revision = (await rig.ReadAsync("get_project")).GetProperty("projectRevision").GetInt64();
+        var lead = new { arrangement = 0, arrangementName = "Lead" };
+        var before = fixture.Snapshot();
+
+        var levels = await rig.ReadAsync("propose_steps", new
+        {
+            projectRevision = revision,
+            steps = new object[] { new { op = "generateHandShapes", arrangement = lead }, new { op = "generateLevels", arrangement = lead, count = 3 } }
+        });
+        var wrong = await rig.ReadAsync("propose_steps", new
+        {
+            projectRevision = revision,
+            steps = new[] { new { op = "exportFix", arrangement = new { arrangement = 0, arrangementName = "Bass" }, fix = "fillFhp" } }
+        });
+        var tooFew = await rig.ReadAsync("propose_steps", new { projectRevision = revision, steps = new[] { new { op = "generateLevels", arrangement = lead, count = 1 } } });
+        var (mixed, isError) = await rig.CallAsync("propose_steps", new { projectRevision = revision, steps = new[] { new { op = "generateFhp", arrangement = lead, count = 3 } } });
+        var (fix, fixError) = await rig.CallAsync("propose_steps", new { projectRevision = revision, steps = new[] { new { op = "fixChart", groups = "errors" } } });
+
+        Assert.True(levels.GetProperty("status").GetString() == "held", levels.ToString());
+        Assert.Equal(ChartProposalRejectionCodes.UnknownArrangement, Rejection(wrong, null));
+        Assert.Equal(ChartProposalRejectionCodes.Malformed, Rejection(tooFew, null));
+        Assert.True(isError, mixed);
+        Assert.Contains("takes only arrangement", mixed, StringComparison.Ordinal);
+        Assert.False(fixError, fix);
+        Assert.Equal(before, fixture.Snapshot());
+        Assert.Single(fixture.Arrangement.Levels);
+    }
+
+    [Fact]
+    public async Task Add_silence_is_proposed_as_a_first_step_only_within_the_menus_range_and_writes_nothing()
+    {
+        var fixture = new ChartProposalFixture();
+        await using var rig = await McpTestRig.StartAsync(fixture);
+        var revision = (await rig.ReadAsync("get_project")).GetProperty("projectRevision").GetInt64();
+        var beats = fixture.Project.Beats.Select(b => b.Time).ToList();
+
+        var held = await rig.ReadAsync("propose_steps", new
+        {
+            projectRevision = revision,
+            steps = new object[] { new { op = "addSilence", seconds = 11.0, atStart = true }, new { op = "moveGrid", firstMeasureAtMs = 10000.0 } }
+        });
+        var tooLong = await rig.ReadAsync("propose_steps", new { projectRevision = revision, steps = new[] { new { op = "addSilence", seconds = 601.0, atStart = true } } });
+        var second = await rig.ReadAsync("propose_steps", new
+        {
+            projectRevision = revision,
+            steps = new object[] { new { op = "addMeasures", count = 1, atStart = false }, new { op = "addSilence", seconds = 1.0, atStart = false } }
+        });
+        var (mixed, isError) = await rig.CallAsync("propose_steps", new { projectRevision = revision, steps = new[] { new { op = "addSilence", seconds = 1.0, atStart = true, count = 2 } } });
+
+        Assert.True(held.GetProperty("status").GetString() == "held", held.ToString());
+        Assert.Equal(ChartProposalRejectionCodes.SilenceRange, Rejection(tooLong, null));
+        Assert.Equal(ChartProposalRejectionCodes.StepFailed, Rejection(second, null));
+        Assert.True(isError, mixed);
+        Assert.Contains("takes only seconds, atStart", mixed, StringComparison.Ordinal);
+        Assert.Equal(beats, fixture.Project.Beats.Select(b => b.Time));
+        var steps = Assert.Single(rig.Fixture.Host.List(ChartProposalFixture.Client)).Operations!.Steps;
+        Assert.Equal(new AddSilenceStep(11, AtStart: true), steps[0]);
+    }
+
+    [Fact]
     public async Task A_proposal_that_misquotes_the_chart_comes_back_rejected_with_codes()
     {
         await using var rig = await McpTestRig.StartAsync();
@@ -313,30 +456,9 @@ public sealed class DotCharterMcpServerTests
         return args;
     }
 
-    private static IEnumerable<(string Tool, object? Args)> MinimalCalls()
-    {
-        var lead = new { arrangement = 0, arrangementName = "Lead" };
-        static object Propose(object extra) => JsonSerializer.Deserialize<Dictionary<string, object?>>(JsonSerializer.Serialize(extra))!
-            .Concat(new Dictionary<string, object?> { ["arrangement"] = 0, ["arrangementName"] = "Lead", ["revision"] = 0L })
-            .ToDictionary(kv => kv.Key, kv => kv.Value);
-
-        return
-        [
-            ("get_project", null), ("get_beats", lead), ("get_structure", lead), ("get_sounds", lead), ("get_chord_templates", lead),
-            ("get_anchors", lead), ("get_hand_shapes", lead), ("get_findings", lead),
-            ("get_tones", null), ("get_tone", new { key = "x" }), ("get_gear_catalog", null), ("get_tone_slots", lead), ("list_proposals", null),
-            ("propose_anchors", Propose(new { start = "1.1", anchors = Array.Empty<object>(), notes = Array.Empty<object>(), chords = Array.Empty<object>() })),
-            ("propose_fingering", Propose(new { chords = Array.Empty<object>() })),
-            ("propose_chord_names", Propose(new { chords = Array.Empty<object>() })),
-            ("propose_structure", Propose(new { changes = Array.Empty<object>() })),
-            ("propose_tone", new { key = "x", name = "x", volumeDb = -12, descriptors = Array.Empty<string>(), gear = Array.Empty<object>() }),
-            ("propose_tone_edit", new { key = "x", revision = 0 }),
-            ("propose_tone_rename", new { key = "x", revision = 0, newKey = "y" }),
-            ("propose_tone_delete", new { key = "x", revision = 0 }),
-            ("propose_tone_slots", Propose(new { a = "x" })),
-            ("withdraw_proposal", new { id = "x" })
-        ];
-    }
+    /// <summary>A minimal call of every tool (of those that need an open chart, with <paramref name="needsChart" />), in list order.</summary>
+    internal static IEnumerable<(string Tool, object? Args)> MinimalCalls(bool needsChart = false) =>
+        McpToolPins.Tools.Where(t => !needsChart || t.NeedsChart).Select(t => (t.Name, (object?)t.Args));
 
     [Fact]
     public async Task The_minimal_calls_cover_every_tool()

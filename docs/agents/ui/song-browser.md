@@ -291,7 +291,7 @@ rows (`Perf/SongLibrarySearchProfileUiPerfSmokeTests
 | `SongGroups` through `SyncWith` instead | 0.09 |
 | `SyncWith` removal diff / identical republish | 0.44 / 0.11 |
 
-- **`PlayModeViewModel.FrontDoor.cs`'s `SongGroups.Clear()` + N `Add()` is the
+- **`SongSelectViewModel.cs`'s `SongGroups.Clear()` + N `Add()` is the
   obvious clear-then-loop and it costs 0.42 ms.** `SongGroups` is also bound to
   nothing — it is the grouping AS DATA, and `Stamp` is what puts the headers on
   the rows — so the collection has no subscribers to notify. Converting it to
@@ -442,7 +442,7 @@ Everything else is the list.
   Clear plus an Add per item, and `LibraryScreen` rebuilt its list per event.
 - **No disk on the selection path:** the archive size (`FileInfo`) is read in a
   `Task.Run` and dropped if the selection moved on (`…TheArchiveSize_IsReadOffTheSelectionsThread`).
-- **Logged on the user's box** through `Views/Shell/SurfaceShowTiming`:
+- **Logged on the user's box** through `Diagnostics/SurfaceShowTiming`:
   `Surface 'Library (first show)'` / `'Library'` when the shell shows it
   (`MainWindowPrewarm`), and `Surface 'Library search (3 keys, 71 rows)'` /
   `'Song Library search (…)'` from `Views/Shell/SearchSettleTiming` — first

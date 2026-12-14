@@ -86,9 +86,15 @@ this behavior. Regression evidence lives in `StringLaneOrderTests`,
 
 - **The timeline has a LEFT GUTTER that labels its lanes
   (`Controls/TimelineGutterControl`, 0.51)** — a caption per ribbon row, a row
-  per string (identity tick + NOTE NAME + string number, `LOW`/`HIGH` on the
-  outer two), then `SHAPES` / `FHP` / `TIME` over the three bottom bands, then
-  the `SONG MAP` cell over the minimap. Built from
+  per string (identity tick + NOTE NAME with the string number small under it,
+  or beside it when the lane is too short), then `SHAPE` / `FHP` / `TIME` over
+  the three bottom bands, then the `MAP` cell over the minimap. The column is
+  narrow (`Controls/TimelineGutterMetrics.Width`, 56 px), so every row prints a
+  SHORT label (`Timeline_Gutter_Short_*`) and shows its full name as a tooltip
+  (`FullNameAt`); a label that still does not fit is drawn a half point smaller
+  at a time, never cut. `Perf/TimelineGutterWidthUiPerfSmokeTests` checks the
+  width and that every label fits at its normal size for 4, 6 and 8 strings (run
+  it in de-DE and ja-JP too; it is in the release's culture filter). Built from
   the owner's `Chart Timeline.reference.png` and, since the rebuild, from the
   SOURCE at `Chart Editor.dc.html`. Rules it carries:
   - **The three bottom captions (0.59) sit on the SAME numbers
@@ -148,7 +154,7 @@ this behavior. Regression evidence lives in `StringLaneOrderTests`,
   - **A string's colour is its IDENTITY, not its lane (#745).** Every surface
     that colours by string — gutter, lanes, notes, song map, phrase preview, chord
     box/diagram, inspector chips, the 3D highway — indexes the palette through
-    `DotCharter.Core/Utilities/StringColorSlots.For(index, count)` (via
+    `DotCharter.Core/Fretboard/StringColorSlots.For(index, count)` (via
     `ChartTheme.StringSlot`/`StringBrushFor`, `ChartRenderContext.StringColorFor`,
     `FretboardConstants.StringColorFor`): a 7-string's low E stays red and its low
     B is the `StringExtra` grey (#C8C8C8); an 8-string's low F# has its own token,
@@ -166,22 +172,25 @@ this behavior. Regression evidence lives in `StringLaneOrderTests`,
     which also fails if the strip comes back). `Border.RowsStrip` /
     `ToggleButton.RibbonRow` still exist in `EditorWorkspaceStyles.axaml`.
   - **The gutter column, the `SONG MAP` caption cell and `StackedTracksView`'s
-    per-row header are one number written THREE times (118, the design's own
-    width).** For the stacked row that is correctness — change one and its chart
+    per-row header all read ONE number, `TimelineGutterMetrics.Column`
+    (`x:Static`).** For the stacked row that is correctness — change one and its chart
     shows a different slice of the song at the same screen x. For the song map it
-    is the design's single unbroken left edge. The stacked header has three row chips: TONES (T),
-    SECTIONS (S), PHRASES (P), all inside that fixed width. Lyrics are song-wide and occupy only
+    is the design's single unbroken left edge. The stacked header holds the track name (tooltip: the
+    full name), a `⋯` button whose menu carries Make active / Show ghost / Send
+    selection here, and three row chips two to a line: TONES (T), SECTIONS (S),
+    PHRASES (P), all inside that fixed width. Lyrics are song-wide and occupy only
     the active timeline: `RibbonLaneRules.Compose` excludes lyrics on stacked renderers even when
     a saved per-track `RibbonVisibility.ShowLyrics` flag is on. The active lane menu keeps its toggle.
     `TheGutterColumn_TheSongMapCaption_AndTheStackedRowHeader_AreTheSameWidth`
     fails instead.
-  - **The minimap strip is `SONG MAP` + `4:12 · 84 BARS` (`Border.SongMapCaption`
-    + `TextBlock.SongMapFacts`, 52 px), and its SEEK HANDLERS live on the map's
+  - **The minimap strip is a short `MAP` + `4:12` (`Border.SongMapCaption`
+    + `TextBlock.SongMapFacts` bound to `SongMapDuration`, 52 px; the full name
+    and `4:12` / `84 BARS` are the cell's tooltip), and its SEEK HANDLERS live on the map's
     OWN border, never on the frame.** `MinimapDragController` maps a seek as
     `e.GetPosition(sender).X / sender.Bounds.Width` across the whole song, so on
-    the frame the caption's 118 px joins that denominator: every seek lands early
-    by 118/W of the song and the viewport rectangle draws 118 px right of the
-    click. Same class of fault as drawing the gutter inside the renderer.
+    the frame the caption's width joins that denominator: every seek lands early
+    by that share of the song and the viewport rectangle draws that far right of
+    the click. Same class of fault as drawing the gutter inside the renderer.
     `TheMinimapSeekHandlers_AreOnTheMapNotOnTheCaptionedStrip` pins it, and the
     seek maps against **`ProjectState.EffectiveTimelineLengthMs`, never the raw
     audio length** — a chart-only project (GP import, empty-project flow) has
@@ -287,6 +296,30 @@ this behavior. Regression evidence lives in `StringLaneOrderTests`,
       on `ChartProject.Showlights`, the list the Showlights dialog edits.
       Selection is `ISelectionService.SelectedShowlights`; Delete on the event
       rows removes it.
+    - **The TEMPO lane** (#1488, #1507) is its own row between the measure band
+      and the note lanes: 58 px open (`RibbonLayout.TempoLaneHeight`), a 22 px
+      strip closed that still holds the same "Tempo" chip
+      (`TempoStripHeight`). It is song-wide, so never on a stacked track;
+      open/closed is `RibbonVisibility.ShowTempoLane` (`AppConfig.RibbonShowTempoLane`).
+      The layout is the pure `Editing/Tempo/TempoLaneGeometry`, which
+      `Controls/Layers/TempoLaneLayer` draws and the pointer hit-tests, so a dot
+      is taken where it is seen. One scale for the whole song
+      (`TempoLaneGeometry.SongScaleOf`: the slowest to the fastest 1 % of
+      playing time, padded), cached per history revision in
+      `Editing/Tempo/TempoLane` so it holds still while scrolling and while a dot
+      is dragged. The curve keeps 7 px from the lane's edges; there is one dot per
+      tempo point (`Services/Editing/Tempo/TempoPoints`), labels are placed
+      clear of the chip, the line, the dots and each other, and there are no
+      scale numbers. Pointer (`Input/Tools/TempoLaneInteraction`, asked first by
+      `EventInteractionTool` for a press in the lane): the chip toggles the lane,
+      a dot drags its tempo (`TempoPointDragGesture`: live beats, anchors hold,
+      one undo step), a double-click or right-click on a dot opens the Beat
+      dialog; any other press in the lane is a beat press, so beat lines drag
+      there as on the bar row. There is no waveform picker over the highway.
+      Every tempo-point edit (the lane, the Beat dialog, MCP `setBeat`) is
+      `Services/Editing/Tempo/TempoLaneEdit`. Pinned by
+      `UI/Editing/Tempo/TempoLaneGeometryTests`,
+      `Perf/TempoLaneBeatDragUiPerfSmokeTests`, `TempoPointDragGestureTests`.
     - **The lane menu** is a right-click on the gutter (`TimelineGutterHost`'s
       `ContextFlyout`, a `PrewarmableFlyout` the shell prewarms;
       `Views/Editor/TimelineLaneMenuView`). It edits the same `RibbonVisibility`
@@ -352,6 +385,17 @@ this behavior. Regression evidence lives in `StringLaneOrderTests`,
     compact `17 · 120 · 3/4`. The sticky left-edge pill always carries number,
     tempo and meter. Two changes closer than one pill cannot both be drawn; the
     earlier keeps its place.
+    - **Beat tempo labels** (#1513, `BeatBpmLabelPolicy`, pure,
+      `UI/Rendering/BeatBpmLabelPolicyTests`): a small label with one decimal
+      (`183.1`, `184`) on every beat INSIDE a measure whose tempo differs from
+      the beat before it, like EOF, so a ramp or a beat-level step reads beat by
+      beat. They are placed after the pills and the sticky pill, and a label
+      that would touch any of them or the label before it is left out, so a
+      wide zoom falls back to the pills alone.
+    - **Hovering a beat line** in the bar row or the tempo lane draws a chip
+      `M12.3 · 172.3 BPM · 6/4` in the bar row (`Editing/Tempo/BeatLineHover`,
+      state on `TempoLane.HoverLine`, drawn by `BackgroundLayer`). A hovered
+      tempo dot wins; its own label already says it.
     - **The time SIGNATURE prints on a change, on the first pill and on the
       sticky pill** — not on every measure: a chart's meter is usually decided
       once, and repeating "4/4" on every pill is noise.

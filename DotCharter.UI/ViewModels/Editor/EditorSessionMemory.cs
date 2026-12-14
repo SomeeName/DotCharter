@@ -1,4 +1,4 @@
-// The editor's session switches - saved on change, restored by the TransportViewModel constructor so a restart brings the editor back as it was left.
+﻿// The editor's session switches - saved on change, restored by the TransportViewModel constructor so a restart brings the editor back as it was left.
 using DotCharter.UI.Constants;
 
 namespace DotCharter.UI.ViewModels.Editor;
@@ -33,8 +33,8 @@ internal sealed class EditorSessionMemory(IConfigurationService config)
     public void Restore(TransportViewModel t)
     {
         var s = config.LoadAppConfig().EditorSession ?? new EditorSessionConfig();
-        t.Volume = Math.Clamp(s.Volume, 0.0, 1.5);
-        t.SongVolume = Math.Clamp(s.SongVolume, 0.0, 1.5);
+        t.Volume = Math.Clamp(s.Volume, 0.0, 2.0);
+        t.SongVolume = Math.Clamp(s.SongVolume, 0.0, 2.0);
         t.InputVolume = Math.Clamp(s.InputVolume, 0.0, 2.0);
         t.MidiVolume = Math.Clamp(s.MidiVolume, 0.0, 2.0);
         t.MonitorVolume = Math.Clamp(s.MonitorVolume, 0.0, 1.5);

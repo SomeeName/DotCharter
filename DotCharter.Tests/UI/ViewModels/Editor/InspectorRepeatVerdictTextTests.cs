@@ -57,6 +57,8 @@ public sealed partial class InspectorRepeatVerdictTextTests
     [InlineData(RepeatChordReason.Repeat, "In game: compact repeat box (same chord as the strum before)")]
     [InlineData(RepeatChordReason.ForcedNoNotes, "In game: compact repeat box (No notes is on)")]
     [InlineData(RepeatChordReason.FirstChord, "In game: full chord box with its name (first chord in this level)")]
+    [InlineData(RepeatChordReason.SameGripOtherName,
+        "In game: full chord box with its name (same grip as the previous strum, but a chord template with another name)")]
     [InlineData(RepeatChordReason.SplitIntoNotes, "In game: single notes (Split notes is on)")]
     [InlineData(RepeatChordReason.LinkLanding, "In game: single notes (a linked note lands on it)")]
     [InlineData(RepeatChordReason.UnresolvedTemplate, "In game: not shown (no chord template and no notes)")]

@@ -104,12 +104,12 @@ public sealed class InspectorProblemCountTests
         var views = new[] { "DotCharter.UI", "DotCharter.Tone.UI" }
             .Select(p => Path.Combine(root, p, "Views"))
             .Where(Directory.Exists)
-            .SelectMany(d => Directory.EnumerateFiles(d, "*.axaml", SearchOption.AllDirectories))
+            .SelectMany(d => RepoSnapshot.EnumerateFiles(d, "*.axaml", SearchOption.AllDirectories))
             .ToList();
         Assert.True(views.Count > 50, $"only {views.Count} views found — the lint went blind.");
 
         var binders = views
-            .Where(f => Regex.IsMatch(StripComments(File.ReadAllText(f)), @"CheckExportReadinessCommand\b"))
+            .Where(f => Regex.IsMatch(StripComments(RepoSnapshot.ReadAllText(f)), @"CheckExportReadinessCommand\b"))
             .Select(Path.GetFileName)
             .ToList();
 
@@ -122,8 +122,8 @@ public sealed class InspectorProblemCountTests
     private static string SoundTabMarkup()
     {
         var dir = Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "Views", "Editor", "Inspector");
-        var view = File.ReadAllText(Path.Combine(dir, "SoundInspectorView.axaml"));
-        var parts = Directory.GetFiles(dir, "Sound*View.axaml").Where(f => !f.EndsWith("SoundInspectorView.axaml", StringComparison.Ordinal))
+        var view = RepoSnapshot.ReadAllText(Path.Combine(dir, "SoundInspectorView.axaml"));
+        var parts = RepoSnapshot.GetFiles(dir, "Sound*View.axaml").Where(f => !f.EndsWith("SoundInspectorView.axaml", StringComparison.Ordinal))
             .OrderBy(f => f, StringComparer.Ordinal).Select(File.ReadAllText).ToList();
         Assert.True(parts.Count >= 8, "the Sound tab's own views were not found — repoint this test.");
         return view + string.Concat(parts);

@@ -25,6 +25,9 @@ namespace DotCharter.UI.Views.Editor;
 /// </summary>
 public partial class ShapesPanelView : UserControl
 {
+    /// <summary>The inspector shows a v2 layout: the tab holds the v3 Chord area instead of the classic cards.</summary>
+    public static readonly StyledProperty<bool> ShowsV3Property = AvaloniaProperty.Register<ShapesPanelView, bool>(nameof(ShowsV3));
+
     private const string CardClass = "ShapeCard";
 
     private readonly EffectiveVisibilityWatcher _visibility;
@@ -49,6 +52,12 @@ public partial class ShapesPanelView : UserControl
         name.LostFocus += OnNameLostFocus;
     }
 
+    public bool ShowsV3
+    {
+        get => GetValue(ShowsV3Property);
+        set => SetValue(ShowsV3Property, value);
+    }
+
     internal ScrollViewer Scroll => _scroll;
 
     internal ShapeRowsList RowsList => _rows;
@@ -60,6 +69,19 @@ public partial class ShapesPanelView : UserControl
         base.OnAttachedToVisualTree(e);
         Subscribe(DataContext as IShapePanelScreen);
     }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != ShowsV3Property) return;
+        // only a v2 layout builds the v3 Chord area; Classic drops it again.
+        if (ShowsV3 && ShapesV3 is null) ShapesBody.Children.Insert(0, new InspectorV3.InspectorV3ShapesView { Name = "ShapesV3" });
+        else if (!ShowsV3 && ShapesV3 is { } v3) ShapesBody.Children.Remove(v3);
+        _cards.IsVisible = !ShowsV3;
+    }
+
+    /// <summary>The v3 Chord area, or null while the inspector shows Classic.</summary>
+    internal InspectorV3.InspectorV3ShapesView? ShapesV3 => ShapesBody.Children.OfType<InspectorV3.InspectorV3ShapesView>().FirstOrDefault();
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {

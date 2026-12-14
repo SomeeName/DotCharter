@@ -6,16 +6,19 @@ namespace DotCharter.Presentation.Screens.Settings;
 ///     A tab's settings compared against the values it last loaded or saved.
 ///     The set is explicit — a tab names each setting it tracks — so a status
 ///     field can never be counted as an edit.
+///     Baseline reads and writes are serialised: a tab's device probe can land on a
+///     pool thread under a host with no UI loop while Save rebaselines on another.
 /// </summary>
 public sealed class SettingsChangeSet
 {
     private readonly List<(string Key, Func<object?> Read)> _entries = [];
     private readonly Dictionary<string, object?> _baseline = new(StringComparer.Ordinal);
+    private readonly Lock _gate = new();
 
     public void Track(string key, Func<object?> read)
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
-        _entries.Add((key, read));
+        lock (_gate) _entries.Add((key, read));
     }
 
     /// <summary>Tracks each named public property of <paramref name="owner" /> as <c>prefix + name</c>,
@@ -45,27 +48,36 @@ public sealed class SettingsChangeSet
 
     public void Rebaseline()
     {
-        _baseline.Clear();
-        foreach (var (key, read) in _entries) _baseline[key] = read();
+        lock (_gate)
+        {
+            _baseline.Clear();
+            foreach (var (key, read) in _entries) _baseline[key] = read();
+        }
     }
 
     /// <summary>Takes one tracked setting's current value as its baseline and leaves every other one alone.</summary>
     public void Rebaseline(string key)
     {
-        foreach (var (tracked, read) in _entries)
+        lock (_gate)
         {
-            if (string.Equals(tracked, key, StringComparison.Ordinal))
-                _baseline[tracked] = read();
+            foreach (var (tracked, read) in _entries)
+            {
+                if (string.Equals(tracked, key, StringComparison.Ordinal))
+                    _baseline[tracked] = read();
+            }
         }
     }
 
     public IReadOnlyList<string> Differences()
     {
         var differing = new List<string>();
-        foreach (var (key, read) in _entries)
+        lock (_gate)
         {
-            if (_baseline.TryGetValue(key, out var saved) && !Equals(saved, read()))
-                differing.Add(key);
+            foreach (var (key, read) in _entries)
+            {
+                if (_baseline.TryGetValue(key, out var saved) && !Equals(saved, read()))
+                    differing.Add(key);
+            }
         }
 
         return differing;

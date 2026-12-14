@@ -40,6 +40,64 @@ public sealed class MergeTrainModuleTests : IDisposable
     public void TouchesViews_IsAnyAxamlOrViewsFolder(string paths, bool expected) =>
         Assert.Equal(expected.ToString(), Run($"Test-MergeTrainTouchesViews {PsArray(paths)}"));
 
+    /// <summary>(a) A test that ran in the recorded run and skips now makes the lane red, by name (#1855).</summary>
+    [Fact]
+    public void SkipRise_AKnownTestThatStartsSkipping_IsRedAndNamed()
+    {
+        var output = Run("""
+            $base = @{ gate = @{ Ran = @('A.One', 'A.Two'); Skipped = @('G.Gpu') } }
+            $now = @{ gate = @{ Ran = @('A.One'); Skipped = @('A.Two', 'G.Gpu') } }
+            $r = @(Test-MergeTrainSkipRise $now $base)
+            "$($r.Count)|$($r[0].Lane)|$($r[0].Risen -join ',')|$($r[0].New -join ',')"
+            """);
+        Assert.Equal("1|gate|A.Two|", output);
+    }
+
+    /// <summary>(b) A brand-new test that skips is a note, not red; a test skipping before and now is silent.</summary>
+    [Fact]
+    public void SkipRise_ANewTestThatSkips_IsOnlyANote()
+    {
+        var output = Run("""
+            $base = @{ gate = @{ Ran = @('A.One'); Skipped = @('G.Gpu') } }
+            $now = @{ gate = @{ Ran = @('A.One'); Skipped = @('G.Gpu', 'G.NewGpu') } }
+            $r = @(Test-MergeTrainSkipRise $now $base)
+            "$($r.Count)|$($r[0].Risen.Count)|$($r[0].New -join ',')"
+            """);
+        Assert.Equal("1|0|G.NewGpu", output);
+    }
+
+    /// <summary>(c) No baseline, a lane missing from it, or an old count-only file cannot rise.</summary>
+    [Fact]
+    public void SkipRise_MissingOrOldFormatBaseline_NeverRises()
+    {
+        var old = Path.Combine(_scratch, "old.json");
+        File.WriteAllText(old, "{\"gate\": 57, \"headless\": 3}");
+        var output = Run($$"""
+            $now = @{ gate = @{ Ran = @(); Skipped = @('A.Two') } }
+            $b1 = Read-MergeTrainSkipBaseline '{{old}}'
+            $b2 = Read-MergeTrainSkipBaseline '{{Path.Combine(_scratch, "none.json")}}'
+            "$($b1.Count)|$($b2.Count)|$(@(Test-MergeTrainSkipRise $now $b1).Count)|$(@(Test-MergeTrainSkipRise $now @{}).Count)|$(@(Test-MergeTrainSkipRise $now @{ release = @{ Ran = @('A.Two'); Skipped = @() } }).Count)"
+            """);
+        Assert.Equal("0|0|0|0|0", output);
+    }
+
+    /// <summary>The gate's outcome files feed the check, and the baseline survives a save and a read.</summary>
+    [Fact]
+    public void SkipNames_AreReadFromTheOutcomeFile_AndTheBaselineRoundTrips()
+    {
+        var outcomes = Path.Combine(_scratch, "gate.outcomes.txt");
+        File.WriteAllText(outcomes, "R\tA.One\nS\tA.Two\nR\tA.Three\n");
+        var baseline = Path.Combine(_scratch, "base.json");
+        var output = Run($$"""
+            $now = Get-MergeTrainSkipNames @('gate: 1 passed', '  outcomes: gate {{outcomes}}')
+            Save-MergeTrainSkipBaseline '{{baseline}}' @{} $now
+            $b = Read-MergeTrainSkipBaseline '{{baseline}}'
+            $now2 = @{ gate = @{ Ran = @('A.One'); Skipped = @('A.Three') } }
+            "$($now.gate.Ran -join ',')|$($now.gate.Skipped -join ',')|$($b.gate.Ran -join ',')|$(@(Test-MergeTrainSkipRise $now2 $b)[0].Risen -join ',')"
+            """);
+        Assert.Equal("A.One,A.Three|A.Two|A.One,A.Three|A.Three", output);
+    }
+
     /// <summary>
     ///     Only test hosts, and only inside THIS worktree: <c>train</c> must not
     ///     claim <c>train-20261006-021523</c> (another checkout) by prefix, and a
@@ -76,7 +134,7 @@ public sealed class MergeTrainModuleTests : IDisposable
             Assert.StartsWith("*", pattern);
             var name = pattern.TrimStart('*');
             Assert.True(
-                Directory.EnumerateFiles(testRoot, name + ".cs", SearchOption.AllDirectories).Any(),
+                RepoSnapshot.EnumerateFiles(testRoot, name + ".cs", SearchOption.AllDirectories).Any(),
                 $"MergeTrain.psm1's docs fast path names {pattern}, but DotCharter.Tests has no {name}.cs.");
         }
     }
@@ -353,8 +411,295 @@ public sealed class MergeTrainModuleTests : IDisposable
         Assert.DoesNotContain("if ($rebuild)", preflight);
     }
 
+    /// <summary>
+    ///     #1432, a load flake: a timing class that failed in the full run is re-run alone,
+    ///     passes, and the lane counts as green with the class logged as a flake (class and
+    ///     the first run's failure text).
+    /// </summary>
+    [Fact]
+    public void FlakeRetry_ALoadFlakeThatPassesAlone_IsGreenAndLoggedWithItsFailureText()
+    {
+        var output = RunGateShards("""
+            $first = @([pscustomobject]@{ Name = 'DotCharter.Tests.Audio.ClockTests.Tick_IsOnTime'; Class = 'DotCharter.Tests.Audio.ClockTests'; Message = 'Timed out after 5000 ms' })
+            $d = Get-FlakeRetryDecision $first ''
+            $v = Get-FlakeRetryVerdict $d.Classes $first @() @('DotCharter.Tests.Audio.ClockTests') 0
+            '{0}|{1}|{2}|{3}|{4}' -f $d.Action, ($d.Classes -join ','), $v.Passed, $v.Flakes[0].Class, $v.Flakes[0].Text
+            """);
+
+        Assert.Equal("Rerun|DotCharter.Tests.Audio.ClockTests|True|DotCharter.Tests.Audio.ClockTests|DotCharter.Tests.Audio.ClockTests.Tick_IsOnTime: Timed out after 5000 ms", output);
+    }
+
+    /// <summary>#1432: a class that fails again alone, reports nothing alone, or whose retry
+    /// process exits non-zero stays red.</summary>
+    [Theory]
+    [InlineData("@([pscustomobject]@{ Name = 'N.ClockTests.Tick'; Class = 'N.ClockTests'; Message = 'still late' })", "@('N.ClockTests')", 2, "False|failed again alone: N.ClockTests.Tick")]
+    [InlineData("@()", "@()", 0, "False|reported nothing alone: N.ClockTests")]
+    [InlineData("@()", "@('N.ClockTests')", 3, "False|the retry process exited 3")]
+    public void FlakeRetry_ARealFailure_StaysRed(string retryFailures, string ran, int exit, string expected)
+    {
+        var output = RunGateShards($$"""
+            $first = @([pscustomobject]@{ Name = 'N.ClockTests.Tick'; Class = 'N.ClockTests'; Message = 'late' })
+            $v = Get-FlakeRetryVerdict @('N.ClockTests') $first {{retryFailures}} {{ran}} {{exit}}
+            '{0}|{1}' -f $v.Passed, $v.Reason
+            """);
+
+        Assert.Equal(expected, output);
+    }
+
+    /// <summary>#1432: a lint or ratchet class reads source, not timing, so its failure is
+    /// never retried; a crashed lane and a broad failure are not retried either.</summary>
+    [Theory]
+    [InlineData("N.DocReferenceLintTests", "", "Stop|lint class(es) failed, never retried: N.DocReferenceLintTests")]
+    [InlineData("N.ServiceLocatorRatchetTests|N.SourceFileSizeBudgetTests", "", "Stop|lint class(es) failed, never retried: N.ServiceLocatorRatchetTests, N.SourceFileSizeBudgetTests")]
+    [InlineData("N.ClockTests", "shard 2 exit 7", "Stop|shard 2 exit 7")]
+    [InlineData("", "", "Stop|no failed case in the results - a crash or an empty run is not a flake")]
+    [InlineData("N.A1Tests|N.A2Tests|N.A3Tests|N.A4Tests|N.A5Tests|N.A6Tests|N.A7Tests|N.A8Tests|N.A9Tests|N.B1Tests|N.B2Tests", "", "Stop|11 classes failed, more than 10 - not a load flake")]
+    public void FlakeRetry_ALintFailureOrABlockedLane_IsNeverRetried(string classes, string blocked, string expected)
+    {
+        var failures = "@(" + string.Join(", ", classes.Split('|', StringSplitOptions.RemoveEmptyEntries)
+            .Select(c => $"[pscustomobject]@{{ Name = '{c}.Case'; Class = '{c}'; Message = 'm' }}")) + ")";
+        var output = RunGateShards($"$d = Get-FlakeRetryDecision {failures} '{blocked}'; '{{0}}|{{1}}' -f $d.Action, $d.Reason");
+
+        Assert.Equal(expected, output);
+    }
+
+    /// <summary>
+    ///     #1439 review: a failed lint next to timing failures kept the train from retrying the
+    ///     timing classes at all. Now only the lint is held back: the other classes get their one
+    ///     retry, and the lint is reported so the lane stays red.
+    /// </summary>
+    [Fact]
+    public void FlakeRetry_ALintNextToTimingFailures_StillRetriesTheTimingClasses()
+    {
+        var output = RunGateShards("""
+            $first = @(
+                [pscustomobject]@{ Name = 'N.McpPipeBridgeTests.A'; Class = 'N.McpPipeBridgeTests'; Message = 'timed out' },
+                [pscustomobject]@{ Name = 'N.McpPipeBridgeTests.B'; Class = 'N.McpPipeBridgeTests'; Message = 'timed out' },
+                [pscustomobject]@{ Name = 'N.ServiceLocatorRatchetTests.A'; Class = 'N.ServiceLocatorRatchetTests'; Message = 'new use' },
+                [pscustomobject]@{ Name = 'N.ClockTests.Tick'; Class = 'N.ClockTests'; Message = 'late' })
+            $d = Get-FlakeRetryDecision $first ''
+            '{0}|{1}|{2}|{3}' -f $d.Action, ($d.Classes -join ','), ($d.Lints -join ','), $d.Reason
+            """);
+
+        Assert.Equal("Rerun|N.ClockTests,N.McpPipeBridgeTests|N.ServiceLocatorRatchetTests|3 failure(s) in 2 class(es); "
+            + "lint class(es) failed, never retried: N.ServiceLocatorRatchetTests - the lane stays red", output);
+    }
+
+    /// <summary>#1439 review: Invoke-Gate keeps the lane red after a passing retry when a lint failed.</summary>
+    [Fact]
+    public void Script_AFailedLintKeepsTheLaneRedAfterAPassingRetry()
+    {
+        var gate = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "tools", "agent", "Invoke-Gate.ps1"));
+        var retry = gate[gate.IndexOf("function Invoke-LaneFlakeRetry", StringComparison.Ordinal)..gate.IndexOf("function Get-ShardBlockReason", StringComparison.Ordinal)];
+        var lintCheck = retry.IndexOf("if ($lints.Count -gt 0)", StringComparison.Ordinal);
+        Assert.True(lintCheck > retry.IndexOf("foreach ($f in $verdict.Flakes)", StringComparison.Ordinal), "the flakes must be logged before the lint check");
+        var lintBlock = retry[lintCheck..retry.IndexOf("\n    }", lintCheck, StringComparison.Ordinal)];
+        Assert.Contains("return $FirstExit", lintBlock);
+        Assert.DoesNotContain("return 0", lintBlock);
+    }
+
+    /// <summary>The lint patterns are the ONE list (#1432, and #1433's -Lints): each is a runner
+    /// filter (wildcard at the start) that names real classes, and a timing class is not a lint.
+    /// LintSetCoverageTests proves the list holds every class that reads repo files.</summary>
+    [Fact]
+    public void LintClassPatterns_EachMatchesARealClass_AndATimingClassIsNotALint()
+    {
+        var patterns = RunGateShards("(Get-LintClassPatterns) -join '|'").Split('|');
+        var testRoot = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tests");
+        var declared = RepoSnapshot.EnumerateFiles(testRoot, "*.cs", SearchOption.AllDirectories)
+            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(RepoSnapshot.ReadAllText(f), @"\bclass\s+(\w+)").Select(m => m.Groups[1].Value))
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.True(patterns.Length > 100, $"only {patterns.Length} lint patterns: the source-reading half (#1433) is missing.");
+        foreach (var pattern in patterns)
+        {
+            Assert.StartsWith("*", pattern);
+            Assert.Contains(declared, c => c.EndsWith(pattern.TrimStart('*'), StringComparison.Ordinal));
+        }
+
+        // ClosableProgressTests reads one source file but races threads: a timing class (#1439 review).
+        Assert.Equal("True|True|False|False|False", RunGateShards(
+            "'{0}|{1}|{2}|{3}|{4}' -f (Test-LintClassName 'DotCharter.Tests.Infrastructure.CommentHygieneTests'), (Test-LintClassName 'AssemblyLayeringTests'), " +
+            "(Test-LintClassName 'DotCharter.Tests.Audio.PlayheadClockTests'), (Test-LintClassName 'DotCharter.Tests.LintTests.Helpers'), " +
+            "(Test-LintClassName 'DotCharter.Tests.Presentation.ClosableProgressTests')"));
+    }
+
+    /// <summary>#1432: the train reads Invoke-Gate's flake lines into its summary and PR comment;
+    /// other output, a race re-run line included, is not a flake.</summary>
+    [Fact]
+    public void Flakes_AreReadFromInvokeGatesFlakeLines()
+    {
+        var output = Run("""
+            $lines = @('gate: 9 passed, 1 failed', '  gate flake retry: PASSED - 1 class(es) green alone', '  flake: gate N.ClockTests - N.ClockTests.Tick: Timed out', 'headless race re-run: PASSED on attempt 1', '  flake: release N.CorpusTests - N.CorpusTests.All: took 9 s')
+            (@(Get-MergeTrainFlakes $lines) | ForEach-Object { "$($_.Lane)/$($_.Class)/$($_.Text)" }) -join '|'
+            """);
+
+        Assert.Equal("gate/N.ClockTests/N.ClockTests.Tick: Timed out|release/N.CorpusTests/N.CorpusTests.All: took 9 s", output);
+    }
+
+    /// <summary>#1432: every lane the train runs goes through the retry, and the train asks for it.</summary>
+    [Fact]
+    public void Script_RunsEveryLaneWithTheFlakeRetry()
+    {
+        var root = TestPaths.RepoRoot();
+        var train = File.ReadAllText(Path.Combine(root, "tools", "agent", "Merge-Train.ps1"));
+        Assert.Contains("-RaceReruns $RaceReruns -FlakeRetry", train);
+        Assert.Contains("Get-MergeTrainFlakes @($gateOut)", train);
+
+        var gate = File.ReadAllText(Path.Combine(root, "tools", "agent", "Invoke-Gate.ps1"));
+        var complete = gate[gate.IndexOf("function Complete-GateShardedRun", StringComparison.Ordinal)..gate.IndexOf("function Invoke-LaneFlakeRetry", StringComparison.Ordinal)];
+        Assert.Equal(3, complete.Split("return Invoke-LaneFlakeRetry $label $trx $exit $blocked").Length - 1);
+        Assert.DoesNotContain("return $exit", complete);
+        Assert.Contains("$exit = Invoke-LaneFlakeRetry $Label $trx $exit $blocked", gate);
+        Assert.Contains("return Invoke-LaneFlakeRetry $Label $trx $exit $blocked", gate);
+    }
+
+    /// <summary>#1433: the train runs the lint sweep before the long lanes, and a red sweep runs no lane.</summary>
+    [Fact]
+    public void Script_RunsTheLintSweepFirst_AndARedSweepRunsNoLane()
+    {
+        var code = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "tools", "agent", "Merge-Train.ps1"));
+        var lints = code.IndexOf("-Configuration Release -Lints", StringComparison.Ordinal);
+        var lanes = code.IndexOf("-Configuration Release @laneArgs", StringComparison.Ordinal);
+        Assert.True(lints > 0 && lanes > lints, "Merge-Train.ps1 must run Invoke-Gate.ps1 -Lints before the lanes");
+        var between = code[lints..lanes];
+        Assert.Contains("$LASTEXITCODE -ne 0", between);
+        Assert.Contains("$laneArgs = @()", between);
+    }
+
+    // ---- #1619: append-only registry conflicts are unioned, everything else still stops ----
+
+    private const string TrainRepoSetup = """
+        $gitExe = (Get-Command git).Source
+        $repo = Join-Path '__SCRATCH__' 'repo'
+        New-Item -ItemType Directory -Force -Path $repo | Out-Null
+        $git = {
+            param([string[]]$a)
+            $ErrorActionPreference = 'Continue'
+            $o = & $gitExe -C $repo @a 2>&1
+            $c = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            @{ Code = $c; Out = ($o | Out-String).Trim() }
+        }.GetNewClosure()
+        function Put($path, $text) {
+            $full = Join-Path $repo $path
+            New-Item -ItemType Directory -Force -Path (Split-Path $full -Parent) | Out-Null
+            [IO.File]::WriteAllText($full, $text.Replace("`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
+        }
+        function Branch($name, $edits) {
+            $null = & $git @('checkout', '-q', '-b', $name, 'main')
+            foreach ($k in $edits.Keys) { Put $k $edits[$k] }
+            $null = & $git @('add', '-A')
+            $null = & $git @('commit', '-q', '-m', $name)
+            return (& $git @('rev-parse', 'HEAD')).Out
+        }
+        function Pr($n, $head) { [pscustomobject]@{ Number = $n; Head = $head; Owner = 'o'; Branch = "b$n"; Title = "T$n" } }
+        $null = & $git @('init', '-q', '-b', 'main')
+        $null = & $git @('config', 'user.name', 'Bot')
+        $null = & $git @('config', 'user.email', 'bot@users.noreply.github.com')
+        $null = & $git @('config', 'core.autocrlf', 'false')
+        $enum = "enum Issue`n{`n    A,`n    B,`n}`n"
+        $reg = "void R()`n{`n    Add(A);`n    Add(B);`n}`n"
+        $pins = "const int McpBudget = 1000;`n"
+        Put 'DotCharter.Core/Domain/Validation/ArrangementIssueType.cs' $enum
+        Put 'DotCharter.UI/App.ValidationServices.cs' $reg
+        Put 'DotCharter.Tests/Pins.cs' $pins
+        $null = & $git @('add', '-A')
+        $bc = & $git @('commit', '-q', '-m', 'base'); if ($bc.Code -ne 0) { throw "base commit: $($bc.Out)" }
+        """;
+
+    private string TrainSetup => TrainRepoSetup.Replace("__SCRATCH__", _scratch, StringComparison.Ordinal);
+
+    [Fact]
+    public void Commit_AutoResolvesTwoBranchesAppendingAtTheSameSpot_AndKeepsBothMainFirst()
+    {
+        var output = Run(TrainSetup + """
+            $h1 = Branch 'one' @{
+                'DotCharter.Core/Domain/Validation/ArrangementIssueType.cs' = "enum Issue`n{`n    A,`n    B,`n    One,`n}`n"
+                'DotCharter.UI/App.ValidationServices.cs' = "void R()`n{`n    Add(A);`n    Add(B);`n    Add(One);`n}`n" }
+            $null = & $git @('checkout', '-q', 'main')
+            $h2 = Branch 'two' @{
+                'DotCharter.Core/Domain/Validation/ArrangementIssueType.cs' = "enum Issue`n{`n    A,`n    B,`n    Two,`n}`n"
+                'DotCharter.UI/App.ValidationServices.cs' = "void R()`n{`n    Add(A);`n    Add(B);`n    Add(Two);`n}`n" }
+            $null = & $git @('checkout', '-q', 'main')
+            $m1 = New-MergeTrainCommit (Pr 1 $h1) $git
+            $m2 = New-MergeTrainCommit (Pr 2 $h2) $git
+            "codes=$($m1.Code),$($m2.Code)|auto1=$(@($m1.AutoResolved).Count)|auto2=$(@($m2.AutoResolved) -join ';')|commit=$($m2.Commit.Length)"
+            "enum=" + ((Get-Content (Join-Path $repo 'DotCharter.Core/Domain/Validation/ArrangementIssueType.cs')) -join ',')
+            "reg=" + ((Get-Content (Join-Path $repo 'DotCharter.UI/App.ValidationServices.cs')) -join ',')
+            "parents=" + (& $git @('rev-list', '--parents', '-n', '1', 'HEAD')).Out.Split(' ').Count
+            "status=" + (& $git @('status', '--porcelain')).Out
+            """);
+
+        var lines = output.Replace("\r", "", StringComparison.Ordinal).Split('\n');
+        Assert.Equal("codes=0,0|auto1=0|auto2=DotCharter.Core/Domain/Validation/ArrangementIssueType.cs;DotCharter.UI/App.ValidationServices.cs|commit=40", lines[0]);
+        Assert.Equal("enum=enum Issue,{,    A,,    B,,    One,,    Two,,}", lines[1]);
+        Assert.Equal("reg=void R(),{,    Add(A);,    Add(B);,    Add(One);,    Add(Two);,}", lines[2]);
+        Assert.Equal("parents=3", lines[3]);
+        Assert.Equal("status=", lines[4]);
+    }
+
+    [Fact]
+    public void Commit_StillStops_OnANonAdditiveHunk_AndOnANonAllowListedFile()
+    {
+        var output = Run(TrainSetup + """
+            $enumPath = 'DotCharter.Core/Domain/Validation/ArrangementIssueType.cs'
+            $h1 = Branch 'one' @{ ($enumPath) = "enum Issue`n{`n    A,`n    B2,`n}`n" }
+            $null = & $git @('checkout', '-q', 'main')
+            $h2 = Branch 'two' @{ ($enumPath) = "enum Issue`n{`n    A,`n    B3,`n}`n" }
+            $null = & $git @('checkout', '-q', 'main')
+            $null = New-MergeTrainCommit (Pr 1 $h1) $git
+            $edit = New-MergeTrainCommit (Pr 2 $h2) $git
+            "edit=$($edit.Code -ne 0)|auto=$(@($edit.AutoResolved).Count)"
+            $null = & $git @('merge', '--abort')
+            $null = & $git @('reset', '--hard', '-q', 'main')
+
+            $h3 = Branch 'three' @{ 'DotCharter.Tests/Pins.cs' = "const int McpBudget = 1100;`n" }
+            $null = & $git @('checkout', '-q', 'main')
+            $h4 = Branch 'four' @{ 'DotCharter.Tests/Pins.cs' = "const int McpBudget = 1200;`n" }
+            $null = & $git @('checkout', '-q', 'main')
+            $null = New-MergeTrainCommit (Pr 3 $h3) $git
+            $pin = New-MergeTrainCommit (Pr 4 $h4) $git
+            "pin=$($pin.Code -ne 0)|auto=$(@($pin.AutoResolved).Count)"
+            $null = & $git @('merge', '--abort')
+            $null = & $git @('reset', '--hard', '-q', 'main')
+
+            # Additions on both sides, but in a file that is not on the allow-list: the same pure-addition shape stops.
+            $h5 = Branch 'five' @{ 'DotCharter.Tests/Pins.cs' = "const int McpBudget = 1000;`nconst int X = 1;`n" }
+            $null = & $git @('checkout', '-q', 'main')
+            $h6 = Branch 'six' @{ 'DotCharter.Tests/Pins.cs' = "const int McpBudget = 1000;`nconst int Y = 2;`n" }
+            $null = & $git @('checkout', '-q', 'main')
+            $null = New-MergeTrainCommit (Pr 5 $h5) $git
+            $other = New-MergeTrainCommit (Pr 6 $h6) $git
+            "other=$($other.Code -ne 0)|auto=$(@($other.AutoResolved).Count)"
+            """);
+
+        var lines = output.Replace("\r", "", StringComparison.Ordinal).Split('\n');
+        Assert.Equal("edit=True|auto=0", lines[0]);
+        Assert.Equal("pin=True|auto=0", lines[1]);
+        Assert.Equal("other=True|auto=0", lines[2]);
+    }
+
+    [Fact]
+    public void AppendOnlyText_KeepsBothSidesOfAnAdditiveHunk_AndRefusesABaseSection()
+    {
+        var output = Run("""
+            $add = "a`n<<<<<<< HEAD`nx`n||||||| base`n=======`ny`n>>>>>>> topic`nb`n"
+            $edit = "a`n<<<<<<< HEAD`nx`n||||||| base`nold`n=======`ny`n>>>>>>> topic`nb`n"
+            (Merge-MergeTrainAppendOnlyText $add).Replace("`n", ',')
+            "edit=" + ($null -eq (Merge-MergeTrainAppendOnlyText $edit))
+            "open=" + ($null -eq (Merge-MergeTrainAppendOnlyText "<<<<<<< HEAD`nx`n"))
+            """);
+
+        var lines = output.Replace("\r", "", StringComparison.Ordinal).Split('\n');
+        Assert.Equal("a,x,y,b,", lines[0]);
+        Assert.Equal("edit=True", lines[1]);
+        Assert.Equal("open=True", lines[2]);
+    }
+
     private static string PsArray(string joined) =>
         "@(" + string.Join(", ", joined.Split('|', StringSplitOptions.RemoveEmptyEntries).Select(p => $"'{p.Replace("'", "''")}'")) + ")";
 
     private string Run(string body) => HeadlessShardsModule.RunModule(_scratch, body, "tools", "agent", "MergeTrain.psm1");
+
+    private string RunGateShards(string body) => HeadlessShardsModule.RunModule(_scratch, body, "tools", "ci", "GateShards.psm1");
 }

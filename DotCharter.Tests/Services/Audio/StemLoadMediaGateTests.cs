@@ -1,4 +1,3 @@
-using System.Reflection;
 using DotCharter.Tone.Audio;
 using DotCharter.Tone.Audio.Abstractions;
 using DotCharter.Tone.Infrastructure.Storage;
@@ -54,7 +53,7 @@ public sealed class StemLoadMediaGateTests : IDisposable
         bool finishedUnderTheSongGate;
         // Stands in for a song decode in flight: SwapMasterSource holds this gate for the
         // whole native open.
-        lock (Gate("_mediaLoadGate"))
+        lock (_audio.Media.LoadGate)
         {
             load = _audio.LoadStemsAsync(stems);
             // The wait handle, not Task.Wait: Wait may inline the queued body onto THIS
@@ -76,11 +75,11 @@ public sealed class StemLoadMediaGateTests : IDisposable
         await _audio.LoadAudioAsync(song);
         var stems = WriteStems(2, seconds: 4);
         using var opened = new ManualResetEventSlim();
-        _audio.StemSetOpenedHook = opened.Set;
+        _audio.StemPlayer.OpenedHook = opened.Set;
         Task load;
         // Stands in for the master's Activate (MediaSourceSwap.Run), which pauses, seeks
         // and plays the sources under this gate, not under _gate.
-        lock (Gate("_mediaOperationGate"))
+        lock (_audio.Media.OperationGate)
         {
             load = _audio.LoadStemsAsync(stems);
             Assert.True(opened.Wait(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken), "The stem set never opened.");
@@ -108,9 +107,9 @@ public sealed class StemLoadMediaGateTests : IDisposable
         // finish yet", a wall-clock claim. Without the stem gate here a rebuild could
         // destroy the engine under an in-flight stem open.
         var lifecycle = PlaybackServiceSourceFiles.All()
-            .Single(f => Path.GetFileName(f) == "JuceAudioPlaybackService.EngineLifecycle.cs");
+            .Single(f => Path.GetFileName(f) == "JuceAudioPlaybackService.cs");
         var text = File.ReadAllText(lifecycle).ReplaceLineEndings("\n");
-        Assert.Contains("lock (_mediaLoadGate)\n                lock (_stemLoadGate) ReplaceEngineGated(cfg);", text, StringComparison.Ordinal);
+        Assert.Contains("lock (_media.LoadGate)\n                lock (_stemPlayer.LoadGate) ReplaceEngineGated(cfg);", text, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -134,7 +133,7 @@ public sealed class StemLoadMediaGateTests : IDisposable
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var songLoad = _audio.LoadAudioAsync(song);
         // Start the stems once the song's decode owns its gate, as on a real project open.
-        for (var i = 0; i < 2_000 && !songLoad.IsCompleted && IsFree(Gate("_mediaLoadGate")); i++) await Task.Delay(1, TestContext.Current.CancellationToken);
+        for (var i = 0; i < 2_000 && !songLoad.IsCompleted && IsFree(_audio.Media.LoadGate); i++) await Task.Delay(1, TestContext.Current.CancellationToken);
         var stemLoad = _audio.LoadStemsAsync(stems);
         await stemLoad;
         var stemsAt = clock.Elapsed;
@@ -151,18 +150,12 @@ public sealed class StemLoadMediaGateTests : IDisposable
         Assert.Equal(6, _audio.LoadedStemNames.Count);
     }
 
-    private object Gate(string name) =>
-        typeof(JuceAudioPlaybackService).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_audio)!;
-
     private JuceAudioSource MasterSource() =>
-        (JuceAudioSource)typeof(JuceAudioPlaybackService).GetField("_source", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_audio)!;
+        _audio.Media.Source!;
 
     private JuceAudioSource[] StemSources()
     {
-        var stems = (System.Collections.IDictionary)typeof(JuceAudioPlaybackService)
-            .GetField("_stems", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_audio)!;
-        var sources = stems.Values.Cast<object>()
-            .Select(e => (JuceAudioSource)e.GetType().GetField("Source")!.GetValue(e)!).ToArray();
+        var sources = _audio.StemPlayer.SnapshotSources();
         Assert.Equal(2, sources.Length);
         return sources;
     }

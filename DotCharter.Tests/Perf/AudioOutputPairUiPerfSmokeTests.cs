@@ -87,7 +87,7 @@ public sealed class AudioOutputPairUiPerfSmokeTests
     private static void Capture(Control tab, string name)
     {
         var window = (Window)TopLevel.GetTopLevel(tab)!;
-        NarrowWidthLayout.Settle(window);
+        HeadlessSettle.Settle(window);
         NarrowWidthLayout.Capture(window, name);
     }
 

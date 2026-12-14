@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DotCharter.Presentation;
 using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Services.Editing.Fixing;
 using DotCharter.Services.Editing.Maintenance;
@@ -47,7 +48,7 @@ public sealed class FixChartTests
 
     private static ChartPowerToolsTests.Harness Seeded()
     {
-        var h = new ChartPowerToolsTests.Harness(autoFix: new ArrangementAutoFixService());
+        var h = new ChartPowerToolsTests.Harness(autoFix: new ArrangementAutoFixService(TestChordNaming.Policy));
         var arrangement = h.State.ActiveArrangement!;
         arrangement.StringCount = 6;
         var level = arrangement.Levels[0];
@@ -93,14 +94,39 @@ public sealed class FixChartTests
         var arrangement = h.State.ActiveArrangement!;
         Assert.Empty(arrangement.Levels[0].HandShapes);
 
-        h.Maintenance.FixChart(FixChartGroups.Both);
+        var result = h.Maintenance.FixChart(FixChartGroups.Both);
 
         Assert.NotEmpty(h.State.ActiveProject!.Arrangements[0].Levels[0].HandShapes);
-        Assert.Contains(preview.Total.ToString(), h.State.MainDisplayMessage);
+        Assert.Equal(preview.Total, result.Args[0]);
+        Assert.Contains(preview.Total.ToString(), CommandResultText.Format(result, FakeLocalization.English()));
         h.History.Undo();
         Assert.False(h.History.CanUndo); // ONE node for both groups
         Assert.Empty(h.State.ActiveProject!.Arrangements[0].Levels[0].HandShapes);
     }
+
+    /// <summary>#1815: charts generated before D130 had its fix still carry show lights past the last beat; Fix all adds the measures, in the same one undo step.</summary>
+    [Fact]
+    public void FixAll_AddsMeasuresForShowlightsPastTheLastBeat_AndUndoRestoresThem()
+    {
+        var h = Seeded();
+        var project = h.State.ActiveProject!;
+        project.Beats.Clear();
+        for (var beat = 0; beat < 12; beat++)
+            project.Beats.Add(new BeatMarker { Time = beat * 500, Bpm = 120, IsMeasure = beat % 4 == 0, BeatsInMeasure = 4 });
+        project.Showlights.Add(new Showlight { Type = "FOG_BLUE", Position = TimelineMath.PositionFromMs(7200, project.Beats) });
+        Assert.Contains(Validate(project), issue => issue.Code == "D130");
+
+        h.Maintenance.AutoFixChart();
+
+        Assert.DoesNotContain(Validate(project), issue => issue.Code == "D130");
+        Assert.Equal(16, project.Beats.Count);
+        h.History.Undo();
+        Assert.False(h.History.CanUndo);
+        Assert.Equal(12, project.Beats.Count);
+    }
+
+    private static IReadOnlyList<ArrangementIssue> Validate(ChartProject project) =>
+        new ArrangementValidationService(new FakeAppLogger()).Validate(project.Arrangements[0], project.Beats, 7200, project);
 
     [Fact]
     public void ApplyingNothing_PushesNoUndoNode()
@@ -120,7 +146,8 @@ public sealed class FixChartTests
         var labels = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var file in new[]
                  {
-                     Path.Combine("Fixing", "ArrangementAutoFixService.cs"), Path.Combine("Improvement", "ChartImprovementService.cs")
+                     Path.Combine("Fixing", "ArrangementAutoFixService.cs"), Path.Combine("Improvement", "ChartImprovementService.cs"),
+                     Path.Combine("Maintenance", "FixChartPreview.cs")
                  })
         {
             var text = File.ReadAllText(Path.Combine(root, "DotCharter.Services", "Editing", file));

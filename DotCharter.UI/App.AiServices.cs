@@ -6,9 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DotCharter.UI;
 
-public partial class App
+internal static class AppAiServices
 {
-    private static void AddAiServices(IServiceCollection services)
+    internal static void AddAiServices(IServiceCollection services)
     {
         // API keys, DPAPI-sealed under the config root (ai-secrets.bin, on
         // ConfigBackupRules' credential list). A singleton: it holds a lock and a
@@ -59,7 +59,7 @@ public partial class App
 
     }
 
-    private static DotCharter.Tone.Ai.INamCaptureSource? CaptureSourceOf(IServiceProvider sp)
+    internal static DotCharter.Tone.Ai.INamCaptureSource? CaptureSourceOf(IServiceProvider sp)
     {
         var service = sp.GetService<DotCharter.Tone.Online.Tone3000.ITone3000Service>();
         var auth = sp.GetService<DotCharter.Tone.Online.Tone3000.ITone3000AuthService>();

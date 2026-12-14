@@ -138,9 +138,9 @@ public sealed class StartupWindowDeferralUiPerfSmokeTests(ITestOutputHelper outp
 
         vm.CommandPalette.Close();
         vm.ToneRig.IsPedalboardOpen = false;
-        vm.IsGameplayPresentation = false;
+        vm.Panels.IsGameplayPresentation = false;
         vm.SelectedMainTabIndex = PlayModeTabIndex;
-        Assert.True(vm.IsPlayModeVisible && !vm.IsShellChromeVisible,
+        Assert.True(vm.IsPlayModeVisible && !vm.Chrome.IsShellChromeVisible,
             "the shell did not land on full-bleed Play Mode, the default boot this test is about");
         return vm;
     }

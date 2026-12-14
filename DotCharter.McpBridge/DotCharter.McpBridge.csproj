@@ -22,7 +22,9 @@
 
     <!-- NativeAOT, sized down like the launcher. PublishAot is UNCONDITIONAL so
          every restore requests the NativeAOT compiler and linker packages and the
-         committed lock file covers the release publish, which restores in locked mode. -->
+         committed lock file covers the release publish, which restores in locked mode.
+         The runtimeconfig.json stays on: a NativeAOT publish never ships it, and the
+         ordinary exe of a build with a runtime identifier (CI) cannot start without it. -->
     <PropertyGroup>
         <PublishAot>true</PublishAot>
     </PropertyGroup>
@@ -32,7 +34,6 @@
         <UseSystemResourceKeys>true</UseSystemResourceKeys>
         <EventSourceSupport>false</EventSourceSupport>
         <DebuggerSupport>false</DebuggerSupport>
-        <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
     </PropertyGroup>
 
 </Project>

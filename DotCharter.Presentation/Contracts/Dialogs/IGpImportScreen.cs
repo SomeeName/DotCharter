@@ -19,12 +19,30 @@ public sealed record GpImportRequest(string FilePath, IReadOnlyList<GpTrackInfo>
 /// </summary>
 public interface IGpImportScreen : IDialogScreen<bool>
 {
-    /// <summary>The three modes are one radio group: setting one true clears the other two.</summary>
+    /// <summary>The four modes are one radio group: setting one true clears the others.</summary>
     bool IsAddNewMode { get; set; }
 
     bool IsTechniqueOnlyMode { get; set; }
 
     bool IsDiffCompareMode { get; set; }
+    /// <summary>One track's bars replace measures <see cref="RangeFrom" /> to <see cref="RangeTo" /> of the
+    ///     current arrangement, on the project's tempo map.</summary>
+    bool IsReplaceMeasuresMode { get; set; }
+    /// <summary>One track's notes and chords replace those of the arrangement at <see cref="ReplaceNotesTargetIndex" />;
+    ///     sections, phrases, tones, ignored findings and the markers over unchanged notes stay.</summary>
+    bool IsReplaceNotesMode { get; set; }
+    /// <summary>Replace-notes shows the arrangement picker.</summary>
+    bool ShowsReplaceNotesTarget { get; }
+    /// <summary>The project's arrangements, by name, for the replace-notes picker.</summary>
+    IReadOnlyList<string> ArrangementNames { get; }
+    /// <summary>The picked arrangement in <see cref="ArrangementNames" />; -1 when none.</summary>
+    int ReplaceNotesTargetIndex { get; set; }
+    /// <summary>Replace-measures shows the range.</summary>
+    bool ShowsMeasureRange { get; }
+    /// <summary>The first measure to replace, counted from 1.</summary>
+    double RangeFrom { get; set; }
+    /// <summary>The last measure to replace, included.</summary>
+    double RangeTo { get; set; }
 
     /// <summary>Diff-compare needs the OLDER score as well.</summary>
     bool RequiresOldFile { get; }
@@ -46,6 +64,23 @@ public interface IGpImportScreen : IDialogScreen<bool>
     ///     project's map.
     /// </summary>
     bool ReplaceTempoMap { get; set; }
+
+    /// <summary>Add-new and replace-notes can keep a copy of the file with the project.</summary>
+    bool ShowsKeepTabCopy { get; }
+
+    /// <summary>Keep a copy of the tab with the project. Starts on; off for a file over 50 MB, where ticking it is the confirmation.</summary>
+    bool KeepTabCopy { get; set; }
+
+    /// <summary>Why the copy starts off, or what it leaves out (large files); empty when there is nothing to say.</summary>
+    string TabCopyNote { get; }
+
+    bool HasTabCopyNote { get; }
+
+    /// <summary>
+    ///     Add-new: each track's sound switches import as tone changes, placed by the tone rules. Starts as the
+    ///     last import left it (on the first time) and is remembered on import. Shown with the tempo map choice.
+    /// </summary>
+    bool ImportToneChanges { get; set; }
 
     /// <summary>The beat map is locked, so it is never replaced: the choice shows disabled, with why.</summary>
     bool IsTempoMapLocked { get; }

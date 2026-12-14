@@ -47,11 +47,14 @@ public sealed class GuitarRolesMixerUiPerfSmokeTests
             }
 
             vm.CommandPalette.Close();
-            vm.IsGameplayPresentation = false;
+            vm.Panels.IsGameplayPresentation = false;
             vm.SelectedMainTabIndex = 0;
-            vm.IsInspectorVisible = true;
+            vm.Panels.IsInspectorVisible = true;
             var previousProject = state.ActiveProject;
             var previousPath = state.CurrentProjectPath;
+            // A fresh saved dock layout, as the dock tests use: a layout another test left behind can keep the Inspector off the window.
+            var previousDockLayout = vm.AppConfig.DockLayout;
+            vm.AppConfig.DockLayout = new DockLayoutState();
             var dir = Path.Combine(Path.GetTempPath(), "dotcharter-guitarroles-ui-" + Guid.NewGuid().ToString("N"));
             var stems = Path.Combine(dir, "stems");
             Directory.CreateDirectory(stems);
@@ -88,7 +91,7 @@ public sealed class GuitarRolesMixerUiPerfSmokeTests
                 vm.Inspector.MixerSections.ChooseCommand.Execute(MixerSection.Stems);
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
-                var view = window.GetVisualDescendants().OfType<GuitarRolesView>().Single();
+                var view = window.GetVisualDescendants().OfType<GuitarRolesView>().Single(v => v.IsEffectivelyVisible);
                 var toggle = view.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "GuitarRolesToggle");
                 Assert.True(toggle.IsEffectivelyVisible && toggle.IsEnabled);
                 Assert.True(toggle.Bounds.Width > 1 && toggle.Bounds.Height > 1, $"the switch laid out as {toggle.Bounds}");
@@ -96,12 +99,12 @@ public sealed class GuitarRolesMixerUiPerfSmokeTests
                     "the approximation caption rendered nothing");
                 // The Stems card sits below the Levels card: scroll it into the frame.
                 BringStemsIntoView(view);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 view.IsVisible = false;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, "guitar-roles-0-before");
                 view.IsVisible = true;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, "guitar-roles-1-off");
 
                 // 2. On: the guitar strip is replaced by its two halves.
@@ -115,7 +118,7 @@ public sealed class GuitarRolesMixerUiPerfSmokeTests
                 Assert.True(toggle.IsChecked);
                 Assert.True(roles.HasStatus, "the measured split is not shown");
                 BringStemsIntoView(view);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, "guitar-roles-2-on");
 
                 // 3. A mono guitar: refused, with its reason, never live.
@@ -130,7 +133,7 @@ public sealed class GuitarRolesMixerUiPerfSmokeTests
                 var status = view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "GuitarRolesStatus");
                 Assert.True(status.IsEffectivelyVisible && status.Bounds.Height > 1, "the reason line rendered nothing");
                 BringStemsIntoView(view);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, "guitar-roles-3-mono");
             }
             finally
@@ -138,6 +141,7 @@ public sealed class GuitarRolesMixerUiPerfSmokeTests
                 if (state.ActiveProject is { } p) p.GuitarRolesSplit = false;
                 state.ActiveProject = previousProject;
                 state.CurrentProjectPath = previousPath;
+                vm.AppConfig.DockLayout = previousDockLayout;
                 BestEffortDelete.Directory(dir);
             }
         }, CancellationToken.None);
@@ -164,7 +168,7 @@ public sealed class GuitarRolesMixerUiPerfSmokeTests
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
-        NarrowWidthLayout.Settle(window);
+        HeadlessSettle.Settle(window);
     }
 
     private static void WriteStereo(string path, float[] left, float[] right)

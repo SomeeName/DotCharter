@@ -210,7 +210,7 @@ public sealed class ChordShapePlacementTests
     public void RepeatPrevious_PlacesTheNearestEarlierChordsTemplate()
     {
         // Before beat 20 the latest chord is the open E5 at 14 (C is at 10, the arpeggio at 12).
-        Commit(ChordShapePlacement.PlanRepeatPrevious(_target, At));
+        Commit(ChordShapePlacement.PlanRepeatPrevious(FixedChordNamingPolicy.Default, _target, At));
 
         var chord = ChordAt(At)!;
         Assert.Equal(_f.Open.Id, chord.TemplateId);
@@ -220,18 +220,18 @@ public sealed class ChordShapePlacementTests
     [Fact]
     public void RepeatPrevious_LooksStrictlyBefore_NotAtThePen()
     {
-        Commit(ChordShapePlacement.PlanRepeatPrevious(_target, new FractionalPosition(13)));
+        Commit(ChordShapePlacement.PlanRepeatPrevious(FixedChordNamingPolicy.Default, _target, new FractionalPosition(13)));
         Assert.Equal(_f.AmArp.Id, ChordAt(new FractionalPosition(13))!.TemplateId);
 
         // At the arpeggio's own position the previous chord is the C at 10: it reshapes it.
-        Commit(ChordShapePlacement.PlanRepeatPrevious(_target, new FractionalPosition(12)));
+        Commit(ChordShapePlacement.PlanRepeatPrevious(FixedChordNamingPolicy.Default, _target, new FractionalPosition(12)));
         Assert.Equal(_f.C.Id, ChordAt(new FractionalPosition(12))!.TemplateId);
     }
 
     [Fact]
     public void RepeatPrevious_WithNoChordBefore_IsRefused()
     {
-        var plan = ChordShapePlacement.PlanRepeatPrevious(_target, FractionalPosition.Zero);
+        var plan = ChordShapePlacement.PlanRepeatPrevious(FixedChordNamingPolicy.Default, _target, FractionalPosition.Zero);
 
         Assert.Equal(ChordShapePlacementRefusal.NoPreviousChord, plan.Refusal);
     }
@@ -246,7 +246,7 @@ public sealed class ChordShapePlacementTests
         foreach (var (s, fr) in _f.G.Frets) drifted.ChordNotes.Add(new ChordNote { StringIndex = s, Fret = fr });
         var position = new FractionalPosition(13);
 
-        var plan = Commit(ChordShapePlacement.PlanRepeatPrevious(_target, position));
+        var plan = Commit(ChordShapePlacement.PlanRepeatPrevious(FixedChordNamingPolicy.Default, _target, position));
 
         var minted = plan.Shape!;
         Assert.NotSame(_f.G, minted);
@@ -269,7 +269,7 @@ public sealed class ChordShapePlacementTests
         untemplated.TemplateId = -1;
         _f.Level1.Chords.Add(untemplated);
 
-        Commit(ChordShapePlacement.PlanRepeatPrevious(_target, position));
+        Commit(ChordShapePlacement.PlanRepeatPrevious(FixedChordNamingPolicy.Default, _target, position));
 
         Assert.Equal(_f.G.Id, ChordAt(position)!.TemplateId);
     }

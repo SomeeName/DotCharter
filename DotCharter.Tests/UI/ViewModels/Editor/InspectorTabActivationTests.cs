@@ -37,7 +37,7 @@ public sealed class InspectorTabActivationTests
 
     private static InspectorTabActivation NewActivation(ChartEditHarness harness, LyricsInspectorViewModel lyrics)
     {
-        var maintenance = RecordingProxy.Create<IChartMaintenanceService>().Proxy;
+        var maintenance = RecordingProxy.Create<ITestMaintenance>().Proxy;
         var readiness = new ExportReadinessViewModel(harness.State, new CheckpointsViewModelTests.FakeDocumentService(),
             harness.Transport, harness.Editor, FakeLocalization.KeysOnly(), maintenance,
             new DotCharter.Presentation.Dialogs.DialogsSlot(), new FakeAppLogger(),

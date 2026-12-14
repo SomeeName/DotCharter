@@ -27,8 +27,8 @@ public sealed partial class ScriptSplatArrayLintTests
     public void A_splatted_argument_list_is_never_assigned_from_a_bare_if()
     {
         var root = Path.Combine(TestPaths.RepoRoot(), "tools");
-        var found = Directory.EnumerateFiles(root, "*.ps*1", SearchOption.AllDirectories)
-            .SelectMany(f => Offenders(File.ReadAllText(f)).Select(n => $"{Path.GetRelativePath(TestPaths.RepoRoot(), f)}: ${n}"))
+        var found = RepoSnapshot.EnumerateFiles(root, "*.ps*1", SearchOption.AllDirectories)
+            .SelectMany(f => Offenders(RepoSnapshot.ReadAllText(f)).Select(n => $"{Path.GetRelativePath(TestPaths.RepoRoot(), f)}: ${n}"))
             .ToList();
 
         Assert.True(found.Count == 0, "assign these through @( ... ) before splatting them:\n" + string.Join("\n", found));

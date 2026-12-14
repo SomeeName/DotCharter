@@ -62,9 +62,10 @@ public sealed record MeasureSounds(int Index, int BeatCount, IReadOnlyList<Struc
 /// <summary>
 ///     Turns a part's hardest level into struck sounds per measure of its own beat map. Linked
 ///     continuations (the note after a <c>LinkNext</c> on the same string) are not struck and are
-///     dropped; a slide-in ornament (the shape the importer materialises a Guitar Pro slide-in
-///     as, and EOF charts it: a sixteenth, one to three frets off, landing on the next note) is
-///     dropped too and its landing note carries <see cref="SoundTechnique.SlideIn" />.
+///     dropped; a slide-in ornament (the shape EOF charts it as and the Rocksmith export builds
+///     from the mark: a sixteenth, one to three frets off, landing on the next note) is dropped
+///     too and its landing note carries <see cref="SoundTechnique.SlideIn" />, as does a note
+///     with the slide-in mark (<see cref="IGuitarSound.SlideIn" />, how a tab import keeps it).
 /// </summary>
 public static class TabChartSounds
 {
@@ -140,7 +141,7 @@ public static class TabChartSounds
     }
 
     /// <summary>
-    ///     The shape the importer gives a slide-in origin (<c>GpPostProcessor.MaterializeSlideIns</c>), and
+    ///     The shape the Rocksmith export gives a slide-in start (<see cref="RocksmithSlideIns" />), and
     ///     EOF charts: a pitched, linked note of at most a sixteenth, one to three frets off its landing
     ///     fret, that the note on the landing fret follows at once. A legato slide a player holds longer
     ///     or sets further than that is a note.
@@ -151,7 +152,7 @@ public static class TabChartSounds
         if (landing < 0 || !sound.LinkNext || sound.UnpitchedSlide || sound.SlideTo is not { } to || sustain > SlideInGraceBeats) return false;
 
         var distance = Math.Abs(to - sound.Fret);
-        if (distance is < GpPostProcessor.MinSlideInFretDistance or > GpPostProcessor.MaxSlideInFretDistance) return false;
+        if (distance is < RocksmithSlideIns.MinFretDistance or > RocksmithSlideIns.MaxFretDistance) return false;
 
         var (next, target, _, _) = raw[landing];
         return target.Fret == to && Math.Abs(next.DoubleValue - (position.DoubleValue + sustain)) <= SlideInAbutBeats;
@@ -160,7 +161,7 @@ public static class TabChartSounds
     /// <summary>The technique flags of one sound (a slide-in is added by <see cref="ByMeasure" />).</summary>
     public static SoundTechnique TechniquesOf(IGuitarSound sound)
     {
-        var t = SoundTechnique.None;
+        var t = sound.SlideIn != SlideInDirection.None ? SoundTechnique.SlideIn : SoundTechnique.None;
         if (sound.UnpitchedSlide) t |= SoundTechnique.SlideOut;
         else if (sound.SlideTo != null) t |= sound.LinkNext ? SoundTechnique.LegatoSlide : SoundTechnique.Slide;
         if (sound.BendValues.Count > 0) t |= SoundTechnique.Bend;

@@ -29,7 +29,7 @@ public sealed class ChartImprovementHandShapeGapTests
         (int)typeof(ChartImprovementService)
             .GetMethod("ImproveHandShapeLengths",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
-            .Invoke(null, [level, beats, ChartSpacingEnforcer.SpacingGapOf(config ?? new AppConfig())])!;
+            .Invoke(null, [level, beats, ChartSpacingEnforcer.SpacingGapOf(config ?? new AppConfig()), Array.Empty<ChartBoundary>()])!;
 
     private static List<ArrangementIssue> Check(Arrangement arr, List<BeatMarker> beats, AppConfig? config = null)
     {

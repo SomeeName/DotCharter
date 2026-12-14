@@ -54,7 +54,7 @@ public sealed class CompletionActionRaceReviewTests
             snapshotted.Wait(TestContext.Current.CancellationToken);
         };
         h.Audio.AfterPause = paused.Set;
-        h.Vm.PauseGameplay(); // real disarm, then worker snapshot, then real audio pause
+        h.Vm.Run.PauseGameplay(); // real disarm, then worker snapshot, then real audio pause
         await worker!;
         h.Audio.BeforePause = null;
         h.Audio.AfterPause = null;
@@ -66,7 +66,7 @@ public sealed class CompletionActionRaceReviewTests
             if (h.Audio.IsPlaying) h.Audio.PublishPosition(ms);
             h.Tick();
         }
-        h.Vm.EndRunFromPauseCommand.Execute(null);
+        h.Vm.Run.EndRunFromPauseCommand.Execute(null);
         var saved = Assert.Single(Assert.Single(h.Store.GetAll().Values).Sessions);
         Assert.False(restarted);
         Assert.False(h.Audio.IsPlaying);
@@ -101,7 +101,7 @@ public sealed class CompletionActionRaceReviewTests
         PendingSeekCompletionReviewTests.Prepare(completion, clock, state);
         h.Audio.PublishPosition(action == "loop" ? 2000 : 4000);
         if (action == "song-end") h.Audio.IsPlaying = false;
-        var snapshot = (Epoch: PlayModeReviewHarness.Get<int>(h.Live, "_uiEpoch"), Seek: h.Audio.SeekGeneration);
+        var snapshot = (Epoch: PlayModeReviewHarness.Get<int>(h.Live.Worker, "_epoch"), Seek: h.Audio.SeekGeneration);
         using var ready = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         var worker = Task.Run(() =>
@@ -114,8 +114,8 @@ public sealed class CompletionActionRaceReviewTests
             }
             else
             {
-                var method = h.Live.GetType().GetMethod("CompleteLoopTransport", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-                method.Invoke(h.Live, method.GetParameters().Length == 1 ? [0d] : [0d, snapshot]);
+                var method = h.Live.Worker.GetType().GetMethod("CompleteLoopTransport", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+                method.Invoke(h.Live.Worker, method.GetParameters().Length == 1 ? [0d] : [0d, snapshot]);
             }
         }, TestContext.Current.CancellationToken);
         ready.Wait(TestContext.Current.CancellationToken);
@@ -134,10 +134,10 @@ public sealed class CompletionActionRaceReviewTests
     {
         switch (interruption)
         {
-            case "pause": h.Vm.PauseGameplay(); break;
+            case "pause": h.Vm.Run.PauseGameplay(); break;
             case "stop": h.Live.IsActive = false; h.Audio.Pause(); break;
             case "seek": h.Audio.SeekTo(1000); break;
-            case "run-end": h.Vm.PauseGameplay(); h.Vm.EndRunFromPauseCommand.Execute(null); break;
+            case "run-end": h.Vm.Run.PauseGameplay(); h.Vm.Run.EndRunFromPauseCommand.Execute(null); break;
         }
     }
 

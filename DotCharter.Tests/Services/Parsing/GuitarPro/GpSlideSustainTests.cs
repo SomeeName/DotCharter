@@ -72,7 +72,7 @@ public sealed class GpSlideSustainTests
         level.Chords.Add(start);
         level.Chords.Add(target);
 
-        GpPostProcessor.Run(level, arr);
+        GpPostProcessor.Run(TestChordNaming.Policy, level, arr);
 
         var startChord = level.Chords.Single(c => c.Position == new FractionalPosition(0));
         Assert.All(startChord.ChordNotes,

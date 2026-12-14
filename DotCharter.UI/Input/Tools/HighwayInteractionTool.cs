@@ -125,7 +125,7 @@ public class HighwayInteractionTool : IEditorTool, IDisposable
                 // (tab 0, the Sound tab). The first click of the pair already
                 // selected it and armed a drag; this press supersedes both.
                 EnsureTargetSelected(track, hitChord, hitNote);
-                vm.ShowInspectorTab(0);
+                vm.Panels.ShowInspectorTab(0);
                 if (_logger.IsEnabled(AppLogCategory.Input))
                 {
                     _logger.Info(AppLogCategory.Input,
@@ -536,11 +536,11 @@ public class HighwayInteractionTool : IEditorTool, IDisposable
         var paletteCommands = vm.CommandPalette.CurrentCommands().ToDictionary(c => c.Id);
 
         var actions = new TimelineContextMenuActions(
-            DeleteSelection: () => vm.DeleteSelectionCommand.Execute(null),
-            DuplicateSelection: () => vm.DuplicateSelectionAt(clickedMs),
-            OpenInInspector: () => vm.ShowInspectorTab(0),
+            DeleteSelection: () => vm.EditCommands.DeleteSelectionCommand.Execute(null),
+            DuplicateSelection: () => vm.EditCommands.DuplicateSelectionAt(clickedMs),
+            OpenInInspector: () => vm.Panels.ShowInspectorTab(0),
             SetFret: fret => _highwayEditingService.SetSelectedFret(fret),
-            AddHandShape: () => vm.GenerateHandShapeCommand.Execute(null),
+            AddHandShape: () => vm.EditCommands.GenerateHandShapeCommand.Execute(null),
             AddFhpAnchor: () =>
             {
                 vm.ShellDialogs.EditFhpInPlace(viewport, clickedMs, null);
@@ -551,7 +551,7 @@ public class HighwayInteractionTool : IEditorTool, IDisposable
                 _highwayEditingService.ApplyPlacement(snapped, stringIndex);
                 viewport.RequestNextFrameRendering();
             },
-            Paste: () => vm.PasteAt(clickedMs),
+            Paste: () => vm.EditCommands.PasteAt(clickedMs),
             SelectAllInView: () =>
             {
                 SelectAllInView(vm, viewport, track);

@@ -1,3 +1,4 @@
+
 // RsGameCurves: the knob -> parameter curves Rocksmith 2014 itself applies, for the gear the converter maps through them — read from the PLAYER'S OWN install at run time (RsGameTables), never stored in the repo.
 namespace DotCharter.Tone.Audio.Dsp.RsToneConversion;
 
@@ -87,10 +88,10 @@ internal readonly record struct WwiseCurve(
         _ => t
     };
 
-    internal static float ToDbStored(float db) => MathF.Sign(db) * (1f - MathF.Pow(10f, -MathF.Abs(db) / 20f));
+    internal static float ToDbStored(float db) => MathF.Sign(db) * (1f - DbMath.FromDb(-MathF.Abs(db)));
 
     internal static float FromDbStored(float stored)
-        => MathF.Sign(stored) * -20f * MathF.Log10(1f - MathF.Min(MathF.Abs(stored), 0.999999f));
+        => MathF.Sign(stored) * -DbMath.ToDb(1f - MathF.Min(MathF.Abs(stored), 0.999999f), float.NegativeInfinity);
 }
 
 

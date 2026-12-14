@@ -32,7 +32,7 @@ public sealed class ChordHandShapeBuilderTests
         fingers.Set(0, first.Position, 1);
         fingers.Set(0, second.Position, differentName ? 1 : 2);
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arrangement, fingers, names);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arrangement, fingers, names);
 
         Assert.NotEqual(first.TemplateId, second.TemplateId);
         Assert.Equal(2, level.HandShapes.Count);
@@ -87,7 +87,7 @@ public sealed class ChordHandShapeBuilderTests
         level.Chords.Add(Chord(4, new Fraction(1, 1), Cn(0, 7), Cn(1, 9)));
         level.Chords.Add(Chord(8, new Fraction(1, 1), Cn(2, 2), Cn(3, 4)));
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         var minted = arr.ChordTemplates.Where(t => t.Name != "prior").Select(t => t.Id).ToList();
         Assert.Equal([12, 13, 14], minted);
@@ -102,7 +102,7 @@ public sealed class ChordHandShapeBuilderTests
         level.Chords.Add(Chord(0, new Fraction(1, 1), Cn(0, 3), Cn(1, 5)));
         level.Chords.Add(Chord(4, new Fraction(1, 1), Cn(0, 7), Cn(1, 9)));
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         Assert.Equal([0, 1], arr.ChordTemplates.Select(t => t.Id));
     }
@@ -150,7 +150,7 @@ public sealed class ChordHandShapeBuilderTests
         var level = new ChartLevel();
         level.Chords.Add(Chord(0, new Fraction(2, 1), Cn(0, 3), Cn(1, 5))); // half note
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         var chord = Assert.Single(level.Chords);
         Assert.All(chord.ChordNotes, n => Assert.Equal(FractionalPosition.Zero, n.Sustain)); // strike
@@ -188,7 +188,7 @@ public sealed class ChordHandShapeBuilderTests
         var level = new ChartLevel();
         level.Chords.Add(Chord(0, new Fraction(1, 1), Cn(0, 3), Cn(1, 5)));
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         var template = Assert.Single(arr.ChordTemplates);
         Assert.Same(authored, template);
@@ -207,7 +207,7 @@ public sealed class ChordHandShapeBuilderTests
             new ChordNote { StringIndex = 0, Fret = 3, Hopo = HopoType.HammerOn },
             new ChordNote { StringIndex = 1, Fret = 5, Hopo = HopoType.HammerOn }));
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         Assert.All(level.Chords[0].ChordNotes, n => Assert.Equal(FractionalPosition.Zero, n.Sustain));
         Assert.Single(level.HandShapes);
@@ -222,7 +222,7 @@ public sealed class ChordHandShapeBuilderTests
         chord.ChordNotes[0].BendValues.Add(new BendValue(new FractionalPosition(0, new Fraction(1, 2)), 1.0));
         level.Chords.Add(chord);
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         // Sustain kept (bend is only visible across it); handshape still created.
         Assert.All(level.Chords[0].ChordNotes, n => Assert.Equal(new FractionalPosition(1), n.Sustain));
@@ -238,7 +238,7 @@ public sealed class ChordHandShapeBuilderTests
             new ChordNote { StringIndex = 0, Fret = 3, Tremolo = true },
             new ChordNote { StringIndex = 1, Fret = 5, Tremolo = true }));
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         Assert.All(level.Chords[0].ChordNotes, n => Assert.Equal(new FractionalPosition(1), n.Sustain));
         Assert.Single(level.HandShapes);
@@ -255,7 +255,7 @@ public sealed class ChordHandShapeBuilderTests
         level.Chords.Add(Chord(1, new Fraction(1, 1), Cn(0, 3), Cn(1, 5))); // same shape → merges
         level.Chords.Add(Chord(2, new Fraction(1, 1), Cn(0, 5), Cn(1, 7))); // different shape → own bar
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         Assert.Equal(2, arr.ChordTemplates.Count); // find-or-create deduped the repeat
         // RS convention: the repeated strums share ONE handshape bar spanning
@@ -277,7 +277,7 @@ public sealed class ChordHandShapeBuilderTests
         // Same shape but 4 beats after the first chord's end — past the 2-beat gap.
         level.Chords.Add(Chord(5, new Fraction(1, 1), Cn(0, 3), Cn(1, 5)));
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         Assert.Single(arr.ChordTemplates);
         Assert.Equal(2, level.HandShapes.Count);
@@ -296,7 +296,7 @@ public sealed class ChordHandShapeBuilderTests
             Position = new FractionalPosition(1), StringIndex = 2, Fret = 7
         });
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         Assert.Equal(2, level.HandShapes.Count);
     }
@@ -319,7 +319,7 @@ public sealed class ChordHandShapeBuilderTests
         level.Chords.Add(Chord(1, new Fraction(1, 1), Cn(0, 12), Cn(1, 12))); // double-stop during the sustain
         level.Chords.Add(Chord(2, new Fraction(1, 1), Cn(0, 12), Cn(1, 12)));
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         // Each distinct shape gets its OWN handshape; the bend bar clips at the
         // first double-stop (beat 1) instead of spanning to beat 4.
@@ -349,7 +349,7 @@ public sealed class ChordHandShapeBuilderTests
         level.Chords.Add(bend);
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(1), StringIndex = 2, Fret = 14 });
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         var hs = Assert.Single(level.HandShapes);
         Assert.Equal(new FractionalPosition(1), hs.EndPosition); // clipped at the note, not beat 4
@@ -365,7 +365,7 @@ public sealed class ChordHandShapeBuilderTests
         level.Chords.Add(slide);
         level.Chords.Add(Chord(1, new Fraction(1, 1), Cn(0, 3), Cn(1, 5)));
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         // The slide changes pitch mid-shape: its bar stays its own, and its
         // sustain is kept (sustain-visible technique).
@@ -390,7 +390,7 @@ public sealed class ChordHandShapeBuilderTests
         var chord = Chord(1, new Fraction(1, 1), Cn(0, 3), Cn(1, 5));
         level.Chords.Add(chord);
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         Assert.All(chord.ChordNotes, cn => Assert.Equal(FractionalPosition.Zero, cn.Sustain));
     }
@@ -410,7 +410,7 @@ public sealed class ChordHandShapeBuilderTests
         var chord = Chord(1, new Fraction(1, 1), Cn(0, 3), Cn(1, 5));
         level.Chords.Add(chord);
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         Assert.All(chord.ChordNotes, cn => Assert.True(cn.Sustain.CompareTo(FractionalPosition.Zero) > 0));
     }
@@ -422,8 +422,8 @@ public sealed class ChordHandShapeBuilderTests
         var level = new ChartLevel();
         level.Chords.Add(Chord(0, new Fraction(1, 1), Cn(0, 3), Cn(1, 5)));
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
-        ChordHandShapeBuilder.BuildAndTrim(level, arr); // re-import / re-run
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr); // re-import / re-run
 
         Assert.Single(level.HandShapes);
         Assert.Single(arr.ChordTemplates);
@@ -465,7 +465,7 @@ public sealed class ChordHandShapeBuilderTests
 
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var ids = importer.GetAvailableTracks(path).Select(t => t.Id).ToList();
             var arr = Assert.Single(importer.ImportTracks(path, ids));
             var level = Assert.Single(arr.Levels);
@@ -520,7 +520,7 @@ public sealed class ChordHandShapeBuilderTests
 
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var ids = importer.GetAvailableTracks(path).Select(t => t.Id).ToList();
             var arr = Assert.Single(importer.ImportTracks(path, ids));
 
@@ -547,7 +547,7 @@ public sealed class ChordHandShapeBuilderTests
         var arr = Arr();
         var level = new ChartLevel();
         level.Chords.Add(Chord(0, new Fraction(2, 1), Cn(0, 3), Cn(1, 5)));
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
         arr.Levels.Add(level);
 
         var project = new ChartProject { AudioFileName = "song.wav" };

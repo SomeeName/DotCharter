@@ -30,7 +30,7 @@ public sealed class GpLetRingTrailingGripToneTests
         }
 
         level.Notes.Add(tail);
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, letRing, otherRunPositions: otherRunPositions);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, arr, letRing, otherRunPositions: otherRunPositions);
         return (level, arr);
     }
 

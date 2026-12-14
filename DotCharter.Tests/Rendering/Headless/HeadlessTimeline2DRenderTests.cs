@@ -250,33 +250,41 @@ public class HeadlessTimeline2DRenderTests
         };
     }
 
-    // Non-background content within the measure-metadata band (the pill row).
-    private static int MetadataBandContent(byte[] bgra, float metadataY, int threshold = 30)
+    // The measure-metadata band (the pill row): how many pixels show the tempo-change
+    // accent (sky blue, BackgroundLayer.MeasureChangeAccent), and the leftmost such x.
+    // The measure number's steel blue (125, 180, 220) and the white tempo text fail the
+    // red test, so only the accent counts.
+    private static (int Pixels, int MinX) TempoAccentInBand(byte[] bgra, float metadataY)
     {
         var y0 = Math.Max(0, (int)metadataY - 2);
         var y1 = Math.Min(Height, (int)metadataY + (int)RibbonLayout.MetadataBandHeight);
         var n = 0;
+        var minX = int.MaxValue;
         for (var y = y0; y < y1; y++)
         {
             for (var x = 0; x < Width; x++)
             {
                 var i = (y * Width + x) * 4;
-                if (Math.Max(bgra[i], Math.Max(bgra[i + 1], bgra[i + 2])) > threshold) n++;
+                int b = bgra[i], g = bgra[i + 1], r = bgra[i + 2];
+                if (r >= 100 || g <= 150 || b <= 200) continue;
+                n++;
+                minX = Math.Min(minX, x);
             }
         }
 
-        return n;
+        return (n, minX);
     }
 
     [Fact]
-    public void MeasurePills_BpmChangeDedup_ChangesTextRegion()
+    public void MeasurePills_BpmChange_DrawsTheTempoInTheChangeAccent()
     {
         Assert.SkipWhen(!GoldenFrame.GpuTestsEnabled,
             "GPU headless test — set DOTCHARTER_GPU_TESTS=1 to run.");
 
-        // At this narrow measure width, only the first visible pill shows "120 BPM"; the rest
-        // are number-only (dedup). Changing BPM: the change measure ALSO shows
-        // its BPM segment — so more text is drawn in the metadata band.
+        // Every pill prints its tempo since the measure row became readable at any
+        // zoom (#81), so a tempo change no longer adds text: it shows by drawing the
+        // changed measure's tempo in the change accent. 120 px a measure, measures
+        // 1..4 at x 0, 120, 240, 360; the tempo changes at measures 3 and 4.
         var constSnap = BeatsSnapshot([120.0, 120.0, 120.0, 120.0]);
         var varSnap = BeatsSnapshot([120.0, 120.0, 140.0, 160.0]);
 
@@ -290,17 +298,18 @@ public class HeadlessTimeline2DRenderTests
         GoldenFrame.Dump(constPx, Width, Height, "vk_pills_const");
         GoldenFrame.Dump(varPx, Width, Height, "vk_pills_var");
 
-        var constBand = MetadataBandContent(constPx, constRc.Ribbon.MetadataY);
-        var varBand = MetadataBandContent(varPx, varRc.Ribbon.MetadataY);
-        _out.WriteLine($"[pills] constBand={constBand} varBand={varBand}");
+        var constAccent = TempoAccentInBand(constPx, constRc.Ribbon.MetadataY);
+        var varAccent = TempoAccentInBand(varPx, varRc.Ribbon.MetadataY);
+        _out.WriteLine($"[pills] constAccent={constAccent} varAccent={varAccent}");
 
         try
         {
-            // Both draw pills (the number is always shown).
-            Assert.True(constBand > 100, $"Constant-BPM pills drew almost nothing ({constBand}).");
-            // The BPM-change chart draws extra BPM text → measurably more content.
-            Assert.True(varBand > constBand * 1.12,
-                $"BPM-change dedup produced no extra pill text (const {constBand} vs var {varBand}).");
+            Assert.True(constAccent.Pixels == 0,
+                $"A steady tempo drew {constAccent.Pixels} change-accent pixels (from x {constAccent.MinX}).");
+            Assert.True(varAccent.Pixels > 50,
+                $"The tempo changes drew only {varAccent.Pixels} change-accent pixels.");
+            Assert.True(varAccent.MinX >= 240,
+                $"The change accent starts at x {varAccent.MinX}, left of measure 3 (x 240).");
         }
         catch
         {

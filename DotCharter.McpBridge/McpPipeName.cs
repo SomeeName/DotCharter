@@ -25,6 +25,13 @@ internal static class McpPipeName
     /// <summary>The variable that redirects the app's data folders (<c>UserDataFolders.DataRootVariable</c>).</summary>
     public const string DataRootVariable = "DOTCHARTER_DATA_ROOT";
 
+    /// <summary>
+    ///     The notification the app sends on the pipe before it closes a bridge on purpose (Disconnect all,
+    ///     AI apps turned off): that bridge exits. A pipe closed without it (the app quit or is updating)
+    ///     is waited for, and the bridge reconnects to the app that comes back.
+    /// </summary>
+    public const string GoodbyeMethod = "notifications/dotcharter/goodbye";
+
     /// <summary>The start of every pipe name.</summary>
     public const string Prefix = "DotCharter.Mcp.";
 

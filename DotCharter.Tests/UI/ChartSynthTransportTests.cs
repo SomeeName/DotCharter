@@ -137,6 +137,31 @@ public sealed class ChartSynthTransportTests : IDisposable
     /// <summary>#66 in the pickers: they show the profile's choice after a switch,
     /// offer "Only for this tone" while a song tone plays, then say which tone sets
     /// the instrument and edit THAT; "Use my instrument" gives the profile's back.</summary>
+    /// <summary>The MCP <c>set_synth_instrument</c> tool (#1307): a pickup or coil split the NEW model
+    /// lacks is refused before anything changes, so the model is never switched on its own.</summary>
+    [Fact]
+    public void TheMcpInstrumentCall_ChecksPickupAndCoilSplitAgainstTheNewModel_BeforeSwitchingIt()
+    {
+        var audio = new FakeChartSynthAudio();
+        var (transport, _, _) = Wired(audio, new FakeConfigurationService());
+        var bridge = new MixerMcpBridge(() => transport, () => throw new InvalidOperationException("no stems here"));
+        Assert.Equal(ChartSynthModel.StratHss, transport.ChartSynthInstrument.SelectedGuitarModel!.Value);
+
+        // The Strat has a neck+middle position, the Telecaster does not.
+        Assert.NotNull(bridge.SetInstrument(bass: false, ChartSynthModel.Telecaster, ChartSynthPickup.NeckMiddle, coilSplit: null));
+        Assert.Equal(ChartSynthModel.StratHss, transport.ChartSynthInstrument.SelectedGuitarModel!.Value);
+        Assert.Equal(ChartSynthModel.StratHss, audio.GuitarInstrument.Model);
+
+        // The HSS Strat has a humbucker to split, the Telecaster does not.
+        Assert.NotNull(bridge.SetInstrument(bass: false, ChartSynthModel.Telecaster, pickup: null, coilSplit: true));
+        Assert.Equal(ChartSynthModel.StratHss, audio.GuitarInstrument.Model);
+
+        // A valid pair goes through whole.
+        Assert.Null(bridge.SetInstrument(bass: false, ChartSynthModel.Telecaster, ChartSynthPickup.NeckBridge, coilSplit: null));
+        Assert.Equal(ChartSynthModel.Telecaster, audio.GuitarInstrument.Model);
+        Assert.Equal(ChartSynthPickup.NeckBridge, audio.GuitarInstrument.Pickup);
+    }
+
     [Fact]
     public void ThePickers_FollowTheProfile_AndOfferAndDropAToneOverride()
     {

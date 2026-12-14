@@ -1,3 +1,4 @@
+using DotCharter.Core.Signal;
 using JuceSharp.Dsp;
 
 namespace DotCharter.Analysis.Tone;
@@ -147,14 +148,14 @@ public static class ToneAudioAnalyzer
         }
 
         var rms = monoSamples.Length > 0 ? Math.Sqrt(sumOfSquares / monoSamples.Length) : 0.0;
-        var peakDb = peak > 0 ? Math.Max(SilenceDb, 20.0 * Math.Log10(peak)) : SilenceDb;
+        var peakDb = DbMath.ToDb(peak, SilenceDb);
 
         if (rms < ToneAudioProfile.SilenceRms) return Silent(rms, peakDb);
 
         // Crest is peak-over-RMS; rms is above SilenceRms here, so the ratio is
         // finite and the log is defined. A silent span never reaches this line,
         // which is what keeps the field out of NaN.
-        var crestDb = Math.Max(0.0, 20.0 * Math.Log10(peak / rms));
+        var crestDb = DbMath.ToDb(peak / rms, 0.0);
 
         // ------------------------------------------------------- spectral domain
         var fft = new JuceFft(FftSize);

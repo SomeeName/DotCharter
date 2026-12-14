@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DotCharter.Core.Signal;
 using DotCharter.Tone.Audio.Reamp;
 using DotCharter.Tone.Infrastructure.Shell;
 
@@ -401,7 +402,7 @@ public sealed partial class RigReampViewModel : ObservableObject, IDisposable
                 return;
             }
             var peak = _recorder.LastPeak;
-            var db = peak > 0 ? 20.0 * Math.Log10(peak) : double.NegativeInfinity;
+            var db = DbMath.ToDb(peak, double.NegativeInfinity);
             // Fall back gently, like a hardware meter; rise at once.
             RecordLevelDb = db >= RecordLevelDb || double.IsNegativeInfinity(RecordLevelDb)
                 ? db

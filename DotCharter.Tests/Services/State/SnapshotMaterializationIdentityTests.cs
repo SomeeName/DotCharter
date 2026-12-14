@@ -16,7 +16,7 @@ public sealed class SnapshotMaterializationIdentityTests
         var source = new GuitarNote { Position = new FractionalPosition(1), Sustain = new FractionalPosition(4), Fret = 5 };
         source.BendValues.Add(new BendValue(new FractionalPosition(3), 1));
         original.Notes.Add(source);
-        Assert.True(h.Maintenance.GenerateLevels(4));
+        Assert.True(h.Maintenance.GenerateLevels(4).Succeeded);
         var generated = arrangement.Levels[3];
         Assert.Same(generated, h.State.ActiveLevel);
         var note = Assert.Single(generated.Notes);

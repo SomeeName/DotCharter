@@ -1,8 +1,5 @@
 using System.Diagnostics;
-using System.Runtime.ExceptionServices;
-using DotCharter.Tone.Audio;
 using DotCharter.Services.Audio.SilentTransport;
-using DotCharter.Services.Audio.StemSeparation.Cache;
 using DotCharter.Services.Audio.Waveform;
 using DotCharter.Services.Diagnostics;
 using DotCharter.Services.Export;
@@ -19,7 +16,6 @@ using DotCharter.Services.Library.Cache;
 using DotCharter.Services.State;
 using DotCharter.Services.State.Checkpoints;
 using DotCharter.Localization;
-using DotCharter.Services.Library;
 using DotCharter.Tone.Diagnostics;
 
 namespace DotCharter.Services.Session;
@@ -30,13 +26,9 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
     private readonly IChartEditorSurface _chartEditor;
     private readonly IConfigurationService _configService;
     private readonly ICrashRecoveryService _crashRecovery;
-    private readonly IProjectDocumentService _documentService;
     private readonly IAppLogger _logger;
     private readonly ProjectState _projectState;
     private readonly IFileStorageService _storageService;
-    private readonly ITempoService _tempoService;
-    private readonly IEditorTransport _transport;
-    private readonly WaveformDiskCache? _waveformCache;
     private readonly ProjectDirtyTracker _dirtyTracker;
 
     /// <summary>The app-wide "MessageBox". Confirms REPLACING a project's
@@ -46,31 +38,19 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
     /// instead of failing composition.</summary>
     private readonly IMessagePrompt? _messageDialog;
 
-    /// <summary>Carries the load's task pill (and, through the saver, the save's).
-    /// Optional for the same reason.</summary>
-    private readonly IStatusBarService? _statusBar;
-
     /// <summary>The UI thread: the status messages a worker reports and the
     /// startup reload. The save and the auto-backup tick reach it through their
     /// own collaborators.</summary>
     private readonly IUiDispatcher _uiDispatcher;
     private readonly ILocalizationService _localization;
 
-    /// <summary>Stable id so a second open replaces the pill instead of stacking
-    /// one per load, exactly like the save's.</summary>
-    private const string LoadTaskId = "project-load";
-    private bool _disposed;
-    private readonly AudioLoadQueue _audioLoads = new();
-    private int _audioLoadGeneration;
-    private int _lastFreeAudioGeneration;
-    private int _projectOpenGeneration;
+    private readonly AppConfigStore _config;
+    private readonly SessionGenerations _gen = new();
+    private readonly ProjectAudioLoader _audioLoader;
+    private readonly ProjectOpener _opener;
     private readonly DetachedCompanionBuilder _detachedCompanions;
     private readonly SilentTransportSession _silentTransport;
     private readonly ProjectAutoBackup _autoBackup;
-    private readonly LibraryDeviceRateAudio? _deviceRateAudio;
-    private readonly ProjectViewMemory? _viewMemory;
-    private readonly DcSongProjectOpener _dcSongOpener;
-    private readonly RecentProjectsTracker _recentProjects;
 
     public ProjectSessionService(
         IAudioPlaybackService audioService,
@@ -95,27 +75,23 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
         SongToneEditStore? songToneEdits = null,
         ICheckpointService? checkpoints = null,
         LibraryDeviceRateAudio? deviceRateAudio = null,
-        ProjectViewMemory? viewMemory = null)
+        ProjectViewMemory? viewMemory = null,
+        AppConfigStore? appConfig = null)
     {
-        _viewMemory = viewMemory;
-        _deviceRateAudio = deviceRateAudio;
-        _statusBar = statusBar;
+        _config = appConfig ?? new AppConfigStore(configService, logger);
         _uiDispatcher = uiDispatcher;
         _localization = localization;
         _audioService = audioService;
         _configService = configService;
         _logger = logger;
-        _recentProjects = new RecentProjectsTracker(() => AppConfig, UpdateAppConfig, logger);
         _storageService = storageService;
-        _documentService = documentService;
         _projectState = projectState;
-        _transport = transport;
         _chartEditor = chartEditor;
-        _tempoService = tempoService;
         _crashRecovery = crashRecovery;
-        _waveformCache = waveformCache;
         _silentTransport = new SilentTransportSession(audioService, projectState, transport, logger,
-            silentAudio ?? new SilentAudioTrack(logger), historyService, GrowSilentAudioAsync);
+            silentAudio ?? new SilentAudioTrack(logger), historyService, length => _audioLoader!.GrowSilentAudioAsync(length));
+        _audioLoader = new ProjectAudioLoader(audioService, projectState, transport, chartEditor, tempoService, logger, localization,
+            uiDispatcher, waveformCache, deviceRateAudio, _silentTransport, _gen);
         _messageDialog = messageDialog;
         _detachedCompanions = new DetachedCompanionBuilder(saveCompanions, documentService, uiDispatcher, projectState, logger, _localization, statusBar,
             () => _configService.LoadAppConfig().ExportAutoVolumeTargetLufs);
@@ -130,10 +106,9 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
             projectState, transport, chartEditor, _dirtyTracker, _detachedCompanions, uiDispatcher, logger,
             _localization, messageDialog, statusBar, this, songToneEdits ?? SongToneEditStore.Default, pathRekey, checkpoints);
         _dirtyTracker.IsDirtyChanged += () => ProjectDirtyChanged?.Invoke();
-        _dcSongOpener = new DcSongProjectOpener(
-            new DcSongProjectUnpacker(logger, () => configService.LoadAppConfig().FfmpegPath),
-            storageService, configService, projectState, _localization, logger, statusBar,
-            MayReplaceOpenProjectAsync, path => LoadFileAsync(path, replaceConfirmed: true));
+        _opener = new ProjectOpener(audioService, chartEditor, configService, crashRecovery, documentService, logger, projectState,
+            storageService, transport, _dirtyTracker, statusBar, localization, _detachedCompanions, _autoBackup, viewMemory, _config,
+            _audioLoader, _gen, MayReplaceOpenProjectAsync, AttachAudioAsync, () => SongPackageOpened?.Invoke());
         // …but the history is not the ONLY change signal, and crash recovery only
         // had that one. Attaching or replacing the song audio, a checkpoint
         // restore, a recovery restore and the new-project wizard all go through
@@ -155,7 +130,7 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
         _crashRecovery.HasUnsavedChanges = () => _dirtyTracker.IsDirty;
     }
 
-    public AppConfig AppConfig { get; private set; } = new();
+    public AppConfig AppConfig => _config.AppConfig;
 
     public bool IsProjectDirty => _dirtyTracker.IsDirty;
 
@@ -207,23 +182,20 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
     /// <inheritdoc />
     public event Action? RecentProjectsChanged
     {
-        add => _recentProjects.Changed += value;
-        remove => _recentProjects.Changed -= value;
+        add => _config.RecentProjects.Changed += value;
+        remove => _config.RecentProjects.Changed -= value;
     }
 
     public event Action? SongPackageOpened;
 
     /// <inheritdoc />
-    public IReadOnlyList<RecentProjectEntry> GetRecentProjects() => _recentProjects.Get();
+    public IReadOnlyList<RecentProjectEntry> GetRecentProjects() => _config.RecentProjects.Get();
 
     /// <inheritdoc />
-    public IReadOnlyList<RecentProjectEntry> GetRecentProjectsUnverified() => _recentProjects.GetUnverified();
+    public IReadOnlyList<RecentProjectEntry> GetRecentProjectsUnverified() => _config.RecentProjects.GetUnverified();
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<RecentProjectEntry>> GetRecentProjectsAsync() => _recentProjects.GetAsync();
-
-    private void RecordRecentProject(string projectPath, string? displayName)
-        => _recentProjects.Record(projectPath, displayName);
+    public Task<IReadOnlyList<RecentProjectEntry>> GetRecentProjectsAsync() => _config.RecentProjects.GetAsync();
 
     public void Initialize()
     {
@@ -262,8 +234,8 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
+        if (_gen.Disposed) return;
+        _gen.Disposed = true;
         _projectState.ProjectChanged -= MarkProjectDirty;
 
         try
@@ -294,53 +266,37 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
         }
     }
 
-    public void LoadAppConfig()
-    {
-        AppConfig = _configService.LoadAppConfig();
-        _logger.ReloadSettings();
-        _logger.Info(AppLogCategory.Settings,
-            $"Application configuration loaded. Logging console={AppConfig.EnableConsoleLogging}, file={AppConfig.EnableFileLogging}, coalesce={AppConfig.CoalesceRepeatedLogs}, rotate={AppConfig.RotateLogFiles}, path='{AppConfig.LogFilePath}', categories={AppConfig.EnabledLogCategories}.");
-        // The recent list just changed under anyone who read it before the load. The
-        // File menu is built with the shell, before Initialize loads the config, so
-        // without this it showed the empty default list until something was opened or
-        // saved: a startup reload that failed (last project moved or renamed) left
-        // Open Recent greyed out for the whole run.
-        _recentProjects.RaiseChanged();
-    }
 
-    public void SaveAppConfig()
-    {
-        _configService.SaveAppConfig(AppConfig);
-        _logger.ReloadSettings();
-        _logger.Info(AppLogCategory.Settings,
-            $"Application configuration saved. LastProjectPath='{AppConfig.LastProjectPath}'.");
-    }
+    public void LoadAppConfig() => _config.Load();
 
-    /// <summary>
-    ///     Mutate + persist <see cref="AppConfig" /> atomically under the
-    ///     configuration service's lock (<see cref="IConfigurationService.Update" />).
-    ///     Used by the save/load paths, whose continuation resumes off a
-    ///     <c>Task.Run</c>, so the write can't race a background collection
-    ///     mutation serializing the same shared config elsewhere.
-    /// </summary>
-    private void UpdateAppConfig(Action<AppConfig> mutate)
+    public void SaveAppConfig() => _config.Save();
+
+    public Task LoadFile(string filePath) => _opener.LoadFile(filePath);
+
+    public Task LoadAudioFile(string filePath, bool generateBeats = true, bool preferMemoryPlayback = false)
+        => _audioLoader.LoadAudioFile(filePath, generateBeats, preferMemoryPlayback);
+
+    /// <inheritdoc />
+    public Task LoadSilentTransportAsync(double projectLengthMs) => _audioLoader.LoadSilentTransportAsync(projectLengthMs);
+
+    internal bool IsRecoverySnapshotPath(string filePath) => _opener.IsRecoverySnapshotPath(filePath);
+
+    /// <summary>Test seam: runs as a load starts waiting for its waveform.</summary>
+    internal Action? AwaitingWaveformForTesting
     {
-        _configService.Update(mutate);
-        AppConfig = _configService.LoadAppConfig();
-        _logger.ReloadSettings();
-        _logger.Info(AppLogCategory.Settings,
-            $"Application configuration saved. LastProjectPath='{AppConfig.LastProjectPath}'.");
+        get => _audioLoader.AwaitingWaveformForTesting;
+        set => _audioLoader.AwaitingWaveformForTesting = value;
     }
 
     public void FreeAudio()
     {
-        _lastFreeAudioGeneration = Interlocked.Increment(ref _audioLoadGeneration);
-        Interlocked.Increment(ref _projectOpenGeneration);
+        _gen.LastFreeAudio = Interlocked.Increment(ref _gen.AudioLoad);
+        Interlocked.Increment(ref _gen.ProjectOpen);
         _silentTransport.Stop();
         _projectState.WaveformData = WaveformSamples.Empty;
         _projectState.TotalAudioLengthMs = 0;
         _logger.Info(AppLogCategory.Audio, "FreeAudio requested.");
-        _ = ClearAudioAsync(_lastFreeAudioGeneration);
+        _ = _audioLoader.ClearAudioAsync(_gen.LastFreeAudio);
     }
 
     public void DrainSaveCompanions() => _detachedCompanions.Stop();
@@ -348,13 +304,13 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
     public async Task ReloadProjectAudioAsync()
     {
         if (_projectState.ActiveProject is not { } project) return;
-        Interlocked.Increment(ref _projectOpenGeneration);
-        Interlocked.Increment(ref _audioLoadGeneration);
+        Interlocked.Increment(ref _gen.ProjectOpen);
+        Interlocked.Increment(ref _gen.AudioLoad);
         _silentTransport.Stop();
         _projectState.WaveformData = WaveformSamples.Empty;
         _projectState.TotalAudioLengthMs = 0;
         _projectState.CurrentAudioFileName = project.AudioFileName ?? "";
-        await LoadProjectAudioAsync(project, _projectState.CurrentProjectPath);
+        await _audioLoader.LoadProjectAudioAsync(project, _projectState.CurrentProjectPath);
     }
 
     public async Task OpenProject()
@@ -387,7 +343,7 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
                 {
                     if (AudioFileTypes.IsAudioFile(filePath)) AppConfig.LastAudioDir = dir;
                     else AppConfig.LastRscpDir = dir;
-                    SaveAppConfig();
+                    _config.Save();
                 }
             }
             catch { /* ignore */ }
@@ -407,334 +363,13 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
 
     void IProjectSaveHost.RecordSavedPath(string projectPath, string? songName)
     {
-        UpdateAppConfig(c => c.LastProjectPath = projectPath);
-        RecordRecentProject(projectPath, songName);
+        _config.Update(c => c.LastProjectPath = projectPath);
+        _config.RecentProjects.Record(projectPath, songName);
         _autoBackup.ResetSchedule();
     }
 
-    void IProjectSaveHost.RememberSaveAsDirectory(string directory) => UpdateAppConfig(c => c.LastRscpDir = directory);
+    void IProjectSaveHost.RememberSaveAsDirectory(string directory) => _config.Update(c => c.LastRscpDir = directory);
 
-    /// <summary>
-    ///     Is this path a file the crash-recovery store itself wrote? Asked of the
-    ///     store (through <see cref="ICrashRecoveryService.SnapshotRootDirectory" />)
-    ///     rather than re-spelled here, so the two cannot drift. Null service
-    ///     (tests, headless) means "no store", i.e. nothing is internal.
-    /// </summary>
-    internal bool IsRecoverySnapshotPath(string filePath)
-    {
-        var root = _crashRecovery?.SnapshotRootDirectory;
-        if (string.IsNullOrEmpty(root) || string.IsNullOrEmpty(filePath)) return false;
-        try
-        {
-            var full = Path.GetFullPath(filePath);
-            var rootFull = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar,
-                Path.AltDirectorySeparatorChar);
-            return full.StartsWith(rootFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            // An unrooted or malformed path is not in our store by definition.
-            return false;
-        }
-    }
-
-    public async Task LoadFile(string filePath)
-    {
-        var previous = _projectState.ActiveProject;
-        var previousPath = _projectState.CurrentProjectPath;
-        var preferred = await PreferProjectFileAsync(filePath);
-        if (!IsCurrentProject(previous, previousPath)) return;
-        await LoadFileAsync(preferred, replaceConfirmed: false);
-    }
-
-    /// <summary>
-    ///     A <c>.rscp</c> with its <c>.dcproj</c> beside it is that project's Charter companion:
-    ///     the <c>.dcproj</c> is the project, whichever of the two was picked, dropped or
-    ///     remembered (File ▸ Open, a drop, Open Recent and the startup reload all come here).
-    /// </summary>
-    private async Task<string> PreferProjectFileAsync(string filePath)
-    {
-        var preferred = await Task.Run(() => ProjectFiles.PreferProject(filePath));
-        if (string.Equals(preferred, filePath, StringComparison.Ordinal)) return filePath;
-
-        _logger.Info(AppLogCategory.Project, $"'{filePath}' is the Charter companion of '{preferred}'; opening the .dcproj.");
-        return preferred;
-    }
-
-    /// <param name="filePath">A project, audio or <c>.dcsong</c> file.</param>
-    /// <param name="replaceConfirmed">True when the caller already asked before
-    /// replacing the open project (the <c>.dcsong</c> opener asks before its folder
-    /// picker), so the user is not asked twice.</param>
-    private async Task LoadFileAsync(string filePath, bool replaceConfirmed)
-    {
-        if (await TryOpenAudioOrSongPackageAsync(filePath)) return;
-
-        var previous = _projectState.ActiveProject;
-        // Opening REPLACES the session: ApplyProject(resetHistory: true) clears
-        // the undo history, so unsaved edits become unreachable the instant it
-        // runs. This path is worse than the others — it also calls
-        // NotifyProjectSwitched, which DELETES the previous project's crash
-        // snapshot, so there is no recovery copy left either.
-        if (!replaceConfirmed && !await MayReplaceOpenProjectAsync())
-        {
-            _logger.Info(AppLogCategory.Project,
-                $"Open '{filePath}' cancelled — the user kept the unsaved project.");
-            return;
-        }
-
-        if (!ReferenceEquals(previous, _projectState.ActiveProject)) return;
-        // Save may migrate .rscp or give this same session its first path.
-        var previousPath = _projectState.CurrentProjectPath;
-        var previousAudio = _projectState.CurrentAudioFileName;
-        var request = Interlocked.Increment(ref _projectOpenGeneration);
-        Interlocked.Increment(ref _audioLoadGeneration);
-        var loadingProject = previous;
-        var isInternalSnapshot = IsRecoverySnapshotPath(filePath);
-        // The arrangements ApplyProject and the view memory pick are the open's, not user switches.
-        using var opening = _projectState.BeginProjectOpen();
-
-        try
-        {
-            _logger.Info(AppLogCategory.Project, $"Loading project file '{filePath}'.");
-            // A LOAD is the one heavy project operation that had no pill. The
-            // deserialize, the spacing enforce and the audio decode below take
-            // whole seconds on a dense chart, and for all of them the status rail
-            // kept showing the PREVIOUS project's message — a silent wait that
-            // reads as a dead click. Begun here, completed in the finally, so it
-            // covers every exit path exactly as the save's does.
-            _statusBar?.BeginTask(LoadTaskId, L("Status_LoadingProject"));
-            // Parsing + spacing enforcement are CPU/IO-bound and touch only
-            // the freshly loaded (not yet applied) project, so run them on a
-            // worker thread — otherwise opening a dense multi-arrangement
-            // chart freezes the window for the whole deserialize.
-            var layoutChanged = false;
-            var project = await Task.Run(() =>
-            {
-                var loaded = _documentService.LoadChart(filePath);
-                if (!isInternalSnapshot && (ProjectFiles.IsProject(filePath) ||
-                                           CharterRscp.IsCharterProject(filePath) && CharterRscp.IsWrittenByDotCharter(filePath)))
-                {
-                    layoutChanged = ProjectFolderTidy.Run(filePath, loaded, _logger);
-                }
-                ChartSpacingEnforcer.EnforceProject(loaded, _configService.LoadAppConfig());
-                return loaded;
-            });
-            if (request != Volatile.Read(ref _projectOpenGeneration) ||
-                !IsCurrentOpenSource(previous, previousPath, previousAudio))
-            {
-                return;
-            }
-            loadingProject = project;
-            _logger.Info(AppLogCategory.Project,
-                $"Project spacing enforced after load. Arrangements={project.Arrangements.Count}, beats={project.Beats.Count}, bpm={project.Bpm:0.###}.");
-            _projectState.CurrentProjectPath = filePath;
-            // Project files carry no library identity. Clear the outgoing song's
-            // cache identity before resolving this project's media and waveform.
-            _projectState.CurrentSongIdentity = "";
-            // A crash-recovery snapshot is an INTERNAL artifact this app wrote,
-            // not a project the user has on disk — so it may not become the
-            // "last project" or an Open Recent row. This avoids two failures:
-            // RecoveryViewModel repointed LastProjectPath afterwards but
-            // ONLY on the success path, so a recovery that failed to load left
-            // the next launch's startup reload opening
-            // ConfigRoot/recovery/<hash>.rscp as the project — and nothing at all
-            // repointed the MRU, so the recovery copy sat in File ▸ Open Recent
-            // wearing the song's real name, one click from a Ctrl+S into the
-            // recovery folder.
-            if (!isInternalSnapshot) UpdateAppConfig(c => c.LastProjectPath = filePath);
-            _autoBackup.ResetSchedule();
-
-            _chartEditor.ApplyProject(project, resetHistory: true);
-            _transport.Bpm = project.Bpm;
-
-            // UNCONDITIONAL, exactly like every other replace path (the song
-            // browser, New Project, the EOF importer, crash recovery).
-            // This assignment must not sit INSIDE the `has audio` branch: an
-            // audio-less project (an RS1 chart-only import) would inherit the
-            // PREVIOUS song's reference: AssembleProject writes
-            // ProjectState.CurrentAudioFileName into project.AudioFileName
-            // unconditionally, and it is the entry point for the manual save, the
-            // auto-backup, the crash snapshot, checkpoint create, the Rocksmith
-            // export and the diagnostics bundle — so the first save would stamp the
-            // previous song's <musicFileName> into this project. AttachAudioAsync
-            // read the same stale value and asked "replace the song audio?" for a
-            // project that had none.
-            _projectState.CurrentAudioFileName = project.AudioFileName ?? "";
-
-            // The applied chart is the disk baseline even if audio fails. Declare it
-            // before yielding: edits during audio loading must remain unsaved, and
-            // CleanMarked retires only the outgoing session's recovery snapshot here.
-            _dirtyTracker.MarkClean();
-
-            var missingAudioName = await LoadAudioAndRestoreViewAsync(project, filePath, isInternalSnapshot);
-            if (!IsCurrentProject(project, filePath)) return;
-
-            FinishOpenedProject(project, filePath, isInternalSnapshot, missingAudioName);
-            if (layoutChanged) _detachedCompanions.Schedule(filePath, ChartProjectCloner.Clone(project, retainIdentities: true), _projectState.TotalAudioLengthMs);
-        }
-        catch (Exception ex)
-        {
-            _logger.Error(AppLogCategory.Project, $"Error loading project '{filePath}'.", ex);
-            if (request == Volatile.Read(ref _projectOpenGeneration) && ReferenceEquals(loadingProject, _projectState.ActiveProject))
-                _projectState.SetMessage(L("Status_LoadProjectError", ex.Message), StatusSeverity.Error);
-        }
-        finally
-        {
-            // The pill must go on EVERY exit path — a load that threw would
-            // otherwise leave "Opening project…" on the rail forever.
-            if (request == Volatile.Read(ref _projectOpenGeneration)) _statusBar?.CompleteTask(LoadTaskId);
-
-        }
-    }
-
-    /// <summary>Audio and <c>.dcsong</c> files take their own paths; true when handled.</summary>
-    private async Task<bool> TryOpenAudioOrSongPackageAsync(string filePath)
-    {
-        // Audio goes to the audio path, ALWAYS. Testing only .wav/.ogg
-        // would let a dropped .mp3/.flac fall through to the project loader below, where
-        // ResolveFormat throws NotSupportedException and the blanket catch reports
-        // it as "error loading project" — a corrupt-project message for a perfectly
-        // good song. The engine decodes every format in AudioFileTypes.
-        if (AudioFileTypes.IsAudioFile(filePath))
-        {
-            // With a project open, dropping audio ATTACHES it (copied into the
-            // project folder, reference written, so it survives save/reopen).
-            // Without one there is nothing to attach to, so keep the historical
-            // audition behaviour.
-            if (_projectState.ActiveProject != null)
-            {
-                _logger.Info(AppLogCategory.Audio,
-                    $"Attaching dropped/opened audio file '{filePath}' to the open project.");
-                await AttachAudioAsync(filePath);
-                return true;
-            }
-
-            _logger.Info(AppLogCategory.Audio, $"Loading dropped/opened audio file '{filePath}'.");
-            await LoadAudioFile(filePath);
-            return true;
-        }
-
-        // A song package opens as a NEW project folder it unpacks first.
-        if (string.Equals(Path.GetExtension(filePath), DcSongFormat.Extension, StringComparison.OrdinalIgnoreCase))
-        {
-            var before = _projectState.ActiveProject;
-            await _dcSongOpener.OpenAsync(filePath);
-            if (!ReferenceEquals(before, _projectState.ActiveProject)) SongPackageOpened?.Invoke();
-            return true;
-        }
-
-        return false;
-    }
-
-    private bool IsCurrentProject(ChartProject? project, string path) =>
-        ReferenceEquals(project, _projectState.ActiveProject) && path == _projectState.CurrentProjectPath;
-
-    private bool IsCurrentOpenSource(ChartProject? project, string path, string audio) =>
-        IsCurrentProject(project, path) && audio == _projectState.CurrentAudioFileName;
-
-    private void FinishOpenedProject(ChartProject project, string filePath, bool isInternalSnapshot, string missingAudioName)
-    {
-        _logger.Info(AppLogCategory.Project,
-            $"Loaded project '{filePath}'. Song='{project.Chart.SongName}', arrangements={project.Arrangements.Count}, beats={project.Beats.Count}, audio='{project.AudioFileName}'.");
-        // A project whose declared audio is gone loaded to a SILENT transport
-        // and said "Loaded Chart" — so pressing play produced silence with no
-        // explanation anywhere the user looks (the only record was a log
-        // line). Say which file is missing and name the menu route that fixes
-        // it; File ▸ Attach audio… is the command that exists for exactly
-        // this, and it re-points the project's reference.
-        if (!string.IsNullOrEmpty(project.NewerWriterVersion))
-        {
-            _projectState.SetMessage(L("Status_ProjectFromNewerBuild", project.NewerWriterVersion), StatusSeverity.Warning);
-        }
-        else
-        {
-            _projectState.SetMessage(
-                missingAudioName.Length > 0
-                    ? L("Status_ProjectAudioMissingOnOpen", missingAudioName)
-                    : L("Status_LoadedChart", ProjectDisplayName.For(filePath, project.Chart)),
-                missingAudioName.Length > 0 ? StatusSeverity.Warning : StatusSeverity.Info);
-        }
-        // After the swap succeeded — a file that failed to parse or a
-        // declined discard prompt must not enter the MRU. Nor may a crash
-        // snapshot: see the note beside LastProjectPath above.
-        if (!isInternalSnapshot) RecordRecentProject(filePath, project.Chart?.SongName);
-    }
-
-    /// <summary>
-    ///     Loads the audio, then puts back what the owner had on screen in this project:
-    ///     the active arrangement, the ghost and stacked selections and the playhead.
-    ///     A crash snapshot is no project of its own and restores nothing.
-    /// </summary>
-    private async Task<string> LoadAudioAndRestoreViewAsync(ChartProject project, string filePath, bool isInternalSnapshot)
-    {
-        var missingAudioName = await LoadProjectAudioAsync(project, filePath);
-        if (!IsCurrentProject(project, filePath)) return missingAudioName;
-        if (!isInternalSnapshot && _viewMemory?.Restore(project, filePath) is { } savedPlayheadMs)
-        {
-            var playheadMs = Math.Clamp(savedPlayheadMs, 0, Math.Max(0, _projectState.TotalAudioLengthMs));
-            _projectState.CurrentTimeMs = playheadMs;
-            _audioService.SeekTo(playheadMs);
-        }
-
-        return missingAudioName;
-    }
-
-    /// <summary>
-    ///     Loads the audio the project names (or a silent transport of its length when there is none),
-    ///     returning the declared name when that file could not be found, else an empty string.
-    /// </summary>
-    private async Task<string> LoadProjectAudioAsync(ChartProject project, string filePath)
-    {
-        if (!ReferenceEquals(project, _projectState.ActiveProject)) return "";
-        var audioLoaded = false;
-        // Set only when the project NAMES audio we could not find — an
-        // audio-less chart (no reference at all) is a legitimate state and
-        // must not be nagged about.
-        var missingAudioName = "";
-        if (!string.IsNullOrEmpty(project.AudioFileName))
-        {
-            var audioPath = ProjectAudioLocator.ResolveOrDefault(filePath, project.AudioFileName);
-            if (File.Exists(audioPath))
-            {
-                _logger.Info(AppLogCategory.Project,
-                    $"Project references audio '{project.AudioFileName}'. Loading from '{audioPath}'.");
-                await LoadAudioFile(audioPath, false);
-                audioLoaded = true;
-            }
-            else
-            {
-                _logger.Warning(AppLogCategory.Project,
-                    $"Project references missing audio '{project.AudioFileName}' at '{audioPath}'.");
-                missingAudioName = project.AudioFileName;
-            }
-        }
-
-        if (!audioLoaded)
-        {
-            // Audio-less chart (RS1 chart-only import, missing/unresolvable
-            // audio, or no reference at all): give it a silent transport of
-            // the project's length so the playhead, scrubbing, count-in and
-            // Play Mode work. CurrentAudioFileName is left as-is (the declared
-            // name is preserved for save; empty stays empty), never the silent
-            // file — so stem separation / detection never run against silence.
-            var generation = Interlocked.Increment(ref _audioLoadGeneration);
-            await RunOwnedAudioLoadAsync(project, generation,
-                () => _silentTransport.LoadForProjectAsync(project, () => OwnsAudioLoad(project, generation)));
-        }
-
-        return missingAudioName;
-    }
-
-    /// <summary>Same identity rule as the stem cache
-    /// (MainWindowViewModel.BuildStemCacheIdentity): PSARC library songs key
-    /// on their stable song identity, everything else on the audio path.</summary>
-    private StemCacheIdentity BuildWaveformCacheIdentity(string audioPath)
-    {
-        var songId = _projectState.CurrentSongIdentity;
-        return LibrarySongIdentity.IsLibrary(songId)
-            ? StemCacheIdentity.ForLibrary(songId, audioPath)
-            : StemCacheIdentity.ForAudioFile(audioPath);
-    }
 
     /// <inheritdoc />
     public async Task<bool> AttachAudioAsync(string sourcePath)
@@ -748,7 +383,7 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
         var project = _projectState.ActiveProject;
         if (project == null)
         {
-            await LoadAudioFile(sourcePath);
+            await _audioLoader.LoadAudioFile(sourcePath);
             return false;
         }
 
@@ -765,30 +400,30 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
 
         // A declined or obsolete prompt never invalidates an accepted engine load.
         if (!ReferenceEquals(project, _projectState.ActiveProject) || projectPath != _projectState.CurrentProjectPath) return false;
-        var generation = Interlocked.Increment(ref _audioLoadGeneration);
-        bool MayCommit() => OwnsAudioLoad(project, generation) && projectPath == _projectState.CurrentProjectPath;
+        var generation = Interlocked.Increment(ref _gen.AudioLoad);
+        bool MayCommit() => _audioLoader.OwnsAudioLoad(project, generation) && projectPath == _projectState.CurrentProjectPath;
         var committed = false;
         try
         {
             var (reference, destination) = ProjectAudioPaths.ForAttachment(sourcePath, projectPath, _logger);
             var generateBeats = _chartEditor.Beats.Count == 0;
-            var attachment = new AudioAttachment(_audioService, _audioLoads, _logger, ClearPlaybackAudio, L("Status_AttachAudioDecodeRefused"));
-            committed = await attachment.LoadAsync(sourcePath, destination, MayCommit, RestoreCurrentPlaybackAsync, waveform =>
+            var attachment = new AudioAttachment(_audioService, _audioLoader.AudioLoads, _logger, _audioLoader.ClearPlaybackAudio, L("Status_AttachAudioDecodeRefused"));
+            committed = await attachment.LoadAsync(sourcePath, destination, MayCommit, _audioLoader.RestoreCurrentPlaybackAsync, waveform =>
             {
                 _projectState.CommitSongAudio(project, reference);
                 if (!MayCommit()) return;
                 _dirtyTracker.MarkDirty();
-                PublishLoadedAudio(destination, waveform, generateBeats);
+                _audioLoader.PublishLoadedAudio(destination, waveform, generateBeats);
             });
             if (!committed) return false;
             var targetLufs = _configService.LoadAppConfig().ExportAutoVolumeTargetLufs;
             await AttachmentVolumeMeasurement.MeasureAsync(project, destination,
-                () => OwnsAudioLoad(project, generation) && _configService.LoadAppConfig().ExportAutoVolumeTargetLufs == targetLufs,
+                () => _audioLoader.OwnsAudioLoad(project, generation) && _configService.LoadAppConfig().ExportAutoVolumeTargetLufs == targetLufs,
                 _logger, targetLufs);
             if (MayCommit())
             {
                 RememberAudioDirectory(sourcePath);
-                _projectState.MainDisplayMessage = L("Status_AttachedAudio", Path.GetFileName(destination));
+                _projectState.Report(CommandResult.Done("Status_AttachedAudio", Path.GetFileName(destination)));
             }
             // A caller may delete an unaccepted download on false. Once committed,
             // even an outgoing/saved project can still own that file.
@@ -802,8 +437,6 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
         }
     }
 
-    private bool OwnsAudioLoad(ChartProject? project, int generation) =>
-        !_disposed && ReferenceEquals(project, _projectState.ActiveProject) && generation == Volatile.Read(ref _audioLoadGeneration);
 
     /// <summary>Remembers the folder an attached audio file came from, so the next
     /// picker starts there. Cosmetic — never fails the attach.</summary>
@@ -814,7 +447,7 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
             var directory = Path.GetDirectoryName(Path.GetFullPath(sourcePath));
             if (string.IsNullOrEmpty(directory)) return;
             AppConfig.LastAudioDir = directory;
-            SaveAppConfig();
+            _config.Save();
         }
         catch (Exception ex)
         {
@@ -823,288 +456,6 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
         }
     }
 
-    public Task LoadAudioFile(string filePath, bool generateBeats = true, bool preferMemoryPlayback = false)
-    {
-        var project = _projectState.ActiveProject;
-        var generation = Interlocked.Increment(ref _audioLoadGeneration);
-        return RunOwnedAudioLoadAsync(project, generation,
-            () => LoadAudioFileCoreAsync(filePath, generateBeats, preferMemoryPlayback, project, generation));
-    }
-
-    private Task RunOwnedAudioLoadAsync(ChartProject? project, int generation, Func<Task> load) => _audioLoads.RunAsync(async () =>
-    {
-        if (!OwnsAudioLoad(project, generation)) return;
-        try
-        {
-            await load();
-        }
-        finally
-        {
-            if (!OwnsAudioLoad(project, generation)) await RestoreCurrentPlaybackAsync();
-        }
-    });
-
-    private void ClearPlaybackAudio() => AudioSessionNotifications.Clear(_audioService, _projectState, _uiDispatcher, () => _disposed);
-
-    private async Task ClearAudioAsync(int generation)
-    {
-        try
-        {
-            await _audioLoads.RunAsync(() =>
-            {
-                if (!_disposed && generation == Volatile.Read(ref _audioLoadGeneration)) ClearPlaybackAudio();
-                return Task.CompletedTask;
-            });
-        }
-        catch (Exception ex)
-        {
-            _logger.Warning(AppLogCategory.Audio, "Could not clear playback", ex);
-        }
-    }
-
-    private async Task RestoreCurrentPlaybackAsync()
-    {
-        if (_disposed) return;
-        _audioService.FreeMasterAudio();
-        _silentTransport.Stop();
-        _projectState.WaveformData = WaveformSamples.Empty;
-        _projectState.TotalAudioLengthMs = 0;
-        if (_projectState.ActiveProject is not { } project ||
-            Volatile.Read(ref _lastFreeAudioGeneration) == Volatile.Read(ref _audioLoadGeneration))
-        {
-            return;
-        }
-        var reference = project.AudioFileName;
-        try
-        {
-            var path = ProjectAudioLocator.ResolveOrDefault(_projectState.CurrentProjectPath, reference);
-            bool IsCurrent() => !_disposed && ReferenceEquals(project, _projectState.ActiveProject) &&
-                Volatile.Read(ref _lastFreeAudioGeneration) != Volatile.Read(ref _audioLoadGeneration) &&
-                ((string.IsNullOrEmpty(reference) && string.IsNullOrEmpty(project.AudioFileName)) || OwnsDeclaredAudio(project, path));
-            if (!string.IsNullOrEmpty(reference) && File.Exists(path))
-            {
-                await LoadAudioFileCoreAsync(path, false, LibrarySongIdentity.IsLibrary(_projectState.CurrentSongIdentity),
-                    project, Volatile.Read(ref _audioLoadGeneration), restoring: true);
-            }
-            else
-            {
-                await _silentTransport.LoadForProjectAsync(project, IsCurrent);
-            }
-            if (!IsCurrent()) _audioService.FreeMasterAudio();
-        }
-        catch (Exception ex)
-        {
-            _audioService.FreeMasterAudio();
-            _logger.Warning(AppLogCategory.Audio, "Could not reload the previous audio after an abandoned attachment.", ex);
-        }
-    }
-
-    private bool OwnsDeclaredAudio(ChartProject? project, string path) =>
-        !_disposed && project != null && ReferenceEquals(project, _projectState.ActiveProject) &&
-        Volatile.Read(ref _lastFreeAudioGeneration) != Volatile.Read(ref _audioLoadGeneration) &&
-        string.Equals(Path.GetFullPath(path),
-            Path.GetFullPath(ProjectAudioLocator.ResolveOrDefault(_projectState.CurrentProjectPath, project.AudioFileName)),
-            StringComparison.OrdinalIgnoreCase);
-
-    private Task GrowSilentAudioAsync(double length)
-    {
-        var project = _projectState.ActiveProject;
-        var generation = Volatile.Read(ref _audioLoadGeneration);
-        return RunOwnedAudioLoadAsync(project, generation, async () =>
-        {
-            if (_silentTransport.LengthMs > 0) await _silentTransport.LoadAsync(length, () => OwnsAudioLoad(project, generation));
-        });
-    }
-
-    private async Task LoadAudioFileCoreAsync(string filePath, bool generateBeats, bool preferMemoryPlayback,
-        ChartProject? project, int generation, bool restoring = false)
-    {
-        bool MayPublish() => restoring ? OwnsDeclaredAudio(project, filePath) : OwnsAudioLoad(project, generation);
-        if (!MayPublish()) return;
-        _silentTransport.Stop();
-        _audioService.FreeMasterAudio();
-        _projectState.TotalAudioLengthMs = 0;
-        _projectState.WaveformData = WaveformSamples.Empty;
-        _projectState.MainDisplayMessage = L("Status_DecodingAudio", Path.GetFileName(filePath));
-        _logger.Info(AppLogCategory.Audio, $"Decoding audio '{filePath}'. GenerateBeats={generateBeats}, MemoryPlayback={preferMemoryPlayback}.");
-        // Run audio decode + waveform generation concurrently: the waveform
-        // pass reads the file independently and doesn't need the engine
-        // source, so on a 3-minute song this roughly halves the cold-load
-        // time perceived by the user.
-        Task loadTask;
-        // Library songs hand the engine the file's BYTES rather than its path,
-        // so the engine never holds the cached WAV open (and never needs to:
-        // it decodes the song into RAM and frees the blob). The bytes live in
-        // NATIVE memory, freed the moment the engine's open returns:
-        // as a managed byte[] they were ~50 MB of large-object heap per song
-        // that the GC handed back to the OS only much later, if at all.
-        //
-        // a cached song may already be stored at the device's rate (it skips
-        // the per-open upsample). One made for ANOTHER rate, or a damaged one, is
-        // re-derived from its .wem first (a whole-song decode: off this thread), so
-        // the engine converts at load as before.
-        NativeFileBuffer? fileBytes = null;
-        var deviceRate = _audioService.ActiveSampleRate;
-        var deviceRateAudio = _deviceRateAudio;
-        if (preferMemoryPlayback && File.Exists(filePath))
-        {
-            if (deviceRateAudio != null)
-                await Task.Run(() => deviceRateAudio.PrepareForOpen(filePath, deviceRate));
-            fileBytes = await NativeFileBuffer.ReadAsync(filePath);
-        }
-        if (!MayPublish())
-        {
-            fileBytes?.Release();
-            return;
-        }
-        if (fileBytes != null)
-        {
-            var hint = Path.GetExtension(filePath).TrimStart('.').ToLowerInvariant();
-            loadTask = _audioService.LoadAudioFromMemoryAsync(fileBytes.Memory, hint, filePath);
-        }
-        else
-        {
-            loadTask = _audioService.LoadAudioAsync(filePath);
-        }
-
-        // Decode/cache independently of the engine; the generation check below
-        // prevents an older waveform from settling over a newer load.
-        var identity = BuildWaveformCacheIdentity(filePath);
-        var waveTask = Task.Run(async () =>
-        {
-            var cached = _waveformCache?.TryLoad(identity, filePath);
-            if (cached != null)
-            {
-                _logger.Info(AppLogCategory.Audio, $"Waveform served from disk cache for '{filePath}'.");
-                return cached;
-            }
-
-            var generated = await _audioService.GenerateWaveformAsync(filePath);
-            if (generated.HasData) _waveformCache?.Save(identity, filePath, generated);
-            return generated;
-        });
-        Exception? openFailure = null;
-        try
-        {
-            await loadTask;
-        }
-        catch (Exception ex) when (fileBytes != null && deviceRateAudio != null)
-        {
-            openFailure = ex;
-        }
-        finally
-        {
-            // The engine's open has returned (or failed): it has its own copy.
-            fileBytes?.Release();
-        }
-        if (openFailure != null)
-        {
-            // the engine refuses a damaged device-rate file rather than play
-            // it wrong. Re-derive the original and open that; anything else fails
-            // exactly as it did.
-            if (!await Task.Run(() => deviceRateAudio!.RecoverAfterFailedOpen(filePath)))
-                ExceptionDispatchInfo.Capture(openFailure).Throw();
-            _logger.Warning(AppLogCategory.Audio,
-                $"Re-opening '{filePath}' from its re-derived original failed", openFailure);
-            await OpenLibraryBytesAsync(filePath);
-        }
-        var convertForRate = fileBytes != null
-            ? await SettleDeviceRateAsync(filePath, deviceRate)
-            : 0;
-        AwaitingWaveformForTesting?.Invoke();
-        var waveform = await waveTask;
-        if (!MayPublish())
-        {
-            _audioService.FreeMasterAudio();
-            return;
-        }
-        PublishLoadedAudio(filePath, waveform, generateBeats);
-        // The background conversion replaces the file after the waveform reader has closed it.
-        if (convertForRate > 0) _ = deviceRateAudio!.ScheduleConversion(filePath, convertForRate);
-    }
-
-    /// <summary>Test seam: runs as a load starts waiting for its waveform.</summary>
-    internal Action? AwaitingWaveformForTesting { get; set; }
-
-    private void PublishLoadedAudio(string filePath, WaveformSamples waveform, bool generateBeats)
-    {
-        _projectState.TotalAudioLengthMs = _audioService.GetTotalAudioLengthMs();
-        _logger.Info(AppLogCategory.Audio,
-            $"Audio decoded. Path='{filePath}', totalLengthMs={_projectState.TotalAudioLengthMs:0.###}.");
-        _projectState.WaveformData = waveform;
-        _logger.Info(AppLogCategory.Audio,
-            $"Waveform generated for '{filePath}'. BaseBlocks={(_projectState.WaveformData?.Mipmaps.Length > 0 ? _projectState.WaveformData.Mipmaps[0].Length : 0)}.");
-        _transport.SeekTo(0);
-
-        if (generateBeats)
-        {
-            _tempoService.GenerateInitialBeats(_chartEditor.Beats, _projectState.TotalAudioLengthMs, _transport.Bpm);
-            _logger.Info(AppLogCategory.Audio,
-                $"Generated initial beats after audio load. Beat count={_chartEditor.Beats.Count}, bpm={_transport.Bpm:0.###}.");
-        }
-
-        _silentTransport.Stop();
-        _projectState.MainDisplayMessage = L("Status_LoadedAudio", Path.GetFileName(filePath));
-        var project = _projectState.ActiveProject;
-        var generation = Volatile.Read(ref _audioLoadGeneration);
-        AudioSessionNotifications.Loaded(_projectState, _uiDispatcher, () => OwnsAudioLoad(project, generation));
-    }
-
-    /// <summary>
-    /// After a library song's open: the device can change rate between the
-    /// pick and the open (a device change, the NAM 48 kHz request). A song stored
-    /// at the OLD rate would then play through the transport's own linear
-    /// resampler, so it is re-derived and re-opened, and the engine converts at
-    /// load as it always did. Returns the rate the engine runs at NOW, which the
-    /// song is then converted to in the background (0: no conversion service).
-    /// </summary>
-    private async Task<int> SettleDeviceRateAsync(string filePath, int pickedRate)
-    {
-        var deviceRateAudio = _deviceRateAudio;
-        if (deviceRateAudio == null) return 0;
-        var rate = _audioService.ActiveSampleRate;
-        if (rate != pickedRate &&
-            await Task.Run(() => deviceRateAudio.PrepareForOpen(filePath, rate)).ConfigureAwait(false))
-        {
-            _logger.Info(AppLogCategory.Audio,
-                $"Device rate moved {pickedRate} -> {rate} Hz during the open; re-opening '{filePath}'.");
-            await OpenLibraryBytesAsync(filePath).ConfigureAwait(false);
-        }
-
-        return rate;
-    }
-
-    /// <summary>Reads a library song's bytes into native memory and opens them, as
-    /// <see cref="LoadAudioFile"/> does, releasing the bytes once the engine has its
-    /// own copy.</summary>
-    private async Task OpenLibraryBytesAsync(string filePath)
-    {
-        var bytes = await NativeFileBuffer.ReadAsync(filePath).ConfigureAwait(false);
-        if (bytes == null)
-        {
-            await _audioService.LoadAudioAsync(filePath).ConfigureAwait(false);
-            return;
-        }
-
-        try
-        {
-            await _audioService.LoadAudioFromMemoryAsync(bytes.Memory,
-                Path.GetExtension(filePath).TrimStart('.').ToLowerInvariant(), filePath).ConfigureAwait(false);
-        }
-        finally
-        {
-            bytes.Release();
-        }
-    }
-
-    /// <inheritdoc />
-    public Task LoadSilentTransportAsync(double projectLengthMs)
-    {
-        var project = _projectState.ActiveProject;
-        var generation = Interlocked.Increment(ref _audioLoadGeneration);
-        return RunOwnedAudioLoadAsync(project, generation,
-            () => _silentTransport.LoadAsync(projectLengthMs, () => OwnsAudioLoad(project, generation)));
-    }
 
     private void InitializeDefaultProject()
     {
@@ -1166,7 +517,7 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
                     $"Attempting startup project reload from '{AppConfig.LastProjectPath}'.");
                 try { await audioReady; }
                 catch { /* audio init errors are already logged */ }
-                await LoadFile(AppConfig.LastProjectPath);
+                await _opener.LoadFile(AppConfig.LastProjectPath);
             }
             catch (Exception ex)
             {
@@ -1182,7 +533,7 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
     {
         try
         {
-            _projectState.MainDisplayMessage = L("Status_InitializingAudio");
+            _projectState.Report(CommandResult.Done("Status_InitializingAudio"));
             _logger.Info(AppLogCategory.Audio, "Initializing audio engine.");
             // Run device probe + engine bring-up as ONE background unit.
             // Awaiting InitializeAsync directly here resumed the continuation
@@ -1212,7 +563,7 @@ public sealed class ProjectSessionService : IProjectSessionService, IProjectSave
                 // ConfigureAwait(false) above means we may be on a worker
                 // here; status-bar bindings must be poked from the UI thread.
                 _uiDispatcher.PostNormal(() =>
-                    _projectState.MainDisplayMessage = L("Status_AudioEngineReady"));
+                    _projectState.Report(CommandResult.Done("Status_AudioEngineReady")));
             }
         }
         catch (Exception ex)

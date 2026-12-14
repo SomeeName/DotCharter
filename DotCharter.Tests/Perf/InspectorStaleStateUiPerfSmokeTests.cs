@@ -1,4 +1,5 @@
 using DotCharter.UI;
+using DotCharter.Presentation.Screens.Editor;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Editor.Inspector;
 using DotCharter.UI.ViewModels.Shell;
@@ -111,14 +112,14 @@ public sealed class InspectorStaleStateUiPerfSmokeTests
             state.ActiveProject = new ChartProject { IsBeatMapLocked = false };
             var raised = new List<string?>();
             System.ComponentModel.PropertyChangedEventHandler handler = (_, e) => raised.Add(e.PropertyName);
-            vm.PropertyChanged += handler;
+            vm.TempoMap.PropertyChanged += handler;
             try
             {
                 state.ActiveProject = new ChartProject { IsBeatMapLocked = true };
-                Assert.True(vm.IsBeatMapLocked);
-                Assert.Contains(nameof(MainWindowViewModel.IsBeatMapLocked), raised);
+                Assert.True(vm.TempoMap.IsBeatMapLocked);
+                Assert.Contains(nameof(TempoMapToolsViewModel.IsBeatMapLocked), raised);
             }
-            finally { vm.PropertyChanged -= handler; }
+            finally { vm.TempoMap.PropertyChanged -= handler; }
         }, CancellationToken.None);
 
     private static Arrangement ArrangementWithPhrase(string name)

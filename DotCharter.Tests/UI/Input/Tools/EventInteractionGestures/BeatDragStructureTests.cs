@@ -28,7 +28,8 @@ public sealed class BeatDragStructureTests
             project.Beats.Add(new BeatMarker { Time = i * 500, Bpm = 120 });
         var track = new TrackEditorContext(new Arrangement(), new SelectionService()) { Project = project };
         var history = new RecordingHistory();
-        var gesture = new BeatDragGesture(history, new FakeConfigurationService(), new FakeAppLogger());
+        var gesture = new BeatDragGesture(history, new FakeConfigurationService(), new FakeAppLogger(),
+            WholeGridDragTests.Unused());
         gesture.Start(track, project.Beats[1], 1, 500, new Point(0, 0));
         var context = new ToolContext(null!, null!, null!) { Position = new Point(20, 0), ExactTimeMs = 600 };
         gesture.OnMoved(context);

@@ -6,7 +6,7 @@ namespace DotCharter.Presentation.Contracts.Dialogs;
 /// <summary>
 /// File ▸ Audio from YouTube: paste a video link, accept the one-time rights
 /// notice, download with named progress that Cancel really stops.
-///     <see cref="IDialogScreen{TResult}.Result" /> is the downloaded mp3 for the launcher to
+///     <see cref="IDialogScreen{TResult}.Result" /> is the downloaded audio for the launcher to
 ///     attach to the open project; null for a cancel.
 /// </summary>
 public interface IYoutubeAudioScreen : IDialogScreen<string?>

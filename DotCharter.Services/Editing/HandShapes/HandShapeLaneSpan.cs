@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.Fingering;
 using Chord = DotCharter.Core.Domain.Guitar.Chord;
 using GuitarNote = DotCharter.Core.Domain.Guitar.GuitarNote;
@@ -149,6 +150,7 @@ public static class HandShapeLaneSpan
     ///     sound to build one from — never a placeholder.
     /// </summary>
     public static HandShape BuildBar(
+        IChordNamingPolicy policy,
         Arrangement arrangement,
         IFingeringGenerationService fingering,
         IEnumerable<GuitarNote> notes,
@@ -164,7 +166,7 @@ public static class HandShapeLaneSpan
         var shape = fingering.BuildTemplateForRange(arrangement, notes, chords, start, end);
         if (shape == null) return bar;
 
-        var template = ChordTemplateResolver.Resolve(arrangement, shape.Frets, ArpeggioFlavour.Plain, null, minted, songStyle);
+        var template = ChordTemplateResolver.Resolve(policy, arrangement, shape.Frets, ArpeggioFlavour.Plain, null, minted, songStyle);
         bar.TemplateId = template.Id;
         bar.Name = template.Name;
         return bar;

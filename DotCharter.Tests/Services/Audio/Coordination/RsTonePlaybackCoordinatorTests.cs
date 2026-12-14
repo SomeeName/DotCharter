@@ -1024,7 +1024,7 @@ public sealed class RsTonePlaybackCoordinatorTests
 
     /// <summary>
     ///     …and the prepare must survive a stop, or the fix would be "satisfied" by
-    ///     clearing the field in <c>EndRun</c>. <c>PlayModeViewModel.Tones.cs</c>
+    ///     clearing the field in <c>EndRun</c>. <c>PlaySongTonesViewModel</c>
     ///     calls <c>EndRun</c> when the player switches 'Use in-game tones' OFF
     ///     mid-run and <c>BeginRun</c> when they switch it back ON — with no second
     ///     prepare in between. Clearing on stop would make the second BeginRun bail

@@ -2,7 +2,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Guitar;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Fretboard;
 using DotCharter.Presentation.Contracts.Editor;
 using DotCharter.Services.Editing.ChordShapes;
 

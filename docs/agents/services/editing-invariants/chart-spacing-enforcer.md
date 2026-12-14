@@ -56,6 +56,13 @@ other history actions. The settings remain saved when the chart edit is undone.
   (`ChordHandShapeBuilder`/`GpHandShapeBuilder` park it ON that sound's onset)
   otherwise ignored the min-note-distance setting the note-sustain pass honours.
   Zero-width clamp leftovers are left alone (can't shorten below their start).
+  Because it trims against the first sound AT or after the end, a wheel step
+  (`verb:handshape-length`) that lands on the next note's onset was pulled back
+  to where it started, so the shape could never grow over that note (#1353).
+  The fix lives in the wheel, not here: `HandShapeLengthStep.NextEnd`
+  (`Editing/HandShapes/`) keeps stepping past the note when the trim would undo
+  the step. Never "fix" this by letting the pass skip a note on the end.
+  Hand shapes have no drag-resize of the end; a drag MOVES the whole shape.
   (3) **What it changes on a NEIGHBOUR must be undoable.** Every
   `CollectionActionBase` runs the enforcer in its post-execute after `Execute`
   AND after `Undo`, and the pass only ever SHORTENS — so placing a note next to

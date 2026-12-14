@@ -124,7 +124,7 @@ public static class RsAmpKnobs
     public const string ModuleTypeId = DcRigTargetCatalog.RsAmpChain;
 
     /// <summary>The knob param ids, <c>k1</c>..<c>k10</c>, in knob order.</summary>
-    public static IReadOnlyList<string> ParamIds => RsToneConverter.RsAmpKnobParams;
+    public static IReadOnlyList<string> ParamIds => RsAmpMapper.RsAmpKnobParams;
 
     /// <summary>The game's names for model <paramref name="model" />'s knobs, in
     /// <see cref="ParamIds" /> order; an amp with fewer knobs leaves the rest unnamed.</summary>

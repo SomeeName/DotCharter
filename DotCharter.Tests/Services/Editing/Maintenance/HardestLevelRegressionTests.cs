@@ -56,7 +56,7 @@ public sealed class HardestLevelRegressionTests
         project.Arrangements.Add(target);
         Assert.Empty(target.Levels[0].Notes);
 
-        var summary = h.Maintenance.SyncArrangement(source, target);
+        var summary = h.Maintenance.SyncArrangement(source, target).Summary;
 
         Assert.True(summary.WouldChangeAnything);
         Assert.Equal(2, target.Levels.Count);

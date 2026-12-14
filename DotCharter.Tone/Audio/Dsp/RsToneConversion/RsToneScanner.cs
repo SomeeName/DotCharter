@@ -26,6 +26,9 @@ public sealed class RsToneScanner
         _activeKey = schedule.BaseToneKey;
     }
 
+    /// <summary>The schedule this scanner walks.</summary>
+    public RsToneSchedule Schedule => _schedule;
+
     /// <summary>The current active key without advancing.</summary>
     public string ActiveKey => _activeKey;
 

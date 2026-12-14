@@ -27,7 +27,7 @@ public sealed record GpImportSettings
     public bool TruncateShortChords { get; init; }
 
     /// <summary>Honour the SHORT RESTS a tab writes between repeated attacks —
-    /// Rocksmith cannot spell them. A note followed by a rest of at most its
+    /// Rocksmith cannot spell them. A note shorter than a quarter followed by a rest of at most its
     /// own value (and at most a quarter) imports ACCENTED, the charting
     /// convention for staccato; a rest between two identical CHORDS breaks their
     /// shared hand-shape bar instead of being swallowed by it. Default on.</summary>
@@ -41,12 +41,6 @@ public sealed record GpImportSettings
     /// section EventPoints. Default OFF. Includes GP3-5 measure markers.</summary>
     public bool MarkersToSections { get; init; }
 
-    /// <summary>How far below/above the target a materialized slide-in's origin
-    /// note sits when the file names no origin fret (GP <c>Slide</c> 16/32).
-    /// Default <see cref="GpPostProcessor.DefaultSlideInFretDistance"/> (2, Log
-    /// Charter's choice); EOF uses 1. Clamped to 1–3 by the materializer.</summary>
-    public int SlideInFretDistance { get; init; } = GpPostProcessor.DefaultSlideInFretDistance;
-
     /// <summary>The beat map will carry the score's time signatures
     /// (<c>AppConfig.GpImportTimeSignatures</c>, passed to
     /// <see cref="GpBeatMapBuilder.Build"/>): a 6/8 bar is six eighth-note beats,
@@ -54,6 +48,30 @@ public sealed record GpImportSettings
     /// Off ⇒ every bar is four quarter beats and positions stay in quarter notes.
     /// Default on, as in AppConfig.</summary>
     public bool ImportTimeSignatures { get; init; } = true;
+
+    /// <summary>Import the track's sound switches as tone changes, placed by the tone rules
+    /// (<see cref="GpToneChanges"/>). Default on.</summary>
+    public bool ImportToneChanges { get; init; } = true;
+
+    /// <summary>A staccato imports as the staccato mark. Off: it imports as nothing (<see cref="GpImportMarks" />).</summary>
+    public bool StaccatoMark { get; init; } = true;
+
+    /// <summary>An accent imports as the accent mark. Off: no sound imports accented.</summary>
+    public bool AccentMark { get; init; } = true;
+
+    /// <summary>A left-hand tap imports as its mark. Off: it imports as a hammer-on, as before the mark existed.</summary>
+    public bool LeftHandTapMark { get; init; } = true;
+
+    /// <summary>A pick scrape imports as its mark. Off: it imports spelled the Rocksmith way (tap, tremolo, unpitched
+    /// slide, ignore), as before the mark existed.</summary>
+    public bool PickScrapeMark { get; init; } = true;
+
+    /// <summary>What a slide-in imports as: the mark, a start note that slides into the note, or nothing.</summary>
+    public GpSlideInImport SlideIns { get; init; } = GpSlideInImport.Mark;
+
+    /// <summary>The fixed start distance a start note falls back to when the hand does not shift
+    /// (<c>AppConfig.ExportSlideInFretDistance</c>, as the export uses it).</summary>
+    public int SlideInFretDistance { get; init; } = RocksmithSlideIns.DefaultFretDistance;
 
     /// <summary>EOF defaults, used when a caller passes no settings.</summary>
     public static GpImportSettings Default { get; } = new();
@@ -67,7 +85,37 @@ public sealed record GpImportSettings
         PreserveShortRests = config.GpImportPreserveShortRests,
         BeatTextTechniques = config.GpImportBeatTextTechniques,
         MarkersToSections = config.GpImportMarkersToSections,
-        SlideInFretDistance = config.GpImportSlideInFretDistance,
-        ImportTimeSignatures = config.GpImportTimeSignatures
+        ImportTimeSignatures = config.GpImportTimeSignatures,
+        ImportToneChanges = config.GpImportToneChanges,
+        StaccatoMark = config.GpImportStaccatoMark,
+        AccentMark = config.GpImportAccentMark,
+        LeftHandTapMark = config.GpImportLeftHandTapMark,
+        PickScrapeMark = config.GpImportPickScrapeMark,
+        SlideIns = Enum.IsDefined((GpSlideInImport)config.GpImportSlideIns) ? (GpSlideInImport)config.GpImportSlideIns : GpSlideInImport.Mark,
+        SlideInFretDistance = config.ExportSlideInFretDistance
     };
+
+    /// <summary>These settings with every note mark imported as a mark: the MCP import keeps the marks whatever the
+    /// tab-import switches say.</summary>
+    public GpImportSettings WithEveryMark() => this with
+    {
+        StaccatoMark = true,
+        AccentMark = true,
+        LeftHandTapMark = true,
+        PickScrapeMark = true,
+        SlideIns = GpSlideInImport.Mark
+    };
+}
+
+/// <summary>What a Guitar Pro slide-in imports as (Settings ▸ Files ▸ Tab import).</summary>
+public enum GpSlideInImport
+{
+    /// <summary>The slide-in mark; the Rocksmith export builds the start note.</summary>
+    Mark,
+
+    /// <summary>A real start note sliding into the note, as before the mark existed, its fret from the hand position.</summary>
+    StartNote,
+
+    /// <summary>Nothing: the note imports plain.</summary>
+    Ignore
 }

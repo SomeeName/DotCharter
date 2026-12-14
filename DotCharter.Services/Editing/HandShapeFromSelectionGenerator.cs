@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Editing.Fingering;
 using DotCharter.Services.Editing.Highway;
@@ -29,13 +31,16 @@ public sealed class HandShapeFromSelectionGenerator
     private readonly IHighwayEditingService _highwayEditingService;
     private readonly ISelectionService _selectionManager;
     private readonly IAppLogger _logger;
+    private readonly IChordNamingPolicy _policy;
 
     public HandShapeFromSelectionGenerator(
         IFingeringGenerationService fingeringService,
         IHighwayEditingService highwayEditingService,
         ISelectionService selectionManager,
-        IAppLogger logger)
+        IAppLogger logger,
+        IChordNamingPolicy policy)
     {
+        _policy = policy;
         _fingeringService = fingeringService;
         _highwayEditingService = highwayEditingService;
         _selectionManager = selectionManager;
@@ -58,16 +63,44 @@ public sealed class HandShapeFromSelectionGenerator
             return;
         }
 
-        var runs = ComputeContiguousSelectedRuns(track, selectedNotes, selectedChords);
-        if (runs.Count == 0)
+        var plan = Plan(_policy, track.Project, track.Arrangement, track.Notes, track.Chords, selectedNotes, selectedChords, arpeggio, _fingeringService,
+            track.Anchors);
+        if (plan is null)
         {
             _logger.Info(AppLogCategory.Editing, "GenerateHandShape skipped: selection produced no runs.");
             return;
         }
 
+        _highwayEditingService.CommitHandShapeDragAndDrop(
+            [], [],
+            [], [],
+            [], plan.NewHandShapes,
+            [], [],
+            plan.Additional);
+
+        _logger.Info(AppLogCategory.Editing,
+            $"GenerateHandShape{(arpeggio ? " (arpeggio)" : "")} created {plan.NewHandShapes.Count} handshape(s) (new templates={plan.NewTemplates.Count}), " +
+            $"trimmed {plan.Trimmed} tail(s), on track '{track.Arrangement.Name}'.");
+    }
+
+    /// <summary>
+    ///     The planning half of <see cref="Generate" />: the bars, the templates they mint and the tail trims, none run
+    ///     yet. The editor commits them through the highway's drag-and-drop command; the hand-shape-from-range step
+    ///     (<c>HandShapeBarCommit</c>) commits the same through the same command on a fixed target, so both write the same
+    ///     edit. Null when the selection gives no run.
+    /// </summary>
+    public static HandShapeRunPlan? Plan(
+        IChordNamingPolicy policy,
+        ChartProject? project, Arrangement arrangement, ObservableCollection<GuitarNote> notes, ObservableCollection<Chord> chords,
+        HashSet<GuitarNote> selectedNotes, HashSet<Chord> selectedChords, bool arpeggio, IFingeringGenerationService fingeringService,
+        IReadOnlyList<FretAnchor>? anchors = null)
+    {
+        var runs = ComputeContiguousSelectedRuns(notes, chords, selectedNotes, selectedChords);
+        if (runs.Count == 0) return null;
+
         var newTemplates = new List<ChordTemplate>();
         var newHandShapes = new List<HandShape>();
-        var nextTemplateId = _fingeringService.NextTemplateId(track.Arrangement);
+        var nextTemplateId = fingeringService.NextTemplateId(arrangement);
 
         foreach (var run in runs)
         {
@@ -75,20 +108,19 @@ public sealed class HandShapeFromSelectionGenerator
             var end = run.End;
             if (end <= start) end = start + new FractionalPosition(1);
 
-            var seed = _fingeringService.BuildTemplateForRange(track.Arrangement,
-                track.Notes, track.Chords, start, end);
+            var seed = fingeringService.BuildTemplateForRange(arrangement, notes, chords, start, end);
 
             ChordTemplate? grip = null;
             if (seed != null && arpeggio)
             {
-                grip = ResolveArpeggio(track.Arrangement, seed.Frets, newTemplates,
-                    ArrangementFingeringStyle.OfSong(track.Project, track.Arrangement));
+                var anchor = anchors == null ? null : FretAnchorLookup.InEffectAt(anchors, start);
+                grip = ResolveArpeggio(policy, arrangement, seed.Frets, newTemplates, ArrangementFingeringStyle.OfSong(project, arrangement), anchor);
             }
             else if (seed != null)
             {
                 // Re-check equivalence against templates already queued in
                 // this batch so two identical runs share the same template.
-                grip = _fingeringService.FindEquivalentTemplate(track.Arrangement, seed)
+                grip = fingeringService.FindEquivalentTemplate(arrangement, seed)
                        ?? newTemplates.FirstOrDefault(t => t.Equals(seed));
                 if (grip == null)
                 {
@@ -111,20 +143,10 @@ public sealed class HandShapeFromSelectionGenerator
 
         var additional = new List<IChartAction>();
         if (newTemplates.Count > 0)
-            additional.Add(new AddChordTemplatesAction(track.Arrangement.ChordTemplates, newTemplates));
+            additional.Add(new AddChordTemplatesAction(arrangement.ChordTemplates, newTemplates));
 
-        var trimmed = AddTailTrimActions(track, newHandShapes, additional);
-
-        _highwayEditingService.CommitHandShapeDragAndDrop(
-            [], [],
-            [], [],
-            [], newHandShapes,
-            [], [],
-            additional);
-
-        _logger.Info(AppLogCategory.Editing,
-            $"GenerateHandShape{(arpeggio ? " (arpeggio)" : "")} created {newHandShapes.Count} handshape(s) (new templates={newTemplates.Count}), " +
-            $"trimmed {trimmed} tail(s), on track '{track.Arrangement.Name}'.");
+        var trimmed = AddTailTrimActions(notes, chords, newHandShapes, additional);
+        return new HandShapeRunPlan(newTemplates, newHandShapes, additional, trimmed);
     }
 
     /// <summary>
@@ -135,10 +157,16 @@ public sealed class HandShapeFromSelectionGenerator
     ///     spelling — the flag the chord-template panel's Arpeggio box writes. A mint
     ///     lands in <paramref name="minted" />, where the next run with the same frets
     ///     finds it, so two runs share one template.
+    ///     <para>
+    ///         A MINTED grip under <paramref name="anchor" /> (the FHP at the bar's start) is fingered the way the anchor
+    ///         plays it (<see cref="ChordFingeringFollower.FollowAnchor" />): a lone fret-5 note under an FHP on fret 3 is
+    ///         the ring finger, not a finger 1 that E04 reports.
+    ///     </para>
     /// </summary>
     public static ChordTemplate ResolveArpeggio(
+        IChordNamingPolicy policy,
         Arrangement arrangement, IReadOnlyDictionary<int, int> frets, List<ChordTemplate> minted,
-        ArrangementFingeringStyle? songStyle = null)
+        ArrangementFingeringStyle? songStyle = null, FretAnchor? anchor = null)
     {
         foreach (var spelling in ArpeggioSpellings)
         {
@@ -146,7 +174,10 @@ public sealed class HandShapeFromSelectionGenerator
                 return declared;
         }
 
-        return ChordTemplateResolver.Resolve(arrangement, frets, ArpeggioSpellings[0], null, minted, songStyle);
+        var seed = ChordTemplateResolver.SuggestGrip(policy, arrangement, frets, ArpeggioSpellings[0], songStyle: songStyle);
+        // Matched on fingers too, so a run under another anchor never takes this run's moved grip.
+        ChordFingeringFollower.FollowAnchor(seed, anchor, arrangement.Capo);
+        return ChordTemplateResolver.ResolveAuthored(arrangement, seed, minted);
     }
 
     /// <summary>
@@ -169,13 +200,13 @@ public sealed class HandShapeFromSelectionGenerator
     ///     </para>
     /// </summary>
     private static int AddTailTrimActions(
-        TrackEditorContext track, List<HandShape> shapes, List<IChartAction> actions)
+        ObservableCollection<GuitarNote> notes, ObservableCollection<Chord> chords, List<HandShape> shapes, List<IChartAction> actions)
     {
         var noteTargets = new List<GuitarNote>();
         var noteOld = new List<GuitarNote>();
         var noteNew = new List<GuitarNote>();
 
-        foreach (var note in track.Notes)
+        foreach (var note in notes)
         {
             if (note.Sustain.Equals(FractionalPosition.Zero)) continue;
             if (!Covers(shapes, note.Position)) continue;
@@ -192,7 +223,7 @@ public sealed class HandShapeFromSelectionGenerator
         var chordOld = new List<Chord>();
         var chordNew = new List<Chord>();
 
-        foreach (var chord in track.Chords)
+        foreach (var chord in chords)
         {
             if (!Covers(shapes, chord.Position)) continue;
             if (TailTechniques.AreDrawnOnTheTail(chord)) continue;
@@ -206,9 +237,9 @@ public sealed class HandShapeFromSelectionGenerator
         }
 
         if (noteTargets.Count > 0)
-            actions.Add(new MutateNotesAction(track.Notes, noteTargets, noteOld, noteNew));
+            actions.Add(new MutateNotesAction(notes, noteTargets, noteOld, noteNew));
         if (chordTargets.Count > 0)
-            actions.Add(new MutateChordsAction(track.Chords, chordTargets, chordOld, chordNew));
+            actions.Add(new MutateChordsAction(chords, chordTargets, chordOld, chordNew));
 
         return noteTargets.Count + chordTargets.Count;
     }
@@ -236,11 +267,15 @@ public sealed class HandShapeFromSelectionGenerator
     public static List<(FractionalPosition Start, FractionalPosition End)> ComputeContiguousSelectedRuns(
         TrackEditorContext track,
         HashSet<GuitarNote> selectedNotes,
-        HashSet<Chord> selectedChords)
+        HashSet<Chord> selectedChords) =>
+        ComputeContiguousSelectedRuns(track.Notes, track.Chords, selectedNotes, selectedChords);
+
+    private static List<(FractionalPosition Start, FractionalPosition End)> ComputeContiguousSelectedRuns(
+        IEnumerable<GuitarNote> notes, IEnumerable<Chord> chords, HashSet<GuitarNote> selectedNotes, HashSet<Chord> selectedChords)
     {
-        var timeline = track.Notes
+        var timeline = notes
             .Select(n => new Sound(n.Position, n.EndPosition, selectedNotes.Contains(n)))
-            .Concat(track.Chords.Select(c => new Sound(c.Position, c.EndPosition, selectedChords.Contains(c))))
+            .Concat(chords.Select(c => new Sound(c.Position, c.EndPosition, selectedChords.Contains(c))))
             .OrderBy(x => x.Position)
             .ToList();
 
@@ -315,3 +350,10 @@ public sealed class HandShapeFromSelectionGenerator
     /// the three facts a run needs.</summary>
     private readonly record struct Sound(FractionalPosition Position, FractionalPosition EndPosition, bool IsSelected);
 }
+
+/// <summary>
+///     What <see cref="HandShapeFromSelectionGenerator.Plan" /> gives: the bars, the templates they mint, the actions that go
+///     with them (the mint, the tail trims; none run yet) and how many tails were trimmed.
+/// </summary>
+public sealed record HandShapeRunPlan(
+    IReadOnlyList<ChordTemplate> NewTemplates, List<HandShape> NewHandShapes, List<IChartAction> Additional, int Trimmed);

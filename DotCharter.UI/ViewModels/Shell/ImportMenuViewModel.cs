@@ -4,6 +4,7 @@
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Presentation.Screens.Editor;
+using DotCharter.Services.Editing.ExternalPaste;
 using DotCharter.Tone.UI.ViewModels.Shell;
 
 namespace DotCharter.UI.ViewModels.Shell;
@@ -21,6 +22,9 @@ public sealed partial class ImportMenuViewModel : ViewModelBase
     private readonly AlignToRecordingOffer _alignOffer;
     private readonly ShapeCleanupOffer _cleanupOffer;
     private readonly GpLinkSuggestionOffer? _linkOffer;
+    private readonly GuitarProClipboardPaste? _clipboardPaste;
+    private readonly GpTabUpdater? _tabUpdater;
+    private readonly DotCharter.Services.State.ProjectState? _state;
 
     public ImportMenuViewModel(
         IAppLogger logger,
@@ -33,8 +37,14 @@ public sealed partial class ImportMenuViewModel : ViewModelBase
         GpImportLauncher? gpImport = null,
         YoutubeAudioLauncher? youtubeAudio = null,
         GpLinkSuggestionOffer? linkOffer = null,
-        PackageConversionLauncher? packageConversion = null)
+        PackageConversionLauncher? packageConversion = null,
+        GuitarProClipboardPaste? clipboardPaste = null,
+        GpTabUpdater? tabUpdater = null,
+        DotCharter.Services.State.ProjectState? state = null)
     {
+        _tabUpdater = tabUpdater;
+        _state = state;
+        _clipboardPaste = clipboardPaste;
         _logger = logger;
         _alignOffer = alignOffer;
         _cleanupOffer = cleanupOffer;
@@ -71,6 +81,13 @@ public sealed partial class ImportMenuViewModel : ViewModelBase
     private void ImportGuitarPro() =>
         LaunchImport(_gpImport, async l => await AfterGpImportAsync(await l.PickAsync()), "Guitar Pro import");
 
+    /// <summary>Arrangement ▸ Update tab: a newer tab file replaces the active arrangement's notes from its stored track, as the next stored version.</summary>
+    [RelayCommand]
+    private void UpdateTab() => LaunchImport(_tabUpdater, async u =>
+    {
+        if (_state?.ActiveArrangement is { } active && await u.UpdateAsync(active)) await u.OfferOthersAsync();
+    }, "Update tab");
+
     /// <summary>A dropped or recent .eof, straight to its track list.</summary>
     internal void OpenEofImport(string filePath) =>
         LaunchImport(_eofImport, async l => await OfferCleanupAsync(await l.OpenAsync(filePath), "Editor on Fire import"), "Editor on Fire import");
@@ -83,6 +100,21 @@ public sealed partial class ImportMenuViewModel : ViewModelBase
     internal void OpenRsXmlImport(string filePath) =>
         LaunchImport(_rsXmlImport, async l => await OfferCleanupAsync(await l.OpenAsync(filePath), "Rocksmith XML import"), "Rocksmith XML import");
 
+    /// <summary>
+    ///     Ctrl+V with a Guitar Pro copy on the system clipboard: pastes its
+    ///     MIDI clip at <paramref name="timeMs" />, or opens the tab import for a
+    ///     Guitar Pro file. False means nothing came from another program and the
+    ///     caller pastes the chart clipboard as before.
+    /// </summary>
+    internal async Task<bool> TryPasteFromOtherAppAsync(double timeMs, int gridDivisor)
+    {
+        if (_clipboardPaste == null) return false;
+        var result = await _clipboardPaste.TryPasteAsync(timeMs, gridDivisor);
+        if (result is { Kind: ClipboardPasteKind.OpenTabImport, TabFilePath: { } path })
+            OpenGpImport(path);
+        return result.Kind != ClipboardPasteKind.None;
+    }
+
     /// <summary>A dropped Guitar Pro score, straight to its track list — no picker.</summary>
     internal void OpenGpImport(string filePath) =>
         LaunchImport(_gpImport, async l => await AfterGpImportAsync(await l.OpenAsync(filePath)), "Guitar Pro import");
@@ -91,6 +123,7 @@ public sealed partial class ImportMenuViewModel : ViewModelBase
     private async Task AfterGpImportAsync(bool imported)
     {
         if (imported && _linkOffer != null) await _linkOffer.OfferAsync();
+        if (imported && _tabUpdater != null) await _tabUpdater.OfferOthersAsync();
         await OfferCleanupAsync(imported, "Guitar Pro import");
         OfferAlignment(imported, "Guitar Pro import");
     }

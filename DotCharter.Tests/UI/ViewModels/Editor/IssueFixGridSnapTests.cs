@@ -1,12 +1,13 @@
 using DotCharter.Services.Editing.Validation.Rules;
 using DotCharter.Tests.Services.Editing.HandShapes;
 using DotCharter.UI.ViewModels.Editor.Inspector;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
 /// <summary>
 ///     The Issues tab's fix for D40: a note 2 ms off the grid is offered "Snap onto the grid", applied as one
-///     undo step, and Fix all snaps it too; a D41 (more than 3 ms off) gets no fix.
+///     undo step, and Fix all snaps it too; a D41 up to 6 ms off gets it too.
 /// </summary>
 public sealed class IssueFixGridSnapTests
 {
@@ -33,7 +34,7 @@ public sealed class IssueFixGridSnapTests
     {
         var (arr, note) = Build(2, 500);
         var history = new HistoryService(new FakeAppLogger());
-        var vm = new IssueFixViewModel(history, FakeLocalization.English());
+        var vm = new IssueFixViewModel(history, FakeLocalization.English(), FixedChordNamingPolicy.Default);
 
         vm.Offer(Finding(arr), arr, arr.Levels[0], Beats());
 
@@ -48,13 +49,19 @@ public sealed class IssueFixGridSnapTests
     }
 
     [Fact]
-    public void FixAll_SnapsToo_ButAD41HasNoFix()
+    public void FixAll_SnapsToo_AD41WithinSixMsIncluded()
     {
         var (arr, note) = Build(1, 500);
-        IssueFixViewModel.DefaultFix(Finding(arr), arr, arr.Levels[0], Beats())!.Execute();
+        IssueFixViewModel.DefaultFix(FixedChordNamingPolicy.Default, Finding(arr), arr, arr.Levels[0], Beats())!.Execute();
         Assert.Equal(new FractionalPosition(4), note.Position);
 
-        var (far, _) = Build(7, 1000);
-        Assert.False(IssueFixViewModel.CanOffer(Finding(far), far, far.Levels[0], Beats()));
+        var (near, nearNote) = Build(7, 1000);
+        Assert.Equal(ArrangementIssueType.NoteOffGrid, Finding(near).Type);
+        Assert.True(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, Finding(near), near, near.Levels[0], Beats()));
+        IssueFixViewModel.DefaultFix(FixedChordNamingPolicy.Default, Finding(near), near, near.Levels[0], Beats())!.Execute();
+        Assert.Equal(new FractionalPosition(4), nearNote.Position);
+
+        var (far, _) = Build(1, 64);
+        Assert.False(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, Finding(far), far, far.Levels[0], Beats()));
     }
 }

@@ -44,7 +44,7 @@ public sealed class SettingsShellUiPerfSmokeTests
             using var s = new Surface();
             s.Session.IsOpen = true;
             s.Shell.Select(SettingsTabKeys.Keybinds);
-            s.Settle();
+            HeadlessSettle.Settle(s.Window);
             var capture = s.ShellView.GetVisualDescendants().OfType<KeybindCaptureBox>()
                 .First(c => c.IsEffectivelyVisible && c.Bounds.Height > 1);
             Assert.True(capture.Bounds.Width > 1);
@@ -65,7 +65,7 @@ public sealed class SettingsShellUiPerfSmokeTests
             Host = SettingsSurface.Create(Services);
             Window = new Window { Width = 1600, Height = 900, Content = Host };
             Window.Show();
-            Settle();
+            HeadlessSettle.Settle(Window);
             Shell = (SettingsShellViewModel)Host.ViewOf(typeof(ISettingsShellScreen))!.DataContext!;
             ShellView = (SettingsShellView)Host.ViewOf(typeof(ISettingsShellScreen))!;
         }
@@ -86,12 +86,6 @@ public sealed class SettingsShellUiPerfSmokeTests
 
         public ScreenTabHost TabHost => ShellView.GetVisualDescendants().OfType<ScreenTabHost>().Single();
 
-        public void Settle()
-        {
-            Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-            for (var pass = 0; pass < 3; pass++) Window.UpdateLayout();
-        }
-
         /// <summary>Every tab body under the tab host that is on screen.</summary>
         public List<UserControl> VisibleBodies() =>
             TabHost.GetLogicalDescendants().OfType<UserControl>()
@@ -102,7 +96,7 @@ public sealed class SettingsShellUiPerfSmokeTests
         public void Dispose()
         {
             if (Session.IsOpen) Session.IsOpen = false;
-            Settle();
+            HeadlessSettle.Settle(Window);
             Window.Close();
             Host.Dispose();
         }
@@ -176,7 +170,7 @@ public sealed class SettingsShellUiPerfSmokeTests
             {
                 var started = Stopwatch.GetTimestamp();
                 item.SelectCommand.Execute(null);
-                s.Settle();
+                HeadlessSettle.Settle(s.Window);
                 worst = Math.Max(worst, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 
                 // A page draws each of its tabs' views, stacked in one scroll; a split tab's view shows only the
@@ -184,7 +178,8 @@ public sealed class SettingsShellUiPerfSmokeTests
                 var page = (SettingsRailItemViewModel)item;
                 var key = page.Key;
                 var bodies = s.VisibleBodies();
-                Assert.True(bodies.Count == page.Tabs.Count, $"{key}: {bodies.Count} bodies on screen for {page.Tabs.Count} tab(s)");
+                var parts = page.Tabs.Count + page.Tabs.Count(t => t.TrailingScreen is not null);
+                Assert.True(bodies.Count == parts, $"{key}: {bodies.Count} bodies on screen for {parts} tab part(s)");
                 var pane = s.ShellView.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "TabContentGrid");
                 foreach (var body in bodies)
                 {
@@ -203,6 +198,14 @@ public sealed class SettingsShellUiPerfSmokeTests
                 // first (Library and Colours start on a later group of a split tab); a view stacked under another
                 // keeps the rule over its first group.
                 var ordered = bodies.OrderBy(b => b.TranslatePoint(new Point(0, 0), pane)!.Value.Y).ToList();
+                if (key == SettingsPageKeys.ChartingRules)
+                {
+                    // The charter's notes end the page, below the Editor tab's charting conventions.
+                    Assert.Equal(
+                        [typeof(ChartingRulesSettingsView), typeof(EditorSettingsView), typeof(ChartingRulesNotesSettingsView)],
+                        ordered.Select(v => v.GetType()));
+                }
+
                 for (var b = 0; b < ordered.Count; b++)
                 {
                     var top = ordered[b].GetVisualDescendants().OfType<Border>()
@@ -247,12 +250,12 @@ public sealed class SettingsShellUiPerfSmokeTests
             // an unopened page shows empty choice lists no user ever sees.
             SeedForReview(s.Services);
             s.Session.IsOpen = true;
-            s.Settle();
+            HeadlessSettle.Settle(s.Window);
             Directory.CreateDirectory(dir);
             foreach (var item in s.Rail)
             {
                 item.SelectCommand.Execute(null);
-                s.Settle();
+                HeadlessSettle.Settle(s.Window);
                 var key = ((SettingsRailItemViewModel)item).Key;
                 // Top, middle and bottom of the page's scroll, so a long page
                 // is reviewed whole rather than its first screen only. A page
@@ -267,7 +270,7 @@ public sealed class SettingsShellUiPerfSmokeTests
                     if (scroller is not null && steps > 1)
                     {
                         scroller.Offset = new Vector(0, (scroller.Extent.Height - scroller.Viewport.Height) * step / (steps - 1));
-                        s.Settle();
+                        HeadlessSettle.Settle(s.Window);
                     }
 
                     using var frame = s.Window.CaptureRenderedFrame();
@@ -296,7 +299,7 @@ public sealed class SettingsShellUiPerfSmokeTests
             Assert.DoesNotContain(SettingsTabKeys.LyricModels, keys);
 
             s.Shell.Select(SettingsTabKeys.StemModels);
-            s.Settle();
+            HeadlessSettle.Settle(s.Window);
             var page = Assert.Single(s.VisibleBodies().OfType<AiSettingsView>());
 
             var stems = page.GetVisualDescendants().OfType<StemModelsSettingsView>().Single();
@@ -328,7 +331,7 @@ public sealed class SettingsShellUiPerfSmokeTests
         {
             using var s = new Surface();
             s.Shell.Select(SettingsTabKeys.AiApps);
-            s.Settle();
+            HeadlessSettle.Settle(s.Window);
             var host = s.TabHost;
             var groups = host.GetVisualDescendants().OfType<Border>()
                 .Where(b => b.Classes.Contains(SettingsFirstGroup.GroupClass) && b.IsEffectivelyVisible && b.Bounds.Height > 1)
@@ -412,6 +415,94 @@ public sealed class SettingsShellUiPerfSmokeTests
         }, TestContext.Current.CancellationToken);
     }
 
+    /// <summary>
+    ///     #1410: every charting convention moved off Editor is found by the search while unvisited, and its hit lands on
+    ///     Charting rules, never on Editor.
+    /// </summary>
+    [Fact]
+    public async Task EveryMovedChartingConvention_IsFound_AndLandsOnChartingRules()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            using var s = new Surface();
+            var rules = s.Rail.Cast<SettingsRailItemViewModel>().Single(i => i.Key == SettingsPageKeys.ChartingRules);
+            var editor = rules.Tabs.Single(t => t.Key == SettingsTabKeys.Editor);
+            var moved = editor.SearchGroups.SelectMany((g, i) => SettingsRail.PageOf(editor.Key, i) == rules.Key ? g.Rows : []).ToList();
+            Assert.Equal(14, moved.Count);
+            moved.Add(rules.Tab.SearchGroups.SelectMany(g => g.Rows).Single(r => r.Key == "chartingRules.importOptions"));
+
+            foreach (var row in moved)
+            {
+                s.Shell.SearchQuery = row.Label;
+                s.Shell.RunSearchNow();
+                var hits = s.Shell.SearchResults.Cast<SettingsSearchHitViewModel>().Where(h => h.Hit.RowKey == row.Key).ToList();
+                var hit = Assert.Single(hits);
+                Assert.Equal(SettingsPageKeys.ChartingRules, hit.Hit.TabKey);
+
+                hit.GoCommand.Execute(null);
+                HeadlessSettle.Settle(s.Window);
+                Assert.Equal(SettingsPageKeys.ChartingRules, s.Shell.SelectedPage);
+            }
+
+            s.Shell.ClearSearchCommand.Execute(null);
+            s.Shell.RunSearchNow();
+        }, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    ///     #1410: Charting rules draws the moved Editor groups inside its column, under its own rules; Editor keeps only
+    ///     its app-behaviour rows; the import row opens Import &amp; Export.
+    /// </summary>
+    [Fact]
+    public async Task TheChartingRulesPage_DrawsTheConventions_InsideTheColumn_AndEditorKeepsTheRest()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            using var s = new Surface();
+            s.Session.IsOpen = true;
+            HeadlessSettle.Settle(s.Window);
+            var pane = s.ShellView.GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "TabContentGrid");
+
+            Control? Shown(string name) => s.TabHost.GetVisualDescendants().OfType<Control>()
+                .SingleOrDefault(c => c.Name == name && c.IsEffectivelyVisible && c.Bounds is { Width: > 1, Height: > 1 });
+
+            void Open(string page)
+            {
+                s.Rail.Single(i => ((SettingsRailItemViewModel)i).Key == page).SelectCommand.Execute(null);
+                HeadlessSettle.Settle(s.Window);
+            }
+
+            Open(SettingsPageKeys.ChartingRules);
+            foreach (var name in new[] { "ChartingRulesNotes", "AutoNameNewChordsToggle", "EditorCheckLyricsToggle", "ChartingRulesOpenImportOptions" })
+            {
+                var control = Shown(name);
+                Assert.True(control is not null, $"{name} is not shown on Charting rules");
+                var right = control!.TranslatePoint(new Point(control.Bounds.Width, 0), pane)!.Value.X;
+                Assert.True(right <= pane.Bounds.Width + 1, $"{name} ends at {right:0} px, past its {pane.Bounds.Width:0} px pane");
+            }
+
+            Assert.Null(Shown("EditorInspectorApplyStepRow"));
+            foreach (var group in s.VisibleBodies().SelectMany(b => b.GetVisualDescendants().OfType<Border>())
+                         .Where(b => b.Classes.Contains("SettingsGroup") && b.IsEffectivelyVisible))
+            {
+                var right = group.TranslatePoint(new Point(group.Bounds.Width, 0), pane)!.Value.X;
+                Assert.True(right <= pane.Bounds.Width + 1, $"a Charting rules group ends at {right:0} px, past its {pane.Bounds.Width:0} px pane");
+            }
+
+            Open(SettingsPageKeys.Editor);
+            Assert.NotNull(Shown("EditorInspectorApplyStepRow"));
+            Assert.Null(Shown("AutoNameNewChordsToggle"));
+            Assert.Null(Shown("EditorCheckLyricsToggle"));
+
+            Open(SettingsPageKeys.ChartingRules);
+            ((Button)Shown("ChartingRulesOpenImportOptions")!).Command!.Execute(null);
+            HeadlessSettle.Settle(s.Window);
+            Assert.Equal(SettingsPageKeys.ImportExport, s.Shell.SelectedPage);
+            s.Session.IsOpen = false;
+            HeadlessSettle.Settle(s.Window);
+        }, TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task TheKeyboard_WalksTheHits_AndEnterJumpsToTheTab_WithoutLeavingTheBox()
     {
@@ -435,7 +526,7 @@ public sealed class SettingsShellUiPerfSmokeTests
             Assert.True(box.IsFocused, "Ctrl+F did not focus the search box");
 
             s.Window.KeyTextInput(probe);
-            s.Settle();
+            HeadlessSettle.Settle(s.Window);
             Assert.Equal(probe, s.Shell.SearchQuery);
             Assert.True(s.Shell.HasSearchResults, "typing a real row label found nothing");
 
@@ -444,7 +535,7 @@ public sealed class SettingsShellUiPerfSmokeTests
             Assert.True(box.IsFocused, "Down took focus out of the search box");
 
             s.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            s.Settle();
+            HeadlessSettle.Settle(s.Window);
             Assert.Equal(SettingsTabKeys.Keybinds, s.Shell.SelectedTab?.Key);
             Assert.False(s.Shell.IsSearchOpen);
             Assert.Single(s.VisibleBodies());
@@ -469,9 +560,9 @@ public sealed class SettingsShellUiPerfSmokeTests
                 config.StartupScreen = StartupScreen.Editor;
                 config.LanguageCulture = "en-US";
                 s.Session.IsOpen = true;
-                s.Settle();
+                HeadlessSettle.Settle(s.Window);
                 s.Shell.Select(SettingsTabKeys.General);
-                s.Settle();
+                HeadlessSettle.Settle(s.Window);
 
                 var general = (GeneralSettingsViewModel)s.Shell.SelectedTab!;
                 Assert.Equal(1, general.SelectedStartupScreenIndex);
@@ -566,7 +657,7 @@ public sealed class SettingsShellUiPerfSmokeTests
         {
             using var s = new Surface();
             s.Session.IsOpen = true;
-            s.Settle();
+            HeadlessSettle.Settle(s.Window);
             Assert.False(s.Shell.HasUnsavedChanges, "the page opened with unsaved changes before any edit");
             // With nothing to revert the save block's first button only leaves.
             Assert.Equal(LocalizationService.Instance["Action_Close"], CancelCaption(s));
@@ -575,7 +666,7 @@ public sealed class SettingsShellUiPerfSmokeTests
             Assert.False(cleanNote.IsVisible, "the footer still prints a note with nothing unsaved");
 
             s.Shell.Select(SettingsTabKeys.Keybinds);
-            s.Settle();
+            HeadlessSettle.Settle(s.Window);
             var keybinds = (KeybindsSettingsViewModel)s.Shell.SelectedTab!;
             var row = keybinds.Groups[0].Rows[0];
             var original = row.Chord;
@@ -592,7 +683,7 @@ public sealed class SettingsShellUiPerfSmokeTests
             // tab's reset reaches the real rows.
             Assert.True(s.Shell.ResetSectionCommand.CanExecute(null), "Reset section is disabled on a tab with an unsaved edit");
             s.Shell.SelectedTab!.Reset();
-            s.Settle();
+            HeadlessSettle.Settle(s.Window);
             Assert.Equal(original, row.Chord);
             Assert.False(s.Shell.HasUnsavedChanges);
 
@@ -601,7 +692,7 @@ public sealed class SettingsShellUiPerfSmokeTests
             var rows = view.GetLogicalDescendants().OfType<Grid>().Where(g => g.Classes.Contains("FormRow")).ToList();
             Assert.True(rows.Count > 100, $"only {rows.Count} keybind rows materialized");
             keybinds.ApplySearch("zzz-no-such-chord");
-            s.Settle();
+            HeadlessSettle.Settle(s.Window);
             Assert.DoesNotContain(rows, r => r.IsEffectivelyVisible);
             keybinds.ApplySearch("");
         }, TestContext.Current.CancellationToken);
@@ -652,7 +743,7 @@ public sealed class SettingsShellUiPerfSmokeTests
             try
             {
                 s.Session.IsOpen = true;
-                s.Settle();
+                HeadlessSettle.Settle(s.Window);
                 AssertRows(s);
             }
             finally
@@ -672,7 +763,7 @@ public sealed class SettingsShellUiPerfSmokeTests
         Control Shown(string page, string name)
         {
             s.Rail.Single(i => ((SettingsRailItemViewModel)i).Key == page).SelectCommand.Execute(null);
-            s.Settle();
+            HeadlessSettle.Settle(s.Window);
             var control = s.TabHost.GetVisualDescendants().OfType<Control>()
                 .Single(c => c.Name == name && c.IsEffectivelyVisible);
             Assert.True(control.Bounds is { Width: > 1, Height: > 1 }, $"{name} on {page} measured {control.Bounds}");
@@ -689,7 +780,7 @@ public sealed class SettingsShellUiPerfSmokeTests
 
     private static string? CancelCaption(Surface s)
     {
-        s.Settle();
+        HeadlessSettle.Settle(s.Window);
         var actions = s.ShellView.GetLogicalDescendants().OfType<Grid>().Single(g => g.Classes.Contains("SettingsActions"));
         var cancel = actions.Children.OfType<Button>().First();
         return cancel.GetLogicalDescendants().OfType<TextBlock>().Single(tb => tb.IsVisible).Text;

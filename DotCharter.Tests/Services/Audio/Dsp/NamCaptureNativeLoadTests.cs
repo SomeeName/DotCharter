@@ -49,7 +49,7 @@ public sealed class NamCaptureNativeLoadTests
         Assert.SkipWhen(files.Count == 0, "No bundled .nam captures found.");
 
         using var env = NativeChainEnv.TryCreate48k();
-        Assert.SkipWhen(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable in this test environment");
 
         var svc = env!.Chain;
         Assert.SkipWhen(!svc.Catalog.Any(m => m.Id == Namamp),

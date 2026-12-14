@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:inspector="using:DotCharter.UI.ViewModels.Editor.Inspector"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3LibraryView"
+             x:DataType="vm:InspectorViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The v3 Chord library section: search by name or frets, one line a template (Place on the picked one), the
+         picked template on the board, then New template and Edit template. The board is the elastic part, as in the
+         design: short (its rows 14 px) when the panel has no room, taller when the flow hands the section spare height
+         (the section's ElasticCap), so the two buttons never drop below the fold. An unnamed template says "unnamed". -->
+    <Grid x:Name="V3Library" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6">
+        <TextBox x:Name="V3LibrarySearch" Theme="{StaticResource V3Input}" Text="{Binding Library.Query}"
+                 PlaceholderText="{localization:Loc Inspector_Library_Search}" AutomationProperties.Name="{localization:Loc Inspector_Library_Search}"
+                 ToolTip.Tip="{localization:Loc Inspector_Library_SearchTip}" />
+        <Panel Grid.Row="1">
+            <ListBox x:Name="V3LibraryList" ItemsSource="{Binding Library.Entries}" SelectedItem="{Binding Library.Selected}" MaxHeight="204"
+                     Background="Transparent" AutomationProperties.Name="{localization:Loc Inspector_Library_Templates}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" Grid.IsSharedSizeScope="True">
+                <ListBox.Styles>
+                    <Style Selector="ListBoxItem">
+                        <Setter Property="Padding" Value="8,0" />
+                        <Setter Property="MinHeight" Value="30" />
+                        <Setter Property="Margin" Value="0,0,0,4" />
+                        <Setter Property="Foreground" Value="{DynamicResource V3Text}" />
+                        <Setter Property="CornerRadius" Value="5" />
+                        <Setter Property="Background" Value="Transparent" />
+                    </Style>
+                    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                        <Setter Property="Background" Value="{DynamicResource V3InlineFill}" />
+                    </Style>
+                    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+                        <Setter Property="Background" Value="{DynamicResource V3Pick}" />
+                    </Style>
+                </ListBox.Styles>
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="inspector:ChordLibraryEntry">
+                        <Grid ColumnSpacing="12" MinHeight="30">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="V3LibraryFrets" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Frets}" FontFamily="{StaticResource FireFontMono}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsVisible="{Binding !IsUnnamed}" />
+                            <TextBlock Grid.Column="1" Text="{localization:Loc InspectorV2_Shapes_Unnamed}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center"
+                                       IsVisible="{Binding IsUnnamed}" />
+                            <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="bt p sm" Content="{localization:Loc InspectorV3_Library_Place}"
+                                    AutomationProperties.Name="{localization:Loc InspectorV3_Library_Place}" ToolTip.Tip="{localization:Loc InspectorV3_Library_PlaceTip}"
+                                    IsVisible="{Binding $parent[ListBoxItem].IsSelected}" VerticalAlignment="Center"
+                                    Command="{Binding $parent[ListBox].((vm:InspectorViewModel)DataContext).Library.PlaceCommand, FallbackValue={x:Null}}"
+                                    CommandParameter="{Binding}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="{localization:Loc Inspector_Library_NoMatch}" Foreground="{DynamicResource V3Muted}" IsVisible="{Binding Library.NoEntries}"
+                       TextWrapping="Wrap" />
+        </Panel>
+        <Border x:Name="V3LibraryBoardWell" Grid.Row="2" Theme="{StaticResource V3Well}" Classes="V3Well" Height="NaN" Padding="4,6" IsVisible="{Binding Library.HasSelected}">
+            <v3:InspectorV3Board x:Name="V3LibraryBoard" RowHeight="{x:Static v3view:InspectorV3LibraryView.ShortRow}" />
+        </Border>
+        <WrapPanel Grid.Row="3" ItemSpacing="6" LineSpacing="6">
+            <Button x:Name="V3LibraryNew" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc Inspector_Library_NewTemplate}"
+                    AutomationProperties.Name="{localization:Loc Inspector_Library_NewTemplate}" ToolTip.Tip="{localization:Loc Inspector_Library_NewTemplateTip}"
+                    Command="{Binding Library.NewTemplateCommand}" />
+            <Button x:Name="V3LibraryEdit" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc Inspector_Library_EditTemplate}"
+                    AutomationProperties.Name="{localization:Loc Inspector_Library_EditTemplate}" ToolTip.Tip="{localization:Loc Inspector_Library_EditTemplateTip}"
+                    IsEnabled="{Binding Library.HasSelected}" Command="{Binding ChordTemplateEditor.ShapeEditor.OpenCommand}" />
+        </WrapPanel>
+    </Grid>
+</UserControl>

@@ -35,7 +35,20 @@
                         <NumericUpDown VerticalAlignment="Center" x:Name="OffsetInput" dlgv:FocusOnOpen.IsTarget="True" Grid.Column="1"
                                        Value="{Binding OffsetMs}"
                                        AutomationProperties.Name="{localization:Loc Dialog_AlignBeatGrid_Offset_Label}"
-                                       Minimum="-1000" Maximum="1000" FormatString="+0.0;-0.0;0.0" Increment="1" />
+                                       Minimum="{Binding MinOffsetMs}" Maximum="86400000" FormatString="+0.0;-0.0;0.0" Increment="1" />
+                    </Grid>
+
+                    <!-- "Start M1 at": the same move typed as where the first beat lands.
+                         No ±1000 ms limit; the view model keeps it and the ms box in step. -->
+                    <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180">
+                        <StackPanel VerticalAlignment="Center" Grid.Column="0">
+                            <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" Text="{localization:Loc Dialog_AlignBeatGrid_Start_Label}" />
+                            <TextBlock Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" Text="{localization:Loc Dialog_AlignBeatGrid_Start_Desc}" />
+                        </StackPanel>
+                        <NumericUpDown VerticalAlignment="Center" x:Name="StartInput" Grid.Column="1"
+                                       Value="{Binding StartSeconds}"
+                                       AutomationProperties.Name="{localization:Loc Dialog_AlignBeatGrid_Start_Label}"
+                                       Minimum="0" Maximum="86400" FormatString="0.000" Increment="0.001" />
                     </Grid>
 
                     <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,180">

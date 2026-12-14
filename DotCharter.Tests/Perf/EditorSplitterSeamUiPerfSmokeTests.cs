@@ -30,7 +30,7 @@ public sealed class EditorSplitterSeamUiPerfSmokeTests
         {
             window.Width = 1920;
             window.Height = 1080;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, $"editor-shell-1920x1080-{name}");
             var splitter = NarrowWidthLayout.Named<GridSplitter>(window, name);
             Assert.True(splitter.IsEffectivelyVisible, $"{name} is hidden");
@@ -56,11 +56,11 @@ public sealed class EditorSplitterSeamUiPerfSmokeTests
         }
 
         vm.CommandPalette.Close();
-        vm.IsGameplayPresentation = false;
+        vm.Panels.IsGameplayPresentation = false;
         vm.SelectedMainTabIndex = 0;
-        vm.IsInspectorVisible = true;
-        vm.IsPreviewVisible = true;
-        vm.IsSheetMusicVisible = false;
+        vm.Panels.IsInspectorVisible = true;
+        vm.Panels.IsPreviewVisible = true;
+        vm.Panels.IsSheetMusicVisible = false;
         var previous = (state.ActiveProject, state.ActiveArrangement);
         NarrowWidthLayout.SeedSong(state);
         selection.ClearSelections();

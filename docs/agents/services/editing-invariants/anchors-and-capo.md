@@ -35,7 +35,8 @@
   session were corrected within 3.4 s, five of them on the fret.
   `Editing/Anchors/IndexFingerPosition` answers "what fret does the fingering
   REQUIRE" and is shared by inspector rule E04 (which reports the disagreement),
-  `AppConfig.SyncAnchorToChordFingering` (which fixes it, to `IndexFret.Nearest`),
+  `AppConfig.SyncAnchorToChordFingering` (which fixes it: widens it on its fret for a
+  stretch, else moves it to `IndexFret.Nearest`),
   the AI pass's fingering-only check and `ChordFingeringFollower` — a fixer that
   corrects an anchor the rule still flags, or flags one it just wrote, is worse
   than having neither. All three fold the capo in; the anchor floor is `capo + 1`
@@ -70,6 +71,27 @@
   names the inferred fret and BOTH fixes. Measured on the verified corpus
   (2026-10-11, 183 arrangements): E04 242 → 174, I46 34 → 34, E04 findings also
   reported by I46 68 → 0 (`IndexAnchorFindingOwnerTests`).
+- **E04 also checks a hand shape's own grip when it states finger 1 (#1373).** A grip
+  played as single notes (one note plus a ghost gem, both finger 1 on fret 4) has no
+  chord, so the chord loop never saw it under an FHP on fret 2. The shape pass skips a
+  shape with a chord on the same grip under it (that chord owns the finding) and a grip
+  with no finger 1 (I46's ground): on the 190 arrangements of the `tools/chart-eval`
+  corpus an inferred index added 80 findings, all no-finger-1 single-note grips, while
+  the authored-finger-1 pass adds none (`HandShapeGripAnchorTests`,
+  `GripFindingsCorpusProbeTests` with `DOTCHARTER_GRIP_CORPUS`).
+- **Hand-shape generators finger a minted grip the way the FHP plays it** (#1373):
+  Generate arpeggio, hand shapes from let-ring and held-note grips pass the FHP at
+  the shape's start to `ChordFingeringFollower.FollowAnchor`, which shifts the
+  suggestion up the hand (a `FollowedFingering` variant) or, when that runs past the
+  pinky, takes one finger per fret from the anchor. Without it the new E04 shape check
+  refused the generators' own output (`FollowAnchorTests`).
+- **D114-D117: grips no hand can play (#1372),** judged by `Core/Chords/GripPlayability`
+  (`GripPlayabilityRule`, once per grip and fault): a barre over a string fretted lower
+  (D114), crossed fingers on neighbouring strings (D115; the lowest finger is I44's),
+  one finger on two frets (D116), a held stretch wider than frets 1 to 6 at the nut or
+  more than 6 frets apart (D117, ghost strings count). `ChordTemplateFingerSetter`
+  drops a suggestion that check rejects and keeps the template's fingers. On the same
+  corpus: D114 0, D115 2 (one grip in two arrangements), D116 0, D117 0.
 - **The fix is `Editing/Anchors/IndexAnchorRepair`, and re-fingering is the
   DEFAULT when the arrangement attests it (#618).** Evidence: another template of
   the same frets (same arpeggio flavour) whose index the anchor allows, played by a
@@ -83,6 +105,41 @@
   On the corpus re-finger is the default for 66 of the 208 E04 + I46 findings.
   Limit: a grip the passage plays nowhere else (Paledusk's 2-3 at fret 19 under FHP
   17, notes on 17 around it) still defaults to moving the anchor.
+- **E04 reads the anchor's WIDTH, and a stretch is fixed by widening (#1189).**
+  How width changes the finger the game shows, from the sources (read-only, no
+  game run): DLC Builder's checker (`Rocksmith2014.XML.Processing/Checkers/
+  InstrumentalChecker.fs`, the slide-finger check) turns a fret into a finger as
+  `clamp(1 + (fret − anchor.fret) − (anchor.width − 4), 1, 4)`. So every fret from
+  the anchor's own up to `fret + width − 4` comes out as finger 1 (the frets below
+  `fret + width − 4` compute to 0 or less and are clamped to the index), and the
+  middle, ring and little fingers move one fret up per extra fret of width: a
+  5-wide anchor on fret 3 shows 3 and 4 as the index, 5 as 2, 6 as 3, 7 as 4.
+  EOF says nothing about the shown finger; it keeps the FHP on the index's fret
+  and only grows the exported width to reach the highest fret in its scope
+  (`rs.c` anchor export, `width = highest − fhp + 1` past `fhp + 3`), and its
+  finger-1 check (`song.c:12577`) compares with the FHP fret alone. Corpus check
+  (2026-12-03, `TestData/EOF`, 85 single-level RS2 arrangements, deduplicated; the
+  183-arrangement verified list above is gone from `DotCharter-local`): anchor
+  widths 4: 11,857, 5: 59, 6: 16, 8: 10, 9: 2, 13: 1; 129 fingered chords sit
+  under a wider anchor, ALL with an authored finger 1 on the anchor's own fret and
+  none with an inferred index; of their other fingers, 14 agree with both
+  readings and 15 only with the width-free count (index on the anchor fret,
+  fingers counted up from it), none only with the formula. So the sources agree
+  on the INDEX (on the anchor's fret, within `fret … fret + width − 4`) and
+  disagree on the other fingers under a wide anchor; E04 relies on the first
+  part only. The rule: an authored finger 1 must still be on the anchor's own
+  fret (EOF); an inferred index agrees when its frets meet `fret … fret + width −
+  4` (`IndexFret.Allows(FretAnchor)`, `IndexFingerPosition.Stretch`; widths under
+  4 count as 4). Width only ever removes findings. The fix
+  (`Editing/Anchors/AnchorWidening`) widens the anchor on its fret to the
+  narrowest width that reaches the inferred index, when the top fret stays on the
+  neck and no other chord or fingered note under the anchor that the formula shows
+  as written at the old width would show differently at the new one (the one
+  place the formula's non-index fingers are used, and only to REFUSE a widening);
+  otherwise the move stays. Widening replaces the move as the anchor fix in
+  `IndexAnchorRepair` (one undo step) and in the opt-in corrector, and E04 names
+  the width when it is the fix or when the anchor is not 4 wide. Corpus E04 count:
+  100 before, 100 after (no inferred grips under wide anchors there).
 - **The opt-in corrector (`SyncAnchorToChordFingering`) moves the anchor after a
   TYPED fingering** — re-fingering would undo what the user just typed. A RESHAPE
   is different: it takes the fingering of whichever template already has the new
@@ -173,6 +230,16 @@
     the shape's anchor wins at the landing and I43 would fire otherwise (#1008,
     `SlideIntoHandShapeAnchorTests`; guitar FHP train / holdout 84.91 / 91.02 →
     84.96 / 91.05 %, bass and fingering unchanged).
+    The very last pass, after the leading open strings get their FHP, is
+    `FretAnchors/FhpTidyPass` (#1426): it runs the Issues tab's own D124 to D127
+    fixes with no phrases, one at a time until none is left. An FHP under a
+    ring-and-pinky run whose passage never reaches the index moves onto the
+    passage's lowest note (`FingerRuns`); an FHP that repeats the one before it
+    (however far apart), a width nothing needs and a one-fret move straight back
+    for notes the old hand reaches go (`FhpRedundancy`). Neither judges an FHP
+    on a pitched slide's end. On the chart-eval corpus (non-focus file) FHP
+    agreement is flat (bass train 87.14 → 87.15 %, the other splits equal);
+    on the 190 finished arrangements auto FHP leaves no D124 to D127.
 
   **The abandonment and every post-pass run for EVERY caller of the walk**, not
   just the two that pass a `freeGrip`: Refret, the export findings' FHP Fix and
@@ -261,7 +328,19 @@
   - it waits one note when the next note plays the same fret on a LOWER
     string (`FretAnchorGenerationService.RootFollowsBelow`, #930): the charters
     move onto that note, the root the index finger takes (108 of 108 such
-    holdout re-plants, 121 of 163 train).
+    holdout re-plants, 121 of 163 train);
+  - it re-plants only where the hand can stay: the first `BassLandingNotes` (3)
+    notes from the re-plant must play within anchor + 2 of the new root, so a
+    climb (5 7 9 11 13) moves when a note leaves the box instead of on every
+    note (#1563);
+  - it does not fire on the note straight after a forced move when that note is
+    within + 2 of where the hand landed, nor take a one-fret move down straight
+    back up (7 6 7 keeps 6; `FretAnchorGenerationService.HoldsLanding`). Floor
+    fixture bass FHP 1,003 before and after (1,004 with the look-ahead alone);
+    the chart-eval corpus was not on this machine for #1563.
+  - a bass plant more than `BassStayReach` above the hand lands on the lowest fret of the next
+    `BassHold` notes when they all fit one four-fret box (`HandAbandonment.LandingRoot`;
+    9 9 8 7 6 7 is one position at 6, not 7 then 6). Floor fixture bass FHP 1,007.
 
   | `auto`, train / holdout | guitar FHP | bass FHP | bass changes gen / ref (train · holdout) | chord fingering after FHP |
   |---|---|---|---|---|
@@ -299,8 +378,8 @@
   `tools/chart-eval --fixture`: frets, slides, hammer-ons, chord shapes with the
   charter's fingers, hand-shape spans and anchors at ORDINAL positions — nothing
   naming or dating a song) through the same pipeline chart-eval scores, and
-  fails on one sound or chord below the measured counts (guitar FHP 998, bass
-  992 of 1,152; fingering after FHP 581 of 650). A power chord or two-fret
+  fails on one sound or chord below the measured counts (guitar FHP 1,005, bass
+  999 of 1,152; fingering after FHP 581 of 650). A power chord or two-fret
   octave there follows the charter's fingering of the shapes first played
   EARLIER in its window (chart-eval's `--style prefix`, #511; 571 without it).
   Switching off the bass reach rules, emptying the learned shapes or dropping

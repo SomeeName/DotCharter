@@ -40,7 +40,7 @@ public sealed class NamespaceMatchesAssemblyTests
     public static TheoryData<string> Assemblies =>
     [
         "DotCharter.Core", "DotCharter.Localization", "DotCharter.Analysis", "DotCharter.Rendering",
-        "DotCharter.Tone", "DotCharter.Services", "DotCharter.Presentation", "DotCharter.Presentation.Fakes",
+        "DotCharter.Tone", "DotCharter.Tone.Ai", "DotCharter.Services", "DotCharter.Presentation", "DotCharter.Presentation.Fakes",
         "DotCharter.Tone.UI", "DotCharter", "DotCharter.RigLab", "DotCharter.Gallery"
     ];
 
@@ -51,6 +51,7 @@ public sealed class NamespaceMatchesAssemblyTests
         "DotCharter.Analysis" => typeof(BeatMapAnalyzer).Assembly,
         "DotCharter.Rendering" => typeof(Fretboard3DEngine).Assembly,
         "DotCharter.Tone" => typeof(RigConfig).Assembly,
+        "DotCharter.Tone.Ai" => typeof(DotCharter.Tone.Ai.AiProviderResolution).Assembly,
         "DotCharter.Services" => typeof(ProjectState).Assembly,
         "DotCharter.Presentation" => typeof(IStartScreen).Assembly,
         "DotCharter.Presentation.Fakes" => typeof(FakeVariantNames).Assembly,

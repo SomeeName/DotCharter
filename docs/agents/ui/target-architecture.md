@@ -25,7 +25,7 @@ the fakes to `DotCharter.Presentation.Fakes/PlayMode/`; the views stayed.
 **Clean** — a screen's view model depends on Services abstractions only; the UI
 assemblies contain no file, process, network or database access (mechanically:
 zero banned-API diagnostics outside the composition root). **Split** — no type
-above 600 lines, no file above 400 lines of C# or 600 of XAML, no constructor
+above 500 code lines, no file above 345 code lines of C# (comments and blank lines do not count, #1795) or 600 lines of XAML, no constructor
 above 7 dependencies, one screen per folder. **Testable** — every screen has a
 fake with named variants, a view-model unit test against fake services in the
 default gate, and a golden screenshot compared on every headless run; a view
@@ -89,7 +89,7 @@ existing view-model instance and registered as a forwarding singleton:
 | Moved | Now at (Services) | Note |
 |---|---|---|
 | `ProjectSessionService` (`IProjectSessionService` in its own file) | `Session/` | every `Dispatcher.UIThread` call → `IUiDispatcher` (same priorities: `Post` = Background, `PostNormal` = Normal); the auto-backup `DispatcherTimer` → `IUiDispatcher.SchedulePeriodic` (Background, as before). `IUiDispatcher` is now a REQUIRED constructor argument; tests pass `Tests/Infrastructure/TestUiDispatcher` |
-| `ChartMaintenanceService` + 5 partials (`IChartMaintenanceService`) | `Editing/Maintenance/` | the chord-template undo actions (`ChordTemplateActions.cs`, from `ViewModels/Panels/Actions/`) moved with it to `State/` |
+| the six `*Maintenance` feature services (`ChartMaintenanceSet`) | `Editing/Maintenance/` | the chord-template undo actions (`ChordTemplateActions.cs`, from `ViewModels/Panels/Actions/`) moved with it to `State/` |
 | `CrashRecoveryService` | `Infrastructure/Recovery/` | its snapshot tick → `IUiDispatcher.SchedulePeriodic`; the Background priority is pinned on `AvaloniaUiDispatcher` (`UI/Platform/AvaloniaUiDispatcherTests`) |
 | `GlobalEditingCoordinator` (+ `IGlobalEditingCoordinator`), `EditingClipboardCoordinator`, `HandShapeFromSelectionGenerator`, `HandShapeSplitter`, `HistoryStepGuard`, `TempoScaleCoordinator`, `DraftArrangementFactory`, `AutoBackupGate` | `Editing/` | needed the track context too: `TrackEditorContext`, `ITrackContextRegistry`, `TrackContextRegistry`, `RibbonVisibility` and `EditorFocusArea` moved to `Editing/Tracks/`; `RibbonLayout` (renderer geometry) stays in UI and `BuildLayout()` is its extension method |
 | `AudioPlaybackCoordinator`, `RsTonePlaybackCoordinator`, `ChartTonePreviewController` (+ `IGuitarMonitorMixer`), `StemWaveformCoordinator` | `Audio/Coordination/` | the 250 Hz → ≤ 60 Hz coalescing is unchanged: the same 16 ms throttle and single queued publish, posted with `IUiDispatcher.PostNormal` (the Normal priority `Dispatcher.UIThread.Post` used) |
@@ -147,7 +147,7 @@ implementation (or does nothing, for the shell and clipboard).
   `GetReadyKeys` now speaks `ScreenKey`, so its view-model file no longer uses
   `Avalonia.Input`, and the Get Ready keys are routed through it: `PlayModeView`
   publishes into its own `AvaloniaKeyGestureSource` and `PlayModeViewModel`
-  subscribes (`PlayModeViewModel.Keys.cs`, `AttachKeySource`/`DetachKeySource`),
+  subscribes (`AttachKeySource`/`DetachKeySource` on `PlayModeViewModel`, routed by `DotCharter.UI/Input/GetReadyKeyRouter`),
   so the VM, not the view, decides what ENTER and T do. One source per hosting
   view, so it is not a DI singleton. **Left for the Play Mode wave:** the
   gameplay/pause keys and Song Select's keyboard flow still live in
@@ -237,7 +237,7 @@ the last old pane.
 ### 3.1 Navigation
 
 Today: `PlayModeScreen` enum + eight `Is*Screen` predicates in
-`ViewModels/PlayMode/PlayModeViewModel.Screens.cs` gate the screens that
+`DotCharter.Presentation/Screens/PlayMode/PlayModeNavigator.cs` (forwarded by `PlayModeViewModel`) gate the screens that
 `PlayModeView.axaml` declares (each its own view under `Views/PlayMode/Screens/`
 since #294, which took the host from 421 KB to ~12 KB); the shell does the same with
 `MainWindowViewModel.SelectedMainTabIndex` over four hosts in `Views/MainWindow.axaml`
@@ -459,7 +459,7 @@ only a sentence behind it is not on this list. Existing lints named here stay.
 | Presentation has no UI framework and no ABI | 0 references to `Avalonia*`, `Dock*`, `SkiaSharp`, `JuceSharp*` | `AssemblyLayeringTests` (new rows + facts) |
 | No I/O, process, network, SQLite in UI or Presentation | 0 diagnostics outside `App*.cs`, `Program.cs`, `Platform/` | `Microsoft.CodeAnalysis.BannedApiAnalyzers` on both projects (on for the two Presentation projects; the UI flips on once its I/O sites have moved — see § 4.1) with a `BannedSymbols.txt` (`System.IO.File`, `System.IO.Directory`, `System.Diagnostics.Process`, `Microsoft.Data.Sqlite`, `System.Net.Http.HttpClient`, `System.Environment.GetFolderPath`); `TreatWarningsAsErrors` already makes RS0030 an error (`Directory.Build.props`). `Presentation/PresentationSourceRulesTests` counts `#pragma warning disable RS0030` outside the three exempt locations and requires zero |
 | Constructor size | ≤ 7 parameters | reflection over every type in Presentation (`Presentation/PresentationTypeRulesTests`), and over `DotCharter.UI` types under `Views/` and `Platform/` **(proposed)** — new code only, so the 27 existing ≥ 10 ctors (view models this plan replaces, coordinators that move to Services) need no allow-list |
-| Type / file size | ≤ 400 C# lines per file, ≤ 600 per type, ≤ 2 files per type; ≤ 600 lines per `.axaml` | source lint over both Presentation projects (`Presentation/PresentationSourceRulesTests`) and new `Views/` folders **(proposed)**. Sizes come from the redesign views shipped so far (150–620 lines) |
+| Type / file size | ≤ 345 C# code lines per file, ≤ 500 per type (no comments or blank lines, #1795), ≤ 2 files per type; ≤ 600 lines per `.axaml` | source lint over both Presentation projects (`Presentation/PresentationSourceRulesTests`) and new `Views/` folders **(proposed)**. Sizes come from the redesign views shipped so far (150–620 lines) |
 | No narrative-history comments | no comment line matching a date (`20\d\d-\d\d`), a version (`0\.\d\d`) or `until`/`used to`/`no longer`/`shipped`; comment lines ≤ 20 % of a file | source lint over both Presentation projects (`Presentation/PresentationSourceRulesTests`; `Contracts/` exempt from the 20 % only — § 4.1) and new `Views/` **(proposed)**. History lives in git and in `docs/agents/**` |
 | A screen VM references no other screen VM | 0 | reflection: constructor parameter and field types of `*ViewModel` in Presentation must not be another `*ViewModel` outside its own folder or `Shared/` (`Presentation/PresentationTypeRulesTests`) |
 | Every contract has exactly one view and one fake with the required variants | 1 / 1 / names present | reflection over `ScreenCatalog` × `Presentation.Fakes` (`Presentation/ScreenCatalogTests`); a contract in the catalog with no fake, or a fake without `Default`, `Empty`, `LongText` (+ `Full` when a list property exists), fails the default gate |

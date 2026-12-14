@@ -189,7 +189,7 @@ public sealed class ArrangementTunerLogic
 
     /// <summary>Fractional MIDI value of a frequency (A4 = 440 Hz = 69).</summary>
     public static double MidiOf(double frequencyHz)
-        => 69.0 + 12.0 * Math.Log2(frequencyHz / 440.0);
+        => DbMath.HzToMidi(frequencyHz);
 
     /// <summary>Signed cent deviation of a frequency against a target note.</summary>
     public static double CentsFrom(double frequencyHz, int targetMidi)

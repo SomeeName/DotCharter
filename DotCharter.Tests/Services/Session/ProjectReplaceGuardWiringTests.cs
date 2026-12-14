@@ -11,6 +11,7 @@ using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Session;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Session;
 
@@ -673,7 +674,7 @@ public sealed class ProjectReplaceGuardWiringTests
             var selection = new SelectionService();
             Editor = new ChartEditorViewModel(
                 State, Transport, new HistoryService(_logger), selection,
-                new TempoService(_logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+                new TempoService(_logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
             // LoadFile's only observable success signal is CurrentProjectPath
             // landing on the snapshot, which is what RecoveryViewModel keys
             // on before it re-points Save at the original file.
@@ -709,7 +710,7 @@ public sealed class ProjectReplaceGuardWiringTests
         public DotCharter.Presentation.Screens.Dialogs.CheckpointsViewModel Checkpoints() => new(
             Checkpointer, new FakeDocumentService(),
             new DotCharter.Presentation.Screens.Dialogs.ChartEditDialogServices(Editor, new HistoryService(_logger),
-                State, Config, FakeLocalization.English(), _logger),
+                State, Config, FakeLocalization.English(), _logger, FixedChordNamingPolicy.Default),
             Transport, Session, new DotCharter.Tests.Presentation.Dialogs.ScriptedPrompt());
 
         /// <summary>Opened the way the startup launcher opens it: over what the crash check finds.</summary>
@@ -826,7 +827,7 @@ public sealed class ProjectReplaceGuardWiringTests
             var history = new HistoryService(logger);
             var editor = new ChartEditorViewModel(
                 State, transport, history, selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
             Session = new ProjectSessionService(
                 Audio, Config, logger, new FakeFileStorageService(),

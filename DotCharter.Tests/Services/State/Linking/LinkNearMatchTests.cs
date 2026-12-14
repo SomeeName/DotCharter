@@ -5,6 +5,7 @@ using DotCharter.Services.Editing;
 using DotCharter.Tests.Presentation.Dialogs;
 using DotCharter.Services.Editing.Linking;
 using DotCharter.Tests.Core.Linking;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.State.Linking;
 
@@ -154,7 +155,7 @@ public sealed class LinkNearMatchTests
         var suggestions = LinkSuggestionFinder.Find(h.Project, [h.Lead], Repeats, h.Rule);
         var (editor, _) = RecordingProxy.Create<IChartEditorSurface>();
         var services = new ChartEditDialogServices(editor, h.History, h.State,
-            new FakeConfigurationService { AppConfig = h.Config }, FakeLocalization.English(), new FakeAppLogger());
+            new FakeConfigurationService { AppConfig = h.Config }, FakeLocalization.English(), new FakeAppLogger(), FixedChordNamingPolicy.Default);
         var summary = new LinkSuggestionsViewModel(services);
         var manager = new LinkGroupsViewModel(services);
 

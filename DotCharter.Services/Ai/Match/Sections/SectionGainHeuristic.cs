@@ -101,7 +101,7 @@ public static class SectionGainHeuristic
         if (n == 0 || sq <= 0 || peak <= 0) return new SectionGainReading(0, 0, null);
 
         var rms = Math.Sqrt(sq / n);
-        var crestDb = 20.0 * Math.Log10(peak / Math.Max(rms, 1e-12));
+        var crestDb = DbMath.ToDb(peak / Math.Max(rms, 1e-12), double.NegativeInfinity);
         var highRatio = HighBandEnergyRatio(audio, sq);
 
         string? suffix = null;

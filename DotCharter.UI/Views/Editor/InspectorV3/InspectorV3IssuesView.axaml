@@ -1,0 +1,282 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inspector="using:DotCharter.UI.ViewModels.Editor.Inspector"
+             xmlns:inspectorViews="using:DotCharter.UI.Views.Editor.Inspector"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3IssuesView"
+             x:DataType="inspector:IssuesV3ViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}"
+             Background="{DynamicResource V3Bg}">
+    <!-- The v3 Issues area (the design's list view): a head with the count, the arrangement / Whole project tabs and
+         Refresh; the list card with the export box (what blocks the export, Check export, Fix chart errors), the chips
+         (all, blocking, warnings, auto-fixable, and ignored with its count; an ignored line says who ignored it and when) and the findings under Blocking and Warnings; then the current
+         finding's detail, beside the list on a wide bottom dock, else under its line. Chart proposals sent over MCP are
+         lines of the same list, in their own group above the findings; a picked proposal's detail (its summary, Apply /
+         Reject / Revert, the reason box) stands where a finding's detail goes (InspectorV3ProposalDetailView). -->
+    <UserControl.Styles>
+        <!-- A finding's place stands after its words; in a narrow list (the "narrow" class, InspectorV3IssuesView.Fit) it
+             moves under them, so the words keep the whole row. -->
+        <Style Selector="TextBlock.tail">
+            <Setter Property="Grid.Column" Value="2" />
+        </Style>
+        <Style Selector="TextBlock.by">
+            <Setter Property="Grid.Row" Value="1" />
+        </Style>
+        <Style Selector="ItemsControl.narrow TextBlock.msg">
+            <Setter Property="Grid.ColumnSpan" Value="2" />
+        </Style>
+        <Style Selector="ItemsControl.narrow TextBlock.tail">
+            <Setter Property="Grid.Row" Value="1" />
+            <Setter Property="Grid.Column" Value="1" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+        <Style Selector="ItemsControl.narrow TextBlock.by">
+            <Setter Property="Grid.Row" Value="2" />
+        </Style>
+        <!-- One line of the list is current: a picked proposal's line, or a picked finding's. The group that is not shown
+             in the detail ("away", InspectorV3IssuesView.Mark) keeps no current line. -->
+        <Style Selector="ItemsControl.away Button.li.on">
+            <Setter Property="Background" Value="{x:Null}" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,Auto,*">
+        <Border x:Name="V3IssuesHead" BorderBrush="{DynamicResource V3Line}" BorderThickness="0,0,0,1" Padding="10,4" MinHeight="36">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Text="{localization:Loc Inspector_Tab_Issues}" FontSize="{StaticResource V3Size13}" FontWeight="SemiBold" />
+                    <TextBlock x:Name="V3IssuesTotal" Text="{Binding Total}" Foreground="{DynamicResource V3Muted}" />
+                </StackPanel>
+                <WrapPanel x:Name="V3IssuesHeadTools" Grid.Column="1" ItemSpacing="8" LineSpacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Border Theme="{StaticResource V3Well}" Classes="V3Well">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="V3IssuesArrangementTab" Theme="{StaticResource V3Button}" Classes="seg wide" Classes.on="{Binding IsArrangement}"
+                                    Content="{Binding ArrangementName}" AutomationProperties.Name="{Binding ArrangementName}" Click="OnScope" Tag="0" />
+                            <Button x:Name="V3IssuesProjectTab" Theme="{StaticResource V3Button}" Classes="seg wide" Classes.on="{Binding IsProject}"
+                                    Content="{localization:Loc InspectorV3_Issues_WholeProject}" AutomationProperties.Name="{localization:Loc InspectorV3_Issues_WholeProject}"
+                                    Click="OnScope" Tag="1" />
+                        </StackPanel>
+                    </Border>
+                    <Button x:Name="V3IssuesRefresh" Theme="{StaticResource V3Button}" Classes="bt g" Content="{localization:Loc InspectorV3_Issues_Refresh}"
+                            Command="{Binding RefreshCommand}" />
+                </WrapPanel>
+            </Grid>
+        </Border>
+        <ScrollViewer x:Name="V3IssuesScroll" Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <Grid x:Name="V3IssuesBand" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="8">
+                <Border x:Name="V3IssuesListCard" Theme="{StaticResource V3Card}" Classes="V3Card" Padding="6" VerticalAlignment="Stretch">
+                    <!-- What sits above the list stays put; on the bottom dock the list scrolls on its own (InspectorV3DetailPlacer.SetColumns). -->
+                    <Grid x:Name="V3IssuesListColumn" RowDefinitions="Auto,*" RowSpacing="2">
+                        <StackPanel x:Name="V3IssuesListTop" Spacing="2">
+                            <!-- The export box. -->
+                            <!-- On a short panel the export box folds to one line of badges; a badge opens the whole box again
+                                 (InspectorV3IssuesView.Fit). -->
+                            <WrapPanel x:Name="V3IssuesBadges" ItemSpacing="6" LineSpacing="4" Margin="0,0,0,4" IsVisible="False">
+                                <Button x:Name="V3IssuesBlockedBadge" Theme="{StaticResource V3Button}" Classes="ch" IsVisible="{Binding IsExportBlocked}"
+                                        Click="OnBadge" AutomationProperties.Name="{localization:Loc InspectorV3_Issues_ExportBlocked}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock Text="{localization:Loc InspectorV3_Issues_ExportBlocked}" Foreground="{DynamicResource V3TagRed}" />
+                                        <TextBlock Text="{Binding BlockingCount}" FontFamily="{StaticResource FireFontMono}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="V3IssuesReadyBadge" Theme="{StaticResource V3Button}" Classes="ch" IsVisible="{Binding !IsExportBlocked}"
+                                        Click="OnBadge" Content="{localization:Loc InspectorV3_Issues_ExportReady}"
+                                        AutomationProperties.Name="{localization:Loc InspectorV3_Issues_ExportReady}" />
+                                <Button x:Name="V3IssuesDlcBuilderBadge" Theme="{StaticResource V3Button}" Classes="ch" IsVisible="{Binding Issues.HasDlcBuilderIgnored}"
+                                        Click="OnBadge" AutomationProperties.Name="{localization:Loc InspectorV3_Issues_DlcBuilderTag}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <TextBlock Text="{localization:Loc InspectorV3_Issues_DlcBuilderTag}" Foreground="{DynamicResource V3TagAmber}" />
+                                        <TextBlock Text="{Binding Issues.DlcBuilderIgnoredCount}" FontFamily="{StaticResource FireFontMono}" />
+                                    </StackPanel>
+                                </Button>
+                            </WrapPanel>
+                            <Border x:Name="V3IssuesExport" Theme="{StaticResource V3BoxCard}" Classes="V3BoxCard" Margin="0,0,0,6">
+                                <StackPanel Spacing="8">
+                                    <WrapPanel ItemSpacing="8" LineSpacing="4">
+                                        <Border Theme="{StaticResource V3Tag}" Classes="V3Tag" IsVisible="{Binding IsExportBlocked}">
+                                            <TextBlock Text="{localization:Loc InspectorV3_Issues_ExportBlocked}" />
+                                        </Border>
+                                        <TextBlock Text="{Binding BlockedText}" IsVisible="{Binding IsExportBlocked}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                        <TextBlock Text="{localization:Loc InspectorV3_Issues_ExportReady}" IsVisible="{Binding !IsExportBlocked}" VerticalAlignment="Center" />
+                                    </WrapPanel>
+                                    <WrapPanel ItemSpacing="6" LineSpacing="6">
+                                        <Button x:Name="V3IssuesCheckExport" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV3_Issues_CheckExport}"
+                                                Click="OnCheckExport" />
+                                        <Button x:Name="V3IssuesFixAll" Theme="{StaticResource V3Button}" Classes="bt p" Content="{localization:Loc InspectorV3_Issues_FixChartErrors}"
+                                                Command="{Binding Issues.AutoFixIssuesCommand}" />
+                                    </WrapPanel>
+                                    <inspectorViews:InspectorConfirmRow x:Name="V3IssuesFixAllConfirm" DataContext="{Binding Issues.AutoFixConfirm}" />
+                                    <!-- Ignored findings DLC Builder still reports: ignoring them here does not stop it. -->
+                                    <WrapPanel x:Name="V3IssuesDlcBuilderIgnored" ItemSpacing="8" LineSpacing="4" IsVisible="{Binding Issues.HasDlcBuilderIgnored}">
+                                        <Border Theme="{StaticResource V3Tag}" Classes="V3Tag o">
+                                            <TextBlock Text="{localization:Loc InspectorV3_Issues_DlcBuilderTag}" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Issues.DlcBuilderIgnoredText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <!-- The chips. -->
+                            <!-- The chips wrap; on a short panel they stay one row that scrolls sideways (InspectorV3IssuesView.Fit). -->
+                            <ScrollViewer x:Name="V3IssuesChipsScroll" Margin="0,0,0,4" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                                <WrapPanel x:Name="V3IssuesChips" ItemSpacing="6" LineSpacing="6">
+                                    <Button Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsAll}" Content="{Binding AllCaption}"
+                                            AutomationProperties.Name="{Binding AllCaption}" Click="OnChip" Tag="All" />
+                                    <Button Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsBlockingChip}" Content="{Binding BlockingCaption}"
+                                            AutomationProperties.Name="{Binding BlockingCaption}" Click="OnChip" Tag="Blocking" />
+                                    <Button Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsWarnings}" Content="{localization:Loc InspectorV3_Issues_Warnings}"
+                                            Click="OnChip" Tag="Warnings" />
+                                    <Button Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsAutoFixable}" Content="{localization:Loc InspectorV3_Issues_AutoFixable}"
+                                            Click="OnChip" Tag="AutoFixable" />
+                                    <Button x:Name="V3IssuesIgnoredChip" Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsIgnored}"
+                                            Content="{Binding IgnoredCaption}" AutomationProperties.Name="{Binding IgnoredCaption}" IsVisible="{Binding IsArrangement}" Click="OnChip" Tag="Ignored" />
+                                    <Button x:Name="V3IssuesSummaryToggle" Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsSummaryOpen}"
+                                            Content="{Binding SummaryCaption}" AutomationProperties.Name="{Binding SummaryCaption}" Click="OnSummary" />
+                                </WrapPanel>
+                            </ScrollViewer>
+                            <!-- The summary, folded by default: counts per code (a chip filters the list to its code; its tooltip names the first spot and its context menu jumps there) and per song section (its first finding is a jump too). It scrolls within a capped height. -->
+                            <Border x:Name="V3IssuesSummary" IsVisible="{Binding IsSummaryOpen}" Margin="0,0,0,4" Padding="6,4" BorderBrush="{DynamicResource V3Line}"
+                                    BorderThickness="0,1,0,1">
+                                <ScrollViewer x:Name="V3IssuesSummaryScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{localization:Loc InspectorV3_Issues_SummaryNone}" IsVisible="{Binding !HasSummary}" Foreground="{DynamicResource V3Muted}"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{localization:Loc InspectorV3_Issues_SummaryByCode}" IsVisible="{Binding HasSummary}" Foreground="{DynamicResource V3Muted}" />
+                                        <ItemsControl x:Name="V3IssuesSummaryChips" ItemsSource="{Binding SummaryChips}" IsVisible="{Binding HasSummary}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel ItemSpacing="6" LineSpacing="4" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="inspector:IssuesSummaryChip">
+                                                    <Button x:Name="V3IssuesSummaryChip" Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsOn}" Content="{Binding Caption}"
+                                                            FontFamily="{StaticResource FireFontMono}" AutomationProperties.Name="{Binding Caption}" ToolTip.Tip="{Binding Tip}"
+                                                            Click="OnPickCode">
+                                                        <Button.ContextMenu>
+                                                            <ContextMenu>
+                                                                <MenuItem x:Name="V3IssuesSummaryChipJump" Header="{localization:Loc InspectorV3_Issues_SummaryJumpFirst}" IsEnabled="{Binding HasFirst}" Click="OnSpot" />
+                                                            </ContextMenu>
+                                                        </Button.ContextMenu>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="{localization:Loc InspectorV3_Issues_SummaryBySection}" IsVisible="{Binding HasSummarySections}" Foreground="{DynamicResource V3Muted}" />
+                                        <ItemsControl x:Name="V3IssuesSummarySections" ItemsSource="{Binding SummarySections}" IsVisible="{Binding HasSummarySections}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="inspector:IssuesSummarySection">
+                                                    <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" Margin="0,0,0,4">
+                                                        <TextBlock x:Name="V3IssuesSummarySectionName" Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                                                                   ToolTip.Tip="{Binding Name}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Count}" FontFamily="{StaticResource FireFontMono}" VerticalAlignment="Center" />
+                                                        <Button x:Name="V3IssuesSummarySectionSpot" Grid.Column="2" Theme="{StaticResource V3Button}" Classes="ch" Content="{Binding FirstText}"
+                                                                IsVisible="{Binding HasFirst}" AutomationProperties.Name="{Binding FirstText}" ToolTip.Tip="{Binding FirstText}" Click="OnSpot" />
+                                                        <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding Codes}" FontFamily="{StaticResource FireFontMono}"
+                                                                   Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="{Binding SummaryUntimed}" IsVisible="{Binding HasSummaryUntimed}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+                        </StackPanel>
+                        <ScrollViewer x:Name="V3IssuesListScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="2">
+                                <!-- The AI proposals: a heading with Apply all and Clear finished, one line per proposal (who sent it,
+                                     what it changes, when), and the folded applied ones. The group shows only while the inspector
+                                     hands it the proposals and one is listed (code-behind). -->
+                                <StackPanel x:Name="V3IssuesProposals" x:DataType="inspector:ChartProposalsViewModel" DataContext="{x:Null}" IsVisible="False"
+                                            Spacing="2" Margin="0,0,0,4">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="8,8,0,4">
+                                        <TextBlock x:Name="V3IssuesProposalsTitle" Text="{Binding Title}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{localization:Loc Proposals_TitleTip}" />
+                                        <Button x:Name="V3IssuesProposalsApplyAll" Grid.Column="1" Theme="{StaticResource V3Button}" Classes="bt g"
+                                                Content="{localization:Loc Proposals_ApplyAll}" AutomationProperties.Name="{localization:Loc Proposals_ApplyAll}"
+                                                ToolTip.Tip="{localization:Loc Proposals_ApplyAllTip}" IsVisible="{Binding CanApplyAll}" Command="{Binding ApplyAllCommand}" />
+                                        <Button x:Name="V3IssuesProposalsClearFinished" Grid.Column="2" Theme="{StaticResource V3Button}" Classes="bt g"
+                                                Content="{localization:Loc Proposals_ClearFinished}" AutomationProperties.Name="{localization:Loc Proposals_ClearFinished}"
+                                                ToolTip.Tip="{localization:Loc Proposals_ClearFinishedTip}" IsVisible="{Binding HasFinished}" Command="{Binding ClearFinishedCommand}" />
+                                    </Grid>
+                                    <ItemsControl x:Name="V3IssuesProposalRows" ItemsSource="{Binding Rows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="inspector:ChartProposalRow">
+                                                <Button x:Name="V3ProposalRow" Theme="{StaticResource V3Button}" Classes="li" Classes.on="{Binding IsSelected}"
+                                                        Padding="8,4" Height="NaN" MinHeight="30" Margin="0,0,0,2" Click="OnProposal"
+                                                        AutomationProperties.Name="{Binding Summary}" ToolTip.Tip="{Binding Tip}">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+                                                        <TextBlock x:Name="V3ProposalAuthor" Text="{Binding Author.Text}" FontWeight="SemiBold" VerticalAlignment="Top"
+                                                                   Foreground="{DynamicResource V3Accent}" IsVisible="{Binding Author.IsKnown}" />
+                                                        <TextBlock Text="{Binding Author.Text}" FontFamily="{StaticResource FireFontMono}" Foreground="{DynamicResource V3Muted}"
+                                                                   VerticalAlignment="Top" MaxWidth="120" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsRawAuthor}"
+                                                                   ToolTip.Tip="{localization:Loc Proposals_AuthorRawTip}" />
+                                                        <TextBlock x:Name="V3ProposalSummary" Grid.Column="1" Text="{Binding Summary}" TextWrapping="Wrap" MaxLines="2"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Grid.Column="2" Text="{Binding WhenText}" FontFamily="{StaticResource FireFontMono}" Foreground="{DynamicResource V3Muted}"
+                                                                   VerticalAlignment="Top" />
+                                                        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding StaleText}" IsVisible="{Binding IsStale}"
+                                                                   Foreground="{DynamicResource V3TagAmber}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding AppliedText}" IsVisible="{Binding HasAppliedText}"
+                                                                   Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                    </Grid>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button x:Name="V3IssuesProposalsEditedSince" Theme="{StaticResource V3Button}" Classes="bt g" HorizontalAlignment="Left"
+                                            Content="{Binding EditedSinceText}" AutomationProperties.Name="{Binding EditedSinceText}"
+                                            IsVisible="{Binding HasEditedSince}" Command="{Binding ToggleEditedSinceCommand}" />
+                                    <!-- The picked proposal's detail, when it opens under its group. -->
+                                    <ContentControl x:Name="V3IssuesProposalInlineHost" Margin="0,2,0,6" Padding="8" Background="{DynamicResource V3InlineFill}"
+                                                    CornerRadius="{StaticResource V3PopupRadius}" IsVisible="False" />
+                                </StackPanel>
+                                <TextBlock IsVisible="{Binding !HasLines}" Text="{localization:Loc InspectorV3_Issues_None}" Foreground="{DynamicResource V3Muted}"
+                                           TextWrapping="Wrap" Margin="8,6" />
+                                <ItemsControl x:Name="V3IssuesRows" ItemsSource="{Binding Lines}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="inspector:IssuesV3Line">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Heading}" IsVisible="{Binding IsHeading}" Foreground="{DynamicResource V3Muted}" Margin="8,8,8,4" />
+                                                <Button x:Name="V3IssueRow" Theme="{StaticResource V3Button}" Classes="li" Classes.on="{Binding IsCurrent}" IsVisible="{Binding IsFinding}" Click="OnFinding"
+                                                        Padding="8,4" Height="NaN" MinHeight="30" Margin="0,0,0,2"
+                                                        Command="{Binding $parent[v3view:InspectorV3IssuesView].((inspector:IssuesV3ViewModel)DataContext).SelectCommand, FallbackValue={x:Null}}"
+                                                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding Message}" ToolTip.Tip="{Binding Message}">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8">
+                                                        <TextBlock Text="{Binding Code}" FontFamily="{StaticResource FireFontMono}" FontWeight="Bold" VerticalAlignment="Top"
+                                                                   IsVisible="{Binding IsBlocking}" Foreground="{DynamicResource V3TagRed}" />
+                                                        <TextBlock Text="{Binding Code}" FontFamily="{StaticResource FireFontMono}" FontWeight="Bold" VerticalAlignment="Top"
+                                                                   IsVisible="{Binding IsWarning}" Foreground="{DynamicResource V3TagAmber}" />
+                                                        <TextBlock x:Name="V3IssueMessage" Grid.Column="1" Classes="msg" Text="{Binding Message}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock x:Name="V3IssueTail" Classes="tail" Text="{Binding Tail}" FontFamily="{StaticResource FireFontMono}" Foreground="{DynamicResource V3Muted}"
+                                                                   VerticalAlignment="Top" />
+                                                        <!-- An ignored finding: who ignored it and when, under its words and its place. -->
+                                                        <TextBlock x:Name="V3IssueIgnoredBy" Classes="by" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding IgnoredBy}"
+                                                                   IsVisible="{Binding HasIgnoredBy}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                    </Grid>
+                                                </Button>
+                                                <!-- The current finding's detail, when it opens under the line. -->
+                                                <ContentControl x:Name="V3IssueInlineHost" Margin="0,2,0,6" Padding="8" Background="{DynamicResource V3InlineFill}"
+                                                                CornerRadius="{StaticResource V3PopupRadius}" IsVisible="False" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+                <Border x:Name="V3IssuesDetailCard" Grid.Column="1" Theme="{StaticResource V3Card}" Classes="V3Card" VerticalAlignment="Stretch" Padding="10,8">
+                    <ScrollViewer x:Name="V3IssuesDetailScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                        <ContentControl x:Name="V3IssuesBesideHost" />
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

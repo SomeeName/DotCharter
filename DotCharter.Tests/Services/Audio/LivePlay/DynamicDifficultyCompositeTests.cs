@@ -1,4 +1,5 @@
 using DotCharter.Services.Audio.LivePlay;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Audio.LivePlay;
 
@@ -28,7 +29,7 @@ public sealed class DynamicDifficultyCompositeTests
         arrangement.Phrases.AddRange(["intro", "verse", "chorus"]);
         for (var p = 0; p < 3; p++)
             arrangement.PhraseIterations.Add(new PhraseIteration { Position = new FractionalPosition(p * 16), PhraseId = p });
-        return DynamicDifficultyLadder.For(arrangement, beats);
+        return DynamicDifficultyLadder.For(FixedChordNamingPolicy.Default, arrangement, beats);
     }
 
     private static int PickByPhrase(LivePhraseSpan span) => span.PhraseName switch

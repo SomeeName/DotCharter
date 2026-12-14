@@ -60,6 +60,13 @@ public sealed class AudioDisposalLifetimeTests : IDisposable
     /// service instance. Harmless for the DI singleton, real for any test that
     /// constructs many. Constructing and disposing a batch must not accumulate
     /// handles, and disposing twice must stay a no-op.
+    /// <para>
+    /// The health monitor gives its thread 2 s to stop and keeps the event when
+    /// that runs out. On a busy machine its below-normal priority thread can wait
+    /// longer than that for a CPU. So the test ends the loop itself first, and
+    /// the join inside Dispose always meets a thread that has already finished.
+    /// <c>AudioHealthMonitorLoopTests</c> covers stopping a loop that still runs.
+    /// </para>
     /// </summary>
     [Fact]
     public void DisposingTheServiceReleasesItsSynchronizationPrimitives()
@@ -67,13 +74,18 @@ public sealed class AudioDisposalLifetimeTests : IDisposable
         for (var i = 0; i < 8; i++)
         {
             var svc = new JuceAudioPlaybackService(FakeLocalization.English());
+            var vstGate = svc.Plugins.VstGate;
+            var health = Field(svc, "_health")!;
+            var healthStop = (AutoResetEvent)Field(health, "_healthStop")!;
+            var healthThread = (Thread)Field(health, "_healthThread")!;
+
+            healthStop.Set();
+            Assert.True(healthThread.Join(TimeSpan.FromSeconds(60)), "the health loop never exited");
+
             svc.Dispose();
             svc.Dispose(); // idempotent
 
-            var vstGate = (SemaphoreSlim)Field(svc, "_vstGate")!;
             Assert.Throws<ObjectDisposedException>(() => vstGate.Release());
-
-            var healthStop = (AutoResetEvent)Field(Field(svc, "_health")!, "_healthStop")!;
             Assert.Throws<ObjectDisposedException>(() => healthStop.WaitOne(0));
         }
     }
@@ -89,9 +101,9 @@ public sealed class AudioDisposalLifetimeTests : IDisposable
     [Fact]
     public void ThePositionTickStandsDownOnceDisposeHasStarted()
     {
-        var handler = MethodBody("DotCharter.Tone/Audio/JuceAudioPlaybackService.cs",
+        var handler = MethodBody("DotCharter.Tone/Audio/Engine/TransportClock.cs",
             "private void PositionTick()");
-        var guard = handler.IndexOf("if (IsDisposing) return;", StringComparison.Ordinal);
+        var guard = handler.IndexOf("if (_isDisposing()) return;", StringComparison.Ordinal);
         var firstTry = handler.IndexOf("try", StringComparison.Ordinal);
 
         Assert.True(guard >= 0, "The position-timer handler must bail once dispose has started.");
@@ -108,7 +120,7 @@ public sealed class AudioDisposalLifetimeTests : IDisposable
     [Fact]
     public void ASandboxCrashClearsTheSlotTableImmediately()
     {
-        var body = MethodBody("DotCharter.Tone/Audio/JuceAudioPlaybackService.Sandbox.cs",
+        var body = MethodBody("DotCharter.Tone/Audio/Vst/Sandbox/VstSandboxHosting.cs",
             "private void NotifySlotsUnloadedAfterCrash(VstSandboxSeat seat)");
 
         Assert.Contains("seat.ClearLive()", body, StringComparison.Ordinal);

@@ -1,6 +1,7 @@
 using DotCharter.Tests.Rendering.Headless;
 using DotCharter.Services.Export.Sheet;
 using SkiaSharp;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
 
@@ -82,12 +83,12 @@ public class SheetMultiVoiceRenderTests
     public async Task TwoVoiceChart_RendersASecondRhythmLine()
     {
         var (project, arr, level, beats) = Fixture(2);
-        var single = AlphaTexExporter.Export(project, arr, level, beats);
+        var single = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats);
         var (singleBgra, sw, sh, singleResult) = await Render(single.AlphaTex);
         using var _ = singleResult;
 
         AddSidecar(arr, 2);
-        var multi = AlphaTexExporter.Export(project, arr, level, beats);
+        var multi = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats);
         var (multiBgra, mw, mh, multiResult) = await Render(multi.AlphaTex);
         using var __ = multiResult;
 
@@ -115,7 +116,7 @@ public class SheetMultiVoiceRenderTests
     {
         var (project, arr, level, beats) = Fixture(2);
         AddSidecar(arr, 2);
-        var export = AlphaTexExporter.Export(project, arr, level, beats);
+        var export = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats);
         var (_, _, _, result) = await Render(export.AlphaTex);
         using var resultLease = result;
 

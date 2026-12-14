@@ -6,6 +6,7 @@ using DotCharter.Services.Infrastructure.Documents;
 using DotCharter.Services.Package.DcSong;
 using DotCharter.Tone.Infrastructure.Shell;
 using DotCharter.Tone.Infrastructure.Storage;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Presentation.Dialogs;
 
@@ -341,7 +342,7 @@ public sealed class DcSongExportViewModelTests : IDisposable
         {
             var logger = new FakeAppLogger();
             var edit = new ChartEditDialogServices(RecordingProxy.Create<IChartEditorSurface>().Proxy,
-                new HistoryService(logger), State, Config, FakeLocalization.English(), logger);
+                new HistoryService(logger), State, Config, FakeLocalization.English(), logger, FixedChordNamingPolicy.Default);
             var io = new DcSongExportServices(RecordingProxy.Create<IEditorTransport>().Proxy,
                 RecordingProxy.Create<IProjectDocumentService>().Proxy, new FakeFileStorageService(), new ExportTargetWriter(),
                 RecordingProxy.Create<IShellLauncher>().Proxy, exporter ?? Exporter);

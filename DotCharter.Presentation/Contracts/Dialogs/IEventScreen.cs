@@ -9,9 +9,11 @@ namespace DotCharter.Presentation.Contracts.Dialogs;
 ///     Opens <see cref="IEventScreen" /> on the marker at <paramref name="TimeMs" /> (snapped to the grid) of
 ///     <paramref name="Target" />, the arrangement the user clicked in; null means the active one.
 ///     <paramref name="SectionName" /> is a section already typed elsewhere (the timeline's quick-add popover's
-///     "More…"): it wins over the marker's own and the last-used section.
+///     "More…"): it wins over the marker's own and the last-used section. <paramref name="FromPhrasesRow" /> is an open
+///     from the timeline's Phrases row: on empty ground it starts with no section and only the last phrase, and the
+///     phrase name takes focus.
 /// </summary>
-public sealed record EventRequest(double TimeMs, Arrangement? Target = null, string? SectionName = null)
+public sealed record EventRequest(double TimeMs, Arrangement? Target = null, string? SectionName = null, bool FromPhrasesRow = false)
     : IDialogRequest<EventRequest, IEventScreen, bool>;
 
 /// <summary>
@@ -41,10 +43,14 @@ public interface IEventScreen : IDialogScreen<bool>
 
     string PhraseName { get; set; }
 
+    /// <summary>Opened from the Phrases row: the phrase name takes focus on open instead of the section picker.</summary>
+    bool FocusesPhrase { get; }
+
     /// <summary>Every iteration of this phrase is a solo; only meaningful with a phrase name.</summary>
     bool SoloPhrase { get; set; }
 
-    /// <summary>The tones this chart has, most relevant first. The field stays editable: a tone may be named first.</summary>
+    /// <summary>The tones the arrangement uses (its default first), then "Add tone…": picking that adds a new tone to the
+    /// project, ticked for the arrangement, as one undo step, and names it here. The field stays editable: a tone may be named first.</summary>
     IReadOnlyList<string> ToneOptions { get; }
 
     string ToneName { get; set; }

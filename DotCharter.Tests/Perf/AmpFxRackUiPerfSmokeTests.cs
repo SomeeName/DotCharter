@@ -148,7 +148,7 @@ public sealed class AmpFxRackUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var card = Find(overlay, "AmpFxOverlayCard");
                 AssertMeasured(card, "the overlay card");
                 Assert.True(card.Classes.Contains("FireOverlayCard"), "the overlay card is not the Fire modal card");
@@ -193,11 +193,11 @@ public sealed class AmpFxRackUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 // Trimmed to the card, so the capture is the popover.
                 host.Measure(new Size(468, double.PositiveInfinity));
                 window.Height = Math.Ceiling(host.DesiredSize.Height);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var popover = view.GetSelfAndVisualDescendants().OfType<DotCharter.Tone.UI.Controls.FirePopover>().First();
                 Assert.Equal(420, popover.Bounds.Width, 1);
                 AssertRack(Find(view, "ToolsVstRack"), popover, "the Tools popover");
@@ -338,13 +338,8 @@ public sealed class AmpFxRackUiPerfSmokeTests
             Background = new SolidColorBrush(Color.FromRgb(0x08, 0x07, 0x0E))
         };
         window.Show();
-        Settle(window);
+        HeadlessSettle.Settle(window);
         return window;
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var pass = 0; pass < 4; pass++) window.UpdateLayout();
     }
 
     private static Control Find(Control root, string name) =>

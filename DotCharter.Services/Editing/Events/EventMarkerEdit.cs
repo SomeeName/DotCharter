@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using DotCharter.Services.Editing.Tones;
 using DotCharter.Services.State;
 
 namespace DotCharter.Services.Editing.Events;
@@ -11,6 +11,13 @@ public sealed record EventMarkerFields(
     string Events,
     bool SoloPhrase,
     string Tone);
+
+/// <summary>Where the dialog edits the section/phrase point and where it edits the tone change.</summary>
+public readonly record struct MarkerSpots(
+    FractionalPosition EventPosition,
+    double EventTimeMs,
+    FractionalPosition TonePosition,
+    double ToneTimeMs);
 
 /// <summary>
 ///     The undo actions the event dialog records for one arrangement. The marker
@@ -50,8 +57,16 @@ public static class EventMarkerEdit
     /// <summary>Appends to <paramref name="actions" /> whatever makes <paramref name="arrangement" />'s marker at
     ///     <paramref name="position" /> say <paramref name="fields" />; nothing when it already does.</summary>
     public static void AppendActions(Arrangement arrangement, FractionalPosition position, double timeMs,
-        IList<BeatMarker> beats, EventMarkerFields fields, List<IChartAction> actions)
+        IList<BeatMarker> beats, EventMarkerFields fields, List<IChartAction> actions) =>
+        AppendActions(arrangement, new MarkerSpots(position, timeMs, position, timeMs), beats, fields, actions);
+
+    /// <summary>The same, with the section/phrase point and the tone change each edited at its OWN spot: a tone
+    ///     change a 32nd off the section is inside the tone window, and must neither drag the section onto
+    ///     itself nor be dragged onto the section.</summary>
+    public static void AppendActions(Arrangement arrangement, MarkerSpots spots, IList<BeatMarker> beats,
+        EventMarkerFields fields, List<IChartAction> actions)
     {
+        var (position, timeMs) = (spots.EventPosition, spots.EventTimeMs);
         var existingEvent = EventAt(arrangement, timeMs, beats);
         // A marker carrying ONLY event codes is a real marker — the crowd cues
         // and the metronome ticks live on their own, without a section or a
@@ -92,12 +107,13 @@ public static class EventMarkerEdit
         if (!string.IsNullOrWhiteSpace(fields.Phrase))
             actions.Add(new SetPhraseSoloAction(arrangement, fields.Phrase, fields.SoloPhrase));
 
-        AppendToneActions(arrangement.ToneChanges, position, timeMs, beats, fields.Tone, actions);
+        AppendToneActions(arrangement, spots.TonePosition, spots.ToneTimeMs, beats, fields.Tone, actions);
     }
 
-    private static void AppendToneActions(ObservableCollection<ToneChange> tones, FractionalPosition position,
+    private static void AppendToneActions(Arrangement arrangement, FractionalPosition position,
         double timeMs, IList<BeatMarker> beats, string tone, List<IChartAction> actions)
     {
+        var tones = arrangement.ToneChanges;
         var existingTone = NearestTone(tones, timeMs, beats);
         // Warned about in the dialog when the tone has no body, never refused.
         var shouldSaveTone = !string.IsNullOrWhiteSpace(tone);
@@ -107,7 +123,9 @@ public static class EventMarkerEdit
         if (existingTone != null && (!shouldSaveTone || toneChanged))
             actions.Add(new RemoveToneChangesAction(tones, [existingTone]));
 
-        if (shouldSaveTone && toneChanged)
-            actions.Add(new AddToneChangesAction(tones, [new ToneChange { Position = position, ToneName = tone }]));
+        if (!shouldSaveTone || !toneChanged) return;
+        actions.Add(new AddToneChangesAction(tones, [new ToneChange { Position = position, ToneName = tone }]));
+        // A tone the arrangement does not use yet is ticked in the same undo step.
+        if (ArrangementToneTicks.TickAction(arrangement, tone) is { } tick) actions.Add(tick);
     }
 }

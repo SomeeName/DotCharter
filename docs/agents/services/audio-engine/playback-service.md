@@ -46,7 +46,7 @@ before, twice the size. Consequences that bite the SERVICE layer:
   float; the float buffer is freed as soon as it is quantised, so a load briefly needs
   ~3× what the source then holds. The budget is charged what is HELD.
 - **A library song's file bytes never touch the managed heap.**
-  `ProjectSessionService.LoadAudioFile(preferMemoryPlayback: true)` reads the cached WAV
+  `ProjectAudioLoader.LoadAudioFile(preferMemoryPlayback: true)` reads the cached WAV
   into a `NativeFileBuffer` (`DotCharter.Tone/Audio/NativeFileBuffer.cs`, native memory),
   hands `.Memory` to `LoadAudioFromMemoryAsync` — which does NOT copy it any more — and
   releases it in a `finally` the moment the engine's open returns. Before #411 this was

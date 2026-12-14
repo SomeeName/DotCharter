@@ -5,6 +5,7 @@ using DotCharter.Services.Import.Eof;
 using DotCharter.Services.Parsing.Eof;
 using DotCharter.Tests.Services.Import;
 using DotCharter.Tone.Infrastructure.Storage;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Presentation.Dialogs;
 
@@ -189,7 +190,7 @@ public sealed class EofImportViewModelTests : IDisposable
         var dialogs = new ScriptedDialogs(_ => new EofImportViewModel(new ExportTargetWriter(),
             FakeLocalization.English(), new FakeAppLogger()), vm => ((EofImportViewModel)vm).ImportCommand.Execute(null));
         var services = new ChartEditDialogServices(h.Editor, new HistoryService(new FakeAppLogger()), h.State, h.Config,
-            FakeLocalization.English(), new FakeAppLogger());
+            FakeLocalization.English(), new FakeAppLogger(), FixedChordNamingPolicy.Default);
         var offer = new ReferencePitchOffer(new FixedPitch(-31), services);
         var launcher = new EofImportLauncher(dialogs, new EofImportFiles(h.Storage, h.Config), new RecordingStatusBarService(), h.State,
             new DialogBasics(FakeLocalization.English(), new FakeAppLogger()), h.Creator, offer);
@@ -201,7 +202,7 @@ public sealed class EofImportViewModelTests : IDisposable
 
     private static ReferencePitchOffer QuietOffer(CreatorHarness h) => new(new DotCharter.Tests.Infrastructure.FakeReferencePitchService(),
         new ChartEditDialogServices(h.Editor, new HistoryService(new FakeAppLogger()), h.State, h.Config,
-            FakeLocalization.English(), new FakeAppLogger()));
+            FakeLocalization.English(), new FakeAppLogger(), FixedChordNamingPolicy.Default));
 
     private sealed class FixedPitch(double cents) : DotCharter.Services.Audio.Tuning.IReferencePitchService
     {

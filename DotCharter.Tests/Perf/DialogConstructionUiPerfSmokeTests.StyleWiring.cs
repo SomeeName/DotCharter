@@ -1,6 +1,8 @@
 // Where the dialog grammar comes FROM: resources pulled through DynamicResource, DialogStyles.axaml included once by the overlay host and only by the three outside it, and the container materializing every dialog exactly once for the prewarm.
 
 using System.Text.RegularExpressions;
+using Avalonia.Controls;
+using Avalonia.Styling;
 using DotCharter.UI;
 using DotCharter.UI.ViewModels.Shell;
 using DotCharter.UI.Views.Shell;
@@ -70,6 +72,47 @@ public sealed partial class DialogConstructionUiPerfSmokeTests
         Assert.True(strays.Count == 0,
             "These dialogs re-include DialogStyles.axaml even though DialogContainerView already does:\n  " +
             string.Join("\n  ", strays));
+    }
+
+    /// <summary>
+    ///     A section's last row sits flush on the section's own padding, the rows above it keep
+    ///     their gap, and so does a last row outside any section: the rule must see the section.
+    /// </summary>
+    [Fact]
+    public async Task DlgSection_LastRow_HasNoBottomMargin_AndTheRowsAboveKeepTheirs()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+        {
+            static Grid Row() => new() { Classes = { "DlgRow" }, ColumnDefinitions = new ColumnDefinitions("*,180"), Children = { new TextBlock { Text = "Row" } } };
+            var first = Row();
+            var last = Row();
+            var outside = Row();
+            var dialog = new UserControl
+            {
+                Content = new StackPanel
+                {
+                    Children =
+                    {
+                        new Border { Classes = { "DlgSection" }, Child = new StackPanel { Children = { first, last } } },
+                        new StackPanel { Children = { outside } }
+                    }
+                }
+            };
+
+            WithLaidOutDialog(dialog, () =>
+            {
+                var theme = Assert.IsType<ControlTheme>(dialog.FindResource("DlgRowGrid"));
+                first.Theme = theme;
+                last.Theme = theme;
+                outside.Theme = theme;
+                dialog.UpdateLayout();
+
+                Assert.True(first.Margin.Bottom > 0, $"the first row lost its gap: {first.Margin}");
+                Assert.Equal(0, last.Margin.Bottom);
+                Assert.True(outside.Margin.Bottom > 0, $"a last row outside any section lost its gap: {outside.Margin}");
+                Assert.True(last.Bounds.Height > 0, $"the last row did not lay out: {last.Bounds}");
+            });
+        }, CancellationToken.None);
     }
 
     /// <summary>

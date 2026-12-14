@@ -1,13 +1,36 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:contracts="using:DotCharter.Presentation.Contracts.Dialogs"
              xmlns:controls="using:DotCharter.UI.Controls"
              xmlns:dlgv="clr-namespace:DotCharter.UI.Views.Dialogs;assembly=DotCharter"
              xmlns:dialogs="using:DotCharter.UI.Views.Dialogs"
+             xmlns:platform="using:DotCharter.UI.Platform"
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
              x:Class="DotCharter.UI.Views.Dialogs.ToneDesignerDialogView"
              x:DataType="contracts:IToneDesignerScreen"
              x:CompileBindings="True">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="ImportedToneRow" x:DataType="contracts:IImportedTone">
+            <Grid ColumnDefinitions="*,Auto"
+                  ColumnSpacing="{DynamicResource FireSpaceMd}"
+                  Margin="0,0,0,4">
+                <StackPanel Grid.Column="0">
+                    <TextBlock Theme="{DynamicResource DlgValueText}" Classes="DlgValue" Text="{Binding Name}"
+                               TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Theme="{DynamicResource DlgRowMetaText}" Classes="DlgRowMeta" Text="{Binding Key}" />
+                    <TextBlock Theme="{DynamicResource DlgRowMetaText}" Classes="DlgRowMeta" Text="{Binding Detail}"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="DlgChip" Margin="0"
+                        Content="{localization:Loc Dialog_Tones_AddImportedToProject}"
+                        Command="{Binding $parent[ItemsControl].((contracts:IToneDesignerScreen)DataContext).AddImportedToProjectCommand}"
+                        CommandParameter="{Binding}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
 
     <!-- Hosted: the dialog host owns the scrim, the stacking (above the export
          dialog that opens it) and the visibility.
@@ -54,38 +77,49 @@
                 </Grid>
 
                 <Border Theme="{DynamicResource DialogFooterBorder}" DockPanel.Dock="Bottom" Classes="DialogFooter">
-                    <Grid ColumnDefinitions="Auto,*,Auto">
-                        <StackPanel Theme="{DynamicResource DlgActionsLeftPanel}" Grid.Column="0" Classes="DlgActionsLeft">
-                            <!-- The quiet tier: pressing it commits nothing to the
-                                 chart, it routes the edited tone through the live
-                                 rig. Two-state, so it is a ToggleButton — the
-                                 grammar's DlgLink names ToggleButton explicitly
-                                 for exactly this one. -->
-                            <ToggleButton AutomationProperties.Name="{localization:Loc Dialog_Tones_Preview}" x:Name="PreviewToggle" Classes="DlgLink"
-                                          IsChecked="{Binding IsPreviewOn, Mode=TwoWay}"
-                                          IsEnabled="{Binding CanPreviewNow}"
-                                          ToolTip.Tip="{localization:Loc Dialog_Tones_PreviewHint}">
-                                <StackPanel Orientation="Horizontal"
-                                            Spacing="{DynamicResource FireSpaceSmPlus}">
-                                    <PathIcon Data="{DynamicResource IconPlay}" Width="11" Height="11"
-                                              VerticalAlignment="Center" />
-                                    <TextBlock Text="{localization:Loc Dialog_Tones_Preview}"
-                                               VerticalAlignment="Center" />
-                                </StackPanel>
-                            </ToggleButton>
-                            <!-- The reason binds to the INVERSE of the predicate that
-                                 greys the toggle, so the two can never disagree — and it
-                                 covers BOTH clauses. The `HasSelectedTone` half used to be
-                                 enforced inside the setter, which flipped an enabled
-                                 toggle straight back with nothing printed anywhere. -->
-                            <TextBlock Theme="{DynamicResource DlgHintText}" x:Name="ToneActionReason" Classes="DlgHint"
-                                       VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="360"
-                                       Text="{Binding ToneActionUnavailableReason}"
-                                       IsVisible="{Binding HasToneActionUnavailableReason}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource FireSpaceLg}">
+                        <!-- A WrapPanel, not a StackPanel: the footer's controls reflow onto a second line instead of pushing Done past the dialog edge. -->
+                        <WrapPanel Grid.Column="0" Orientation="Horizontal" ItemSpacing="{DynamicResource FireSpaceLg}" LineSpacing="{DynamicResource FireSpaceSm}"
+                                   HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <!-- Preview and, UNDER it, the reason it is greyed. Side by side
+                                 they took one footer line's width for a single sentence, and
+                                 in German the row then no longer fitted: "Play bars" dropped
+                                 to a second line, the footer grew and a 1920×1080 window took
+                                 the 2 px from the body (DialogWindowFitUiPerfSmokeTests). -->
+                            <StackPanel x:Name="PreviewColumn" VerticalAlignment="Center">
+                                <!-- The quiet tier: pressing it commits nothing to the
+                                     chart, it routes the edited tone through the live
+                                     rig. Two-state, so it is a ToggleButton — the
+                                     grammar's DlgLink names ToggleButton explicitly
+                                     for exactly this one. -->
+                                <ToggleButton AutomationProperties.Name="{localization:Loc Dialog_Tones_Preview}" x:Name="PreviewToggle" Classes="DlgLink"
+                                              HorizontalAlignment="Left"
+                                              IsChecked="{Binding IsPreviewOn, Mode=TwoWay}"
+                                              IsEnabled="{Binding CanPreviewNow}"
+                                              ToolTip.Tip="{localization:Loc Dialog_Tones_PreviewHint}">
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="{DynamicResource FireSpaceSmPlus}">
+                                        <PathIcon Data="{DynamicResource IconPlay}" Width="11" Height="11"
+                                                  VerticalAlignment="Center" />
+                                        <TextBlock Text="{localization:Loc Dialog_Tones_Preview}"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <!-- The reason binds to the INVERSE of the predicate that
+                                     greys the toggle, so the two can never disagree — and it
+                                     covers BOTH clauses. The `HasSelectedTone` half used to be
+                                     enforced inside the setter, which flipped an enabled
+                                     toggle straight back with nothing printed anywhere. -->
+                                <TextBlock Theme="{DynamicResource DlgHintText}" x:Name="ToneActionReason" Classes="DlgHint"
+                                           HorizontalAlignment="Left" TextWrapping="Wrap" MaxWidth="360"
+                                           Text="{Binding ToneActionUnavailableReason}"
+                                           IsVisible="{Binding HasToneActionUnavailableReason}" />
+                            </StackPanel>
                             <!-- Preview target (tonelab): its own view, TonePreviewTargetPanel.axaml. -->
                             <dialogs:TonePreviewTargetPanel DataContext="{Binding PreviewTargets}" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="2" Classes="DlgActions">
+                            <dialogs:TonePlayBarsPanel DataContext="{Binding PlayBars}" VerticalAlignment="Center" />
+                        </WrapPanel>
+                        <StackPanel Theme="{DynamicResource DlgActionsPanel}" Grid.Column="1" Classes="DlgActions">
                             <!-- DONE, not Close-with-IsCancel: every edit in this dialog is already
                                  committed to the project tone the moment it is made, so the
                                  one footer action neither saves nor reverts - it leaves. A
@@ -265,9 +299,10 @@
                                     <NumericUpDown x:Name="VolumeInput" DockPanel.Dock="Left" Width="140"
                                                    VerticalAlignment="Center" HorizontalAlignment="Left"
                                                    AutomationProperties.Name="{localization:Loc Dialog_Tones_Volume}"
+                                                   ToolTip.Tip="{localization:Loc Dialog_Tones_VolumeHint}"
                                                    Minimum="{Binding Editor.VolumeAttenuationMin}"
                                                    Maximum="{Binding Editor.VolumeAttenuationMax}"
-                                                   Increment="0.1" FormatString="F1"
+                                                   Increment="0.1" FormatString="0.#"
                                                    Value="{Binding Editor.VolumeAttenuation, Mode=TwoWay}" />
                                     <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center"
                                           Margin="{DynamicResource FireGapLeftSm}">
@@ -277,8 +312,9 @@
                                                 Minimum="{Binding Editor.VolumeAttenuationMin}"
                                                 Maximum="{Binding Editor.VolumeAttenuationMax}"
                                                 AutomationProperties.Name="{localization:Loc Dialog_Tones_Volume}"
+                                                ToolTip.Tip="{localization:Loc Dialog_Tones_VolumeHint}"
                                                 Value="{Binding Editor.VolumeAttenuation, Mode=TwoWay}"
-                                                SmallChange="0.1" LargeChange="3" VerticalAlignment="Center" />
+                                                platform:SliderSnap.Step="1" LargeChange="3" VerticalAlignment="Center" />
                                         <PathIcon Grid.Column="2" Data="{DynamicResource IconVolumeHigh}"
                                                   Width="13" Height="13" Margin="4,0" />
                                     </Grid>
@@ -396,7 +432,7 @@
                                                                                     Maximum="{Binding Maximum}"
                                                                                     AutomationProperties.Name="{Binding DisplayName}"
                                                                                     Value="{Binding Value, Mode=TwoWay}"
-                                                                                    SmallChange="{Binding Step}"
+                                                                                    platform:SliderSnap.Step="{Binding Step}"
                                                                                     IsVisible="{Binding !IsEnum}"
                                                                                     VerticalAlignment="Center" />
                                                                             <ComboBox Grid.Column="1"
@@ -437,26 +473,29 @@
                         <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
                             <StackPanel>
+                                <!-- The selected tone's measured sound: a small EQ curve and four rows, filled a
+                                     moment after each edit by an offline render of the whole chain (never the live rig). -->
+                                <StackPanel x:Name="SoundSummarySection" IsVisible="{Binding HasSelectedTone}">
+                                    <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel"
+                                               Text="{localization:Loc Dialog_Tones_SummarySection}" />
+                                    <dialogs:ToneSoundSummaryPanel DataContext="{Binding SoundSummary}" />
+                                </StackPanel>
                                 <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel"
-                                           Text="{localization:Loc Dialog_Tones_SlotsSection}" />
-                                <Border Theme="{DynamicResource DlgSectionBorder}" x:Name="ArrangementSlotsCard" Classes="DlgSection">
+                                           Text="{localization:Loc Dialog_Tones_ArrangementsSection}" />
+                                <Border Theme="{DynamicResource DlgSectionBorder}" x:Name="ArrangementTonesCard" Classes="DlgSection">
                                     <StackPanel>
                                         <TextBlock Theme="{DynamicResource DlgHintText}" Classes="DlgHint"
                                                    Margin="{DynamicResource FireGapRowMd}"
-                                                   Text="{localization:Loc Dialog_Tones_SlotsHint}" />
+                                                   Text="{localization:Loc Dialog_Tones_ArrangementsHint}" />
                                         <TextBlock Theme="{DynamicResource DlgHintText}" Classes="DlgHint"
                                                    Text="{localization:Loc Dialog_Tones_NoArrangements}"
                                                    IsVisible="{Binding !HasArrangements}" />
-                                        <!-- The cards are rebuilt on EVERY open (the view model is new
-                                             each time), so they are kept cheap twice over: the list is
-                                             virtualized (#141), so only the cards the column shows are
-                                             built; and each slot is a DeferredAutoCompleteBox (#173), a
-                                             resting field that builds its AutoCompleteBox on first focus.
-                                             Five real boxes per card were most of an open's cost.
-                                             A slot naming a key the project has no tone for carries the
-                                             dialog grammar's notice strip under it, with the reason (#195):
-                                             the same words the Inspector's Song tab marks a key with. -->
-                                        <ItemsControl x:Name="ArrangementSlotRows" ItemsSource="{Binding Arrangements}">
+                                        <!-- One card per instrumental arrangement: its tone count, the Extended Range
+                                             note past 5 tones, why the last untick was refused, then every project tone
+                                             with a tick (the arrangement uses it), a star (its default) and the slot export
+                                             gives it. There are no slots to fill: export works them out from the ticks. The cards
+                                             are rebuilt on EVERY open, so the list stays virtualized (#141). -->
+                                        <ItemsControl x:Name="ArrangementToneRows" ItemsSource="{Binding Arrangements}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
                                                     <VirtualizingStackPanel />
@@ -465,116 +504,74 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="contracts:IToneArrangementRow">
                                                     <Border Theme="{DynamicResource DlgListFrameBorder}" Classes="DlgListFrame" Padding="12"
-                                                            Margin="0,0,0,9">
-                                                        <StackPanel Spacing="{DynamicResource FireSpaceMd}">
-                                                            <StackPanel Orientation="Horizontal"
-                                                                        Spacing="{DynamicResource FireSpaceSmPlus}">
-                                                                <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" Text="{Binding Name}" />
-                                                                <Border Theme="{DynamicResource DlgTagBorder}" Classes="DlgTag"
+                                                            Margin="0,0,0,9" AutomationProperties.Name="{Binding Name}">
+                                                        <StackPanel Spacing="{DynamicResource FireSpaceSmPlus}">
+                                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource FireSpaceSmPlus}">
+                                                                <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" x:Name="ArrangementToneCount"
+                                                                           Text="{Binding ToneCountText}" TextTrimming="CharacterEllipsis" />
+                                                                <Border Theme="{DynamicResource DlgTagBorder}" Grid.Column="1" Classes="DlgTag"
                                                                         IsVisible="{Binding TypeLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                                                    <TextBlock Text="{Binding TypeLabel}" />
+                                                                    <TextBlock Theme="{DynamicResource DlgTagText}" Classes="DlgTagText" Text="{Binding TypeLabel}" />
                                                                 </Border>
-                                                            </StackPanel>
-
-                                                            <StackPanel>
-                                                                <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel" Margin="0,0,0,4"
-                                                                           Text="{localization:Loc Dialog_Tones_ToneBase}" />
-                                                                <controls:DeferredAutoCompleteBox PlaceholderText="{localization:Loc Dialog_Tones_SlotPlaceholder}" FontFamily="{DynamicResource FireFontMono}"
-                                                                                                  AutomationProperties.Name="{localization:Loc Dialog_Tones_ToneBase}"
-                                                                                                  ItemsSource="{Binding $parent[ItemsControl].((contracts:IToneDesignerScreen)DataContext).AuthoredToneKeys}"
-                                                                                                  Text="{Binding ToneBase, Mode=TwoWay}" />
-                                                                <Border Theme="{DynamicResource DlgStripBorder}" x:Name="ToneBaseNotDefinedMark" Classes="DlgStrip Notice"
-                                                                        Margin="0,4,0,0" Padding="{DynamicResource FirePadTag}"
-                                                                        IsVisible="{Binding IsToneBaseUndefined}"
-                                                                        ToolTip.Tip="{localization:Loc Inspector_Tones_NotDefinedTip}">
-                                                                    <Grid ColumnDefinitions="Auto,*">
-                                                                        <PathIcon Grid.Column="0" Width="12" Height="12" VerticalAlignment="Top"
-                                                                                  Foreground="{DynamicResource FireWarning}" Data="{DynamicResource IconInfo}"
-                                                                                  Margin="{DynamicResource GapRightSm}" />
-                                                                        <TextBlock Grid.Column="1" Text="{localization:Loc Inspector_Tones_NotDefined}" />
-                                                                    </Grid>
-                                                                </Border>
-                                                            </StackPanel>
-
-                                                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
-                                                                  ColumnSpacing="9" RowSpacing="9">
-                                                                <StackPanel Grid.Row="0" Grid.Column="0">
-                                                                    <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel" Margin="0,0,0,4"
-                                                                               Text="{localization:Loc Dialog_Tones_SlotA}" />
-                                                                    <controls:DeferredAutoCompleteBox PlaceholderText="{localization:Loc Dialog_Tones_SlotPlaceholder}" FontFamily="{DynamicResource FireFontMono}"
-                                                                                                      AutomationProperties.Name="{localization:Loc Dialog_Tones_SlotA}"
-                                                                                                      ItemsSource="{Binding $parent[ItemsControl].((contracts:IToneDesignerScreen)DataContext).AuthoredToneKeys}"
-                                                                                                      Text="{Binding ToneA, Mode=TwoWay}" />
-                                                                    <Border Theme="{DynamicResource DlgStripBorder}" x:Name="ToneANotDefinedMark" Classes="DlgStrip Notice"
-                                                                            Margin="0,4,0,0" Padding="{DynamicResource FirePadTag}"
-                                                                            IsVisible="{Binding IsToneAUndefined}"
-                                                                            ToolTip.Tip="{localization:Loc Inspector_Tones_NotDefinedTip}">
-                                                                        <Grid ColumnDefinitions="Auto,*">
-                                                                            <PathIcon Grid.Column="0" Width="12" Height="12" VerticalAlignment="Top"
-                                                                                      Foreground="{DynamicResource FireWarning}" Data="{DynamicResource IconInfo}"
-                                                                                      Margin="{DynamicResource GapRightSm}" />
-                                                                            <TextBlock Grid.Column="1" Text="{localization:Loc Inspector_Tones_NotDefined}" />
-                                                                        </Grid>
-                                                                    </Border>
-                                                                </StackPanel>
-                                                                <StackPanel Grid.Row="0" Grid.Column="1">
-                                                                    <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel" Margin="0,0,0,4"
-                                                                               Text="{localization:Loc Dialog_Tones_SlotB}" />
-                                                                    <controls:DeferredAutoCompleteBox PlaceholderText="{localization:Loc Dialog_Tones_SlotPlaceholder}" FontFamily="{DynamicResource FireFontMono}"
-                                                                                                      AutomationProperties.Name="{localization:Loc Dialog_Tones_SlotB}"
-                                                                                                      ItemsSource="{Binding $parent[ItemsControl].((contracts:IToneDesignerScreen)DataContext).AuthoredToneKeys}"
-                                                                                                      Text="{Binding ToneB, Mode=TwoWay}" />
-                                                                    <Border Theme="{DynamicResource DlgStripBorder}" x:Name="ToneBNotDefinedMark" Classes="DlgStrip Notice"
-                                                                            Margin="0,4,0,0" Padding="{DynamicResource FirePadTag}"
-                                                                            IsVisible="{Binding IsToneBUndefined}"
-                                                                            ToolTip.Tip="{localization:Loc Inspector_Tones_NotDefinedTip}">
-                                                                        <Grid ColumnDefinitions="Auto,*">
-                                                                            <PathIcon Grid.Column="0" Width="12" Height="12" VerticalAlignment="Top"
-                                                                                      Foreground="{DynamicResource FireWarning}" Data="{DynamicResource IconInfo}"
-                                                                                      Margin="{DynamicResource GapRightSm}" />
-                                                                            <TextBlock Grid.Column="1" Text="{localization:Loc Inspector_Tones_NotDefined}" />
-                                                                        </Grid>
-                                                                    </Border>
-                                                                </StackPanel>
-                                                                <StackPanel Grid.Row="1" Grid.Column="0">
-                                                                    <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel" Margin="0,0,0,4"
-                                                                               Text="{localization:Loc Dialog_Tones_SlotC}" />
-                                                                    <controls:DeferredAutoCompleteBox PlaceholderText="{localization:Loc Dialog_Tones_SlotPlaceholder}" FontFamily="{DynamicResource FireFontMono}"
-                                                                                                      AutomationProperties.Name="{localization:Loc Dialog_Tones_SlotC}"
-                                                                                                      ItemsSource="{Binding $parent[ItemsControl].((contracts:IToneDesignerScreen)DataContext).AuthoredToneKeys}"
-                                                                                                      Text="{Binding ToneC, Mode=TwoWay}" />
-                                                                    <Border Theme="{DynamicResource DlgStripBorder}" x:Name="ToneCNotDefinedMark" Classes="DlgStrip Notice"
-                                                                            Margin="0,4,0,0" Padding="{DynamicResource FirePadTag}"
-                                                                            IsVisible="{Binding IsToneCUndefined}"
-                                                                            ToolTip.Tip="{localization:Loc Inspector_Tones_NotDefinedTip}">
-                                                                        <Grid ColumnDefinitions="Auto,*">
-                                                                            <PathIcon Grid.Column="0" Width="12" Height="12" VerticalAlignment="Top"
-                                                                                      Foreground="{DynamicResource FireWarning}" Data="{DynamicResource IconInfo}"
-                                                                                      Margin="{DynamicResource GapRightSm}" />
-                                                                            <TextBlock Grid.Column="1" Text="{localization:Loc Inspector_Tones_NotDefined}" />
-                                                                        </Grid>
-                                                                    </Border>
-                                                                </StackPanel>
-                                                                <StackPanel Grid.Row="1" Grid.Column="1">
-                                                                    <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel" Margin="0,0,0,4"
-                                                                               Text="{localization:Loc Dialog_Tones_SlotD}" />
-                                                                    <controls:DeferredAutoCompleteBox PlaceholderText="{localization:Loc Dialog_Tones_SlotPlaceholder}" FontFamily="{DynamicResource FireFontMono}"
-                                                                                                      AutomationProperties.Name="{localization:Loc Dialog_Tones_SlotD}"
-                                                                                                      ItemsSource="{Binding $parent[ItemsControl].((contracts:IToneDesignerScreen)DataContext).AuthoredToneKeys}"
-                                                                                                      Text="{Binding ToneD, Mode=TwoWay}" />
-                                                                    <Border Theme="{DynamicResource DlgStripBorder}" x:Name="ToneDNotDefinedMark" Classes="DlgStrip Notice"
-                                                                            Margin="0,4,0,0" Padding="{DynamicResource FirePadTag}"
-                                                                            IsVisible="{Binding IsToneDUndefined}"
-                                                                            ToolTip.Tip="{localization:Loc Inspector_Tones_NotDefinedTip}">
-                                                                        <Grid ColumnDefinitions="Auto,*">
-                                                                            <PathIcon Grid.Column="0" Width="12" Height="12" VerticalAlignment="Top"
-                                                                                      Foreground="{DynamicResource FireWarning}" Data="{DynamicResource IconInfo}"
-                                                                                      Margin="{DynamicResource GapRightSm}" />
-                                                                            <TextBlock Grid.Column="1" Text="{localization:Loc Inspector_Tones_NotDefined}" />
-                                                                        </Grid>
-                                                                    </Border>
-                                                                </StackPanel>
                                                             </Grid>
+                                                            <Border Theme="{DynamicResource DlgStripBorder}" x:Name="ExtendedRangeNote" Classes="DlgStrip Notice"
+                                                                    Padding="{DynamicResource FirePadTag}" IsVisible="{Binding HasExtendedRangeNote}">
+                                                                <Grid ColumnDefinitions="Auto,*">
+                                                                    <PathIcon Grid.Column="0" Width="12" Height="12" VerticalAlignment="Top"
+                                                                              Foreground="{DynamicResource FireWarning}" Data="{DynamicResource IconInfo}"
+                                                                              Margin="{DynamicResource GapRightSm}" />
+                                                                    <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{Binding ExtendedRangeNote}" />
+                                                                </Grid>
+                                                            </Border>
+                                                            <Border Theme="{DynamicResource DlgStripBorder}" x:Name="UntickRefusalNote" Classes="DlgStrip Notice"
+                                                                    Padding="{DynamicResource FirePadTag}" IsVisible="{Binding HasRefusalNote}">
+                                                                <Grid ColumnDefinitions="Auto,*">
+                                                                    <PathIcon Grid.Column="0" Width="12" Height="12" VerticalAlignment="Top"
+                                                                              Foreground="{DynamicResource FireWarning}" Data="{DynamicResource IconAlert}"
+                                                                              Margin="{DynamicResource GapRightSm}" />
+                                                                    <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{Binding RefusalNote}" />
+                                                                </Grid>
+                                                            </Border>
+                                                            <ItemsControl ItemsSource="{Binding Tones}">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate x:DataType="contracts:IToneArrangementMark">
+                                                                        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource FireSpaceXs}"
+                                                                              Margin="0,0,0,2">
+                                                                            <CheckBox x:Name="ToneTick" Grid.Column="0" VerticalAlignment="Center"
+                                                                                      IsChecked="{Binding IsTicked, Mode=TwoWay}"
+                                                                                      AutomationProperties.Name="{Binding Name}"
+                                                                                      ToolTip.Tip="{localization:Loc Dialog_Tones_TickTip}" />
+                                                                            <ToggleButton x:Name="ToneStar" Grid.Column="1" Classes="DlgLink" VerticalAlignment="Center"
+                                                                                          IsChecked="{Binding IsDefault, Mode=TwoWay}"
+                                                                                          AutomationProperties.Name="{localization:Loc Dialog_Tones_StarTip}"
+                                                                                          ToolTip.Tip="{localization:Loc Dialog_Tones_StarTip}">
+                                                                                <Panel>
+                                                                                    <PathIcon Width="13" Height="13" Data="{DynamicResource IconStar}"
+                                                                                              IsVisible="{Binding IsDefault}" />
+                                                                                    <PathIcon Width="13" Height="13" Data="{DynamicResource IconStarOutline}"
+                                                                                              IsVisible="{Binding !IsDefault}" />
+                                                                                </Panel>
+                                                                            </ToggleButton>
+                                                                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                                                <TextBlock Theme="{DynamicResource DlgValueText}" Classes="DlgValue" Text="{Binding Name}"
+                                                                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                                                           ToolTip.Tip="{Binding Key}" />
+                                                                                <TextBlock Theme="{DynamicResource DlgRowMetaText}" Classes="DlgRowMeta" x:Name="ToneUndefinedMark"
+                                                                                           Foreground="{DynamicResource FireWarning}" TextWrapping="Wrap"
+                                                                                           IsVisible="{Binding IsUndefined}"
+                                                                                           ToolTip.Tip="{localization:Loc Inspector_Tones_NotDefinedTip}"
+                                                                                           Text="{localization:Loc Inspector_Tones_NotDefined}" />
+                                                                            </StackPanel>
+                                                                            <!-- The slot export gives the tone, from the planner (ToneDesignerArrangementItem.SlotText). -->
+                                                                            <Border Theme="{DynamicResource DlgTagBorder}" x:Name="ToneSlotTag" Grid.Column="3" Classes="DlgTag"
+                                                                                    VerticalAlignment="Center" IsVisible="{Binding HasSlot}"
+                                                                                    ToolTip.Tip="{localization:Loc Dialog_Tones_SlotTip}">
+                                                                                <TextBlock Theme="{DynamicResource DlgTagText}" Classes="DlgTagText" Text="{Binding SlotText}" />
+                                                                            </Border>
+                                                                        </Grid>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
                                                         </StackPanel>
                                                     </Border>
                                                 </DataTemplate>
@@ -582,6 +579,11 @@
                                         </ItemsControl>
                                     </StackPanel>
                                 </Border>
+
+                                <!-- The search over the other recent projects: box, count and results together, apart from the imported definitions below. -->
+                                <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel"
+                                           Text="{localization:Loc Dialog_Tones_SearchSection}" />
+                                <dialogs:ToneProjectSearchPanel DataContext="{Binding ProjectSearch}" />
 
                                 <!-- Only while there is something to choose from: an import with several tones fills it. -->
                                 <DockPanel Margin="0,8,0,10" IsVisible="{Binding HasImportedTones}">
@@ -600,26 +602,7 @@
                                                    Text="{localization:Loc Dialog_Tones_ImportedHint}" />
                                         <Border Theme="{DynamicResource DlgListFrameBorder}" Classes="DlgListFrame" Padding="12" Margin="0">
                                             <StackPanel Spacing="{DynamicResource FireSpaceSmPlus}">
-                                                <ItemsControl ItemsSource="{Binding ImportedTones}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate x:DataType="contracts:IImportedTone">
-                                                            <Grid ColumnDefinitions="*,Auto"
-                                                                  ColumnSpacing="{DynamicResource FireSpaceMd}"
-                                                                  Margin="0,0,0,4">
-                                                                <StackPanel Grid.Column="0">
-                                                                    <TextBlock Theme="{DynamicResource DlgValueText}" Classes="DlgValue" Text="{Binding Name}"
-                                                                               TextWrapping="NoWrap"
-                                                                               TextTrimming="CharacterEllipsis" />
-                                                                    <TextBlock Theme="{DynamicResource DlgRowMetaText}" Classes="DlgRowMeta" Text="{Binding Key}" />
-                                                                </StackPanel>
-                                                                <Button Grid.Column="1" Classes="DlgChip" Margin="0"
-                                                                        Content="{localization:Loc Dialog_Tones_AddImportedToProject}"
-                                                                        Command="{Binding $parent[ItemsControl].((contracts:IToneDesignerScreen)DataContext).AddImportedToProjectCommand}"
-                                                                        CommandParameter="{Binding}" />
-                                                            </Grid>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
+                                                <ItemsControl ItemsSource="{Binding ImportedTones}" ItemTemplate="{DynamicResource ImportedToneRow}" />
                                             </StackPanel>
                                         </Border>
                                         <TextBlock Theme="{DynamicResource DlgHintText}" Classes="DlgHint" Margin="{DynamicResource FireGapTopSm}"
@@ -627,6 +610,41 @@
                                                    IsVisible="{Binding ImportStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                     </StackPanel>
                                 </Border>
+
+                                <!-- "In the game": every tone as the game will read it, listed on request.
+                                     The export dialog's "What the export changes" section style; greyed with its reason. -->
+                                <StackPanel x:Name="ToneExportSection" Spacing="4" Margin="0,10,0,0">
+                                    <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel"
+                                               Text="{localization:Loc Dialog_ToneExport_Title}" />
+                                    <TextBlock Theme="{DynamicResource DlgHintText}" x:Name="ToneExportHint" Classes="DlgHint" TextWrapping="Wrap"
+                                               Text="{localization:Loc Dialog_ToneExport_Hint}" />
+                                    <Button x:Name="ToneExportListButton" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Compact"
+                                            Height="{DynamicResource FireFieldHeight}" HorizontalAlignment="Left"
+                                            Content="{localization:Loc Dialog_ToneExport_List}"
+                                            AutomationProperties.Name="{localization:Loc Dialog_ToneExport_List}"
+                                            ToolTip.Tip="{localization:Loc Dialog_ToneExport_ListTip}"
+                                            Command="{Binding ToneExport.ListCommand}" />
+                                    <TextBlock x:Name="ToneExportSummary" Theme="{DynamicResource DlgHintText}" Classes="DlgHint" TextWrapping="Wrap"
+                                               IsVisible="{Binding ToneExport.HasSummary}" Text="{Binding ToneExport.Summary}" />
+                                    <TextBlock x:Name="ToneExportUnavailable" Theme="{DynamicResource DlgHintText}" Classes="DlgHint" TextWrapping="Wrap"
+                                               IsVisible="{Binding ToneExport.HasUnavailableReason}" Text="{Binding ToneExport.UnavailableReason}" />
+                                    <Border x:Name="ToneExportFrame" Theme="{DynamicResource DlgListFrameBorder}" Classes="DlgListFrame" Margin="0"
+                                            IsVisible="{Binding ToneExport.HasRows}">
+                                        <ItemsControl x:Name="ToneExportList" ItemsSource="{Binding ToneExport.Rows}" Padding="4"
+                                                      AutomationProperties.Name="{localization:Loc Dialog_ToneExport_Title}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="contracts:IExportPreviewRow">
+                                                    <StackPanel Margin="2,1">
+                                                        <TextBlock Text="{Binding Location}" Foreground="{DynamicResource TextMuted}"
+                                                                   FontSize="{DynamicResource FontSizeSm}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Message}" Foreground="{DynamicResource TextPrimary}"
+                                                                   FontSize="{DynamicResource FontSizeSm}" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Border>
+                                </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>

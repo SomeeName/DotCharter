@@ -9,6 +9,7 @@ using DotCharter.Tone.Diagnostics;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Panels;
 
@@ -196,7 +197,7 @@ public sealed class ChordNoNameTests : IDisposable
             State.ActiveLevel = _arrangement.Levels[0];
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), State, config, FakeLocalization.KeysOnly());
             Editor = new ChartEditorViewModel(State, transport, History, Selection, new TempoService(logger),
-                new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly());
+                new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
             Config = config;
         }
 

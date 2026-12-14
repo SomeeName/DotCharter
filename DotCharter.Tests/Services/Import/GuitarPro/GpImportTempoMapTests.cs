@@ -9,6 +9,7 @@ using DotCharter.Services.Import.GuitarPro;
 using DotCharter.Services.Parsing.GuitarPro;
 using DotCharter.Tests.Presentation.Dialogs;
 using DotCharter.Tone.Infrastructure.Storage;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Import.GuitarPro;
 
@@ -118,19 +119,49 @@ public sealed class GpImportTempoMapTests : IDisposable
     private static string Snapshot(IEnumerable<BeatMarker> beats) => string.Join("|", beats.Select(b =>
         $"{BitConverter.DoubleToInt64Bits(b.Time)},{BitConverter.DoubleToInt64Bits(b.Bpm)},{b.BeatsInMeasure},{b.NoteDenominator},{b.IsMeasure},{b.IsAnchor}"));
 
-    private (GpImportViewModel Vm, ChartProject Project) Open(ChartProject project)
+    /// <summary>
+    ///     A charted project whose hand-synced map ends early: a 3/4 measure, then a 4/4 measure the grid
+    ///     cuts off after two beats. Two measures for the fixture's three score bars.
+    /// </summary>
+    private static ChartProject ChartedProjectWithShortMap()
+    {
+        var project = new ChartProject { Bpm = 120, Chart = { SongName = "Fixture", Artist = "DotCharter" } };
+        foreach (var (beatsInBar, isMeasure) in new[] { (3, true), (3, false), (3, false), (4, true), (4, false) })
+        {
+            var beat = project.Beats.Count;
+            project.Beats.Add(new BeatMarker
+            {
+                Time = 250 + beat * 497.0 + beat % 3 * 11.5, Bpm = 120.7, BeatsInMeasure = beatsInBar, NoteDenominator = 4,
+                IsMeasure = isMeasure, IsAnchor = beat == 3
+            });
+        }
+
+        var arrangement = new Arrangement { Name = "Charted" };
+        var level = new ChartLevel();
+        level.Notes.Add(new GuitarNote { Position = new FractionalPosition(1), StringIndex = 1, Fret = 3 });
+        arrangement.Levels.Add(level);
+        project.Arrangements.Add(arrangement);
+        return project;
+    }
+
+    private (GpImportViewModel Vm, ChartProject Project) Open(ChartProject project) => Open(project, out _, out _);
+
+    private (GpImportViewModel Vm, ChartProject Project) Open(ChartProject project, out ChartEditHarness harness,
+        out UndoStepProxy undo)
     {
         var edit = new ChartEditHarness();
+        harness = edit;
         edit.State.ActiveProject = project;
         edit.State.ActiveArrangement = project.Arrangements.FirstOrDefault();
-        var (maintenance, _) = UndoStepProxy.Create<IChartMaintenanceService>();
+        var (maintenance, recorder) = UndoStepProxy.Create<ITestMaintenance>();
+        undo = recorder;
         var config = new FakeConfigurationService();
         var applier = new GpImportApplier(edit.State, edit.Editor, edit.Transport, config, maintenance, new FakeAppLogger(),
-            FakeLocalization.English());
+            FakeLocalization.English(), FixedChordNamingPolicy.Default);
         var path = WriteThreeBarScore();
         var vm = new GpImportViewModel(applier, new FakeFileStorageService(), config, edit.State, new FakeAppLogger(),
             FakeLocalization.English());
-        vm.Configure(new GpImportRequest(path, new GpImporter().GetAvailableTracks(path)));
+        vm.Configure(new GpImportRequest(path, new GpImporter(TestChordNaming.Policy).GetAvailableTracks(path)));
         return (vm, project);
     }
 
@@ -143,14 +174,16 @@ public sealed class GpImportTempoMapTests : IDisposable
     [Fact]
     public async Task Add_new_into_a_charted_project_keeps_its_synced_map_and_puts_the_notes_on_its_bars()
     {
-        var (vm, project) = Open(ChartedProjectWithSyncedMap());
+        var (vm, project) = Open(ChartedProjectWithSyncedMap(), out var edit, out _);
         var before = Snapshot(project.Beats);
         var sourceBars = project.GpSourceBars;
         Assert.False(vm.ReplaceTempoMap);
 
         await ImportAsync(vm);
 
+        // Four measures for three score bars: nothing is added (#1183).
         Assert.Equal(before, Snapshot(project.Beats));
+        Assert.DoesNotContain("added at the end", edit.State.MainDisplayMessage, StringComparison.Ordinal);
         Assert.Equal(120, project.Bpm);
         Assert.Same(sourceBars, project.GpSourceBars);
         var imported = Assert.Single(project.Arrangements, a => a.Name != "Charted");
@@ -160,6 +193,51 @@ public sealed class GpImportTempoMapTests : IDisposable
         var downbeats = MeasureGrid.Build(project.Beats).Take(3).Select(m => m.Start).ToList();
         Assert.Equal(downbeats, imported.Levels[0].Notes.Select(n => n.Position).OrderBy(p => p).ToList());
         Assert.Equal([new FractionalPosition(0), new FractionalPosition(3), new FractionalPosition(7)], downbeats);
+    }
+
+    /// <summary>
+    ///     #1183: a kept map with fewer measures than the score has bars gets measures added at its end,
+    ///     in the import's one undo step, so the last bar's notes sit inside a measure. The measures that
+    ///     were already there do not move.
+    /// </summary>
+    [Fact]
+    public async Task A_kept_map_shorter_than_the_score_gets_measures_added_at_its_end()
+    {
+        var (vm, project) = Open(ChartedProjectWithShortMap(), out var edit, out var undo);
+        var before = Snapshot(project.Beats);
+        var beatsBefore = project.Beats.Count;
+        Assert.Equal(2, MeasureGrid.Build(project.Beats).Count);
+
+        await ImportAsync(vm);
+
+        Assert.Equal(before, Snapshot(project.Beats.Take(beatsBefore)));
+        var measures = MeasureGrid.Build(project.Beats);
+        Assert.Equal(3, measures.Count);
+        Assert.All(measures, m => Assert.Equal(m.BeatsInMeasure, m.BeatCount));
+        Assert.All(project.Beats.Skip(beatsBefore), b => Assert.Equal((4, 4), (b.BeatsInMeasure, b.NoteDenominator)));
+
+        var imported = Assert.Single(project.Arrangements, a => a.Name != "Charted");
+        var notes = imported.Levels[0].Notes.Select(n => n.Position).Order().ToList();
+        Assert.Equal(measures.Select(m => m.Start).ToList(), notes);
+        var last = notes[^1];
+        Assert.Contains(measures, m => m.Start <= last && last < m.End && m.EndBeat <= project.Beats.Count);
+
+        Assert.Equal(["RunAsSingleUndoStep"], undo.Invocations.Select(i => i.Method));
+        Assert.Contains("1 measure was added", edit.State.MainDisplayMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_locked_map_shorter_than_the_score_stays_as_it_is()
+    {
+        var project = ChartedProjectWithShortMap();
+        project.IsBeatMapLocked = true;
+        var (vm, _) = Open(project, out var edit, out _);
+        var before = Snapshot(project.Beats);
+
+        await ImportAsync(vm);
+
+        Assert.Equal(before, Snapshot(project.Beats));
+        Assert.DoesNotContain("added at the end", edit.State.MainDisplayMessage, StringComparison.Ordinal);
     }
 
     [Fact]

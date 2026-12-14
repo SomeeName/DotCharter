@@ -46,6 +46,13 @@ public static class LinkSuggestionFinder
 {
     public const string HistoryLabelKey = "History_LinkSuggestions";
 
+    /// <summary>
+    ///     The Link all offered after a tab import only links suggestions at least this many measures long. A
+    ///     single bar that repeats somewhere else often sits in a different context and needs its own hand
+    ///     positions, so linking it is the charter's choice.
+    /// </summary>
+    public const int LinkAllMinMeasures = 2;
+
     /// <summary>The comparison rule every app-created group uses under <paramref name="config" />.</summary>
     public static MeasureContentOptions RuleFor(AppConfig config) =>
         MeasureContentOptions.Detection with { Spacing = ChartSpacingEnforcer.SpacingGapOf(config) };
@@ -229,23 +236,28 @@ public static class LinkSuggestionFinder
     ///     Links every suggestion as ONE undo step (a <see cref="CompositeAction" />), each group with
     ///     its own letter; a join suggestion adds each run that still qualifies to its existing group.
     ///     The action is null when none can be linked any more; every suggestion (or join run) it did not
-    ///     link is in <see cref="LinkAllResult.Skipped" /> with the reason, never dropped silently. The
-    ///     project is left as it was: the history runs the step.
+    ///     link is in <see cref="LinkAllResult.Skipped" /> with the reason, never dropped silently. A
+    ///     suggestion shorter than <paramref name="minMeasures" /> is not linked: it goes to
+    ///     <see cref="LinkAllResult.LeftForReview" />, for the charter to link by hand. The project is left as
+    ///     it was: the history runs the step.
     /// </summary>
     public static LinkAllResult LinkAll(ChartProject project, IEnumerable<LinkSuggestion> suggestions,
-        MeasureContentOptions rule)
+        MeasureContentOptions rule, int minMeasures = 1)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(suggestions);
         var measures = MeasureGrid.Build(project.Beats);
         var skipped = new List<LinkSkip>();
+        var all = suggestions.ToList();
+        var leftForReview = all.Where(s => s.MeasureCount < minMeasures).ToList();
+        suggestions = all.Where(s => s.MeasureCount >= minMeasures).ToList();
         if (measures.Count == 0)
         {
             skipped.AddRange(suggestions.Select(s => new LinkSkip(s, new LinkMismatch(LinkMismatchKind.Refused, 0)
             {
                 Refusal = LinkCreateRefusal.NotWholeMeasures
             })));
-            return new LinkAllResult(null, skipped);
+            return new LinkAllResult(null, skipped) { LeftForReview = leftForReview };
         }
 
         var check = new LinkSuggestionCheck(project, measures, rule);
@@ -302,6 +314,9 @@ public static class LinkSuggestionFinder
             for (var i = actions.Count - 1; i >= 0; i--) actions[i].Undo();
         }
 
-        return new LinkAllResult(actions.Count == 0 ? null : new CompositeAction(actions) { LabelKey = HistoryLabelKey }, skipped);
+        return new LinkAllResult(actions.Count == 0 ? null : new CompositeAction(actions) { LabelKey = HistoryLabelKey }, skipped)
+        {
+            LeftForReview = leftForReview
+        };
     }
 }

@@ -34,6 +34,32 @@ public partial class IssuesInspectorView : UserControl
         _ => IssuesFindingsCard
     };
 
+    /// <summary>
+    ///     The share of the tab's height the "AI proposals" block may take. Past it the block's rows scroll inside
+    ///     the block, so the cards under it always keep the rest.
+    /// </summary>
+    internal const double ProposalsShare = 0.4;
+
+    /// <summary>The block's cap when the tab is measured without a height bound (it never is in the inspector).</summary>
+    internal const double ProposalsUnboundedCap = 320;
+
+    /// <summary>
+    ///     The block's height cap: a share of the tab, but while a row has its steps open the whole tab, so every step shows
+    ///     and only the block's one scroll handles a list longer than the tab.
+    /// </summary>
+    internal static double ProposalsCap(double availableHeight, bool choosingSteps) =>
+        !double.IsFinite(availableHeight) ? ProposalsUnboundedCap
+        : choosingSteps ? Math.Floor(availableHeight)
+        : Math.Floor(availableHeight * ProposalsShare);
+
+    // Caps the proposals block before the DockPanel measures it, from the height this measure pass offers.
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var cap = ProposalsCap(availableSize.Height, IssuesProposals.DataContext is ChartProposalsViewModel { IsChoosingSteps: true });
+        if (!IssuesProposals.MaxHeight.Equals(cap)) IssuesProposals.MaxHeight = cap;
+        return base.MeasureOverride(availableSize);
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);

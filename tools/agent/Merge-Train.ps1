@@ -50,13 +50,19 @@
     DocReferenceLintTests), not the full suite or the release lane. -Headless
     asks for the full path.
 
+    LINTS FIRST (#1433). When the gate lane runs, `Invoke-Gate.ps1 -Lints`
+    runs before it: every class that reads the repo's files (tools/ci/GateShards.psm1
+    Get-LintClassSelection), about a minute. Red stops the train as `gate RED`
+    before the long lanes start.
+
     THE RELEASE LANE runs on every train that is not docs-only, so the classes
     moved out of the default gate are never dropped from a merge. Since #325 it
     runs BESIDE the gate (and the headless suite) in ONE Invoke-Gate.ps1
     -Gate -ReleaseLane [-Headless] call on a RELEASE build (as CI): the lanes
     share -Shards testhosts per lane, split by tools/ci/lane-weights.json, and
     the call's `lanes:` line gives each lane's verdict
-    (Get-MergeTrainLaneVerdicts). Short of memory, Invoke-Gate runs them one
+    (Get-MergeTrainLaneVerdicts). Unless their measured memory plan fits in
+    half the free RAM (#1656), or with -Sequential, Invoke-Gate runs them one
     after the other and stops at the first red lane. The green tree is recorded
     with it (ReleaseCache.psm1 -ReleaseLane), which New-Release.ps1 reuses.
 
@@ -73,14 +79,13 @@
     worktree (Select-MergeTrainOwnProcesses), and no others: other agents'
     gates run at the same time.
 
-    CPUS (#171). On a box with 16 or more logical processors the train pins
-    itself at below-normal priority before it starts anything: CPUs 8-15 by
-    default (the owner games on CPUs 0-7), ALL cores only with -AllCores, passed
-    by hand when the owner is not gaming (DOTCHARTER_CPU_MASK, a hex mask, overrides
-    both and reaches every child gate through the environment; it widens even a run started under a
-    `/affinity FF00` wrapper, and doubles the default -Shards). Git, the build
-    and every test host inherit it, the child gates get the same switch, and
-    the summary line ends with `cpus half|all`.
+    CPUS (#171, #1619). The train uses ALL cores at Normal priority by default.
+    -HalfCores brings back the old half-PC plan (CPUs 16-31 at Idle, or 8-15 at
+    BelowNormal below 32 processors) for when the machine must stay free; -AllCores
+    is a no-op alias that scripts still pass. DOTCHARTER_CPU_MASK, a hex mask,
+    overrides both and reaches every child gate through the environment. Git, the
+    build and every test host inherit the plan, the child gates get the same
+    switch, and the summary line ends with `cpus all|half|chiplet2`.
     tools/agent/DevBuild.psm1 holds the decision.
 
     The headless suite's known harness faults (the needles in
@@ -90,6 +95,15 @@
     process, up to -RaceReruns times, and the train is green only if they then
     pass. The re-run is logged, in the verdict line and in each merged PR's
     comment. A failure without a needle is never re-run away.
+
+    A load flake does not stop a train either (#1432): every lane runs with
+    Invoke-Gate.ps1 -FlakeRetry, so a red lane's failing classes run again,
+    alone, once. If they pass, the lane is green, and each class is listed as a
+    flake (lane, class, failure text) under the verdict line and in each merged
+    PR's comment, to be fixed later. A class that fails again stays red. Lint
+    and ratchet classes (tools/ci/GateShards.psm1 Get-LintClassPatterns) read
+    source, not timing: a failed one is never retried and keeps the train red,
+    but the other failing classes are still retried and listed as flakes.
 
     Because GitHub repeats exactly those merges in exactly that order, the
     tested tree is the tree that lands, so a branch "behind main" inside a green
@@ -108,9 +122,16 @@
     Run the headless suite even when no PR touches a view (and never take the
     docs fast path).
 .PARAMETER Shards
-    Testhosts per lane (default: 4 on CPUs 8-15, 8 on all cores). The lanes run
-    in ONE Invoke-Gate.ps1 call, concurrently when enough memory is free, out of
-    -Shards times the lane count testhosts, dealt by tools/ci/lane-weights.json.
+    Testhosts per lane (default: 4 on the default CPUs, 8 on all cores). The lanes run
+    in ONE Invoke-Gate.ps1 call, concurrently only when their measured memory
+    plan fits in half the free RAM (#1656), out of -Shards times the lane count
+    testhosts, dealt by tools/ci/lane-weights.json.
+.PARAMETER HostBatch
+    Each shard runs at most this many classes per testhost and starts a fresh host for the
+    next batch (default 20; 0 = one host per shard), because a host's memory piles up (#1659).
+.PARAMETER Sequential
+    Run the lanes one after the other even when the memory plan would allow
+    them together (passed through to Invoke-Gate.ps1 -Sequential).
 .PARAMETER RaceReruns
     How many times a headless class whose every failure is a harness fault is
     re-run alone before the train stops (default 2; 0 = stop on the first).
@@ -122,23 +143,30 @@
 .EXAMPLE
     powershell -NoProfile -File tools/agent/Merge-Train.ps1 -Prs 142,143,144
     powershell -NoProfile -File tools/agent/Merge-Train.ps1 -Prs 142,143,144 -Merge
-    powershell -NoProfile -File tools/agent/Merge-Train.ps1 -Prs 142,143,144 -AllCores   # every core
+    powershell -NoProfile -File tools/agent/Merge-Train.ps1 -Prs 142,143,144 -HalfCores   # keep the PC free
 #>
 param(
     # Strings, split below: `powershell -File … -Prs 142,143` passes "142,143" as ONE string.
     [Parameter(Mandatory)][string[]]$Prs,
     [switch]$Merge,
     [switch]$Headless,
-    # 0 (default) follows the CPU plan: 4 on CPUs 8-15, 8 on all cores.
+    # 0 (default) follows the CPU plan: 4 on the default CPUs, 8 on all cores.
     [ValidateRange(0, 16)]
     [int]$Shards = 0,
-    # CPU plan (#171): default CPUs 8-15; -AllCores by hand uses every core (children too).
+    # Classes per testhost, a fresh host per batch (#1659; Invoke-Gate.ps1 -HostBatch; 0 = off).
+    [ValidateRange(0, 1000)]
+    [int]$HostBatch = 20,
+    # CPU plan (#171, #1619): every core at Normal by default; -HalfCores keeps the old half-PC plan (children too).
+    [switch]$HalfCores,
+    # No-op alias: all cores is the default now; scripts still pass it.
     [switch]$AllCores,
     [ValidateRange(0, 5)]
     [int]$RaceReruns = 2,
     [switch]$Fresh,
     # Run every lane even when a green run of it is on record for the tested tree (#614).
-    [switch]$ForceGates
+    [switch]$ForceGates,
+    # The lanes one after the other, never together (Invoke-Gate.ps1 -Sequential, #1656).
+    [switch]$Sequential
 )
 
 $ErrorActionPreference = 'Stop'
@@ -153,13 +181,15 @@ $repo = 'SomeeName/DotCharter'
 $wt = Join-Path $main '.claude\worktrees\train'
 $branch = 'train/current'
 $lock = Join-Path $common 'dotcharter-merge-train.lock'
+$skipBaselinePath = Join-Path $common 'dotcharter-train-skips.json'
 
-# CPU plan (#171, DevBuild.psm1): CPUs 8-15 by default, all cores only with -AllCores;
+# CPU plan (#171, #1619, DevBuild.psm1): all cores at Normal by default, the old half-PC plan only with -HalfCores;
 # below-normal priority, inherited by every process started below. The child
 # gates get the same choice as a switch.
-$cpuPlan = Set-DevCpuPlan -AllCores:$AllCores
+$cpuPlan = Set-DevCpuPlan -AllCores:$AllCores -HalfCores:$HalfCores
 if ($Shards -eq 0) { $Shards = $cpuPlan.Shards }
-$cpuSwitch = @(if ($cpuPlan.Name -eq 'all') { '-AllCores' })
+$cpuSwitch = @(if ($HalfCores) { '-HalfCores' })
+$sequentialSwitch = @(if ($Sequential) { '-Sequential' })
 
 # Dev builds keep bin/obj incremental (SourceLink off: tools/agent/DevBuild.psm1).
 Enable-IncrementalDevBuild
@@ -277,6 +307,7 @@ try {
     $invokeTrainGit = ${function:Invoke-Git}
     $trainGit = { param([string[]]$GitArgs) & $invokeTrainGit -GitArgs $GitArgs -Dir $wt }.GetNewClosure()
     $mergedSoFar = @()
+    $autoResolved = @()
     foreach ($p in $info) {
         $f = Invoke-Git @('fetch', '--quiet', 'origin', "pull/$($p.Number)/head") $wt
         if ($f.Code -ne 0) { throw "fetch of #$($p.Number) failed: $($f.Out)" }
@@ -290,7 +321,11 @@ try {
         }
         $p.MergeCommit = $m.Commit
         $mergedSoFar += $p.Number
-        Write-Host "  merged #$($p.Number)"
+        if (@($m.AutoResolved).Count -gt 0) {
+            $autoResolved += "#$($p.Number): $(@($m.AutoResolved) -join ', ')"
+            Write-Host "  merged #$($p.Number) (auto-resolved append-only conflicts, both sides kept: $(@($m.AutoResolved) -join ', '))"
+        }
+        else { Write-Host "  merged #$($p.Number)" }
     }
 
     $tipResult = Invoke-Git @('rev-parse', '--verify', 'HEAD^{commit}') $wt
@@ -354,6 +389,7 @@ try {
         $headlessOk = $true
         $releaseOk = $true
         $raceRerun = ''
+        $flakes = @()
         $ranHeadless = $false
         $ranRelease = $false
         if ($docsOnly) {
@@ -378,15 +414,39 @@ try {
             if ($reused.Count -gt 0) { Write-Host "  green on record for tree ${trainTree}, not run again: $($reused -join ', ') (-ForceGates runs them)" }
             $gateOut = @()
             $code = 0
+            # Lints first (#1433): the repo-wide rules take about a minute and caused most red
+            # trains, so a red one stops the train before the long lanes start. Only when the gate
+            # runs: a gate green on record for this tree already covered them.
+            if ($laneArgs -contains '-Gate') {
+                & powershell -NoProfile -File $gate @cpuSwitch -Configuration Release -Lints -Shards $Shards | Out-Host
+                if ($LASTEXITCODE -ne 0) {
+                    $code = $LASTEXITCODE
+                    Write-Host "  lints RED (exit $code): the lanes do not run; fix the lint, then run the train again"
+                    $laneArgs = @()
+                }
+            }
             if ($laneArgs.Count -gt 0) {
-                & powershell -NoProfile -File $gate @cpuSwitch -Configuration Release @laneArgs -Shards $Shards -RaceReruns $RaceReruns |
+                # A native skip is a failure on the train (#1700): a broken juce_sharp.dll must not look green.
+                $env:DOTCHARTER_REQUIRE_NATIVE = '1'
+                & powershell -NoProfile -File $gate @cpuSwitch -Configuration Release @laneArgs @sequentialSwitch -Shards $Shards -HostBatch $HostBatch -RaceReruns $RaceReruns -FlakeRetry |
                     Tee-Object -Variable gateOut | Out-Host
                 $code = $LASTEXITCODE
             }
             $verdicts = Get-MergeTrainLaneVerdicts @($gateOut) $code $wantHeadless $reused
+            # A test that ran in the last accepted train may not skip now (#1700, #1855); a new skip is a note.
+            $skipNow = Get-MergeTrainSkipNames @($gateOut)
+            $skipBase = Read-MergeTrainSkipBaseline $skipBaselinePath
+            $skipRise = @(Test-MergeTrainSkipRise $skipNow $skipBase)
+            foreach ($r in $skipRise) {
+                foreach ($t in @($r.Risen)) { Write-Host "  SKIPPED NOW, RAN BEFORE ($($r.Lane)): $t" }
+                if (@($r.Risen).Count -gt 0) { Write-Host "  $($r.Lane): $(@($r.Risen).Count) test(s) that ran before are skipping now; the lane counts as red" }
+                foreach ($t in @($r.New)) { Write-Host "  note ($($r.Lane)): new test skips, not red: $t" }
+            }
+            $skipRise = @($skipRise | Where-Object { @($_.Risen).Count -gt 0 })
             $executedGreenLanes = @(Get-MergeTrainGreenLanes $verdicts | Where-Object { $lanePlan.Run -contains $_ })
             $acceptedKinds = @($executedGreenLanes | ForEach-Object { if ($_ -eq 'release') { 'releaseLane' } else { $_ } })
             $gateOk = $verdicts.GateOk -and $verdicts.Complete
+            if ($skipRise.Count -gt 0) { $gateOk = $false }
             $headlessOk = $verdicts.HeadlessOk
             $releaseOk = $verdicts.ReleaseOk
             $ranHeadless = $verdicts.RanHeadless
@@ -399,6 +459,9 @@ try {
             # Invoke-Gate prints `headless race re-run: PASSED ...` when the run is
             # green only because harness-fault classes passed alone afterwards.
             $raceRerun = [string](@($gateOut) | Where-Object { "$_" -match 'headless race re-run: PASSED' } | Select-Object -First 1)
+            # Invoke-Gate -FlakeRetry prints `flake: <lane> <class> - <text>` per class that
+            # failed under load and passed alone (#1432).
+            $flakes = @(Get-MergeTrainFlakes @($gateOut))
         }
     }
     finally { Pop-Location }
@@ -416,6 +479,10 @@ try {
     $worktreeNote = if ($rebuild) { "fresh: $rebuild" } else { 'incremental' }
     $releaseNote = if ($reused -contains 'release') { 'green on record for this tree' } elseif ($ranRelease -and $releaseOk) { 'run' } elseif ($ranRelease) { 'RED' } elseif ($docsOnly) { 'not needed: docs only' } else { 'skipped: an earlier gate is red' }
     Write-Host "== Train $($Prs -join ', '): $verdict ($gateKind; headless $headlessNote; release lane $releaseNote) - worktree $worktreeNote ${prepareSeconds}s, gates ${gateSeconds}s, cpus $($cpuPlan.Name)"
+    if ($flakes.Count -gt 0) {
+        Write-Host "== Flakes: $($flakes.Count) class(es) failed in the full run and passed alone on retry; fix them later:"
+        foreach ($f in $flakes) { Write-Host "   $($f.Lane) $($f.Class) - $($f.Text)" }
+    }
     if ($verdict -ne 'GREEN') {
         # The lanes that DID pass stay on record for this exact tree (#614): re-running the
         # same train on the same main runs only the red lane, in full, alone.
@@ -427,7 +494,7 @@ try {
             Write-Host "== Recorded the green lanes of this red train ($($greenLanes -join ', ')) on tree $trainTree ($partialPath)"
             Write-Host '   Re-run the same train to run only the red lane again (-ForceGates runs every lane).'
         }
-        Write-Host "Nothing merged. Re-run a red class alone before calling it a flake; the train worktree is $wt"
+        Write-Host "Nothing merged. A red class was already re-run alone once (unless it is a lint or the lane crashed); the train worktree is $wt"
         exit 1
     }
 
@@ -443,6 +510,11 @@ try {
         else { Write-Host '== Reused evidence was read, not rewritten: no lane executed.' }
     }
 
+    # The accepted train's skip counts become the baseline for the next one (#1700).
+    if ((Get-Variable skipNow -ErrorAction SilentlyContinue) -and $skipNow.Count -gt 0) {
+        Save-MergeTrainSkipBaseline $skipBaselinePath $skipBase $skipNow
+    }
+
     # ---- 4. merge in the tested order ----------------------------------------
     if (-not $Merge) {
         Write-Host 'Report only (-Merge not given). Nothing merged.'
@@ -450,7 +522,7 @@ try {
     }
 
     $tested = if ($docsOnly) { 'the build and the docs lints (a docs-only train)' } else { "the full gate and the release lane$(if ($ranHeadless) { ' and the headless suite' })" }
-    $comment = "Merged in a train with $($Prs -join ', ') (in that order). The combined tree passed $tested as one, so this branch did not need its own rebase.$(if ($raceRerun) { ' The headless suite needed a race re-run: every first-run failure carried the known harness-fault signature (#192), and those classes then passed alone in a fresh process.' })"
+    $comment = "Merged in a train with $($Prs -join ', ') (in that order). The combined tree passed $tested as one, so this branch did not need its own rebase.$(if ($raceRerun) { ' The headless suite needed a race re-run: every first-run failure carried the known harness-fault signature (#192), and those classes then passed alone in a fresh process.' })$(if ($autoResolved.Count -gt 0) { " Conflicts auto-resolved by keeping both sides (pure additions in append-only registry files, #1619): $($autoResolved -join '; ')." })$(if ($flakes.Count -gt 0) { " Flakes (failed in the full run, passed alone on one retry; to fix later): $((@($flakes | ForEach-Object { "$($_.Lane) $($_.Class)" })) -join ', ')." })"
     # Land exactly the gated commit chain with one non-forced ref update.
     # Git/gh are injectable; every confirmation completes before any comment.
     $gh = {

@@ -33,23 +33,24 @@ public class TuningOffset
 
 public class Arrangement
 {
-    private long _revision;
+    private long _revision = ChartRevisionClock.Next();
 
     /// <summary>
     /// A stamp of this arrangement's content, not content itself: equal values mean
     ///     nothing in it changed in between. Every committed edit bumps it — the history's do, a
     ///     merged gesture tick, undo and redo all go through <c>ChartEditRevisions</c>, which marks
     ///     every arrangement an action can have reached — and so does
-    ///     <see cref="Utilities.ChartProjectRestorer" /> restoring into it. It is never copied,
+    ///     <see cref="Charts.ChartProjectRestorer" /> restoring into it. It is never copied,
     ///     saved or compared, so a restored arrangement keeps its own count and moves on.
     ///     <c>QualityReportCopies</c> skips copying an arrangement whose stamp has not moved since
-    ///     its spare copy was filled. A method, not a property, so the reflection walks over the
+    ///     its spare copy was filled. Every value comes from <see cref="ChartRevisionClock" />, so no
+    ///     other arrangement and no later app run ever has it. A method, not a property, so the reflection walks over the
     ///     model's properties (snapshot coverage, undo diffs) never see it.
     /// </summary>
     public long GetRevision() => Volatile.Read(ref _revision);
 
     /// <summary>Records an edit to this arrangement: bumps <see cref="GetRevision" />.</summary>
-    public void MarkEdited() => Interlocked.Increment(ref _revision);
+    public void MarkEdited() => Volatile.Write(ref _revision, ChartRevisionClock.Next());
 
     /// <summary>
     /// Where this part came from. <see cref="ChartProvenance.PlayOnly" />
@@ -63,6 +64,9 @@ public class Arrangement
     public int Capo { get; set; }
     public double CentOffset { get; set; }
     public string Name { get; set; } = "Guitar 1";
+
+    /// <summary>A stable id other data can point at, so a rename keeps the link. Empty until something needs it (<c>ProjectTabStore.EnsureId</c>); saved as the <c>id</c> attribute when set.</summary>
+    public string Id { get; set; } = "";
     public bool PickedBass { get; set; }
     public string StartingTone { get; set; } = "";
     public int StringCount { get; set; } = 6;

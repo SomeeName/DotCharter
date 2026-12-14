@@ -201,7 +201,7 @@ public sealed class GpAuthoredFingeringTests
                 writer.Write(TwoTrackPowerChordScore());
             }
 
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var arrangements = importer.ImportTracks(path, tracks.Select(t => t.Id).ToList());
             var rhythm = Assert.Single(arrangements, a => a.Name == "Rhythm");
@@ -280,7 +280,7 @@ public sealed class GpAuthoredFingeringTests
     {
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
         }
@@ -302,7 +302,7 @@ public sealed class GpAuthoredFingeringTests
                 writer.Write(gpif);
             }
 
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
         }

@@ -55,7 +55,7 @@ public sealed class SongWideEditFingeringTests
         var newState = target.Clone();
         newState.ChordNotes = [new ChordNote { StringIndex = 0, Fret = 8 }, new ChordNote { StringIndex = 1, Fret = 10 }];
 
-        ChordReshapeAction.Build(placed, arrangement, project, target, target.Clone(), newState, null).Execute();
+        ChordReshapeAction.Build(FixedChordNamingPolicy.Default, placed, arrangement, project, target, target.Clone(), newState, null).Execute();
 
         return arrangement.FindChordTemplate(newState.TemplateId)!.Fingers[1];
     }
@@ -82,11 +82,11 @@ public sealed class SongWideEditFingeringTests
         var (project, rhythm) = Song();
         var frets = new Dictionary<int, int> { [0] = 8, [1] = 10 };
 
-        var minted = ChordTemplateResolver.Resolve(rhythm, frets, ArpeggioFlavour.Plain, null, [],
+        var minted = ChordTemplateResolver.Resolve(FixedChordNamingPolicy.Default, rhythm, frets, ArpeggioFlavour.Plain, null, [],
             ArrangementFingeringStyle.OfSong(project, rhythm));
 
         Assert.Equal(4, minted.Fingers[1]);
-        Assert.Equal(3, ChordTemplateResolver.Resolve(rhythm, frets, ArpeggioFlavour.Plain, null, []).Fingers[1]);
+        Assert.Equal(3, ChordTemplateResolver.Resolve(FixedChordNamingPolicy.Default, rhythm, frets, ArpeggioFlavour.Plain, null, []).Fingers[1]);
     }
 
     [Fact]
@@ -137,9 +137,28 @@ public sealed class SongWideEditFingeringTests
         rhythm.StringCount = 6;
         rhythm.Levels[0].Chords.Add(UnshapedPowerChord(-1));
 
-        var plan = ArrangementHandShapeGenerator.Plan(rhythm, ArrangementFingeringStyle.OfSong(project, rhythm));
+        var plan = ArrangementHandShapeGenerator.Plan(FixedChordNamingPolicy.Default, rhythm, ArrangementFingeringStyle.OfSong(project, rhythm));
 
         Assert.Equal(4, Assert.Single(plan.MintedTemplates).Fingers[1]);
+    }
+
+    [Fact]
+    public void TheCoverChordFixMintsThePowerChordTheSongFingers()
+    {
+        var (project, rhythm) = Song();
+        rhythm.StringCount = 6;
+        var chord = UnshapedPowerChord(-1);
+        var level = rhythm.Levels[0];
+        level.Chords.Add(chord);
+        var issue = new ArrangementIssue(ArrangementIssueType.ChordOutsideHandShape, "D11", 0, Chord: chord);
+        var beats = new List<BeatMarker> { new() { Time = 0, Bpm = 120 }, new() { Time = 500, Bpm = 120 } };
+
+        var fix = IssueFixPlanner.Placement(FixedChordNamingPolicy.Default, issue, rhythm, level, beats, project);
+
+        Assert.NotNull(fix);
+        fix.Execute();
+        var shape = Assert.Single(level.HandShapes);
+        Assert.Equal(4, rhythm.FindChordTemplate(shape.TemplateId)!.Fingers[1]);
     }
 
     [Fact]
@@ -150,7 +169,7 @@ public sealed class SongWideEditFingeringTests
         var chord = UnshapedPowerChord(99);
         rhythm.Levels[0].Chords.Add(chord);
 
-        new ArrangementAutoFixService().Fix(rhythm, new ArrangementFixResult(), project);
+        new ArrangementAutoFixService(FixedChordNamingPolicy.Default).Fix(rhythm, new ArrangementFixResult(), project);
 
         Assert.Equal(4, rhythm.FindChordTemplate(chord.TemplateId)!.Fingers[1]);
     }

@@ -1,9 +1,8 @@
-﻿// AmpFxRigViewModel root: the Amp & FX rig screen over the one PedalboardViewModel - constructor, meters, insert point, unit selection, branch and category filters, gear groups, row types.
+﻿// AmpFxRigViewModel: the Amp & FX rig screen over the one PedalboardViewModel - constructor, meters, insert point, unit selection, branch and category filters, details, gear library; the lane fold is RigBoardFold and the palette RigGearCatalog.
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DotCharter.Tone.Audio.Dsp;
-using DotCharter.Tone.UI.Controls.Fire;
+using DotCharter.Core.Signal;
 using DotCharter.Tone.UI.ViewModels.Settings;
 
 namespace DotCharter.Tone.UI.ViewModels.PlayMode;
@@ -40,6 +39,8 @@ public sealed partial class AmpFxRigViewModel : ObservableObject
     private readonly PedalboardViewModel _rig;
     private readonly DotCharter.Tone.Online.Tone3000.INamCaptureLibrary? _namLibrary;
     private readonly ILocalizationService _loc;
+    private readonly RigBoardFold _board;
+    private readonly RigGearCatalog _gear;
 
     public AmpFxRigViewModel(PedalboardViewModel rig,
         DotCharter.Tone.Online.Tone3000.INamCaptureLibrary? namLibrary = null,
@@ -59,17 +60,15 @@ public sealed partial class AmpFxRigViewModel : ObservableObject
         // step with it — which is what a `_isDrawerExpanded` seeded here used
         // to be for.
 
-        CategoryFilters = new ObservableCollection<RigCategoryFilter>(
-            new[] { new RigCategoryFilter(null, _loc["Rig_Cat_All"]) { IsActive = true } }
-                .Concat(FireRigCategory.DisplayOrder.Select(c =>
-                    new RigCategoryFilter(c, _loc[FireRigCategory.LabelKeyFor(c)]))));
+        _board = new RigBoardFold(_loc);
+        _gear = new RigGearCatalog(rig.GearRail, _loc, AddGearCommand);
 
         GearLibraryTabs =
         [
             new RigGearLibraryTab(RigGearLibraryTabKind.Browse,
-                _loc["Rig_GearTab_Browse"], ShowBrowseCommand),
+                _loc["Rig_GearTab_Browse"], new RelayCommand(() => GearLibraryTab = RigGearLibraryTabKind.Browse)),
             new RigGearLibraryTab(RigGearLibraryTabKind.Favorites,
-                _loc["Rig_GearTab_Favorites"], ShowFavoritesCommand)
+                _loc["Rig_GearTab_Favorites"], new RelayCommand(() => GearLibraryTab = RigGearLibraryTabKind.Favorites))
         ];
         RefreshGearLibraryTabs();
 
@@ -183,7 +182,7 @@ public sealed partial class AmpFxRigViewModel : ObservableObject
     /// (one timer for the screen, stopped when the screen is not showing) —
     /// never by a timer inside a view model that outlives the surface.</summary>
     public void PollInputMeter(float peak)
-        => InputLevelDb = peak <= 0f ? double.NegativeInfinity : 20.0 * Math.Log10(peak);
+        => InputLevelDb = DbMath.ToDb(peak, double.NegativeInfinity);
 
     /// <summary>
     ///     Where the header meter's number comes from — the app's ONE capture
@@ -734,13 +733,13 @@ public sealed partial class AmpFxRigViewModel : ObservableObject
     // ── gear panel ───────────────────────────────────────────────────────────
 
     /// <summary>ALL + the eight fixed identities, in the mockup's order.</summary>
-    public ObservableCollection<RigCategoryFilter> CategoryFilters { get; }
+    public ObservableCollection<RigCategoryFilter> CategoryFilters => _gear.CategoryFilters;
 
     [ObservableProperty] private RigCategoryFilter? _activeCategory;
 
     /// <summary>The catalogue, grouped by Fire identity and filtered by the
     /// search box + the active chip. Every card is a REAL module type.</summary>
-    public ObservableCollection<RigGearGroup> GearGroups { get; } = [];
+    public ObservableCollection<RigGearGroup> GearGroups => _gear.Groups;
 
     public bool HasGearGroups => GearGroups.Count > 0;
 
@@ -752,7 +751,7 @@ public sealed partial class AmpFxRigViewModel : ObservableObject
     private void FilterCategory(RigCategoryFilter? filter)
     {
         if (filter is null) return;
-        foreach (var f in CategoryFilters) f.IsActive = ReferenceEquals(f, filter);
+        _gear.Activate(filter);
         ActiveCategory = filter;
         RebuildGearGroups();
     }
@@ -872,19 +871,7 @@ public sealed partial class AmpFxRigViewModel : ObservableObject
     {
         var nodes = _rig.Nodes;
 
-        for (var i = Chain.Count - 1; i >= 0; i--)
-        {
-            if (!nodes.Contains(Chain[i]))
-                Chain.RemoveAt(i);
-        }
-
-        for (var i = 0; i < nodes.Count; i++)
-        {
-            if (i < Chain.Count && ReferenceEquals(Chain[i], nodes[i])) continue;
-            var j = Chain.IndexOf(nodes[i]);
-            if (j >= 0) Chain.Move(j, i);
-            else Chain.Insert(i, nodes[i]);
-        }
+        RigBoardFold.ReconcileItems(Chain, nodes);
 
         // The chips pair each node with "am I first" (the → separator rule), so
         // repair by index and only REPLACE a chip whose node or flag changed.
@@ -928,110 +915,34 @@ public sealed partial class AmpFxRigViewModel : ObservableObject
         RaiseEditedChanged();
     }
 
-    /// <summary>Updates the gear rows' "IN RIG" badges in place. The gear
-    /// list's STRUCTURE depends only on the catalogue and the active filter —
-    /// rebuilding it (and re-inflating its ~57 row templates) on every chain
-    /// event was pure waste; only the badges read the chain.</summary>
-    private void RefreshGearBadges()
-    {
-        var inRig = _rig.Nodes.Select(n => n.ModuleTypeId).ToHashSet(StringComparer.Ordinal);
-        foreach (var group in GearGroups)
-        {
-            foreach (var item in group.Items)
-                item.IsInRig = inRig.Contains(item.Type.Id);
-        }
-    }
+    /// <summary>The rows' "IN RIG" badges, in place (<see cref="RigGearCatalog.RefreshBadges" />).</summary>
+    private void RefreshGearBadges() => _gear.RefreshBadges(_rig.Nodes);
 
-    /// <summary>Re-reads the rows' STARS in place, on the rail's own
-    /// <c>FavoritesChanged</c> signal. Same reasoning as the badges: the list's
-    /// structure depends on the catalogue and the filters, and starring a unit
-    /// changes neither (on the Favourites tab the rail rebuilds its cards, which
-    /// comes back through the collection subscription).</summary>
+    /// <summary>The rows' stars, in place (<see cref="RigGearCatalog.RefreshFavorites" />).</summary>
     private void RefreshGearFavorites()
     {
-        foreach (var group in GearGroups)
-        {
-            foreach (var item in group.Items)
-                item.IsFavorite = _rig.GearRail.IsFavorite(item.ModuleTypeId);
-        }
-
+        _gear.RefreshFavorites();
         OnPropertyChanged(nameof(HasFavoriteGear));
     }
 
     /// <summary>
-    ///     The palette's rows, flattened in <b>ONE</b> pass over the rail's
-    ///     cards.
-    ///     <para>
-    ///         The list the view draws carries no group HEADER — the groups only
-    ///         ever decided the ORDER — so it is bound to <see cref="GearRows" />,
-    ///         one flat, virtualized <c>ListBox</c> rather than an
-    ///         <c>ItemsControl</c> per identity nested in a scroller (nested
-    ///         items panels cannot virtualize: the inner one is measured with an
-    ///         unbounded height and realizes every row it has). <see cref="GearGroups" />
-    ///         stays as the grouped projection the screen's own badge/star
-    ///         refreshes and the library tests walk.
-    ///     </para>
-    ///     <para>
-    ///         <b>One pass, not one per identity.</b> Looping
-    ///         <c>FireRigCategory.DisplayOrder</c> and re-scanning every card inside
-    ///         each arm — O(identities x cards): eight full scans and eight
-    ///         <c>FireRigCategory.ForModule</c> lookups PER CARD, i.e. 800 of
-    ///         them over a 100-module catalogue, on every tab click, every
-    ///         favourite toggle and every coalesced keystroke. Bucketing by
-    ///         identity once and emitting the buckets in <c>DisplayOrder</c>
-    ///         afterwards leaves the order byte-identical and the work linear.
-    ///         <c>UI/AmpFxRigParameterSetTests</c> lints that the cards are
-    ///         enumerated exactly once.
-    ///     </para>
+    ///     Rebuilds the palette (<see cref="RigGearCatalog.Rebuild" />, ONE pass over
+    ///     the rail's cards) and publishes its rows. Assigned whole, never
+    ///     Clear()+Add per row: one binding reset costs the virtualizing panel one
+    ///     re-measure, a hundred adds cost it a hundred.
     /// </summary>
     private void RebuildGearGroups()
     {
-        var inRig = _rig.Nodes.Select(n => n.ModuleTypeId).ToHashSet(StringComparer.Ordinal);
-        var wanted = ActiveCategory?.Category;
-
-        // ONE pass over the catalogue: bucket, then emit in DisplayOrder.
-        var buckets = new Dictionary<FireUnitCategory, List<RigGearItem>>();
-        foreach (var card in _rig.GearRail.Cards)
-        {
-            var identity = FireRigCategory.ForModule(card.ModuleTypeId);
-            if (wanted is { } only && only != identity) continue;
-
-            if (!buckets.TryGetValue(identity, out var bucket))
-                buckets[identity] = bucket = [];
-
-            bucket.Add(new RigGearItem(
-                card, identity, _loc, inRig.Contains(card.ModuleTypeId), _rig.GearRail.AddGearCommand,
-                AddGearCommand,
-                _rig.GearRail.IsFavorite(card.ModuleTypeId),
-                _rig.GearRail.ToggleFavoriteCommand));
-        }
-
-        GearGroups.Clear();
-        var rows = new List<RigGearItem>();
-        foreach (var identity in FireRigCategory.DisplayOrder)
-        {
-            if (!buckets.TryGetValue(identity, out var cards)) continue;
-
-            GearGroups.Add(new RigGearGroup(
-                identity,
-                _loc[FireRigCategory.LabelKeyFor(identity)],
-                cards));
-            rows.AddRange(cards);
-        }
-
-        // Assigned whole, never Clear()+Add per row: one binding reset costs the
-        // virtualizing panel one re-measure, a hundred adds cost it a hundred.
+        var rows = _gear.Rebuild(ActiveCategory?.Category, _rig.Nodes);
         GearRows = rows;
-        GearTilePairs = PairTiles(rows);
+        GearTilePairs = RigGearCatalog.PairTiles(rows);
 
         OnPropertyChanged(nameof(HasGearGroups));
         OnPropertyChanged(nameof(UnitCount));
         OnPropertyChanged(nameof(ModuleCountLabel));
 
         // the rows are new objects; the selection follows the unit, not the row
-        var keep = SelectedGear?.ModuleTypeId;
-        SelectedGear = keep is null ? null
-            : GearGroups.SelectMany(g => g.Items).FirstOrDefault(i => i.ModuleTypeId == keep);
+        SelectedGear = _gear.Find(SelectedGear?.ModuleTypeId);
         if (SelectedGear is { } again) again.IsSelected = true;
     }
 
@@ -1072,194 +983,296 @@ public sealed partial class AmpFxRigViewModel : ObservableObject
     private void AddSelectedGear() => AddGear(SelectedGear);
 
     private bool CanAddSelectedGear() => SelectedGear is { CanAdd: true };
-}
 
-/// <summary>
-///     One chip on the signal strip: the unit, plus whether it opens the strip.
-///     <see cref="ShowsArrow" /> is the inverse — the mockup draws a <c>→</c>
-///     BETWEEN chips, so every chip but the first carries one ahead of itself.
-/// </summary>
-public sealed class RigSignalChip
-{
-    public RigSignalChip(PedalNodeViewModel node, bool isFirst)
-    {
-        Node = node;
-        IsFirst = isFirst;
-    }
-
-    public PedalNodeViewModel Node { get; }
-    public bool IsFirst { get; }
-    public bool ShowsArrow => !IsFirst;
-}
-
-/// <summary>
-///     One branch of the live parallel region, as the dock's segmented control
-///     draws it. 1-based, because it names a LANE to a player — the same numbering
-///     <c>RegionRowViewModel</c> uses and the same range
-///     <see cref="PedalboardViewModel.DropToRow" /> clamps to.
-/// </summary>
-public sealed class RigBranchOption
-{
-    public RigBranchOption(int branch, bool isActive)
-    {
-        Branch = branch;
-        IsActive = isActive;
-    }
-
-    public int Branch { get; }
-    public bool IsActive { get; }
-    public string Label => Branch.ToString(System.Globalization.CultureInfo.InvariantCulture);
-}
-
-/// <summary>One chip in the gear panel's filter row: ALL, or one of the eight
-/// fixed identities.</summary>
-public sealed partial class RigCategoryFilter : ObservableObject
-{
-    public RigCategoryFilter(FireUnitCategory? category, string label)
-    {
-        Category = category;
-        Label = label;
-    }
-
-    /// <summary>Null = ALL.</summary>
-    public FireUnitCategory? Category { get; }
-
-    public string Label { get; }
-
-    /// <summary>The gear browser's tab glyph: <c>IconRigCat&lt;identity&gt;</c>,
-    /// <c>IconRigCatAll</c> for ALL (Styles/Icons.axaml).</summary>
-    public string IconKey => Category is { } category ? "IconRigCat" + category : "IconRigCatAll";
-
-    [ObservableProperty] private bool _isActive;
-}
-
-/// <summary>One identity's block in the gear list: its label, its count and its
-/// cards.</summary>
-public sealed class RigGearGroup
-{
-    public RigGearGroup(FireUnitCategory category, string label, IReadOnlyList<RigGearItem> items)
-    {
-        Category = category;
-        Label = label;
-        Items = items;
-    }
-
-    public FireUnitCategory Category { get; }
-    public string Label { get; }
-    public IReadOnlyList<RigGearItem> Items { get; }
-    public int Count => Items.Count;
-}
-
-/// <summary>
-///     One gear-list row. It decorates the rack's own
-///     <see cref="GearCardViewModel" /> rather than replacing it, so the add
-///     command, the model list and the tooltip are the SAME objects the classic
-///     rack drives — a second gear model would be a second place for the
-///     catalogue to drift.
-/// </summary>
-public sealed partial class RigGearItem : ObservableObject
-{
-    private readonly ILocalizationService _loc;
-
-    public RigGearItem(GearCardViewModel card, FireUnitCategory category, ILocalizationService localization, bool isInRig,
-        System.Windows.Input.ICommand railAddCommand,
-        System.Windows.Input.ICommand addCommand,
-        bool isFavorite = false,
-        System.Windows.Input.ICommand? toggleFavoriteCommand = null)
-    {
-        Card = card;
-        Category = category;
-        _loc = localization;
-        IsInRig = isInRig;
-        RailAddCommand = railAddCommand;
-        AddCommand = addCommand;
-        IsFavorite = isFavorite;
-        ToggleFavoriteCommand = toggleFavoriteCommand;
-    }
-
-    /// <summary>Highlighted by the row's click (the screen's SelectGearCommand),
-    /// so "Add to rig" knows which unit to add.</summary>
-    [ObservableProperty] private bool _isSelected;
-
-    /// <summary>"AMPS" — the category the design prints before the control count.</summary>
-    public string CategoryLabel => _loc[FireRigCategory.LabelKeyFor(Category)];
-
-    public GearCardViewModel Card { get; }
-
-    /// <summary>The row's module type id — the star command's parameter, and the
-    /// key the favourites set is written with.</summary>
-    public string ModuleTypeId => Card.ModuleTypeId;
+    // ── the board's lanes ────────────────────────────────────────────────────
 
     /// <summary>
-    ///     The gear rail's OWN <c>ToggleFavoriteCommand</c>, carried per row for
-    ///     the same reason <see cref="RailAddCommand" /> is: the gear list is an
-    ///     ItemsControl inside an ItemsControl, so <c>$parent[ItemsControl]</c>
-    ///     from a row resolves to the INNER one. Its parameter is
-    ///     <see cref="ModuleTypeId" />. Null only when the screen was built over a
-    ///     rig with no gear rail behind it.
+    ///     The board, folded into RENDERABLE segments (serial runs and the split
+    ///     region's stacked lanes) by <see cref="RigBoardFold" />; reconciled, never
+    ///     cleared (<c>AmpFxRigBoardLaneTests</c>).
     /// </summary>
-    public System.Windows.Input.ICommand? ToggleFavoriteCommand { get; }
+    public ObservableCollection<RigBoardSegment> BoardSegments => _board.Segments;
 
-    /// <summary>The star. MUTABLE and updated in place, exactly like
-    /// <see cref="IsInRig" /> — starring a unit must not re-inflate the list it
-    /// is drawn in.</summary>
-    [ObservableProperty] private bool _isFavorite;
-    public DotCharter.Tone.UI.Controls.Dsp.PedalSkin Skin => DotCharter.Tone.UI.Controls.Dsp.DspModuleVisuals.SkinFor(Card.ModuleTypeId);
+    /// <summary>The colour the serial run's wires draw in: lane A's on a
+    /// series board (the design labels that run "Lane A"), the accent for the
+    /// trunk around a split region.</summary>
+    public string SerialLaneToken => _rig.IsRoutingSerial ? "FireLaneA" : "FireAccent";
+
+    /// <summary>"Lane A" over the series run.</summary>
+    public string SerialLaneLabel => _loc.Format("Rig_Editor_LaneLabel", "A");
+
+    /// <summary>The board caption: "Series signal chain" or "3 parallel lanes".</summary>
+    public string RoutingSummary => _rig.IsRoutingSerial
+        ? _loc["Rig_Board_SerialSummary"]
+        : _loc.Format("Rig_Board_ParallelSummary", _rig.RoutingBranches);
 
     /// <summary>
-    ///     The rail's OWN append command — the one native add path. Carried per
-    ///     row rather than reached by an ancestor binding, because the gear list
-    ///     is an ItemsControl inside an ItemsControl and
-    ///     <c>$parent[ItemsControl]</c> from a row resolves to the INNER one.
-    ///     (The same reason <c>GearModelOption</c> carries its own command.)
+    ///     Which parallel LANE the armed insertion gap belongs to (1..3), or null
+    ///     for a serial gap. Armed together with <see cref="InsertAt" /> by the
+    ///     insert dots inside a lane, and read by <see cref="AddGear" /> so a
+    ///     unit added into lane B actually lands ON branch 2 — an index alone
+    ///     would seat it at the right chain slot with the default branch tag,
+    ///     which renders in lane A.
     /// </summary>
-    public System.Windows.Input.ICommand RailAddCommand { get; }
-
-    /// <summary>
-    ///     What the ROW is bound to: append through
-    ///     <see cref="RailAddCommand" /> and then seat the new unit at the
-    ///     board's armed insertion gap. Same object for every row (the screen's
-    ///     own <c>AddGearCommand</c>), carried here for the nested-ItemsControl
-    ///     reason above.
-    /// </summary>
-    public System.Windows.Input.ICommand AddCommand { get; }
-    public FireUnitCategory Category { get; }
-
-    /// <summary>The resource key of the row's identity colour.</summary>
-    public string TokenKey => FireUnitState.TokenKeyFor(Category);
-
-    /// <summary>The mockup's "IN RIG" badge — true when the chain already
-    /// carries a node of this module type. MUTABLE: the screen updates it in
-    /// place on chain changes rather than rebuilding the gear list.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanAdd))]
-    private bool _isInRig;
+    private int? _insertBranch;
 
-    public bool CanAdd => RailAddCommand.CanExecute(Card);
-
-    public string DisplayName => Card.DisplayName;
+    /// <summary>An armed gap that stops existing (chain shrank, region closed)
+    /// drops its lane half with it.</summary>
+    partial void OnInsertAtChanged(int? value)
+    {
+        if (value is null) InsertBranch = null;
+    }
 
     /// <summary>
-    ///     The sub-label under the name: how many controls the unit has.
+    ///     Arms the gap at the END of <paramref name="lane" /> — the trailing
+    ///     insert dot every lane row carries (an empty lane has nothing else to
+    ///     click). Toggles off when the same lane gap is already armed.
+    /// </summary>
+    [RelayCommand]
+    private void InsertIntoLane(RigBoardLane? lane)
+    {
+        if (lane is null) return;
+
+        var index = lane.Items.Count > 0
+            ? Chain.IndexOf(lane.Items[^1]) + 1
+            : _board.RegionBodyStart(Chain);
+        if (index <= 0) return;
+
+        if (InsertAt == index && InsertBranch == lane.Branch)
+        {
+            InsertAt = null;
+            return;
+        }
+
+        InsertAt = index;
+        InsertBranch = lane.Branch;
+    }
+
+    /// <summary>
+    ///     The first body slot of the region <paramref name="lane" /> belongs
+    ///     to, or -1 when the lane is not on the board (<see cref="RigBoardFold.BodyStartOf" />):
+    ///     the drop controller's fallback slot for an EMPTY lane.
+    /// </summary>
+    internal int BodyStartOf(RigBoardLane lane) => _board.BodyStartOf(lane, Chain);
+
+    /// <inheritdoc cref="RigBoardFold.LaneOf" />
+    private int? LaneOf(PedalNodeViewModel node) => _board.LaneOf(node);
+
+    /// <summary>
+    ///     Re-folds the rig's nodes into <see cref="BoardSegments" /> (<see cref="RigBoardFold.Refresh" />).
+    ///     Hooked to the rig's <see cref="PedalboardViewModel.BoardStructureChanged" />,
+    ///     which also covers the mutations that never touch the Nodes collection.
+    /// </summary>
+    internal void RefreshBoardSegments()
+    {
+        OnPropertyChanged(nameof(DockLaneLabel));
+        OnPropertyChanged(nameof(DockLaneTokenKey));
+        OnPropertyChanged(nameof(RoutingSummary));
+        OnPropertyChanged(nameof(SerialLaneToken));
+        _board.Refresh(_rig.Nodes);
+
+        // The gear panel's add-target options are a projection of the lanes that
+        // now exist, so they move with the region — opening, widening, narrowing
+        // or closing it — rather than being offered for a lane the board dropped.
+        RefreshAddTargetLanes();
+    }
+
+    // ── the DETAILS panel and the tile grid ───────────────────────────────────
+
+    /// <summary>
+    ///     Whether the gear bar's DETAILS toggle is on: the panel beside the stage
+    ///     with everything that is ABOUT the unit rather than ON its face — the
+    ///     capture and its library, every exact value, lyrics, the meters, the
+    ///     unit's status and the controllers &amp; MIDI.
     ///     <para>
-    ///         The mockup writes a descriptive blurb here ("Optical", "Soft
-    ///         clip", "Pitch widener") — copy for seventeen units, which would
-    ///         be a second, hand-written catalogue for fifty-seven and the exact
-    ///         shape §7 corrects. The unit's CATEGORY was the obvious
-    ///         alternative and is worse than nothing: the rows are already
-    ///         grouped by category, so it prints the group heading again on
-    ///         every row. The control count is real, comes off the module's own
-    ///         parameter list, and is the thing you actually want to know before
-    ///         you drop a unit on the board.
+    ///         It is a STANDING choice, not a per-unit one: stepping through the
+    ///         chain with the gear bar's ▲ / ▼ keeps it open, because someone
+    ///         reading exact values wants to read them for the next unit too. The
+    ///         one thing that opens it for you is a unit whose face does not carry
+    ///         every param (<see cref="RigDockUnit.FaceMissesParams" />): on the stage
+    ///         alone its controls would be unreachable.
     ///     </para>
     /// </summary>
-    /// <summary>"AMPS · 9 controls".</summary>
-    public string SubLabel =>
-        CategoryLabel + " · " + _loc.Plural("Rig_Gear_ControlsOne", "Rig_Gear_Controls", ParamCount);
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDetailsShown))]
+    private bool _isDetailsOpen;
 
-    /// <summary>Knob count — what the row's glyph draws, straight off the
-    /// catalogue's real param list.</summary>
-    public int ParamCount => Card.ParamCount;
+    /// <summary>The panel is drawn: the toggle is on AND there is a unit to describe.</summary>
+    public bool IsDetailsShown => IsDetailsOpen && HasDockUnit;
 
-    public DspModuleType Type => Card.Type;
+    [RelayCommand]
+    private void ToggleDetails() => IsDetailsOpen = !IsDetailsOpen;
+
+    partial void OnIsDetailsOpenChanged(bool value)
+    {
+        if (_dockUnit is { } unit) unit.ShowsDetails = value;
+    }
+
+    /// <summary>Opens the panel for a unit the stage cannot fully edit.</summary>
+    private void RevealDetailsForFacelessParams()
+    {
+        if (DockUnit is { FaceMissesParams: true }) IsDetailsOpen = true;
+    }
+
+    /// <summary>
+    ///     The gear browser's rows: <see cref="GearRows" /> two to a row, so the
+    ///     grid of thumbnails stays ONE virtualized list (a wrapping panel cannot
+    ///     virtualize, and a hundred faceplate tiles realized at once is the cost
+    ///     <c>PlayModeScreensUiPerfSmokeTests</c> pins). Replaced wholesale with
+    ///     <see cref="GearRows" />; the tiles are the same <see cref="RigGearItem" />
+    ///     instances, so selection, favourites and the IN RIG badge are shared.
+    /// </summary>
+    [ObservableProperty] private IReadOnlyList<RigGearTilePair> _gearTilePairs = [];
+
+    // ── the gear library's tabs and where an added unit lands ────────────────
+
+    // ── the gear library's two tabs ───────────────────────────────────────────
+
+    /// <summary>Browse and Favourites, in that order. Built in the constructor
+    /// alongside the category chips, because both are filter surfaces over one
+    /// catalogue.</summary>
+    public IReadOnlyList<RigGearLibraryTab> GearLibraryTabs { get; }
+
+    /// <summary>
+    ///     Which half of the library is showing. The tab is the SCREEN's state and
+    ///     the filter is the RAIL's (<c>GearRailViewModel.ShowFavoritesOnly</c>,
+    ///     which is what actually rebuilds the cards) — one enum here drives that
+    ///     one boolean there, so the two can never disagree about what the list is
+    ///     showing.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsGearLibraryBrowse))]
+    [NotifyPropertyChangedFor(nameof(IsGearLibraryFavorites))]
+    private RigGearLibraryTabKind _gearLibraryTab = RigGearLibraryTabKind.Browse;
+
+    public bool IsGearLibraryBrowse => GearLibraryTab == RigGearLibraryTabKind.Browse;
+    public bool IsGearLibraryFavorites => GearLibraryTab == RigGearLibraryTabKind.Favorites;
+
+    /// <summary>Whether the player has starred anything at all — what the
+    /// Favourites tab's empty note binds to ("star a unit to keep it here"), so
+    /// the tab never reads as an empty catalogue.</summary>
+    public bool HasFavoriteGear => _rig.GearRail.HasFavorites;
+
+    /// <summary>The Browse tab's own command (the tab strip binds each tab's
+    /// <see cref="RigGearLibraryTab.Command" />; this names the same instance).</summary>
+    public System.Windows.Input.ICommand ShowBrowseCommand => GearLibraryTabs[0].Command;
+
+    /// <summary>The Favourites tab's own command, as <see cref="ShowBrowseCommand" />.</summary>
+    public System.Windows.Input.ICommand ShowFavoritesCommand => GearLibraryTabs[1].Command;
+
+    partial void OnGearLibraryTabChanged(RigGearLibraryTabKind value)
+    {
+        RefreshGearLibraryTabs();
+        // The rail owns the filter; its Cards change comes back through the
+        // collection subscription. Rebuilt here as well because a tab press with
+        // no card change at all (an empty catalogue) must still settle the groups.
+        _rig.GearRail.ShowFavoritesOnly = value == RigGearLibraryTabKind.Favorites;
+        RebuildGearGroups();
+    }
+
+    private void RefreshGearLibraryTabs()
+    {
+        foreach (var tab in GearLibraryTabs) tab.IsActive = tab.Kind == GearLibraryTab;
+        OnPropertyChanged(nameof(HasFavoriteGear));
+    }
+
+    // ── where an added unit lands with no gap armed ───────────────────────────
+
+    /// <summary>
+    ///     The lane a gear-panel add drops into when NO insert gap is armed: null
+    ///     for the serial run (the end of the chain — what the panel has always
+    ///     done), 1..3 for a lane of the live split region.
+    ///     <para>
+    ///         It exists because the panel's add was the one add that could not
+    ///         reach a lane: the armed gap carries its branch
+    ///         (<see cref="InsertBranch" />) and a drag carries the row it was
+    ///         dropped on, but a plain click appended, which lands OUTSIDE the
+    ///         region — so filling lane B meant adding a unit and then dragging it,
+    ///         every time.
+    ///     </para>
+    ///     <para>
+    ///         An armed gap always WINS: it is the more specific gesture, and the
+    ///         player just clicked it.
+    ///     </para>
+    /// </summary>
+    [ObservableProperty] private int? _addTargetLane;
+
+    partial void OnAddTargetLaneChanged(int? value) => RefreshAddTargetSelection();
+
+    /// <summary>The choices for <see cref="AddTargetLane" />: the serial run, plus
+    /// ONE PER LANE THE BOARD ACTUALLY RUNS. A lane that does not exist is never
+    /// offered — the same rule that keeps <c>SplitLanes</c> from showing a lane the
+    /// engine is not running.</summary>
+    public ObservableCollection<RigAddTargetLane> AddTargetLanes { get; } = [];
+
+    /// <summary>False on a serial chain: with no region there is only one place a
+    /// unit can go, and a picker over one option is a control over nothing.</summary>
+    public bool HasAddTargetChoice => AddTargetLanes.Count > 1;
+
+    /// <summary>
+    ///     Re-derives <see cref="AddTargetLanes" /> from the folded board — called
+    ///     at the end of every refold, so opening, widening, narrowing or closing
+    ///     the region moves the options with it. A target lane that stops existing
+    ///     falls back to the serial run rather than silently addressing lane 1.
+    /// </summary>
+    private void RefreshAddTargetLanes()
+    {
+        var lanes = _board.LaneBranches();
+
+        if (AddTargetLane is { } current && !lanes.Contains(current)) AddTargetLane = null;
+
+        // Reconciled by index like every other collection this screen owns: the
+        // options are bound by a non-virtualized strip, and a clear+refill
+        // re-inflates it on every board gesture.
+        var wanted = new List<int?> { null };
+        wanted.AddRange(lanes.Select(b => (int?)b));
+
+        while (AddTargetLanes.Count > wanted.Count) AddTargetLanes.RemoveAt(AddTargetLanes.Count - 1);
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            if (i < AddTargetLanes.Count && AddTargetLanes[i].Lane == wanted[i]) continue;
+            var option = NewAddTargetOption(wanted[i]);
+            if (i < AddTargetLanes.Count) AddTargetLanes[i] = option;
+            else AddTargetLanes.Add(option);
+        }
+
+        RefreshAddTargetSelection();
+        OnPropertyChanged(nameof(HasAddTargetChoice));
+    }
+
+    private RigAddTargetLane NewAddTargetOption(int? lane) => new(
+        lane,
+        lane is { } branch
+            ? _loc.Format("Rig_AddTargetLane", RigBoardLane.LetterFor(branch))
+            : _loc["Rig_AddTargetSerial"],
+        new RelayCommand(() => AddTargetLane = lane));
+
+    private void RefreshAddTargetSelection()
+    {
+        foreach (var option in AddTargetLanes) option.IsActive = option.Lane == AddTargetLane;
+        OnPropertyChanged(nameof(AddTargetOption));
+    }
+
+    /// <summary>The picker's face for <see cref="AddTargetLane" />: the option
+    /// whose lane is the current target (the serial run when nothing is picked).
+    /// Writing it sets the lane, so the dropdown and the option commands agree.</summary>
+    public RigAddTargetLane? AddTargetOption
+    {
+        get => AddTargetLanes.FirstOrDefault(o => o.Lane == AddTargetLane) ?? AddTargetLanes.FirstOrDefault();
+        set { if (value is not null) AddTargetLane = value.Lane; }
+    }
+
+    /// <summary>
+    ///     The chain slot an add targeted at <paramref name="branch" /> should land
+    ///     in: right after that lane's last unit, or — for an EMPTY lane — the
+    ///     region body's first slot. Exactly what <see cref="InsertIntoLane" />
+    ///     computes for a lane gap, because it is the same question; -1 when the
+    ///     lane is not on the board.
+    /// </summary>
+    private int LaneAddIndex(int branch)
+    {
+        if (_board.LaneFor(branch) is not { } lane) return -1;
+        return lane.Items.Count > 0 ? Chain.IndexOf(lane.Items[^1]) + 1 : BodyStartOf(lane);
+    }
 }

@@ -127,6 +127,30 @@ public sealed class InspectorIssueIgnoreTests
         Assert.False(harness.History.CanUndo);
     }
 
+    [Fact]
+    public void Ignore_SavesTheTypedReason_ThenClearsTheBox()
+    {
+        var (harness, vm) = Create();
+        vm.RecomputeIssues();
+        vm.IgnoreReason = "  the song really sings it  ";
+
+        vm.Ignore.Ignore.Execute(vm.Items.First(IsBaddy));
+
+        Assert.Equal("the song really sings it", Assert.Single(harness.Project.IgnoredFindings).Reason);
+        Assert.Equal("", vm.IgnoreReason);
+    }
+
+    [Fact]
+    public void Ignore_WithNoReason_StoresAnEmptyOne()
+    {
+        var (harness, vm) = Create();
+        vm.RecomputeIssues();
+
+        vm.Ignore.Ignore.Execute(vm.Items.First(IsBaddy));
+
+        Assert.Equal("", Assert.Single(harness.Project.IgnoredFindings).Reason);
+    }
+
     private static bool IsBaddy(ArrangementIssue issue) =>
         issue.MessageKey == "Validation_LyricSeveralSyllablesOnOneNote";
 
@@ -150,11 +174,11 @@ public sealed class InspectorIssueIgnoreTests
         }
 
         harness.Project.VocalTracks.Add(track);
-        var maintenance = RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>().Proxy;
+        var maintenance = RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>().Proxy;
         var vm = new InspectorIssuesViewModel(harness.State, harness.Editor, new OneError(), maintenance,
             new ExportReadinessViewModel(harness.State, new CheckpointsViewModelTests.FakeDocumentService(),
                 harness.Transport, harness.Editor, FakeLocalization.KeysOnly(),
-                RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>().Proxy,
+                RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>().Proxy,
                 new DotCharter.Presentation.Dialogs.DialogsSlot(), new FakeAppLogger(),
                 new DotCharter.Services.Editing.Quality.ChartQualityReporter(new DotCharter.Services.Editing.Validation.ArrangementValidationService(new FakeAppLogger())),
                 new DotCharter.Tests.Infrastructure.TestUiDispatcher()),

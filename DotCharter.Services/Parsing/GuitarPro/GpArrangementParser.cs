@@ -14,7 +14,7 @@ namespace DotCharter.Services.Parsing.GuitarPro;
 ///     so left-hand-finger hints captured during note parsing are available
 ///     afterwards to <see cref="DotCharter.Services.Editing.FretAnchors.FretAnchorGenerationService"/>.
 /// </summary>
-public sealed class GpArrangementParser
+public sealed class GpArrangementParser(IChordNamingPolicy policy)
 {
     public GpNoteParser NoteParser { get; } = new();
     internal HashSet<IGuitarSound> DeadSlideSounds { get; } = [];
@@ -45,8 +45,8 @@ public sealed class GpArrangementParser
     private GpChordDiagrams _diagrams = GpChordDiagrams.Empty;
 
     /// <summary>Per parsed arrangement, the slide-in ornaments its import materialized
-    /// (<see cref="GpPostProcessor.MaterializeSlideIns"/>).</summary>
-    public Dictionary<Arrangement, int> SlideInsMaterialized { get; } = [];
+    /// (<see cref="GpPostProcessor.MarkSlideIns"/>).</summary>
+    public Dictionary<Arrangement, int> SlideInsMarked { get; } = [];
 
     /// <summary>Per arrangement, the source notes dropped because the import cannot place them
     /// (<see cref="GpNoteParser.LastNoteValid"/>), for the import report.</summary>
@@ -64,6 +64,7 @@ public sealed class GpArrangementParser
         ArrangementsByTrackId.Clear();
         DeadSlideSounds.Clear();
         GraceTimingGuesses.Clear();
+        NoteParser.SlideFlags.Clear();
         settings ??= GpImportSettings.Default;
         var arrangements = new List<Arrangement>();
         var root = doc.Root;
@@ -144,14 +145,20 @@ public sealed class GpArrangementParser
             {
                 ParseTrackBars(masterBarsNode, trackIndexInMasterBars, barMap, voiceMap, beatMap, noteMap, rhythms,
                     arr, level, arr.StringCount, letRingSet, tieRollSet, settings);
+                if (settings.ImportToneChanges)
+                {
+                    var barStarts = GpMasterBarSequence.Unfold(masterBarsNode)
+                        .Zip(_bars.Barlines, (bar, start) => (bar.OriginalIndex, start)).ToList();
+                    GpToneChanges.AddRaw(arr, GpToneChanges.ReadSwitches(trackNode), barStarts);
+                }
             }
 
             // LeftHandTappedNotes holds this track's LEFT-hand taps (normalised to
             // hammer-ons) — hand them to Run so AdjustSustains never re-derives a
             // descending one into a pull-off. Right-hand taps stay HopoType.Tap and
             // are deliberately NOT here.
-            var naming = NewChordNames.NamingFor(arr, sourceChart);
-            SlideInsMaterialized[arr] = GpPostProcessor.Run(level, arr, settings,
+            var naming = NewChordNames.NamingFor(policy, arr, sourceChart);
+            SlideInsMarked[arr] = GpPostProcessor.Run(policy, level, arr, settings,
                 tapOriginated: NoteParser.LeftHandTappedNotes,
                 authoredFingers: _authoredFingers, authoredChordNames: _authoredChordNames,
                 graceTargets: _graceTargets, lastFret: GpPickScrape.LastFret(ReadFretCount(trackNode)),
@@ -175,9 +182,9 @@ public sealed class GpArrangementParser
                 foreach (var c in shim.Chords) voice.Chords.Add(c);
             }
 
-            GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, tieRollSet, _diagrams, _authoredFingers, naming,
+            GpHandShapeBuilder.BuildLetRingHandShapes(policy, level, arr, tieRollSet, _diagrams, _authoredFingers, naming,
                 otherRunPositions: letRingSet, bars: _bars);
-            GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, letRingSet, _diagrams, _authoredFingers, naming,
+            GpHandShapeBuilder.BuildLetRingHandShapes(policy, level, arr, letRingSet, _diagrams, _authoredFingers, naming,
                 otherRunPositions: tieRollSet, bars: _bars);
             // Let-ring shapes join the chord shapes after Run — re-clamp so the
             // combined set stays overlap-free.
@@ -197,6 +204,7 @@ public sealed class GpArrangementParser
         }
 
         GpPickScrape.RunImportFhpPasses(fhpJobs);
+        GpImportMarks.ApplyAll(fhpJobs, settings);
         return arrangements;
     }
 
@@ -887,9 +895,10 @@ public sealed class GpArrangementParser
 
         GpChordSlideOut.Align(chord.ChordNotes, NoteParser.Capo);
 
-        // An accent on any string accents the strum — mirror it on
-        // the chord so RS XML / rscp chord-level accent survives.
+        // An accent or a staccato on any string marks the strum — mirror it on
+        // the chord so the chord-level mark survives (RS XML, rscp).
         chord.Accent = chord.ChordNotes.Any(cn => cn.Accent);
+        chord.Staccato = chord.ChordNotes.Any(cn => cn.Staccato);
 
         if (technique is { } tech)
         {
@@ -1038,6 +1047,8 @@ public sealed class GpArrangementParser
                 Mute = source.Mute,
                 Harmonic = source.Harmonic,
                 Accent = i == 0 && source.Accent,
+                Staccato = i == 0 && source.Staccato,
+                LeftHandTap = i == 0 && source.LeftHandTap,
                 Hopo = i == 0
                     ? HopoType.None
                     : isUpper

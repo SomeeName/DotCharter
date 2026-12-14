@@ -57,7 +57,7 @@ public sealed class VstSandboxPerSeatTests
     {
         using var f = new VstSandboxPerSeatFixture();
         await f.Instrument(true);
-        var gate = VstSandboxPerSeatFixture.Field<SemaphoreSlim>(f.Service, "_vstGate");
+        var gate = f.Service.Plugins.VstGate;
         await gate.WaitAsync(TestContext.Current.CancellationToken);
         try
         {
@@ -68,7 +68,7 @@ public sealed class VstSandboxPerSeatTests
         finally { gate.Release(); }
         await f.Recovery(0).PendingRestart.WaitAsync(Detector, TestContext.Current.CancellationToken);
 
-        var context = VstSandboxPerSeatFixture.Field<VstSandboxSeat[]>(f.Service, "_sandboxSeats")[0];
+        var context = f.Sandbox.Seats[0];
         Assert.Null(context.Host);
         Assert.Null(VstSandboxPerSeatFixture.Field<object?>(f.Recovery(0), "_healthTimer"));
         Assert.Equal(1, f.Children[0].Stops);
@@ -187,9 +187,8 @@ public sealed class VstSandboxPerSeatTests
         await f.Chain(f.Entry(0));
         await f.Instrument(true);
         f.RejectChainLoads = true;
-        var context = VstSandboxPerSeatFixture.Field<VstSandboxSeat[]>(f.Service, "_sandboxSeats")[0];
-        var replay = (Task<(IVstSandboxHost Host, IReadOnlyDictionary<string, string> States)?>)
-            VstSandboxPerSeatFixture.Invoke(f.Service, "RebuildSandboxLockedAsync", context)!;
+        var context = f.Sandbox.Seats[0];
+        var replay = f.Sandbox.RebuildSandboxLockedAsync(context);
         var result = await replay;
 
         Assert.NotNull(result);
@@ -232,7 +231,7 @@ public sealed class VstSandboxPerSeatTests
         f.Bridge.Arms.Clear();
         foreach (var child in f.Children)
             child.NextRequest = new TaskCompletionSource<VstSandboxRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
-        VstSandboxPerSeatFixture.Invoke(f.Service, "RearmSandboxAfterEngineSwapLocked", f.Engine);
+        f.Service.Plugins.RearmSandboxAfterEngineSwapLocked(f.Engine);
         var prepared = await Task.WhenAll(f.Children.Select(c => c.NextRequest!.Task))
             .WaitAsync(Detector, TestContext.Current.CancellationToken);
         Assert.All(prepared, request => Assert.Equal("prepare", request.Op));
@@ -271,9 +270,9 @@ public sealed class VstSandboxPerSeatTests
         }
         else
         {
-            VstSandboxPerSeatFixture.Invoke(f.Service, "ApplySandboxMode", false);
+            f.Service.Plugins.ApplySandboxMode(false);
             await Task.WhenAll(f.Children.Select(c => c.Stopped.Task)).WaitAsync(Detector, TestContext.Current.CancellationToken);
-            var gate = VstSandboxPerSeatFixture.Field<SemaphoreSlim>(f.Service, "_vstGate");
+            var gate = f.Service.Plugins.VstGate;
             await gate.WaitAsync(TestContext.Current.CancellationToken);
             gate.Release();
         }

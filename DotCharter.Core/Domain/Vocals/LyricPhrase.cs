@@ -1,7 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using DotCharter.Core.Domain.Events;
 using DotCharter.Core.Domain.Primitives;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Timing;
 
 namespace DotCharter.Core.Domain.Vocals;
 

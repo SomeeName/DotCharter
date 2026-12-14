@@ -17,6 +17,7 @@ public sealed class MutedStrumChordsTests
     private readonly ChartLevel _level = new();
     private readonly ChordTemplate _six = new() { Id = 0, Name = "D5", Frets = new() { [1] = 6, [2] = 6 } };
     private readonly ChordTemplate _five = new() { Id = 1, Name = "", Frets = new() { [1] = 5, [2] = 6 } };
+    private readonly ChordTemplate _x = new() { Id = 2, Name = "", Frets = new() { [1] = 3, [2] = 3 } };
 
     public MutedStrumChordsTests()
     {
@@ -58,7 +59,7 @@ public sealed class MutedStrumChordsTests
     }
 
     private MutedStrumChordsPlan PlanAll() =>
-        MutedStrumChords.Plan(_arrangement, _level, _level.Notes.ToHashSet(), _ => true);
+        MutedStrumChords.Plan(FixedChordNamingPolicy.Default, _arrangement, _level, _level.Notes.ToHashSet(), _ => true);
 
     private MutedStrumChordsPlan Commit(MutedStrumChordsPlan plan)
     {
@@ -187,7 +188,7 @@ public sealed class MutedStrumChordsTests
         var outside = AddNote(1, 2, 6);
         var inside = AddNote(2, 2, 6);
 
-        var plan = MutedStrumChords.Plan(_arrangement, _level, new HashSet<GuitarNote> { inside }, _ => true);
+        var plan = MutedStrumChords.Plan(FixedChordNamingPolicy.Default, _arrangement, _level, new HashSet<GuitarNote> { inside }, _ => true);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(outside, _level.Notes);
@@ -242,6 +243,78 @@ public sealed class MutedStrumChordsTests
 
         foreach (var beat in new[] { 1, 2, 4, 5 }) Assert.Contains(ChordAt(beat), repeats);
         foreach (var beat in new[] { 0, 3, 6 }) Assert.DoesNotContain(ChordAt(beat), repeats);
+    }
+
+    /// <summary>A fully fret-hand-muted chord on another grip (an x-strum a tab wrote on other frets), with no bar of its own.</summary>
+    private Chord AddMutedChord(int beat, MuteType second = MuteType.Full, bool vibrato = false)
+    {
+        var chord = new Chord { Position = B(beat), TemplateId = _x.Id, Accent = true };
+        chord.ChordNotes.Add(new ChordNote { StringIndex = 1, Fret = 3, Mute = MuteType.Full, Accent = true, Vibrato = vibrato });
+        chord.ChordNotes.Add(new ChordNote { StringIndex = 2, Fret = 3, Mute = second, Accent = true });
+        _level.Chords.Add(chord);
+        return chord;
+    }
+
+    [Fact]
+    public void AFullyMutedChordOnAnotherGrip_BecomesAMutedCopyOnTheSourceTemplate_InsideItsBar()
+    {
+        _arrangement.ChordTemplates.Add(_x);
+        AddChord(_six, 0);
+        var muted = AddMutedChord(1);
+
+        var plan = Commit(PlanAll());
+
+        Assert.Equal(1, plan.Converted);
+        Assert.Equal(0, plan.MintedTemplates);
+        Assert.DoesNotContain(muted, _level.Chords);
+        Assert.Equal(2, _level.Chords.Count);
+        var copy = ChordAt(1);
+        Assert.Equal(_six.Id, copy.TemplateId);
+        Assert.Equal(_six.Frets, ChordTemplateResolver.FretsOf(copy));
+        Assert.True(copy.IsFullyMuted());
+        Assert.True(copy.Accent);
+        Assert.Equal(B(2), BarAt(0).EndPosition);
+        Assert.Single(_level.HandShapes);
+        Assert.Single(_history.GetUndoSteps());
+    }
+
+    [Fact]
+    public void APartlyMutedChord_IsLeftAlone()
+    {
+        _arrangement.ChordTemplates.Add(_x);
+        AddChord(_six, 0);
+        var partly = AddMutedChord(1, MuteType.None);
+
+        Assert.True(PlanAll().IsEmpty);
+        Assert.Contains(partly, _level.Chords);
+        Assert.Equal(_x.Id, partly.TemplateId);
+    }
+
+    [Fact]
+    public void AMutedChordWithAStringTechnique_IsLeftAlone()
+    {
+        _arrangement.ChordTemplates.Add(_x);
+        AddChord(_six, 0);
+        AddMutedChord(1, vibrato: true);
+
+        Assert.True(PlanAll().IsEmpty);
+    }
+
+    [Fact]
+    public void ConvertedMutedChords_ShipAsRepeatBoxes()
+    {
+        _arrangement.ChordTemplates.Add(_x);
+        AddChord(_six, 0);
+        AddMutedChord(1);
+        AddMutedChord(2);
+        Commit(PlanAll());
+
+        var beats = Enumerable.Range(0, 16).Select(i => new BeatMarker { Time = i * 500, Bpm = 120 }).ToList();
+        var repeats = RepeatChords.Compute(_arrangement.ChordTemplates, _level.Notes, _level.Chords, _level.HandShapes, beats);
+
+        Assert.Contains(ChordAt(1), repeats);
+        Assert.Contains(ChordAt(2), repeats);
+        Assert.DoesNotContain(ChordAt(0), repeats);
     }
 
     [Fact]

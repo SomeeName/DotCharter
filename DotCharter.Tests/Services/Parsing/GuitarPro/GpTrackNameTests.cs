@@ -53,7 +53,7 @@ public sealed class GpTrackNameTests
 
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var track = Assert.Single(importer.GetAvailableTracks(path));
             Assert.Equal("Lead (6 String Drop D)", track.Name);
 
@@ -75,7 +75,7 @@ public sealed class GpTrackNameTests
             trackName: "Lead (6  String Drop D)");
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var track = Assert.Single(importer.GetAvailableTracks(path));
             Assert.Equal("Lead (6 String Drop D)", track.Name);
 

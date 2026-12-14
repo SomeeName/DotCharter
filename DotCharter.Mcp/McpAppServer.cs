@@ -75,6 +75,13 @@ public sealed class McpAppServer : IAiAppServer, IDisposable, IAsyncDisposable
         if (_ownsHost) await _host.DisposeAsync().ConfigureAwait(false);
     }
 
+    public async Task ReleaseAsync()
+    {
+        if (!_host.IsRunning) return;
+        await _host.ReleaseAsync().ConfigureAwait(false);
+        _logger?.Info(AppLogCategory.Mcp, "The pipe is closed for shutdown; connected AI apps reconnect to the next DotCharter.");
+    }
+
     public async Task DisconnectAllAsync()
     {
         var count = _host.Clients.Count;

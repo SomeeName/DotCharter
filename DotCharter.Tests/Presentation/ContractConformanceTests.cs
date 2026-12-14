@@ -121,18 +121,27 @@ public sealed class ContractConformanceTests
     {
         var chart = new Dialogs.ChartEditHarness();
         services.AddSingleton<DotCharter.Services.Editing.IChartEditorSurface>(chart.Editor);
+        services.AddSingleton<DotCharter.Services.Ai.Match.IOfflineRigHost>(Dialogs.NoOfflineRig.Instance);
         services.AddSingleton<DotCharter.Services.Editing.ChordShapes.IChordUseMarks>(new DotCharter.UI.ViewModels.Editor.ChordUseMarks(chart.Editor));
         services.AddSingleton<DotCharter.Services.Audio.Coordination.IEditorTransport>(chart.Transport);
         services.AddSingleton<DotCharter.Services.Editing.Tempo.ITempoService>(chart.Tempo);
         services.AddSingleton<IHistoryService>(chart.History);
         services.AddSingleton(chart.State);
         services.AddSingleton<IConfigurationService>(new FakeConfigurationService());
+        services.AddSingleton<DotCharter.Services.Editing.ChordShapes.IChordNamingPolicy>(DotCharter.Services.Editing.ChordShapes.FixedChordNamingPolicy.Default);
         services.AddSingleton<ILocalizationService>(LocalizationService.Instance);
         services.AddSingleton<IAppLogger>(new FakeAppLogger());
         services.AddSingleton(new DotCharter.Services.Editing.Quality.ChartQualityReporter(
             new ArrangementValidationService(new FakeAppLogger())));
         services.AddSingleton(Dialogs.RecordingProxy.Create<DotCharter.Tone.Audio.Abstractions.IPlaybackTransport>().Proxy);
-        services.AddSingleton(Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>().Proxy);
+        var maintenance = Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>().Proxy;
+        services.AddSingleton(maintenance);
+        services.AddSingleton<DotCharter.Services.Editing.Maintenance.ITempoMapMaintenance>(maintenance);
+        services.AddSingleton<DotCharter.Services.Editing.Maintenance.IChartGenerationMaintenance>(maintenance);
+        services.AddSingleton<DotCharter.Services.Editing.Maintenance.IPowerToolMaintenance>(maintenance);
+        services.AddSingleton<DotCharter.Services.Editing.Maintenance.IExportFixMaintenance>(maintenance);
+        services.AddSingleton<DotCharter.Services.Editing.Maintenance.IChordEditingMaintenance>(maintenance);
+        services.AddSingleton<DotCharter.Services.Editing.Maintenance.IStructureMaintenance>(maintenance);
         services.AddSingleton<DotCharter.Services.Editing.Tempo.RecordingAlignment.IRecordingAlignmentService>(
             new DotCharter.Services.Editing.Tempo.RecordingAlignment.RecordingAlignmentService(new DotCharter.Services.Editing.Tempo.BeatResyncService(),
                 chart.History, new FakeConfigurationService(), chart.Transport, chart.Editor, new FakeAppLogger()));

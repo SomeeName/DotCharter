@@ -1,4 +1,7 @@
+using DotCharter.Presentation.Screens.Editor;
 using DotCharter.Services.Editing;
+using DotCharter.Services.Editing.Arrangements;
+using DotCharter.Tests.Services.Editing.Arrangements;
 using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Selection.Patterns;
 using System.Text.RegularExpressions;
@@ -164,12 +167,48 @@ public sealed class ShellDialogsViewModelTests
         Assert.Empty(track.Anchors);
     }
 
+    /// <summary>
+    ///     #1513: Tempo map ▸ Tempo ramp opens the ramp dialog on the playhead's measure, and a typed start tempo ramps
+    ///     from there in one undo step.
+    /// </summary>
+    [Fact]
+    public void TheTempoRampMenu_OpensTheRampOnThePlayheadsMeasure_AndTakesAStartTempo()
+    {
+        var h = new ChartEditHarness();
+        h.State.CurrentTimeMs = 2100;
+        var before = h.Project.Beats.Select(b => (b.Time, b.Bpm)).ToList();
+        var (dialogs, calls) = RecordingProxy.Create<IDialogs>();
+        var doors = Build(h, dialogs, RecordingProxy.Create<ILatencyCalibrationPrompt>().Proxy);
+
+        doors.OpenTempoRampDialogCommand.Execute(null);
+
+        var call = Assert.Single(calls.Invocations, c => c.Method == "ShowAsync");
+        var initialize = Assert.IsType<Action<ITempoRampScreen>>(call.Args[0]);
+        var ramp = new DotCharter.Presentation.Screens.Dialogs.TempoRampViewModel(h.Services, h.Tempo);
+        initialize(ramp);
+        Assert.Equal((2, 1, 3, 1), (ramp.StartMeasure, ramp.StartBeat, ramp.EndMeasure, ramp.EndBeat));
+        ramp.StartBpm = 80;
+        ramp.TargetBpm = 100;
+        ramp.ApplyCommand.Execute(null);
+
+        Assert.Equal(80, h.Project.Beats[4].Bpm, 9);
+        Assert.Equal(90, h.Project.Beats[6].Bpm, 9);
+        Assert.Equal(100, h.Project.Beats[8].Bpm, 9);
+        h.History.Undo();
+        Assert.Equal(before, h.Project.Beats.Select(b => (b.Time, b.Bpm)));
+        Assert.False(h.History.CanUndo);
+    }
+
     private static ShellDialogsViewModel Build(ChartEditHarness harness, IDialogs dialogs, ILatencyCalibrationPrompt prompt)
     {
         return new ShellDialogsViewModel(harness.State, harness.Editor, dialogs, prompt, new FakeAppLogger(),
             FakeLocalization.English(), RecordingProxy.Create<IPlaybackTransport>().Item1, new DotCharter.Presentation.Shared.ChartIssuesDoor(), SelectionEdits(harness),
-            new InlineEditRig().Inline);
+            new InlineEditRig().Inline, ConvertTuning(harness, dialogs));
     }
+
+    private static ConvertTuningMenu ConvertTuning(ChartEditHarness harness, IDialogs dialogs) =>
+        new(new ArrangementTuningConversionCommand(TuningConversionServiceTests.Converter(), harness.State, harness.History, harness.Editor,
+            new FakeAppLogger()), harness.State, dialogs, FakeLocalization.English(), new FakeAppLogger());
 
     private static SelectionEditsViewModel SelectionEdits(ChartEditHarness harness)
     {

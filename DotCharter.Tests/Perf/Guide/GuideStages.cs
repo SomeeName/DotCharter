@@ -1,7 +1,5 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Localization;
@@ -30,6 +28,7 @@ using DotCharter.UI.Views.PlayMode;
 using DotCharter.UI.Views.Settings;
 using DotCharter.UI.Views.Shell;
 using Microsoft.Extensions.DependencyInjection;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf.Guide;
 
@@ -69,18 +68,6 @@ internal sealed class GuideStages : IDisposable
         _ => throw new InvalidOperationException($"unknown scene '{shot.Scene}'")
     };
 
-    public static void Settle(Window window)
-    {
-        for (var round = 0; round < 4; round++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            for (var pass = 0; pass < 2; pass++) window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-
-        Dispatcher.UIThread.RunJobs();
-    }
-
     // ── the shell ──────────────────────────────────────────────────────────────
 
     private MainWindow Shell(GuideShot shot)
@@ -95,7 +82,7 @@ internal sealed class GuideStages : IDisposable
             }
 
             vm.CommandPalette.Close();
-            vm.IsGameplayPresentation = false;
+            vm.Panels.IsGameplayPresentation = false;
             var state = Services.GetRequiredService<ProjectState>();
             _level = GuideDemoChart.Seed(state);
             state.SetMessage(string.Empty);
@@ -121,14 +108,14 @@ internal sealed class GuideStages : IDisposable
         Select(shot.Arg("select", "note"));
         var inspector = InspectorCaptureFixture.Inspector;
         inspector.SelectedTabIndex = int.Parse(shot.Arg("inspectorTab", "0"), System.Globalization.CultureInfo.InvariantCulture);
-        Settle(window);
+        HeadlessSettle.Settle(window);
         ClearStatus(window);
 
         var gameplay = shot.Arg("gameplay") == "true";
         if (gameplay)
         {
-            ShellVm.IsGameplayPresentation = true;
-            Settle(window);
+            ShellVm.Panels.IsGameplayPresentation = true;
+            HeadlessSettle.Settle(window);
         }
 
         var opened = new List<MenuItem>();
@@ -139,13 +126,13 @@ internal sealed class GuideStages : IDisposable
             MenuFlyoutPrewarmer.Realize(top, new Size(shot.Width, shot.Height));
             top.Open();
             opened.Add(top);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             if (shot.Arg("submenu") is { Length: > 0 } subKey)
             {
                 var sub = top.Items.OfType<MenuItem>().Single(m => Equals(m.Header, LocalizationService.Instance[subKey]));
                 sub.Open();
                 opened.Add(sub);
-                Settle(window);
+                HeadlessSettle.Settle(window);
             }
         }
 
@@ -162,13 +149,13 @@ internal sealed class GuideStages : IDisposable
             {
                 // The shell keeps the Playing context after a gameplay presentation, and only a tab
                 // CHANGE re-derives it: step off the editor and back to return to Charting.
-                ShellVm.IsGameplayPresentation = false;
+                ShellVm.Panels.IsGameplayPresentation = false;
                 ShellVm.Go(DotCharter.Presentation.Contracts.Shell.ShellDestination.Library);
                 ShellVm.Go(DotCharter.Presentation.Contracts.Shell.ShellDestination.Chart);
             }
 
             inspector.SelectedTabIndex = 0;
-            Settle(window);
+            HeadlessSettle.Settle(window);
         }
 
         return (window, Undo);
@@ -182,7 +169,7 @@ internal sealed class GuideStages : IDisposable
     private static void ClearStatus(Window window)
     {
         Services.GetRequiredService<ProjectState>().SetMessage(string.Empty);
-        Settle(window);
+        HeadlessSettle.Settle(window);
     }
 
     private void Select(string what)
@@ -203,7 +190,7 @@ internal sealed class GuideStages : IDisposable
     {
         var window = Shell(shot);
         ShellVm.Go(DotCharter.Presentation.Contracts.Shell.ShellDestination.Library);
-        Settle(window);
+        HeadlessSettle.Settle(window);
         var view = window.GetVisualDescendants().OfType<LibraryView>().Single();
         var own = view.DataContext;
 
@@ -215,13 +202,13 @@ internal sealed class GuideStages : IDisposable
         var screen = new LibraryScreen(harness.Vm);
         screen.SelectedRow = screen.Rows.OfType<LibraryRow>().FirstOrDefault(r => r.Title == GuideSongs.Featured) ?? screen.Rows.FirstOrDefault();
         view.DataContext = screen;
-        Settle(window);
+        HeadlessSettle.Settle(window);
         ClearStatus(window);
         void Undo()
         {
             view.DataContext = own;
             ShellVm.Go(DotCharter.Presentation.Contracts.Shell.ShellDestination.Chart);
-            Settle(window);
+            HeadlessSettle.Settle(window);
         }
 
         return (window, Undo);
@@ -231,17 +218,17 @@ internal sealed class GuideStages : IDisposable
     {
         var window = Shell(shot);
         ShellVm.Go(DotCharter.Presentation.Contracts.Shell.ShellDestination.Settings);
-        Settle(window);
+        HeadlessSettle.Settle(window);
         var shellView = window.GetVisualDescendants().OfType<SettingsShellView>().First(v => v.IsEffectivelyVisible);
         var settings = (SettingsShellViewModel)shellView.DataContext!;
         settings.Select(shot.Arg("tab", SettingsTabKeys.General));
-        Settle(window);
+        HeadlessSettle.Settle(window);
         ClearStatus(window);
         void Undo()
         {
             settings.Select(SettingsTabKeys.General);
             ShellVm.Go(DotCharter.Presentation.Contracts.Shell.ShellDestination.Chart);
-            Settle(window);
+            HeadlessSettle.Settle(window);
         }
 
         return (window, Undo);
@@ -257,7 +244,7 @@ internal sealed class GuideStages : IDisposable
         vm.SelectedTabIndex = int.Parse(shot.Arg("tab", "0"), System.Globalization.CultureInfo.InvariantCulture);
         var window = InspectorCaptureFixture.NewWindow(shot.Width, shot.Height, new InspectorView { DataContext = vm });
         window.Show();
-        Settle(window);
+        HeadlessSettle.Settle(window);
         void Undo()
         {
             vm.SelectedTabIndex = 0;
@@ -286,13 +273,13 @@ internal sealed class GuideStages : IDisposable
 
         var screen = Enum.Parse<PlayModeScreen>(shot.Arg("screen", nameof(PlayModeScreen.SongSelect)));
         if (screen != PlayModeScreen.Start) vm.CurrentScreen = PlayModeScreen.SongSelect;
-        Settle(window);
+        HeadlessSettle.Settle(window);
         if (screen != PlayModeScreen.Start)
-            vm.SelectedSong = vm.SongSelect.SongList.FirstOrDefault(s => s.Title == GuideSongs.Featured) ?? vm.SongSelect.SongList[0];
+            vm.LaunchScreen.SelectedSong = vm.SongSelect.SongList.FirstOrDefault(s => s.Title == GuideSongs.Featured) ?? vm.SongSelect.SongList[0];
         if (screen == PlayModeScreen.Results) FinishRun(vm, store);
         else if (screen != PlayModeScreen.SongSelect) vm.CurrentScreen = screen;
         if (shot.Arg("overlay") == "settings") vm.Settings.OpenGameplaySettingsCommand.Execute(null);
-        Settle(window);
+        HeadlessSettle.Settle(window);
         void Undo()
         {
             if (vm.CurrentScreen == PlayModeScreen.Results) vm.CurrentScreen = PlayModeScreen.SongSelect;
@@ -315,7 +302,7 @@ internal sealed class GuideStages : IDisposable
             new("Chorus", 40_000, 62_000, 26, 22, 4), new("Solo", 62_000, 80_000, 16, 15, 1)
         ];
         var report = new LivePlaySessionReport(result, bests, bests, WasRecorded: true, "lib:guide", "Lead:Lead", sections);
-        typeof(PlayModeViewModel).GetMethod("OnSessionCompleted", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(vm, [report]);
+        vm.Run.OnSessionCompleted(report);
     }
 
     private (Window, Action) Rig(GuideShot shot)
@@ -323,7 +310,7 @@ internal sealed class GuideStages : IDisposable
         var metadata = new JuceDspChainService();
         metadata.LoadCatalog();
         var catalogue = metadata.Catalog;
-        Assert.SkipWhen(catalogue.Count == 0, "the native DSP catalogue (juce_sharp.dll) is not loadable here");
+        NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "the native DSP catalogue (juce_sharp.dll) is not loadable here");
         var chain = new FakeDspChainService(catalogue);
         var rig = TestRigBuilders.Pedalboard(chain, new FakeDspTonePresetService(), LocalizationService.Instance);
         _owned.Add(rig);
@@ -335,9 +322,9 @@ internal sealed class GuideStages : IDisposable
         var view = new AmpFxRigView { DataContext = model };
         var window = new Window { Width = shot.Width, Height = shot.Height, Content = view };
         window.Show();
-        Settle(window);
+        HeadlessSettle.Settle(window);
         view.FindControl<Button>("RigFitButton")?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        Settle(window);
+        HeadlessSettle.Settle(window);
         return (window, window.Close);
     }
 
@@ -355,7 +342,7 @@ internal sealed class GuideStages : IDisposable
         };
         var window = new RigLabWindow { DataContext = lab, Width = shot.Width, Height = shot.Height };
         window.Show();
-        Settle(window);
+        HeadlessSettle.Settle(window);
         return (window, window.Close);
     }
 

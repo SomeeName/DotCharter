@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3SelectionView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The v3 Selection section: what several selected sounds hold. -->
+    <Grid x:Name="V3Selection" ColumnDefinitions="72,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
+        <TextBlock Text="{localization:Loc InspectorV2_Sel_Sounds}" Foreground="{DynamicResource V3Muted}" />
+        <TextBlock Grid.Column="1" Text="{Binding Multi.SoundsText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="1" Text="{localization:Loc InspectorV2_Sel_FirstLabel}" Foreground="{DynamicResource V3Muted}" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Multi.FirstText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="2" Text="{localization:Loc InspectorV2_Sel_BendsLabel}" Foreground="{DynamicResource V3Muted}" />
+        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Multi.BendsText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <!-- The findings the selected sounds carry, with Review to read them in the Issues area. -->
+        <TextBlock Grid.Row="3" Text="{localization:Loc InspectorV3_Sel_FindingsLabel}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center"
+                   IsVisible="{Binding Multi.HasFindings}" />
+        <DockPanel x:Name="V3SelectionFindings" Grid.Row="3" Grid.Column="1" IsVisible="{Binding Multi.HasFindings}">
+            <Button x:Name="V3SelectionReview" DockPanel.Dock="Right" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV3_Review}"
+                    Command="{Binding ReviewFindingsCommand}" />
+            <Border Theme="{StaticResource V3Tag}" Classes="V3Tag o" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Multi.FindingsText}" FontWeight="SemiBold" />
+            </Border>
+        </DockPanel>
+    </Grid>
+</UserControl>

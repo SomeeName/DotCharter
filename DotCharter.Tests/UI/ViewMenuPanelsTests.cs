@@ -13,7 +13,7 @@ public sealed class ViewMenuPanelsTests
 {
     private static readonly XNamespace Ns = "https://github.com/avaloniaui";
 
-    private static readonly Regex FlagBinding = new(@"\{Binding (\w+)", RegexOptions.Compiled);
+    private static readonly Regex FlagBinding = new(@"\{Binding (?:Panels\.)?(\w+)", RegexOptions.Compiled);
     private static readonly Regex TabIndexParameter = new(@"ConverterParameter=(\d+)", RegexOptions.Compiled);
 
     private static XElement Menu() =>
@@ -37,7 +37,7 @@ public sealed class ViewMenuPanelsTests
         var window = UiSourceTree.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "Views", "MainWindow.axaml.cs"));
         var flags = new HashSet<string>(StringComparer.Ordinal);
         foreach (Match m in Regex.Matches(
-                     window, @"case nameof\(MainWindowViewModel\.(Is\w+Visible)\):(?<body>.*?)break;", RegexOptions.Singleline))
+                     window, @"case nameof\(EditorPanelLayout\.(Is\w+Visible)\):(?<body>.*?)break;", RegexOptions.Singleline))
         {
             var body = m.Groups["body"].Value;
             if (body.Contains("ShowInspectorTab", StringComparison.Ordinal)) continue;

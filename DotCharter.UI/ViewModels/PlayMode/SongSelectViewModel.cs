@@ -23,7 +23,7 @@ namespace DotCharter.UI.ViewModels.PlayMode;
 ///         <see cref="RefreshSongStats" /> and <see cref="LoadingChanged" />.
 ///     </para>
 /// </summary>
-public sealed partial class SongSelectViewModel : ObservableObject
+public sealed partial class SongSelectViewModel : ObservableObject, IPlaySongLibrary
 {
     private readonly ILocalizationService _localization;
     private readonly IGameplayStatsService _stats;
@@ -88,7 +88,7 @@ public sealed partial class SongSelectViewModel : ObservableObject
 
     /// <summary>Every scanned song, before filters — Play Mode's front door, launch
     /// screen and Home entry count and look up songs here.</summary>
-    internal IReadOnlyList<PlaySongItem> AllSongs => _allSongs;
+    public IReadOnlyList<PlaySongItem> AllSongs => _allSongs;
 
     /// <summary>The visible rows. A <see cref="BulkObservableCollection{T}" />
     /// because a republish is ONE <c>Reset</c>: the old <c>Clear()</c> + N
@@ -321,7 +321,7 @@ public sealed partial class SongSelectViewModel : ObservableObject
     }
 
     /// <summary>Scans the library once; a second caller joins the running scan.</summary>
-    internal Task EnsureLibrary()
+    public Task EnsureLibrary()
     {
         if (_ensureLibraryTask is { IsCompleted: false }) return _ensureLibraryTask;
         if (_allSongs.Count > 0 || _songBrowser == null) return Task.CompletedTask;
@@ -470,7 +470,7 @@ public sealed partial class SongSelectViewModel : ObservableObject
 
     /// <summary>A rooted, existing project file — not a library key, not the
     /// untitled placeholder.</summary>
-    internal bool LooksLikeProjectPath(string? key)
+    public bool LooksLikeProjectPath(string? key)
         => !string.IsNullOrWhiteSpace(key) && !LibrarySongIdentity.IsLibrary(key) &&
            key != "untitled" && Path.IsPathRooted(key) && _files.FileExists(key);
 

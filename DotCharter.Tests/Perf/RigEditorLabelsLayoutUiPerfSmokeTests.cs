@@ -4,7 +4,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Tone.Audio.Dsp;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
@@ -30,12 +29,6 @@ public sealed class RigEditorLabelsLayoutUiPerfSmokeTests
     private sealed class Renderer : IOfflineToneRenderer
     {
         public bool TryRender(DcRigPreset rig, float[] left, float[] right, int sampleRate) => true;
-    }
-
-    private static void Settle(Window window)
-    {
-        Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-        for (var pass = 0; pass < 4; pass++) window.UpdateLayout();
     }
 
     private static void Capture(Window window, string file)
@@ -91,7 +84,7 @@ public sealed class RigEditorLabelsLayoutUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var host = view.GetVisualDescendants().OfType<RigNodeSpectrumView>().Single();
                 var caption = host.GetVisualDescendants().OfType<TextBlock>()
                     .First(t => t.Classes.Contains("FireEyebrow"));
@@ -128,7 +121,7 @@ public sealed class RigEditorLabelsLayoutUiPerfSmokeTests
             var metadata = new JuceDspChainService();
             metadata.LoadCatalog();
             var catalogue = metadata.Catalog;
-            Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+            NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
             var chain = new FakeDspChainService(catalogue);
             using var rig = TestRigBuilders.Pedalboard(chain, new FakeDspTonePresetService(), LocalizationService.Instance);
             rig.AddGear(catalogue.Single(m => m.Id == "cab"));
@@ -139,7 +132,7 @@ public sealed class RigEditorLabelsLayoutUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var cab = Assert.Single(view.GetVisualDescendants().OfType<RigCabinetEditorView>());
                 var slider = cab.GetVisualDescendants().OfType<Slider>()
                     .Single(s => s.Classes.Contains("FireSlider") && s.Parent is Grid g && g.Children.OfType<TextBlock>().Any());

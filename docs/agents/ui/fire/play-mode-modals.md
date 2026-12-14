@@ -61,7 +61,7 @@ settled:
    `FireStringIdentity` — so swapping a pair moved both sides together and it
    passed through the exact regression it exists to catch. It carries its own
    ordered literal list now.
-4. **Every printed key hint is DATA** (`ViewModels/PlayMode/GetReadyKeys`), read
+4. **Every printed key hint is DATA** (`DotCharter.UI/Input/GetReadyKeys`), read
    by the strip that is drawn AND the handler that runs. Enter and T are claimed
    by `PlayModeView`'s tunnel handler; **Escape is deliberately NOT** — the app
    has one Escape chain, in the shell, and a second consumer navigates back

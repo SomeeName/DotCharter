@@ -281,7 +281,7 @@ Verified 2026-09-04 and NOT fixed, each with the reason:
   enforcer's contract is that the whole level is self-consistent afterwards, and
   `SpacingCollateral` exists because it legitimately edits NEIGHBOURS.
 - **A power tool still clones the whole project TWICE.**
-  `ChartMaintenanceService.Refret` takes a `before` and an `after`
+  `PowerToolMaintenance.Refret` takes a `before` and an `after`
   `ChartProjectCloner.Clone` and hands both to a `ProjectSnapshotAction`, whose
   Undo/Redo reconciles the entire live graph — synchronously on the UI thread,
   unlike `GenerateLevelsAsync`, which offloads its middle phase. Not measured

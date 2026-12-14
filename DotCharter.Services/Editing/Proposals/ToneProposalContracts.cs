@@ -26,8 +26,14 @@ public sealed record ToneProposalRequest(string Key)
     /// <summary>The gear slots to set (a new tone: every slot it uses).</summary>
     public IReadOnlyList<ToneGearProposal>? Gear { get; init; }
 
-    /// <summary>The tone keys for an arrangement's slots.</summary>
-    public ToneSlotsProposal? Slots { get; init; }
+    /// <summary>A delete that takes every tone nothing uses (the key and revision are then ignored); at apply time the live project decides which.</summary>
+    public bool RemoveUnused { get; init; }
+
+    /// <summary>The tones an arrangement uses and its default.</summary>
+    public ArrangementTonesProposal? Assignment { get; init; }
+
+    /// <summary>A new tone copied as it is from another project: its key, name and body stay; with it the name, volume, descriptors and gear are left null.</summary>
+    public ToneDefinition? Import { get; init; }
 }
 
 /// <summary>
@@ -41,8 +47,11 @@ public sealed record ToneGearProposal(string Slot, string? Gear = null, IReadOnl
 /// <summary>One knob, by the catalogue's knob key, in its own unit.</summary>
 public sealed record ToneKnobProposal(string Knob, float Value);
 
-/// <summary>The tone key per slot: null leaves the slot alone, the empty text clears it.</summary>
-public sealed record ToneSlotsProposal(string? Base = null, string? A = null, string? B = null, string? C = null, string? D = null);
+/// <summary>
+///     An arrangement's tones: <see cref="Default" /> is the tone it starts on (export's Base), <see cref="Tones" /> the
+///     full list of tone keys it uses (the ticked list). Null leaves that part alone. Export picks the slots.
+/// </summary>
+public sealed record ArrangementTonesProposal(string? Default = null, IReadOnlyList<string>? Tones = null);
 
 /// <summary>What one line of a tone proposal's summary is about.</summary>
 public enum ToneChangeKind

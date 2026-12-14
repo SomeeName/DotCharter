@@ -29,7 +29,7 @@ public sealed class TestLoggerIsolationLintTests
 
         var constructing = new List<string>();
         var offenders = new List<string>();
-        foreach (var path in Directory.EnumerateFiles(testsRoot, "*.cs", SearchOption.AllDirectories))
+        foreach (var path in RepoSnapshot.EnumerateFiles(testsRoot, "*.cs", SearchOption.AllDirectories))
         {
             var rel = Path.GetRelativePath(testsRoot, path);
             if (rel.StartsWith("bin", StringComparison.OrdinalIgnoreCase) ||
@@ -40,7 +40,7 @@ public sealed class TestLoggerIsolationLintTests
                 continue;
             }
 
-            var code = SourceText.StripComments(File.ReadAllText(path));
+            var code = SourceText.StripComments(RepoSnapshot.ReadAllText(path));
             if (!Regex.IsMatch(code, @"\bnew\s+AppLogger\s*\(")) continue;
 
             constructing.Add(rel);

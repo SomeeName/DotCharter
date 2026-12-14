@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.UI.Controls.Sheet;
 
@@ -44,15 +45,15 @@ public sealed class SheetOverlayCaptureUiPerfSmokeTests
             selection.SelectedNotes.Add(level.Notes[6]);
             selection.SelectedNotes.Add(level.Notes[13]);
 
-            var view = new SheetMusicView { PageMode = pageMode, Selection = selection, ProjectState = state };
+            var view = new SheetMusicView { ChordNaming = FixedChordNamingPolicy.Default, PageMode = pageMode, Selection = selection, ProjectState = state };
             var window = new Window { Width = width, Height = height, Content = view };
             window.Show();
             try
             {
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 await Rebuild(view);
                 state.CurrentTimeMs = 2250;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
 
                 var canvas = Single<SheetCanvas>(view);
                 Assert.True(canvas.ContentWidth > 0, "the sheet did not render — the capture would be blank");
@@ -64,7 +65,7 @@ public sealed class SheetOverlayCaptureUiPerfSmokeTests
                 }
 
                 var hovered = HoverANote(window, view, canvas);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Save(view, $"sheet-{(pageMode ? "page" : "strip")}" + (bars == 8 ? "" : $"-{bars}bars"), hovered);
             }
             finally

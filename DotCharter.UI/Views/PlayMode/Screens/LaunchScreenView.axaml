@@ -131,7 +131,7 @@
                      and the button are one affordance. -->
                 <Button AutomationProperties.Name="{localization:Loc PlayMode_Launch_Start}" x:Name="LaunchStartButton" Theme="{StaticResource FireCtaButton}" Classes="FireCta"
                         Margin="0,34,0,0"
-                        Command="{Binding EnterHomeCommand}">
+                        Command="{Binding Run.EnterHomeCommand}">
                     <!-- ▶ START centred as ONE group; the ENTER badge keeps the
                          right edge. The label used to sit against the icon at
                          the left with a BOTTOM margin (FireGapRowLg is a row
@@ -203,14 +203,14 @@
                                                   Theme="{StaticResource FireSegmentItemToggle}" Classes="FireSegmentItem"
                                                   ToolTip.Tip="{localization:Loc Profile_Switcher_Tip}"
                                                   Content="{localization:Loc Profile_Title}"
-                                                  IsChecked="{Binding IsLaunchProfilesOpen, Mode=OneWay}"
-                                                  Command="{Binding ToggleLaunchProfilesCommand}" />
+                                                  IsChecked="{Binding LaunchScreen.IsLaunchProfilesOpen, Mode=OneWay}"
+                                                  Command="{Binding LaunchScreen.ToggleLaunchProfilesCommand}" />
                                     <ToggleButton x:Name="LaunchGuestSegment"
                                                   Theme="{StaticResource FireSegmentItemToggle}" Classes="FireSegmentItem"
                                                   ToolTip.Tip="{localization:Loc PlayMode_Guest_Hint}"
                                                   Content="{localization:Loc PlayMode_Launch_Guest}"
-                                                  IsChecked="{Binding IsGuestEntryOpen, Mode=OneWay}"
-                                                  Command="{Binding ToggleGuestEntryCommand}" />
+                                                  IsChecked="{Binding LaunchScreen.IsGuestEntryOpen, Mode=OneWay}"
+                                                  Command="{Binding LaunchScreen.ToggleGuestEntryCommand}" />
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -227,7 +227,7 @@
                              `IsLaunchProfilesOpen` resolve against the wrong
                              view model and fails the AXAML compile. -->
                         <StackPanel x:Name="LaunchProfilesPanel"
-                                    IsVisible="{Binding IsLaunchProfilesOpen}">
+                                    IsVisible="{Binding LaunchScreen.IsLaunchProfilesOpen}">
                         <StackPanel Spacing="{StaticResource FireSpaceRow}"
                                     Margin="{StaticResource FirePadCard}"
                                     DataContext="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).StatusBar}"
@@ -366,7 +366,7 @@
                              The v0.31 fast path, unchanged and still real:
                              name → calibrate → tune → play. -->
                         <StackPanel x:Name="LaunchGuestPanel"
-                                    IsVisible="{Binding IsGuestEntryOpen}"
+                                    IsVisible="{Binding LaunchScreen.IsGuestEntryOpen}"
                                     Spacing="{StaticResource FireSpaceRow}"
                                     Margin="{StaticResource FirePadCard}">
                             <Border Theme="{StaticResource FireRuleBorder}" Classes="FireRule" Margin="0,0,0,2" />
@@ -379,14 +379,14 @@
                                 <Border Grid.Column="0" Theme="{StaticResource FireFieldBorder}" Classes="FireField">
                                     <TextBox Classes="FireFieldInput" MaxLength="32"
                                              AutomationProperties.Name="{localization:Loc PlayMode_Guest_NameWatermark}"
-                                             Text="{Binding GuestName, Mode=TwoWay}"
+                                             Text="{Binding LaunchScreen.GuestName, Mode=TwoWay}"
                                              PlaceholderText="{localization:Loc PlayMode_Guest_NameWatermark}" />
                                 </Border>
                                 <Button x:Name="LaunchGuestStartButton" Grid.Column="1"
                                         Theme="{StaticResource FireGhostButton}" Classes="FireGhost Compact Accent"
                                         HorizontalContentAlignment="Center"
                                         Content="{localization:Loc PlayMode_Guest_Start}"
-                                        Command="{Binding StartGuestSessionCommand}" />
+                                        Command="{Binding LaunchScreen.StartGuestSessionCommand}" />
                             </Grid>
                         </StackPanel>
                     </StackPanel>
@@ -411,48 +411,48 @@
                          all (owner, 2026-09-08: "this text is really hard to
                          read"). The caption ink is the muted mono, never Faint. -->
                     <Border x:Name="LaunchLibraryChip" Grid.Column="0" Theme="{StaticResource FireStatusPillBorder}" Classes="FireStatusPill" VerticalAlignment="Stretch"
-                            Classes.Warn="{Binding Launch.IsLibraryPending}">
+                            Classes.Warn="{Binding LaunchScreen.Launch.IsLibraryPending}">
                         <StackPanel Spacing="{StaticResource FireSpaceXxs}" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal"
                                         Spacing="{StaticResource FireSpaceMd}">
                                 <Border Theme="{StaticResource FireDotBorder}" Classes="FireDot"
-                                        Classes.Success="{Binding Launch.IsLibraryReady}"
-                                        Classes.Warn="{Binding Launch.IsLibraryPending}" />
+                                        Classes.Success="{Binding LaunchScreen.Launch.IsLibraryReady}"
+                                        Classes.Warn="{Binding LaunchScreen.Launch.IsLibraryPending}" />
                                 <!-- The count only exists in the READY state;
                                      every other state shows its label as the
                                      title rather than a stale or zero figure. -->
                                 <TextBlock Theme="{StaticResource FireRowTitleText}" Classes="FireRowTitle"
-                                           IsVisible="{Binding Launch.HasLibraryCount}"
-                                           Text="{Binding Launch.LibraryCount}" />
+                                           IsVisible="{Binding LaunchScreen.Launch.HasLibraryCount}"
+                                           Text="{Binding LaunchScreen.Launch.LibraryCount}" />
                                 <TextBlock Theme="{StaticResource FireRowTitleText}" Classes="FireRowTitle" TextTrimming="CharacterEllipsis"
-                                           IsVisible="{Binding !Launch.HasLibraryCount}"
-                                           Text="{Binding Launch.LibraryStateLabel}" />
+                                           IsVisible="{Binding !LaunchScreen.Launch.HasLibraryCount}"
+                                           Text="{Binding LaunchScreen.Launch.LibraryStateLabel}" />
                             </StackPanel>
                             <TextBlock Theme="{StaticResource FireRowDescText}" Classes="FireRowDesc"
-                                       IsVisible="{Binding Launch.HasLibraryCount}"
-                                       Text="{Binding Launch.LibraryStateLabel}" />
+                                       IsVisible="{Binding LaunchScreen.Launch.HasLibraryCount}"
+                                       Text="{Binding LaunchScreen.Launch.LibraryStateLabel}" />
                         </StackPanel>
                     </Border>
 
                     <Border x:Name="LaunchInputChip" Grid.Column="1" Theme="{StaticResource FireStatusPillBorder}" Classes="FireStatusPill" VerticalAlignment="Stretch"
-                            Classes.Warn="{Binding !Launch.IsInputConnected}">
+                            Classes.Warn="{Binding !LaunchScreen.Launch.IsInputConnected}">
                         <StackPanel Spacing="{StaticResource FireSpaceXxs}" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal"
                                         Spacing="{StaticResource FireSpaceMd}">
                                 <Border Theme="{StaticResource FireDotBorder}" Classes="FireDot"
-                                        Classes.Success="{Binding Launch.IsInputConnected}"
-                                        Classes.Warn="{Binding !Launch.IsInputConnected}" />
+                                        Classes.Success="{Binding LaunchScreen.Launch.IsInputConnected}"
+                                        Classes.Warn="{Binding !LaunchScreen.Launch.IsInputConnected}" />
                                 <TextBlock Theme="{StaticResource FireRowTitleText}" Classes="FireRowTitle"
                                            TextTrimming="CharacterEllipsis"
-                                           Text="{Binding Launch.InputLabel}" />
+                                           Text="{Binding LaunchScreen.Launch.InputLabel}" />
                             </StackPanel>
                             <!-- The MEASURED latency, or the word that says
                                  there is none. Never an invented number. -->
                             <TextBlock Theme="{StaticResource FireMonoText}" Classes="FireMono"
-                                       IsVisible="{Binding Launch.HasLatency}"
-                                       Text="{Binding Launch.LatencyLabel}" />
+                                       IsVisible="{Binding LaunchScreen.Launch.HasLatency}"
+                                       Text="{Binding LaunchScreen.Launch.LatencyLabel}" />
                             <TextBlock Theme="{StaticResource FireRowDescText}" Classes="FireRowDesc"
-                                       IsVisible="{Binding !Launch.HasLatency}"
+                                       IsVisible="{Binding !LaunchScreen.Launch.HasLatency}"
                                        Text="{localization:Loc PlayMode_Launch_NoLatency}" />
                         </StackPanel>
                     </Border>
@@ -473,10 +473,10 @@
                             VerticalAlignment="Center">
                     <TextBlock x:Name="LaunchVersionText" Theme="{StaticResource FireMonoText}" Classes="FireMono Faint"
                                VerticalAlignment="Center"
-                               IsVisible="{Binding Launch.HasAppVersion}"
-                               Text="{Binding Launch.AppVersion}" />
+                               IsVisible="{Binding LaunchScreen.Launch.HasAppVersion}"
+                               Text="{Binding LaunchScreen.Launch.AppVersion}" />
                     <Border Theme="{StaticResource FireRuleBorder}" Classes="FireRule Vertical" Height="12"
-                            IsVisible="{Binding Launch.HasAppVersion}" />
+                            IsVisible="{Binding LaunchScreen.Launch.HasAppVersion}" />
                     <!-- The mockup's "What's new" has no backing surface —
                          the app ships no changelog and release notes exist
                          only inside an update prompt. About IS the real

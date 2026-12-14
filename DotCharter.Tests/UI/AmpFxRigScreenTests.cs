@@ -1,6 +1,6 @@
 using System.Xml.Linq;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.Controls.Fire;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 

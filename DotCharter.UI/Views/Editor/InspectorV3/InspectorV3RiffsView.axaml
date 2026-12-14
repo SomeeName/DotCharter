@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:catalog="using:DotCharter.Services.Editing.Catalog"
+             xmlns:converters="using:DotCharter.UI.Converters"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3RiffsView"
+             x:DataType="vm:PhraseCatalogViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}"
+             Background="{DynamicResource V3Bg}">
+    <!-- The v3 Riff library (the design's list view): a head with the title, the library's size and Capture selection,
+         then the list card (the find box, which pastes the riff it names on Enter, and a line per riff with its length)
+         and the selected riff's detail, beside the list on a wide bottom dock, else under its line. -->
+    <Grid RowDefinitions="Auto,*">
+        <Border x:Name="V3RiffHead" BorderBrush="{DynamicResource V3Line}" BorderThickness="0,0,0,1" Padding="10,4" MinHeight="36">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+                <TextBlock x:Name="V3RiffTitle" Text="{localization:Loc Panel_PhraseCatalog_Title}" FontSize="{StaticResource V3Size13}" FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding LibraryCount}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                <Button x:Name="V3RiffCapture" Grid.Column="3" Theme="{StaticResource V3Button}" Classes="bt" Command="{Binding CaptureSelectionCommand}"
+                        Content="{localization:Loc PhraseCatalog_CaptureHeading}" AutomationProperties.Name="{localization:Loc PhraseCatalog_CaptureHeading}"
+                        ToolTip.Tip="{Binding Readouts.SelectionText, FallbackValue={x:Null}}" />
+            </Grid>
+        </Border>
+        <ScrollViewer x:Name="V3RiffScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <Grid x:Name="V3RiffBand" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="8">
+                <Border x:Name="V3RiffListCard" Theme="{StaticResource V3Card}" Classes="V3Card" Padding="6" VerticalAlignment="Stretch">
+                    <!-- What sits above the list stays put; on the bottom dock the list scrolls on its own (InspectorV3DetailPlacer.SetColumns). -->
+                    <Grid x:Name="V3RiffListColumn" RowDefinitions="Auto,*" RowSpacing="2">
+                        <StackPanel x:Name="V3RiffListTop" Spacing="2">
+                            <TextBox x:Name="V3RiffFind" Theme="{StaticResource V3Input}" Text="{Binding SearchText, Mode=TwoWay}" Margin="0,0,0,4"
+                                     PlaceholderText="{localization:Loc InspectorV3_Riff_Find}" AutomationProperties.Name="{localization:Loc InspectorV3_Riff_Find}"
+                                     ToolTip.Tip="{localization:Loc PhraseCatalog_FindTip}" KeyDown="OnFindKeyDown" />
+                            <Panel x:Name="V3RiffStatus" Margin="8,2" IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Foreground="{DynamicResource V3Muted}" IsVisible="{Binding !StatusIsProblem}" />
+                                <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Foreground="{DynamicResource V3Staged}" IsVisible="{Binding StatusIsProblem}" />
+                            </Panel>
+                        </StackPanel>
+                        <ScrollViewer x:Name="V3RiffListScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="2">
+                                <TextBlock IsVisible="{Binding !HasEntries}" Text="{localization:Loc PhraseCatalog_EmptyHint}" Foreground="{DynamicResource V3Muted}"
+                                           TextWrapping="Wrap" Margin="8,6" />
+                                <ItemsControl x:Name="V3RiffRows" ItemsSource="{Binding Entries}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="2" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="catalog:PhraseCatalogEntry">
+                                            <StackPanel>
+                                                <Button x:Name="V3RiffRow" Theme="{StaticResource V3Button}" Classes="li" Padding="8,4" Height="NaN" MinHeight="30"
+                                                        HorizontalContentAlignment="Stretch" Click="OnRow" AutomationProperties.Name="{Binding Name}">
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" FontFamily="{StaticResource FireFontMono}" Foreground="{DynamicResource V3Muted}"
+                                                                   VerticalAlignment="Center">
+                                                            <TextBlock.Text>
+                                                                <MultiBinding Converter="{x:Static converters:RiffLengthConverter.Instance}">
+                                                                    <Binding Path="LengthInBeats" />
+                                                                    <Binding Path="$parent[ItemsControl].((vm:PhraseCatalogViewModel)DataContext).Localization" />
+                                                                    <Binding Path="$parent[ItemsControl].((vm:PhraseCatalogViewModel)DataContext).Localization.Culture" />
+                                                                </MultiBinding>
+                                                            </TextBlock.Text>
+                                                        </TextBlock>
+                                                    </Grid>
+                                                </Button>
+                                                <!-- The selected riff's detail, when it opens under the line. -->
+                                                <ContentControl x:Name="V3RiffInlineHost" Margin="0,2,0,6" Padding="8" Background="{DynamicResource V3InlineFill}"
+                                                                CornerRadius="{StaticResource V3PopupRadius}" IsVisible="False" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+                <Border x:Name="V3RiffDetailCard" Grid.Column="1" Theme="{StaticResource V3Card}" Classes="V3Card" VerticalAlignment="Stretch" Padding="10,8">
+                    <ScrollViewer x:Name="V3RiffDetailScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                        <ContentControl x:Name="V3RiffBesideHost" VerticalContentAlignment="Stretch" />
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

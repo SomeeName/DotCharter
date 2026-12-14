@@ -10,6 +10,7 @@ using DotCharter.Tests.Services.Package.DcSong;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
 using DotCharter.UI.ViewModels.Shell;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Shell;
 
@@ -121,12 +122,12 @@ public sealed class ProjectMenuPackageSongPickerTests : IDisposable
             var selection = new SelectionService();
             var editor = new ChartEditorViewModel(
                 State, transport, new HistoryService(logger), selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), localization);
+                new TempoService(logger), new TrackContextRegistry(State, selection), localization, FixedChordNamingPolicy.Default);
             Dialogs = new ScriptedDialogs(_ => new PackageSongPickerViewModel(), screen => pick((IPackageSongPickerScreen)screen));
             var browser = new SongBrowserViewModel(
                 new FakeFileStorageService(), new FakeConfigurationService(), library, logger, session, State, editor, transport,
                 Dialogs, localization, new DecoyReader(library, withDecoy), playability: library);
-            var (maintenance, _) = RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>();
+            var (maintenance, _) = RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>();
             var (dialogs, _) = RecordingProxy.Create<DotCharter.Presentation.Dialogs.IDialogs>();
             Menu = new ProjectMenuViewModel(session, State,
                 new ImportMenuViewModel(logger, ImportMenuViewModelTests.Offer(State, logger), ImportMenuViewModelTests.CleanupOffer()),

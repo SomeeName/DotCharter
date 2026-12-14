@@ -2,7 +2,7 @@
 
 ## Closing, replacing and dirty state
 
-- `MainWindow.OnClosing` calls `App.TerminateNow()` deliberately — managed teardown while VST3 plugins are alive access-violates. Don't add shutdown work after it. The unsaved-changes gate (dirty project ⇒ Save/Discard/Cancel via `MainWindowViewModel.AskAboutUnsavedChangesAsync`, i.e. `IUnsavedChangesScreen` on the dialog host, where Esc and a close from outside answer Cancel) runs FIRST and cancels the close — it must stay ahead of the terminate path or the prompt can never show. Dirty state is `IProjectSessionService.IsProjectDirty`, derived from the undo history (`ProjectDirtyTracker`), baselined on save/load. **It is VISIBLE three ways since 2026-08-15, and each binding is pinned by `UI/ViewModels/Application/StatusBarDirtyStateTests`** — before that `WindowTitle`'s asterisk was bound by NOTHING and `StatusBarViewModel.IsProjectDirty` was hard-assigned `false`, so no surface showed unsaved work until the close prompt: the window `Title` binds `WindowTitle` (taskbar/alt-tab — BorderOnly decorations draw no caption), and a `●` marker sits beside the project name in both the title-bar context and the status rail, fed by `StatusBar.DirtyStateSource` (a shell-assigned delegate, same shape as `OpenChartIssues`) and re-READ — never reset — on a project/path switch, because attach-audio changes the path while the session stays dirty. Ctrl+S on a path-less session and Ctrl+Shift+S both route through the real Save As picker (`SaveProjectAsAsync`) — never a silent relative `project.rscp`.
+- `MainWindow.OnClosing` calls `AppShutdown.TerminateNow()` deliberately — managed teardown while VST3 plugins are alive access-violates. Don't add shutdown work after it. The unsaved-changes gate (dirty project ⇒ Save/Discard/Cancel via `MainWindowViewModel.AskAboutUnsavedChangesAsync`, i.e. `IUnsavedChangesScreen` on the dialog host, where Esc and a close from outside answer Cancel) runs FIRST and cancels the close — it must stay ahead of the terminate path or the prompt can never show. Dirty state is `IProjectSessionService.IsProjectDirty`, derived from the undo history (`ProjectDirtyTracker`), baselined on save/load. **It is VISIBLE three ways since 2026-08-15, and each binding is pinned by `UI/ViewModels/Application/StatusBarDirtyStateTests`** — before that `WindowTitle`'s asterisk was bound by NOTHING and `StatusBarViewModel.IsProjectDirty` was hard-assigned `false`, so no surface showed unsaved work until the close prompt: the window `Title` binds `WindowTitle` (taskbar/alt-tab — BorderOnly decorations draw no caption), and a `●` marker sits beside the project name in both the title-bar context and the status rail, fed by `StatusBar.DirtyStateSource` (a shell-assigned delegate, same shape as `OpenChartIssues`) and re-READ — never reset — on a project/path switch, because attach-audio changes the path while the session stays dirty. Ctrl+S on a path-less session and Ctrl+Shift+S both route through the real Save As picker (`SaveProjectAsAsync`) — never a silent relative `project.rscp`.
 - **The save's UI-thread stall is a CONTRACT, so it is INDICATED — and cut to
   the one step that has to be there (both 2026-08-15).** `ProjectSaver.SaveProjectCoreAsync`
   runs `AssembleProject` → `ChartProjectCloner.Clone` on the UI thread before
@@ -75,7 +75,7 @@
 - **A replace path's SPACING pass belongs on a worker, and the reason it is safe
   there is that the project is not applied yet.** `ChartSpacingEnforcer
   .EnforceProject` sweeps every level of every arrangement;
-  `ProjectSessionService.LoadFile` has always run it inside the same `Task.Run`
+  `ProjectOpener.LoadFile` has always run it inside the same `Task.Run`
   as the deserialize, but `SongBrowserViewModel`'s PSARC/library load ran the
   identical pass INLINE between the click and the first frame of the chart it
   had just opened — hundreds of milliseconds on a dense multi-arrangement song.
@@ -88,7 +88,7 @@
   `ProjectState.ActiveProject` and MUST stay on the UI thread — moving one of
   those off would race the renderer's snapshot.
 - **Declare a loaded chart's clean baseline before awaiting audio.**
-  `ProjectSessionService.LoadFileAsync` calls `MarkClean` after applying the chart
+  `ProjectOpener.LoadFileAsync` calls `MarkClean` after applying the chart
   and its project-scoped state, before `LoadAudioAndRestoreViewAsync`. Audio
   failure does not make the loaded chart dirty, but an edit while audio loads
   must stay dirty and retain its recovery snapshot. A failure before the swap
@@ -198,7 +198,7 @@
   before an attach came back with the post-attach name. The identity is
   cache-facing rather than disk-facing: `SongBrowserViewModel.LoadSongItem` is
   its only writer (`psarc:<SongKey>`) and nothing cleared it, while
-  `ProjectSessionService.BuildWaveformCacheIdentity` reads it BEFORE the project
+  `ProjectAudioLoader.BuildWaveformCacheIdentity` reads it BEFORE the project
   path — so after one library song every own-chart project keyed its waveform
   pyramid under that song, overwriting the library entry and never hitting its
   own. All three are pinned behaviourally by
@@ -263,7 +263,7 @@
   Regression coverage: `ProjectSessionAttachAudioTests`, `CheckpointsViewModelTests`
   and `RecoveryViewModelTests` (signal-driven interleavings, no timing assertions).
 - **Open Recent (0.58): the MRU list is `AppConfig.RecentProjects`, written by
-  exactly ONE funnel.** `ProjectSessionService.RecordRecentProject` is the only
+  exactly ONE funnel.** `RecentProjectsTracker.Record` is the only
   writer, called from the two success points — `LoadFile` after the session swap
   (a failed parse or a declined discard prompt never enters the list) and
   `SaveProjectCoreAsync` after the atomic swap (a save-as is how a new project

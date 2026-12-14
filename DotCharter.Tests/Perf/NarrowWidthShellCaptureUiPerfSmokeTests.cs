@@ -45,7 +45,7 @@ public sealed class NarrowWidthShellCaptureUiPerfSmokeTests
             }
 
             vm.CommandPalette.Close();
-            vm.IsGameplayPresentation = false;
+            vm.Panels.IsGameplayPresentation = false;
             vm.SelectedMainTabIndex = 0;
             NarrowWidthLayout.SeedSong(state);
 
@@ -62,13 +62,13 @@ public sealed class NarrowWidthShellCaptureUiPerfSmokeTests
                     state.SetMessage(
                         "3D preview unavailable: the compositor has no GPU interop on this device, so the highway panel stays blank until restart.",
                         StatusSeverity.Warning);
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                     NarrowWidthLayout.Capture(window, $"shell-{width}x{height}");
 
                     statusBar.BeginTask("narrow-width-capture",
                         "Separating stems: The Extraordinarily Long Band Name Appreciation Society Orchestra – Symphony No. 4 in D Minor",
                         indeterminate: false, cancel: () => { });
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                     NarrowWidthLayout.Capture(window, $"shell-task-{width}x{height}");
                     Assert.True(window.Bounds.Width > 1 && window.Bounds.Height > 1, $"the shell laid out as {window.Bounds}");
                 }

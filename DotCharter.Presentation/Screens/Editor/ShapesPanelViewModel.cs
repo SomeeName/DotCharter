@@ -3,8 +3,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Guitar;
-using DotCharter.Core.Domain.Project;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Fretboard;
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Editor;
 using DotCharter.Presentation.Dialogs;
@@ -45,7 +44,7 @@ public sealed partial class ShapesPanelViewModel : ObservableObject, IShapePanel
     private readonly IChordShapePlacementService _placement;
     private readonly IEditorTransport _transport;
     private readonly IDialogs _dialogs;
-    private readonly Func<Arrangement, ChordNamingOptions> _naming;
+    private readonly ShapesPanelParts _parts;
     private readonly RelayCommand _cleanUp;
     private readonly ShapesBulkVerbs _bulk;
     private readonly ShapesDragVerbs _drag;
@@ -107,7 +106,7 @@ public sealed partial class ShapesPanelViewModel : ObservableObject, IShapePanel
         _placement = parts.Placement;
         _transport = parts.Transport;
         _dialogs = parts.Dialogs;
-        _naming = parts.Naming;
+        _parts = parts;
         _bulk = new ShapesBulkVerbs(editor, localization, parts.Dialogs, this);
         _drag = new ShapesDragVerbs(this);
         _usesList = new ShapeUsesList(editor, state, localization);
@@ -184,7 +183,7 @@ public sealed partial class ShapesPanelViewModel : ObservableObject, IShapePanel
             return;
         }
 
-        var naming = _naming(arrangement);
+        var naming = _parts.Naming(arrangement);
         var entries = ChordShapeCatalog.Build(arrangement, _state.ActiveLevel);
         _issues = new ChordShapeIssues(entries);
         var previous = new Dictionary<ChordTemplate, ShapePanelRowViewModel>(ReferenceEqualityComparer.Instance);

@@ -4,6 +4,7 @@ using DotCharter.Tests.Services.Editing.HandShapes;
 using DotCharter.Tests.Services.Parsing.Eof;
 using DotCharter.Tests.Services.Parsing.GuitarPro;
 using DotCharter.UI.ViewModels.Editor.Inspector;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Validation;
 
@@ -63,7 +64,7 @@ public sealed class AudioCheckRuleTests : IDisposable
     {
         var arr = WithSpots(6, 2);
         var history = new HistoryService(new FakeAppLogger());
-        var vm = new IssueFixViewModel(history, FakeLocalization.English());
+        var vm = new IssueFixViewModel(history, FakeLocalization.English(), FixedChordNamingPolicy.Default);
 
         vm.Offer(Assert.Single(Run(arr)), arr, arr.Levels[0], Beats());
         Assert.True(vm.HasFix);
@@ -82,10 +83,10 @@ public sealed class AudioCheckRuleTests : IDisposable
     {
         var arr = WithSpots(6, 2, 4);
         var history = new HistoryService(new FakeAppLogger());
-        var vm = new IssueFixViewModel(history, FakeLocalization.English());
+        var vm = new IssueFixViewModel(history, FakeLocalization.English(), FixedChordNamingPolicy.Default);
         var issue = Assert.Single(Run(arr));
 
-        Assert.Null(IssueFixViewModel.DefaultFix(issue, arr, arr.Levels[0], Beats()));
+        Assert.Null(IssueFixViewModel.DefaultFix(FixedChordNamingPolicy.Default, issue, arr, arr.Levels[0], Beats()));
         vm.Offer(issue, arr, arr.Levels[0], Beats());
         Assert.Equal(FakeLocalization.English()["Inspector_IssueFix_AudioAllChecked"], vm.AlternativeLabel);
         vm.ApplyAlternativeCommand.Execute(null);

@@ -38,6 +38,14 @@ internal sealed class HandShapeSounds : IDisposable
 
     public bool Slides(int sound) => _rows[sound].Slides;
 
+    /// <summary>The earlier sound whose fret on the same string this sound hammers onto or pulls off
+    /// from (a DIFFERENT fret), or -1. The two frets are one string played at two frets: no single
+    /// grip holds both.</summary>
+    public int WeldBack(int sound) => _rows[sound].WeldBack;
+
+    /// <summary>The last later sound that hammers onto or pulls off from this sound's fret, or -1.</summary>
+    public int WeldForward(int sound) => _rows[sound].WeldForward;
+
     /// <summary>How many strings the sound holds a fret on.</summary>
     public int FretCount(int sound) => _rows[sound].FretCount;
 
@@ -82,6 +90,7 @@ internal sealed class HandShapeSounds : IDisposable
                 sounds.AbsorbChord(chords[c], templates);
         }
 
+        sounds.Weld();
         return sounds;
     }
 
@@ -112,14 +121,39 @@ internal sealed class HandShapeSounds : IDisposable
         return chords;
     }
 
+    /// <summary>How many sounds back a hammer-on or pull-off looks for the fret it comes from.</summary>
+    private const int WeldLookBack = 8;
+
+    private void Weld()
+    {
+        for (var k = 1; k < Count; k++)
+        {
+            ref readonly var row = ref _rows[k];
+            for (var e = row.First; e < row.First + row.FretCount; e++)
+            {
+                if (!_entries[e].Hopo) continue;
+                for (var j = k - 1; j >= 0 && k - j <= WeldLookBack; j--)
+                {
+                    var from = FretOn(j, _entries[e].StringIndex);
+                    if (from < 0) continue;
+                    if (from == _entries[e].Fret) break;
+                    _rows[k].WeldBack = j;
+                    _rows[j].WeldForward = Math.Max(_rows[j].WeldForward, k);
+                    break;
+                }
+            }
+        }
+    }
+
     private void Begin(FractionalPosition position)
     {
         if (Count == _rows.Length) Grow(ref _rows);
-        _rows[Count++] = new SoundRow { Position = position, End = position, First = _entryCount };
+        _rows[Count++] = new SoundRow { Position = position, End = position, First = _entryCount, WeldBack = -1, WeldForward = -1 };
     }
 
     private void AbsorbNote(GuitarNote note) =>
-        Absorb(note.StringIndex, note.Fret, note.Mute, note.EndPosition, note.SlideTo.HasValue || note.UnpitchedSlide);
+        Absorb(note.StringIndex, note.Fret, note.Mute, note.EndPosition, note.SlideTo.HasValue || note.UnpitchedSlide,
+            note.Hopo is HopoType.HammerOn or HopoType.PullOff);
 
     private void AbsorbChord(Chord chord, Dictionary<int, ChordTemplate> templates)
     {
@@ -130,17 +164,17 @@ internal sealed class HandShapeSounds : IDisposable
             {
                 var cn = chord.ChordNotes[k];
                 Absorb(cn.StringIndex, cn.Fret, cn.Mute, chord.Position + cn.Sustain,
-                    cn.SlideTo.HasValue || cn.UnpitchedSlide);
+                    cn.SlideTo.HasValue || cn.UnpitchedSlide, cn.Hopo is HopoType.HammerOn or HopoType.PullOff);
             }
         }
         else if (templates.TryGetValue(chord.TemplateId, out var template))
         {
             foreach (var (stringIndex, fret) in template.Frets)
-                Absorb(stringIndex, fret, MuteType.None, chord.Position, false);
+                Absorb(stringIndex, fret, MuteType.None, chord.Position, false, false);
         }
     }
 
-    private void Absorb(int stringIndex, int fret, MuteType mute, FractionalPosition end, bool slides)
+    private void Absorb(int stringIndex, int fret, MuteType mute, FractionalPosition end, bool slides, bool hopo)
     {
         ref var row = ref _rows[Count - 1];
         if (end.CompareTo(row.End) > 0) row.End = end;
@@ -151,11 +185,12 @@ internal sealed class HandShapeSounds : IDisposable
         {
             if (_entries[k].StringIndex != stringIndex) continue;
             _entries[k].Fret = fret;
+            _entries[k].Hopo = hopo;
             return;
         }
 
         if (_entryCount == _entries.Length) Grow(ref _entries);
-        _entries[_entryCount++] = new FretEntry { StringIndex = stringIndex, Fret = fret };
+        _entries[_entryCount++] = new FretEntry { StringIndex = stringIndex, Fret = fret, Hopo = hopo };
         row.FretCount++;
     }
 
@@ -175,11 +210,14 @@ internal sealed class HandShapeSounds : IDisposable
         public int FretCount;
         public bool IsChord;
         public bool Slides;
+        public int WeldBack;
+        public int WeldForward;
     }
 
     private struct FretEntry
     {
         public int StringIndex;
         public int Fret;
+        public bool Hopo;
     }
 }

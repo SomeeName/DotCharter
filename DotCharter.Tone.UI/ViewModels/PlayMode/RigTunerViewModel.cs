@@ -5,9 +5,9 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DotCharter.Tone.Audio.Tuner;
 using DotCharter.Core.Domain.Project;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Labels;
 using DotCharter.Tone.Audio.Tuning;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 
 namespace DotCharter.Tone.UI.ViewModels.PlayMode;
 

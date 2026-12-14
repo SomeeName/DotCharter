@@ -1,7 +1,6 @@
 using DotCharter.Services.Diagnostics;
 using DotCharter.Tone.Diagnostics;
 using DotCharter.UI.ViewModels.Application;
-using DotCharter.UI.ViewModels.Shell;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DotCharter.Tests.UI.ViewModels.Application;
@@ -101,7 +100,7 @@ public sealed class StatusBarProjectNameTests
     [InlineData("3 Doors Down - When I'm Gone", true, "3 Doors Down - When I'm Gone* — DotCharter")]
     [InlineData("", false, "DotCharter")]
     [InlineData("", true, "DotCharter*")]
-    public void TheWindowCaption_NamesTheSong_NotTheArrangement(string project, bool dirty, string expected) => Assert.Equal(expected, MainWindowViewModel.ComposeWindowTitle(project, dirty));
+    public void TheWindowCaption_NamesTheSong_NotTheArrangement(string project, bool dirty, string expected) => Assert.Equal(expected, DotCharter.Presentation.Shared.WindowTitleComposer.Compose(project, dirty));
 
     private sealed class NullProfiles : DotCharter.Services.Gameplay.Profiles.IPlayerProfileService
     {

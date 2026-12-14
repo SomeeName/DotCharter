@@ -234,7 +234,7 @@ public sealed class GpExporterPickScrapeTests
         try
         {
             File.WriteAllBytes(path, bytes);
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var track = Assert.Single(importer.GetAvailableTracks(path));
             return Assert.Single(importer.ImportTracks(path, [track.Id]));
         }

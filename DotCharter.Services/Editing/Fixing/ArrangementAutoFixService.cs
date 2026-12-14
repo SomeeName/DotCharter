@@ -1,5 +1,6 @@
 ﻿using DotCharter.Services.Editing.Fingering;
 using System.Collections.ObjectModel;
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.HandShapes;
 using DotCharter.Services.Editing.Improvement;
 
@@ -13,7 +14,7 @@ namespace DotCharter.Services.Editing.Fixing;
 ///     RegenerateTemplates already owns template lifecycle at save time)
 ///     and beat-map extension (owned by the tempo-map services).
 /// </summary>
-public sealed class ArrangementAutoFixService : IArrangementAutoFixService
+public sealed class ArrangementAutoFixService(IChordNamingPolicy policy) : IArrangementAutoFixService
 {
     public void Fix(Arrangement arrangement, ArrangementFixResult result, ChartProject? project = null)
     {
@@ -29,7 +30,7 @@ public sealed class ArrangementAutoFixService : IArrangementAutoFixService
         result.Add("slidesFixed", FixSlides(arrangement));
         result.Add("capoFretsRaised", FixCapoFrets(arrangement));
         result.Add("anchorsAddedAtPhrases", AddMissingAnchorsAtPhraseStarts(arrangement));
-        result.Add("handShapesAddedOverChords", CoverChordsOutsideHandShapes(arrangement, songStyle));
+        result.Add("handShapesAddedOverChords", CoverChordsOutsideHandShapes(policy, arrangement, songStyle));
         result.Add("templateFingersCleaned", FixTemplateFingers(arrangement));
         result.Add("tonesDeclared", DeclareTonesUsedByChanges(arrangement));
     }
@@ -94,7 +95,7 @@ public sealed class ArrangementAutoFixService : IArrangementAutoFixService
     ///         first lost it from the CHART.
     ///     </para>
     /// </summary>
-    private static int RemoveInvalidChords(Arrangement arrangement, ArrangementFingeringStyle songStyle)
+    private int RemoveInvalidChords(Arrangement arrangement, ArrangementFingeringStyle songStyle)
     {
         var templateIds = arrangement.ChordTemplates.Select(t => t.Id).ToHashSet();
         var changed = 0;
@@ -118,7 +119,7 @@ public sealed class ArrangementAutoFixService : IArrangementAutoFixService
                 // resolver keeps the arpeggio flavour of whatever the id pointed
                 // at — nothing, here — so this is the plain one, and a minted
                 // template arrives with suggested fingering and name.
-                var template = ChordTemplateResolver.ResolveForChord(arrangement, chord, created, songStyle);
+                var template = ChordTemplateResolver.ResolveForChord(policy, arrangement, chord, created, songStyle);
                 chord.TemplateId = template.Id;
                 changed++;
             }
@@ -242,7 +243,9 @@ public sealed class ArrangementAutoFixService : IArrangementAutoFixService
         return next.Vibrato == current.Vibrato && next.VibratoStrength == current.VibratoStrength &&
                next.Tremolo == current.Tremolo && next.Ignore == current.Ignore && next.IgnoreDerived == current.IgnoreDerived &&
                next.Mute == current.Mute && next.Harmonic == current.Harmonic && next.BassPicking == current.BassPicking &&
-               next.Hopo == current.Hopo && next.Accent == current.Accent && next.PassOtherNotes == current.PassOtherNotes &&
+               next.Hopo == current.Hopo && next.Accent == current.Accent && next.Staccato == current.Staccato &&
+               next.SlideIn == current.SlideIn && next.SlideInFret == current.SlideInFret && next.PickScrape == current.PickScrape &&
+               next.LeftHandTap == current.LeftHandTap && next.PassOtherNotes == current.PassOtherNotes &&
                next.NotationDuration == current.NotationDuration && next.GraceFret == current.GraceFret &&
                next.GraceSlide == current.GraceSlide && next.LeftHandFinger == current.LeftHandFinger &&
                next.PickDirection == current.PickDirection;
@@ -577,59 +580,12 @@ public sealed class ArrangementAutoFixService : IArrangementAutoFixService
     // ---- 10. template fingers ----------------------------------------------------
 
     /// <summary>
-    ///     A tone change naming a tone the arrangement never declares is dead in
-    ///     game — Rocksmith switches only to a declared tone — and D01 flagged it
-    ///     while nothing could act on it.
-    ///     <para>
-    ///         Placing a tone change is the natural way to author tones, so the
-    ///         charter ends up with changes to "Clean" and "Overdrive" and four
-    ///         empty slots, then six identical errors telling them a fact rather
-    ///         than a remedy. This fills the free A–D slots from the names the
-    ///         changes already use, in FIRST-USE order, so slot A is the tone the
-    ///         song reaches first.
-    ///     </para>
-    ///     <para>
-    ///         It only ever fills EMPTY slots. A declared tone is an authoring
-    ///         decision (and the Tone Designer may own a body for it), so
-    ///         overwriting one to make an error go away would trade a visible
-    ///         problem for a silent one. Past four distinct undeclared names the
-    ///         remaining changes keep their issue, which is correct: that is a
-    ///         real Rocksmith limit and only the charter can decide which tones
-    ///         to merge.
-    ///     </para>
+    ///     A tone change naming a tone the arrangement does not use is dead in game, and D01 flags it. Ticking every
+    ///     tone the arrangement names fixes that; export then gives each tone its slot (<see cref="ToneSlotPlanner" />),
+    ///     so nothing here writes Base or A to D. Returns how many tones it ticked.
     /// </summary>
-    private static int DeclareTonesUsedByChanges(Arrangement arrangement)
-    {
-        if (arrangement.ToneChanges.Count == 0) return 0;
-
-        var declared = new HashSet<string>(ChartToneNames.Declared(arrangement), StringComparer.OrdinalIgnoreCase);
-        var wanted = new List<string>();
-
-        foreach (var change in arrangement.ToneChanges.OrderBy(c => c.Position))
-        {
-            var name = change.ToneName?.Trim();
-            if (string.IsNullOrWhiteSpace(name)) continue;   // the unnamed case is not ours to invent
-            if (declared.Contains(name)) continue;
-            if (wanted.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
-            wanted.Add(name);
-        }
-
-        if (wanted.Count == 0) return 0;
-
-        var filled = 0;
-        foreach (var name in wanted)
-        {
-            if (string.IsNullOrWhiteSpace(arrangement.ToneA)) arrangement.ToneA = name;
-            else if (string.IsNullOrWhiteSpace(arrangement.ToneB)) arrangement.ToneB = name;
-            else if (string.IsNullOrWhiteSpace(arrangement.ToneC)) arrangement.ToneC = name;
-            else if (string.IsNullOrWhiteSpace(arrangement.ToneD)) arrangement.ToneD = name;
-            else break;                                      // four slots, and that is the format
-
-            filled++;
-        }
-
-        return filled;
-    }
+    private static int DeclareTonesUsedByChanges(Arrangement arrangement) =>
+        arrangement.ToneChanges.Count == 0 ? 0 : ToneSlotPlanner.TickNamedTones(arrangement);
 
     /// <summary>
     ///     D11 (<see cref="ArrangementIssueType.ChordOutsideHandShape" />): covers every
@@ -639,8 +595,8 @@ public sealed class ArrangementAutoFixService : IArrangementAutoFixService
     ///     every sustain, and runs after the phrase-start anchors so no new bar
     ///     straddles one (I20).
     /// </summary>
-    private static int CoverChordsOutsideHandShapes(Arrangement arrangement, ArrangementFingeringStyle songStyle) =>
-        ArrangementHandShapeGenerator.ApplyInPlace(arrangement, ArrangementHandShapeGenerator.Plan(arrangement, songStyle));
+    private static int CoverChordsOutsideHandShapes(IChordNamingPolicy policy, Arrangement arrangement, ArrangementFingeringStyle songStyle) =>
+        ArrangementHandShapeGenerator.ApplyInPlace(arrangement, ArrangementHandShapeGenerator.Plan(policy, arrangement, songStyle));
 
     private static int FixTemplateFingers(Arrangement arrangement)
     {

@@ -1,4 +1,3 @@
-using DotCharter.Localization;
 using DotCharter.Services.Editing.Fixing;
 using DotCharter.Services.Editing.Improvement;
 
@@ -33,7 +32,7 @@ public sealed record FixChartPreview(IReadOnlyList<FixChartChange> Errors, IRead
     public int Total => ErrorCount + PolishCount;
 
     /// <summary>The status line after Apply: the wording each operation always had when one group ran, a joint one for both.</summary>
-    public string ToStatusMessage(ILocalizationService localization, FixChartGroups groups)
+    public CommandResult ToResult(FixChartGroups groups)
     {
         var (none, one, many) = groups switch
         {
@@ -41,15 +40,16 @@ public sealed record FixChartPreview(IReadOnlyList<FixChartChange> Errors, IRead
             FixChartGroups.Polish => ("Status_ImproveChartNoFixes", "Status_ImproveChartAppliedOne", "Status_ImproveChartApplied"),
             _ => ("Status_FixChartNoChanges", "Status_FixChartAppliedOne", "Status_FixChartApplied")
         };
-        return Total == 0 ? localization[none] : localization.Plural(one, many, Total);
+        return Total == 0 ? CommandResult.NothingToDo(none) : CommandResult.Counted(CommandOutcome.Done, one, many, Total);
     }
 }
 
 /// <summary>
 ///     Runs the two existing operations, unchanged, over a chart: Auto-fix arrangements (Errors), then Improve chart
-///     (Polish), and reads the counts per kind off their results.
+///     (Polish), and reads the counts per kind off their results. With <paramref name="findings" /> the Errors group
+///     ends with every fix the Issues tab offers (<see cref="FindingFixPass" />).
 /// </summary>
-public sealed class FixChartRunner(IArrangementAutoFixService autoFix, IChartImprovementService improvement)
+public sealed class FixChartRunner(IArrangementAutoFixService autoFix, IChartImprovementService improvement, FindingFixPass? findings = null)
 {
     public FixChartPreview Run(ChartProject target, FixChartGroups groups, AppConfig config, double audioLengthMs)
     {
@@ -58,7 +58,9 @@ public sealed class FixChartRunner(IArrangementAutoFixService autoFix, IChartImp
         if (groups.HasFlag(FixChartGroups.Errors))
         {
             var result = new ArrangementFixResult();
+            result.Add("beat map extended", ShowlightFixes.ExtendBeatMapInPlace(target));
             foreach (var arrangement in target.Arrangements) autoFix.Fix(arrangement, result, target);
+            if (findings != null) result.Add(FindingFixPass.Label, findings.Run(target, audioLengthMs));
             errors = [.. result.Changes.Select(c => new FixChartChange(c.Key, c.Value))];
         }
 

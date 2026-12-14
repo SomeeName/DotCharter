@@ -30,8 +30,8 @@ public sealed class GameplaySplitterUiPerfSmokeTests
     public Task TheRun_WithNothingAbove_HasNoSplitter_AndFillsTheHeight() =>
         HeadlessSessionFixture.Dispatch(() => WithShell((window, vm) =>
         {
-            vm.IsGameplayPresentation = true;
-            NarrowWidthLayout.Settle(window);
+            vm.Panels.IsGameplayPresentation = true;
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, "gameplay-nothing-above");
 
             AssertRunFillsTheHeight(window, "entering the run");
@@ -41,11 +41,11 @@ public sealed class GameplaySplitterUiPerfSmokeTests
     public Task TheNotationToggle_BringsTheBandAndItsSplitter_AndTakesThemAway() =>
         HeadlessSessionFixture.Dispatch(() => WithShell((window, vm) =>
         {
-            vm.IsGameplayPresentation = true;
-            NarrowWidthLayout.Settle(window);
+            vm.Panels.IsGameplayPresentation = true;
+            HeadlessSettle.Settle(window);
 
-            vm.IsSheetMusicVisible = true;
-            NarrowWidthLayout.Settle(window);
+            vm.Panels.IsSheetMusicVisible = true;
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, "gameplay-notation-on");
 
             var split = NarrowWidthLayout.Named<Grid>(window, "MainSplitGrid");
@@ -70,7 +70,7 @@ public sealed class GameplaySplitterUiPerfSmokeTests
             window.MouseMove(from.WithY(from.Y + 40));
             window.MouseMove(from.WithY(from.Y + 80));
             window.MouseUp(from.WithY(from.Y + 80), MouseButton.Left);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var grown = band.Bounds.Height - bandBefore;
             NarrowWidthLayout.Report($"notation band {bandBefore:0} -> {band.Bounds.Height:0} px after an 80 px drag");
             Assert.True(Math.Abs(grown - 80) < 8, $"an 80 px drag grew the band by {grown:0} px");
@@ -78,8 +78,8 @@ public sealed class GameplaySplitterUiPerfSmokeTests
             Assert.True(Math.Abs(Top(run, split) - (Top(band, split) + band.Bounds.Height + splitter.Bounds.Height)) < Tolerance,
                 "a gap opened between the band and the run after the drag");
 
-            vm.IsSheetMusicVisible = false;
-            NarrowWidthLayout.Settle(window);
+            vm.Panels.IsSheetMusicVisible = false;
+            HeadlessSettle.Settle(window);
             AssertRunFillsTheHeight(window, "turning the notation off");
         }), CancellationToken.None);
 
@@ -123,11 +123,11 @@ public sealed class GameplaySplitterUiPerfSmokeTests
         }
 
         vm.CommandPalette.Close();
-        vm.IsGameplayPresentation = false;
+        vm.Panels.IsGameplayPresentation = false;
         vm.SelectedMainTabIndex = 0;
-        vm.IsInspectorVisible = true;
-        vm.IsPreviewVisible = true;
-        vm.IsSheetMusicVisible = false;
+        vm.Panels.IsInspectorVisible = true;
+        vm.Panels.IsPreviewVisible = true;
+        vm.Panels.IsSheetMusicVisible = false;
         var previous = (state.ActiveProject, state.ActiveArrangement);
         NarrowWidthLayout.SeedSong(state);
         selection.ClearSelections();
@@ -138,13 +138,13 @@ public sealed class GameplaySplitterUiPerfSmokeTests
         try
         {
             Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             body(window, vm);
         }
         finally
         {
-            vm.IsGameplayPresentation = false;
-            vm.IsSheetMusicVisible = false;
+            vm.Panels.IsGameplayPresentation = false;
+            vm.Panels.IsSheetMusicVisible = false;
             state.ActiveProject = previous.ActiveProject;
             state.ActiveArrangement = previous.ActiveArrangement;
         }

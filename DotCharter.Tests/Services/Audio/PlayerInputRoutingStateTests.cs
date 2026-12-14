@@ -148,12 +148,17 @@ public sealed class PlayerInputRoutingStateTests
         // exactly ONE such call left and it is inside the helper that also
         // replays the routing; the reconfigure and the rebuild both go through
         // that helper.
-        Assert.Equal(1, Occurrences(service, "AttachDspChainsToEngine(engine);"));
+        Assert.Equal(1, Occurrences(service, "AttachDspChainsToEngine(engine)"));
         var helper = Between(service,
-            "private void AttachPerPlayerStateToEngine(JuceAudioEngine engine)", "/// <summary>");
-        Assert.Contains("AttachDspChainsToEngine(engine);", helper);
-        Assert.Contains("WriteRoutingTo(engine,", helper);
-        Assert.Equal(2, Occurrences(service, "AttachPerPlayerStateToEngine(engine);"));
+            "private void RegisterEngineStateReplays()", "AddMasterBusState(");
+        Assert.Contains("AddSeatState(\"DSP tone rigs\", engine => AttachDspChainsToEngine(engine));", helper);
+        Assert.Contains("_inputRouting.ReplayTo(engine)", helper);
+        // …and that replay (Engine/LiveInputRouting) is the shared write.
+        Assert.Contains("WriteRoutingTo(engine,",
+            Between(service, "internal void ReplayTo(JuceAudioEngine engine)", "/// <summary>"));
+        // The reconfigure re-asserts the seat state; the rebuild replays all of it.
+        Assert.Equal(1, Occurrences(service, "_host.ReplaySeatState(engine);"));
+        Assert.Equal(1, Occurrences(service, "_host.ReplayAll(engine);"));
 
         // The engine write itself is ONE method, shared by the rebuild replay
         // above and the live push, so the two can never drift into writing
@@ -161,7 +166,7 @@ public sealed class PlayerInputRoutingStateTests
         // the seat count at all (LiveInputRoutingWiringTests lints that).
         var writer = Between(service,
             "private void WriteRoutingTo(JuceAudioEngine engine, string reason)",
-            "public int ReadPlayerInputCaptureStream(int player,");
+            "internal void SetPlayerInputPitchShift(int player,");
         Assert.Contains("engine.SetPlayerCount(", writer);
         Assert.Contains("engine.SetPlayerInputChannel(player, _playerRouting.Channels[player])", writer);
         Assert.Contains("engine.SetPlayerMonitorGain(player, _playerRouting.MonitorGains[player])", writer);

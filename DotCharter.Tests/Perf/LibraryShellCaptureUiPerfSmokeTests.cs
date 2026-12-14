@@ -52,7 +52,7 @@ public sealed class LibraryShellCaptureUiPerfSmokeTests
             }
 
             vm.CommandPalette.Close();
-            vm.IsGameplayPresentation = false;
+            vm.Panels.IsGameplayPresentation = false;
             vm.SelectedMainTabIndex = 0;
 
             var normal = await Seeded(@"E:\Rocksmith\dlc", SyntheticSongLibrary.Build(400));
@@ -63,8 +63,8 @@ public sealed class LibraryShellCaptureUiPerfSmokeTests
             try
             {
                 Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
-                vm.OpenSongBrowserCommand.Execute(null);
-                NarrowWidthLayout.Settle(window);
+                vm.Navigator.OpenSongBrowserCommand.Execute(null);
+                HeadlessSettle.Settle(window);
 
                 var view = Assert.Single(window.FindControl<Grid>("SongBrowserHost")!.Children.OfType<LibraryView>());
                 var own = Assert.IsType<LibraryScreen>(view.DataContext);
@@ -108,7 +108,7 @@ public sealed class LibraryShellCaptureUiPerfSmokeTests
     private static void Show(LibraryView view, Window window, LibraryScreen screen, string name)
     {
         view.DataContext = screen;
-        NarrowWidthLayout.Settle(window);
+        HeadlessSettle.Settle(window);
         Assert.True(view.Bounds is { Width: > 1, Height: > 1 }, $"{name}: the Library laid out as {view.Bounds}");
         Assert.True(screen.HasSelection, $"{name}: nothing selected - the rail would be empty");
         NarrowWidthLayout.Capture(window, name);

@@ -1,0 +1,133 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3SongDetailView"
+             x:DataType="vm:SongPlacesViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The current Song line's detail. A section: its name (renamed everywhere at once), its places with a jump each,
+         where it starts (typed, or the playhead) and its two deletes. A tone change: the tone it switches to, where it
+         starts, the finding with its setup when the tone is not set up, a jump and its delete. A phrase: its name,
+         where it starts, its I25 finding, a jump and its delete. Every verb is one undo step. -->
+    <StackPanel x:Name="V3SongDetail" Spacing="6" IsVisible="{Binding HasCurrent}">
+        <!-- Name (sections and phrases). -->
+        <Grid x:Name="V3SongNameRow" ColumnDefinitions="64,*" MinHeight="28" IsVisible="{Binding !IsTones}">
+            <TextBlock Text="{localization:Loc InspectorV2_Field_Name}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+            <Panel Grid.Column="1">
+                <TextBox x:Name="V3SongSectionName" Theme="{StaticResource V3Input}" IsVisible="{Binding IsSections}"
+                         Text="{Binding CurrentGroup.EditName, FallbackValue=''}"
+                         AutomationProperties.Name="{localization:Loc InspectorV2_Field_Name}">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding RenameCommand}" />
+                        <KeyBinding Gesture="Escape" Command="{Binding CancelRenameCommand}" />
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <TextBox x:Name="V3SongPhraseName" Theme="{StaticResource V3Input}" IsVisible="{Binding IsPhrases}"
+                         Text="{Binding CurrentPhrase.EditName, FallbackValue=''}"
+                         AutomationProperties.Name="{localization:Loc InspectorV2_Field_Name}">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding RenameCommand}" />
+                        <KeyBinding Gesture="Escape" Command="{Binding CancelRenameCommand}" />
+                    </TextBox.KeyBindings>
+                </TextBox>
+            </Panel>
+        </Grid>
+        <!-- A section's places. -->
+        <StackPanel Spacing="6" IsVisible="{Binding IsSections}">
+            <TextBlock Text="{Binding RenameNote}" IsVisible="{Binding HasRenameNote}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" />
+            <TextBlock Text="{localization:Loc InspectorV3_Song_Places}" Foreground="{DynamicResource V3Muted}" />
+            <ItemsControl x:Name="V3SongPlaces" ItemsSource="{Binding Places}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="6" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SongPlaceRow">
+                        <Border Theme="{StaticResource V3Sub}" Classes="V3Sub" Classes.here="{Binding IsCurrent}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                <TextBlock Text="{Binding OrdinalText}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding RangeText}" FontFamily="{StaticResource FireFontMono}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                                <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="bt g" Content="{localization:Loc InspectorV3_Song_Jump}"
+                                        Command="{Binding $parent[v3view:InspectorV3SongDetailView].((vm:SongPlacesViewModel)DataContext).JumpCommand, FallbackValue={x:Null}}"
+                                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding RangeText}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+        <!-- A tone change: the tone it switches to. Each name is its own button, as wide as its name; they wrap into as many rows as the pane needs. -->
+        <Grid ColumnDefinitions="64,*" MinHeight="28" IsVisible="{Binding IsTones}">
+            <TextBlock Text="{localization:Loc InspectorV3_Song_SwitchTo}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+            <Border Grid.Column="1" Theme="{StaticResource V3Well}" Classes="V3Well" HorizontalAlignment="Stretch">
+                <ItemsControl x:Name="V3SongToneNames" ItemsSource="{Binding ToneChoices}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel ItemSpacing="2" LineSpacing="2" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SongToneChoice">
+                            <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsOn}"
+                                    Command="{Binding $parent[v3view:InspectorV3SongDetailView].((vm:SongPlacesViewModel)DataContext).SwitchToneCommand, FallbackValue={x:Null}}"
+                                    CommandParameter="{Binding Name}" AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding Name}">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="240" Margin="6,0" />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+        </Grid>
+        <!-- Starts at: Enter moves the place to the time typed; To playhead moves it to the playhead (both on the grid).
+             The button goes under the box when a narrow card has no room for both, never cut short. -->
+        <Grid ColumnDefinitions="64,*" ColumnSpacing="8" MinHeight="28" IsVisible="{Binding CanMove}">
+            <TextBlock Text="{localization:Loc InspectorV3_Song_StartsAt}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Top" Margin="0,6,0,0" />
+            <WrapPanel Grid.Column="1" ItemSpacing="8" LineSpacing="6">
+                <TextBox x:Name="V3SongStartsAt" Theme="{StaticResource V3Input}" MinWidth="70" MinHeight="28" Padding="6,0"
+                         FontFamily="{StaticResource FireFontMono}" Text="{Binding StartsAtText}"
+                         BorderBrush="{Binding HasStartsAtError, Converter={x:Static v3view:InspectorV3SongPalette.ErrorLine}}"
+                         AutomationProperties.Name="{localization:Loc InspectorV3_Song_StartsAt}" ToolTip.Tip="{localization:Loc InspectorV3_Song_StartsAtTip}">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding MoveToTypedCommand}" />
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <Button x:Name="V3SongToPlayhead" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV3_Song_ToPlayhead}"
+                        Command="{Binding MoveToPlayheadCommand}" />
+            </WrapPanel>
+        </Grid>
+        <!-- A tone change to a tone this project does not set up. -->
+        <Border Theme="{StaticResource V3BoxCard}" Classes="V3BoxCard" IsVisible="{Binding HasCurrentWarning}">
+            <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                    <Border Theme="{StaticResource V3Tag}" Classes="V3Tag" VerticalAlignment="Top">
+                        <TextBlock Text="D01" FontFamily="{StaticResource FireFontMono}" />
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="{Binding CurrentWarning}" TextWrapping="Wrap" />
+                </Grid>
+                <WrapPanel ItemSpacing="6" LineSpacing="6">
+                    <Button Theme="{StaticResource V3Button}" Classes="bt p" Content="{localization:Loc InspectorV3_Song_SetUpTone}" Command="{Binding SetUpToneCommand}" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+        <!-- A phrase's I25 finding. -->
+        <Panel IsVisible="{Binding HasPhraseFinding}">
+            <v3view:InspectorV3SongFindingView DataContext="{Binding PhraseFinding}" />
+        </Panel>
+        <!-- The verbs. -->
+        <WrapPanel ItemSpacing="6" LineSpacing="6">
+            <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV3_Song_Jump}" IsVisible="{Binding !IsSections}"
+                    Command="{Binding JumpCommand}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt dz" Content="{Binding DeletePlaceLabel}" IsVisible="{Binding IsSections}"
+                    AutomationProperties.Name="{Binding DeletePlaceLabel}" Command="{Binding DeletePlaceCommand}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt dz" Content="{localization:Loc InspectorV3_Song_DeleteSection}" IsVisible="{Binding IsSections}"
+                    Command="{Binding DeleteNameCommand}" ToolTip.Tip="{Binding CurrentGroup.DeleteTip, FallbackValue=''}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt dz" Content="{localization:Loc InspectorV3_Song_DeleteChange}" IsVisible="{Binding CanDeleteChange}"
+                    Command="{Binding DeleteChangeCommand}" />
+            <Button Theme="{StaticResource V3Button}" Classes="bt dz" Content="{localization:Loc InspectorV3_Song_DeletePhrase}" IsVisible="{Binding IsPhrases}"
+                    Command="{Binding DeleteNameCommand}" ToolTip.Tip="{Binding CurrentPhrase.DeleteTip, FallbackValue=''}" />
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

@@ -21,6 +21,9 @@ public sealed class MarkerOccurrenceRow(string label, double timeMs) : IMarkerOc
 {
     public string Label { get; } = label;
     public double TimeMs { get; } = timeMs;
+
+    /// <summary>The arrangement's starting tone, not a tone change (a Tones row only).</summary>
+    public bool IsStart { get; init; }
 }
 
 /// <summary>One name: its places, its inline rename and what is wrong with it.</summary>
@@ -255,7 +258,7 @@ public sealed partial class MarkerGroupsViewModel : ViewModelBase, IMarkerGroups
                 ? loc["Inspector_Tones_StartOccurrence"]
                 : MarkerOccurrenceLabel.Format(loc, ++ordinal, project.Beats, place.TimeMs);
             if (several) label += " · " + string.Join(", ", place.Arrangements);
-            return new MarkerOccurrenceRow(label, place.TimeMs);
+            return new MarkerOccurrenceRow(label, place.TimeMs) { IsStart = place.IsStart };
         }).ToList();
 
         var count = occurrences.Count;
@@ -277,7 +280,7 @@ public sealed partial class MarkerGroupsViewModel : ViewModelBase, IMarkerGroups
         if (row is not { IsRenameDirty: true } || project == null) return;
         var oldName = row.Name;
         var newName = row.EditName.Trim();
-        IChartAction action;
+        IChartAction? action;
         if (_kind == MarkerKind.Tone)
         {
             // ONE verb renames the key in all five places it is stored, or refuses with the
@@ -295,12 +298,12 @@ public sealed partial class MarkerGroupsViewModel : ViewModelBase, IMarkerGroups
         }
         else
         {
-            var events = project.Arrangements.SelectMany(a => a.EventPoints).Where(e => e.Section == oldName).ToList();
-            action = new RenameStringFieldAction<EventPoint>(events, (e, v) => e.Section = v, oldName, newName);
+            // The same edit a chart-steps proposal's renameSection makes.
+            action = SectionMarkerEdits.Rename(project, oldName, newName);
         }
 
         if (_filterName == oldName) _filterName = newName;
-        if (!action.HasEffect || !_history.Do(action)) return;
+        if (action is not { HasEffect: true } || !_history.Do(action)) return;
         _logger.Info(AppLogCategory.Project, $"Renamed {_kind} '{oldName}' -> '{newName}'.");
         Refresh();
         StatusLine = _localization.Format("Inspector_Markers_Renamed", oldName, newName);
@@ -316,32 +319,17 @@ public sealed partial class MarkerGroupsViewModel : ViewModelBase, IMarkerGroups
         var project = _project();
         if (row == null || project == null) return;
         var name = row.Name;
-        var parts = new List<IChartAction>();
-        if (_kind == MarkerKind.Tone)
-        {
-            // The definition, the slots and the declared names go with the changes.
-            if (ToneKeyEdits.BuildDelete(project, name) is { } delete) parts.Add(delete);
-        }
-        else
-        {
-            foreach (var arrangement in project.Arrangements) AddSectionDelete(parts, arrangement, name);
-        }
-
-        var action = new CompositeAction(parts) { LabelKey = "History_Delete" };
-        if (!action.HasEffect || !_history.Do(action)) return;
+        // Tones: the definition, the slots and the declared names go with the changes. Sections: the same
+        // edit a chart-steps proposal's deleteSection makes.
+        var action = _kind != MarkerKind.Tone
+            ? SectionMarkerEdits.Delete(project, name)
+            : ToneKeyEdits.BuildDelete(project, name) is { } delete
+                ? new CompositeAction([delete]) { LabelKey = "History_Delete" }
+                : null;
+        if (action is not { HasEffect: true } || !_history.Do(action)) return;
         _logger.Info(AppLogCategory.Project, $"Bulk-deleted {_kind} '{name}'.");
         Refresh();
         StatusLine = _localization.Format("Inspector_Markers_Deleted", name);
-    }
-
-    /// <summary>A marker whose only payload is the section goes; one that also carries a phrase keeps it.</summary>
-    private static void AddSectionDelete(List<IChartAction> parts, Arrangement arrangement, string name)
-    {
-        var remove = arrangement.EventPoints.Where(ev => ev.Section == name && string.IsNullOrEmpty(ev.Phrase)).ToList();
-        var clear = arrangement.EventPoints.Where(ev => ev.Section == name && !string.IsNullOrEmpty(ev.Phrase)).ToList();
-        if (remove.Count > 0) parts.Add(new RemoveEventPointsAction(arrangement.EventPoints, remove));
-        if (clear.Count > 0)
-            parts.Add(new RenameStringFieldAction<EventPoint>(clear, (e, v) => e.Section = v, name, string.Empty));
     }
 
     [RelayCommand]

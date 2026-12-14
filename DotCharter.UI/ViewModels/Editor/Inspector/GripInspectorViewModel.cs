@@ -9,8 +9,10 @@ namespace DotCharter.UI.ViewModels.Editor.Inspector;
 /// <summary>
 ///     The Note tab's Shape page (inspector design D): one row per string with the chord's fret
 ///     ("Note"), the hand shape's grip fret ("Grip"), its ghost toggle and its finger, beside a fretboard.
-///     Every edit is a DRAFT until Save. A grip edit writes hand shapes only and never adds a note;
-///     a Note edit re-frets a note the chord already has. Its targets follow the footer's Apply-to rung
+///     Every edit is a DRAFT until Save. A Grip cell edit writes hand shapes only and never adds a note; a board
+///     click on a struck string moves the note and the grip together;
+///     the Note column is what the opening strikes (a chord or a single note): typing re-frets or adds a note
+///     there and clearing removes one (<see cref="GripOpenings" />). Its targets follow the footer's Apply-to rung
 ///     (<see cref="ChordTemplateEditorViewModel.ApplyRung" />), resolved by <see cref="GripInspectorTargets" />.
 ///     Exposed as <c>InspectorViewModel.GripInspector</c>; idle unless the Shape section is on screen.
 /// </summary>
@@ -28,6 +30,7 @@ public sealed partial class GripInspectorViewModel : ViewModelBase, IDisposable
     private readonly Dictionary<ChartLevel, Func<HandShape, ChordTemplate, int>> _openingMasks = [];
     private GripInspectorDraft _draft = new();
     private GripInspectorTargets _targets = new([], []);
+    private IReadOnlyList<GripOpening> _openings = [];
     private Arrangement? _arrangement;
     private ChartLevel? _level;
     private HandShape? _selectedShape;
@@ -62,6 +65,9 @@ public sealed partial class GripInspectorViewModel : ViewModelBase, IDisposable
     }
 
     public IReadOnlyList<string> Scopes { get; }
+
+    /// <summary>The <see cref="ScopeIndex" /> of <paramref name="rung" />.</summary>
+    internal static int ScopeOf(ChordApplyRung rung) => Math.Max(0, Array.IndexOf(ScopeOrder, rung));
     public bool IsActive => _sections.IsShape;
     public bool IsAvailable => _shape != null || _chord != null;
     public bool CanEditGrip => _targets.Shapes.Count > 0;
@@ -91,7 +97,12 @@ public sealed partial class GripInspectorViewModel : ViewModelBase, IDisposable
     public string RebindWarning => HasRebindWarning
         ? _loc.Plural("GripInspector_RebindOne", "GripInspector_Rebind", RebindCount)
         : _loc["Inspector_Grip_NoRebind"];
-    public bool HasDraft => _draft.HasGripEdits || _draft.ChordFrets.Count > 0;
+    public bool HasDraft => _draft.HasGripEdits || _draft.HasNoteEdits;
+
+    /// <summary>One line naming the strings where the opening strikes another fret than the grip holds; empty when
+    ///     they agree. A board click moves both, so this shows a split left by the Grip or Note column alone.</summary>
+    public string GripNoteMismatch { get; private set; } = "";
+    public bool HasGripNoteMismatch => GripNoteMismatch.Length > 0;
     public bool CanName => CanEditGrip && NoName != true;
     public bool CanEditPin => CanEditGrip && _grips.All(g => g.GhostMask == 0);
     public string NamePlaceholder { get; private set; } = "";
@@ -219,7 +230,13 @@ public sealed partial class GripInspectorViewModel : ViewModelBase, IDisposable
     // Typing coalesces: one pass per burst, at Background priority (CoalescedFilterPass).
     partial void OnQueryChanged(string value) => NameOffersPass.Request();
 
-    internal void Sync(bool chartChanged = false)
+    /// <summary>
+    ///     Reads the selection now, even while another Classic section shows and this page idles: Inspector v2
+    ///     writes a chord's frets, fingers and ghosts through this page whichever section was last picked.
+    /// </summary>
+    internal void SyncForEdit() => Sync(force: true);
+
+    internal void Sync(bool chartChanged = false, bool force = false)
     {
         var level = _editor.ActiveLevel;
         var arrangement = _editor.ActiveArrangement;
@@ -231,7 +248,7 @@ public sealed partial class GripInspectorViewModel : ViewModelBase, IDisposable
             _draft = new GripInspectorDraft();
             ClearIdenticalShapes();
         }
-        if (!IsActive)
+        if (!IsActive && !force)
         {
             // Idle while another section shows: the next show re-syncs from scratch.
             _selectionVersion = -1;
@@ -248,8 +265,7 @@ public sealed partial class GripInspectorViewModel : ViewModelBase, IDisposable
         _arrangement = arrangement;
         _chord = level == null ? null : selection.SelectedChords.FirstOrDefault(level.Chords.Contains);
         _selectedShape = level == null ? null : selection.SelectedHandShapes.FirstOrDefault(level.HandShapes.Contains);
-        if (_chord == null && _selectedShape != null)
-            _chord = level!.Chords.Where(c => _selectedShape.Covers(c.Position)).MinBy(c => c.Position);
+        if (_chord == null && _selectedShape != null) _chord = GripOpenings.OpeningChord(level!, _selectedShape);
         ResolvePrimaryShape();
         OnPropertyChanged(nameof(IsAvailable));
         TuningNames = TuningDisplayNames.For(arrangement) ?? [];
@@ -277,6 +293,7 @@ public sealed partial class GripInspectorViewModel : ViewModelBase, IDisposable
         _targets = _arrangement == null || _level == null || !IsAvailable ? new([], []) :
             GripInspectorTargets.Resolve(_arrangement, _level, _shape, _chord,
                 _editor.Selection.SelectedHandShapes, _editor.Selection.SelectedChords, Scope);
+        _openings = GripOpenings.Resolve(_targets);
         var chords = _loc.Plural("ChordTemplate_Reach_ChordsOne", "ChordTemplate_Reach_Chords", _targets.Chords.Count);
         var shapes = _loc.Plural("ChordTemplate_Reach_HandShapesOne", "ChordTemplate_Reach_HandShapes", _targets.Shapes.Count);
         TargetCount = $"{chords} · {shapes}";
@@ -310,7 +327,7 @@ public sealed partial class GripInspectorViewModel : ViewModelBase, IDisposable
     {
         _grips = _targets.Shapes.Select(ProjectGrip).ToArray();
         FretboardTemplate = _shape != null && _level != null ? ProjectGrip(new(_level, _shape)) : new();
-        FretboardChord = _chord == null ? null : GripEdit.Refret(_chord, _draft.ChordFrets) ?? _chord;
+        FretboardChord = OpeningChord();
         MutedStrings = FretboardChord?.ChordNotes.Where(n => n.Mute == MuteType.Full)
             .Select(n => n.StringIndex).ToArray() ?? [];
         BoardNotes = new Chord
@@ -323,14 +340,31 @@ public sealed partial class GripInspectorViewModel : ViewModelBase, IDisposable
         NamePlaceholder = _grips.Select(g => g.Name).Distinct().Skip(1).Any() ? _loc["GripInspector_Mixed"] : "";
         GripSummary = DisplayTemplate(FretboardTemplate);
         RefreshRows();
+        var differ = Rows.Where(row => row.NoteDiffersFromGrip).Select(row => row.Label).ToArray();
+        GripNoteMismatch = differ.Length == 0 ? "" : _loc.Format("Inspector_Grip_NoteGripDiffer", string.Join(", ", differ));
         MixedFingers = Rows.Where(row => row.MixedFingerCaption != null).ToDictionary(row => row.StringIndex, row => row.MixedFingerCaption!);
         RefreshNameOffers();
         RefreshDoubleStopPair();
         Notify(nameof(FretboardTemplate), nameof(FretboardChord), nameof(BoardNotes), nameof(MutedStrings), nameof(MixedFingers), nameof(HasRebindWarning),
-            nameof(RebindCount), nameof(RebindWarning), nameof(GripSummary),
+            nameof(RebindCount), nameof(RebindWarning), nameof(GripSummary), nameof(GripNoteMismatch), nameof(HasGripNoteMismatch),
             nameof(ChordNameText), nameof(NamePlaceholder), nameof(Arpeggio), nameof(DoubleStop), nameof(NoName),
             nameof(Fingerless), nameof(IsPinned), nameof(CanName), nameof(CanEditPin), nameof(HasDraft));
         SaveFingeringCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>
+    ///     The primary opening as the draft leaves it: the chord, or the shape's single note written as a chord so the
+    ///     board and the name lists read it the same way.
+    /// </summary>
+    private Chord? OpeningChord()
+    {
+        if (_chord != null) return GripOpenings.Reshape(_chord, _draft) ?? _chord;
+        var opening = _openings.FirstOrDefault(o => o.Chord == null && ReferenceEquals(o.Level, _level) && _shape?.Covers(o.Position) == true);
+        if (opening == null) return null;
+        var chord = new Chord { Position = opening.Position };
+        foreach (var sound in GripOpenings.Project(opening, _draft))
+            chord.ChordNotes.Add(new ChordNote { StringIndex = sound.StringIndex, Fret = sound.Fret, Mute = sound.Muted ? MuteType.Full : MuteType.None });
+        return chord;
     }
 
     /// <summary>Every template entry shows its name AND its frets.</summary>
@@ -371,7 +405,7 @@ public sealed partial class GripInspectorViewModel : ViewModelBase, IDisposable
         IReadOnlyDictionary<int, int> frets = FretboardTemplate.Frets.Count > 0
             ? FretboardTemplate.Frets
             : struck.GroupBy(n => n.StringIndex).ToDictionary(g => g.Key, g => g.First().Fret);
-        var offers = NewChordNames.Offers(arrangement, frets, NewChordNames.NamingFor(arrangement)).ToArray();
+        var offers = NewChordNames.Offers(arrangement, frets, NewChordNames.NamingFor(_editor.ChordNaming, arrangement)).ToArray();
         SuggestedNames = offers.Where(n => !string.IsNullOrWhiteSpace(n))
             .Select(n => new GripNameSuggestion(n, _loc.Format("Inspector_Grip_UseName", n))).ToArray();
         KnownNames = offers.Concat(arrangement.ChordTemplates.Select(t => t.Name)).Where(n => !string.IsNullOrWhiteSpace(n))
@@ -424,17 +458,35 @@ public sealed partial class GripInspectorViewModel : ViewModelBase, IDisposable
             OnPropertyChanged(nameof(Rows));
         }
 
+        var projected = _openings.Select(o => GripOpenings.Project(o, _draft)).ToArray();
         foreach (var row in Rows)
         {
             var index = row.StringIndex;
-            var frets = _targets.Chords.Select(t =>
-            {
-                var note = t.Chord.ChordNotes.FirstOrDefault(n => n.StringIndex == index);
-                return note == null || note.Mute == MuteType.Full ? (int?)null : _draft.ChordFrets.GetValueOrDefault(index, note.Fret);
-            }).Distinct().ToArray();
-            row.Update(frets, _grips, _arrangement, ChordFingers(index));
+            var frets = projected.Select(sounds => sounds.Where(s => s.StringIndex == index)
+                .Select(s => (int?)s.Fret).FirstOrDefault()).Distinct().ToArray();
+            var cell = NoteCell(index, projected);
+            row.Update(frets, _grips, _arrangement, ChordFingers(index), cell, _loc[NoteTipKey(cell)]);
         }
     }
+
+    private GripNoteCell NoteCell(int index, GripSound[][] projected)
+    {
+        if (projected.Length == 0) return GripNoteCell.NoOpening;
+        if (!Mask.Includes(index)) return GripNoteCell.Masked;
+        var held = projected.Where(sounds => sounds.Any(s => s.StringIndex == index)).ToArray();
+        if (held.Length == 0) return GripNoteCell.Edit;
+        if (held.Any(sounds => !CanDropNote(sounds, index))) return GripNoteCell.LastNote;
+        return held.All(sounds => sounds.First(s => s.StringIndex == index).Muted) ? GripNoteCell.Muted : GripNoteCell.Edit;
+    }
+
+    private static string NoteTipKey(GripNoteCell cell) => cell switch
+    {
+        GripNoteCell.NoOpening => "Inspector_Grip_NoteTip_NoOpening",
+        GripNoteCell.Masked => "Inspector_Grip_NoteTip_Masked",
+        GripNoteCell.Muted => "Inspector_Grip_NoteTip_Muted",
+        GripNoteCell.LastNote => "Inspector_Grip_NoteTip_LastNote",
+        _ => "Inspector_Grip_NoteTip"
+    };
 
     /// <summary>
     ///     The fingers the target chords' OWN templates state on <paramref name="index" /> — what rule E04 judges.

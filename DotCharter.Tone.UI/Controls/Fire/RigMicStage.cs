@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 
 namespace DotCharter.Tone.UI.Controls.Fire;
 

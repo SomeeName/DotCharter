@@ -43,7 +43,7 @@ public sealed partial class ExportReadinessViewModel : ViewModelBase
         TransportViewModel transport,
         ChartEditorViewModel chartEditor,
         ILocalizationService localization,
-        IChartMaintenanceService maintenance,
+        IExportFixMaintenance maintenance,
         IDialogs dialogs,
         IAppLogger logger,
         ChartQualityReporter reporter,

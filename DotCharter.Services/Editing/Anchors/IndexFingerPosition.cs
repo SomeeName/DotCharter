@@ -99,11 +99,28 @@ public static class IndexFingerPosition
     }
 
     /// <summary>
-    ///     True when <paramref name="anchor" /> contradicts the fingering — the
-    ///     exact condition rule E04 reports.
+    ///     True when <paramref name="anchor" /> contradicts the fingering at its
+    ///     width — the exact condition rule E04 reports.
     /// </summary>
     public static bool Disagrees(ChordTemplate? template, FretAnchor? anchor, int capo = 0) =>
-        anchor != null && Find(template, capo) is { } index && !index.Allows(anchor.Fret);
+        anchor != null && Find(template, capo) is { } index && !index.Allows(anchor);
+
+    /// <summary>
+    ///     How many frets past its own fret an anchor lets the index finger sit:
+    ///     <c>width − 4</c>, never below 0.
+    ///     <para>
+    ///         Rocksmith's finger for a fret is
+    ///         <c>clamp(1 + (fret − anchor.fret) − (anchor.width − 4), 1, 4)</c>
+    ///         (DLC Builder's checker), so every fret from the anchor's own up to
+    ///         <c>fret + width − 4</c> comes out as finger 1: a 5-wide anchor on
+    ///         fret 3 shows frets 3 and 4 as the index, 5 as the middle finger, 6
+    ///         as the ring finger and 7 as the little finger. Widths under 4 are
+    ///         left as 4 here (no index reach below the anchor).
+    ///         Source and corpus check:
+    ///         <c>docs/agents/services/editing-invariants/anchors-and-capo.md</c>.
+    ///     </para>
+    /// </summary>
+    public static int Stretch(FretAnchor anchor) => Math.Max(0, anchor.Width - 4);
 }
 
 /// <summary>
@@ -121,6 +138,34 @@ public readonly record struct IndexFret(int Fret, int Highest, int FromFinger, i
 
     /// <summary>True when an anchor on <paramref name="anchorFret" /> agrees.</summary>
     public bool Allows(int anchorFret) => anchorFret >= Fret && anchorFret <= Highest;
+
+    /// <summary>
+    ///     True when <paramref name="anchor" /> agrees at its WIDTH. An
+    ///     authored finger 1 must sit on the anchor's own fret, as in EOF. An
+    ///     inferred index agrees when its frets meet the frets the anchor shows
+    ///     as finger 1, from its fret to <c>fret + width − 4</c>
+    ///     (<see cref="IndexFingerPosition.Stretch" />). A width of 4 or less is
+    ///     exactly <see cref="Allows(int)" /> on the anchor's fret.
+    /// </summary>
+    public bool Allows(FretAnchor anchor)
+    {
+        ArgumentNullException.ThrowIfNull(anchor);
+        if (!Inferred) return Allows(anchor.Fret);
+        return anchor.Fret <= Highest && anchor.Fret + IndexFingerPosition.Stretch(anchor) >= Fret;
+    }
+
+    /// <summary>
+    ///     The narrowest width that makes <paramref name="anchor" /> agree on its
+    ///     own fret, when that is WIDER than it is now; null when widening cannot
+    ///     help (an authored finger 1, or an index at or below the anchor's fret).
+    /// </summary>
+    public int? WidthReaching(FretAnchor anchor)
+    {
+        ArgumentNullException.ThrowIfNull(anchor);
+        if (!Inferred || Fret <= anchor.Fret) return null;
+        var width = 4 + (Fret - anchor.Fret);
+        return width > anchor.Width ? width : null;
+    }
 
     /// <summary>The agreeing fret nearest <paramref name="anchorFret" /> — the
     ///     smallest move that ends the disagreement.</summary>

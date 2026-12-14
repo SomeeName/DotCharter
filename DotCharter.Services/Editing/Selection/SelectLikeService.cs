@@ -221,10 +221,14 @@ public class SelectLikeService : ISelectLikeService
         if (candidate.VibratoStrength != template.VibratoStrength) return false;
         if (candidate.Tremolo != template.Tremolo) return false;
         if (candidate.Accent != template.Accent) return false;
+        if (candidate.Staccato != template.Staccato) return false;
+        if (candidate.SlideIn != template.SlideIn || candidate.SlideInFret != template.SlideInFret) return false;
+        if (candidate.LeftHandTap != template.LeftHandTap) return false;
         if (candidate.LinkNext != template.LinkNext) return false;
         if (candidate.PassOtherNotes != template.PassOtherNotes) return false;
         if (candidate.Ignore != template.Ignore) return false;
         if (candidate.UnpitchedSlide != template.UnpitchedSlide) return false;
+        if (candidate.PickScrape != template.PickScrape) return false;
         if (candidate.SlideTo.HasValue != template.SlideTo.HasValue) return false;
         if (candidate.BendValues.Count != template.BendValues.Count) return false;
         for (var i = 0; i < template.BendValues.Count; i++)

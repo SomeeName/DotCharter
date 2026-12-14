@@ -1,4 +1,4 @@
-// The exit path: the IsExiting flag, the hard TerminateNow shutdown, the clean
+// The exit path, a static class beside App (not an App partial): the IsExiting flag, the hard TerminateNow shutdown, the clean
 // out-of-process-VST shutdown and its pinned teardown order, and the two kernel32
 // imports they terminate the process with.
 
@@ -8,7 +8,7 @@ using DotCharter.Services.Infrastructure.Recovery;
 
 namespace DotCharter.UI;
 
-public partial class App
+internal static class AppShutdown
 {
     // Set as the very first thing on the X-close / Exit path. Used by
     // MainWindow and other shutdown sites to short-circuit destructive
@@ -32,29 +32,29 @@ public partial class App
         IsExiting = true;
         // The close guard already saved or explicitly discarded the open work.
         // Dispose never runs here, so clear recovery evidence before flushing logs.
-        try { (Services?.GetService<ICrashRecoveryService>())?.NotifyCleanShutdown(); }
+        try { (App.Services?.GetService<ICrashRecoveryService>())?.NotifyCleanShutdown(); }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Shutdown] Recovery clear failed: {ex.Message}"); }
         // A click level saves once its slider rests; hand a waiting one to the
         // config now, before the config flush below writes it out.
-        SaveWaitingClickLevels(_transport, Services?.GetService<IAppLogger>());
+        SaveWaitingClickLevels(Transport, App.Services?.GetService<IAppLogger>());
         // Config saves are COALESCED (JsonConfigurationService arms a debounced
         // background write instead of paying fsync on the UI thread), and this
         // path TerminateProcess-es — so without this line every setting changed
         // inside the last debounce window dies with the process. Same reason as
         // the usage flush below: Dispose never runs here.
-        try { (Services?.GetService<IConfigurationService>())?.Flush(); }
+        try { (App.Services?.GetService<IConfigurationService>())?.Flush(); }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Shutdown] Config flush failed: {ex.Message}"); }
         // The chart synth's instrument picks save on their own queue; a pick
         // made just before closing would die with the process.
-        FlushChartSynthInstruments(_chartSynthInstruments, Services?.GetService<IAppLogger>());
+        FlushChartSynthInstruments(ChartSynthInstruments, App.Services?.GetService<IAppLogger>());
         // Dispose never runs on this path. Drain the save queue while leaving
         // in-process VST instances alone.
-        try { (Services?.GetService<DotCharter.Services.Session.IProjectSessionService>())?.DrainSaveCompanions(); }
-        catch (Exception ex) { Services?.GetService<IAppLogger>()?.Warning(AppLogCategory.Project, "Shutdown: save companions could not be drained.", ex); }
-        try { (Services?.GetService<IAppLogger>())?.Flush(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Shutdown] Flush failed: {ex.Message}"); }
+        try { (App.Services?.GetService<DotCharter.Services.Session.IProjectSessionService>())?.DrainSaveCompanions(); }
+        catch (Exception ex) { App.Services?.GetService<IAppLogger>()?.Warning(AppLogCategory.Project, "Shutdown: save companions could not be drained.", ex); }
+        try { (App.Services?.GetService<IAppLogger>())?.Flush(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Shutdown] Flush failed: {ex.Message}"); }
         // This path TERMINATES the process, so it is the only place the session's
         // usage counts can still reach disk — Dispose never runs.
-        try { (Services?.GetService<IUsageTracker>())?.Flush(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Shutdown] Usage flush failed: {ex.Message}"); }
+        try { (App.Services?.GetService<IUsageTracker>())?.Flush(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Shutdown] Usage flush failed: {ex.Message}"); }
         try { TerminateProcess(GetCurrentProcess(), 0); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Shutdown] TerminateProcess failed: {ex.Message}"); }
         // If TerminateProcess somehow fails (e.g. when we run inside the
         // test harness with elevated security), fall back to Environment.Exit.
@@ -66,7 +66,7 @@ public partial class App
     /// <summary>The chart synth's instrument coordinator once it has STARTED: the
     /// exit paths flush its queued saves and never construct it just to
     /// flush, so this is null when it never ran.</summary>
-    private static DotCharter.Services.Audio.ChartSynth.ChartSynthInstrumentCoordinator? _chartSynthInstruments;
+    internal static DotCharter.Services.Audio.ChartSynth.ChartSynthInstrumentCoordinator? ChartSynthInstruments { get; set; }
 
     /// <summary>How long an exit path waits for queued instrument saves: a bound,
     /// because a stuck disk must not hold the closing window open.</summary>
@@ -94,7 +94,7 @@ public partial class App
     }
     /// <summary>The transport view model once startup has built it, so the exit
     /// paths can save a click level still waiting on its slider.</summary>
-    private static ViewModels.Editor.TransportViewModel? _transport;
+    internal static ViewModels.Editor.TransportViewModel? Transport { get; set; }
 
     /// <summary>Disposes the transport's click levels, which saves a waiting level to
     /// the config; the caller flushes the config right after. The container is never
@@ -119,7 +119,7 @@ public partial class App
     {
         try
         {
-            var audio = Services?.GetService<IAudioPlaybackService>();
+            var audio = App.Services?.GetService<IAudioPlaybackService>();
             if (audio is not { SupportsCleanShutdown: true }) return false;
             Interlocked.Exchange(ref _cleanShutdown, 1);
             IsExiting = true;
@@ -132,7 +132,7 @@ public partial class App
         }
     }
 
-    private void ShutdownServices()
+    internal static void ShutdownServices(IDisposable? container)
     {
         if (Interlocked.CompareExchange(ref _cleanShutdown, 0, 0) == 1)
         {
@@ -146,20 +146,32 @@ public partial class App
             IsExiting = true;
             // Resolve everything BEFORE the container goes away — GetService on
             // a disposed ServiceProvider throws ObjectDisposedException.
-            var logger = Services?.GetService<IAppLogger>();
-            var config = Services?.GetService<IConfigurationService>();
-            var instruments = _chartSynthInstruments;
-            var transport = _transport;
-            RunCleanShutdown(
+            var logger = App.Services?.GetService<IAppLogger>();
+            var config = App.Services?.GetService<IConfigurationService>();
+            var aiApps = App.Services?.GetService<DotCharter.Services.Online.AiApps.IAiAppServer>();
+            var instruments = ChartSynthInstruments;
+            var transport = Transport;
+            var steps = new Diagnostics.ShutdownStepLog(
+                () => Environment.TickCount64, line => logger?.Info(AppLogCategory.Application, line));
+            var watchdog = Platform.ExitWatchdogHost.Start(logger, steps);
+            var end = RunCleanShutdown(
+                () => DotCharter.Services.Online.AiApps.AiAppServerSetting.ReleaseForShutdown(aiApps, TimeSpan.FromSeconds(2)),
                 () =>
                 {
                     SaveWaitingClickLevels(transport, logger);
                     config?.Flush();
                     FlushChartSynthInstruments(instruments, logger);
                 },
-                Services?.GetService<IAudioPlaybackService>(),
+                App.Services?.GetService<IAudioPlaybackService>(),
                 () => logger?.Flush(),
-                _serviceProvider);
+                container,
+                steps);
+            watchdog.MarkShutdownFinished(Environment.TickCount64);
+            // A native call is stuck in the driver and the rest of the exit can
+            // wait on it for good: leave the way the legacy path does.
+            if (end != CleanShutdownEnd.NativeCallLeftRunning) return;
+            Interlocked.Exchange(ref _terminateOnce, 0);
+            TerminateNow();
             return;
         }
 
@@ -168,6 +180,17 @@ public partial class App
         // MainWindow.OnClosing has already requested termination — this is
         // just a defence in depth.
         TerminateNow();
+    }
+
+    /// <summary>How <see cref="RunCleanShutdown" /> ended.</summary>
+    internal enum CleanShutdownEnd
+    {
+        /// <summary>Every step ran, the container included.</summary>
+        Finished,
+
+        /// <summary>The audio teardown gave up on a native call still running in the driver, so
+        /// the container was left alone and the caller must end the process hard.</summary>
+        NativeCallLeftRunning,
     }
 
     /// <summary>
@@ -181,95 +204,60 @@ public partial class App
     /// <c>TerminateProcess</c>es while in-proc VST3 plugins are still loaded,
     /// and running managed teardown there is precisely the access-violation
     /// class <see cref="TerminateNow" /> exists to dodge
-    /// (<c>MainWindow.OnClosing</c> calls it deliberately). On the clean path
-    /// there is no third-party plugin code in-process and the process leaves
-    /// through the normal CRT path — where, until now, the container was NEVER
-    /// disposed: <c>_serviceProvider</c> was assigned in
-    /// <c>OnFrameworkInitializationCompleted</c> and read nowhere. What
-    /// silently never ran: <c>SqliteLibraryIndex</c>'s connection (leaving
-    /// <c>-wal</c>/<c>-shm</c> files and an uncheckpointed last transaction
-    /// beside the index DB), the LAN update/scoreboard sockets (closed by the
-    /// OS rather than by a graceful shutdown packet), the ONNX / native stem
-    /// separators' GPU handles, and a fully-implemented
-    /// <c>StatusBarViewModel.Dispose()</c> that stops a 1 Hz timer, unhooks the
-    /// 250 Hz <c>PositionChanged</c> and frees the cached avatar bitmaps.
+    /// (<c>MainWindow.OnClosing</c> calls it deliberately).
     ///
     /// Why this order:
-    /// 0. **Config flush first.** Config saves are COALESCED — a
+    /// 0. **AI apps pipe first.** A closing DotCharter that still holds the
+    ///    pipe makes every new window report that another DotCharter serves AI
+    ///    apps, and AI apps hang on it. Nothing later in this list may keep it.
+    /// 1. **Config flush.** Config saves are COALESCED — a
     ///    <c>SaveAppConfig</c> only arms a debounced background write — so
     ///    anything the user changed in the last quarter second is still in
     ///    memory. It runs ahead of the audio teardown because that is the step
-    ///    most likely to be slow or to throw, and a lost setting is a bug the
-    ///    user sees on the next launch.
-    /// 1. **Audio second.** Disposing it quits the sandbox child, disarms the
-    ///    bridge and destroys the JUCE engine. The container disposes its
-    ///    singletons in REVERSE registration order, and the audio service's
-    ///    ordering against <c>IDspChainService</c> is load-bearing — it should
-    ///    not depend on where the two happen to sit in
-    ///    <c>ConfigureServices</c>.
-    /// 2. **Flush second.** Everything logged up to here reaches disk even if
+    ///    most likely to be slow or to throw.
+    /// 2. **Audio.** Disposing it quits the sandbox child, disarms the
+    ///    bridge and destroys the JUCE engine. Its ordering against
+    ///    <c>IDspChainService</c> is load-bearing and should not depend on
+    ///    where the two happen to sit in <c>ConfigureServices</c>. When it
+    ///    reports a native call still stuck in the driver
+    ///    (<see cref="DotCharter.Tone.Audio.Abstractions.INativeTeardownOutcome" />),
+    ///    the container is skipped: its later disposals can wait on that call for
+    ///    good, which once left a closed DotCharter running for good.
+    /// 3. **Log flush.** Everything logged up to here reaches disk even if
     ///    a service throws on the way out.
-    /// 3. **Container last.** <c>AppLogger</c> is one of its singletons and its
+    /// 4. **Container last.** <c>AppLogger</c> is one of its singletons and its
     ///    <c>Dispose</c> drains whatever the teardown itself logs.
     ///
-    /// Every step is independently guarded: one service throwing must not cost
-    /// the others their teardown.
+    /// Every step is independently guarded and timed (<see cref="Diagnostics.ShutdownStepLog" />):
+    /// one service throwing must not cost the others their teardown.
     /// </summary>
-    internal static void RunCleanShutdown(
-        Action? flushConfig, IDisposable? audio, Action? flushLog, IDisposable? container)
+    internal static CleanShutdownEnd RunCleanShutdown(
+        Action? releaseAiApps, Action? flushConfig, IDisposable? audio, Action? flushLog, IDisposable? container,
+        Diagnostics.ShutdownStepLog? steps = null)
     {
-        try { flushConfig?.Invoke(); }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Shutdown] Config flush failed: {ex.Message}"); }
+        steps ??= new Diagnostics.ShutdownStepLog(() => Environment.TickCount64, null);
+        steps.Run("release AI apps", () => releaseAiApps?.Invoke());
+        steps.Run("flush config", () => flushConfig?.Invoke());
+        steps.Run("dispose audio", () => audio?.Dispose());
+        var nativeLeftRunning = audio is DotCharter.Tone.Audio.Abstractions.INativeTeardownOutcome
+        {
+            TeardownLeftNativeCallRunning: true
+        };
+        steps.Run("flush log", () => flushLog?.Invoke());
+        if (nativeLeftRunning) return CleanShutdownEnd.NativeCallLeftRunning;
 
-        try { audio?.Dispose(); }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Shutdown] Audio dispose failed: {ex.Message}"); }
-
-        try { flushLog?.Invoke(); }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Shutdown] Flush failed: {ex.Message}"); }
-
+        // The container disposes the logger, so this step's line cannot be written after it;
+        // the exit watchdog still sees it as the running step if it never returns.
+        steps.Begin("dispose container");
         try { container?.Dispose(); }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[Shutdown] Container dispose failed: {ex.Message}"); }
-    }
-
-    /// <summary>
-    /// What <see cref="OnFrameworkInitializationCompleted"/> hooked into
-    /// PROCESS-wide state (AppDomain / TaskScheduler events, the console
-    /// writers, <c>ChartTheme.ThemeChanged</c>), as the actions that undo it.
-    /// </summary>
-    private readonly List<Action> _processWideUnhooks = [];
-
-    /// <summary>
-    /// Releases this App instance for a host that builds MORE THAN ONE App per
-    /// process: undoes its process-wide hooks (newest first) and disposes its
-    /// container. The product never calls it — it builds one App per process and
-    /// leaves through <see cref="ShutdownServices"/>.
-    /// <para>
-    /// The headless test session is that host: it is
-    /// <c>AvaloniaTestIsolationLevel.PerTest</c>, so every dispatch boots a whole
-    /// App and abandons it, and nothing ever disposed the container. Each
-    /// abandoned App kept its <c>AppLogger</c> alive — two Serilog async pump
-    /// THREADS and a one-second flush TIMER, which the process-wide timer queue
-    /// roots — and through the logger's subscribers the entire app graph, its
-    /// window and compositor included. The headless suite grew ~1 GB a minute,
-    /// ~8 threads per test, until the run crawled (26 GB observed) and never
-    /// finished. <c>HeadlessSessionFixture.Dispatch</c> calls this after every
-    /// dispatch; <c>UI/IsolatedAppTeardownTests</c> pins it.
-    /// </para>
-    /// </summary>
-    internal void ReleaseForIsolatedTeardown()
-    {
-        var provider = Interlocked.Exchange(ref _serviceProvider, null);
-        if (provider != null && ReferenceEquals(Services, provider)) Services = null;
-        ReleaseProcessWideState(_processWideUnhooks, provider);
-        // The UI's own static events: every subscriber left is a control or a
-        // window of THIS app (the caller has already closed the windows it knew).
-        global::DotCharter.UI.Services.UiScaleController.DropSubscribersForIsolatedTeardown();
-        global::DotCharter.UI.Controls.Themes.ChartTheme.DropSubscribersForIsolatedTeardown();
+        steps.Finish();
+        return CleanShutdownEnd.Finished;
     }
 
     /// <summary>
     /// The release itself, static so the default gate can drive it without an
-    /// Avalonia application (<c>UI/IsolatedAppTeardownTests</c>): undo the hooks
+    /// Avalonia application (<c>UI/IsolatedAppTeardownTests</c>); <see cref="App.ReleaseForIsolatedTeardown" /> calls it: undo the hooks
     /// newest first, then dispose the container — which disposes the logger and
     /// so stops its pump threads and flush timer.
     /// </summary>

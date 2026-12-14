@@ -12,6 +12,7 @@ using DotCharter.Services.Editing.Tracks;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
 using DotCharter.UI.Views.Editor.Inspector;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -623,7 +624,7 @@ public sealed class SoundLibraryTemplateConstructionUiPerfSmokeTests
 
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, config, FakeLocalization.KeysOnly());
         var editor = new ChartEditorViewModel(state, transport, history, selection, new TempoService(logger),
-            new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly());
+            new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         return (new ChordTemplateEditorViewModel(editor, history, new FingeringGenerationService(), LocalizationService.Instance), selection, chords);
     }
 
@@ -659,7 +660,7 @@ public sealed class SoundLibraryTemplateConstructionUiPerfSmokeTests
 
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, config, FakeLocalization.KeysOnly());
         var editor = new ChartEditorViewModel(state, transport, history, selection, new TempoService(logger),
-            new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly());
+            new TrackContextRegistry(state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         return (new ChordTemplateEditorViewModel(editor, history, new FingeringGenerationService(), LocalizationService.Instance), selection, chords[0]);
     }
 

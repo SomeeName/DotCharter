@@ -1,4 +1,5 @@
 
+
 namespace DotCharter.Tests.Services.Audio;
 
 /// <summary>
@@ -60,7 +61,7 @@ public sealed class LiveDetectionAudioSourceTests
         var offenders = new List<string>();
         foreach (var file in files)
         {
-            var text = SourceText.StripCommentLines(File.ReadAllText(file));
+            var text = SourceText.StripCommentLines(RepoSnapshot.ReadAllText(file));
             foreach (var forbidden in ForbiddenInDetection)
             {
                 if (text.Contains(forbidden, StringComparison.Ordinal))

@@ -46,8 +46,8 @@ public sealed partial class BendEditorViewModel : ObservableObject
         PrebendRelease
     }
 
-    public const int TimeSlotCount = 12; // matches GP's 12-slot grid
-    public const double MaxStep = 6.0; // 3 whole steps (6 semitones)
+    public const int TimeSlotCount = BendCurvePresets.TimeSlotCount; // matches GP's 12-slot grid
+    public const double MaxStep = BendCurvePresets.MaxStep; // 3 whole steps (6 semitones)
     public const double StepQuantum = 0.25; // quarter-step snapping on Y
     public const double FineStepQuantum = 0.125; // Ctrl/Shift fine snap (eighth)
 
@@ -312,80 +312,29 @@ public sealed partial class BendEditorViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void PresetBend()
-    {
-        ApplyPreset(new[]
-        {
-            new ControlPoint(0, 0),
-            new ControlPoint(3, 2.0),
-            new ControlPoint(12, 2.0)
-        }, BendPreset.Bend);
-    }
+    private void PresetBend() => ApplyPreset(Shape(BendCurvePreset.Bend), BendPreset.Bend);
 
     [RelayCommand]
-    private void PresetRelease()
-    {
-        ApplyPreset(new[]
-        {
-            new ControlPoint(0, 2.0),
-            new ControlPoint(9, 0),
-            new ControlPoint(12, 0)
-        }, BendPreset.Release);
-    }
+    private void PresetRelease() => ApplyPreset(Shape(BendCurvePreset.Release), BendPreset.Release);
 
     [RelayCommand]
-    private void PresetBendRelease()
-    {
-        ApplyPreset(new[]
-        {
-            new ControlPoint(0, 0),
-            new ControlPoint(4, 2.0),
-            new ControlPoint(8, 2.0),
-            new ControlPoint(12, 0)
-        }, BendPreset.BendRelease);
-    }
+    private void PresetBendRelease() => ApplyPreset(Shape(BendCurvePreset.BendRelease), BendPreset.BendRelease);
 
     [RelayCommand]
-    private void PresetHold()
-    {
-        ApplyPreset(new[]
-        {
-            new ControlPoint(0, 2.0),
-            new ControlPoint(12, 2.0)
-        }, BendPreset.Hold);
-    }
+    private void PresetHold() => ApplyPreset(Shape(BendCurvePreset.Hold), BendPreset.Hold);
 
     [RelayCommand]
-    private void PresetPrebend()
-    {
-        ApplyPreset(new[]
-        {
-            new ControlPoint(0, 2.0),
-            new ControlPoint(12, 2.0)
-        }, BendPreset.Prebend);
-    }
+    private void PresetPrebend() => ApplyPreset(Shape(BendCurvePreset.Prebend), BendPreset.Prebend);
 
     [RelayCommand]
-    private void PresetPrebendBend()
-    {
-        ApplyPreset(new[]
-        {
-            new ControlPoint(0, 2.0),
-            new ControlPoint(5, 3.0),
-            new ControlPoint(12, 3.0)
-        }, BendPreset.PrebendBend);
-    }
+    private void PresetPrebendBend() => ApplyPreset(Shape(BendCurvePreset.PrebendBend), BendPreset.PrebendBend);
 
     [RelayCommand]
-    private void PresetPrebendRelease()
-    {
-        ApplyPreset(new[]
-        {
-            new ControlPoint(0, 2.0),
-            new ControlPoint(10, 0),
-            new ControlPoint(12, 0)
-        }, BendPreset.PrebendRelease);
-    }
+    private void PresetPrebendRelease() => ApplyPreset(Shape(BendCurvePreset.PrebendRelease), BendPreset.PrebendRelease);
+
+    // The shared table (BendCurvePresets), so the MCP note steps seed the same shapes.
+    private static IEnumerable<ControlPoint> Shape(BendCurvePreset preset) =>
+        BendCurvePresets.Points(preset).Select(p => new ControlPoint(p.Slot, p.Step));
 
     // --- Commit / persistence plumbing ---
 

@@ -79,16 +79,16 @@ public sealed partial class ArrangementIssueLocalizationTests
         var issue = new ArrangementIssue(
             ArrangementIssueType.ToneChangeWithoutMatchingTone,
             ArrangementIssueText.English("Validation_ToneChangeWithoutMatchingTone",
-                ["Lead", new IssueTextRef("Validation_ToneChangeWithoutMatchingTone_FreeSlot")]),
+                ["Lead", new IssueTextRef("Validation_ToneChangeWithoutMatchingTone_Tick")]),
             MessageKey: "Validation_ToneChangeWithoutMatchingTone",
-            MessageArgs: ["Lead", new IssueTextRef("Validation_ToneChangeWithoutMatchingTone_FreeSlot")]);
+            MessageArgs: ["Lead", new IssueTextRef("Validation_ToneChangeWithoutMatchingTone_Tick")]);
 
         var german = ArrangementIssueText.Of(issue, FakeLocalization.For("de-DE"));
 
         Assert.Equal(string.Format(De,
             Resources.GetString("Validation_ToneChangeWithoutMatchingTone", De)!, "Lead",
-            Resources.GetString("Validation_ToneChangeWithoutMatchingTone_FreeSlot", De)), german);
-        Assert.StartsWith("Tone change to 'Lead' is not declared", issue.Message);
+            Resources.GetString("Validation_ToneChangeWithoutMatchingTone_Tick", De)), german);
+        Assert.StartsWith("Tone change to 'Lead' names a tone this arrangement does not use", issue.Message);
         Assert.EndsWith("or run Auto-fix.", issue.Message);
     }
 

@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using DotCharter.Tests.Services.Editing.Proposals;
 using DotCharter.UI.ViewModels.Editor.Inspector;
 
 namespace DotCharter.Tests.Services.State.Linking;
@@ -65,8 +66,20 @@ public sealed class LinkPolicyReachabilityTests
         ["EnforceArrangementSpacingAction"] = LinkPolicy.UnlinkOnDivergence,
         ["AudioSpliceAction"] = LinkPolicy.UnlinkOnDivergence,
         ["BeatScaleAction"] = LinkPolicy.UnlinkOnDivergence,
+        ["CopyStructureAction"] = LinkPolicy.UnlinkOnDivergence,
+        ["TempoMapRewriteAction"] = LinkPolicy.UnlinkOnDivergence,
+        ["ImportGuitarProAction"] = LinkPolicy.UnlinkOnDivergence,
+        ["ImportMidiAction"] = LinkPolicy.UnlinkOnDivergence,
+        ["AttachTabAction"] = LinkPolicy.Retain,
+        ["CopyEditsAction"] = LinkPolicy.UnlinkOnDivergence,
+        ["SpanSplice`1"] = LinkPolicy.UnlinkOnDivergence,
 
         // Cannot change linked content in beats.
+        ["BeatMapLockAction"] = LinkPolicy.Retain,
+        ["DefaultStartSilenceAction"] = LinkPolicy.Retain,
+        ["RiffCaptureAction"] = LinkPolicy.Retain,
+        ["RiffRenameAction"] = LinkPolicy.Retain,
+        ["RiffDeleteAction"] = LinkPolicy.Retain,
         ["MutateBeatsAction"] = LinkPolicy.Retain,
         ["SetSongMetadataAction"] = LinkPolicy.Retain,
         ["SetShowlightsAction"] = LinkPolicy.Retain,
@@ -78,6 +91,7 @@ public sealed class LinkPolicyReachabilityTests
         ["MutateArrangementSettingsAction"] = LinkPolicy.Retain,
         ["EditPhrasesAction"] = LinkPolicy.Retain,
         ["DeleteChordShapesAction"] = LinkPolicy.Retain,
+        ["RemoveEmptiedCopies"] = LinkPolicy.Retain,
         ["RemoveStrandedShapesAction"] = LinkPolicy.Retain,
         ["PickSlideSelectionAction"] = LinkPolicy.Retain,
         ["SetPhraseSoloAction"] = LinkPolicy.Retain,
@@ -88,6 +102,7 @@ public sealed class LinkPolicyReachabilityTests
         ["ResizeLyricAction"] = LinkPolicy.Retain,
         ["MarkLyricReviewedAction"] = LinkPolicy.Retain,
         ["ResizeLyricPhraseAction"] = LinkPolicy.Retain,
+        ["MoveLyricPhraseAction"] = LinkPolicy.Retain,
         ["RemoveLyricAction"] = LinkPolicy.Retain,
         ["SetLyricNoteAction"] = LinkPolicy.Retain,
         ["SetLyricTextAction"] = LinkPolicy.Retain,
@@ -104,14 +119,16 @@ public sealed class LinkPolicyReachabilityTests
         ["SetAnnotationTextAction"] = LinkPolicy.Retain,
         ["SetAnnotationKindAction"] = LinkPolicy.Retain,
         ["AddVocalTrackAction"] = LinkPolicy.Retain,
+        ["RemoveVocalTrackAction"] = LinkPolicy.Retain,
+        ["SetVocalTrackStyleAction"] = LinkPolicy.Retain,
         ["AddActiveVocalTrackAction"] = LinkPolicy.Retain,
         ["SetVocalPhrasesAction"] = LinkPolicy.Retain,
-        ["SetStyleAction"] = LinkPolicy.Retain,
         ["SetSynthPlayStyleAction"] = LinkPolicy.Retain,
         ["UpsertToneDefinitionAction"] = LinkPolicy.Retain,
         ["AssignArrangementTonesAction"] = LinkPolicy.Retain,
         ["RetargetToneChangesAction"] = LinkPolicy.Retain,
         ["MoveToneChangeAction"] = LinkPolicy.Retain,
+        ["MovePhraseIterationAction"] = LinkPolicy.Retain,
         ["ToneKeyRenameJournalStep"] = LinkPolicy.Retain,
         ["LinkFollowUpAction"] = LinkPolicy.Retain,
         ["CreateLinkGroupAction"] = LinkPolicy.Retain,
@@ -121,6 +138,7 @@ public sealed class LinkPolicyReachabilityTests
 
         // Computed: an override, else the strictest of its children (LinkPolicies.Of).
         ["CompositeAction"] = null,
+        ["NearRepeatCopyAction"] = LinkPolicy.Propagate,
         ["FixAllAction"] = null
     };
 
@@ -128,21 +146,27 @@ public sealed class LinkPolicyReachabilityTests
     /// policy it wraps them with, and the behaviour test that proves the wrap.</summary>
     public static readonly (string File, LinkPolicy Policy, string Test)[] ToolFlows =
     [
+        ("DotCharter.Services/Editing/Proposals/CopyEditsStepPlanner.cs", LinkPolicy.UnlinkOnDivergence,
+            nameof(CopyEditsStepProposalTests.CopyEdits_IsHeld_AppliesAsOneUndoStep_AndUndoRestoresTheTarget)),
+        ("DotCharter.Services/Editing/Proposals/FixStepPlanners.cs", LinkPolicy.ShareFirstChanged,
+            nameof(FixStepProposalTests.GeneratorSteps_KeepEveryLink_AndShareTheFirstChangedCopy)),
+        ("DotCharter.Services/Editing/Proposals/GeneratorStepPlanners.cs", LinkPolicy.ShareFirstChanged,
+            nameof(FindingStepProposalTests.GenerateFingerings_FingersAnUnfingeredGrip_AsOneUndoStep)),
         ("DotCharter.Services/Editing/Maintenance/FhpGenerationCommands.cs", LinkPolicy.ShareFirstChanged,
             nameof(LinkedMeasuresGeneratorTests.Generate_fhp_keeps_every_link_and_writes_the_first_copy_into_the_others)),
-        ("DotCharter.Services/Editing/Maintenance/ChartMaintenanceService.Generation.cs", LinkPolicy.ShareFirstChanged,
+        ("DotCharter.Services/Editing/Maintenance/ChartGenerationMaintenance.cs", LinkPolicy.ShareFirstChanged,
             nameof(LinkedMeasuresGeneratorTests.Generate_hand_shapes_keeps_every_link_and_carries_the_shapes_to_the_other_arrangement)),
-        ("DotCharter.Services/Editing/Maintenance/ChartMaintenanceService.PowerTools.cs", LinkPolicy.ShareFirstChanged,
+        ("DotCharter.Services/Editing/Maintenance/PowerToolMaintenance.cs", LinkPolicy.ShareFirstChanged,
             nameof(LinkedMeasuresGeneratorTests.Generate_levels_keeps_every_link_and_the_lower_levels_stay_per_arrangement)),
         ("DotCharter.UI/ViewModels/Panels/ChordFingeringBatch.cs", LinkPolicy.ShareFirstChanged,
             nameof(LinkedMeasuresGeneratorTests.Generate_fingerings_keeps_every_link_and_carries_the_fingering_to_the_other_arrangement)),
-        ("DotCharter.Services/Editing/Maintenance/ChartMaintenanceService.cs", LinkPolicy.UnlinkOnDivergence,
+        ("DotCharter.Services/Editing/Maintenance/ChartSnapshotUndo.cs", LinkPolicy.UnlinkOnDivergence,
             nameof(LinkedMeasuresToolPolicyTests.A_single_undo_step_tool_that_changes_one_copy_unlinks_it_and_never_propagates)),
-        ("DotCharter.Services/Editing/Maintenance/ChartMaintenanceService.cs", LinkPolicy.UnlinkOnDivergence,
+        ("DotCharter.Services/Editing/Maintenance/ChartSnapshotUndo.cs", LinkPolicy.UnlinkOnDivergence,
             nameof(LinkedMeasuresToolPolicyTests.Refret_output_is_never_altered_by_links_and_surviving_links_hold_equal_copies)),
-        ("DotCharter.Services/Editing/Maintenance/ChartMaintenanceService.cs", LinkPolicy.UnlinkOnDivergence,
+        ("DotCharter.Services/Editing/Maintenance/ChartSnapshotUndo.cs", LinkPolicy.UnlinkOnDivergence,
             nameof(LinkedMeasuresToolPolicyTests.Sync_arrangement_unlinks_the_copy_it_made_differ)),
-        ("DotCharter.Services/Editing/Maintenance/ChartMaintenanceService.cs", LinkPolicy.UnlinkOnDivergence,
+        ("DotCharter.Services/Editing/Maintenance/ChartSnapshotUndo.cs", LinkPolicy.UnlinkOnDivergence,
             nameof(LinkedMeasuresToolPolicyTests.Inserting_a_beat_inside_a_placement_keeps_the_later_placements_linked))
     ];
 

@@ -105,24 +105,25 @@ public sealed class GpPickScrapeImportTests
     public void LastFret_ReadsTheTracksFretCount(int? fretCount, int expected)
         => Assert.Equal(expected, GpPickScrape.LastFret(fretCount));
 
-    /// <summary>The parse marks the techniques and drops any mute: a dead or
-    /// palm-muted tab note scrapes unmuted. Both bits read as a scrape down.</summary>
+    /// <summary>The parse sets the pick-scrape mark, ignores the sound and drops any
+    /// mute: a dead or palm-muted tab note scrapes unmuted. No tap and no tremolo
+    /// (the Rocksmith export adds them). Both bits read as a scrape down.</summary>
     [Theory]
     [InlineData(ScrapeDown, MuteType.None, true)]
     [InlineData(ScrapeUp, MuteType.Palm, false)]
     [InlineData(ScrapeDown | ScrapeUp, MuteType.Full, true)]
-    public void Apply_MarksTapTremoloIgnoreWithoutMute(int flags, MuteType tabMute, bool towardNut)
+    public void Apply_SetsTheMarkAndIgnoreWithoutMute(int flags, MuteType tabMute, bool towardNut)
     {
-        var note = new GuitarNote { Fret = 12, Mute = tabMute, LinkNext = true };
-        var chordNote = new ChordNote { Fret = 12, Mute = tabMute, LinkNext = true };
+        var note = new GuitarNote { Fret = 12, Mute = tabMute, LinkNext = true, Tremolo = true };
+        var chordNote = new ChordNote { Fret = 12, Mute = tabMute, LinkNext = true, Hopo = HopoType.Tap };
 
         GpPickScrape.Apply(note, flags, capo: 0);
         GpPickScrape.Apply(chordNote, flags, capo: 0);
 
         foreach (var s in new IGuitarSound[] { note, chordNote })
         {
-            Assert.Equal((HopoType.Tap, true, true, MuteType.None, false),
-                (s.Hopo, s.Tremolo, s.UnpitchedSlide, s.Mute, s.LinkNext));
+            Assert.Equal((true, HopoType.None, false, true, MuteType.None, false),
+                (s.PickScrape, s.Hopo, s.Tremolo, s.UnpitchedSlide, s.Mute, s.LinkNext));
             Assert.Equal(towardNut, s.SlideTo < s.Fret);
             Assert.True(GpPickScrape.IsScrape(s));
         }
@@ -223,7 +224,7 @@ public sealed class GpPickScrapeImportTests
         var eighth = Assert.Single(level.Notes, n => n.Position == new FractionalPosition(5));
         Assert.Equal((0, 12, 24), (quarter.StringIndex, quarter.Fret, quarter.SlideTo!.Value));
         Assert.Equal((0, 12, 18), (eighth.StringIndex, eighth.Fret, eighth.SlideTo!.Value));
-        Assert.All(new[] { quarter, eighth }, AssertScrapeTechniques);
+        Assert.All(new[] { quarter, eighth }, n => AssertScrapeTechniques(n));
     }
 
     /// <summary>
@@ -256,7 +257,7 @@ public sealed class GpPickScrapeImportTests
     {
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
         }
@@ -332,20 +333,26 @@ public sealed class GpPickScrapeImportTests
     /// <summary>One split, ignored scrape chord on <paramref name="strings" />, every
     /// note a scrape from <paramref name="fret" /> to <paramref name="landing" />,
     /// playing a FINGERLESS template of exactly its frets.</summary>
-    private static void AssertScrapeChord(Arrangement arrangement, Chord chord, int[] strings, int fret, int landing)
+    private static void AssertScrapeChord(Arrangement arrangement, Chord chord, int[] strings, int fret, int landing,
+        bool marked = true)
     {
         Assert.True(chord.SplitIntoNotes, $"the scrape at {chord.Position} is not split into notes");
         Assert.True(chord.Ignore, $"the scrape at {chord.Position} is not ignored");
         Assert.Equal(strings.Select(s => (s, fret, landing)).ToArray(),
             chord.ChordNotes.OrderBy(n => n.StringIndex).Select(n => (n.StringIndex, n.Fret, n.SlideTo!.Value))
                 .ToArray());
-        Assert.All(chord.ChordNotes, AssertScrapeTechniques);
+        Assert.All(chord.ChordNotes, n => AssertScrapeTechniques(n, marked));
         var template = Assert.Single(arrangement.ChordTemplates, t => t.Id == chord.TemplateId);
         Assert.True(template.DescribesChordNotes(chord.ChordNotes));
         Assert.Empty(template.Fingers);
     }
 
-    private static void AssertScrapeTechniques(IGuitarSound n)
+    /// <summary>
+    ///     A chart scrape keeps the mark and only the mark (<paramref name="marked" />): ignored, unmuted, with the
+    ///     pick's travel as an unpitched slide, but no tap or tremolo, which only the Rocksmith export adds. A scrape
+    ///     read back from a Rocksmith file has no mark, just the convention it was written as.
+    /// </summary>
+    private static void AssertScrapeTechniques(IGuitarSound n, bool marked = true)
     {
         var ignored = n switch
         {
@@ -353,8 +360,9 @@ public sealed class GpPickScrapeImportTests
             ChordNote chordNote => chordNote.Ignore,
             _ => false
         };
-        Assert.Equal((HopoType.Tap, true, true, true, MuteType.None, false),
-            (n.Hopo, n.Tremolo, n.UnpitchedSlide, ignored, n.Mute, n.LinkNext));
+        var (hopo, tremolo) = marked ? (HopoType.None, false) : (HopoType.Tap, true);
+        Assert.Equal((marked, hopo, tremolo, true, true, MuteType.None, false),
+            (n.PickScrape, n.Hopo, n.Tremolo, n.UnpitchedSlide, ignored, n.Mute, n.LinkNext));
         Assert.True(n.Sustain.CompareTo(FractionalPosition.Zero) > 0, "the scrape sustains over its duration");
     }
 
@@ -428,7 +436,7 @@ public sealed class GpPickScrapeImportTests
         Assert.Empty(looseLevel.Chords);
         var read = looseLevel.Notes.Where(n => n.Ignore).ToList();
         Assert.Equal(8, read.Count);
-        Assert.All(read, AssertScrapeTechniques);
+        Assert.All(read, n => AssertScrapeTechniques(n, marked: false));
 
         var imported = new RsXmlSongReader { MergeSimultaneousNotes = true }.ReadDocument(new XDocument(doc), "scrape.xml");
         var arrangement = Assert.Single(imported.Arrangements);
@@ -439,7 +447,7 @@ public sealed class GpPickScrapeImportTests
         {
             var far = chord.Position.BeatId == 8;
             int[] strings = far ? [0, 1] : [1, 2];
-            AssertScrapeChord(arrangement, chord, strings, 24, far ? 12 : 18);
+            AssertScrapeChord(arrangement, chord, strings, 24, far ? 12 : 18, marked: false);
         }
 
         Assert.Equal(Unclocked(doc), Unclocked(new RsXmlSongWriter().Write(imported)));
@@ -646,7 +654,7 @@ internal static class PickScrapeScenes
             using (var writer = new StreamWriter(zip.CreateEntry("Content/score.gpif").Open(), Encoding.UTF8))
                 writer.Write(gpif);
 
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
         }

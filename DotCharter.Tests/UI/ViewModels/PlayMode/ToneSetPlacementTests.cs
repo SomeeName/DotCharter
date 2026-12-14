@@ -7,6 +7,7 @@ using DotCharter.Tone.Parsing.Psarc;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.Services.Audio.Coordination;
 using DotCharter.Tone.Audio.Dsp;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 
@@ -25,20 +26,20 @@ public sealed class ToneSetPlacementTests
             config.AppConfig.UseInGameTones = true;
             return coordinator = new RsTonePlaybackCoordinator(chain, new DcRigApplier(chain), state, config);
         });
-        await (Task)PlayModeReviewHarness.Invoke(h.Vm, "RefreshInGameTonesAsync")!;
+        await h.Vm.Tones.RefreshAsync();
         h.Vm.CurrentScreen = PlayModeScreen.TuningCheck;
         Assert.False(coordinator!.LastSummary.HasTones);
         var prepared = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        h.Vm.PropertyChanged += (_, args) =>
+        h.Vm.Tones.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName == nameof(h.Vm.HasInGameTones) && h.Vm.HasInGameTones) prepared.TrySetResult();
+            if (args.PropertyName == nameof(h.Vm.Tones.HasInGameTones) && h.Vm.Tones.HasInGameTones) prepared.TrySetResult();
         };
         var tone = new DspTonePreset("user", "First clean", DspToneCategory.Clean, "", new DcRigPreset([]), DspToneOrigin.User);
         var entry = new ToneSetEntry(new ToneSection("a", "Intro", ToneStems.Guitar, TimeSpan.Zero, TimeSpan.FromSeconds(1)), tone);
         var place = typeof(PlayModeToneRigViewModel).GetMethod("PlaceToneSet", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
         Assert.Equal(1, place.Invoke(h.Vm.ToneRig, [new[] { entry }]));
-        Assert.True(h.Vm.InGameTonesLoading || h.Vm.HasInGameTones,
+        Assert.True(h.Vm.Tones.InGameTonesLoading || h.Vm.Tones.HasInGameTones,
             "Applying the first tone set never refreshed the prepared no-tones summary");
         await prepared.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
         Assert.True(coordinator.LastSummary.HasTones);

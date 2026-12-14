@@ -91,12 +91,16 @@ public sealed partial class LyricSyllableList : ObservableObject
 
     public bool HasRows => Rows.Count > 0;
 
+    /// <summary>Every syllable of the active vocal track, whatever the filter shows.</summary>
+    public int TotalCount => _editor.ActiveVocalTrack?.Phrases.Sum(p => p.Lyrics.Count) ?? 0;
+
     partial void OnFilterIndexChanged(int value) => Refresh();
 
     partial void OnRowsChanged(IReadOnlyList<LyricSyllableRow> value)
     {
         OnPropertyChanged(nameof(HasRows));
         OnPropertyChanged(nameof(FilterHidesAll));
+        OnPropertyChanged(nameof(TotalCount));
         PreviousCommand.NotifyCanExecuteChanged();
         NextCommand.NotifyCanExecuteChanged();
     }

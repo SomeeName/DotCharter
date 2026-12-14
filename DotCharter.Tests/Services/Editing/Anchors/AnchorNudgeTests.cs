@@ -4,6 +4,7 @@ using DotCharter.Services.Editing;
 using DotCharter.Services.Editing.Anchors;
 using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Targets;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Anchors;
 
@@ -49,7 +50,7 @@ public sealed class AnchorNudgeTests
             var config = new FakeConfigurationService();
             var scope = new EditingScope(state);
             Service = new HighwayEditingService(state, Selection, History, new StrictCollisionService(),
-                config, scope, new EditTargetService(Selection, scope, config), logger);
+                config, scope, new EditTargetService(Selection, scope, config), logger, FixedChordNamingPolicy.Default);
         }
 
         public FretAnchor Add(int beat, int fret, int width = 4)

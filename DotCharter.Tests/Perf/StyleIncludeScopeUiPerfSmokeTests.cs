@@ -106,13 +106,20 @@ public sealed class StyleIncludeScopeUiPerfSmokeTests
     ///     the dialog host measured 818 with the Tone Designer's AI creator in it, reached 912
     ///     with the onboarding output pair (#263), and 583 once the card's centring rule
     ///     (`Grid.DialogScrim > Border.DialogCard`) moved into the DialogCardBorder theme.
+    ///     The tag text rule (`Border.DlgTag > TextBlock`) became the DlgTagText theme its two
+    ///     TextBlocks wear when the Place section / Place phrase dialog joined: 600 to 563.
+    ///     The section's last-row rule became child rules (`Border.DlgSection > StackPanel >
+    ///     Grid.DlgRow:nth-last-child(1)`, …) when the Tempo ramp dialog joined: 571 to 460.
+    ///     Its other half, `Border.DlgSection > Grid.DlgRow`, was attached to every Grid whose parent
+    ///     is a Border, template parts included (each TextBox's, each visible ScrollBar's); the two
+    ///     lone rows it was for wear `DlgRow Last` instead (#1603): 471 to 290.
     ///     Shrink-only: lower a ceiling when a cut lands; raising one is the regression this
     ///     exists to stop.
     /// </summary>
     private static readonly (string Scope, Func<StyledElement, bool> Controls, int Ceiling)[] RuleFrameCeilings =
     [
         ("PlayModeView", e => e is Border or TextBlock or Panel, 500),
-        ("DialogContainerView", e => e is Border or TextBlock or Panel, 600),
+        ("DialogContainerView", e => e is Border or TextBlock or Panel, 300),
         ("SettingsShellView", e => e is Border or TextBlock or Panel, 0),
         ("SettingsView", e => e is Border or TextBlock or Panel, 3_800),
         ("App", e => e is Panel, 200),
@@ -144,8 +151,13 @@ public sealed class StyleIncludeScopeUiPerfSmokeTests
                 report.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"{scope}: {frames} rule frames");
                 if (frames > ceiling)
                 {
-                    failures.Add($"{scope}: {frames} frames > {ceiling}; widest rules:\n    " + string.Join("\n    ",
-                        rules.OrderByDescending(r => r.Frames).Take(8).Select(r => $"{r.Frames,6}  {r.Selector}")));
+                    var widest = rules.OrderByDescending(r => r.Frames).ToList();
+                    var shapes = StyleFrameCensus.Wearers(window, widest[0].Selector)
+                        .GroupBy(w => w, StringComparer.Ordinal).OrderByDescending(g => g.Count())
+                        .Select(g => $"{g.Count(),6}  {g.Key}");
+                    failures.Add($"{scope}: {frames} frames > {ceiling}; every rule:\n    " + string.Join("\n    ",
+                        widest.Select(r => $"{r.Frames,6}  {r.Selector}")) + "\n  the widest rule is attached to:\n    " +
+                        string.Join("\n    ", shapes));
                 }
             }
 

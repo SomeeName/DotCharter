@@ -1,4 +1,5 @@
 using DotCharter.Services.Editing.HandShapes;
+using DotCharter.Services.Editing.ChordShapes;
 using static DotCharter.Tests.Services.Editing.HandShapes.ChordHandShapePlannerTests;
 
 namespace DotCharter.Tests.Services.Editing.HandShapes;
@@ -24,7 +25,7 @@ public sealed class HandShapeSuggestionLatchTests
     public void AnUnchangedLevel_IsServedFromTheLatch_AndAnEditRecomputes()
     {
         var arr = Chart();
-        var latch = new HandShapeSuggestionLatch();
+        var latch = new HandShapeSuggestionLatch(FixedChordNamingPolicy.Default);
 
         var first = latch.Get(arr, arr.Levels[0], true, 1, 0);
         var again = latch.Get(arr, arr.Levels[0], true, 1, 10_000);
@@ -47,7 +48,7 @@ public sealed class HandShapeSuggestionLatchTests
     public void HiddenSuggestions_RunNoDetector_AndServeNothing()
     {
         var arr = Chart();
-        var latch = new HandShapeSuggestionLatch();
+        var latch = new HandShapeSuggestionLatch(FixedChordNamingPolicy.Default);
 
         Assert.Empty(latch.Get(arr, arr.Levels[0], false, 1, 0).Bars);
         Assert.Empty(latch.Get(null, null, true, 1, 0).Bars);
@@ -59,7 +60,7 @@ public sealed class HandShapeSuggestionLatchTests
     public void AnUnversionedCaller_RecomputesOnlyAfterTheStalenessBound()
     {
         var arr = Chart();
-        var latch = new HandShapeSuggestionLatch();
+        var latch = new HandShapeSuggestionLatch(FixedChordNamingPolicy.Default);
 
         latch.Get(arr, arr.Levels[0], true, -1, 0);
         latch.Get(arr, arr.Levels[0], true, -1, HandShapeSuggestionLatch.StaleAfterMs - 1);
@@ -77,7 +78,7 @@ public sealed class HandShapeSuggestionLatchTests
     {
         var arr = Chart();
         var level = arr.Levels[0];
-        var latch = new HandShapeSuggestionLatch();
+        var latch = new HandShapeSuggestionLatch(FixedChordNamingPolicy.Default);
 
         for (long edit = 1; edit <= 4; edit++)
         {
@@ -98,7 +99,7 @@ public sealed class HandShapeSuggestionLatchTests
     public void EachLevelRunsOnce_PerEdit_HoweverManyRowsReadIt()
     {
         var arrangements = new[] { Chart(), Chart(), Chart() };
-        var latch = new HandShapeSuggestionLatch();
+        var latch = new HandShapeSuggestionLatch(FixedChordNamingPolicy.Default);
 
         for (long edit = 1; edit <= 3; edit++)
         {
@@ -115,7 +116,7 @@ public sealed class HandShapeSuggestionLatchTests
     public void ReadersOnSeveralThreads_WaitForOneRun()
     {
         var arr = Chart();
-        var latch = new HandShapeSuggestionLatch();
+        var latch = new HandShapeSuggestionLatch(FixedChordNamingPolicy.Default);
         var sets = new HandShapeSuggestionSet[16];
 
         Parallel.For(0, sets.Length, new ParallelOptions { MaxDegreeOfParallelism = sets.Length },
@@ -129,7 +130,7 @@ public sealed class HandShapeSuggestionLatchTests
     public void AWarmRead_AllocatesNothing()
     {
         var arr = Chart();
-        var latch = new HandShapeSuggestionLatch();
+        var latch = new HandShapeSuggestionLatch(FixedChordNamingPolicy.Default);
         latch.Get(arr, arr.Levels[0], true, 1, 0);
 
         AllocationProbe.AssertAllocationFree("a warm suggestion read",

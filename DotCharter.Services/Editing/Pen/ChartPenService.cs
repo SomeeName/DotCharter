@@ -1,4 +1,5 @@
-﻿using DotCharter.Services.Editing.Highway;
+﻿using DotCharter.Services.Editing.ChordShapes;
+using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Snapping;
 using DotCharter.Services.Editing.Targets;
 using DotCharter.Services.Editing.Tempo;
@@ -29,6 +30,7 @@ public sealed class ChartPenService : IChartPenService
     private readonly IHistoryService _history;
     private readonly IAppLogger _logger;
     private readonly ChartPen _pen = new();
+    private readonly IChordNamingPolicy _policy;
     private readonly ProjectState _projectState;
     private readonly IEditingScope _scope;
     private readonly ISelectionService _selection;
@@ -52,9 +54,11 @@ public sealed class ChartPenService : IChartPenService
         IHighwayEditingService highway,
         IEditTargetService targets,
         IConfigurationService config,
-        IAppLogger logger)
+        IAppLogger logger,
+        IChordNamingPolicy policy)
     {
         _projectState = projectState;
+        _policy = policy;
         _scope = scope;
         _history = history;
         _selection = selection;
@@ -82,6 +86,7 @@ public sealed class ChartPenService : IChartPenService
             _scope.Notes,
             _scope.Chords,
             _collisions,
+            _policy,
             _scope.Arrangement,
             _scope.Project,
             position,
@@ -219,7 +224,8 @@ public sealed class ChartPenService : IChartPenService
             target.Chords,
             _scope.Arrangement,
             _projectState.StringEditMask,
-            _highway.GetLinkNextUpdater());
+            _highway.GetLinkNextUpdater(),
+            _policy);
     }
 
     private bool SameTypingTargets(SelectedSoundMutationTargets targets)

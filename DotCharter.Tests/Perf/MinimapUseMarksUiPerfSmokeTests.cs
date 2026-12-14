@@ -12,6 +12,7 @@ using DotCharter.UI;
 using DotCharter.UI.Theming;
 using DotCharter.UI.ViewModels.Editor;
 using Microsoft.Extensions.DependencyInjection;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -245,7 +246,7 @@ public sealed class MinimapUseMarksUiPerfSmokeTests
                 RenderOnce(minimap);
                 Assert.Equal(computed, minimap.SuggestionComputeCount);
 
-                var acceptor = new HandShapeSuggestionAcceptor(history, new FakeAppLogger());
+                var acceptor = new HandShapeSuggestionAcceptor(FixedChordNamingPolicy.Default, history, new FakeAppLogger());
                 var first = HandShapeSuggester.Suggest(arr, level)[0];
                 Assert.Equal(1, acceptor.Accept(arr, level, [first], arpeggio: false));
                 RenderOnce(minimap);
@@ -475,7 +476,7 @@ public sealed class MinimapUseMarksUiPerfSmokeTests
 
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, config, FakeLocalization.KeysOnly());
         var tracks = new TrackContextRegistry(state, selection);
-        return (new ChartEditorViewModel(state, transport, history, selection, new TempoService(logger), tracks, FakeLocalization.KeysOnly()),
+        return (new ChartEditorViewModel(state, transport, history, selection, new TempoService(logger), tracks, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default),
             arrangement, state);
     }
 }

@@ -55,7 +55,9 @@ internal sealed class AudioHealthMonitor
     // The device-loss half: the 20 ms poll is the only reader fast
     // enough to see the engine's short "sample rate 0" when a device closes.
     private readonly AudioDeviceClosedDetector _closedDetector = new();
-    private readonly Action<JuceAudioEngine> _onDeviceClosed;
+    // An open device whose callback stopped: the same poll sees it within 500 ms.
+    private readonly AudioCallbackSilenceDetector _silenceDetector = new();
+    private readonly Action<JuceAudioEngine, AudioDeviceSilence> _onDeviceClosed;
 
     private JuceAudioEngine? _healthLastEngine;
     private int _healthLastSampleRate;
@@ -82,10 +84,11 @@ internal sealed class AudioHealthMonitor
     private bool _hbHaveXrun;
 
     // onDeviceClosed is called on the monitor's thread when the engine's device
-    // closed and stayed silent (see AudioDeviceClosedDetector). It runs whether
-    // or not audio logging is on.
+    // closed and stayed silent (see AudioDeviceClosedDetector), or stayed open
+    // while its callback stopped (see AudioCallbackSilenceDetector). It runs
+    // whether or not audio logging is on.
     public AudioHealthMonitor(IAppLogger? logger, Func<JuceAudioEngine?> engine, Func<bool> isDisposing,
-        Action<JuceAudioEngine> onDeviceClosed)
+        Action<JuceAudioEngine, AudioDeviceSilence> onDeviceClosed)
     {
         _logger = logger;
         _engine = engine;
@@ -321,8 +324,11 @@ internal sealed class AudioHealthMonitor
         {
             return;
         }
-        if (_closedDetector.Observe(engine, sampleRate, clockValid, frames, Environment.TickCount64) && engine is not null)
-            _onDeviceClosed(engine);
+        var nowMs = Environment.TickCount64;
+        if (_closedDetector.Observe(engine, sampleRate, clockValid, frames, nowMs) && engine is not null)
+            _onDeviceClosed(engine, AudioDeviceSilence.Closed);
+        if (_silenceDetector.Observe(engine, sampleRate, clockValid, frames, nowMs) && engine is not null)
+            _onDeviceClosed(engine, AudioDeviceSilence.CallbackStopped);
     }
 
     private void LogConfigIfChanged(int sampleRate, int blockFrames, int latencySamples)

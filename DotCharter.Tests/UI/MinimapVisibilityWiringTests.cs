@@ -18,11 +18,11 @@ namespace DotCharter.Tests.UI;
 /// </summary>
 public sealed class MinimapVisibilityWiringTests
 {
-    // The shell view model is partial; the panel-visibility state — the minimap
-    // preference and the gameplay-presentation snapshot included — lives in
-    // MainWindowViewModel.Layout.cs.
+    // The panel-visibility state — the minimap preference and the
+    // gameplay-presentation snapshot included — lives in the shell's
+    // EditorPanelLayout.cs.
     private static string Vm() => UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(),
-        "DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Layout.cs")));
+        "DotCharter.UI", "ViewModels", "Shell", "EditorPanelLayout.cs")));
 
     /// <summary>Default ON: a minimap nobody asked to hide must still be there.</summary>
     [Fact]
@@ -48,8 +48,8 @@ public sealed class MinimapVisibilityWiringTests
         Assert.True(frame > 0, "the minimap frame was not found");
         var element = markup[frame..markup.IndexOf('>', frame)];
 
-        Assert.Contains(@"IsVisible=""{Binding IsMinimapShown}""", element);
-        Assert.DoesNotContain(@"IsVisible=""{Binding !IsGameplayPresentation}""", element);
+        Assert.Contains(@"IsVisible=""{Binding Panels.IsMinimapShown}""", element);
+        Assert.DoesNotContain(@"IsVisible=""{Binding !Panels.IsGameplayPresentation}""", element);
     }
 
     /// <summary>
@@ -87,7 +87,7 @@ public sealed class MinimapVisibilityWiringTests
     {
         var menu = MainMenuSource.ReadAllText();
 
-        Assert.Contains(@"IsChecked=""{Binding IsMinimapVisible, Mode=TwoWay}""", menu);
+        Assert.Contains(@"IsChecked=""{Binding Panels.IsMinimapVisible, Mode=TwoWay}""", menu);
         Assert.DoesNotContain("IsMinimapShown", menu);
     }
 
@@ -105,7 +105,7 @@ public sealed class MinimapVisibilityWiringTests
         Assert.True(handler > 0, "OnIsMinimapVisibleChanged not found");
         var body = source[handler..(handler + 500)];
         Assert.Contains("ShowMinimap = value", body);
-        Assert.Contains("SaveAppConfig()", body);
+        Assert.Contains("_inputs.SaveConfig()", body);
 
         var gameplay = source.IndexOf("partial void OnIsGameplayPresentationChanged", StringComparison.Ordinal);
         Assert.True(gameplay > 0, "OnIsGameplayPresentationChanged not found");

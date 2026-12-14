@@ -182,7 +182,7 @@ public sealed class GpDeadNoteSlideImportTests
         var path = LegacyGpFixtureBuilder.WriteMultiTrackFile("5.10", [("Lead", [lead]), ("Rhythm", [rhythm])]);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var arrangements = importer.ImportTracks(path, tracks.Select(t => t.Id).ToList());
             var importedLead = Assert.Single(arrangements, a => a.Name == "Lead");
@@ -200,7 +200,7 @@ public sealed class GpDeadNoteSlideImportTests
         try
         {
             GpExporter.Export(arrangement, arrangement.Levels[0], Beats(), path);
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             return Assert.Single(importer.ImportTracks(path, [Assert.Single(importer.GetAvailableTracks(path)).Id]));
         }
         finally
@@ -254,7 +254,7 @@ public sealed class GpDeadNoteSlideImportTests
     {
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             return Assert.Single(importer.ImportTracks(path, [Assert.Single(importer.GetAvailableTracks(path)).Id]));
         }
         finally

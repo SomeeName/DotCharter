@@ -101,6 +101,12 @@ public static class ProjectAudioLocator
         return Path.Combine(DirectoryOf(projectPath) ?? "", name);
     }
 
+    /// <summary>True when the song's <c>stems</c> folder (beside <see cref="ResolveOutputDirectory" />) already holds anything;
+    /// a stem separation an outside client asks for is refused then, so no file there is ever overwritten.</summary>
+    public static bool StemFolderHoldsFiles(string? projectPath, string? audioFileName) =>
+        ResolveOutputDirectory(projectPath, audioFileName) is { Length: > 0 } folder && Path.Combine(folder, "stems") is var stems &&
+        Directory.Exists(stems) && Directory.EnumerateFileSystemEntries(stems).Any();
+
     /// <summary>
     ///     The directory derived outputs (stems, padded audio) are WRITTEN to.
     ///     <para>

@@ -3,7 +3,6 @@ using DotCharter.Rendering.Data;
 using DotCharter.Services.Audio.LivePlay;
 using DotCharter.Services.Gameplay.Spectator;
 using DotCharter.UI.Controls;
-using DotCharter.UI.ViewModels.Editor;
 
 namespace DotCharter.Tests.UI;
 

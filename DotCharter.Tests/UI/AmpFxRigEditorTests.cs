@@ -1,5 +1,5 @@
 ﻿using System.Xml.Linq;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 using DotCharter.UI.Converters;
 

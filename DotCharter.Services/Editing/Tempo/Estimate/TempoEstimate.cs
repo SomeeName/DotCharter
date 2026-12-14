@@ -74,4 +74,16 @@ public static class TempoEstimateApplier
 
         return plan;
     }
+
+    /// <summary>
+    ///     What Apply does once the new grid is in: the chart's spacing is kept and the project takes the first beat's
+    ///     tempo. True when the first beat has a tempo the transport should take too.
+    /// </summary>
+    public static bool Settle(ChartProject project, AppConfig config)
+    {
+        ChartSpacingEnforcer.EnforceProject(project, config);
+        if (project.Beats.Count == 0 || project.Beats[0].Bpm <= 0) return false;
+        project.Bpm = project.Beats[0].Bpm;
+        return true;
+    }
 }

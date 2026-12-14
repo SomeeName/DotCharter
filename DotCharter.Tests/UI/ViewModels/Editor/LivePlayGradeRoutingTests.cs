@@ -27,7 +27,7 @@ public sealed class LivePlayGradeRoutingTests
         var credit = new LivePlayEvent(LivePlayVerdict.Hit, sound, 1100, 0.9f);
         var grade = new LivePlayGrade(sound, LivePlayVerdict.Hit, 940, LiveTimingTier.Great, LiveTimingDirection.Early);
         var meter = GetField<RockMeter>(vm.Meters, "_rockMeter");
-        var timing = GetField<LiveTimingCollector>(vm, "_timing");
+        var timing = GetField<LiveTimingCollector>(vm.Worker, "_timing");
 
         var judgedUi = NewTickUiState();
         Invoke(vm, "OnJudged", credit, judgedUi);
@@ -69,7 +69,7 @@ public sealed class LivePlayGradeRoutingTests
     {
         var vm = ArmedRun();
         var sound = new ExpectedSound { TimeMs = 1000, MidiNotes = [43], StringIndex = 0, Fret = 3 };
-        var timing = GetField<LiveTimingCollector>(vm, "_timing");
+        var timing = GetField<LiveTimingCollector>(vm.Worker, "_timing");
         var provisional = new LivePlayGrade(sound, LivePlayVerdict.Hit, 1030, LiveTimingTier.Perfect,
             LiveTimingDirection.Late)
         {
@@ -99,6 +99,20 @@ public sealed class LivePlayGradeRoutingTests
         Assert.Equal(shownAgain ? 2 : 1, vm.FeedbackEvents.Count);
     }
 
+    [Fact]
+    public void ComposeStats_CopiesTheSessionStatsIntoTheTickSnapshot()
+    {
+        var vm = ArmedRun();
+        var stats = GetField<LivePlaySessionService>(vm, "_session").Stats;
+        Assert.NotNull(stats);
+        var ui = NewTickUiState();
+
+        Invoke(vm, "ComposeStats", ui, 0d);
+
+        Assert.True(GetField<bool>(ui, "HasStats"));
+        Assert.Equal(stats!.TotalSounds, GetField<int>(ui, "TotalSounds"));
+    }
+
     // ---- fixture -------------------------------------------------------------
 
     private static LivePlayViewModel ArmedRun()
@@ -118,23 +132,18 @@ public sealed class LivePlayGradeRoutingTests
         GetField<LivePlaySessionService>(vm, "_session")
             .Start(arrangement, state.ActiveLevel, state.Beats, new LivePlaySessionOptions());
 
-        vm.ArmRockMeter();
+        vm.Meters.ArmRockMeter();
         Assert.True(vm.Meters.IsRockMeterActive, "the meter did not arm — the meter assertion would be vacuous");
         return vm;
     }
 
-    private static object NewTickUiState()
-    {
-        var type = typeof(LivePlayViewModel).GetNestedType("TickUiState", BindingFlags.NonPublic);
-        Assert.True(type != null, "LivePlayViewModel.TickUiState was renamed — update this test");
-        return Activator.CreateInstance(type!, nonPublic: true)!;
-    }
+    private static LivePlayTickUiState NewTickUiState() => new();
 
     private static void Invoke(LivePlayViewModel vm, string name, params object[] args)
     {
-        var method = typeof(LivePlayViewModel).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.True(method != null, $"LivePlayViewModel has no method '{name}' — this test was renamed out of its job");
-        method!.Invoke(vm, args);
+        var method = typeof(LivePlayTickWorker).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.True(method != null, $"LivePlayTickWorker has no method '{name}' — this test was renamed out of its job");
+        method!.Invoke(vm.Worker, args);
     }
 
     private static T GetField<T>(object owner, string name)

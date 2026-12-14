@@ -1,5 +1,5 @@
 ﻿using DotCharter.Core.Domain.Primitives;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Charts;
 
 namespace DotCharter.Core.Domain.Guitar;
 

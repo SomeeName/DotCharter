@@ -33,7 +33,7 @@ silently.
    so existing exports stay byte-identical (`DotCharter.Tests/Services/Export/ExportBytePinTests.cs`
    proves it).
 8. **3D highway and 2D timeline**, if the technique has a look. The snapshot the
-   renderers read is built in `DotCharter.Rendering/Data/FrameSnapshot.Notes.cs`, with
+   renderers read is built in `DotCharter.Rendering/Data/SnapshotSoundProjector.cs`, with
    flags in `DotCharter.Rendering/Data/Render/RenderFlags.cs` and the drawing in
    `DotCharter.Rendering/Components/NoteRendering/`. The 2D timeline is in
    `DotCharter.Rendering/Timeline2D/`. Shader changes have extra steps; read
@@ -42,10 +42,10 @@ silently.
 9. **Inspector.** Add a row in the Sound tab:
    `DotCharter.UI/Views/Editor/Inspector/SoundNoteTechniqueView.axaml` for notes,
    `SoundChordTechniqueView.axaml` (one string) and `SoundChordAllStringsView.axaml`
-   (every string) for chords, bound through
-   `DotCharter.UI/ViewModels/Editor/InspectorViewModel.Notes.cs` and
-   `InspectorViewModel.Chords.cs`. Write edits through the inspector's mutation
-   funnel so they are undoable.
+   (every string) for chords, bound through the staged pages
+   `DotCharter.UI/ViewModels/Editor/Inspector/StagedNoteTechniqueViewModel.cs` and
+   `StagedChordTechniqueViewModel.cs` (`{Binding Staged.NoteTechnique.…}`). Write
+   edits through the staged engine so they are undoable.
 10. **Strings.** Row labels go into all three resx files
     ([add-a-localized-string.md](add-a-localized-string.md)).
 11. **Docs.** Add the field to `docs/agents/core/domain-model.md`.

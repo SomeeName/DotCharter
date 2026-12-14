@@ -3,7 +3,6 @@
 // finished stems on the project and in the durable cache. Also the app's
 // ISongStemSeparation (the seam a screen can drive; not registered while none does).
 using CommunityToolkit.Mvvm.Input;
-using DotCharter.Presentation;
 using DotCharter.Services.Audio.StemSeparation;
 using DotCharter.Services.Audio.StemSeparation.Cache;
 using DotCharter.Services.Diagnostics;
@@ -29,6 +28,7 @@ public sealed partial class StemSeparationViewModel : ViewModelBase, ISongStemSe
     private readonly StemCacheStore? _stemCache;
     private readonly StemCacheCoordinator? _stemCacheCoordinator;
     private readonly IStemDefaultModelProvisioner? _defaultModels;
+    private readonly AudioAttachFlow? _audioAttach;
 
     public StemSeparationViewModel(
         ProjectState projectState,
@@ -42,8 +42,10 @@ public sealed partial class StemSeparationViewModel : ViewModelBase, ISongStemSe
         IStatusBarService? statusBarService = null,
         StemCacheStore? stemCache = null,
         StemCacheCoordinator? stemCacheCoordinator = null,
-        IStemDefaultModelProvisioner? defaultModels = null)
+        IStemDefaultModelProvisioner? defaultModels = null,
+        AudioAttachFlow? audioAttach = null)
     {
+        _audioAttach = audioAttach;
         _projectState = projectState;
         _projectSession = projectSession;
         _stemMixer = stemMixer;
@@ -77,6 +79,12 @@ public sealed partial class StemSeparationViewModel : ViewModelBase, ISongStemSe
             MessageDialogKind.Info,
             confirmation: true);
     }
+
+    /// <summary>"Attach audio…" from the v3 Mixer's song strip, the same flow as File ▸ Attach audio.</summary>
+    [RelayCommand(CanExecute = nameof(CanAttachAudio))]
+    private Task AttachAudio() => _audioAttach!.RunAsync();
+
+    private bool CanAttachAudio() => _audioAttach is not null;
 
     /// <summary>Raised on the UI thread once a stem set is on the project and the
     /// mixer rebuilt, so the shell can show the mixer.</summary>
@@ -126,7 +134,29 @@ public sealed partial class StemSeparationViewModel : ViewModelBase, ISongStemSe
 
     /// <summary>Tools ▸ Separate Stems: the run below, its outcome reported through the log and the status bar.</summary>
     [RelayCommand]
-    public Task SeparateStemsAsync() => SeparateAsync(null, CancellationToken.None);
+    public async Task SeparateStemsAsync()
+    {
+        var outcome = await SeparateAsync(null, CancellationToken.None);
+        ReportRefusal(outcome);
+    }
+
+    /// <summary>
+    ///     The menu and the mixer button have no screen of their own to show a refusal on, so a
+    ///     run that could not start or failed says why on the status line. Without this the
+    ///     reason only reached the log, and the button looked like it did nothing.
+    /// </summary>
+    internal void ReportRefusal(SongStemSeparationOutcome outcome)
+    {
+        if (string.IsNullOrWhiteSpace(outcome.Reason)) return;
+        var severity = outcome.Status switch
+        {
+            SongStemSeparationStatus.Failed => StatusSeverity.Error,
+            SongStemSeparationStatus.Unavailable => StatusSeverity.Warning,
+            SongStemSeparationStatus.AlreadyRunning => StatusSeverity.Info,
+            _ => (StatusSeverity?)null
+        };
+        if (severity is { } level) _projectState.SetMessage(outcome.Reason, level);
+    }
 
     /// <inheritdoc />
     public SongStemSeparationRun? Running => Volatile.Read(ref _running);
@@ -301,31 +331,10 @@ public sealed partial class StemSeparationViewModel : ViewModelBase, ISongStemSe
         // Pre-flight for an uncached stem folder: replacement has to be
         // explicit. A destructive verb reached from a MENU takes the
         // app-wide prompt instead, which is the rule in docs/agents/ui/dialogs.md.
-        // Stems the model cannot produce are still moved aside and restored
-        // afterwards, so a re-run never silently DROPS one — the earlier
-        // dialog's own default for those rows, and the half worth keeping.
         var folder = StemFolderBackup.Open(outputDir, _logger);
-
-        // We cannot reliably ask the model what it will emit ahead of time;
-        // fall back to the standard 4-stem set plus whatever already exists.
-        // Post-separation reconciliation uses the *actual* result names.
-        var predictedNew = new[] { "drums", "bass", "other", "vocals" };
-
-        var keepFromExisting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (folder.Existing.Count > 0)
-        {
-            var plan = StemReplacePlan.For(folder.Existing.Keys, predictedNew);
-            var backendDescription = await _stemSeparation.DescribeBackendAsync().ConfigureAwait(false);
-            var keep = await _ui.InvokeAsync(() =>
-                ConfirmStemReplacementAsync(plan, backendDescription, ConfirmStemReplaceAsync));
-            if (keep == null)
-            {
-                _logger.Info(AppLogCategory.Audio, "Stem re-separation declined — nothing was overwritten.");
-                return Outcome(SongStemSeparationStatus.Declined);
-            }
-
-            foreach (var n in keep) keepFromExisting.Add(n);
-        }
+        var plan = await PlanStemReplacementAsync(folder, inputAudio).ConfigureAwait(false);
+        if (plan == null) return Outcome(SongStemSeparationStatus.Declined);
+        var keepFromExisting = new HashSet<string>(plan.Keep, StringComparer.OrdinalIgnoreCase);
 
         // Stage "keep" stems to a sibling folder so the separator can't clobber them.
         folder.MoveAside(keepFromExisting);
@@ -401,16 +410,20 @@ public sealed partial class StemSeparationViewModel : ViewModelBase, ISongStemSe
         AfterSuccessfulRun(result, costClock.Elapsed.TotalSeconds);
 
         var finalStems = folder.ApplyKept(result.Stems);
+        var movedAside = folder.MoveStaleAside(plan.Stale, result.Stems);
 
         // Persist the freshly separated stems into the durable cache so this
         // song never has to be separated again (even across app restarts).
         // The cache lives outside the psarc/project under
         // %LocalAppData%/DotCharter/StemCache, keyed by song identity + audio
         // content hash. Best-effort: a cache write failure must not lose the
-        // user's just-computed stems.
-        await SaveStemsToCacheAsync(cacheIdentity, inputAudio, finalStems);
+        // user's just-computed stems. ONLY the separator's own output goes in:
+        // a stem kept from the folder may belong to other audio, and a cache
+        // entry serves it for this audio forever.
+        await SaveStemsToCacheAsync(cacheIdentity, inputAudio, result.Stems);
 
-        await RegisterAndPersistStemsAsync(project, finalStems, projectDir, projectPath, keepFromExisting.Count);
+        await RegisterAndPersistStemsAsync(project, finalStems, projectDir, projectPath,
+            finalStems.Count - result.Stems.Count, movedAside: movedAside);
         return Outcome(SongStemSeparationStatus.Separated);
     }
 
@@ -451,7 +464,7 @@ public sealed partial class StemSeparationViewModel : ViewModelBase, ISongStemSe
 
             await _stemCache.SaveAsync(source.Key, identity, source.Signature, stems, modelId: string.Empty,
                 appVersion: string.Empty, CancellationToken.None,
-                StemAudioSignature.ComputeFullFileHash(source.SignedPath)).ConfigureAwait(false);
+                StemAudioSignature.ComputeFullFileHash(source.SignedPath), sourceAudioPath: inputAudio).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -466,7 +479,8 @@ public sealed partial class StemSeparationViewModel : ViewModelBase, ISongStemSe
     /// </summary>
     private Task RegisterAndPersistStemsAsync(
         ChartProject project, IReadOnlyList<StemTrack> finalStems,
-        string audioDir, string? projectPath, int keptCount, CancellationToken ct = default)
+        string audioDir, string? projectPath, int keptCount, CancellationToken ct = default,
+        StaleStemMove? movedAside = null)
     {
         return _ui.InvokeAsync(async () =>
         {
@@ -522,14 +536,30 @@ public sealed partial class StemSeparationViewModel : ViewModelBase, ISongStemSe
                         Path = storedPath,
                         Local = true,
                         Volume = 1.0,
-                        Offset = 0.0,
+                        Offset = s.OffsetMs,
                     });
                 }
             }
-            if (finalStems.Count > 0) _projectSession.MarkProjectDirty();
+            var removed = 0;
+            foreach (var gone in project.Stems
+                         .Where(st => movedAside?.Moved.Contains(st.Name, StringComparer.OrdinalIgnoreCase) == true).ToList())
+            {
+                project.Stems.Remove(gone);
+                removed++;
+            }
+
+            // A stem that could not be moved stays in the project, muted, so the wrong-length audio is not heard.
+            foreach (var stuck in project.Stems
+                         .Where(st => movedAside?.Failed.Contains(st.Name, StringComparer.OrdinalIgnoreCase) == true))
+            {
+                stuck.Muted = true;
+            }
+
+            if (finalStems.Count > 0 || removed > 0) _projectSession.MarkProjectDirty();
             _logger.Info(AppLogCategory.Audio, $"Stems ready. Added/updated {finalStems.Count} stems (kept {keptCount}).");
             _stemMixer.Rebuild();
             StemsApplied?.Invoke();
+            ReportMovedAside(movedAside);
             // Persist the updated Stems collection into the .dcproj so that
             // reopening the project picks them up without forcing the user
             // to re-run separation. Without this the in-memory project is
@@ -558,12 +588,69 @@ public sealed partial class StemSeparationViewModel : ViewModelBase, ISongStemSe
         });
     }
 
+    private void ReportMovedAside(StaleStemMove? move)
+    {
+        if (move == null) return;
+        if (move.Failed.Count > 0)
+        {
+            _projectState.SetMessage(_localization.Format("Status_StemMoveAsideFailedFmt", string.Join(", ", move.Failed)),
+                StatusSeverity.Warning);
+        }
+        else if (move.Moved.Count > 0)
+        {
+            _projectState.SetMessage(
+                _localization.Format("Status_StemsMovedAsideFmt", string.Join(", ", move.Moved), move.Folder ?? string.Empty),
+                StatusSeverity.Info);
+        }
+    }
+
     private void ReportStemSaveFailure(ChartProject project)
     {
         _logger.Warning(AppLogCategory.Audio, "Stem separation auto-save did not save the updated project.");
         if (ReferenceEquals(_projectState.ActiveProject, project))
             _projectState.SetMessage(_localization["Status_StemSaveFailed"], StatusSeverity.Warning);
     }
+
+    /// <summary>
+    ///     Measures the folder's stems against the song audio, builds the plan and asks.
+    ///     Returns <c>null</c> when the user declined. Stems the model may not produce are
+    ///     moved aside and restored afterwards, so a re-run never silently DROPS one
+    ///     that still fits the song; one made from other audio is never kept.
+    /// </summary>
+    private async Task<StemReplacePlan?> PlanStemReplacementAsync(StemFolderBackup folder, string inputAudio)
+    {
+        if (folder.Existing.Count == 0) return StemReplacePlan.Empty;
+
+        var probe = ProbeStemSeconds;
+        var stale = await Task.Run(() => StemLengthCheck.FindMismatches(
+            folder.Existing.Select(kv => (kv.Key, kv.Value)), inputAudio, probe)).ConfigureAwait(false);
+        if (stale.Count > 0)
+        {
+            _logger.Warning(AppLogCategory.Audio,
+                $"Existing stems do not match the song audio and will not be kept: {StemLengthCheck.Describe(stale)}.");
+        }
+
+        var plan = StemReplacePlan.For(folder.Existing.Keys, DefaultModelStems, stale);
+        var backendDescription = await _stemSeparation!.DescribeBackendAsync().ConfigureAwait(false);
+        var keep = await _ui.InvokeAsync(() =>
+            ConfirmStemReplacementAsync(plan, backendDescription, ConfirmStemReplaceAsync));
+        if (keep != null) return plan;
+        _logger.Info(AppLogCategory.Audio, "Stem re-separation declined — nothing was overwritten.");
+        return null;
+    }
+
+    /// <summary>
+    ///     What the replace prompt assumes the model makes. The real set is only known
+    ///     after the run, so this is the 4-stem default and <see cref="StemFolderBackup.ApplyKept" />
+    ///     reconciles: whatever the model really produced replaces the older copy.
+    /// </summary>
+    private static readonly string[] DefaultModelStems = ["drums", "bass", "other", "vocals"];
+
+    /// <summary>Stems only a 6-stem model makes: kept unless the model turns out to make them.</summary>
+    private static readonly HashSet<string> SixStemExtras = new(["guitar", "piano"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Header length probe; settable so a test can measure without the native decoder.</summary>
+    internal Func<string, double?> ProbeStemSeconds { get; set; } = StemLengthCheck.ProbeSeconds;
 
     /// <summary>
     ///     What a re-separation would DO to the stems already on disk, as pure
@@ -574,22 +661,30 @@ public sealed partial class StemSeparationViewModel : ViewModelBase, ISongStemSe
     /// </summary>
     internal sealed record StemReplacePlan(IReadOnlyList<string> Replace, IReadOnlyList<string> Keep)
     {
+        public static StemReplacePlan Empty { get; } = new([], []);
+
+        /// <summary>Existing stems whose length says they were made from other audio. They
+        /// are in <see cref="Replace" /> too: never kept, whatever the model makes.</summary>
+        public IReadOnlyList<StemLengthMismatch> Stale { get; init; } = [];
+
         /// <summary>Nothing is overwritten ⇒ nothing to ask about. A prompt that
         /// fires when nothing is lost is the one people learn to click through.</summary>
         public bool OverwritesAnything => Replace.Count > 0;
 
-        public static StemReplacePlan For(IEnumerable<string> existing, IEnumerable<string> modelWillProduce)
+        public static StemReplacePlan For(IEnumerable<string> existing, IEnumerable<string> modelWillProduce,
+            IReadOnlyList<StemLengthMismatch>? stale = null)
         {
             var produced = new HashSet<string>(modelWillProduce, StringComparer.OrdinalIgnoreCase);
+            var staleNames = new HashSet<string>((stale ?? []).Select(m => m.Name), StringComparer.OrdinalIgnoreCase);
             var replace = new List<string>();
             var keep = new List<string>();
             foreach (var name in existing)
             {
                 if (string.IsNullOrWhiteSpace(name)) continue;
-                (produced.Contains(name) ? replace : keep).Add(name);
+                (produced.Contains(name) || staleNames.Contains(name) ? replace : keep).Add(name);
             }
 
-            return new StemReplacePlan(replace, keep);
+            return new StemReplacePlan(replace, keep) { Stale = stale ?? [] };
         }
     }
 
@@ -609,10 +704,25 @@ public sealed partial class StemSeparationViewModel : ViewModelBase, ISongStemSe
     internal static string BuildStemReplaceMessage(StemReplacePlan plan, ILocalizationService localization)
     {
         var message = localization.Format("Dialog_StemRegenerate_Message", string.Join(", ", plan.Replace));
-        return plan.Keep.Count == 0
-            ? message
-            : message + " " + localization.Format("Dialog_StemRegenerate_KeptFmt", string.Join(", ", plan.Keep));
+        if (plan.Stale.Count > 0)
+        {
+            var stale = string.Join(", ", plan.Stale.Select(m =>
+                localization.Format("Dialog_StemRegenerate_StaleStemFmt", m.Name, Seconds(m.StemSeconds))));
+            message += " " + localization.Format("Dialog_StemRegenerate_StaleFmt", stale,
+                Seconds(plan.Stale[0].SourceSeconds));
+        }
+
+        var keptUnless = plan.Keep.Where(SixStemExtras.Contains).ToList();
+        var kept = plan.Keep.Where(n => !SixStemExtras.Contains(n)).ToList();
+        if (keptUnless.Count > 0)
+            message += " " + localization.Format("Dialog_StemRegenerate_KeptUnlessFmt", string.Join(", ", keptUnless));
+        if (kept.Count > 0)
+            message += " " + localization.Format("Dialog_StemRegenerate_KeptFmt", string.Join(", ", kept));
+        return message;
     }
+
+    private static string Seconds(double seconds) =>
+        seconds.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture);
 
     /// <summary>
     ///     The rule: nothing overwritten ⇒ go ahead; UNWIRED ⇒ REFUSE ("no way

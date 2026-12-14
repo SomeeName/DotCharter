@@ -12,7 +12,7 @@ namespace DotCharter.Services.Editing.Sync;
 ///     (position, sounding pitch, fret), each source string standing for the target string
 ///     with the same open pitch (<see cref="ArrangementStringMap" />).
 ///     <para>
-///         Only the HAND travels: chord fingerings (the template, strings remapped, found or
+///         Only the HAND travels (as far as the <see cref="ArrangementSyncOptions" /> allow): chord fingerings (the template, strings remapped, found or
 ///         minted in the target — never an edit of a shared one), hand shapes over ground
 ///         both play alike, and fret-hand positions whose whole span the target plays alike.
 ///         Note edits stay where they are: the two parts sit on different strings, and
@@ -23,11 +23,11 @@ internal static class ArrangementPitchSync
 {
     public static ArrangementSyncSummary Run(
         Arrangement source, Arrangement target, ChartLevel sourceLevel, ChartLevel targetLevel,
-        ArrangementStringMap strings, bool apply)
+        ArrangementStringMap strings, ArrangementSyncOptions options, bool apply)
     {
         // The rule pass decides on the chart as it stands and touches only re-voiced
         // ground, which the pitch pass below never matches, so the preview is exact.
-        var rules = ArrangementRuleSync.Run(source, target, sourceLevel, targetLevel, strings, apply);
+        var rules = ArrangementRuleSync.Run(source, target, sourceLevel, targetLevel, strings, options, apply);
 
         var targetNotes = new Dictionary<string, GuitarNote>(StringComparer.Ordinal);
         foreach (var note in targetLevel.Notes) targetNotes.TryAdd(NoteKey(note.Position, note.StringIndex, note.Fret), note);
@@ -41,6 +41,7 @@ internal static class ArrangementPitchSync
         var sourceShared = new HashSet<FractionalPosition>();
         var shared = 0;
         var unmatched = 0;
+        var openSkipped = 0;
         var fingerings = 0;
 
         foreach (var note in sourceLevel.Notes)
@@ -49,6 +50,7 @@ internal static class ArrangementPitchSync
                 !targetNotes.TryGetValue(NoteKey(note.Position, t, note.Fret), out var twin) ||
                 !strings.SoundsAlike(note.StringIndex, t, note.Fret))
             {
+                if (strings.OpenUnderDifferentCapo(note.Fret)) openSkipped++;
                 unmatched++;
                 continue;
             }
@@ -62,6 +64,7 @@ internal static class ArrangementPitchSync
         {
             if (MatchChord(chord, targetChords, strings) is not { } twin)
             {
+                if (chord.ChordNotes.Any(n => strings.OpenUnderDifferentCapo(n.Fret))) openSkipped++;
                 unmatched++;
                 continue;
             }
@@ -70,7 +73,8 @@ internal static class ArrangementPitchSync
             matchedTargets.Add(twin);
             sourceShared.Add(chord.Position);
 
-            if (ResolveRemapped(source, target, chord.TemplateId, strings, minted) is not { } resolved ||
+            if (!options.Copies(ArrangementSyncFeatures.Fingerings) || !options.Covers(chord.Position) ||
+                ResolveRemapped(source, target, chord.TemplateId, strings, minted) is not { } resolved ||
                 twin.TemplateId == resolved.Id)
             {
                 continue;
@@ -80,9 +84,13 @@ internal static class ArrangementPitchSync
             if (apply) twin.TemplateId = resolved.Id;
         }
 
-        var (handShapes, handShapesLeft) = SyncHandShapes(
-            source, target, sourceLevel, targetLevel, sourceShared, matchedTargets, strings, minted, apply);
-        var (anchors, anchorsLeft) = SyncAnchors(sourceLevel, targetLevel, matchedTargets, apply);
+        var (handShapes, handShapesLeft) = options.Copies(ArrangementSyncFeatures.HandShapes)
+            ? SyncHandShapes(source, target, sourceLevel, targetLevel, sourceShared, matchedTargets, strings, minted, options,
+                apply)
+            : (0, 0);
+        var (anchors, anchorsLeft) = options.Copies(ArrangementSyncFeatures.Anchors)
+            ? SyncAnchors(sourceLevel, targetLevel, matchedTargets, strings, options, apply)
+            : (0, 0);
 
         if (apply)
         {
@@ -97,6 +105,7 @@ internal static class ArrangementPitchSync
         {
             ByPitch = true,
             UnmatchedSounds = unmatched,
+            OpenStringsSkipped = openSkipped,
             HandShapesLeft = handShapesLeft,
             AnchorsLeft = anchorsLeft,
             RuleMappings = rules.Mappings,
@@ -132,12 +141,13 @@ internal static class ArrangementPitchSync
     private static (int Copied, int Left) SyncHandShapes(
         Arrangement source, Arrangement target, ChartLevel sourceLevel, ChartLevel targetLevel,
         HashSet<FractionalPosition> sourceShared, HashSet<object> matchedTargets, ArrangementStringMap strings,
-        List<ChordTemplate> minted, bool apply)
+        List<ChordTemplate> minted, ArrangementSyncOptions options, bool apply)
     {
         var copied = 0;
         var left = 0;
         foreach (var shape in sourceLevel.HandShapes.OrderBy(h => h.Position))
         {
+            if (!ArrangementSoundSync.InRange(targetLevel, shape, options)) continue;
             var sourcePositions = ArrangementSoundSync.PositionsIn(sourceLevel, shape.Position, shape.EndPosition).ToList();
             var travels = sourcePositions.Count > 0 && sourcePositions.All(sourceShared.Contains) &&
                           AllMatched(targetLevel, shape.Position, shape.EndPosition, matchedTargets);
@@ -182,10 +192,12 @@ internal static class ArrangementPitchSync
     /// <summary>
     ///     An anchor travels when the target plays something in the region it governs (up to
     ///     the next source anchor) and EVERY target sound there matched — only then does the
-    ///     hand really sit in the same place. Frets are absolute, so the fret copies as is.
+    ///     hand really sit in the same place. Frets are absolute, so the fret copies as is,
+    ///     unless it is on or below the target's capo (a different capo), where the hand cannot go.
     /// </summary>
     private static (int Copied, int Left) SyncAnchors(
-        ChartLevel sourceLevel, ChartLevel targetLevel, HashSet<object> matchedTargets, bool apply)
+        ChartLevel sourceLevel, ChartLevel targetLevel, HashSet<object> matchedTargets, ArrangementStringMap strings,
+        ArrangementSyncOptions options, bool apply)
     {
         var copied = 0;
         var left = 0;
@@ -193,8 +205,9 @@ internal static class ArrangementPitchSync
         for (var i = 0; i < ordered.Count; i++)
         {
             var anchor = ordered[i];
+            if (!options.Covers(anchor.Position)) continue;
             var regionEnd = i + 1 < ordered.Count ? ordered[i + 1].Position : (FractionalPosition?)null;
-            if (!AllMatched(targetLevel, anchor.Position, regionEnd, matchedTargets))
+            if (!AllMatched(targetLevel, anchor.Position, regionEnd, matchedTargets) || !strings.AnchorFitsTarget(anchor.Fret))
             {
                 left++;
                 continue;

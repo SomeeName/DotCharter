@@ -32,11 +32,15 @@ public sealed class CharterDropReport
 /// </summary>
 public static class CharterRscpProjection
 {
-    /// <summary>Builds the companion document for <paramref name="snapshot" />.</summary>
-    public static XDocument Build(ChartProject snapshot, out CharterDropReport dropped)
+    /// <summary>
+    ///     Builds the companion document for <paramref name="snapshot" />. Charter has no slide-in mark, so a slide-in
+    ///     goes over as the start note the Rocksmith export builds (<see cref="RocksmithSlideIns" />).
+    /// </summary>
+    public static XDocument Build(ChartProject snapshot, out CharterDropReport dropped,
+        int slideInFretDistance = RocksmithSlideIns.DefaultFretDistance)
     {
         var doc = new XDocument();
-        new RscpWriter().WriteDocument(doc, snapshot);
+        new RscpWriter().WriteDocument(doc, RocksmithMarkProjection.Apply(RocksmithSlideIns.ForRocksmith(snapshot, slideInFretDistance)));
         dropped = Project(doc);
         return doc;
     }
@@ -46,8 +50,34 @@ public static class CharterRscpProjection
     {
         var report = new CharterDropReport();
         if (doc.Root is not { } root) return report;
+        TranslateMarks(root);
         Strip(root, CharterProjectSchema.Root, report);
         return report;
+    }
+
+    /// <summary>
+    ///     Charter writes Rocksmith charts and has no staccato or left-hand tap, so each goes over as what the Rocksmith
+    ///     export gives it (<c>RocksmithMarks</c>): a staccato as an accent, a left-hand tap as a hammer-on unless the
+    ///     sound already has a hammer-on, pull-off or tap. Neither is a dropped attribute. A pick scrape was already
+    ///     written in its Rocksmith terms (<see cref="Build" /> reads the project through
+    ///     <see cref="RocksmithMarkProjection" />), so only the mark itself is left to take off.
+    /// </summary>
+    private static void TranslateMarks(XElement root)
+    {
+        foreach (var marked in root.Descendants().Where(e => e.Attribute("staccato")?.Value == "T").ToList())
+        {
+            marked.SetAttributeValue("accent", "T");
+            marked.Attribute("staccato")!.Remove();
+        }
+
+        foreach (var tapped in root.Descendants().Where(e => e.Attribute("leftHandTap")?.Value == "T").ToList())
+        {
+            if (tapped.Attribute("hopo") == null) tapped.SetAttributeValue("hopo", "HAMMER_ON");
+            tapped.Attribute("leftHandTap")!.Remove();
+        }
+
+        foreach (var marked in root.Descendants().Where(e => e.Attribute("pickScrape") != null).ToList())
+            marked.Attribute("pickScrape")!.Remove();
     }
 
     private static void Strip(XElement element, CharterNode node, CharterDropReport report)

@@ -38,7 +38,7 @@ public sealed class GpAuthoredChordNameTests
     {
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
         }
@@ -189,7 +189,7 @@ public sealed class GpAuthoredChordNameTests
 
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             Assert.Equal(2, tracks.Count);
 
@@ -230,7 +230,7 @@ public sealed class GpAuthoredChordNameTests
 
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var arrangements = importer.ImportTracks(path, tracks.Select(t => t.Id).ToList());
 

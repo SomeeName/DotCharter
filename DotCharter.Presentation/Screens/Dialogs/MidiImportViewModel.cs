@@ -1,6 +1,6 @@
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Fretboard;
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Dialogs;
@@ -19,7 +19,7 @@ namespace DotCharter.Presentation.Screens.Dialogs;
 public sealed class MidiImportViewModel : DialogViewModel<bool>, IMidiImportScreen, IDialogSetup<MidiImportRequest>,
     ICancelableDialog
 {
-    private readonly IChartMaintenanceService _maintenance;
+    private readonly IPowerToolMaintenance _maintenance;
     private readonly ProjectState _state;
     private readonly ILocalizationService _localization;
     private readonly IAppLogger _logger;
@@ -44,7 +44,7 @@ public sealed class MidiImportViewModel : DialogViewModel<bool>, IMidiImportScre
     private int _generation;
 
     /// <summary>The <c>converter</c> is replaceable so a test can count its calls or make one throw.</summary>
-    public MidiImportViewModel(IChartMaintenanceService maintenance, ProjectState state,
+    public MidiImportViewModel(IPowerToolMaintenance maintenance, ProjectState state,
         ILocalizationService localization, IAppLogger logger,
         Func<MidiFileData, MidiDraftOptions, MidiChartDraft>? converter = null)
     {
@@ -196,7 +196,7 @@ public sealed class MidiImportViewModel : DialogViewModel<bool>, IMidiImportScre
         }
 
         Close(true);
-        _maintenance.ApplyMidiDraft(draft, ReplaceBeatGrid);
+        _state.Show(_maintenance.ApplyMidiDraft(draft, ReplaceBeatGrid), _localization);
     }
 
     private void Show(DraftAttempt attempt)

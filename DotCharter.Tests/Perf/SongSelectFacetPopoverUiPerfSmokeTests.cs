@@ -60,9 +60,9 @@ public sealed class SongSelectFacetPopoverUiPerfSmokeTests
             window.Show();
             try
             {
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 flyout.ShowAt(funnel);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var what = $"Song Select tuning facet {width}x{height}";
                 var popover = Assert.IsType<FirePopover>(flyout.Content);
                 Assert.True(popover.IsEffectivelyVisible && popover.Bounds is { Width: > 1, Height: > 1 }, $"{what}: the popover laid out as {popover.Bounds}");
@@ -116,14 +116,14 @@ public sealed class SongSelectFacetPopoverUiPerfSmokeTests
         if (scroller != null && popover.IsVisualAncestorOf(scroller))
         {
             scroller.Offset = new Vector(0, Math.Max(0, NarrowWidthLayout.TopIn(label, scroller.Content as Visual ?? scroller) - 40));
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
         }
 
         NarrowWidthLayout.Capture(window, name);
         ToolTip.SetIsOpen(label, true);
         try
         {
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, name + "-tooltip");
         }
         finally

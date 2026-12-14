@@ -11,6 +11,7 @@ using DotCharter.Tone.Diagnostics;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Shell;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Shell;
 
@@ -76,7 +77,7 @@ public sealed class ProjectMenuRecentAfterLoadTests
             var history = new HistoryService(logger);
             var editor = new ChartEditorViewModel(
                 State, transport, history, selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
             Session = new ProjectSessionService(
                 Audio, Config, logger, new FakeFileStorageService(),
                 RecordingProxy.Create<IProjectDocumentService>().Proxy, State, transport, editor, new TempoService(logger),
@@ -97,7 +98,7 @@ public sealed class ProjectMenuRecentAfterLoadTests
         public ProjectMenuViewModel BuildMenu()
         {
             var logger = new FakeAppLogger();
-            var (maintenance, _) = RecordingProxy.Create<IChartMaintenanceService>();
+            var (maintenance, _) = RecordingProxy.Create<ITestMaintenance>();
             return new ProjectMenuViewModel(Session, State,
                 new ImportMenuViewModel(logger, ImportMenuViewModelTests.Offer(State, logger), ImportMenuViewModelTests.CleanupOffer()),
                 maintenance, RecordingProxy.Create<IDialogs>().Proxy, Ui, logger,

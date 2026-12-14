@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using DotCharter.Services.Editing.Quality;
 using DotCharter.Tests.Presentation.Dialogs;
 using DotCharter.UI.ViewModels.Editor.Inspector;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -57,8 +58,8 @@ public sealed class ProjectFindingsListTests
         lead.ToneChanges.Add(new ToneChange { Position = at, ToneName = "lead" });
         var fixable = new ArrangementIssue(ArrangementIssueType.ToneChangeOnNote, "tone", at.GetPositionMs(harness.State.Beats));
         var fixedOnes = new List<ArrangementIssue>();
-        var list = new ProjectFindingsList(FakeLocalization.KeysOnly(), harness.State, () => lead, _ => { }) { FixIssue = fixedOnes.Add };
-        list.Show([Finding(lead, fixable, QualitySeverity.Error), Finding(lead, new ArrangementIssue(ArrangementIssueType.NoEndPhrase, "none", 10), QualitySeverity.Warning)], [lead]);
+        var list = new ProjectFindingsList(FakeLocalization.KeysOnly(), harness.State, FixedChordNamingPolicy.Default, () => lead, _ => { }) { FixIssue = fixedOnes.Add };
+        list.Show([Finding(lead, fixable, QualitySeverity.Error), Finding(lead, new ArrangementIssue(ArrangementIssueType.NoteOutsideKey, "none", 10), QualitySeverity.Warning)], [lead]);
 
         list.Selected = list.Items.Single(r => r.Finding.Rule == fixable);
         Assert.True(list.FixCommand.CanExecute(null));
@@ -82,7 +83,7 @@ public sealed class ProjectFindingsListTests
         harness.Project.Arrangements.Add(rhythm);
         var active = new StrongBox<Arrangement>(lead);
         var jumped = new List<ArrangementIssue>();
-        var list = new ProjectFindingsList(FakeLocalization.KeysOnly(), harness.State, () => active.Value, a => active.Value = a)
+        var list = new ProjectFindingsList(FakeLocalization.KeysOnly(), harness.State, FixedChordNamingPolicy.Default, () => active.Value, a => active.Value = a)
         {
             JumpToIssue = jumped.Add
         };

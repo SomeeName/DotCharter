@@ -97,7 +97,7 @@ public sealed class GpArrangementTypeTests
         var path = WriteGpFile(ThreeTrackGpif);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var result = importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
 
@@ -126,7 +126,7 @@ public sealed class GpArrangementTypeTests
         });
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var result = importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
 
@@ -149,7 +149,7 @@ public sealed class GpArrangementTypeTests
         var path = LegacyGpFixtureBuilder.WriteFile("5.10", measures, trackName: "Bass (6 String)");
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var result = importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
 

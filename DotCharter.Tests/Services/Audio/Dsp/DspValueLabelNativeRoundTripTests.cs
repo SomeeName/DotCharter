@@ -20,7 +20,7 @@ public sealed class DspValueLabelNativeRoundTripTests
     public void AmpVoicing_Exposes27NamedModels_IncludingPlexi100()
     {
         using var env = NativeChainEnv.TryCreate();
-        Assert.SkipWhen(env is null, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(env is null, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
 
         var svc = env!.Chain;
         var amp = svc.Catalog.FirstOrDefault(m => m.Id == "amp");
@@ -45,7 +45,7 @@ public sealed class DspValueLabelNativeRoundTripTests
     public void CabAndDriveModelParams_AreLabelled_ContinuousParamsAreNot()
     {
         using var env = NativeChainEnv.TryCreate();
-        Assert.SkipWhen(env is null, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(env is null, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
 
         var svc = env!.Chain;
 

@@ -1,6 +1,7 @@
 using DotCharter.Services.Editing.Fingering;
 using DotCharter.Services.Editing.FretAnchors;
 using DotCharter.Services.Editing.Refret;
+using DotCharter.Tests.Services.Tempo;
 
 namespace DotCharter.Tests.Services.Editing.Refret;
 
@@ -36,13 +37,7 @@ public class RefretServiceTests
 
     private static RefretService CreateService() => new(new FretAnchorGenerationService(), new FingeringGenerationService());
 
-    private static List<BeatMarker> BuildBeats(int count, double msPerBeat = 500)
-    {
-        var beats = new List<BeatMarker>();
-        for (var i = 0; i < count; i++)
-            beats.Add(new BeatMarker { Time = i * msPerBeat, Bpm = 60000.0 / msPerBeat, IsMeasure = i % 4 == 0 });
-        return beats;
-    }
+    private static List<BeatMarker> BuildBeats(int count, double msPerBeat = 500) => BeatGridFixtures.Even(count, 60000.0 / msPerBeat, markMeasures: true);
 
     private static Arrangement BuildArrangement(int stringCount = 6, string tuningType = "E_STANDARD", int capo = 0)
     {

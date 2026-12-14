@@ -29,9 +29,9 @@ internal sealed class LinkReconciler(IAppLogger logger)
     private const int MaxPasses = 4;
 
     private readonly Dictionary<LinkPlacement, MeasureContentKey?> _keys = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<LinkPlacement, string> _ends = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<LinkGroup, string?> _geometry = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<Arrangement, long> _revisions = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<LinkPlacement, StartHand?> _startHands = new(ReferenceEqualityComparer.Instance);
     private ChartProject? _project;
 
     /// <summary>Forgets everything (a new project, a cleared history).</summary>
@@ -39,9 +39,9 @@ internal sealed class LinkReconciler(IAppLogger logger)
     {
         _project = null;
         _keys.Clear();
-        _ends.Clear();
         _geometry.Clear();
         _revisions.Clear();
+        _startHands.Clear();
     }
 
     /// <summary>Makes sure the "before" state of the next action is known: re-reads the project
@@ -70,7 +70,7 @@ internal sealed class LinkReconciler(IAppLogger logger)
             {
                 var key = Read(project, placement, rule, indexes);
                 _keys[placement] = key;
-                _ends[placement] = EndTag(project, placement);
+                _startHands[placement] = LinkStartHands.Read(placement);
                 if (key != null) distinct.Add(key.Canonical);
             }
 
@@ -132,7 +132,7 @@ internal sealed class LinkReconciler(IAppLogger logger)
         var followUp = new LinkFollowUpAction(project, before, LinkFollowUpAction.Capture(project), run.Copies,
             run.Propagated, run.Unlinked, run.Reports);
         logger.Info(AppLogCategory.History,
-            $"Linked measures ({policy}): copied to {run.Propagated} placement(s), unlinked {run.Unlinked}.");
+            $"Linked measures ({policy}): copied to {run.Propagated} placement(s), unlinked {run.Unlinked}, kept the start hand of {run.Pinned}.");
         return followUp;
     }
 
@@ -171,6 +171,7 @@ internal sealed class LinkReconciler(IAppLogger logger)
             return;
         }
 
+        if (run.Policy == LinkPolicy.Propagate) PinStartHands(run, group, rule);
         var now = new Dictionary<LinkPlacement, MeasureContentKey>();
         var changed = new List<LinkPlacement>();
         foreach (var placement in group.Placements)
@@ -187,7 +188,6 @@ internal sealed class LinkReconciler(IAppLogger logger)
         try
         {
             Apply(run, group, rule, now, changed);
-            ShareEndAnchor(run, group, rule);
         }
         finally
         {
@@ -221,6 +221,24 @@ internal sealed class LinkReconciler(IAppLogger logger)
         var keep = unchanged != null ? classOf[unchanged] : LargestClass(group, classOf);
         if (classOf.Values.Distinct(StringComparer.Ordinal).Count() <= 1) return;
         run.Unlinked += LinkRuns.Partition(project, group, classOf, keep);
+    }
+
+    /// <summary>
+    ///     A placement that inherits its start hand from outside every copy keeps the hand it had
+    ///     before the edit (<see cref="LinkStartHands" />): an anchor added between placements is an
+    ///     edit outside the link, never one to copy.
+    /// </summary>
+    private void PinStartHands(Run run, LinkGroup group, MeasureContentOptions rule)
+    {
+        foreach (var placement in group.Placements)
+        {
+            if (LinkStartHands.PlanPin(placement, _startHands.GetValueOrDefault(placement)) is not { } copy) continue;
+            var step = new LinkCopyStep(copy, CleanUp(run.Project, rule), group.Id);
+            step.Apply();
+            run.Copies.Add(step);
+            run.Pinned++;
+            run.Indexes.Clear();
+        }
     }
 
     private void SplitIfCopiesDiffer(Run run, LinkGroup group, MeasureContentOptions rule)
@@ -306,7 +324,7 @@ internal sealed class LinkReconciler(IAppLogger logger)
     ///     with — the same pass every gesture runs over its own level, so a propagated copy is
     ///     cleaned up exactly as if it had been edited there.
     /// </summary>
-    private static Action<ChartLevel> CleanUp(ChartProject project, MeasureContentOptions rule)
+    internal static Action<ChartLevel> CleanUp(ChartProject project, MeasureContentOptions rule)
     {
         var config = new AppConfig
         {
@@ -333,60 +351,9 @@ internal sealed class LinkReconciler(IAppLogger logger)
         foreach (var placement in group.Placements)
         {
             _keys[placement] = Read(run.Project, placement, rule, run.Indexes);
-            _ends[placement] = EndTag(run.Project, placement);
+            _startHands[placement] = LinkStartHands.Read(placement);
         }
     }
-
-    /// <summary>
-    ///     An anchor on the downbeat right after a placement that the next sounds use first
-    ///     belongs to the placement (<see cref="LinkedRunCopier.EndAnchor" />): when an edit changed
-    ///     it after one placement only, every other placement gets the same hand there. It never
-    ///     splits or unlinks anything (what follows the copies may differ), and a downbeat inside
-    ///     or at the start of any placement is left to that placement's own group.
-    /// </summary>
-    private void ShareEndAnchor(Run run, LinkGroup group, MeasureContentOptions rule)
-    {
-        if (run.Policy is not (LinkPolicy.Propagate or LinkPolicy.ShareFirstChanged)) return;
-        var project = run.Project;
-        var free = group.Placements.Where(p => LinkRuns.IsLive(project, p) && _ends.ContainsKey(p) && !EndIsLinked(project, p)).ToList();
-        // An end pin a propagation stored keeps that copy's own hand for what follows: it is not an edit to share.
-        var moved = free.Where(p => EndTag(project, p) != _ends[p] && !run.Copies.Any(c => c.Copy.EndPin is { } pin &&
-            pin.Position == p.EndPosition && ReferenceEquals(c.Copy.Target, p.Arrangement))).ToList();
-        if (moved.Count == 0 || moved.Select(p => EndTag(project, p)).Distinct(StringComparer.Ordinal).Count() > 1) return;
-        var source = moved[0];
-        if (source.Arrangement!.Levels.MaxBy(l => l.DifficultyIndex) is not { } sourceLevel ||
-            LinkedRunCopier.EndAnchor(sourceLevel, source.EndPosition) is not { } hand)
-        {
-            return;
-        }
-
-        foreach (var target in free.Where(p => !ReferenceEquals(p, source)))
-        {
-            if (target.Arrangement!.Levels.MaxBy(l => l.DifficultyIndex) is not { } level) continue;
-            if (LinkedRunCopier.PlanEndAnchor(target.Arrangement!, level, target.EndPosition, hand) is not { } copy) continue;
-            var step = new LinkCopyStep(copy, CleanUp(project, rule), group.Id);
-            step.Apply();
-            run.Copies.Add(step);
-            run.Propagated++;
-        }
-    }
-
-    /// <summary>
-    ///     The anchors stored exactly at a placement's end, as text; empty when there is none. Only
-    ///     what is stored AT the end counts, never whether the next sounds use it first, so an edit
-    ///     anywhere else (a note or an anchor later in the bar) never reads as a changed end anchor.
-    /// </summary>
-    private static string EndTag(ChartProject project, LinkPlacement placement)
-    {
-        if (!LinkRuns.IsLive(project, placement) || placement.Arrangement!.Levels.MaxBy(l => l.DifficultyIndex) is not { } level)
-            return "";
-        return string.Join(";", level.Anchors.Where(a => a.Position == placement.EndPosition).Select(a => $"{a.Fret}/{a.Width}").Order(StringComparer.Ordinal));
-    }
-
-    /// <summary>Whether the downbeat after <paramref name="placement" /> lies in, or starts, any placement of its arrangement.</summary>
-    private static bool EndIsLinked(ChartProject project, LinkPlacement placement) =>
-        project.LinkGroups.Any(g => g.Placements.Any(p => ReferenceEquals(p.Arrangement, placement.Arrangement) &&
-                                                          p.Position <= placement.EndPosition && placement.EndPosition < p.EndPosition));
 
     private static string? LargestClass(LinkGroup group, Dictionary<LinkPlacement, string> classOf) =>
         classOf.Count == 0
@@ -438,6 +405,7 @@ internal sealed class LinkReconciler(IAppLogger logger)
         public int Propagated { get; set; }
         public int PropagatedBefore { get; set; }
         public int Unlinked { get; set; }
-        public bool Changed => Propagated > 0 || Unlinked > 0;
+        public int Pinned { get; set; }
+        public bool Changed => Propagated > 0 || Unlinked > 0 || Pinned > 0;
     }
 }

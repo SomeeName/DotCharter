@@ -3,6 +3,7 @@ using AlphaTab.Importer;
 using AlphaTab.Model;
 using DotCharter.Services.Export.Sheet;
 using SkiaSharp;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
 
@@ -56,7 +57,7 @@ public class SheetTabBeamingRenderTests
             });
         }
 
-        var export = AlphaTexExporter.Export(project, arr, level, beats);
+        var export = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats);
         var result = await new SheetMusicRenderer()
             .RenderAsync(export.AlphaTex, 1200, 1.3, SheetMusicRenderer.StavesTab, CancellationToken.None);
         Assert.NotNull(result);
@@ -132,7 +133,7 @@ public class SheetTabBeamingRenderTests
         });
         level.Notes.Add(new GuitarNote { Position = new FractionalPosition(1), StringIndex = 2, Fret = 10 });
 
-        var export = AlphaTexExporter.Export(project, arr, level, beats);
+        var export = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats);
 
         var importer = new AlphaTexImporter();
         importer.InitFromString(export.AlphaTex, new Settings());

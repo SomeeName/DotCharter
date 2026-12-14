@@ -1,22 +1,77 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             xmlns:controls="using:DotCharter.UI.Controls"
              xmlns:inspector="using:DotCharter.UI.ViewModels.Editor.Inspector"
              x:Class="DotCharter.UI.Views.Editor.Inspector.ChartProposalsView"
              x:DataType="inspector:ChartProposalsViewModel">
     <!-- The Issues tab's "AI proposals" block, full width above the cards. The frame hides while
          nothing waits (IsVisible on HasRows, and the margin is the frame's), so an empty block takes no space. One row per proposal: the row
          itself goes to the span and marks what it changes (a tone row, which has no span, spells its changes out); Apply writes it as one undo step; Reject throws it
-         away. A stale row says why and keeps Reject only. -->
+         away. A stale row says why and keeps Reject only. An applied row that kept what it changed offers Revert.
+         The frame's height is capped by IssuesInspectorView (a share of the tab), so only the rows scroll and the
+         cards below keep a usable height. An applied row has Dismiss, the heading has "Clear finished", and the applied
+         rows that cannot be reverted now fold into the footer line. A click on the heading folds the block. -->
     <Border x:Name="ProposalsFrame" Theme="{StaticResource ColumnFlowFrame}" Classes="ColumnFlowFrame" Margin="8,6,8,0"
             IsVisible="{Binding HasRows}">
-        <StackPanel Spacing="{StaticResource FireSpaceXs}">
-            <TextBlock x:Name="ProposalsHeadline" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowHeading"
-                       Text="{Binding Title}" ToolTip.Tip="{localization:Loc Proposals_TitleTip}" />
+        <!-- A DockPanel, not a StackPanel: under the frame's capped height the rows' ScrollViewer (the last child) gets
+             what the heading, the reason box and the footer leave, and scrolls. -->
+        <DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource FireSpaceXs}">
+                <Button Grid.Column="0" x:Name="ProposalsToggle" Theme="{StaticResource ColumnFlowRow}" Classes="ColumnFlowRow"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="{Binding Title}"
+                        ToolTip.Tip="{localization:Loc Proposals_ToggleTip}"
+                        Command="{Binding ToggleExpandedCommand}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource FireSpaceXs}">
+                        <PathIcon Grid.Column="0" x:Name="ProposalsFolded" Data="{DynamicResource IconChevronRight}" Width="9" Height="9"
+                                  VerticalAlignment="Center" IsVisible="{Binding !IsExpanded}" />
+                        <PathIcon Grid.Column="0" x:Name="ProposalsUnfolded" Data="{DynamicResource IconChevronDown}" Width="9" Height="9"
+                                  VerticalAlignment="Center" IsVisible="{Binding IsExpanded}" />
+                        <TextBlock Grid.Column="1" x:Name="ProposalsHeadline" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowHeading"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   Text="{Binding Title}" ToolTip.Tip="{localization:Loc Proposals_TitleTip}" />
+                    </Grid>
+                </Button>
+                <!-- Apply all: the waiting proposals in order, each its own undo step; stops at the first that
+                     does not go in. Shown while two or more could be applied. -->
+                <Button Grid.Column="1" x:Name="ProposalsApplyAll" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
+                        Content="{localization:Loc Proposals_ApplyAll}"
+                        AutomationProperties.Name="{localization:Loc Proposals_ApplyAll}"
+                        ToolTip.Tip="{localization:Loc Proposals_ApplyAllTip}"
+                        IsVisible="{Binding CanApplyAll}"
+                        Command="{Binding ApplyAllCommand}" />
+                <!-- Clear finished: hides every applied row here; the AI app's proposal history keeps them. -->
+                <Button Grid.Column="2" x:Name="ProposalsClearFinished" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
+                        Content="{localization:Loc Proposals_ClearFinished}"
+                        AutomationProperties.Name="{localization:Loc Proposals_ClearFinished}"
+                        ToolTip.Tip="{localization:Loc Proposals_ClearFinishedTip}"
+                        IsVisible="{Binding HasFinished}"
+                        Command="{Binding ClearFinishedCommand}" />
+            </Grid>
+            <!-- An optional one-line reason, sent to the AI app with the next Reject or Revert (list_proposals reads it). -->
+            <TextBox DockPanel.Dock="Top" x:Name="ProposalsReason" Classes="ColumnFlowField" MaxLength="200" AcceptsReturn="False"
+                     Margin="{StaticResource GapTopXs}" IsVisible="{Binding IsExpanded}"
+                     Text="{Binding Reason}"
+                     PlaceholderText="{localization:Loc Proposals_Reason}"
+                     AutomationProperties.Name="{localization:Loc Proposals_Reason}"
+                     ToolTip.Tip="{localization:Loc Proposals_ReasonTip}" />
+            <!-- The folded-away applied rows that cannot be reverted now: how many, and a click shows or hides them. -->
+            <Panel DockPanel.Dock="Bottom" IsVisible="{Binding IsExpanded}">
+                <Button x:Name="ProposalsEditedSince" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
+                        HorizontalAlignment="Left" Margin="{StaticResource GapTopXs}"
+                        Content="{Binding EditedSinceText}"
+                        AutomationProperties.Name="{Binding EditedSinceText}"
+                        IsVisible="{Binding HasEditedSince}"
+                        Command="{Binding ToggleEditedSinceCommand}" />
+            </Panel>
+            <!-- The block's one scroll: its height is capped by the host (a share of the tab, the whole tab while steps are open). -->
+            <ScrollViewer x:Name="ProposalsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Margin="{StaticResource GapTopXs}" IsVisible="{Binding IsExpanded}">
             <ItemsControl x:Name="ProposalRows" ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="inspector:ChartProposalRow">
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource FireSpaceXs}" Margin="0,0,0,2">
+                        <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{StaticResource FireSpaceXs}" Margin="0,0,0,2">
                             <Button Grid.Column="0" x:Name="ProposalRow" Theme="{StaticResource ColumnFlowRow}" Classes="ColumnFlowRow"
                                     AutomationProperties.Name="{Binding Summary}"
                                     ToolTip.Tip="{Binding Tip}"
@@ -27,32 +82,150 @@
                                                TextTrimming="CharacterEllipsis" Text="{Binding Source}" />
                                     <TextBlock x:Name="ProposalSummary" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowBody"
                                                TextWrapping="Wrap" MaxLines="2" Text="{Binding Summary}" />
+                                    <!-- Hidden while "Choose steps" is open: the checkbox list below is then the one list of steps. -->
                                     <TextBlock x:Name="ProposalDetail" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowMuted"
-                                               TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis"
-                                               IsVisible="{Binding HasDetail}" Text="{Binding DetailText}" />
+                                               TextWrapping="Wrap" MaxLines="6" TextTrimming="CharacterEllipsis"
+                                               Text="{Binding DetailText}">
+                                        <TextBlock.IsVisible>
+                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                <Binding Path="HasDetail" />
+                                                <Binding Path="!Choices.IsChoosing" FallbackValue="True" />
+                                            </MultiBinding>
+                                        </TextBlock.IsVisible>
+                                    </TextBlock>
                                     <TextBlock x:Name="ProposalStale" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowMuted"
                                                TextWrapping="Wrap" IsVisible="{Binding IsStale}" Text="{Binding StaleText}" />
+                                    <TextBlock x:Name="ProposalApplied" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowMuted"
+                                               TextWrapping="Wrap" IsVisible="{Binding HasAppliedText}" Text="{Binding AppliedText}" />
                                 </StackPanel>
                             </Button>
-                            <Button Grid.Column="1" x:Name="ProposalApply" Theme="{StaticResource ColumnFlowButton}"
-                                    Classes="ColumnFlowButton ColumnFlowPrimary" VerticalAlignment="Top"
-                                    Content="{localization:Loc Proposals_Apply}"
-                                    AutomationProperties.Name="{localization:Loc Proposals_Apply}"
-                                    ToolTip.Tip="{localization:Loc Proposals_ApplyTip}"
-                                    IsVisible="{Binding CanApply}"
-                                    Command="{Binding Apply}"
+                            <StackPanel Grid.Column="1" Spacing="{StaticResource FireSpaceXxs}">
+                                <Button x:Name="ProposalApply" Theme="{StaticResource ColumnFlowButton}"
+                                        Classes="ColumnFlowButton ColumnFlowPrimary" VerticalAlignment="Top"
+                                        Content="{localization:Loc Proposals_Apply}"
+                                        AutomationProperties.Name="{localization:Loc Proposals_Apply}"
+                                        ToolTip.Tip="{localization:Loc Proposals_ApplyTip}"
+                                        IsVisible="{Binding CanApply}"
+                                        Command="{Binding Apply}"
+                                        CommandParameter="{Binding}" />
+                                <Button x:Name="ProposalApplySelected" Theme="{StaticResource ColumnFlowButton}"
+                                        Classes="ColumnFlowButton ColumnFlowPrimary"
+                                        Content="{Binding Choices.AcceptText}"
+                                        AutomationProperties.Name="{Binding Choices.AcceptText}"
+                                        ToolTip.Tip="{localization:Loc Proposals_AcceptSelectedTip}"
+                                        IsVisible="{Binding Choices.IsChoosing, FallbackValue=False}"
+                                        Command="{Binding ApplySelected}"
+                                        CommandParameter="{Binding}" />
+                            </StackPanel>
+                            <!-- Revert: an applied proposal taken back, exactly what it changed, as one undo step;
+                                 shown disabled once its places were edited since, with the reason in the row. -->
+                            <Button Grid.Column="1" x:Name="ProposalRevert" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
+                                    VerticalAlignment="Top"
+                                    Content="{localization:Loc Proposals_Revert}"
+                                    AutomationProperties.Name="{localization:Loc Proposals_Revert}"
+                                    ToolTip.Tip="{localization:Loc Proposals_RevertTip}"
+                                    IsVisible="{Binding IsApplied}"
+                                    IsEnabled="{Binding CanRevert}"
+                                    Command="{Binding Revert}"
                                     CommandParameter="{Binding}" />
                             <Button Grid.Column="2" x:Name="ProposalReject" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
                                     VerticalAlignment="Top"
                                     Content="{localization:Loc Proposals_Reject}"
                                     AutomationProperties.Name="{localization:Loc Proposals_Reject}"
                                     ToolTip.Tip="{localization:Loc Proposals_RejectTip}"
+                                    IsVisible="{Binding IsWaiting}"
                                     Command="{Binding Reject}"
                                     CommandParameter="{Binding}" />
+                            <!-- Dismiss: an applied row hidden from this block; the chart and the AI app's history keep it. -->
+                            <Button Grid.Column="2" x:Name="ProposalDismiss" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
+                                    VerticalAlignment="Top"
+                                    Content="{localization:Loc Proposals_Dismiss}"
+                                    AutomationProperties.Name="{localization:Loc Proposals_Dismiss}"
+                                    ToolTip.Tip="{localization:Loc Proposals_DismissTip}"
+                                    IsVisible="{Binding IsApplied}"
+                                    Command="{Binding Dismiss}"
+                                    CommandParameter="{Binding}" />
+                            <!-- Choose steps opens one checkbox per step; a step left unticked shows a note box (sent to the AI app),
+                                 and Accept selected writes only the ticked steps as one undo step. -->
+                            <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Spacing="{StaticResource FireSpaceXxs}" Margin="{StaticResource GapTopXs}"
+                                        IsVisible="{Binding CanChoose}">
+                                <Button x:Name="ProposalChooseSteps" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
+                                        HorizontalAlignment="Left"
+                                        Content="{localization:Loc Proposals_ChooseSteps}"
+                                        AutomationProperties.Name="{localization:Loc Proposals_ChooseSteps}"
+                                        ToolTip.Tip="{localization:Loc Proposals_ChooseStepsTip}"
+                                        Command="{Binding ToggleSteps}"
+                                        CommandParameter="{Binding}" />
+                                <ItemsControl x:Name="ProposalSteps" ItemsSource="{Binding Choices.Steps}"
+                                              IsVisible="{Binding Choices.IsChoosing}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="inspector:ProposalStepChoice">
+                                            <StackPanel Margin="0,0,0,1">
+                                                <!-- A real checkbox, one compact row per step; a long step wraps. -->
+                                                <CheckBox x:Name="ProposalStepKept" MinHeight="24" Padding="6,0,0,0"
+                                                          HorizontalAlignment="Stretch" IsChecked="{Binding IsKept}"
+                                                          AutomationProperties.Name="{Binding Text}">
+                                                    <TextBlock Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowBody"
+                                                               TextWrapping="Wrap" Text="{Binding Text}" />
+                                                </CheckBox>
+                                                <TextBox x:Name="ProposalStepNote" Classes="ColumnFlowField" MaxLength="200" AcceptsReturn="False"
+                                                         IsVisible="{Binding ShowNote}" Text="{Binding Note}"
+                                                         PlaceholderText="{localization:Loc Proposals_StepNote}"
+                                                         AutomationProperties.Name="{localization:Loc Proposals_StepNote}"
+                                                         ToolTip.Tip="{localization:Loc Proposals_StepNoteTip}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <!-- Show pictures: the measures the proposal changes, drawn now and as they would be after it, one before/after pair per
+                                 stretch (drawn when first opened). Click a pair to enlarge it; the tab's own scroll carries the length. -->
+                            <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Spacing="{StaticResource FireSpaceXxs}" Margin="{StaticResource GapTopXs}"
+                                        IsVisible="{Binding Pictures, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <Button x:Name="ProposalShowPictures" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
+                                        HorizontalAlignment="Left"
+                                        Content="{Binding Pictures.ButtonText}"
+                                        AutomationProperties.Name="{Binding Pictures.ButtonText}"
+                                        ToolTip.Tip="{localization:Loc Proposals_PicturesTip}"
+                                        Command="{Binding TogglePictures}"
+                                        CommandParameter="{Binding}" />
+                                <TextBlock x:Name="ProposalPicturesNote" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowMuted"
+                                           TextWrapping="Wrap" IsVisible="{Binding Pictures.HasNote}" Text="{Binding Pictures.Note}" />
+                                <ItemsControl x:Name="ProposalPictures" ItemsSource="{Binding Pictures.Items}" IsVisible="{Binding Pictures.IsOpen}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="inspector:ProposalPictureItem">
+                                            <Button x:Name="ProposalPicturePair" Theme="{StaticResource ColumnFlowRow}" Classes="ColumnFlowRow"
+                                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                    AutomationProperties.Name="{Binding Caption}"
+                                                    ToolTip.Tip="{localization:Loc Proposals_PicturesEnlargeTip}"
+                                                    Command="{Binding ToggleCommand}">
+                                                <StackPanel Spacing="{StaticResource FireSpaceXxs}">
+                                                    <TextBlock Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowValue"
+                                                               TextTrimming="CharacterEllipsis" Text="{Binding Caption}" />
+                                                    <!-- Before and after side by side from 700 px of card width, stacked below; each picture fills its half. -->
+                                                    <controls:AdaptiveColumnsPanel MinColumnWidth="350" ColumnSpacing="6">
+                                                        <StackPanel Spacing="{StaticResource FireSpaceXxs}">
+                                                            <TextBlock Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowMuted" Text="{Binding BeforeLabel}" />
+                                                            <Image x:Name="ProposalPictureBefore" Source="{Binding Before}" Stretch="Uniform" StretchDirection="Both"
+                                                                   HorizontalAlignment="Left" MaxHeight="{Binding ImageHeight}" />
+                                                        </StackPanel>
+                                                        <StackPanel Spacing="{StaticResource FireSpaceXxs}">
+                                                            <TextBlock Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowMuted" Text="{Binding AfterLabel}" />
+                                                            <Image x:Name="ProposalPictureAfter" Source="{Binding After}" Stretch="Uniform" StretchDirection="Both"
+                                                                   HorizontalAlignment="Left" MaxHeight="{Binding ImageHeight}" />
+                                                        </StackPanel>
+                                                    </controls:AdaptiveColumnsPanel>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
                         </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-        </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
     </Border>
 </UserControl>

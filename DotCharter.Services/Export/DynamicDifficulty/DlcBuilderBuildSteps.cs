@@ -18,6 +18,9 @@ public sealed record DlcBuilderSteps(bool ApplyFixes, bool GenerateDynamicDiffic
     /// <summary>The export policy applied before DLC Builder rewrites the XML.</summary>
     public DoubleStopNameOptions ChordNameOptions { get; init; } = DoubleStopNameOptions.Default;
 
+    /// <summary>How many frets away the export starts a slide-in (<see cref="RocksmithSlideIns" />).</summary>
+    public int SlideInFretDistance { get; init; } = RocksmithSlideIns.DefaultFretDistance;
+
     /// <summary>
     ///     The steps for a Rocksmith package. An arrangement with one level always gets generated
     ///     levels: a <c>.psarc</c> is never written without dynamic difficulty, and no setting turns it off.
@@ -25,7 +28,8 @@ public sealed record DlcBuilderSteps(bool ApplyFixes, bool GenerateDynamicDiffic
     public static DlcBuilderSteps FromConfig(AppConfig config) => new(config.ExportApplyDlcBuilderFixes,
         true, ParseMode(config.ExportDdLevelCountMode))
     {
-        ChordNameOptions = NewChordNames.OptionsFor(config)
+        ChordNameOptions = NewChordNames.OptionsFor(config),
+        SlideInFretDistance = config.ExportSlideInFretDistance
     };
 
     /// <summary>The steps for the DTRS XML folder: the package's, without generated levels when only
@@ -100,7 +104,7 @@ public static class DlcBuilderBuildSteps
             Beats = project.Beats,
             Arrangements = [arrangement],
         };
-        var document = new RsXmlSongWriter { ChordNameOptions = steps.ChordNameOptions }
+        var document = new RsXmlSongWriter { ChordNameOptions = steps.ChordNameOptions, SlideInFretDistance = steps.SlideInFretDistance }
             .Write(single, songLengthMs is > 0 ? songLengthMs : null);
         var song = document.Root!;
 

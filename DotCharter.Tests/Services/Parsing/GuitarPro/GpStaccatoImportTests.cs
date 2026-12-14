@@ -3,14 +3,17 @@ using System.Text;
 using System.Xml.Linq;
 using DotCharter.Services.Infrastructure;
 using DotCharter.Services.Parsing.GuitarPro;
+using DotCharter.Services.Parsing.Rscp;
+using DotCharter.Services.Parsing.Xml.Song;
 using DotCharter.Tone.Infrastructure.Storage;
 using AT = AlphaTab.Model;
 
 namespace DotCharter.Tests.Services.Parsing.GuitarPro;
 
 /// <summary>
-///     A Guitar Pro STACCATO imports as a strike (sustain 0) and never as an
-///     accent, on both readers; a real accent stays an accent.
+///     A Guitar Pro STACCATO imports as an ACCENTED strike (sustain 0 and an accent),
+///     on both readers, the usual way a chart spells staccato since Rocksmith has no
+///     staccato mark; a real accent stays an accent and keeps its length.
 ///     <para>
 ///     gpif's <c>&lt;Accent&gt;</c> element is a bit field — 0x01 staccato, 0x04 heavy
 ///     accent, 0x08 accent, 0x10 tenuto (alphaTab's GpifParser / GpifWriter; pinned below
@@ -83,14 +86,14 @@ public sealed class GpStaccatoImportTests
 
     // ---- gpif (GP6-8) -------------------------------------------------------
 
-    private static string Note(int id, int stringIndex, int fret, int? accent = null) => $"""
-        <Note id="{id}">{(accent is { } a ? $"<Accent>{a}</Accent>" : "")}<Properties>
+    private static string Note(int id, int stringIndex, int fret, int? accent = null, string? tie = null) => $"""
+        <Note id="{id}">{(tie is { } t ? $"<Tie {t} />" : "")}{(accent is { } a ? $"<Accent>{a}</Accent>" : "")}<Properties>
           <Property name="String"><String>{stringIndex}</String></Property>
           <Property name="Fret"><Fret>{fret}</Fret></Property>
         </Properties></Note>
         """;
 
-    /// <summary>Rhythm refs: 0 = eighth, 1 = quarter, 2 = half. Bars are lists of beats
+    /// <summary>Rhythm refs: 0 = eighth, 1 = quarter, 2 = half, 3 = dotted eighth, 4 = 16th. Bars are lists of beats
     /// (rhythm, note ids); a beat without notes is a rest.</summary>
     private static string Score(IReadOnlyList<(int Rhythm, int[] Notes)[]> bars, string notes)
     {
@@ -129,6 +132,8 @@ public sealed class GpStaccatoImportTests
                 <Rhythm id="0"><NoteValue>Eighth</NoteValue></Rhythm>
                 <Rhythm id="1"><NoteValue>Quarter</NoteValue></Rhythm>
                 <Rhythm id="2"><NoteValue>Half</NoteValue></Rhythm>
+                <Rhythm id="3"><NoteValue>Eighth</NoteValue><AugmentationDot count="1" /></Rhythm>
+                <Rhythm id="4"><NoteValue>16th</NoteValue></Rhythm>
               </Rhythms>
               <Notes>{notes}</Notes>
             </GPIF>
@@ -147,7 +152,7 @@ public sealed class GpStaccatoImportTests
 
         try
         {
-            var result = new GpImporter().ImportTracksWithMetadata(path, [0], GpImportSettings.Default);
+            var result = new GpImporter(TestChordNaming.Policy).ImportTracksWithMetadata(path, [0], GpImportSettings.Default);
             return Assert.Single(result.Arrangements).Levels[^1];
         }
         finally
@@ -160,7 +165,7 @@ public sealed class GpStaccatoImportTests
     /// staccato eighth, an eighth rest, a plain quarter. Bar 3: three identical staccato
     /// strums and a quarter rest. Bar 4: a half note, a half rest.</summary>
     [Fact]
-    public void Gpif_StaccatoIsAStrikeWithoutAccent_AndAccentsStayAccents()
+    public void Gpif_StaccatoIsAStaccatoStrike_AndAccentsStayAccents()
     {
         var notes = Note(0, 3, 5, Staccato) + Note(1, 3, 7, Accent) + Note(2, 3, 9, HeavyAccent)
             + Note(3, 3, 5, Staccato) + Note(4, 3, 7)
@@ -184,7 +189,7 @@ public sealed class GpStaccatoImportTests
     [Theory]
     [InlineData("4.06")]
     [InlineData("5.10")]
-    public void Gp3To5_StaccatoIsAStrikeWithoutAccent_AndAccentsStayAccents(string version)
+    public void Gp3To5_StaccatoIsAStaccatoStrike_AndAccentsStayAccents(string version)
     {
         static FxBeat Single(int duration, FxNote note) => new() { Duration = duration, Notes = { note } };
         static FxBeat Strum() => FxBeat.Chord(0, new FxNote(0, 3, Staccato: true), new FxNote(1, 5, Staccato: true));
@@ -199,7 +204,7 @@ public sealed class GpStaccatoImportTests
         ]);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var result = importer.ImportTracksWithMetadata(path,
                 [.. importer.GetAvailableTracks(path).Select(t => t.Id)], GpImportSettings.Default);
             AssertSinglesAndStrums(Assert.Single(result.Arrangements).Levels[^1]);
@@ -210,6 +215,177 @@ public sealed class GpStaccatoImportTests
         }
     }
 
+    // ---- a staccato right after a note tied over the bar line -----------------
+
+    /// <summary>The reported bass bar: an eighth tied over the bar line into an eighth,
+    /// then a staccato dotted eighth on the same string and fret, a sixteenth rest, a plain
+    /// eighth and a half. The staccato stays a staccato strike next to the tie.</summary>
+    [Fact]
+    public void Gpif_StaccatoAfterANoteTiedIntoTheBar_IsAStaccatoStrike()
+    {
+        var notes = Note(0, 0, 5, tie: "origin=\"true\" destination=\"false\"")
+            + Note(1, 0, 5, tie: "origin=\"false\" destination=\"true\"")
+            + Note(2, 0, 5, Staccato) + Note(3, 0, 5) + Note(4, 0, 3);
+        var level = ImportGpif(Score(
+        [
+            [(2, []), (1, []), (0, []), (0, [0])],
+            [(0, [1]), (3, [2]), (4, []), (0, [3]), (2, [4])]
+        ], notes));
+
+        AssertTiedThenStaccato(level);
+    }
+
+    [Theory]
+    [InlineData("4.06")]
+    [InlineData("5.10")]
+    public void Gp3To5_StaccatoAfterANoteTiedIntoTheBar_IsAStaccatoStrike(string version)
+    {
+        var path = LegacyGpFixtureBuilder.WriteFile(version,
+        [
+            new FxMeasure().AddVoice(FxBeat.RestBeat(-1), FxBeat.RestBeat(0), FxBeat.RestBeat(1), FxBeat.Note(1, 0, 5)),
+            new FxMeasure().AddVoice(new FxBeat { Duration = 1, Notes = { new FxNote(0, 5, Tied: true) } },
+                new FxBeat { Duration = 1, Dotted = true, Notes = { new FxNote(0, 5, Staccato: true) } },
+                FxBeat.RestBeat(2), FxBeat.Note(1, 0, 5), FxBeat.Note(-1, 0, 3))
+        ]);
+        try
+        {
+            var importer = new GpImporter(TestChordNaming.Policy);
+            var result = importer.ImportTracksWithMetadata(path,
+                [.. importer.GetAvailableTracks(path).Select(t => t.Id)], GpImportSettings.Default);
+            AssertTiedThenStaccato(Assert.Single(result.Arrangements).Levels[^1]);
+        }
+        finally
+        {
+            BestEffortDelete.File(path);
+        }
+    }
+
+    private static void AssertTiedThenStaccato(ChartLevel level)
+    {
+        var staccato = Assert.Single(level.Notes, n => n.Position == new FractionalPosition(4, new Fraction(1, 2)));
+        Assert.Equal(FractionalPosition.Zero, staccato.Sustain);
+        Assert.True(staccato.Staccato, "a staccato imports as the staccato mark");
+        Assert.False(staccato.Accent, "the mark is not turned into an accent on import");
+        // The tied pair is one held note that stops before the staccato, with no mark.
+        var tied = Assert.Single(level.Notes, n => n.Position == new FractionalPosition(3, new Fraction(1, 2)));
+        Assert.False(tied.Accent);
+        Assert.False(tied.Staccato);
+        Assert.True(tied.Sustain <= new FractionalPosition(1));
+    }
+
+    // ---- the mark through hand shapes, saving and the Rocksmith export ---------
+
+    /// <summary>Three identical eighth strums, each followed by an eighth rest, then a quarter note. Marked staccato,
+    /// the rests are how the staccato is written, so one hand shape covers the three strums (ending half an eighth
+    /// after the last). Unmarked, each rest still breaks the bar.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Gpif_IdenticalStaccatoStrumsSeparatedByRests_KeepOneHandShape(bool staccato)
+    {
+        int? mark = staccato ? Staccato : null;
+        var notes = Note(0, 0, 3, mark) + Note(1, 1, 5, mark) + Note(2, 0, 3, mark) + Note(3, 1, 5, mark)
+            + Note(4, 0, 3, mark) + Note(5, 1, 5, mark) + Note(6, 3, 2);
+        var level = ImportGpif(Score([[(0, [0, 1]), (0, []), (0, [2, 3]), (0, []), (0, [4, 5]), (0, []), (1, [6])]], notes));
+
+        Assert.Equal(3, level.Chords.Count);
+        if (!staccato)
+        {
+            Assert.Equal(3, level.HandShapes.Count);
+            return;
+        }
+
+        var bar = Assert.Single(level.HandShapes);
+        Assert.Equal(FractionalPosition.Zero, bar.Position);
+        Assert.Equal(new FractionalPosition(2, new Fraction(1, 4)), bar.EndPosition);
+    }
+
+    /// <summary>A staccato quarter, a quarter both staccato and accented, a plain quarter and a staccato strum: the
+    /// marks survive a save and load, and the Rocksmith XML is exactly the XML of the same chart with every staccato
+    /// written as an accent (so a chart that used to import accents exports as before).</summary>
+    [Fact]
+    public void Gpif_Staccato_SurvivesSaveAndExportsToRocksmithAsAnAccent()
+    {
+        var notes = Note(0, 3, 5, Staccato) + Note(1, 3, 7, Staccato | Accent) + Note(2, 3, 9)
+            + Note(3, 0, 3, Staccato) + Note(4, 1, 5, Staccato);
+        var imported = ImportGpifProject(Score([[(1, [0]), (1, [1]), (1, [2]), (1, [3, 4])]], notes));
+
+        var path = Path.Combine(Path.GetTempPath(), $"dotcharter-gpstacc-{Guid.NewGuid():N}.rscp");
+        ChartProject loaded;
+        try
+        {
+            new RscpChartSerializer().Save(path, imported);
+            loaded = new RscpChartSerializer().Load(path);
+        }
+        finally
+        {
+            BestEffortDelete.File(path);
+        }
+
+        var level = Assert.Single(loaded.Arrangements).Levels[^1];
+        var singles = level.Notes.OrderBy(n => n.Position).ToList();
+        Assert.Equal([true, true, false], singles.Select(n => n.Staccato));
+        Assert.Equal([false, true, false], singles.Select(n => n.Accent));
+        var strum = Assert.Single(level.Chords);
+        Assert.True(strum.Staccato);
+        Assert.All(strum.ChordNotes, cn => Assert.True(cn.Staccato));
+
+        var xml = RocksmithXml(loaded);
+        var accents = xml.Descendants("note").Where(n => n.Parent?.Name == "notes")
+            .Select(n => n.Attribute("accent")?.Value).ToList();
+        Assert.Equal(["1", "1", null], accents);
+        Assert.All(xml.Descendants("chord"), c => Assert.Equal("1", c.Attribute("accent")?.Value));
+
+        var asAccents = ChartProjectCloner.Clone(loaded);
+        foreach (var sound in asAccents.Arrangements[0].Levels.SelectMany(l =>
+                     l.Notes.Cast<IGuitarSound>().Concat(l.Chords.SelectMany(c => c.ChordNotes))))
+        {
+            sound.Accent |= sound.Staccato;
+            sound.Staccato = false;
+        }
+
+        foreach (var chord in asAccents.Arrangements[0].Levels.SelectMany(l => l.Chords))
+        {
+            chord.Accent |= chord.Staccato;
+            chord.Staccato = false;
+        }
+
+        Assert.Equal(RocksmithXml(asAccents).ToString(), xml.ToString());
+    }
+
+    private static XDocument RocksmithXml(ChartProject project)
+    {
+        var xml = new RsXmlSongWriter().Write(project);
+        xml.Root!.Element("lastConversionDateTime")?.Remove();
+        return xml;
+    }
+
+    private static ChartProject ImportGpifProject(string gpif)
+    {
+        var project = new ChartProject();
+        for (var i = 0; i < 12; i++)
+            project.Beats.Add(new BeatMarker { Time = i * 500.0, Bpm = 120, BeatsInMeasure = 4, NoteDenominator = 4, IsMeasure = i % 4 == 0 });
+        var path = Path.Combine(Path.GetTempPath(), $"dotcharter-gpstacc-{Guid.NewGuid():N}.gp");
+        WriteGp(path, gpif);
+        try
+        {
+            project.Arrangements.Add(Assert.Single(new GpImporter(TestChordNaming.Policy).ImportTracksWithMetadata(path, [0], GpImportSettings.Default).Arrangements));
+            return project;
+        }
+        finally
+        {
+            BestEffortDelete.File(path);
+        }
+    }
+
+    private static void WriteGp(string path, string gpif)
+    {
+        using var fs = File.Create(path);
+        using var zip = new ZipArchive(fs, ZipArchiveMode.Create);
+        using var writer = new StreamWriter(zip.CreateEntry("Content/score.gpif").Open(), Encoding.UTF8);
+        writer.Write(gpif);
+    }
+
     // ---- the shared expectations ---------------------------------------------
 
     private static void AssertSinglesAndStrums(ChartLevel level)
@@ -217,30 +393,33 @@ public sealed class GpStaccatoImportTests
         var singles = level.Notes.OrderBy(n => n.Position).ToList();
         Assert.Equal(6, singles.Count);
 
-        // The staccato half: a strike, and NOT an accent.
+        // The staccato half: a strike with the staccato mark, not an accent.
         Assert.Equal(FractionalPosition.Zero, singles[0].Sustain);
-        Assert.False(singles[0].Accent, "staccato is not an accent");
+        Assert.True(singles[0].Staccato, "staccato imports as the staccato mark");
+        Assert.False(singles[0].Accent);
         // The accented half and the heavy-accented half stay accents and keep their length.
         Assert.True(singles[1].Accent);
         Assert.True(singles[1].Sustain > FractionalPosition.Zero, "an accent is not a staccato");
+        Assert.False(singles[1].Staccato);
         Assert.True(singles[2].Accent);
         Assert.True(singles[2].Sustain > FractionalPosition.Zero);
-        // A staccato eighth before a short rest: the short-rest rule must not hand the
-        // accent back to a note the tab already marked staccato.
+        // A staccato eighth before a short rest: the file's own mark, and the short-rest guess adds no accent.
         Assert.Equal(new FractionalPosition(6), singles[3].Position);
-        Assert.False(singles[3].Accent, "an authored staccato never becomes an accent");
+        Assert.True(singles[3].Staccato, "an authored staccato imports as the mark");
+        Assert.False(singles[3].Accent, "the short-rest accent is only for notes the file does not mark");
         Assert.Equal(FractionalPosition.Zero, singles[3].Sustain);
         Assert.False(singles[4].Accent);
 
-        // Three identical staccato strums at 8, 9 and 10: strikes, no accent, one bar that
+        // Three identical staccato strums at 8, 9 and 10: staccato strikes, one bar that
         // ends with the last strum (half its written quarter) instead of a quarter after it.
         var strums = level.Chords.OrderBy(c => c.Position).ToList();
         Assert.Equal(3, strums.Count);
         Assert.All(strums, c =>
         {
-            Assert.False(c.Accent);
             Assert.All(c.ChordNotes, cn => Assert.Equal(FractionalPosition.Zero, cn.Sustain));
-            Assert.All(c.ChordNotes, cn => Assert.False(cn.Accent));
+            Assert.True(c.Staccato, "the strum carries the mark");
+            Assert.False(c.Accent);
+            Assert.All(c.ChordNotes, cn => Assert.True(cn.Staccato));
         });
         var bar = Assert.Single(level.HandShapes);
         Assert.Equal(new FractionalPosition(8), bar.Position);

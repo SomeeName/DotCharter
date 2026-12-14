@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Headless;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using DotCharter.Services.Editing.Selection;
@@ -60,7 +59,7 @@ public sealed class ChordWholeChordRowUiPerfSmokeTests
             {
                 selection.ClearSelections();
                 selection.SelectedChords.Add(chord);
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 var noNotes = Named<ToggleButton>(view, "ChordNoNotesChip");
                 var split = Named<ToggleButton>(view, "ChordSplitNotesChip");
@@ -74,7 +73,7 @@ public sealed class ChordWholeChordRowUiPerfSmokeTests
 
                 // Staged (#751 P4): the click disables No notes at once, the footer's Apply writes it.
                 split.IsChecked = true;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(noNotes.IsEnabled);
                 Assert.True(hint.IsVisible);
                 Assert.False(string.IsNullOrWhiteSpace(hint.Text));
@@ -82,11 +81,11 @@ public sealed class ChordWholeChordRowUiPerfSmokeTests
                 Assert.False(chord.SplitIntoNotes, "a staged toggle wrote before Apply");
 
                 Assert.True(vm.Staged.Engine.Apply(StagedPage.Technique));
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 Assert.True(chord.ForceNoNotes, "the stored No notes flag must stay as it was");
                 Assert.True(chord.SplitIntoNotes);
-                Assert.False(vm.IsChordNoNotesEnabled);
+                Assert.False(vm.Staged.ChordTechnique.CanForceNoNotes);
                 Assert.False(noNotes.IsEnabled);
                 Assert.Equal(vm.ChordRepeatVerdict, line.Text);
                 Assert.False(string.IsNullOrWhiteSpace(vm.ChordRepeatVerdict));
@@ -117,14 +116,4 @@ public sealed class ChordWholeChordRowUiPerfSmokeTests
     private static T Named<T>(Control root, string name) where T : Control =>
         root.GetLogicalDescendants().OfType<T>().FirstOrDefault(c => c.Name == name)
         ?? throw new Xunit.Sdk.XunitException($"no {typeof(T).Name} named '{name}' in {root.GetType().Name}");
-
-    private static void Settle(Window window)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-    }
 }

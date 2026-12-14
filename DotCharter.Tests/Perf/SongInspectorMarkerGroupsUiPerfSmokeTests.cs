@@ -26,7 +26,7 @@ public sealed class SongInspectorMarkerGroupsUiPerfSmokeTests
             var logger = new FakeAppLogger();
             var state = new ProjectState();
             var vm = new SongOverviewViewModel(state, new HistoryService(logger), logger, FakeLocalization.English(),
-            DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy);
+            DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy, DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Presentation.Dialogs.IDialogs>().Proxy);
             var tab = new SongInspectorView { DataContext = vm };
             tab.ShowCard(body);
             var scope = new UserControl { Content = tab };
@@ -43,7 +43,7 @@ public sealed class SongInspectorMarkerGroupsUiPerfSmokeTests
             try
             {
                 state.ActiveProject = Song();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var list = tab.GetVisualDescendants().OfType<MarkerGroupsView>().Single(v => tab.Cards.ShownCards.Contains(v.FindAncestorOfType<ColumnFlowCard>()!));
                 foreach (var name in new[] { "MarkerGroupExpand", "MarkerRenameBox", "MarkerDelete", "MarkerJump" })
                 {
@@ -61,7 +61,7 @@ public sealed class SongInspectorMarkerGroupsUiPerfSmokeTests
                 var screen = (MarkerGroupsViewModel)list.DataContext!;
                 screen.Groups[0].EditName += " A";
                 Dispatcher.UIThread.RunJobs();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(apply.IsEffectivelyVisible && apply.Bounds.Width > 1, "Apply stays hidden after the name changed.");
             }
             finally
@@ -85,11 +85,6 @@ public sealed class SongInspectorMarkerGroupsUiPerfSmokeTests
         }
 
         return project;
-    }
-
-    private static void Settle(Window window)
-    {
-        for (var pass = 0; pass < 4; pass++) window.UpdateLayout();
     }
 
     /// <summary>

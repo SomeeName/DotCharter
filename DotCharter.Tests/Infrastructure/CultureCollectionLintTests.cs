@@ -198,7 +198,7 @@ public sealed class CultureCollectionLintTests
         var scanned = 0;
         var mutators = 0;
 
-        foreach (var file in Directory.EnumerateFiles(testRoot, "*.cs", SearchOption.AllDirectories))
+        foreach (var file in RepoSnapshot.EnumerateFiles(testRoot, "*.cs", SearchOption.AllDirectories))
         {
             if (file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") ||
                 file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
@@ -210,7 +210,7 @@ public sealed class CultureCollectionLintTests
             if (Path.GetFileName(file) == "CultureCollectionLintTests.cs") continue;
 
             scanned++;
-            var text = File.ReadAllText(file);
+            var text = RepoSnapshot.ReadAllText(file);
             var code = SourceText.StripComments(text);
             if (!CultureWrite.IsMatch(code)) continue;
 
@@ -271,7 +271,7 @@ public sealed class CultureCollectionLintTests
             Assert.True(File.Exists(Path.Combine(root, file)),
                 $"Instance-scoped file '{file}' no longer exists — delete the entry ({reason}).");
             Assert.True(
-                EveryAssignmentIs(SourceText.StripComments(File.ReadAllText(Path.Combine(root, file))), variable, initializer),
+                EveryAssignmentIs(SourceText.StripComments(RepoSnapshot.ReadAllText(Path.Combine(root, file))), variable, initializer),
                 $"Instance-scoped file '{file}' assigns '{variable}' something other than /{initializer}/ — its " +
                 $"culture calls may reach the process now, so it must join the collection or restore that ({reason}).");
         }

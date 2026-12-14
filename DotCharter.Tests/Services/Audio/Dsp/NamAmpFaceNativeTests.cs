@@ -40,9 +40,9 @@ public sealed class NamAmpFaceNativeTests
     public void TheAmpFaceParams_MirrorTheNativeCatalogue()
     {
         using var env = NativeChainEnv.TryCreate();
-        Assert.SkipWhen(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable");
+        NativeRequirement.SkipWhenUnavailable(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable");
         var native = env!.Chain.Catalog.FirstOrDefault(m => m.Id == Namamp);
-        Assert.SkipWhen(native is null, "native catalogue has no 'namamp' (built without DOTCHARTER_DSP_NEURAL)");
+        NativeRequirement.SkipWhenUnavailable(native is null, "native catalogue has no 'namamp' (built without DOTCHARTER_DSP_NEURAL)");
 
         foreach (var id in new[] { "gain", "bass", "mid", "treble", "presence", "resonance", "master" })
         {
@@ -77,7 +77,7 @@ public sealed class NamAmpFaceNativeTests
     public void NeutralFace_IsABitIdenticalNoOp_AndAMovedKnobIsNot()
     {
         using var env = NativeChainEnv.TryCreate();
-        Assert.SkipWhen(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable");
+        NativeRequirement.SkipWhenUnavailable(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable");
         Assert.SkipWhen(!env!.HasNamAmp, "native catalogue has no 'namamp'");
         var capture = FirstBundledCapture();
         Assert.SkipWhen(capture is null, "no bundled .nam capture found");
@@ -118,7 +118,7 @@ public sealed class NamAmpFaceNativeTests
     public void At44100_TheCaptureIsHeard_NotDryBypassed()
     {
         using var env = NativeChainEnv.TryCreate(44_100);
-        Assert.SkipWhen(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable");
+        NativeRequirement.SkipWhenUnavailable(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable");
         Assert.SkipWhen(!env!.HasNamAmp, "native catalogue has no 'namamp'");
         var capture = FirstBundledCapture();
         Assert.SkipWhen(capture is null, "no bundled .nam capture found");
@@ -166,7 +166,7 @@ public sealed class NamAmpFaceNativeTests
     public void AnA2GeometryCapture_LoadsAndRunsOnTheShippedRuntime()
     {
         using var env = NativeChainEnv.TryCreate();
-        Assert.SkipWhen(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable");
+        NativeRequirement.SkipWhenUnavailable(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable");
         Assert.SkipWhen(!env!.HasNamAmp, "native catalogue has no 'namamp'");
 
         var dir = Path.Combine(Path.GetTempPath(), "dotcharter-a2-" + Guid.NewGuid().ToString("N"));
@@ -302,7 +302,7 @@ public sealed class NamAmpFaceNativeTests
     public void EveryBundledCapture_LoadsInTheNativeEngine_AndPassesAudio()
     {
         using var env = NativeChainEnv.TryCreate();
-        Assert.SkipWhen(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable");
+        NativeRequirement.SkipWhenUnavailable(env is null, "native DSP ABI (juce_sharp.dll) / audio engine not loadable");
         Assert.SkipWhen(!env!.HasNamAmp, "native catalogue has no 'namamp' (built without DOTCHARTER_DSP_NEURAL)");
 
         var captures = BundledCaptures();

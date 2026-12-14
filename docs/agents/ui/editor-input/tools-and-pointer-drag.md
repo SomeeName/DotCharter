@@ -31,6 +31,15 @@ cancel. The structural edit owns the current grid, including any drag preview it
 captured; the stale drag must neither restore values by index nor push history
 (`BeatDragStructureTests`).
 
+**Shift held at the press moves the WHOLE grid** (#1173,
+`EventInteractionGestures/WholeGridDrag`): the preview shifts every live beat by
+one offset (spacing kept; notes drawn on the grid ride along until release) and
+the status line names the dragged beat's new time. On release the beats are put
+back and `ITempoMapMaintenance.MoveBeatGrid` makes the real move — the Align
+beat grid move, so timed elements keep their times and it is one undo step.
+Preview and move both stop the first beat at 0:00 (`BeatGridShift.LimitAtZero`).
+A plain drag still retimes only the dragged beat. (`WholeGridDragTests`.)
+
 The original four rules were found broken on 2026-09-05 and pinned in the default gate.
 They apply to every drag on the timeline, not just the one you are editing.
 

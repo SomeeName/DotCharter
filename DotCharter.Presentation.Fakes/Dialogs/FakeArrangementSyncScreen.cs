@@ -68,6 +68,20 @@ public sealed class FakeArrangementSyncScreen : FakeDialog<bool>, IArrangementSy
         set => SetProperty(ref _targetIndex, value);
     }
 
+    public bool CopyTechniques { get; set; } = true;
+
+    public bool CopyFingerings { get; set; } = true;
+
+    public bool CopyHandShapes { get; set; } = true;
+
+    public bool CopyAnchors { get; set; } = true;
+
+    public int MeasureCount { get; } = 64;
+
+    public double FromMeasure { get; set; } = 1;
+
+    public double ToMeasure { get; set; } = 64;
+
     public string Preview { get; }
 
     public bool CanApply { get; }

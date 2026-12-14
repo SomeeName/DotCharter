@@ -14,9 +14,12 @@ public enum BulkFlag
     LinkNext,
     Ignore,
     Accent,
+    Staccato,
     Vibrato,
     Tremolo,
-    PassOtherNotes
+    LeftHandTap,
+    PassOtherNotes,
+    PickScrape
 }
 
 /// <summary>What the Selection page's Move card steps.</summary>
@@ -47,18 +50,24 @@ public sealed record BulkDraft
 
     public HarmonicType? Harmonic { get; init; }
 
+    /// <summary>The slide-in mark on every note and chord string.</summary>
+    public SlideInDirection? SlideIn { get; init; }
+
     public int? Slide { get; init; }
+
+    /// <summary>The kind of every slide already there (true: unpitched); a sound that does not slide passes it by.</summary>
+    public bool? UnpitchedSlide { get; init; }
 
     public IReadOnlyDictionary<BulkFlag, bool> Flags { get; init; } = new Dictionary<BulkFlag, bool>();
 
-    public bool IsEmpty => Sustain is null && Strum is null && Mute is null && Legato is null && Harmonic is null &&
-                           Slide is null && Flags.Count == 0;
+    public bool IsEmpty => Sustain is null && Strum is null && Mute is null && Legato is null && Harmonic is null && SlideIn is null &&
+                           Slide is null && UnpitchedSlide is null && Flags.Count == 0;
 }
 
 /// <summary>
 ///     The Selection page (design D's <c>FakeColumnFlowBulk</c>/<c>BulkUnwritten</c> on real types), pure.
 ///     <list type="bullet">
-///         <item>A chord's Link, Vibrato and Tremolo live on its strings, its Accent, Ignore and Pass other on
+///         <item>A chord's Link, Vibrato, Tremolo, Left-hand tap and pick scrape live on its strings, its Accent, Staccato, Ignore and Pass other on
 ///         the chord — the same fields the Technique page writes. A chord whose strings disagree reads MIXED
 ///         (null), never Off.</item>
 ///         <item>A target counts only when a staged value lands on it: a strum on a note, a note mute on a
@@ -90,17 +99,23 @@ internal static class StagedBulk
             BulkFlag.LinkNext => note.LinkNext,
             BulkFlag.Ignore => note.Ignore,
             BulkFlag.Accent => note.Accent,
+            BulkFlag.Staccato => note.Staccato,
             BulkFlag.Vibrato => note.Vibrato,
             BulkFlag.Tremolo => note.Tremolo,
+            BulkFlag.LeftHandTap => note.LeftHandTap,
+            BulkFlag.PickScrape => note.PickScrape,
             _ => note.PassOtherNotes
         },
         Chord chord => flag switch
         {
             BulkFlag.Ignore => chord.Ignore,
             BulkFlag.Accent => chord.Accent,
+            BulkFlag.Staccato => chord.Staccato,
             BulkFlag.PassOtherNotes => chord.PassOtherNotes,
             BulkFlag.LinkNext => Agreed(chord.ChordNotes.Select(n => (bool?)n.LinkNext)),
             BulkFlag.Vibrato => Agreed(chord.ChordNotes.Select(n => (bool?)n.Vibrato)),
+            BulkFlag.LeftHandTap => Agreed(chord.ChordNotes.Select(n => (bool?)n.LeftHandTap)),
+            BulkFlag.PickScrape => Agreed(chord.ChordNotes.Select(n => (bool?)n.PickScrape)),
             _ => Agreed(chord.ChordNotes.Select(n => (bool?)n.Tremolo))
         },
         _ => null
@@ -153,9 +168,11 @@ internal static class StagedBulk
     internal static bool Lands(BulkDraft draft, ITimedElement target, int capo, StringEditMask mask)
     {
         var chord = target is Chord;
-        return draft.Sustain is not null || draft.Legato is not null || draft.Harmonic is not null || draft.Flags.Count > 0 ||
+        return draft.Sustain is not null || draft.Legato is not null || draft.Harmonic is not null || draft.SlideIn is not null ||
+               draft.Flags.Count > 0 ||
                chord && draft.Strum is not null || !chord && draft.Mute is not null ||
-               draft.Slide is { } slide && SlideFits(target, slide, capo, mask) && SlideChanges(target, slide, mask);
+               draft.Slide is { } slide && SlideFits(target, slide, capo, mask) && SlideChanges(target, slide, mask) ||
+               draft.UnpitchedSlide is { } unpitched && Strings(target).Any(s => s.SlideTo is not null && s.UnpitchedSlide != unpitched);
     }
 
     /// <summary>What Apply does to one note.</summary>
@@ -165,6 +182,7 @@ internal static class StagedBulk
         if (draft.Mute is { } mute) note.Mute = mute;
         if (draft.Flags.TryGetValue(BulkFlag.Ignore, out var ignore)) note.Ignore = ignore;
         if (draft.Flags.TryGetValue(BulkFlag.Accent, out var accent)) note.Accent = accent;
+        if (draft.Flags.TryGetValue(BulkFlag.Staccato, out var staccato)) note.Staccato = staccato;
         if (draft.Flags.TryGetValue(BulkFlag.PassOtherNotes, out var pass)) note.PassOtherNotes = pass;
         WriteString(note, draft);
         if (draft.Slide is { } slide && SlideFits(note, slide, capo, StringEditMask.Empty)) note.SlideTo = SlideEnd(note, slide);
@@ -174,8 +192,9 @@ internal static class StagedBulk
     internal static Action<Chord> ChordWrite(BulkDraft draft, int capo, StringEditMask mask) => chord =>
     {
         if (draft.Strum is { } strum) chord.Strum = strum;
-        if (draft.Flags.TryGetValue(BulkFlag.Ignore, out var ignore)) chord.Ignore = ignore;
+        if (draft.Flags.TryGetValue(BulkFlag.Ignore, out var ignore)) chord.AuthorWholeIgnore(ignore);
         if (draft.Flags.TryGetValue(BulkFlag.Accent, out var accent)) chord.Accent = accent;
+        if (draft.Flags.TryGetValue(BulkFlag.Staccato, out var staccato)) chord.Staccato = staccato;
         if (draft.Flags.TryGetValue(BulkFlag.PassOtherNotes, out var pass)) chord.PassOtherNotes = pass;
         foreach (var strand in chord.ChordNotes)
         {
@@ -191,9 +210,13 @@ internal static class StagedBulk
     {
         if (draft.Legato is { } legato) s.Hopo = legato;
         if (draft.Harmonic is { } harmonic) s.Harmonic = harmonic;
+        if (draft.SlideIn is { } slideIn) s.SlideIn = slideIn;
+        if (draft.UnpitchedSlide is { } unpitched && s.SlideTo is not null) s.UnpitchedSlide = unpitched;
         if (draft.Flags.TryGetValue(BulkFlag.LinkNext, out var link)) s.LinkNext = link;
-        if (draft.Flags.TryGetValue(BulkFlag.Vibrato, out var vibrato)) InspectorViewModel.SetVibrato(s, vibrato);
+        if (draft.Flags.TryGetValue(BulkFlag.Vibrato, out var vibrato)) SoundVibrato.Set(s, vibrato);
         if (draft.Flags.TryGetValue(BulkFlag.Tremolo, out var tremolo)) s.Tremolo = tremolo;
+        if (draft.Flags.TryGetValue(BulkFlag.LeftHandTap, out var leftHandTap)) s.LeftHandTap = leftHandTap;
+        if (draft.Flags.TryGetValue(BulkFlag.PickScrape, out var scrape)) s.PickScrape = scrape;
     }
 
     private static int? SlideEnd(IGuitarSound s, int slide) => slide == 0 ? null : s.Fret + slide;

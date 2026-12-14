@@ -23,9 +23,9 @@ public sealed class ProjectMenuViewModelTests
         using var h = new DotCharter.Tests.UI.ViewModels.PlayMode.PlayModeReviewHarness();
         var arrangement = h.State.ActiveArrangement!;
         for (var i = 0; i < 6; i++) arrangement.TuningPitches.Add(new TuningOffset(-1));
-        h.Vm.SelectedFlowArrangement = new DotCharter.UI.ViewModels.PlayMode.ArrangementOption(arrangement, FakeLocalization.English());
+        h.Vm.GetReady.SelectedFlowArrangement = new DotCharter.UI.ViewModels.PlayMode.ArrangementOption(arrangement, FakeLocalization.English());
         h.Vm.DropTuner.IsOn = true;
-        h.Vm.PracticeSpeedPercent = 50;
+        h.Vm.GetReady.PracticeSpeedPercent = 50;
         h.Begin();
         Assert.Equal(0.5, h.Transport.PlaybackSpeed);
         Assert.Equal(-1, h.Transport.InputPitchShiftSemis);
@@ -44,6 +44,16 @@ public sealed class ProjectMenuViewModelTests
         var shell = (MainWindowViewModel)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(MainWindowViewModel));
         typeof(MainWindowViewModel).GetField("<PlayMode>k__BackingField", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
             .SetValue(shell, h.Vm);
+        var panels = new EditorPanelLayout(new EditorPanelInputs(() => new AppConfig(), () => { }, () => true, () => false), _ => { }, _ => { }, () => { });
+        typeof(MainWindowViewModel).GetField("<Panels>k__BackingField", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .SetValue(shell, panels);
+        var navigator = new DotCharter.Presentation.Navigation.ShellNavigator(new DotCharter.Presentation.Shared.SettingsSession());
+        typeof(MainWindowViewModel).GetField("<Navigator>k__BackingField", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .SetValue(shell, navigator);
+        typeof(MainWindowViewModel).GetField("<PlayLaunch>k__BackingField", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .SetValue(shell, new DotCharter.Presentation.Screens.PlayMode.PlayModeLaunch(navigator, h.Vm.Run,
+                new DotCharter.Presentation.Screens.PlayMode.PlayModeLaunchSteps((_, _) => Task.CompletedTask, () => Task.CompletedTask, () => { }, () => { }),
+                panels, new FakeAppLogger()));
         var shellSource = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.cs"));
         var handler = System.Text.RegularExpressions.Regex.Match(shellSource, @"Project\.ProjectOpened \+= (\w+);").Groups[1].Value;
         var showEditor = typeof(MainWindowViewModel).GetMethod(handler, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
@@ -177,17 +187,32 @@ public sealed class ProjectMenuViewModelTests
         Assert.Contains(recorder.Calls, c => c.StartsWith("FileExists(", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void TheFitToEachArrangementToggle_IsSavedInTheSettings_AndComesBackInTheNextSession()
+    {
+        var config = new DotCharter.Tests.Infrastructure.FakeConfigurationService();
+        using (var first = Build(new CheckpointsViewModelTests.FakeSession(), new AnsweringDialogs(UnsavedChangesChoice.Cancel), new ExportTargetWriter(), config: config))
+        {
+            Assert.False(first.FitCopiedStructure);
+            first.FitCopiedStructure = true;
+        }
+
+        Assert.True(config.LoadAppConfig().FitCopiedStructure);
+        using var second = Build(new CheckpointsViewModelTests.FakeSession(), new AnsweringDialogs(UnsavedChangesChoice.Cancel), new ExportTargetWriter(), config: config);
+        Assert.True(second.FitCopiedStructure);
+    }
+
     private static ProjectMenuViewModel Build(CheckpointsViewModelTests.FakeSession session, IDialogs dialogs,
-        IExportTargetWriter writer, ProjectState? state = null)
+        IExportTargetWriter writer, ProjectState? state = null, IConfigurationService? config = null)
     {
         state ??= new ProjectState();
         var logger = new FakeAppLogger();
         var localization = FakeLocalization.English();
-        var (maintenance, _) = RecordingProxy.Create<IChartMaintenanceService>();
+        var (maintenance, _) = RecordingProxy.Create<ITestMaintenance>();
         return new ProjectMenuViewModel(session, state, new ImportMenuViewModel(logger, ImportMenuViewModelTests.Offer(state, logger), ImportMenuViewModelTests.CleanupOffer()),
             maintenance, dialogs, new TestUiDispatcher(), logger, localization,
             DotCharter.Services.Plugins.PackageFeatures.All, new FakeFileStorageService(),
-            exportFiles: writer);
+            exportFiles: writer, config: config);
     }
 
     /// <summary>Answers every dialog with one value and records which contract was opened.</summary>

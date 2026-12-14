@@ -38,6 +38,92 @@ and [inspector-mixer-and-fehler.md](inspector-mixer-and-fehler.md).
   `IChartEditorSurface.HasPendingDrafts` makes the close / replace prompt ask, and saving from
   that prompt applies them (`ApplyPendingDrafts`); a plain Ctrl+S leaves them staged.
 
+## Inspector v2 (#1469)
+
+The Note tab can show an Inspector v2 layout instead of today's Sound view. The picker in the
+Inspector header lists Classic plus every layout of the current dock; each dock (bottom, side)
+keeps its own choice in `InspectorLayoutConfig.InspectorBottomLayout` / `InspectorSideLayout`.
+Classic is the default.
+
+- **Classic keeps today's header and layout exactly.** The header combo (`InspectorLayoutPicker`) shows
+  only while a v2 layout is on screen; with Classic the same choice is the Note tab's right-click menu
+  (`InspectorView.LayoutMenu_Opening`, `InspectorLayoutChoice.ChooseCommand`). A combo beside the tab
+  strip took its width and height and dropped the strip to icons at 530 px.
+- **Only the chosen layout's tree exists** (#1683). Each tab panel in `InspectorTabPanels` (one per tab header)
+  holds one `Views/Editor/InspectorLayoutSlot`, which builds the Classic tree or the v3 tree from its two
+  `DataTemplate`s by `InspectorLayoutChoice.IsV2`; so does the v3 rail's slot (`InspectorV3RailSlot`). A switch
+  drops the old tree (its scroll positions are kept per layout) and builds the new one on the slot's next measure:
+  the tab on screen at once, the hidden tabs through the prewarm (`InspectorView.HiddenSurfaces` calls
+  `EnsureBuilt` first) or the tab rewarm a layout change asks for. The Chord tab's `ShapesPanelView` builds its v3
+  area only while `ShowsV3`. Bindings inside a slot's templates reach the pane's view model through
+  `$parent[editor:InspectorView]`, not `#InspectorRoot` (a template is its own name scope). The switch is logged
+  as "Inspector layout switch", each slot's build as "Inspector layout <slot>" and the v2 host's one layout as
+  "Inspector v2 layout <dock> <key>". Pinned by `Perf/InspectorLayoutTreeUiPerfSmokeTests`.
+- **The host never inherits a DataContext**: `InspectorV2Host` hands its own (an `InspectorSoundViewModel`
+  or null) to each layout, so a host under the shell's view model binds nothing (the UI sweep checks it).
+
+- **One layout = one view, registered once** in `DotCharter.UI/Views/Editor/InspectorV2/InspectorLayoutViews.cs`.
+  The picker, the host and the gallery read that list. A new layout is a view that binds
+  `InspectorSoundViewModel` and one line there.
+- **The shared model** is `DotCharter.Presentation/Screens/Editor/InspectorV2/`: `PendingSoundEdits`
+  (the keyed pending edits, one footer count), `InspectorSoundViewModel` (+ `.Keys.cs`: the
+  prototype's shortcuts), `SoundFindings` (L05/E04 on the shown values), `InspectorLayoutChoice`.
+  The chart side is `IInspectorSoundSource`; the app's `ViewModels/Editor/Inspector/InspectorSoundSource.cs`
+  writes only through `InspectorStagedEdits` and the grip draft, the gallery uses `FakeInspectorSoundSource`.
+- **The board** (`Controls/InspectorBoardControl`): a plain click selects string and fret, Shift+click
+  places or changes the fret. `Orientation="Vertical"` stands it upright (strings as columns, lowest on
+  the left, five frets down from the nut); `PickAt` is the one hit test for both ways.
+- **Side layouts B-D** (#1472): B `InspectorSideTabsView` (shape pinned, Technique / Findings tabs),
+  C `InspectorSideNeckView` and D `InspectorSideHybridView` share `InspectorSoundNeckView` (the upright
+  board with string / fret / finger / ghost cells over `InspectorSoundViewModel.Columns`). B and D put the
+  pinned part and the rest in `Controls/PinnedSplitPanel`, which caps the pinned part at a share of the
+  height, so B's tab strip and D's Technique never fall below the fold. The ghost cell stages
+  `PendingFields.Ghost`; the app writes it through the grip draft (`SetGhost`), which only edits while the
+  grip's Shape section is the active one.
+- `InspectorV2Host` builds only the layout on screen, on its first measure or when the prewarm calls
+  `EnsureShownBuilt` (`InspectorView.HiddenSurfaces`), and keeps it; going back flips `IsVisible`, so switching
+  layout keeps the pending edits. Its kept hidden layouts join `InspectorView.HiddenSurfaces` (#1683). The dock follows
+  `SideInspectorViewModel.IsAtSide` (`MainWindowViewModel.NewSideInspector`).
+- **Settings ▸ Editor ▸ Chart editing** sets the dock (bottom or side) and each dock's layout
+  (`EditorSettingsViewModel`). The names come from `InspectorLayoutCatalog` in Presentation, which
+  must list exactly what `InspectorLayoutViews` builds (`InspectorV2LayoutRulesTests` checks it):
+  add a new layout to both. A save that changes them bumps `ProjectState.InspectorLayoutRevision`;
+  `InspectorSoundV2Panel` then reloads the choice and raises `DockRequested`, which moves the side Inspector.
+  A dock with no saved layout starts on the one last picked on the other dock (`InspectorLayoutChoice`).
+- **The bottom layouts** (#1471): A Flow; B Split (`InspectorBottomSplitView`: shape and string rows
+  beside Technique / Findings tabs; under 840 px the shape becomes the first tab); C Dense table
+  (`InspectorBottomDenseView`, may scroll; `Controls/InspectorV3/InspectorV3BodyStack` keeps the findings
+  strip right under a short table, and the Frets / Name line ends with a Bends picker,
+  `InspectorV3BendPicker`); D Hybrid (`InspectorBottomHybridView`: the table, a whole-sound panel ending
+  with the compact bends, and the board under them, dropped when the body is too short for it). B and D fit
+  1040×420 without scrolling. C and D share `InspectorSoundDenseTableView`, whose cells come from
+  `SoundDenseTable` (in `InspectorSoundDense.cs`); every icon cell and icon header carries its name as
+  tooltip and accessible name, and the icons are `Controls/InspectorTechniqueGlyph`. The sizes live in
+  `InspectorDenseRules`. The table writes mute, legato, harmonic, pop / slap (bass only), accent,
+  tremolo, vibrato and link-next through the staged path. Bend curves stage too (`SoundBendStaging`).
+- **Edits apply at once** (#1532): `InspectorSoundAtOnce` writes each edit the moment it is made, as its own
+  undo step; a first fret digit a second one could still join waits 800 ms for it, so typing 12 is one step,
+  and `AsOneEdit` (the Frets code, Fix all) writes several edits as one. The footer keeps the shortcuts and
+  Next; a chord's "All N uses" is a switch the next edits follow. With **Settings ▸ Editor ▸ "Stage Inspector
+  edits until Apply"** (`ProjectState.InspectorApplyStep`, off by default) `IInspectorSoundSource.StagesEdits`
+  is true and the staged bar comes back: Apply writes everything as one undo step, Esc drops it,
+  Shift+Enter writes on every use. Tests: `Presentation/Editor/InspectorV2/InspectorSoundImmediateTests`,
+  `UI/ViewModels/Editor/InspectorV3ImmediateEditTests`.
+- **v3 polish** (#1532), pinned by `Perf/InspectorV3PolishUiPerfSmokeTests`: the bottom A rail stays the
+  56 px icon and caption column at every width (no wide list, no count badge; Issues shows a dot only while
+  there are findings); `InspectorScrollMemory` keeps each page scroller's offset per rail area and selection
+  kind; the Song strip shows its scrollbar while it overflows; every Mixer level is one compact
+  `Controls/InspectorV3/InspectorV3MixerRow` (name, fader, value, buttons; the buttons wrap under the fader
+  when narrow).
+- **Mixer redesign** (#1632), pinned by `Perf/MixerRedesignWiredUiPerfSmokeTests`: Levels has four groups
+  (Recording, Chart, My guitar, Master), each a head row with an icon, a faint accent and its own fader; the
+  group's caption is the head's tooltip. Recording adds the Original / Stems switch (it writes
+  `StemMixerViewModel.PlaybackSource`) and only the rows of the side that plays (`MixerV3ViewModel.RecordingRows`).
+  EQ puts Routing first and On / Solo / Reset in the band's head; Chart sound puts On / Off in Instrument's head.
+- Tests: `Presentation/Editor/InspectorV2/*`, `UI/InspectorV2LayoutRulesTests`,
+  `UI/ViewModels/Editor/InspectorSoundSourceTests`, `Perf/InspectorV2LayoutsUiPerfSmokeTests`,
+  `Perf/InspectorV2BottomLayoutsUiPerfSmokeTests`, `UI/InspectorBoardUprightTests`, `Perf/InspectorV2SideLayoutsUiPerfSmokeTests`.
+
 ## Inspector pane (`Views/Editor/Inspector/*`)
 
 - The Inspector is a Dock.Avalonia dockable whose `Context` stays a **view

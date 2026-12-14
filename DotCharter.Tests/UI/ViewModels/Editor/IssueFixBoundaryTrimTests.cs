@@ -1,6 +1,7 @@
 using DotCharter.Services.Editing.Validation.Rules;
 using DotCharter.Tests.Services.Editing.HandShapes;
 using DotCharter.UI.ViewModels.Editor.Inspector;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -38,7 +39,7 @@ public sealed class IssueFixBoundaryTrimTests
     {
         var (arr, note) = Build();
         var history = new HistoryService(new FakeAppLogger());
-        var vm = new IssueFixViewModel(history, FakeLocalization.English());
+        var vm = new IssueFixViewModel(history, FakeLocalization.English(), FixedChordNamingPolicy.Default);
 
         vm.Offer(Assert.Single(D17s(arr)), arr, arr.Levels[0], Beats());
 
@@ -58,12 +59,12 @@ public sealed class IssueFixBoundaryTrimTests
     public void FixAll_TrimsToo_ButALinkNextChainHasNoFix()
     {
         var (arr, note) = Build();
-        var fix = IssueFixViewModel.DefaultFix(Assert.Single(D17s(arr)), arr, arr.Levels[0], Beats());
+        var fix = IssueFixViewModel.DefaultFix(FixedChordNamingPolicy.Default, Assert.Single(D17s(arr)), arr, arr.Levels[0], Beats());
         Assert.NotNull(fix);
         fix.Execute();
         Assert.Equal(ChordHandShapePlannerTests.Pos(1), note.Sustain);
 
         var (linked, _) = Build(linkNext: true);
-        Assert.False(IssueFixViewModel.CanOffer(Assert.Single(D17s(linked)), linked, linked.Levels[0], Beats()));
+        Assert.False(IssueFixViewModel.CanOffer(FixedChordNamingPolicy.Default, Assert.Single(D17s(linked)), linked, linked.Levels[0], Beats()));
     }
 }

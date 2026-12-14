@@ -28,8 +28,8 @@ public sealed class StemModelCopyTests
     {
         var root = TestPaths.RepoRoot();
         var projects = Directory.GetDirectories(root, "DotCharter*")
-            .SelectMany(d => Directory.EnumerateFiles(d, "*.csproj"))
-            .Concat(Directory.EnumerateFiles(Path.Combine(root, "JuceSharp", "src"), "*.csproj", SearchOption.AllDirectories))
+            .SelectMany(d => RepoSnapshot.EnumerateFiles(d, "*.csproj"))
+            .Concat(RepoSnapshot.EnumerateFiles(Path.Combine(root, "JuceSharp", "src"), "*.csproj", SearchOption.AllDirectories))
             .ToList();
         var onnx = projects.SingleOrDefault(p => p.EndsWith("JuceSharp.StemSeparation.Onnx.csproj", StringComparison.Ordinal));
         Assert.True(onnx != null, "the ONNX stem-separation project was not found; the scan is blind");

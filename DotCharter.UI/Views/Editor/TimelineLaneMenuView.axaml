@@ -111,6 +111,9 @@
             <ToggleButton x:Name="LaneMeasures" Classes="LaneRow"
                           Content="{localization:Loc Timeline_Gutter_Measures}"
                           IsChecked="{Binding ShowMeasureMetadata, Mode=TwoWay}" />
+            <ToggleButton x:Name="LaneStemPitch" Classes="LaneRow"
+                          Content="{localization:Loc Ribbon_StemPitch}"
+                          IsChecked="{Binding ShowStemPitch, Mode=TwoWay}" />
             <Border Classes="LaneRule" />
             <ToggleButton x:Name="LaneAutoHide" Classes="LaneRow"
                           Content="{localization:Loc TimelineLanes_AutoHide}"

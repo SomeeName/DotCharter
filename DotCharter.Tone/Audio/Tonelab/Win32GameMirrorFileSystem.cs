@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -45,6 +46,18 @@ public sealed partial class Win32GameMirrorFileSystem : IGameMirrorFileSystem
         using var handle = CreateFileW(path, 0, FileShareAll, IntPtr.Zero, OpenExisting, FileFlagBackupSemantics, IntPtr.Zero);
         if (handle.IsInvalid || !GetFileInformationByHandle(handle, out var info)) return null;
         return new GameFileId(info.VolumeSerialNumber, ((ulong)info.FileIndexHigh << 32) | info.FileIndexLow);
+    }
+
+    public GameFileStamp? Stamp(string path)
+    {
+        var info = new FileInfo(path);
+        return info.Exists ? new GameFileStamp(info.Length, info.LastWriteTimeUtc) : null;
+    }
+
+    public string Sha256(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1 << 20, FileOptions.SequentialScan);
+        return Convert.ToHexStringLower(SHA256.HashData(stream));
     }
 
     public IReadOnlyList<string> FileNames(string directory, string pattern) =>

@@ -31,6 +31,7 @@ public sealed class ToneSilenceAndPhraseRule : IArrangementRule
 
         CheckToneGaps(arr, beats, issues);
         CheckToneBodies(arr, beats, context.Project, issues);
+        CheckToneCount(arr, beats, issues);
         CheckFirstNoteSilence(arr, beats, issues);
         CheckEmptyPhrases(context, issues);
     }
@@ -54,14 +55,6 @@ public sealed class ToneSilenceAndPhraseRule : IArrangementRule
                 declared.Add(name.Trim());
         }
 
-        // Rocksmith switches only to a tone the arrangement DECLARES, and it has
-        // exactly four switchable slots. Which of those two facts the charter has
-        // run into decides what they can do about it, so the message has to say
-        // which — "no matching tone declared" told them neither, and the owner
-        // read it as the app inventing a concept ("tf are tone slots a to d").
-        var free = new[] { arr.ToneA, arr.ToneB, arr.ToneC, arr.ToneD }
-            .Count(string.IsNullOrWhiteSpace);
-
         foreach (var change in arr.ToneChanges)
         {
             var name = change.ToneName;
@@ -70,11 +63,8 @@ public sealed class ToneSilenceAndPhraseRule : IArrangementRule
 
             var timeMs = change.Position.GetPositionMs(beats);
             var shown = string.IsNullOrWhiteSpace(name) ? new IssueTextRef("Validation_UnnamedTone") : (object)name.Trim();
-            var remedy = free > 0
-                ? new IssueTextRef("Validation_ToneChangeWithoutMatchingTone_FreeSlot")
-                : new IssueTextRef("Validation_ToneChangeWithoutMatchingTone_NoFreeSlot",
-                    [string.Join(", ", new[] { arr.ToneA, arr.ToneB, arr.ToneC, arr.ToneD }
-                        .Where(s => !string.IsNullOrWhiteSpace(s)))]);
+            // The remedy is ticking the tone for the arrangement; export picks its slot.
+            var remedy = new IssueTextRef("Validation_ToneChangeWithoutMatchingTone_Tick");
 
             issues.Add(ArrangementIssues.Make(
                 ArrangementIssueType.ToneChangeWithoutMatchingTone,
@@ -82,6 +72,36 @@ public sealed class ToneSilenceAndPhraseRule : IArrangementRule
                 timeMs, args: [shown, remedy]));
         }
     }
+
+    // ---- how many tones ---------------------------------------------------
+
+    /// <summary>
+    ///     Without the Extended Range mod the game switches only between the default and slots A to D, so an
+    ///     arrangement switching between more than five tones gets a note (the chart is fine; the extra tones only
+    ///     switch with the mod). Past slot Z nothing switches at all, which is a real fault.
+    /// </summary>
+    private static void CheckToneCount(Arrangement arr, IList<BeatMarker> beats, ICollection<ArrangementIssue> issues)
+    {
+        if (arr.ToneChanges.Count == 0) return;
+        var plan = ToneSlotPlanner.Plan(arr);
+        if (plan.Unslotted.Count > 0)
+        {
+            issues.Add(ArrangementIssues.Make(ArrangementIssueType.TooManyTonesToSwitch, "Validation_TooManyTonesToSwitch",
+                FirstChangeTo(arr, plan.Unslotted[0], beats), args: [plan.SwitchedToneCount, ToneSlotPlan.MaxSlots]));
+            return;
+        }
+
+        if (!plan.NeedsExtendedRange) return;
+        var sixth = plan.Slots.Where(s => !string.Equals(s.Trim(), plan.Base.Trim(), StringComparison.OrdinalIgnoreCase))
+            .ElementAtOrDefault(ToneSlotPlan.TonesWithoutMod - 1);
+        issues.Add(ArrangementIssues.Make(ArrangementIssueType.TonesNeedExtendedRange, "Validation_TonesNeedExtendedRange",
+            sixth is null ? null : FirstChangeTo(arr, sixth, beats), args: [plan.SwitchedToneCount]));
+    }
+
+    private static double? FirstChangeTo(Arrangement arr, string tone, IList<BeatMarker> beats) =>
+        arr.ToneChanges.OrderBy(c => c.Position)
+            .FirstOrDefault(c => string.Equals(c.ToneName?.Trim(), tone.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?.Position.GetPositionMs(beats);
 
     // ---- tone bodies -----------------------------------------------------
 

@@ -99,13 +99,13 @@ internal static class ViewStyleScopes
         var views = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var file in UiSourceTree.EnumerateFiles(Path.Combine(root, "DotCharter.UI", "Views"), "*.axaml", SearchOption.AllDirectories))
         {
-            var rootName = XDocument.Parse(File.ReadAllText(file)).Root!.Name.LocalName;
+            var rootName = XDocument.Parse(RepoSnapshot.ReadAllText(file)).Root!.Name.LocalName;
             if (rootName is "UserControl" or "Window" or "ResourceDictionary")
                 views[Path.GetFileNameWithoutExtension(file)] = Path.GetFullPath(file);
         }
 
-        var sources = Directory.EnumerateFiles(Path.Combine(root, "DotCharter.UI"), "*.cs", SearchOption.AllDirectories)
-            .Concat(Directory.EnumerateFiles(Path.Combine(root, "DotCharter.Tone.UI"), "*.cs", SearchOption.AllDirectories))
+        var sources = RepoSnapshot.EnumerateFiles(Path.Combine(root, "DotCharter.UI"), "*.cs", SearchOption.AllDirectories)
+            .Concat(RepoSnapshot.EnumerateFiles(Path.Combine(root, "DotCharter.Tone.UI"), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .GroupBy(Path.GetFileNameWithoutExtension, StringComparer.Ordinal)
             .ToDictionary(g => g.Key!, g => g.First(), StringComparer.Ordinal);
@@ -114,18 +114,18 @@ internal static class ViewStyleScopes
         var codeChildren = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var declared = new Dictionary<string, HashSet<(string, string)>>(StringComparer.Ordinal);
         var includedBy = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        var docs = views.ToDictionary(kv => kv.Key, kv => XDocument.Parse(File.ReadAllText(kv.Value)), StringComparer.Ordinal);
+        var docs = views.ToDictionary(kv => kv.Key, kv => XDocument.Parse(RepoSnapshot.ReadAllText(kv.Value)), StringComparer.Ordinal);
         foreach (var (name, file) in views)
         {
             var doc = docs[name];
             var names = doc.Descendants().Select(e => e.Name.LocalName).ToHashSet(StringComparer.Ordinal);
             var built = new HashSet<string>(StringComparer.Ordinal);
             foreach (var type in names.Where(n => !views.ContainsKey(n) && sources.ContainsKey(n)))
-                built.UnionWith(NewView.Matches(File.ReadAllText(sources[type])).Select(m => m.Groups["t"].Value).Where(views.ContainsKey));
+                built.UnionWith(NewView.Matches(RepoSnapshot.ReadAllText(sources[type])).Select(m => m.Groups["t"].Value).Where(views.ContainsKey));
 
             built.Remove(name);
             codeChildren[file] = built;
-            var merged = Regex.Matches(File.ReadAllText(file), @"<ResourceInclude\s+Source=""avares://[^/]+/(?<p>[^""]+)""")
+            var merged = Regex.Matches(RepoSnapshot.ReadAllText(file), @"<ResourceInclude\s+Source=""avares://[^/]+/(?<p>[^""]+)""")
                 .Select(m => Path.GetFileNameWithoutExtension(m.Groups["p"].Value)).Where(views.ContainsKey);
             children[name] = names.Where(n => n != name && views.ContainsKey(n)).Concat(built).Concat(merged)
                 .ToHashSet(StringComparer.Ordinal);
@@ -144,7 +144,7 @@ internal static class ViewStyleScopes
                     list.Add(name);
                     // …and everything that grammar merges in turn (DialogStyles → its parts)
                     foreach (var part in StyleFileText.FilesOf(path))
-                        AddPairs(XDocument.Parse(File.ReadAllText(part)).Root!, pairs);
+                        AddPairs(XDocument.Parse(RepoSnapshot.ReadAllText(part)).Root!, pairs);
                 }
             }
 

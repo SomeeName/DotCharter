@@ -17,7 +17,8 @@ internal sealed class CommitHighwayDragDropCommand : IHighwayEditCommand
     private readonly List<IChartAction> _extraActions;
     private readonly Func<Chord, string> _formatChord;
     private readonly Func<FractionalPosition, string> _formatPosition;
-    private readonly IAppLogger _logger;
+    private readonly IAppLogger? _logger;
+    private readonly IChordNamingPolicy _policy;
     private readonly List<FretAnchor> _newAnchors;
     private readonly List<HandShape> _newHandShapes;
     private readonly Action? _onPostExecute;
@@ -37,13 +38,15 @@ internal sealed class CommitHighwayDragDropCommand : IHighwayEditCommand
         HighwayDragDropChange change,
         IEnumerable<IChartAction>? additionalActions,
         Action? onPostExecute,
-        IAppLogger logger,
+        IAppLogger? logger,
+        IChordNamingPolicy policy,
         Func<FractionalPosition, string> formatPosition,
         Func<Chord, string> formatChord,
         IReadOnlyDictionary<int, ChordTemplate>? incomingTemplates = null,
         IEnumerable<ChordTemplate>? mintedTemplates = null)
     {
         _scope = scope;
+        _policy = policy;
         _incomingTemplates = incomingTemplates;
         // Templates the CALLER resolved but did not add: they join the same
         // history node (inserted first, below), so an undo takes them back out.
@@ -106,7 +109,11 @@ internal sealed class CommitHighwayDragDropCommand : IHighwayEditCommand
         return action != null && history.Do(action);
     }
 
-    private IChartAction? BuildAction()
+    /// <summary>
+    ///     The commit as one action that has not run (null when the drop changes nothing). <see cref="Execute" /> pushes
+    ///     it; <c>HandShapeBarCommit</c> hands it to a chart step instead.
+    /// </summary>
+    internal IChartAction? BuildAction()
     {
         if (IsStatePreservingDragDrop())
         {
@@ -114,7 +121,7 @@ internal sealed class CommitHighwayDragDropCommand : IHighwayEditCommand
             return null;
         }
 
-        _logger.Info(AppLogCategory.Editing,
+        _logger?.Info(AppLogCategory.Editing,
             $"Drag/drop commit requested. Target notes={_targetNotes.Count}, new notes={_newNotes.Count}, target chords={_targetChords.Count}, new chords={_newChords.Count}, target handshapes={_targetHandShapes.Count}, new handshapes={_newHandShapes.Count}, target anchors={_targetAnchors.Count}, new anchors={_newAnchors.Count}.");
 
         var actions = new List<IChartAction>();
@@ -254,7 +261,7 @@ internal sealed class CommitHighwayDragDropCommand : IHighwayEditCommand
         return Covers(_newHandShapes, position) && !Covers(_targetHandShapes, position);
 
         static bool Covers(List<HandShape> shapes, FractionalPosition p)
-            => shapes.Any(hs => p >= hs.Position && p < hs.EndPosition);
+            => shapes.Any(hs => hs.Covers(p));
     }
 
     private void AddSoundCollisionActions(ICollection<IChartAction> actions, DropSoundNormalization normalizedSounds)
@@ -445,6 +452,7 @@ internal sealed class CommitHighwayDragDropCommand : IHighwayEditCommand
             if (incomingChords.Count == 0 && existingChords.Count == 0)
             {
                 mergedChord.Accent = incomingNotes.Concat(existingNotes).Any(n => n.Accent);
+                mergedChord.Staccato = incomingNotes.Concat(existingNotes).Any(n => n.Staccato);
                 mergedChord.Ignore = incomingNotes.Concat(existingNotes).Any(n => n.Ignore);
                 mergedChord.PassOtherNotes = incomingNotes.Concat(existingNotes).Any(n => n.PassOtherNotes);
             }
@@ -462,7 +470,7 @@ internal sealed class CommitHighwayDragDropCommand : IHighwayEditCommand
             ResolveMergedTemplate(mergedChord, existingChords, result);
 
             result.NewChords.Add(mergedChord);
-            _logger.Info(AppLogCategory.Editing,
+            _logger?.Info(AppLogCategory.Editing,
                 $"Normalized dropped sounds into chord at {_formatPosition(position)}. IncomingNotes={incomingNotes.Count}, incomingChords={incomingChords.Count}, existingNotes={existingNotes.Count}, existingChords={existingChords.Count}, result={_formatChord(mergedChord)}.");
         }
 
@@ -484,7 +492,7 @@ internal sealed class CommitHighwayDragDropCommand : IHighwayEditCommand
         // A transfer that did not change the played grip keeps its complete authored identity.
         if (current == null || !current.HasFrets(ChordTemplateResolver.FretsOf(mergedChord)))
         {
-            mergedChord.TemplateId = ChordTemplateResolver.ResolveForChord(arrangement, mergedChord, _createdTemplates,
+            mergedChord.TemplateId = ChordTemplateResolver.ResolveForChord(_policy, arrangement, mergedChord, _createdTemplates,
                 ArrangementFingeringStyle.OfSong(_scope.Project, arrangement)).Id;
         }
 

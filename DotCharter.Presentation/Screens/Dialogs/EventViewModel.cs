@@ -3,10 +3,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Events;
 using DotCharter.Core.Domain.Project;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Catalogs;
+using DotCharter.Core.Labels;
+using DotCharter.Core.Timing;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Dialogs;
 using DotCharter.Services.Editing.Events;
+using DotCharter.Services.Editing.Tones;
 using DotCharter.Services.State;
 using DotCharter.Tone.Infrastructure.Configuration;
 
@@ -31,12 +34,14 @@ public sealed class EventViewModel : DialogViewModel<bool>, IEventScreen, IDialo
     private IReadOnlyList<EventCodeToggle> _eventToggles = [];
     private IReadOnlyList<ArrangementTarget> _arrangements = [];
     private double _eventTimeMs;
+    private double _toneTimeMs;
     private SectionOption? _selectedSection;
     private string _sectionName = "";
     private int _sectionStatusIndex;
     private string _phraseName = "";
     private bool _soloPhrase;
     private string _toneName = "";
+    private Arrangement? _toneArrangement;
 
     /// <summary>True while the phrase is whatever the section picker put there; the user typing clears it.</summary>
     private bool _phraseIsAutoFilled;
@@ -100,6 +105,8 @@ public sealed class EventViewModel : DialogViewModel<bool>, IEventScreen, IDialo
         }
     }
 
+    public bool FocusesPhrase { get; private set; }
+
     public bool SoloPhrase
     {
         get => _soloPhrase;
@@ -113,6 +120,12 @@ public sealed class EventViewModel : DialogViewModel<bool>, IEventScreen, IDialo
         get => _toneName;
         set
         {
+            if (value == AddToneOption)
+            {
+                AddTone();
+                return;
+            }
+
             if (SetProperty(ref _toneName, value)) OnPropertyChanged(nameof(ToneHasNoBody));
         }
     }
@@ -146,17 +159,14 @@ public sealed class EventViewModel : DialogViewModel<bool>, IEventScreen, IDialo
                            ?? EventMarkerEdit.NearestTone(tones, _eventTimeMs, beats);
 
         var isNew = existingEvent == null;
-        BuildSectionOptions(request.SectionName ?? existingEvent?.Section ?? (isNew ? _events.LastSection : ""));
-        _toneOptions = [.. ChartToneNames.Offerable(_edit.State.ActiveProject, lookup)];
-        OnPropertyChanged(nameof(ToneOptions));
-        BuildEventToggles(existingEvent?.Events ?? (isNew ? _events.LastEvents : null));
-        PhraseName = existingEvent?.Phrase ?? (isNew ? _events.LastPhrase : "");
-        // A section typed in the quick-add popover on a marker with no phrase of its own names the phrase too.
-        if (!string.IsNullOrWhiteSpace(request.SectionName) &&
-            (string.IsNullOrWhiteSpace(PhraseName) || (isNew && PhraseName == _events.LastPhrase)))
-        {
-            PhraseName = request.SectionName.Trim();
-        }
+        // From the Phrases row a new marker is a phrase: it repeats only the last phrase, never the last section or codes.
+        var repeatSection = isNew && !request.FromPhrasesRow;
+        FocusesPhrase = request.FromPhrasesRow;
+        BuildSectionOptions(request.SectionName ?? existingEvent?.Section ?? (repeatSection ? _events.LastSection : ""));
+        _toneArrangement = lookup;
+        ListTones();
+        BuildEventToggles(existingEvent?.Events ?? (repeatSection ? _events.LastEvents : null));
+        SeedPhrase(existingEvent?.Phrase, request.SectionName, isNew);
         // A phrase that already matches its section was following it, so it keeps following.
         _phraseIsAutoFilled = !string.IsNullOrWhiteSpace(SectionName) && PhraseFollowsSection();
         ToneName = existingTone?.ToneName ?? "";
@@ -164,13 +174,63 @@ public sealed class EventViewModel : DialogViewModel<bool>, IEventScreen, IDialo
                      lookup.PhraseInfos.TryGetValue(PhraseName, out var info) && info.Solo;
         SectionStatusIndex = (int)(existingEvent?.Status ?? SectionStatus.None);
 
-        // An off-grid tone keeps the marker on ITS position, so a save does not move it.
-        if (existingTone != null) _eventTimeMs = existingTone.Position.GetPositionMs(beats);
+        // Each part is edited where it already is: the clicked marker on its
+        // own position, a nearby tone change on ITS position, so a save moves neither.
+        // Only a NEW marker follows an off-grid tone, so the two stay together.
+        if (existingEvent != null) _eventTimeMs = existingEvent.Position.GetPositionMs(beats);
+        _toneTimeMs = existingTone?.Position.GetPositionMs(beats) ?? _eventTimeMs;
+        if (existingEvent == null) _eventTimeMs = _toneTimeMs;
 
         BuildArrangements(lookup, isNew);
         _edit.Logger.Info(AppLogCategory.Events,
             $"Event dialog opened at requestedMs={request.TimeMs:0.###}, snappedMs={_eventTimeMs:0.###}, " +
-            $"section='{SectionName}', phrase='{PhraseName}', tone='{ToneName}'.");
+            $"section='{SectionName}', phrase='{PhraseName}', tone='{ToneName}', fromPhrasesRow={request.FromPhrasesRow}.");
+    }
+
+    /// <summary>
+    ///     The marker's own phrase, else the last one on new ground; a section typed in the quick-add popover on a marker
+    ///     with no phrase of its own names the phrase too.
+    /// </summary>
+    private void SeedPhrase(string? ownPhrase, string? typedSection, bool isNew)
+    {
+        PhraseName = ownPhrase ?? (isNew ? _events.LastPhrase : "");
+        if (!string.IsNullOrWhiteSpace(typedSection) &&
+            (string.IsNullOrWhiteSpace(PhraseName) || (isNew && PhraseName == _events.LastPhrase)))
+        {
+            PhraseName = typedSection.Trim();
+        }
+    }
+
+    /// <summary>The last entry of <see cref="ToneOptions" />: picking it runs <see cref="AddTone" /> instead of naming a tone.</summary>
+    internal string AddToneOption => _edit.Localization["Dialog_Tone_AddTone"];
+
+    /// <summary>Only the tones the arrangement uses (ticked in the Tone designer), then "Add tone…".</summary>
+    private void ListTones()
+    {
+        _toneOptions = _toneArrangement is null ? [] : [.. ArrangementToneTicks.Ticked(_toneArrangement), AddToneOption];
+        OnPropertyChanged(nameof(ToneOptions));
+    }
+
+    /// <summary>The Tone designer's Add tone: a new default tone in the project, ticked for this arrangement, as ONE undo
+    /// step; the field then names it. Without a project or an arrangement the field keeps what it had.</summary>
+    private void AddTone()
+    {
+        var project = _edit.State.ActiveProject;
+        if (project is null || _toneArrangement is null)
+        {
+            OnPropertyChanged(nameof(ToneName));
+            return;
+        }
+
+        var tone = ToneDesignerCommits.NewTone(project.ToneDefinitions.Select(t => t.Key));
+        List<IChartAction> actions = [new UpsertToneDefinitionAction(project, null, tone)];
+        if (ArrangementToneTicks.TickAction(_toneArrangement, tone.Key) is { } tick) actions.Add(tick);
+        _edit.History.Do(new CompositeAction(actions) { LabelKey = "History_AddTone" });
+        ListTones();
+        _edit.Logger.Info(AppLogCategory.Events, $"Event dialog added tone '{tone.Key}' for '{_toneArrangement.Name}'.");
+        ToneName = tone.Key;
+        // The picker is still writing "Add tone…" and ignores a change raised meanwhile: say the new name again after it.
+        SynchronizationContext.Current?.Post(_ => OnPropertyChanged(nameof(ToneName)), null);
     }
 
     public bool TryCancel()
@@ -242,6 +302,7 @@ public sealed class EventViewModel : DialogViewModel<bool>, IEventScreen, IDialo
     {
         var editor = _edit.Editor;
         var position = TimelineMath.PositionFromMs(_eventTimeMs, editor.Beats);
+        var spots = new MarkerSpots(position, _eventTimeMs, TimelineMath.PositionFromMs(_toneTimeMs, editor.Beats), _toneTimeMs);
         var targets = _arrangements.Where(a => a.IsSelected || a.IsActive).Select(a => a.Arrangement).ToList();
         if (targets.Count == 0 && editor.ActiveArrangement != null) targets.Add(editor.ActiveArrangement);
 
@@ -249,7 +310,7 @@ public sealed class EventViewModel : DialogViewModel<bool>, IEventScreen, IDialo
         var fields = new EventMarkerFields(SectionName, PhraseName, status, ComposeEvents(), SoloPhrase, ToneName);
         var actions = new List<IChartAction>();
         foreach (var arrangement in targets)
-            EventMarkerEdit.AppendActions(arrangement, position, _eventTimeMs, editor.Beats, fields, actions);
+            EventMarkerEdit.AppendActions(arrangement, spots, editor.Beats, fields, actions);
 
         // Remembered whether or not anything was written: re-saving an unchanged marker is still a choice.
         _events.RememberLastMarker(SectionName, PhraseName);

@@ -194,25 +194,22 @@ public sealed class EditorWorkspaceChromeTests
     [Fact]
     public void TheGutterColumn_TheSongMapCaption_AndTheStackedRowHeader_AreTheSameWidth()
     {
+        // All three read TimelineGutterMetrics.Column, so the number lives in one place.
+        const string shared = "{x:Static controls:TimelineGutterMetrics.Column}";
         var main = MainWindowMarkup();
         var timeline = main[main.IndexOf("x:Name=\"TimelineGrid\"", StringComparison.Ordinal)..];
-        var columns = Regex.Match(timeline, @"ColumnDefinitions=""(?<c>[^""]+)""");
-        Assert.True(columns.Success, "the TimelineGrid no longer declares its columns");
-        var gutterWidth = columns.Groups["c"].Value.Split(',')[0];
+        var timelineColumns = timeline[..timeline.IndexOf("</Grid.ColumnDefinitions>", StringComparison.Ordinal)];
+        Assert.Contains(shared, timelineColumns, StringComparison.Ordinal);
 
         // The minimap strip is declared BEFORE the TimelineGrid (it is the
         // DockPanel's bottom child), so its columns are outside the slice above.
         var minimap = main[main.IndexOf("Classes=\"MinimapFrame\"", StringComparison.Ordinal)..];
-        var minimapColumns = Regex.Match(minimap, @"ColumnDefinitions=""(?<c>[^""]+)""");
-        Assert.True(minimapColumns.Success, "the minimap strip no longer declares its caption column");
-        Assert.Equal(gutterWidth, minimapColumns.Groups["c"].Value.Split(',')[0]);
+        var minimapColumns = minimap[..minimap.IndexOf("</Grid.ColumnDefinitions>", StringComparison.Ordinal)];
+        Assert.Contains(shared, minimapColumns, StringComparison.Ordinal);
 
         var stacked = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(
             TestPaths.RepoRoot(), "DotCharter.UI", "Views", "Shell", "StackedTracksView.axaml")));
-        var stackedColumns = Regex.Match(stacked, @"ColumnDefinitions=""(?<c>[^""]+)""");
-        Assert.True(stackedColumns.Success, "StackedTracksView no longer declares its row columns");
-
-        Assert.Equal(gutterWidth, stackedColumns.Groups["c"].Value.Split(',')[0]);
+        Assert.Contains(shared, stacked, StringComparison.Ordinal);
     }
 
     /// <summary>

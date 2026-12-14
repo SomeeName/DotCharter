@@ -10,6 +10,7 @@ using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Editing.Maintenance;
 using DotCharter.Services.Session;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Maintenance;
 
@@ -33,7 +34,7 @@ public sealed class ChartPowerToolsTests
             arrangement.EventPoints.Add(new EventPoint { Position = new FractionalPosition(beat), Phrase = phrase });
         h.State.CurrentTimeMs = 500;
 
-        Assert.Equal(1, h.Maintenance.PropagatePhraseAtPlayhead());
+        Assert.Equal(1, h.Maintenance.PropagatePhraseAtPlayhead().Args[0]);
         var level = arrangement.Levels[0];
         Assert.Equal(4, level.Notes.Count(n => n.Position >= new FractionalPosition(8)));
         Assert.Single(h.History.GetUndoSteps());
@@ -52,8 +53,8 @@ public sealed class ChartPowerToolsTests
         Assert.Equal(0, original.DifficultyIndex);
 
         var generated = offThread
-            ? await h.Maintenance.GenerateLevelsAsync(4)
-            : h.Maintenance.GenerateLevels(4);
+            ? (await h.Maintenance.GenerateLevelsAsync(4)).Succeeded
+            : h.Maintenance.GenerateLevels(4).Succeeded;
 
         Assert.True(generated);
         Assert.Same(arrangement.Levels[3], h.State.ActiveLevel);
@@ -76,7 +77,7 @@ public sealed class ChartPowerToolsTests
         var h = new Harness();
         Assert.Single(h.State.ActiveArrangement!.Levels);
 
-        var ok = h.Maintenance.GenerateLevels(4);
+        var ok = h.Maintenance.GenerateLevels(4).Succeeded;
 
         Assert.True(ok);
         Assert.Equal(4, h.State.ActiveArrangement!.Levels.Count);
@@ -103,7 +104,7 @@ public sealed class ChartPowerToolsTests
         var h = new Harness();
         var steps = new List<LevelGenerationProgress>();
 
-        var ok = await h.Maintenance.GenerateLevelsAsync(4, new InlineProgress(steps.Add));
+        var ok = (await h.Maintenance.GenerateLevelsAsync(4, new InlineProgress(steps.Add))).Succeeded;
 
         Assert.True(ok);
         Assert.Equal(4, h.State.ActiveArrangement!.Levels.Count);
@@ -148,7 +149,7 @@ public sealed class ChartPowerToolsTests
             h.State.ActiveLevel = replacement.Levels[0];
         });
 
-        Assert.False(await h.Maintenance.GenerateLevelsAsync(4, progress));
+        Assert.False((await h.Maintenance.GenerateLevelsAsync(4, progress)).Succeeded);
 
         Assert.True(changed);
         Assert.Same(replacement, h.State.ActiveArrangement);
@@ -166,7 +167,7 @@ public sealed class ChartPowerToolsTests
         var h = new Harness();
         var steps = new List<LevelGenerationProgress>();
 
-        Assert.False(await h.Maintenance.GenerateLevelsAsync(1, new InlineProgress(steps.Add)));
+        Assert.False((await h.Maintenance.GenerateLevelsAsync(1, new InlineProgress(steps.Add))).Succeeded);
 
         Assert.Empty(steps);
         Assert.False(h.History.CanUndo);
@@ -185,7 +186,7 @@ public sealed class ChartPowerToolsTests
     {
         var h = new Harness();
 
-        Assert.False(h.Maintenance.GenerateLevels(1));
+        Assert.False(h.Maintenance.GenerateLevels(1).Succeeded);
 
         Assert.Single(h.State.ActiveArrangement!.Levels);
         Assert.False(h.History.CanUndo);
@@ -212,7 +213,7 @@ public sealed class ChartPowerToolsTests
         // Playhead inside the FIRST iteration of phrase 0 (beat 0 = 0 ms).
         h.State.CurrentTimeMs = 10;
 
-        var count = h.Maintenance.PropagatePhraseAtPlayhead();
+        var count = h.Maintenance.PropagatePhraseAtPlayhead().Args[0];
 
         Assert.Equal(1, count);
         // Beats 0..3 carry 4 notes in the fixture; they are replayed at beats 8..11.
@@ -231,7 +232,7 @@ public sealed class ChartPowerToolsTests
     {
         var h = new Harness();
 
-        Assert.Equal(0, h.Maintenance.PropagatePhraseAtPlayhead());
+        Assert.False(h.Maintenance.PropagatePhraseAtPlayhead().Succeeded);
         Assert.False(h.History.CanUndo);
     }
 
@@ -242,7 +243,7 @@ public sealed class ChartPowerToolsTests
         var draft = MidiToDraftConverter.Convert(TwoNoteMidi());
         Assert.NotEmpty(draft.Notes);
 
-        var ok = h.Maintenance.ApplyMidiDraft(draft, replaceBeatGrid: false);
+        var ok = h.Maintenance.ApplyMidiDraft(draft, replaceBeatGrid: false).Succeeded;
 
         Assert.True(ok);
         Assert.Equal(2, h.State.ActiveProject!.Arrangements.Count);
@@ -279,7 +280,7 @@ public sealed class ChartPowerToolsTests
         template.Capo = 2;
 
         Assert.True(h.Maintenance.ApplyMidiDraft(MidiToDraftConverter.Convert(TwoNoteMidi()),
-            replaceBeatGrid: false));
+            replaceBeatGrid: false).Succeeded);
 
         var imported = h.State.ActiveProject!.Arrangements[^1];
         Assert.Equal(7, imported.StringCount);
@@ -311,7 +312,7 @@ public sealed class ChartPowerToolsTests
         var beatsBefore = h.State.Beats.Count;
         var draft = MidiToDraftConverter.Convert(TwoNoteMidi());
 
-        Assert.True(h.Maintenance.ApplyMidiDraft(draft, replaceBeatGrid: true));
+        Assert.True(h.Maintenance.ApplyMidiDraft(draft, replaceBeatGrid: true).Succeeded);
 
         Assert.Equal(draft.SuggestedBeats.Count, h.State.Beats.Count);
         Assert.NotEqual(beatsBefore, h.State.Beats.Count);
@@ -339,7 +340,7 @@ public sealed class ChartPowerToolsTests
             });
         }
 
-        var ok = h.Maintenance.Refret();
+        var ok = h.Maintenance.Refret().Succeeded;
 
         Assert.True(ok);
         // The snapshot action reconciles into the live project — read through state.
@@ -378,7 +379,7 @@ public sealed class ChartPowerToolsTests
             });
         }
 
-        Assert.False(h.Maintenance.Refret());
+        Assert.False(h.Maintenance.Refret().Succeeded);
         Assert.False(h.History.CanUndo);
     }
 
@@ -590,16 +591,16 @@ public sealed class ChartPowerToolsTests
 
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), State, config, FakeLocalization.KeysOnly());
             var trackContexts = new TrackContextRegistry(State, Selection);
-            var editor = new ChartEditorViewModel(State, transport, History, Selection, tempo, trackContexts, FakeLocalization.KeysOnly());
+            var editor = new ChartEditorViewModel(State, transport, History, Selection, tempo, trackContexts, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
             Editor = editor;
 
             var scope = new EditingScope(State);
             Session = new NoOpProjectSessionService();
-            Maintenance = new ChartMaintenanceService(
+            Maintenance = TestMaintenance.Create(
                 config,
                 improvement ?? new NoOpImprovementService(),
                 squash ?? new NoOpSquashService(),
-                new LevelGenerationService(),
+                new LevelGenerationService(FixedChordNamingPolicy.Default),
                 new PhraseIterationPropagationService(History, scope, logger),
                 new NoOpAnchorGenerationService(),
                 Session,
@@ -610,13 +611,21 @@ public sealed class ChartPowerToolsTests
                 autoFix ?? new NoOpAutoFixService(),
                 new RefretService(new FretAnchorGenerationService(), new FingeringGenerationService()),
                 FakeLocalization.English(),
-                splicer);
+                TestChordNaming.Policy, splicer);
         }
 
-        public ProjectState State { get; } = new();
+        public ProjectState State { get; } = WithPresenter();
+
+        private static ProjectState WithPresenter()
+        {
+            var state = new ProjectState();
+            var text = FakeLocalization.English();
+            state.ResultPresenter = result => DotCharter.Presentation.CommandResultText.Show(state, result, text);
+            return state;
+        }
         public SelectionService Selection { get; } = new();
         public HistoryService History { get; }
-        public ChartMaintenanceService Maintenance { get; }
+        public TestMaintenance Maintenance { get; }
 
         /// <summary>The session stub the coordinator was given — carries the
         /// dirty-mark count the tempo-map lock test asserts on.</summary>

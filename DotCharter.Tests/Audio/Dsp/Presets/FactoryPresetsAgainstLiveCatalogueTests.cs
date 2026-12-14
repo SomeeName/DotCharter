@@ -48,7 +48,7 @@ public sealed class FactoryPresetsAgainstLiveCatalogueTests
     public void EveryShippedPreset_UsesOnlyModulesAndParamsTheENGINEActuallyHas()
     {
         var native = TryLoadNativeCatalog();
-        Assert.SkipWhen(native.Count == 0,
+        NativeRequirement.SkipWhenUnavailable(native.Count == 0,
             "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
 
         var byId = native.ToDictionary(m => m.Id, StringComparer.Ordinal);

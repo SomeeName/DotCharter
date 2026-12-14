@@ -16,9 +16,9 @@ public sealed partial class InspectorTabMenu : ObservableObject
     public InspectorTabMenu(MainWindowViewModel shell)
     {
         _shell = shell;
-        shell.PropertyChanged += (_, e) =>
+        shell.Panels.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainWindowViewModel.IsInspectorVisible)) Refresh();
+            if (e.PropertyName == nameof(EditorPanelLayout.IsInspectorVisible)) Refresh();
         };
         shell.Inspector.PropertyChanged += (_, e) =>
         {
@@ -26,7 +26,7 @@ public sealed partial class InspectorTabMenu : ObservableObject
         };
     }
 
-    public int ActiveIndex => _shell.IsInspectorVisible ? _shell.Inspector.SelectedTabIndex : -1;
+    public int ActiveIndex => _shell.Panels.IsInspectorVisible ? _shell.Inspector.SelectedTabIndex : -1;
 
     private void Refresh() => OnPropertyChanged(nameof(ActiveIndex));
 
@@ -34,6 +34,6 @@ public sealed partial class InspectorTabMenu : ObservableObject
     [RelayCommand]
     private void ShowRow(string? tabIndex)
     {
-        if (int.TryParse(tabIndex, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index)) _shell.ShowInspectorTab(index);
+        if (int.TryParse(tabIndex, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index)) _shell.Panels.ShowInspectorTab(index);
     }
 }

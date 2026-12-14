@@ -211,7 +211,9 @@ public class JsonConfigurationServiceTests : IDisposable
             GpImportTruncateShortNotes = false,
             // Same rule: both lyric-span toggles flipped away from their defaults.
             LyricSpanWordGap = false,
-            LyricSpanPhraseGap = true
+            LyricSpanPhraseGap = true,
+            // Check lyrics is off by default.
+            CheckLyrics = true
         };
 
         svc.SaveAppConfig(config);
@@ -230,6 +232,7 @@ public class JsonConfigurationServiceTests : IDisposable
         Assert.False(loaded.GpImportTruncateShortNotes);
         Assert.False(loaded.LyricSpanWordGap);
         Assert.True(loaded.LyricSpanPhraseGap);
+        Assert.True(loaded.CheckLyrics);
         Assert.True(logger.HasEntryContaining("TRACE", "Saved app config"));
     }
 
@@ -590,7 +593,6 @@ public class JsonConfigurationServiceTests : IDisposable
     [InlineData("SetLoopStart", "Alt+OemOpenBrackets")]
     [InlineData("SetLoopEnd", "Alt+OemCloseBrackets")]
     [InlineData("SelectLike", "Ctrl+Shift+A")]
-    [InlineData("StampSection", "Shift+M")]
     [InlineData("SnapAll", "Ctrl+Alt+R")]
     [InlineData("Toggle3DFingering", "Ctrl+F")]
     [InlineData("ToggleInspector", "Ctrl+I")]
@@ -604,6 +606,8 @@ public class JsonConfigurationServiceTests : IDisposable
     [InlineData("ToggleIgnore", "G")]
     [InlineData("ToggleIgnoreGroup", "Alt+G")]
     [InlineData("InsertVocalAtPlayhead", "Ctrl+Shift+I")]
+    // Shift+S is EOF's Place RS Section, so the repeat-last stamp moves on.
+    [InlineData("StampSection", "Shift+S")]
     public void LoadKeybinds_MovesAStillDefaultChordOntoItsEofHome(string property, string oldChord)
     {
         WriteKeybinds($$"""{"{{property}}":"{{oldChord}}"}""");
@@ -613,6 +617,28 @@ public class JsonConfigurationServiceTests : IDisposable
 
         Assert.Equal((KeyChord)typeof(KeybindConfig).GetProperty(property)!.GetValue(new KeybindConfig())!, moved);
         Assert.NotEqual(KeyChordJsonConverter.Parse(oldChord), moved);
+    }
+
+    /// <summary>
+    ///     Place section and Place phrase arrive on EOF's Shift+S and Shift+P. A file from before them loads the
+    ///     defaults, and the old Stamp section moves off Shift+S to Shift+M; when the charter already gave a chord to
+    ///     another action, the new verb starts without a key rather than take theirs.
+    /// </summary>
+    [Fact]
+    public void LoadKeybinds_PlaceSectionAndPlacePhrase_TakeTheirEofChords_OnlyWhenNothingElseHasThem()
+    {
+        WriteKeybinds("""{"MigrationVersion":4,"StampSection":"Shift+S"}""");
+        var fresh = NewService().LoadKeybinds();
+        Assert.Equal(new KeyChord(Key.S, KeyModifiers.Shift), fresh.PlaceSection);
+        Assert.Equal(new KeyChord(Key.P, KeyModifiers.Shift), fresh.PlacePhrase);
+        Assert.Equal(new KeyChord(Key.M, KeyModifiers.Shift), fresh.StampSection);
+
+        WriteKeybinds("""{"MigrationVersion":4,"ToggleMetronome":"Shift+P","StampSection":"Ctrl+Alt+S","ToggleClaps":"Shift+S"}""");
+        var taken = NewService().LoadKeybinds();
+        Assert.Equal(KeyChord.None, taken.PlacePhrase);
+        Assert.Equal(KeyChord.None, taken.PlaceSection);
+        Assert.Equal(new KeyChord(Key.P, KeyModifiers.Shift), taken.ToggleMetronome);
+        Assert.Equal(new KeyChord(Key.S, KeyModifiers.Control | KeyModifiers.Alt), taken.StampSection);
     }
 
     /// <summary>

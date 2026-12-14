@@ -1,6 +1,7 @@
 using DotCharter.Tone.Audio.Abstractions;
 using DotCharter.Services.Audio.LivePlay;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -22,6 +23,6 @@ internal static class LivePlayTestFactory
             new LiveTuningDriftMonitor(FakeLocalization.English(), logger),
             new LivePlayMetersViewModel(logger),
             new LivePlayRunArchive(profiles, logger),
-            FakeLocalization.English());
+            FakeLocalization.English(), FixedChordNamingPolicy.Default);
     }
 }

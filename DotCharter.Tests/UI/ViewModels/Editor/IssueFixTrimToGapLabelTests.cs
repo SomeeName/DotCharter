@@ -1,5 +1,6 @@
 using DotCharter.Tests.Services.Editing.Validation;
 using DotCharter.UI.ViewModels.Editor.Inspector;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -25,7 +26,7 @@ public sealed class IssueFixTrimToGapLabelTests
         var arr = project.Arrangements[0];
         var config = new AppConfig { MinNoteDistanceMode = mode, MinNoteDistanceDivisor = divisor };
         var issue = Assert.Single(Validate(project, config), i => i.Type == ArrangementIssueType.HandShapeGap);
-        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English());
+        var vm = new IssueFixViewModel(new HistoryService(new FakeAppLogger()), FakeLocalization.English(), FixedChordNamingPolicy.Default);
 
         vm.Offer(issue, arr, arr.Levels[0], project.Beats, project);
 

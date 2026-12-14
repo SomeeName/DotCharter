@@ -8,7 +8,25 @@ namespace DotCharter.Analysis.Lyrics;
 ///     scores its flat wildcard cost rather than anything measured, so a caller
 ///     ranking confidence should ignore star spans.
 /// </param>
-public readonly record struct TokenSpan(int StartFrame, int EndFrame, double Score);
+public readonly record struct TokenSpan(int StartFrame, int EndFrame, double Score)
+{
+    /// <summary>A token the path went past without giving it a frame (its line was skipped).</summary>
+    public static TokenSpan Skipped { get; } = new(-1, -1, double.NegativeInfinity);
+
+    /// <summary>True when the path skipped this token's line, see <see cref="CtcLineSkip" />.</summary>
+    public bool IsSkipped => StartFrame < 0;
+}
+
+/// <summary>
+///     Lets the path jump from one star token straight to a later star token, leaving out every
+///     token between them (one sheet line), for a fixed cost. A line the singing does not hold at
+///     that point (a line sung somewhere else, or not at all) is then left out instead of pushing
+///     its neighbours into the wrong place.
+/// </summary>
+/// <param name="FromToken">Index of the star before the line.</param>
+/// <param name="ToToken">Index of the star after the line.</param>
+/// <param name="LogCost">Log-probability charged for the jump, at most zero.</param>
+public readonly record struct CtcLineSkip(int FromToken, int ToToken, double LogCost);
 
 /// <summary>Outcome of a forced alignment.</summary>
 /// <param name="Tokens">One span per input token, in order. Empty when <paramref name="Failure" /> is set.</param>
@@ -116,6 +134,10 @@ public static class CtcForcedAligner
     ///     </para>
     /// </param>
     /// <param name="cancellationToken">Stops preparation, the trellis and span recovery.</param>
+    /// <param name="skips">
+    ///     Optional jumps between star tokens (<see cref="CtcLineSkip" />). The tokens a jump
+    ///     leaves out come back as <see cref="TokenSpan.Skipped" />.
+    /// </param>
     public static CtcAlignment Align(
         ReadOnlySpan<float> logProbs,
         int frameCount,
@@ -124,7 +146,8 @@ public static class CtcForcedAligner
         int blankId,
         int starId = -1,
         double starLogProb = 0.0,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<CtcLineSkip>? skips = null)
     {
         ArgumentNullException.ThrowIfNull(tokens);
         cancellationToken.ThrowIfCancellationRequested();
@@ -170,6 +193,20 @@ public static class CtcForcedAligner
         }
         ext[stateCount - 1] = blankId;
 
+        // The state a jump lands on, and where it comes from: each star has at most one.
+        var skipFrom = new int[stateCount];
+        var skipCost = new double[stateCount];
+        Array.Fill(skipFrom, -1);
+        var hasSkips = false;
+        foreach (var skip in skips ?? [])
+        {
+            if (skip.FromToken < 0 || skip.ToToken >= n || skip.ToToken <= skip.FromToken + 1) continue;
+            if (tokens[skip.FromToken] != starId || tokens[skip.ToToken] != starId) continue;
+            skipFrom[2 * skip.ToToken + 1] = 2 * skip.FromToken + 1;
+            skipCost[2 * skip.ToToken + 1] = Math.Min(0.0, skip.LogCost);
+            hasSkips = true;
+        }
+
         var back = new byte[(cells + 3) / 4];
         var previous = new double[stateCount];
         var current = new double[stateCount];
@@ -189,8 +226,9 @@ public static class CtcForcedAligner
             // Outside this band no path can both reach the state from the start
             // and still finish by the last frame, so those cells are dead.
             var remaining = frameCount - 1 - t;
-            var sMin = (int)Math.Max(0, stateCount - 2 - 2L * remaining);
-            var sMax = (int)Math.Min(stateCount - 1, 2L * t + 1);
+            // A jump reaches past the band, so with jumps every state stays open.
+            var sMin = hasSkips ? 0 : (int)Math.Max(0, stateCount - 2 - 2L * remaining);
+            var sMax = hasSkips ? stateCount - 1 : (int)Math.Min(stateCount - 1, 2L * t + 1);
 
             Array.Fill(current, double.NegativeInfinity);
 
@@ -210,6 +248,12 @@ public static class CtcForcedAligner
                 {
                     best = previous[s - 2];
                     choice = 2;
+                }
+
+                if (skipFrom[s] >= 0 && previous[skipFrom[s]] + skipCost[s] > best)
+                {
+                    best = previous[skipFrom[s]] + skipCost[s];
+                    choice = 3;
                 }
 
                 if (double.IsNegativeInfinity(best)) continue;
@@ -237,33 +281,32 @@ public static class CtcForcedAligner
         {
             cancellationToken.ThrowIfCancellationRequested();
             path[t] = state;
-            if (t > 0) state -= GetChoice(back, (long)t * stateCount + state);
+            if (t == 0) continue;
+            var choice = GetChoice(back, (long)t * stateCount + state);
+            state = choice == 3 ? skipFrom[state] : state - choice;
+        }
+
+        // The path is monotone, so each label state holds one run of frames; a skipped one holds none.
+        var starts = new int[n];
+        var ends = new int[n];
+        var sums = new double[n];
+        Array.Fill(starts, -1);
+        for (var t = 0; t < frameCount; t++)
+        {
+            if (t % 1024 == 0) cancellationToken.ThrowIfCancellationRequested();
+            if (path[t] % 2 == 0) continue;
+            var i = path[t] / 2;
+            if (starts[i] < 0) starts[i] = t;
+            ends[i] = t;
+            sums[i] += Emission(logProbs, width, starId, starLogProb, t, ext[path[t]]);
         }
 
         var spans = new TokenSpan[n];
-        var index = 0;
         for (var i = 0; i < n; i++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var target = 2 * i + 1;
-            while (index < frameCount && path[index] != target)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                index++;
-            }
-
-            var start = index;
-            var sum = 0.0;
-            while (index < frameCount && path[index] == target)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                sum += Emission(logProbs, width, starId, starLogProb, index, ext[target]);
-                index++;
-            }
-
-            var end = index - 1;
-            var length = end - start + 1;
-            spans[i] = new TokenSpan(start, end, length > 0 ? sum / length : double.NegativeInfinity);
+            spans[i] = starts[i] < 0
+                ? TokenSpan.Skipped
+                : new TokenSpan(starts[i], ends[i], sums[i] / (ends[i] - starts[i] + 1));
         }
 
         cancellationToken.ThrowIfCancellationRequested();

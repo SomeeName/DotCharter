@@ -73,12 +73,13 @@ public static class RscpFormatContract
         // --- DotCharter additive extensions (dc*) ---
         WriterVersionElement, ProjectIdElement,
         "dcJapaneseTitle", "dcJapaneseArtist", "dcCharter", "dcGenre",
-        "dcReleaseDate", "dcCoverArt", "dcVersion", "dcBeatMapLocked", "dcTitleSort", "dcAlbumSort", "dcDlcKey", "dcPreviewStartMs",
+        "dcReleaseDate", "dcCoverArt", "dcVersion", "dcBeatMapLocked", "dcAudioTiming", "dcTitleSort", "dcAlbumSort", "dcDlcKey", "dcPreviewStartMs",
+        "dcExportPreviewAudio", "dcExportAlbumArt", "dcExportOutput", "dcExportTestFolder",
         "dcAudioVolume", "dcPreviewVolume", "dcAudioVolumeSig", "dcPreviewVolumeSig", "dcAudioVolumeManual", "dcPreviewVolumeManual",
         "dcKeyAccidentals", "dcKeyIsMinor", "dcKeyLocked",
         "dcAnnotations", "dcToneDefinitions", "dcNotationVoices", "dcSynthPlayStyle",
-        RscpProvenance.ProjectElement, RscpLinkGroups.RootElement, RscpGpSource.RootElement,
-        RscpIgnoredFindings.RootElement
+        RscpProvenance.ProjectElement, RscpLinkGroups.RootElement, RscpGpSource.RootElement, RscpStoredTabs.RootElement,
+        RscpIgnoredFindings.RootElement, RscpProposalHistory.RootElement
     };
 
     /// <summary>

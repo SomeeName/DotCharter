@@ -43,11 +43,12 @@ internal sealed class VstSandboxPerSeatFixture : IDisposable
     public VstChainEntry Entry(int player, Guid? id = null, bool bypass = false) => new()
     { Id = id ?? Guid.NewGuid(), Player = player, PluginPath = _plugin, Bypass = bypass };
 
-    public Task Chain(params VstChainEntry[] entries) => Call("ApplySandboxGuitarChainCoreAsync", (object)entries);
-    public Task Instrument(bool load) => Call("LoadInstrumentVstSandboxCoreAsync", load ? _plugin : null, false);
+    public VstSandboxHosting Sandbox => Service.Plugins.Sandbox;
+    public Task Chain(params VstChainEntry[] entries) => Sandbox.ApplySandboxGuitarChainCoreAsync(entries);
+    public Task Instrument(bool load) => Service.Plugins.LoadInstrumentVstSandboxCoreAsync(load ? _plugin : null, false);
     public Task Call(string method, params object?[] args) => (Task)Invoke(Service, method, args)!;
-    public VstSandboxRecovery Recovery(int player) => Field<VstSandboxSeat[]>(Service, "_sandboxSeats")[player].Recovery;
-    public VstSandboxSeat Seat(int player) => Field<VstSandboxSeat[]>(Service, "_sandboxSeats")[player];
+    public VstSandboxRecovery Recovery(int player) => Sandbox.Seats[player].Recovery;
+    public VstSandboxSeat Seat(int player) => Sandbox.Seats[player];
 
     public static T Field<T>(object target, string name) =>
         (T)target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(target)!;

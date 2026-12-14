@@ -221,7 +221,7 @@
   definition left behind in the slots, the designer's definition moved alone).
   The defined tone takes the chart's key, through `PlanRename` — one undo node —
   because that is the one in-use target the verb allows. Anything else stays a
-  report. `ChartMaintenanceService.RepairUndefinedToneKey` applies it for the
+  report. `ExportFixMaintenance.RepairUndefinedToneKey` applies it for the
   export Fix; the package builder's "declares tone … has no definition" warning
   names the same rename. Pinned by `Services/Editing/Tones/ToneKeyRepairTests`
   and `Services/Editing/Maintenance/UndefinedToneKeyFixTests`.

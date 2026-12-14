@@ -12,6 +12,7 @@ global using DotCharter.Core.Domain.Events;
 global using DotCharter.Core.Domain.Guitar;
 global using DotCharter.Core.Domain.Primitives;
 global using DotCharter.Core.Domain.Project;
+using DotCharter.Services.Editing.ChordShapes;
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
@@ -46,11 +47,11 @@ if (gpPath == null || projectPath == null || logPath == null)
 // 1. The fresh import, exactly as File > Import > Guitar Pro (add new) and Link all run it.
 var config = new AppConfig();
 var state = new ProjectState { ActiveProject = new ChartProject() };
-var importer = new GpImporter();
+var importer = new GpImporter(FixedChordNamingPolicy.Default);
 var tracks = importer.GetAvailableTracks(gpPath);
 var parsed = importer.ImportTracksWithMetadata(gpPath, [.. tracks.Select(t => t.Id)], GpImportSettings.FromConfig(config));
 var applier = new GpImportApplier(state, Stub.Of<IChartEditorSurface>(), Stub.Of<IEditorTransport>(),
-    Stub.Of<IConfigurationService>(config), Stub.Of<IChartMaintenanceService>(), Stub.Of<IAppLogger>(),
+    Stub.Of<IConfigurationService>(config), Stub.Of<IChartGenerationMaintenance>(), Stub.Of<IAppLogger>(),
     Stub.Of<ILocalizationService>());
 applier.Apply(GpImportMode.AddNew, gpPath, [.. tracks.Select(t => new GpTrackTarget(t.Id, t.Name, null))], parsed, null);
 var fresh = state.ActiveProject!;

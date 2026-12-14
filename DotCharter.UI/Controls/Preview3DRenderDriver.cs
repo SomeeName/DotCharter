@@ -46,6 +46,7 @@ internal sealed class Preview3DRenderDriver
     private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
 
     private readonly SnapshotUpdateContext _updateContext = new();
+    private readonly SoundingLevelCache _sounding = new();
 
     private CancellationTokenSource? _cancellationTokenSource;
     private int _capoSafe;
@@ -586,17 +587,16 @@ internal sealed class Preview3DRenderDriver
                 // the composed path, but not none, so zero compensation would be wrong.
                 // Native publishes no measurement, so its lead is purely the user's
                 // trim (default 0 = unchanged).
-                // The lead is WALL ms (present latency); the clock is SONG ms,
-                // which runs PlaybackSpeed times faster — scale, or 2× plays
-                // half a lead behind the audio (VisualLeadTiming.LeadScale).
+                // The lead is WALL ms (present latency); the clock is SONG ms, so
+                // the audio clock converts it (AudibleSpanMs), following a rate
+                // change the way the heard audio does.
                 // ONLY while playing, through the rule the 2D timeline uses: a
                 // parked playhead is drawn at its own time. Added unconditionally, the
                 // lead moved between idle frames (the present pump feeds its EMA after
                 // every frame), so the paused highway crept and flickered.
                 var isPlayingNow = audioService.IsPlaying || (localTransport?.IsPlaying ?? false);
-                localTimeMs += _leadEase.Resolve(isPlayingNow,
-                    VisualLeadTiming.EffectiveLeadMs * VisualLeadTiming.LeadScale(audioService.PlaybackSpeed),
-                    Environment.TickCount64);
+                localTimeMs += audioService.AudibleSpanMs(_leadEase.Resolve(isPlayingNow,
+                    VisualLeadTiming.EffectiveLeadMs, Environment.TickCount64));
 
                 if (w <= 0 || h <= 0 || localEditor == null || localTransport == null)
                 {
@@ -908,11 +908,16 @@ internal sealed class Preview3DRenderDriver
             var arrangement = localEditor.ActiveArrangement;
             // A dynamic-difficulty run draws the level it judges, phrase by phrase.
             var gameplay = localEditor.GameplayLevel;
-            var notes = gameplay?.Notes ?? localEditor.PlacedNotes;
-            var chords = gameplay?.Chords ?? localEditor.PlacedChords;
+            // The highway shows what Rocksmith plays: a slide-in as its start note sliding in (RocksmithSlideIns).
             var anchors = gameplay?.Anchors ?? localEditor.Anchors;
+            // The start fret follows the hand position before the note, as in the export.
+            var sounding = _sounding.Get(gameplay?.Notes ?? localEditor.PlacedNotes,
+                gameplay?.Chords ?? localEditor.PlacedChords, gameplay?.HandShapes ?? localEditor.HandShapes,
+                arrangement?.Capo ?? 0, localEditor.HistoryRevision, anchors);
+            var notes = sounding.Notes;
+            var chords = sounding.Chords;
             var beats = localEditor.Beats;
-            var handShapes = gameplay?.HandShapes ?? localEditor.HandShapes;
+            var handShapes = sounding.HandShapes;
 
             TimelineMath.GetVisibleRange(notes, viewStartMs, viewEndMs, beats, 0, out var nStart,
                 out var nEnd);
@@ -1037,16 +1042,20 @@ internal sealed class Preview3DRenderDriver
             // The repeat box is the export's decision, as data.
             _updateContext.RepeatChords = localEditor.SharedRepeatChords.Get(_updateContext.ActiveTemplates, notes, chords,
                 handShapes, beats, localEditor.HistoryRevision, Environment.TickCount64);
-            _updateContext.SelectedNotes = localEditor.SelectedNotes;
-            _updateContext.SelectedChords = localEditor.SelectedChords;
-            _updateContext.SelectedHandShapes = localEditor.SelectedHandShapes;
+            // A selected slide-in note is drawn as copies (its start note and the moved note): select those too.
+            // The version moves when the copies are rebuilt as well, so the snapshot re-hashes them.
+            var selected = _sounding.Selection(localEditor.SelectedNotes, localEditor.SelectedChords,
+                localEditor.SelectedHandShapes, localEditor.Selection.SelectionVersion);
+            _updateContext.SelectedNotes = selected.Notes;
+            _updateContext.SelectedChords = selected.Chords;
+            _updateContext.SelectedHandShapes = selected.HandShapes;
             // Version the selection (the 2D renderer does the same): left at
             // the -1 default, FrameSnapshot would re-hash all six lookup sets on
             // EVERY frame — O(selection) × 6 at the fps cap, on the render
             // thread, for as long as anything was selected. Each snapshot keeps
             // its own last-seen version, so the staging/render pair each build
             // once per real selection edit.
-            _updateContext.SelectionVersion = localEditor.Selection.SelectionVersion;
+            _updateContext.SelectionVersion = selected.Version;
             _updateContext.PreviewNotes = localEditor.PreviewNotes;
             _updateContext.PreviewChords = localEditor.PreviewChords;
             _updateContext.PreviewHandShapes = localEditor.PreviewHandShapes;
@@ -1103,7 +1112,7 @@ internal sealed class Preview3DRenderDriver
             // The crowd meter, the feedback markers and the sticky EARLY/LATE +
             // tier cues; a timing GRADE feeds only the cues (LivePlayFeedbackDrain).
             _livePlayFeedback.Drain(localLivePlay?.FeedbackEvents, livePlayActive,
-                localLivePlay?.Streak ?? 0, localTimeMs, _stagingSnapshot);
+                localLivePlay?.Scoreboard.Streak ?? 0, localTimeMs, _stagingSnapshot);
 
             _lastSnapshotSuccess = true;
         }

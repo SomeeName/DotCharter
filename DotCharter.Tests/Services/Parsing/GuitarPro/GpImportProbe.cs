@@ -20,7 +20,7 @@ public sealed class GpImportProbe(ITestOutputHelper output)
         Assert.SkipWhen(!File.Exists(path),
             $"DOTCHARTER_GP_PROBE points at '{path}', which does not exist.");
 
-        var importer = new GpImporter();
+        var importer = new GpImporter(TestChordNaming.Policy);
         var tracks = importer.GetAvailableTracks(path);
         output.WriteLine($"TRACKS: {string.Join(" | ", tracks.Select(t => $"{t.Id}:{t.Name}"))}");
         var result = importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());

@@ -234,7 +234,7 @@ public sealed partial class ToneRigViewModel : ViewModelBase, IDisposable, IChar
 
     // No close or toggle command: the rail's Rig row is a two-way toggle over
     // IsPedalboardOpen, the rig's own header ✕ raises `CloseRequested` (handled
-    // above), and Esc goes through `PlayModeViewModel.TryCloseOverlay`. The
+    // above), and Esc goes through `RunController.TryCloseOverlay`. The
     // toolbar has no toggle of its own (the rail's row sits beside it); a
     // second door onto one boolean is how two of them end up disagreeing.
 

@@ -14,6 +14,7 @@ using DotCharter.Services.Session;
 using DotCharter.Tone.Audio.Dsp.Tones;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Session;
 
@@ -241,7 +242,7 @@ public sealed class SongToneEditKeyFollowTests : IDisposable
             History = new HistoryService(logger);
             Editor = new ChartEditorViewModel(
                 State, transport, History, selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
             var project = new ChartProject { AudioFileName = "song.ogg" };
             project.ToneDefinitions.Add(Definition(Old));

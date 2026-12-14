@@ -80,7 +80,7 @@ public sealed class MixerStemsMidiCardsUiPerfSmokeTests
                 Assert.False(NarrowWidthLayout.Named<StackPanel>(mixer, "StemNoStemsState").IsVisible);
                 var source = NarrowWidthLayout.Named<ComboBox>(mixer, "StemPlaybackSource");
                 ShowPageOf(source);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertFits(mixer, stems, culture, width);
                 Assert.True(source.IsEnabled && source.Bounds is { Width: > 1, Height: > 1 }, $"the Playback source laid out as {source.Bounds}");
                 Assert.Equal(StemPlaybackSource.Stems, ((StemPlaybackChoice)source.SelectedItem!).Source);
@@ -90,7 +90,7 @@ public sealed class MixerStemsMidiCardsUiPerfSmokeTests
                 stemMixer.Tracks[0].VolumeLinear = 1.5;
                 var reset = NarrowWidthLayout.Named<Button>(mixer, "StemResetLevels");
                 reset.Command!.Execute(null);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 AssertAsks(mixer, "StemResetLevelsConfirm");
                 Assert.Equal(1.5, stemMixer.Tracks[0].VolumeLinear);
                 NarrowWidthLayout.Capture(window, $"mixer-stems-reset-ask-{width}x370-{culture}");
@@ -99,7 +99,7 @@ public sealed class MixerStemsMidiCardsUiPerfSmokeTests
                 // Design D's mini waveform on the Playback and roles card, with its caption.
                 var strip = NarrowWidthLayout.Named<ColumnFlowStemWaveform>(mixer, "StemWaveform");
                 ShowPageOf(strip);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(strip.IsEffectivelyVisible && strip.Bounds is { Width: > 1, Height: > 1 }, $"the stem waveform laid out as {strip.Bounds}");
                 Assert.False(string.IsNullOrWhiteSpace(NarrowWidthLayout.Named<TextBlock>(mixer, "StemWaveformCaption").Text));
                 NarrowWidthLayout.Capture(window, $"mixer-stems-roles-{width}x370-{culture}");
@@ -108,13 +108,13 @@ public sealed class MixerStemsMidiCardsUiPerfSmokeTests
                 foreach (var card in stems.Children.OfType<ColumnFlowCard>())
                 {
                     stems.ShowPage(card);
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                     AssertFits(mixer, stems, culture, width);
                 }
 
                 // MIDI: each card's Reset asks on its card.
                 vm.MixerSections.ChooseCommand.Execute(MixerSection.Midi);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var midi = NarrowWidthLayout.Named<ColumnFlowPanel>(mixer, "MixerMidiBody");
                 var transport = services.GetRequiredService<TransportViewModel>();
                 foreach (var (button, confirm, cancel) in new (string, string, Action)[]
@@ -125,10 +125,10 @@ public sealed class MixerStemsMidiCardsUiPerfSmokeTests
                 {
                     var control = NarrowWidthLayout.Named<Button>(mixer, button);
                     midi.ShowPage(control.GetVisualAncestors().OfType<ColumnFlowCard>().First());
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                     Assert.True(control.Bounds is { Width: > 1, Height: > 1 }, $"{button} laid out as {control.Bounds}");
                     control.Command!.Execute(null);
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                     AssertAsks(mixer, confirm);
                     AssertFits(mixer, midi, culture, width);
                     NarrowWidthLayout.Capture(window, $"mixer-midi-{button}-{width}x370-{culture}");
@@ -188,6 +188,6 @@ public sealed class MixerStemsMidiCardsUiPerfSmokeTests
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
-        NarrowWidthLayout.Settle(window);
+        HeadlessSettle.Settle(window);
     }
 }

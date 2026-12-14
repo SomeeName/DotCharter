@@ -130,7 +130,7 @@
     <!-- The GAME SHELL's one route since the icon rail went (else Play
          Mode hides behind AppConfig.StartInPlayMode). Not in the CHART /
          LIBRARY / SETTINGS switcher: Play Mode leaves the editor. -->
-    <MenuItem Header="{localization:Loc PlayMode_NavTip}" Command="{Binding OpenPlayModeCommand}">
+    <MenuItem Header="{localization:Loc PlayMode_NavTip}" Command="{Binding Navigator.OpenPlayModeCommand}">
         <MenuItem.Icon>
             <PathIcon Data="{DynamicResource IconGuitar}"
                       Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
@@ -154,7 +154,7 @@
         </MenuItem.Icon>
     </MenuItem>
     <Separator />
-    <MenuItem Header="{localization:Loc Menu_Settings}" Command="{Binding OpenSettingsCommand}">
+    <MenuItem Header="{localization:Loc Menu_Settings}" Command="{Binding Navigator.OpenSettingsCommand}">
         <MenuItem.Icon>
             <PathIcon Data="{DynamicResource IconCog}"
                       Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />

@@ -67,50 +67,50 @@
                 <TextBlock Theme="{StaticResource EyebrowText}" Text="{localization:Loc PlayMode_Nav_Play}" Classes="Eyebrow" />
                 <TextBlock Theme="{StaticResource ScreenTitleText}" Text="{localization:Loc PlayMode_Pause_Title}" Classes="ScreenTitle" />
                 <Border Theme="{StaticResource HeaderRuleBorder}" Classes="HeaderRule" HorizontalAlignment="Left" />
-                <TextBlock Theme="{StaticResource ScreenSubtitleText}" Text="{Binding FlowSongTitle}" Classes="ScreenSubtitle"
+                <TextBlock Theme="{StaticResource ScreenSubtitleText}" Text="{Binding GetReady.FlowSongTitle}" Classes="ScreenSubtitle"
                            TextTrimming="CharacterEllipsis"
                            Margin="{StaticResource GapTopXs}" />
                 <StackPanel Orientation="Horizontal" x:Name="PauseWhereRow"
                             Spacing="{StaticResource SpaceSm}"
-                            IsVisible="{Binding PausedRun.HasRun}">
-                    <TextBlock Theme="{StaticResource StatLabelText}" Classes="StatLabel" Text="{Binding PausedRun.SectionLabel}"
-                               IsVisible="{Binding PausedRun.HasSection}"
+                            IsVisible="{Binding Run.PausedRun.HasRun}">
+                    <TextBlock Theme="{StaticResource StatLabelText}" Classes="StatLabel" Text="{Binding Run.PausedRun.SectionLabel}"
+                               IsVisible="{Binding Run.PausedRun.HasSection}"
                                TextTrimming="CharacterEllipsis" MaxWidth="200" />
-                    <TextBlock Theme="{StaticResource StatLabelText}" Classes="StatLabel" Text="{Binding PausedRun.ElapsedLabel}" />
+                    <TextBlock Theme="{StaticResource StatLabelText}" Classes="StatLabel" Text="{Binding Run.PausedRun.ElapsedLabel}" />
                     <TextBlock Theme="{StaticResource StatLabelText}" Classes="StatLabel" Text="/" />
-                    <TextBlock Theme="{StaticResource StatLabelText}" Classes="StatLabel" Text="{Binding PausedRun.TotalLabel}" />
+                    <TextBlock Theme="{StaticResource StatLabelText}" Classes="StatLabel" Text="{Binding Run.PausedRun.TotalLabel}" />
                 </StackPanel>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" x:Name="PauseRunFigures"
                         VerticalAlignment="Top"
                         Spacing="{StaticResource SpaceLg}"
-                        IsVisible="{Binding PausedRun.HasRun}">
+                        IsVisible="{Binding Run.PausedRun.HasRun}">
                 <StackPanel Spacing="1">
                     <TextBlock Theme="{StaticResource StatLabelText}" Classes="StatLabel" HorizontalAlignment="Right"
                                Text="{localization:Loc LivePlay_Accuracy}" />
                     <TextBlock Theme="{StaticResource StatFigureText}" Classes="StatFigure" HorizontalAlignment="Right"
                                Foreground="{DynamicResource SuccessColor}"
-                               Text="{Binding PausedRun.AccuracyLabel}" />
+                               Text="{Binding Run.PausedRun.AccuracyLabel}" />
                 </StackPanel>
                 <StackPanel Spacing="1">
                     <TextBlock Theme="{StaticResource StatLabelText}" Classes="StatLabel" HorizontalAlignment="Right"
                                Text="{localization:Loc LivePlay_Streak}" />
                     <TextBlock Theme="{StaticResource StatFigureText}" Classes="StatFigure" HorizontalAlignment="Right"
                                Foreground="{DynamicResource AccentColor}"
-                               Text="{Binding PausedRun.StreakLabel}" />
+                               Text="{Binding Run.PausedRun.StreakLabel}" />
                 </StackPanel>
                 <StackPanel Spacing="1">
                     <TextBlock Theme="{StaticResource StatLabelText}" Classes="StatLabel" HorizontalAlignment="Right"
                                Text="{localization:Loc LivePlay_Score}" />
                     <TextBlock Theme="{StaticResource StatFigureText}" Classes="StatFigure" HorizontalAlignment="Right"
-                               Text="{Binding PausedRun.ScoreLabel}" />
+                               Text="{Binding Run.PausedRun.ScoreLabel}" />
                 </StackPanel>
             </StackPanel>
         </Grid>
 
         <Button x:Name="PauseResume" AutomationProperties.Name="{localization:Loc PlayMode_Pause_Resume}" Theme="{StaticResource FirePrimaryButton}" Classes="PlayMenu FirePrimary Wide"
-                Command="{Binding ResumeGameplayCommand}">
+                Command="{Binding Run.ResumeGameplayCommand}">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceMd}"
                         HorizontalAlignment="Center">
                 <PathIcon Data="{DynamicResource IconPlay}" Width="15" Height="15"
@@ -124,7 +124,7 @@
         <Grid x:Name="PauseToolGrid"
               ColumnDefinitions="*,10,*" RowDefinitions="Auto,10,Auto,10,Auto">
             <Button AutomationProperties.Name="{localization:Loc PlayMode_Pause_RiffRepeater}" Grid.Row="0" Grid.Column="0" Classes="MenuTile"
-                    Command="{Binding OpenRiffRepeaterCommand}">
+                    Command="{Binding Run.OpenRiffRepeaterCommand}">
                 <Grid ColumnDefinitions="Auto,10,*">
                     <PathIcon Grid.Column="0" Data="{DynamicResource IconRepeat}"
                               Width="17" Height="17" VerticalAlignment="Center" />
@@ -138,7 +138,7 @@
                 </Grid>
             </Button>
             <Button AutomationProperties.Name="{localization:Loc PlayMode_Pause_Restart}" Grid.Row="0" Grid.Column="2" Classes="MenuTile"
-                    Command="{Binding RestartRunCommand}">
+                    Command="{Binding Run.RestartRunCommand}">
                 <Grid ColumnDefinitions="Auto,10,*">
                     <PathIcon Grid.Column="0" Data="{DynamicResource IconRedo}"
                               Width="17" Height="17" VerticalAlignment="Center" />
@@ -180,7 +180,7 @@
                 </Grid>
             </Button>
             <Button AutomationProperties.Name="{localization:Loc PlayMode_AmpFx}" Grid.Row="4" Grid.Column="0" Classes="MenuTile"
-                    Command="{Binding OpenAmpFxCommand}">
+                    Command="{Binding AmpFx.OpenCommand}">
                 <Grid ColumnDefinitions="Auto,10,*">
                     <PathIcon Grid.Column="0" Data="{DynamicResource IconAmp}"
                               Width="17" Height="17" VerticalAlignment="Center" />
@@ -225,15 +225,15 @@
                     HorizontalContentAlignment="Center"
                     BorderBrush="{DynamicResource WarningColor}"
                     Foreground="{DynamicResource WarningColor}"
-                    Command="{Binding EndRunFromPauseCommand}"
+                    Command="{Binding Run.EndRunFromPauseCommand}"
                     Content="{localization:Loc PlayMode_Pause_EndRun}" />
             <Button Grid.Column="2" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                     HorizontalContentAlignment="Center"
-                    Command="{Binding AbortToSongSelectCommand}"
+                    Command="{Binding Run.AbortToSongSelectCommand}"
                     Content="{localization:Loc PlayMode_Results_SongSelect}" />
             <Button Grid.Column="4" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
                     HorizontalContentAlignment="Center"
-                    Command="{Binding AbortToHomeCommand}"
+                    Command="{Binding Run.AbortToHomeCommand}"
                     Content="{localization:Loc Nav_Home}" />
         </Grid>
         <!-- SETLIST (#646): skip to the next song (this run is abandoned) or

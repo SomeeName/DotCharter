@@ -25,6 +25,9 @@ public sealed class DockLayoutController
     private ToolDock? _toolDock;
     private bool _syncing;
 
+    // Panes whose auto-hide pin is off (SetPaneCanPin).
+    private readonly HashSet<string> _noPin = [];
+
     public DockLayoutController(DockControl host, IReadOnlyList<DockPaneDefinition> panes)
     {
         _host = host;
@@ -183,7 +186,15 @@ public sealed class DockLayoutController
         var existing = FindDockable(_layout, id);
         if (visible)
         {
-            if (existing != null) return;
+            // Turning a pane on must always end with it on screen. A pane that is still in the
+            // model but not in a place that draws it (see IsPanePresented) is rebuilt, so the View
+            // menu and the shortcut always bring it back.
+            if (existing != null)
+            {
+                if (!IsPanePresented(id)) RebuildBroken($"pane '{id}' was turned on but is not shown");
+                return;
+            }
+
             var dockable = CreateDockable(pane);
             _factory.AddDockable(_toolDock, dockable);
             _factory.SetActiveDockable(dockable);
@@ -229,6 +240,46 @@ public sealed class DockLayoutController
     /// <summary>True while the pane lives in a float window.</summary>
     public bool IsPaneFloating(string id) => GetFloatWindow(id) != null;
 
+    /// <summary>
+    ///     True when a pane sits where this host draws it: the active tab of the one tool dock
+    ///     <see cref="Rebuild" /> made, with that dock the root's only and active child; or in a
+    ///     float window; or pinned to an edge. Dock's own drag and drop can leave a pane anywhere
+    ///     else — a drop on an edge of its own dock splits the host, puts the pane in a new
+    ///     half-width dock and leaves the original dock (which never collapses) as an empty panel
+    ///     beside it. Such a layout is never what a one-pane host should show.
+    /// </summary>
+    internal bool IsPanePresented(string id)
+    {
+        if (_layout == null || _toolDock == null) return false;
+        if (IsPaneFloating(id) || IsPanePinned(id)) return true;
+        return ReferenceEquals(_layout.ActiveDockable, _toolDock)
+               && _layout.VisibleDockables is { Count: 1 } top && ReferenceEquals(top[0], _toolDock)
+               && _toolDock.ActiveDockable?.Id == id;
+    }
+
+    /// <summary>
+    ///     Puts every shown pane back on screen when the layout does not show it (see
+    ///     <see cref="IsPanePresented" />). Runs after every layout change and after a restore.
+    /// </summary>
+    internal void EnsureShownPanesArePresented()
+    {
+        if (_layout == null) return;
+        foreach (var pane in _panes)
+        {
+            if (!pane.IsVisible() || FindDockable(_layout, pane.Id) == null || IsPanePresented(pane.Id)) continue;
+            RebuildBroken($"pane '{pane.Id}' is in the layout but not shown");
+            return;
+        }
+    }
+
+    // A fresh layout docks every visible pane in one tool dock. A floating or pinned pane of the
+    // same host would come home too; each host has one pane today, so nothing else is lost.
+    private void RebuildBroken(string why)
+    {
+        Log($"{why}: rebuilding the default layout.");
+        Rebuild();
+    }
+
     /// <summary>True while the pane is pinned (auto-hidden) to a dock edge.</summary>
     public bool IsPanePinned(string id) => _layout != null && EnumeratePinned(_layout).Any(d => d.Id == id);
 
@@ -267,7 +318,7 @@ public sealed class DockLayoutController
     public void PinPane(string id)
     {
         if (_factory == null || _layout == null) return;
-        if (IsPanePinned(id)) return;
+        if (IsPanePinned(id) || _noPin.Contains(id)) return;
         if (FindDockable(_layout, id) is { } dockable)
         {
             try { _factory.PinDockable(dockable); }
@@ -276,6 +327,29 @@ public sealed class DockLayoutController
                 System.Diagnostics.Debug.WriteLine($"[Dock] Pinning pane '{id}' failed: {ex.Message}");
             }
         }
+    }
+
+    /// <summary>
+    ///     Turns a pane's auto-hide pin on or off. Off, a pane that is pinned now goes back into its
+    ///     dock (Dock's PinDockable toggles), and the pin button leaves its title row. The side
+    ///     Inspector uses this: it has its own pin, and Dock's auto-hide inside that narrow host
+    ///     shows the pane clipped and without a splitter.
+    /// </summary>
+    public void SetPaneCanPin(string id, bool canPin)
+    {
+        if (canPin) _noPin.Remove(id);
+        else _noPin.Add(id);
+        if (_factory == null || _layout == null || FindDockable(_layout, id) is not { } dockable) return;
+        if (!canPin && IsPanePinned(id))
+        {
+            try { _factory.PinDockable(dockable); }
+            catch (Exception ex)
+            {
+                Log($"Unpinning pane '{id}' failed: {ex.Message}");
+            }
+            OnLayoutMutated();
+        }
+        dockable.CanPin = canPin;
     }
 
     /// <summary>Makes a docked pane the active tab in its dock.</summary>
@@ -389,6 +463,10 @@ public sealed class DockLayoutController
                     break;
             }
         }
+
+        // A snapshot that applied cleanly can still leave a shown pane nowhere on screen; the
+        // default layout is better than an empty panel.
+        EnsureShownPanesArePresented();
     }
 
     /// <summary>Where a float window goes when its persisted origin is
@@ -512,7 +590,7 @@ public sealed class DockLayoutController
         // VS-style auto-hide: the pane collapses to an edge tab and flies
         // out on demand. The flyout renders inside this DockControl's
         // bounds, so it never fights the 3D preview's native airspace.
-        CanPin = true
+        CanPin = !_noPin.Contains(pane.Id)
     };
 
     // After any close (tab X, float-window X, or programmatic), sync the
@@ -537,6 +615,8 @@ public sealed class DockLayoutController
             {
                 _syncing = false;
             }
+
+            EnsureShownPanesArePresented();
         });
     }
 

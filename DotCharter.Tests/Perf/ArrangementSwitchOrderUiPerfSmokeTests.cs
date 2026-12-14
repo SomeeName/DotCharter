@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using Avalonia.Threading;
 using DotCharter.UI;
-using DotCharter.UI.Views.Shell;
+using DotCharter.UI.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DotCharter.Tests.Perf;

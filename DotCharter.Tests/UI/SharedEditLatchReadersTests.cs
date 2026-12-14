@@ -25,14 +25,14 @@ public sealed partial class SharedEditLatchReadersTests
     public void NoSurface_KeepsALatchOfItsOwn()
     {
         var root = TestPaths.RepoRoot();
-        var files = Directory.EnumerateFiles(Path.Combine(root, "DotCharter.UI"), "*.cs", SearchOption.AllDirectories)
+        var files = RepoSnapshot.EnumerateFiles(Path.Combine(root, "DotCharter.UI"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(f => Path.GetFileName(f) != "ChartEditorViewModel.cs")
             .ToList();
         Assert.True(files.Count > 200, $"only {files.Count} UI file(s) scanned — the lint is pointed at the wrong place");
 
         var offenders = files
-            .Where(f => OwnLatch().IsMatch(LineComment().Replace(File.ReadAllText(f), string.Empty)))
+            .Where(f => OwnLatch().IsMatch(LineComment().Replace(RepoSnapshot.ReadAllText(f), string.Empty)))
             .Select(f => Path.GetRelativePath(root, f))
             .ToList();
 
@@ -47,7 +47,7 @@ public sealed partial class SharedEditLatchReadersTests
     [InlineData("DotCharter.UI/Controls/Preview3DRenderDriver.cs", "SharedRepeatChords.Get(")]
     public void EverySurface_ReadsTheEditorsLatch(string file, string call)
     {
-        var source = LineComment().Replace(File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), file)), string.Empty);
+        var source = LineComment().Replace(RepoSnapshot.ReadAllText(Path.Combine(TestPaths.RepoRoot(), file)), string.Empty);
 
         Assert.Contains(call, source);
     }

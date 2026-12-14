@@ -1,3 +1,5 @@
+using DotCharter.Core.Linking;
+
 namespace DotCharter.Services.Editing.Validation.Rules;
 
 /// <summary>
@@ -8,19 +10,32 @@ namespace DotCharter.Services.Editing.Validation.Rules;
 /// </summary>
 public sealed class AnchorRule : IArrangementRule
 {
+    private readonly IConfigurationService? _config;
+
+    public AnchorRule()
+    {
+    }
+
+    public AnchorRule(IConfigurationService config) => _config = config;
+
     public void Validate(ArrangementValidationContext context, ICollection<ArrangementIssue> issues)
     {
         var beats = context.Beats;
+        var spacing = _config == null ? SpacingGap.AppDefault : ChartSpacingEnforcer.SpacingGapOf(_config.LoadAppConfig());
 
         foreach (var level in context.Arrangement.Levels)
         {
             if (level.Anchors.Count == 0) continue;
 
-            var slideEndsMs = new List<double>();
+            // DLC Builder checks the EXPORTED level in whole milliseconds: a note's end is its rounded
+            // time plus its rounded sustain, a sustain-less unpitched slide ends at its own time, and
+            // the export gives every phrase an anchor at its start.
+            var slideEndsMs = new List<int>();
             foreach (var n in level.Notes)
             {
-                if (n.UnpitchedSlide && n.Sustain != FractionalPosition.Zero)
-                    slideEndsMs.Add(n.EndPosition.GetPositionMs(beats));
+                if (!n.UnpitchedSlide) continue;
+                var startMs = (int)Math.Round(n.Position.GetPositionMs(beats));
+                slideEndsMs.Add(startMs + (int)Math.Round(n.EndPosition.GetPositionMs(beats)) - startMs);
             }
 
             foreach (var anchor in level.Anchors)
@@ -46,15 +61,32 @@ public sealed class AnchorRule : IArrangementRule
                     var key = type == ArrangementIssueType.AnchorInsideHandShapeAtPhraseBoundary
                         ? "Validation_AnchorInsideHandShapeAtPhraseBoundary"
                         : "Validation_AnchorInsideHandShape";
-                    issues.Add(ArrangementIssues.Make(type, key, aMs, anchor: anchor, handShape: containing));
+                    issues.Add(ArrangementIssues.Make(type, key, aMs, anchor: anchor, handShape: containing, spacing: spacing));
                 }
 
+                var roundedMs = (int)Math.Round(aMs);
                 foreach (var endMs in slideEndsMs)
                 {
-                    if (Math.Abs(aMs - endMs) < 4)
+                    if (Math.Abs(roundedMs - endMs) < 4)
                     {
                         issues.Add(ArrangementIssues.Make(ArrangementIssueType.AnchorCloseToUnpitchedSlide,
                             "Validation_AnchorCloseToUnpitchedSlide", aMs, anchor: anchor));
+                        break;
+                    }
+                }
+            }
+
+            // The export gives every phrase an anchor at its start (see EffectiveAnchors).
+            foreach (var (implied, source) in context.EffectiveAnchorsFor(level).Implied)
+            {
+                var phraseMs = implied.Position.GetPositionMs(beats);
+                var roundedMs = (int)Math.Round(phraseMs);
+                foreach (var endMs in slideEndsMs)
+                {
+                    if (Math.Abs(roundedMs - endMs) < 4)
+                    {
+                        issues.Add(ArrangementIssues.Make(ArrangementIssueType.AnchorCloseToUnpitchedSlide,
+                            "Validation_AnchorCloseToUnpitchedSlide", phraseMs, anchor: source));
                         break;
                     }
                 }

@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Presentation.Dialogs;
 using DotCharter.Presentation.Screens.Dialogs;
@@ -30,13 +29,13 @@ public sealed class ToneDesignerDeleteKeysUiPerfSmokeTests
                 var list = view.GetVisualDescendants().OfType<ListBox>().Single(c => c.Name == "ProjectToneList");
                 vm.SelectedTone = vm.ProjectTones[0];
                 var focused = list.GetVisualDescendants().OfType<ListBoxItem>().First().Focus();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var holder = TopLevel.GetTopLevel(list)?.FocusManager?.GetFocusedElement();
                 Assert.True(holder is Visual v && (v == list || list.IsVisualAncestorOf(v)),
                     $"focus returned {focused}, the focused element is {holder?.GetType().Name} (list visible {list.IsEffectivelyVisible}, {list.Bounds})");
 
                 window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(["tone1"], vm.ProjectTones.Select(t => t.Key));
                 NarrowWidthLayout.Capture(window, "tone-designer-after-delete");
                 Assert.True(view.Bounds.Width > 1 && view.Bounds.Height > 1, $"the designer laid out {view.Bounds} after the delete");
@@ -44,11 +43,11 @@ public sealed class ToneDesignerDeleteKeysUiPerfSmokeTests
                 Assert.True(TopLevel.GetTopLevel(list)?.FocusManager?.GetFocusedElement() is Visual after && view.IsVisualAncestorOf(after),
                     $"after the delete the focus is on {TopLevel.GetTopLevel(list)?.FocusManager?.GetFocusedElement()?.GetType().Name}");
                 window.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, null);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(["tone0", "tone1"], vm.ProjectTones.Select(t => t.Key).Order());
 
                 window.KeyPress(Key.Y, RawInputModifiers.Control, PhysicalKey.Y, null);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(["tone1"], vm.ProjectTones.Select(t => t.Key));
             });
         }, CancellationToken.None);
@@ -62,13 +61,13 @@ public sealed class ToneDesignerDeleteKeysUiPerfSmokeTests
             WithDesigner((view, window, vm) =>
             {
                 vm.SelectedTone = vm.ProjectTones[0];
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var box = view.GetVisualDescendants().OfType<TextBox>().First(b => b.IsEffectivelyVisible);
                 box.Focus();
-                Settle(window);
+                HeadlessSettle.Settle(window);
 
                 window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(2, vm.ProjectTones.Count);
             });
         }, CancellationToken.None);
@@ -84,18 +83,11 @@ public sealed class ToneDesignerDeleteKeysUiPerfSmokeTests
         SurfaceShowRewarmUiPerfSmokeTests.WithDialogHost(provider, (host, window) =>
         {
             _ = host.ShowAsync<IToneDesignerScreen, bool>();
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var view = host.OpenViews[^1];
             act(view, window, Assert.IsType<ToneDesignerViewModel>(view.DataContext));
             host.CloseTop();
-            Settle(window);
+            HeadlessSettle.Settle(window);
         });
-    }
-
-    private static void Settle(Window window)
-    {
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
-        Dispatcher.UIThread.RunJobs();
     }
 }

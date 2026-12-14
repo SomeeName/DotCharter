@@ -14,6 +14,12 @@ public class EditingClipboardCoordinatorTests
         public List<ChordTemplate> Templates { get; } = [];
         public bool HasData => false;
 
+        public event Action? Copied
+        {
+            add { }
+            remove { }
+        }
+
         public void Copy(IEnumerable<GuitarNote> notes, IEnumerable<Chord> chords,
             IEnumerable<HandShape> handShapes, IEnumerable<EventPoint> eventPoints,
             IEnumerable<ToneChange> toneChanges, IEnumerable<FretAnchor> anchors,

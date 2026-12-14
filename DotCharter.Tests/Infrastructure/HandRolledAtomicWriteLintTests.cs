@@ -27,10 +27,11 @@ public sealed class HandRolledAtomicWriteLintTests
 
     private static readonly (string File, int Count, string Reason)[] Allowed =
     [
+        ("DotCharter.McpBridge/BridgeExeRelease.cs", 3, "renames its own running exe aside so an update can write the file; a running exe cannot be replaced in place and the NativeAOT bridge cannot reference AtomicFile"),
         ("DotCharter.Services/Audio/LivePlay/PracticeProfileService.cs", 1, "one-time legacy-file migration, overwrite:false"),
         ("DotCharter.Services/Audio/StemSeparation/Cache/LegacyLibraryRekey.cs", 1, "overwrite:false re-key; never clobbers an existing archive"),
         ("DotCharter.Services/Audio/StemSeparation/Cache/StemCacheStore.cs", 2, "relocates an archive between cache keys, overwrite:false"),
-        ("DotCharter.Services/Audio/StemSeparation/StemFolderBackup.cs", 3, "moves whole stem backups between folders; not a stage-then-swap of a write"),
+        ("DotCharter.Services/Audio/StemSeparation/StemFolderBackup.cs", 5, "moves whole stem backups between folders and mismatched stems into a fresh replaced folder; not a stage-then-swap of a write"),
         ("DotCharter.Services/Import/Audio/WavSilencePadder.cs", 1, "overwrite:false partial-to-final rename"),
         ("DotCharter.Services/Parsing/Rscp/ProjectFiles.cs", 1, "renames the original to a backup name before the writer runs"),
         ("DotCharter.Services/Update/SplitInstallCleanup.cs", 1, "relocates a legacy file to its current name, overwrite:false"),
@@ -52,7 +53,7 @@ public sealed class HandRolledAtomicWriteLintTests
             var name = Path.GetFileName(project);
             if (name is "DotCharter.Tests") continue;
 
-            foreach (var file in Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
                 if (relative.Contains("/obj/") || relative.Contains("/bin/")) continue;

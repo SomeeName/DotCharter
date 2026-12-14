@@ -43,7 +43,8 @@ public sealed record SuggestedHandShape(
 {
     /// <summary>True when the span holds <paramref name="position" /> — the bar's own
     /// half-open rule (<see cref="HandShape.Covers" />).</summary>
-    public bool Covers(FractionalPosition position) => position.IsWithin(Position, EndPosition);
+    public bool Covers(FractionalPosition position) =>
+        position == Position || position.IsWithin(Position, EndPosition);
 }
 
 /// <summary>

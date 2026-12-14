@@ -862,7 +862,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
 
             var browser = rig.Browser;
             var nam = browser.Rail.FirstOrDefault(
-                r => r.Kind == DotCharter.Tone.UI.Controls.Dsp.PresetFilterKind.NamCaptures);
+                r => r.Kind == DotCharter.Tone.UI.Logic.PresetFilterKind.NamCaptures);
             Assert.True(nam != null,
                 "the NAM Captures rail entry is gone — either the TONE3000 services stopped being wired " +
                 "in this session, or the rail stopped offering the row. Both make this test vacuous.");

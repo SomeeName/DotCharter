@@ -7,6 +7,7 @@
 #:property PublishAot=false
 #:property Nullable=enable
 
+using DotCharter.Services.Editing.ChordShapes;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
@@ -163,7 +164,7 @@ internal static class Compare
                 return result;
             }
 
-            var importer = new GpImporter();
+            var importer = new GpImporter(FixedChordNamingPolicy.Default);
             var path = Path.Combine(tabs, m.Tab.Path);
             var tracks = importer.GetAvailableTracks(path);
             var imported = importer.ImportTracksWithMetadata(path, [.. tracks.Select(t => t.Id)]);

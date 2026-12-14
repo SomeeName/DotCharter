@@ -84,7 +84,7 @@ public sealed class GateDispatchTests : IDisposable
         var fixture = Path.Combine(_scratch, "repo");
         return HeadlessShardsModule.RunModule(_scratch, $$$"""
             $fixture = '{{{fixture}}}'; $source = '{{{TestPaths.RepoRoot()}}}'
-            foreach ($file in @('tools/agent/DevBuild.psm1', 'tools/ci/GateShards.psm1', 'tools/ci/HeadlessShards.psm1', 'tools/ci/release-lane.json', 'tools/release/ReleaseCache.psm1')) {
+            foreach ($file in @('tools/agent/DevBuild.psm1', 'tools/ci/GateShards.psm1', 'tools/ci/HeadlessShards.psm1', 'tools/ci/release-lane.json', 'tools/release/ReleaseCache.psm1', 'tools/agent/MergeTrain.psm1', 'tools/agent/AffectedTests.psm1', 'tools/release/PluginPayloadCheck.psm1')) {
                 $dest = Join-Path $fixture $file; [void][IO.Directory]::CreateDirectory((Split-Path $dest -Parent)); [IO.File]::Copy((Join-Path $source $file), $dest, $true)
             }
             $env:DOTCHARTER_RELEASE_CACHE = '{{{Path.Combine(_scratch, "cache")}}}'

@@ -5,6 +5,7 @@ using DotCharter.Services.Export.Audio;
 using DotCharter.Services.Export.Package;
 using DotCharter.Services.Export.Sng;
 using DotCharter.Tone.Infrastructure.Storage;
+using DotCharter.Tests.Services.Tempo;
 
 namespace DotCharter.Tests.Services.Export;
 
@@ -16,23 +17,7 @@ public sealed partial class RocksmithPackageBuilderTests : IDisposable
 
     // ---- fixture project ----------------------------------------------------
 
-    private static List<BeatMarker> CreateBeats(int count = 64)
-    {
-        var beats = new List<BeatMarker>(count);
-        for (var i = 0; i < count; i++)
-        {
-            beats.Add(new BeatMarker
-            {
-                Time = i * 500.0,
-                IsMeasure = i % 4 == 0,
-                Bpm = 120,
-                BeatsInMeasure = 4,
-                NoteDenominator = 4
-            });
-        }
-
-        return beats;
-    }
+    private static List<BeatMarker> CreateBeats(int count = 64) => BeatGridFixtures.Even(count, markMeasures: true);
 
     private static FractionalPosition Pos(IList<BeatMarker> beats, double ms) => TimelineMath.PositionFromMs(ms, beats);
 

@@ -638,7 +638,7 @@ public sealed class ToneDesignServiceTests
     [Fact]
     public void EveryStatusLine_IsLocalized()
     {
-        var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone", "Ai", "ToneDesignService.cs"));
+        var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone.Ai", "ToneDesignService.cs"));
 
         Assert.True(Regex.Matches(source, @"status\?\.Report\(").Count >= 6, "the status reports moved — repoint this lint");
         var literal = Regex.Matches(source, @"status\?\.Report\(\$?""[^""]*""").Select(m => m.Value).ToList();

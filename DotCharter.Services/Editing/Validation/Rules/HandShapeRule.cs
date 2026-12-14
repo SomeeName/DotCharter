@@ -114,7 +114,7 @@ public sealed class HandShapeRule : IArrangementRule
     internal static (string Key, object[]? Args) Describe(ChordTemplate template, FretAnchor anchor, int capo)
     {
         const string head = "Validation_FingeringAnchorMismatch";
-        if (IndexFingerPosition.Find(template, capo) is not { } index || index.Allows(anchor.Fret)) return (head, null);
+        if (IndexFingerPosition.Find(template, capo) is not { } index || index.Allows(anchor)) return (head, null);
         return ("Validation_FingeringAnchorMismatch_Detail",
             [
                 new IssueTextRef(head), index.FromFinger, index.FromFret, IndexFretText.Of(index),

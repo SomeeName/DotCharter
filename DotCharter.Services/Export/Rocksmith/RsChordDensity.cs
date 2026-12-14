@@ -258,7 +258,7 @@ internal static class RsChordDensity
         // compact tag would drop.
         foreach (var cn in chord.ChordNotes)
         {
-            if (cn.Accent && !chord.Accent)
+            if (RocksmithMarks.Accent(cn) && !RocksmithMarks.Accent(chord))
                 return new RepeatChordVerdict(RepeatChordReason.PerStringAccent, cn.StringIndex);
             if (cn.Ignore && !chord.Ignore)
                 return new RepeatChordVerdict(RepeatChordReason.PerStringIgnore, cn.StringIndex);
@@ -279,7 +279,7 @@ internal static class RsChordDensity
         if (cn.SlideTo.HasValue) return RepeatChordReason.Slide;
         if (cn.Vibrato) return RepeatChordReason.Vibrato;
         if (cn.Tremolo) return RepeatChordReason.Tremolo;
-        if (cn.Hopo != HopoType.None) return RepeatChordReason.Hopo;
+        if (RocksmithMarks.Hopo(cn) != HopoType.None) return RepeatChordReason.Hopo;
         if (cn.Harmonic != HarmonicType.None) return RepeatChordReason.Harmonic;
         if (cn.BassPicking != BassPickingType.None) return RepeatChordReason.BassPicking;
         if (cn.BendValues.Count > 0) return RepeatChordReason.Bend;
@@ -317,7 +317,7 @@ internal static class RsChordDensity
         // End is EXCLUSIVE, matching the rest of DotCharter's handshape maths.
         foreach (var shape in handShapes)
         {
-            if (position >= shape.Position && position < shape.EndPosition)
+            if (shape.Covers(position))
                 return shape;
         }
 

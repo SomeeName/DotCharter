@@ -12,8 +12,16 @@ namespace DotCharter.Presentation.Contracts.Dialogs;
 /// </summary>
 public interface IAlignBeatGridScreen : IDialogScreen<bool>
 {
-    /// <summary>Positive moves the beats later; −1000 … 1000.</summary>
+    /// <summary>Positive moves the beats later; from <see cref="MinOffsetMs" /> up, with no upper limit worth
+    /// naming. Follows <see cref="StartSeconds" />.</summary>
     double OffsetMs { get; set; }
+
+    /// <summary>The lowest <see cref="OffsetMs" />: −1000, or further when the first beat sits later than 1 s.</summary>
+    double MinOffsetMs { get; }
+
+    /// <summary>"Start M1 at": where the first beat lands after the move, in seconds, never below 0.
+    /// Typing it sets <see cref="OffsetMs" />; the two always agree.</summary>
+    double StartSeconds { get; set; }
 
     /// <summary>Median distance of the notes to the nearest 1/4- or 1/3-beat line today, formatted.</summary>
     string OffNowText { get; }

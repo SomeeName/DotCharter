@@ -207,6 +207,44 @@ public class TimelineBatcher
         }
     }
 
+    /// <summary>
+    ///     Text drawn at <paramref name="scale" /> times the atlas size, for the few labels that must be smaller than the
+    ///     chart font (the tempo lane's values). <paramref name="y" /> is the text's vertical middle. The pen still snaps
+    ///     to physical pixels; the glyphs are resampled, so keep the scale near 1.
+    /// </summary>
+    public void AddTextScaled(string text, float x, float y, Color c, float scale)
+    {
+        var atlas = FontAtlas;
+        if (atlas == null || string.IsNullOrEmpty(text) || !(scale > 0)) return;
+        y -= atlas.TextCenterYOffset * scale;
+        var pixelScale = atlas.RenderScale;
+        var snap = float.IsFinite(pixelScale) && pixelScale > 0;
+        if (snap) y = MathF.Round(y * pixelScale) / pixelScale;
+        float r = c.R / 255f, g = c.G / 255f, b = c.B / 255f, a = c.A / 255f;
+        var currentX = x;
+        foreach (var ch in text)
+        {
+            GlyphInfo glyph;
+            if (ch < 128)
+            {
+                if (!atlas.AsciiValid[ch]) continue;
+                glyph = atlas.AsciiGlyphs[ch];
+            }
+            else if (!atlas.GlyphMap.TryGetValue(ch, out glyph))
+            {
+                continue;
+            }
+
+            var renderX = currentX + glyph.OffsetX * scale;
+            if (snap) renderX = MathF.Round(renderX * pixelScale) / pixelScale;
+            var w = glyph.Width * scale;
+            var h = glyph.Height * scale;
+            AddGeneralQuadRaw(renderX, y, renderX, y + h, renderX + w, y + h, renderX + w, y, r, g, b, a, 3f,
+                glyph.U1, glyph.V1, glyph.U2, glyph.V2);
+            currentX += glyph.Advance * scale;
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void AddVerticalLineAa(float x, float y, float w, float h, Color c) => AddVerticalLineAaRaw(x, y, w, h, c.R / 255f, c.G / 255f, c.B / 255f, c.A / 255f);
 

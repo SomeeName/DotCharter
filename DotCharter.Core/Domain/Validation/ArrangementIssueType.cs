@@ -246,7 +246,7 @@ public enum ArrangementIssueType
     /// </summary>
     ChordOutsideHandShape,
 
-    /// <summary>Authored showlights lack a fog or beam note, or need a closing fog change.</summary>
+    /// <summary>Authored showlights lack a fog or beam note, or need a closing fog change after the audio ends.</summary>
     ShowlightSequence,
 
     /// <summary>
@@ -448,7 +448,104 @@ public enum ArrangementIssueType
     ///     The import guessed spots the tab does not state, and the charter has not checked them against the audio
     ///     yet (<c>AudioCheckRule</c>): one finding per arrangement with their count, at the first one.
     /// </summary>
-    NeedsAudioCheck
+    NeedsAudioCheck,
+
+    /// <summary>
+    ///     The arrangement switches between more than five tones. Without the Rocksmith Extended Range mod the game
+    ///     switches only the default and slots A to D, so the tones after the 5th only switch with the mod. A note, not
+    ///     a fault (<c>ToneSilenceAndPhraseRule</c>).
+    /// </summary>
+    TonesNeedExtendedRange,
+
+    /// <summary>
+    ///     The arrangement switches between more tones than slots A to Z hold, so the extra ones never switch, even with
+    ///     the mod (<c>ToneSilenceAndPhraseRule</c>).
+    /// </summary>
+    TooManyTonesToSwitch,
+
+    /// <summary>
+    ///     Unnamed copies of a named chord shape with the very same grip: the export writes each as another chord,
+    ///     so the chords on them never show as the repeat box (<c>UnnamedTemplateCopyRule</c>).
+    /// </summary>
+    UnnamedTemplateCopy,
+
+    /// <summary>A finger lies flat across a fret over a string another finger frets lower (<c>GripPlayabilityRule</c>).</summary>
+    GripBarreOverLowerFret,
+
+    /// <summary>Two fingers on neighbouring strings cross: the higher finger on the lower fret (<c>GripPlayabilityRule</c>).</summary>
+    GripCrossedFingers,
+
+    /// <summary>One finger is set on two different frets (<c>GripPlayabilityRule</c>).</summary>
+    GripFingerOnTwoFrets,
+
+    /// <summary>A grip holds frets too far apart for one hand (<c>GripPlayabilityRule</c>).</summary>
+    GripStretchTooWide,
+
+    /// <summary>Charting rule (Settings ▸ Charting rules): a phrase with no section at its start (<c>ChartingRulesRule</c>).</summary>
+    RulePhraseWithoutSection,
+
+    /// <summary>Charting rule: a section that plays nothing is not called <c>noguitar</c> (<c>ChartingRulesRule</c>).</summary>
+    RuleEmptySectionNotNoguitar,
+
+    /// <summary>Charting rule: an FHP shift that sits on no note, chord or phrase start (<c>ChartingRulesRule</c>).</summary>
+    RuleFhpShiftOffNote,
+
+    /// <summary>Charting rule: an FHP shift of one fret (<c>ChartingRulesRule</c>).</summary>
+    RuleOneFretFhpShift,
+
+    /// <summary>Charting rule: a tone with more effects than the charter's limit (<c>ChartingRulesRule</c>).</summary>
+    RuleTooManyToneEffects,
+
+    /// <summary>A pitched slide ends on another fret, but the FHP at its end is on the same fret as at its start
+    ///     (<c>SlideHandShiftRule</c>).</summary>
+    PitchedSlideWithoutFhpShift,
+
+    /// <summary>Several single notes in a row fall on the ring finger and pinky while no sound the FHP governs sits on the
+    ///     index or middle finger (<c>FingerRunRule</c>).</summary>
+    FingerRunOffIndex,
+
+    /// <summary>An FHP on the same fret as the one before it, wider than anything it holds needs (<c>FhpChangeRule</c>).</summary>
+    FhpWidthOnlyChange,
+
+    /// <summary>An FHP identical to the one just before it (<c>FhpChangeRule</c>).</summary>
+    FhpRepeated,
+
+    /// <summary>An FHP that moves the hand one fret and straight back for notes that need no move (<c>FhpChangeRule</c>).</summary>
+    FhpOneFretBounce,
+
+    /// <summary>A pitched slide links into a note that has no sustain of its own, so the slide shows no tail (<c>LinkNextRule</c>).</summary>
+    SlideTargetWithoutSustain,
+
+    /// <summary>An FHP that moves the hand one sound late: the sounds just before it already need it and lie outside the
+    ///     FHP before it (<c>HandShiftTimingRule</c>).</summary>
+    FhpShiftLate,
+
+    /// <summary>An FHP that moves the hand for one sound that already fits the FHP before or after it, a hint
+    ///     (<c>HandShiftTimingRule</c>).</summary>
+    FhpOneNoteMicroshift,
+
+    /// <summary>A note that still carries a slide-in mark, which a real slide from a short start note shows and plays better (<c>NoteRule</c>).</summary>
+    LeftoverSlideIn,
+
+    /// <summary>Show lights placed after the last beat, left there by a beat-map edit (<c>ShowlightRule</c>).</summary>
+    ShowlightAfterLastBeat,
+
+    /// <summary>A run of single notes that forms one held grip has no hand shape, a hint (<c>HeldGripWithoutHandShapeRule</c>).</summary>
+    HeldGripWithoutHandShape,
+
+    /// <summary>A chord name is longer than the export keeps and would be cut (<c>ChordNameLengthRule</c>).</summary>
+    ChordNameTooLong,
+
+    /// <summary>A bass note that is neither the root nor a tone of the chord the guitar plays at that moment, a hint
+    ///     (<c>BassAgainstChordRule</c>).</summary>
+    BassNoteOffGuitarChord,
+
+    /// <summary>A single note outside the key the song or its section is in and outside the bar's chords, a hint
+    ///     (<c>NoteOutsideKeyRule</c>).</summary>
+    NoteOutsideKey,
+
+    /// <summary>A bar plays a riff other bars repeat exactly, except for one or two notes (<c>NearRepeatRule</c>).</summary>
+    NearRepeatBar
 }
 
 /// <summary>
@@ -608,6 +705,33 @@ public static class ArrangementIssueTypeExtensions
         [ArrangementIssueType.SustainTooCloseToNext] = "D90",
         [ArrangementIssueType.SustainUnderFiveMs] = "D91",
         [ArrangementIssueType.NeedsAudioCheck] = "D110",
+        [ArrangementIssueType.TonesNeedExtendedRange] = "D111",
+        [ArrangementIssueType.TooManyTonesToSwitch] = "D112",
+        [ArrangementIssueType.UnnamedTemplateCopy] = "D113",
+        [ArrangementIssueType.GripBarreOverLowerFret] = "D114",
+        [ArrangementIssueType.GripCrossedFingers] = "D115",
+        [ArrangementIssueType.GripFingerOnTwoFrets] = "D116",
+        [ArrangementIssueType.GripStretchTooWide] = "D117",
+        [ArrangementIssueType.RulePhraseWithoutSection] = "D118",
+        [ArrangementIssueType.RuleEmptySectionNotNoguitar] = "D119",
+        [ArrangementIssueType.RuleFhpShiftOffNote] = "D120",
+        [ArrangementIssueType.RuleOneFretFhpShift] = "D121",
+        [ArrangementIssueType.RuleTooManyToneEffects] = "D122",
+        [ArrangementIssueType.PitchedSlideWithoutFhpShift] = "D123",
+        [ArrangementIssueType.FingerRunOffIndex] = "D124",
+        [ArrangementIssueType.FhpWidthOnlyChange] = "D125",
+        [ArrangementIssueType.FhpRepeated] = "D126",
+        [ArrangementIssueType.FhpOneFretBounce] = "D127",
+        [ArrangementIssueType.ShowlightAfterLastBeat] = "D130",
+        [ArrangementIssueType.SlideTargetWithoutSustain] = "I48",
+        [ArrangementIssueType.FhpShiftLate] = "D128",
+        [ArrangementIssueType.FhpOneNoteMicroshift] = "D129",
+        [ArrangementIssueType.LeftoverSlideIn] = "I49",
+        [ArrangementIssueType.HeldGripWithoutHandShape] = "I50",
+        [ArrangementIssueType.ChordNameTooLong] = "D131",
+        [ArrangementIssueType.BassNoteOffGuitarChord] = "D132",
+        [ArrangementIssueType.NoteOutsideKey] = "D133",
+        [ArrangementIssueType.NearRepeatBar] = "D134",
     };
 
     public static ArrangementIssueSeverity GetSeverity(this ArrangementIssueType type)
@@ -658,7 +782,10 @@ public static class ArrangementIssueTypeExtensions
         };
     }
 
-    // D55 is Important: an anchor above fret 24 has no fret to sit on. Everything else left is a Warning.
+    // D55 is Important: an anchor above fret 24 has no fret to sit on. D112 is Important: the tones past slot Z
+    // never switch, even with the mod. Everything else left is a Warning.
     private static ArrangementIssueSeverity SeverityOfTheRest(ArrangementIssueType type) =>
-        type == ArrangementIssueType.AnchorFretAbove24 ? ArrangementIssueSeverity.Important : ArrangementIssueSeverity.Warning;
+        type is ArrangementIssueType.AnchorFretAbove24 or ArrangementIssueType.TooManyTonesToSwitch
+            ? ArrangementIssueSeverity.Important
+            : ArrangementIssueSeverity.Warning;
 }

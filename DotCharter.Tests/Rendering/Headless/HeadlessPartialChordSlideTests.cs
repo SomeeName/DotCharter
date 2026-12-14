@@ -38,6 +38,14 @@ public class HeadlessPartialChordSlideTests
         var tied = HighwaySnapshot(Import());
         var repicked = HighwaySnapshot(GpPartialChordSlideTests.ImportRepickedHold());
 
+        // The import ends the first hand shape 62.5 ms short of a RE-STRUCK chord
+        // (1000-1937.5 ms) but runs it on to a tied one (1000-2000 ms), and the
+        // highway draws hand-shape bands with bright edges (#470). That gap is real
+        // chart content, not the note head this test is about, so both frames get
+        // the tied chart's hand shapes and only the re-picked 8 is left to differ.
+        repicked.HandShapes = tied.HandShapes;
+        repicked.HandShapeCount = tied.HandShapeCount;
+
         using var r = new HeadlessHighwayRenderer(useRealChartTextures: true);
         var tiedFrame = r.Render(tied, Width, Height, timeMs: FrameMs);
         var repickedFrame = r.Render(repicked, Width, Height, timeMs: FrameMs);

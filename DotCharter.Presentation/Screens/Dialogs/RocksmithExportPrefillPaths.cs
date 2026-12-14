@@ -14,7 +14,9 @@ internal static class RocksmithExportPrefillPaths
         IExportTargetWriter files) =>
         !string.IsNullOrWhiteSpace(draft?.OutputPath)
             ? RocksmithReleaseName.Retarget(draft.OutputPath, draft.DerivedPackageName, derivedPackageName) ?? draft.OutputPath
-            : Path.Combine(ExportPathDefaults.ExportDirectory(config, projectPath, files), ExportPathDefaults.PackageFileName(project));
+            : !string.IsNullOrWhiteSpace(project.Chart.ExportOutputPath)
+                ? project.Chart.ExportOutputPath
+                : Path.Combine(ExportPathDefaults.ExportDirectory(config, projectPath, files), ExportPathDefaults.PackageFileName(project));
 
     public static string Audio(ExportDraft? draft, ChartProject project, string audioFileName, string projectPath, IExportTargetWriter files) =>
         !string.IsNullOrWhiteSpace(draft?.AudioPath) ? draft.AudioPath

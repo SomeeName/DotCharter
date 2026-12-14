@@ -58,6 +58,16 @@ internal sealed class ReampTakes
 
     public bool HasTake(int player) => TakeFor(player) != null;
 
+    /// <summary>The DI recorder's positional capture read: one seat's input capture from a given sample on.</summary>
+    public int ReadCaptureFrom(int player, ulong from, Span<float> dest, out ulong first)
+    {
+        first = 0;
+        var engine = _engine();
+        if (engine == null || dest.IsEmpty || !Dsp.DspPlayers.IsValid(player)) return 0;
+        try { return engine.ReadInputCaptureFrom(player, from, dest, out first); }
+        catch (Exception ex) when (ex is ObjectDisposedException or JuceAudioException) { return 0; }
+    }
+
     public void ClearTake(int player)
     {
         if (!Dsp.DspPlayers.IsValid(player)) return;
@@ -139,7 +149,7 @@ internal sealed class ReampTakes
     ///     Puts every recorded take back on a REBUILT engine — which starts with no
     ///     injection at all — resampled to its rate, at the position and in the
     ///     play state it had. Called from
-    ///     <c>JuceAudioPlaybackService.AttachPerPlayerStateToEngine</c>.
+    ///     <c>JuceAudioPlaybackService.RegisterEngineStateReplays</c>.
     ///     A take that cannot be replayed is DROPPED and logged, so the UI's next
     ///     status poll reads "no take" and the transport says so, rather than a
     ///     player that looks loaded and plays nothing.

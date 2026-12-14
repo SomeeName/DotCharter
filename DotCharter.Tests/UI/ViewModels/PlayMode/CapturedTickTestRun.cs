@@ -44,8 +44,8 @@ internal sealed class CapturedTickTestRun : IDisposable
     }
 
     private RequestedTransport Requested() => new(H.Audio.CurrentTimeMs, H.Audio.IsPlaying, H.Live.IsActive,
-        H.Audio.SeekGeneration, PlayModeReviewHarness.Get<int>(H.Live, "_uiEpoch"),
-        PlayModeReviewHarness.Get<double>(H.Live, "_songEndMs"));
+        H.Audio.SeekGeneration, PlayModeReviewHarness.Get<int>(H.Live.Worker, "_epoch"),
+        PlayModeReviewHarness.Get<double>(H.Live.Worker, "_songEndMs"));
 
     private CapturedFrame Capture(double time)
     {
@@ -128,7 +128,7 @@ internal sealed class CapturedTickTestRun : IDisposable
             H.Audio.BeforeSeekGenerationRead = () =>
             {
                 if (PlayModeReviewHarness.Get<double>(Session, "_lastPlayheadMs") == frame.Position &&
-                    PlayModeReviewHarness.Get<LivePlayTickResult>(H.Live, "_tickResult").SeekToMs != null)
+                    PlayModeReviewHarness.Get<LivePlayTickResult>(H.Live.Worker, "_tickResult").SeekToMs != null)
                 {
                     Interrupt();
                 }
@@ -185,7 +185,7 @@ internal sealed class CapturedTickTestRun : IDisposable
             Reference.Prepare(frame);
             release.Set();
         };
-        try { H.Vm.PauseGameplay(); }
+        try { H.Vm.Run.PauseGameplay(); }
         finally { release.Set(); }
         await worker!;
         H.Audio.BeforePause = null;
@@ -197,11 +197,11 @@ internal sealed class CapturedTickTestRun : IDisposable
     {
         switch (action)
         {
-            case "pause": H.Vm.PauseGameplay(); break;
-            case "resume": H.Vm.ResumeGameplayCommand.Execute(null); break;
+            case "pause": H.Vm.Run.PauseGameplay(); break;
+            case "resume": H.Vm.Run.ResumeGameplayCommand.Execute(null); break;
             case "seek": H.Audio.SeekTo(2500); break;
             case "stop": H.Live.IsActive = false; H.Transport.StopCommand.Execute(null); break;
-            case "run-end": H.Vm.PauseGameplay(); H.Vm.EndRunFromPauseCommand.Execute(null); break;
+            case "run-end": H.Vm.Run.PauseGameplay(); H.Vm.Run.EndRunFromPauseCommand.Execute(null); break;
         }
         Reference.SetCurrent(Requested(), _at);
         ObserveCompletion();
@@ -226,7 +226,7 @@ internal sealed class CapturedTickTestRun : IDisposable
     private void Collect(bool prepared)
     {
         if (!prepared) return;
-        foreach (var ev in PlayModeReviewHarness.Get<LivePlayTickResult>(H.Live, "_tickResult").Events)
+        foreach (var ev in PlayModeReviewHarness.Get<LivePlayTickResult>(H.Live.Worker, "_tickResult").Events)
             _trace.Add(CapturedTickReference.Event(_at, ev));
     }
 
@@ -289,7 +289,7 @@ internal sealed class CapturedTickReference
         Call("Start", h.State.ActiveArrangement!, h.State.ActiveArrangement!.Levels[0], h.State.ActiveProject!.Beats, options);
         Call("SyncTo", 0d);
         if (loop) Call("SetLoop", 0d, 2000d);
-        _lastSeek = PlayModeReviewHarness.Get<long>(h.Live, "_lastSeekGeneration");
+        _lastSeek = PlayModeReviewHarness.Get<long>(h.Live.Worker, "_lastSeekGeneration");
     }
 
     public void SetCurrent(RequestedTransport state, int at)

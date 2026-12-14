@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3BendPicker"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- Layout C's "Bends [No bend ▾]" at the end of the Frets / Name line: the bend presets as one picker. -->
+    <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Text="{localization:Loc InspectorV2_Section_Bends}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+        <ComboBox x:Name="V3BendPick" Theme="{StaticResource V3Select}" MinWidth="120" MinHeight="28" SelectionChanged="OnPicked"
+                  AutomationProperties.Name="{localization:Loc InspectorV2_Section_Bends}">
+            <ComboBoxItem Content="{localization:Loc InspectorV3_Bends_NoBend}" />
+            <ComboBoxItem Content="{localization:Loc Inspector_Bends_PresetBend}" />
+            <ComboBoxItem Content="{localization:Loc Inspector_Bends_PresetRelease}" />
+            <ComboBoxItem Content="{localization:Loc Inspector_Bends_PresetBendRelease}" />
+            <ComboBoxItem Content="{localization:Loc Inspector_Bends_PresetHold}" />
+            <ComboBoxItem Content="{localization:Loc Inspector_Bends_PresetPrebend}" />
+            <ComboBoxItem Content="{localization:Loc Inspector_Bends_PresetPrebendBend}" />
+            <ComboBoxItem Content="{localization:Loc Inspector_Bends_PresetPrebendRelease}" />
+        </ComboBox>
+    </StackPanel>
+</UserControl>

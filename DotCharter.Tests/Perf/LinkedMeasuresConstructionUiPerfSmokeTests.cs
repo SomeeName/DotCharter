@@ -132,7 +132,7 @@ public sealed class LinkedMeasuresConstructionUiPerfSmokeTests
             try
             {
                 t.Links.Edit(t.Links.Lead, LinkHarness.NoteAt(t.Links.Lead, At(4, 1), 1), n => n.Fret = 8);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, $"link-toast-{width}");
                 var toast = overlay.FindControl<Border>("LinkToast")!;
                 AssertMeasured(overlay, "overlay");

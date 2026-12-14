@@ -5,6 +5,7 @@ using DotCharter.Services.Editing.Tracks;
 using DotCharter.Tone.Diagnostics;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Panels;
 
@@ -94,7 +95,7 @@ public sealed class ChordSaveAndNextTests
             var state = new ProjectState { ActiveProject = project, ActiveArrangement = Arrangement, ActiveLevel = level };
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, new FakeConfigurationService(), FakeLocalization.KeysOnly());
             var editor = new ChartEditorViewModel(state, transport, History, Selection, new TempoService(new FakeAppLogger()),
-                new TrackContextRegistry(state, Selection), FakeLocalization.KeysOnly());
+                new TrackContextRegistry(state, Selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
             return new ChordTemplateEditorViewModel(editor, History, new FingeringGenerationService(), FakeLocalization.KeysOnly(), new InlineDispatcher());
         }
     }

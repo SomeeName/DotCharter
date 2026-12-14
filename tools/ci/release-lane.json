@@ -88,6 +88,26 @@
     "DotCharter.Tests.Services.Audio.LivePlay.SyntheticPerformanceTests": {
       "seconds": 64.9,
       "why": "Plays wall-clock synthetic performances through the live detection stack in the chunks the 30 Hz pump delivers; an end-to-end check of the live-play stack."
+    },
+    "DotCharter.Tests.Services.Export.Audio.EncoderDelayPathTests": {
+      "seconds": 31.0,
+      "why": "Encodes a 52 s click track to WAV, FLAC, Opus, MP3 and Vorbis with the real ffmpeg and checks the Rocksmith audio, the stem cache, the .dcsong, Add silence and the companion song keep the editor's timing (#1496); an end-to-end check of the encoder-delay paths."
+    },
+    "DotCharter.Tests.Ai.Eval.ToneEvalCompareScriptTests": {
+      "seconds": 8.7,
+      "why": "Starts a PowerShell process per case to run Compare-Models.ps1 over canned inputs and pins it against the C# scorer. Only a change under tools/ai-eval can break it; a tools/ diff runs it through Invoke-Gate.ps1 -Affected."
+    },
+    "DotCharter.Tests.Infrastructure.AffectedTestsModuleTests": {
+      "seconds": 54.2,
+      "why": "Starts PowerShell processes to run AffectedTests.psm1 over fixture sources and the real test index. Only a change under tools/agent can break it; a tools/ diff runs it through Invoke-Gate.ps1 -Affected."
+    },
+    "DotCharter.Tests.Infrastructure.NativeRuntimeFetchTests": {
+      "seconds": 14.1,
+      "why": "Runs NativeRuntime.psm1 under pwsh with fixture zips and a fake token. Only a change under tools/setup can break it; a tools/ diff runs it through Invoke-Gate.ps1 -Affected."
+    },
+    "DotCharter.Tests.Infrastructure.ReleaseCacheTests": {
+      "seconds": 12.5,
+      "why": "Runs ReleaseCache.psm1 under pwsh over fixture git repositories. Only a change under tools/release can break it; a tools/ diff runs it through Invoke-Gate.ps1 -Affected."
     }
   }
 }

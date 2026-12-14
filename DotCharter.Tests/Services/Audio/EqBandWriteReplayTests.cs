@@ -1,4 +1,3 @@
-using DotCharter.Tone.Audio;
 using DotCharter.Tone.Audio.Equalizer;
 using JuceSharp;
 
@@ -47,7 +46,7 @@ public sealed class EqBandWriteReplayTests
         var logger = new FakeAppLogger();
         var seen = new List<int>();
 
-        var written = JuceAudioPlaybackService.WriteEqBands(section,
+        var written = MasterBusEq.WriteEqBands(section,
             (i, _, _, _, _, _) =>
             {
                 if (i == 2) throw new ArgumentOutOfRangeException(nameof(i), "band index rejected");
@@ -75,7 +74,7 @@ public sealed class EqBandWriteReplayTests
         var logger = new FakeAppLogger();
         var seen = new List<int>();
 
-        var written = JuceAudioPlaybackService.WriteEqBands(section, (i, _, _, _, _, _) => seen.Add(i), logger);
+        var written = MasterBusEq.WriteEqBands(section, (i, _, _, _, _, _) => seen.Add(i), logger);
 
         Assert.Equal(section.Bands.Count, written);
         Assert.Equal(Enumerable.Range(0, section.Bands.Count), seen);
@@ -94,7 +93,7 @@ public sealed class EqBandWriteReplayTests
         var section = SectionWithEveryBandOn();
         var highest = -1;
 
-        JuceAudioPlaybackService.WriteEqBands(section, (i, _, _, _, _, _) => highest = Math.Max(highest, i), null);
+        MasterBusEq.WriteEqBands(section, (i, _, _, _, _, _) => highest = Math.Max(highest, i), null);
 
         Assert.True(highest < JuceAudioEngine.EqBandCount,
             $"Band index {highest} was offered to an engine whose EqBandCount is {JuceAudioEngine.EqBandCount}.");

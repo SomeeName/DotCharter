@@ -6,6 +6,10 @@ public interface IClipboardService
 {
     bool HasData { get; }
 
+    /// <summary>Raised after every <see cref="Copy" />. The paste from Guitar Pro
+    /// uses it to tell whether the system clipboard changed after the last chart copy.</summary>
+    event Action? Copied;
+
     /// <summary>
     ///     <c>chordTemplates</c> are the templates the copied chords / hand shapes
     ///     reference. Required for a cross-arrangement paste to mean anything — a

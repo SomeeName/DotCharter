@@ -1,14 +1,15 @@
-﻿// Composition root, online slice: the TONE3000 NAM-capture stack and its settings
+// Composition root, online slice: the TONE3000 NAM-capture stack and its settings
 // view model, plus GitHub sign-in + the app update service. The account/scoreboard/
 // social backend and its token stores are not part of the app.
 
+using DotCharter.Mcp;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DotCharter.UI;
 
-public partial class App
+internal static class AppOnlineServices
 {
-    private static void AddOnlineServices(IServiceCollection services)
+    internal static void AddOnlineServices(IServiceCollection services)
     {
         // TONE3000 NAM-capture browser (0.16): OAuth PKCE sign-in (DPAPI
         // session, loopback callback on port 47821 — in the firewall-allowed
@@ -60,32 +61,61 @@ public partial class App
                 sp.GetService<IAppLogger>(),
                 appVersion: null));
 
-        // AI apps (MCP): the proposals AI apps send wait in ChartProposalHost for the
-        // charter; DotCharterMcpServer serves the tools; McpPipeHost opens the named pipe the
-        // bridge exe connects to. McpAppServer owns the host and is both IDisposable and
-        // IAsyncDisposable, so the container closes the pipe either way. Nothing opens the pipe until Settings ▸ Online & AI turns AI apps
-        // on (AppConfig.McpEnabled): IAiAppServer is started at startup when the setting is on,
-        // and on or off by the settings tab's Save.
-        services.AddSingleton<DotCharter.Services.Editing.Proposals.ChartProposalHost>();
+        // AI apps (MCP): proposals wait in ChartProposalHost for the charter; DotCharterMcpServer
+        // serves the tools; McpPipeHost opens the pipe the bridge exe connects to. McpAppServer
+        // owns the host and is IDisposable and IAsyncDisposable. The pipe is open only while
+        // Settings ▸ Online & AI has AI apps on (AppConfig.McpEnabled; the tab's Save applies it).
+        services.AddChartProposalHost();
         // The Issues tab's "AI proposals" block drives the host: it lists, applies and rejects.
+        // The app's own audio commands an accepted proposal runs (attach audio, audio from YouTube when the build has it,
+        // separate stems from the cache first); the proposals block and the MCP server share them.
+        services.AddSingleton<DotCharter.Services.Editing.Proposals.IProjectMediaCommands>(sp => new ViewModels.Shell.ProjectMediaCommands(
+            sp.GetRequiredService<DotCharter.Services.Session.IProjectSessionService>(),
+            sp.GetRequiredService<DotCharter.Services.State.ProjectState>(),
+            sp.GetRequiredService<ViewModels.Shell.StemSeparationViewModel>,
+            sp.GetService<DotCharter.Services.Audio.StemSeparation.Cache.StemCacheCoordinator>(),
+            sp.GetService<DotCharter.Presentation.Screens.Dialogs.YoutubeAudioLauncher>()));
         services.AddSingleton<ViewModels.Editor.Inspector.ChartProposalsViewModel>();
         if (OperatingSystem.IsWindows()) AddAiAppServer(services);
     }
 
     /// <summary>The MCP server and its named pipe: Windows only, like the pipe's ACL.</summary>
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static void AddAiAppServer(IServiceCollection services)
+    internal static void AddAiAppServer(IServiceCollection services)
     {
+        UI.Services.McpChartImages.Register(services);
         services.AddSingleton<DotCharter.Services.Online.AiApps.IAiAppServer>(sp =>
         {
             var logger = sp.GetService<IAppLogger>();
-            var server = new DotCharter.Mcp.DotCharterMcpServer(
+            var config = sp.GetRequiredService<DotCharter.Services.Infrastructure.Configuration.IConfigurationService>();
+            // A link group made over MCP is held equal under the editor's rule (the spacing gap setting).
+            DotCharter.Core.Linking.MeasureContentOptions LinkRule() => DotCharter.Services.Editing.Linking.LinkSuggestionFinder.RuleFor(config.LoadAppConfig());
+            // The Mixer tab's own view models, resolved on the first mixer call.
+            var mixer = new ViewModels.Editor.Inspector.MixerMcpBridge(sp.GetRequiredService<ViewModels.Editor.TransportViewModel>,
+                sp.GetRequiredService<ViewModels.Editor.StemMixerViewModel>);
+            var server = new DotCharterMcpServer(
                 sp.GetRequiredService<DotCharter.Tone.Diagnostics.IUiDispatcher>(),
-                new DotCharter.Mcp.McpOpenChart(sp.GetRequiredService<DotCharter.Services.State.ProjectState>()),
+                UI.Services.McpAppStateSource.OpenChart(sp),
                 sp.GetRequiredService<DotCharter.Services.Editing.Proposals.ChartProposalHost>(),
                 sp.GetRequiredService<DotCharter.Services.Editing.Quality.ChartQualityReporter>(),
-                logger);
-            return new DotCharter.Mcp.McpAppServer(new DotCharter.Mcp.McpPipeHost(server), logger, ownsHost: true);
+                logger,
+                LinkRule,
+                config.LoadAppConfig,
+                sp.GetRequiredService<DotCharter.Services.Export.IRocksmithProjectExporter>(),
+                mixer,
+                // The tempo map's suggestions run the dialogs' own services on the audio the dialogs read.
+                new DotCharter.Mcp.Tools.McpTempoSources(
+                    sp.GetRequiredService<DotCharter.Services.Editing.Tempo.Estimate.ITempoEstimateService>(),
+                    sp.GetRequiredService<DotCharter.Services.Editing.Tempo.RecordingAlignment.IRecordingAlignmentService>(),
+                    () => sp.GetRequiredService<DotCharter.Tone.Audio.Abstractions.IPlaybackTransport>().CurrentAudioPath,
+                    config),
+                // The riff steps and get_riffs read and change the Riff library panel's own library.
+                sp.GetRequiredService<DotCharter.Services.Editing.Catalog.IPhraseCatalogService>(),
+                sp.GetRequiredService<DotCharter.Services.Editing.Proposals.IProjectMediaCommands>(),
+                sp.GetRequiredService<DotCharter.Services.Package.DcSong.IDcSongExporter>(),
+                sp.GetRequiredService<DotCharter.Services.Ai.Match.IOfflineRigHost>(),
+                sp.GetRequiredService<IMcpChartImages>(), UI.Services.McpTonelabAccess.Renderer(sp, logger), UI.Services.McpTonelabAccess.GameSession(sp));
+            return new McpAppServer(new McpPipeHost(server), logger, ownsHost: true);
         });
     }
 }

@@ -19,9 +19,9 @@ namespace DotCharter.Tone.Infrastructure.Configuration;
 ///         REPLACES the first — last write wins) and arms a single background
 ///         drain. A crash inside the debounce window loses at most that window's
 ///         worth of config, which is why both exit paths call
-///         <see cref="Flush" /> — see <c>App.TerminateNow</c> (which
+///         <see cref="Flush" /> — see <c>AppShutdown.TerminateNow</c> (which
 ///         <c>TerminateProcess</c>es, so no <c>Dispose</c> ever runs) and
-///         <c>App.RunCleanShutdown</c>.
+///         <c>AppShutdown.RunCleanShutdown</c>.
 ///     </para>
 ///     <para>
 ///         The write callback runs on a thread-pool thread, NEVER on the caller.

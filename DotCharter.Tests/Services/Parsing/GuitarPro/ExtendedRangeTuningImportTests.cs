@@ -88,7 +88,7 @@ public sealed class ExtendedRangeTuningImportTests
         var path = WriteGpFile(Gpif(pitches));
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList()).Arrangements.Single();
         }

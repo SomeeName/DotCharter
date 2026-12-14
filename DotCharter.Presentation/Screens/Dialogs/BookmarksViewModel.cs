@@ -3,7 +3,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Events;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Labels;
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Services.Audio.Coordination;
@@ -14,7 +14,7 @@ namespace DotCharter.Presentation.Screens.Dialogs;
 /// <summary>Edit ▸ Bookmarks…. One instance per open; every verb re-reads the project's bookmarks.</summary>
 public sealed class BookmarksViewModel : DialogViewModel<bool>, IBookmarksScreen
 {
-    public const int SlotCount = 10;
+    public const int SlotCount = SetBookmarkAction.SlotCount;
 
     private readonly ProjectState _projectState;
     private readonly IEditorTransport _transport;

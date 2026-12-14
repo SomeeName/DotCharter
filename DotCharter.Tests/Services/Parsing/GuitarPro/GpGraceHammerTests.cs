@@ -179,7 +179,7 @@ public sealed class GpGraceHammerTests
 
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var arrangements = importer.ImportTracks(path, tracks.Select(t => t.Id).ToList());
             return Assert.Single(arrangements).Levels[0];

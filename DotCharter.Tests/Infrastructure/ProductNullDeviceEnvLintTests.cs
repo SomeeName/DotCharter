@@ -29,7 +29,7 @@ public sealed class ProductNullDeviceEnvLintTests
         foreach (var project in Directory.EnumerateDirectories(root, "DotCharter.*"))
         {
             if (Path.GetFileName(project) is "DotCharter.Tests") continue;
-            foreach (var file in Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") ||
                     file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
@@ -52,7 +52,7 @@ public sealed class ProductNullDeviceEnvLintTests
         foreach (var file in ProductSources())
         {
             scanned++;
-            if (NamesTheEnvVar(File.ReadAllText(file)))
+            if (NamesTheEnvVar(RepoSnapshot.ReadAllText(file)))
                 offenders.Add(Path.GetRelativePath(TestPaths.RepoRoot(), file));
         }
 

@@ -26,7 +26,7 @@ public sealed class GpLegacyImportTests
     {
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var arrangements = importer.ImportTracks(path, tracks.Select(t => t.Id).ToList());
             return Assert.Single(arrangements);
@@ -143,7 +143,7 @@ public sealed class GpLegacyImportTests
 
         var work = Task.Run(() =>
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return importer.ImportTracks(path, tracks.Select(t => t.Id).ToList());
         });
@@ -268,7 +268,7 @@ public sealed class GpLegacyImportTests
             // catchable exception (EOF), never a hang or a process crash.
             Assert.ThrowsAny<Exception>(() =>
             {
-                var importer = new GpImporter();
+                var importer = new GpImporter(TestChordNaming.Policy);
                 var tracks = importer.GetAvailableTracks(path);
                 importer.ImportTracks(path, tracks.Select(t => t.Id).ToList());
             });
@@ -287,7 +287,7 @@ public sealed class GpLegacyImportTests
 
         try
         {
-            Assert.ThrowsAny<Exception>(() => new GpImporter().GetAvailableTracks(path));
+            Assert.ThrowsAny<Exception>(() => new GpImporter(TestChordNaming.Policy).GetAvailableTracks(path));
         }
         finally
         {
@@ -303,7 +303,7 @@ public sealed class GpLegacyImportTests
 
         try
         {
-            Assert.ThrowsAny<Exception>(() => new GpImporter().GetAvailableTracks(path));
+            Assert.ThrowsAny<Exception>(() => new GpImporter(TestChordNaming.Policy).GetAvailableTracks(path));
         }
         finally
         {
@@ -324,7 +324,7 @@ public sealed class GpLegacyImportTests
         Assert.SkipWhen(!File.Exists(path),
             $"No GP5 duration fixture at '{path}' (third-party tab, cannot be committed).");
 
-        var importer = new GpImporter();
+        var importer = new GpImporter(TestChordNaming.Policy);
         var tracks = importer.GetAvailableTracks(path);
         var result = importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
 
@@ -531,11 +531,11 @@ public sealed class GpLegacyImportTests
     [Theory]
     [InlineData("4.06")]
     [InlineData("5.10")]
-    public void StaccatoBit_IsAStrike_NotAnAccent(string version)
+    public void StaccatoBit_IsAStaccatoStrike(string version)
     {
-        // Note-effects fx2 bit 0x01 is GP's authored staccato. It used to import as an
-        // ACCENT with the written length kept; now it is a strike: sustain 0, no
-        // accent (GpStaccatoImportTests holds the full rule, both readers). The control
+        // Note-effects fx2 bit 0x01 is GP's authored staccato. It imports as a staccato
+        // strike: sustain 0 and the staccato mark, which only the Rocksmith export turns into
+        // an accent (GpStaccatoImportTests holds the full rule, both readers). The control
         // note WITHOUT the bit keeps its length — the flag is read per note, never
         // stamped onto the beat or leaked to the next one.
         var staccato = FxBeat.Note(0, stringIndex: 0, fret: 5);
@@ -551,15 +551,16 @@ public sealed class GpLegacyImportTests
         var notes = level.Notes.OrderBy(n => n.Position).ToList();
         Assert.Equal(2, notes.Count);
 
-        Assert.False(notes[0].Accent, "staccato is not an accent");
+        Assert.True(notes[0].Staccato, "staccato imports as the staccato mark");
+        Assert.False(notes[0].Accent);
         Assert.Equal(FractionalPosition.Zero, notes[0].Sustain);
-        Assert.False(notes[1].Accent);
+        Assert.False(notes[1].Staccato);
         Assert.True(notes[1].Sustain > FractionalPosition.Zero, "the plain half keeps its length");
 
         var chord = Assert.Single(level.Chords);
-        Assert.All(chord.ChordNotes, cn => Assert.False(cn.Accent));
+        Assert.True(chord.Staccato);
+        Assert.All(chord.ChordNotes, cn => Assert.True(cn.Staccato));
         Assert.All(chord.ChordNotes, cn => Assert.Equal(FractionalPosition.Zero, cn.Sustain));
-        Assert.False(chord.Accent);
     }
 
     // ---- Chord diagrams: the 107-byte new-format block (v0.33 fix) ----
@@ -608,7 +609,7 @@ public sealed class GpLegacyImportTests
             $"No chord-diagram fixture at '{path}' (TestData/ is git-ignored) — the 107-byte " +
             "chord-diagram regression net is DARK on this machine.");
 
-        var importer = new GpImporter();
+        var importer = new GpImporter(TestChordNaming.Policy);
         var tracks = importer.GetAvailableTracks(path);
         var result = importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
 

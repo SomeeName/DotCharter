@@ -57,7 +57,7 @@ public sealed class ChartViewPolishConstructionUiPerfSmokeTests
                 window = NarrowWidthLayout.NewWindow(1280, 120, view);
                 UiBreakpointController.Apply(window, UiBreakpointController.For(1280));
                 window.Show();
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, problem ? "statusbar-audio-problem" : "statusbar-audio-ok");
 
                 var group = NarrowWidthLayout.Named<StackPanel>(view, "StatusAudioHealth");

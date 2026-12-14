@@ -1,4 +1,5 @@
 using DotCharter.Core.Domain.Vocals;
+using DotCharter.Tests.Services.Tempo;
 
 namespace DotCharter.Tests.Services.Export;
 
@@ -8,24 +9,7 @@ public sealed partial class SngFromDomainMapperTests
 
     // ---- helpers -----------------------------------------------------------
 
-    private static List<BeatMarker> CreateBeats(int count = 64, double bpm = 120.0)
-    {
-        // 4/4 at 120 BPM: a beat every 500 ms.
-        var beats = new List<BeatMarker>(count);
-        for (var i = 0; i < count; i++)
-        {
-            beats.Add(new BeatMarker
-            {
-                Time = i * 500.0,
-                IsMeasure = i % 4 == 0,
-                Bpm = bpm,
-                BeatsInMeasure = 4,
-                NoteDenominator = 4
-            });
-        }
-
-        return beats;
-    }
+    private static List<BeatMarker> CreateBeats(int count = 64) => BeatGridFixtures.Even(count, markMeasures: true);
 
     private static FractionalPosition Pos(IList<BeatMarker> beats, double ms) => TimelineMath.PositionFromMs(ms, beats);
 

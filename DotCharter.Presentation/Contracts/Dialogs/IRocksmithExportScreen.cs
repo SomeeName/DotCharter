@@ -37,6 +37,9 @@ public interface IRocksmithExportScreen : IDialogScreen<bool>
     /// <summary>The start text is neither blank nor a readable time; Export is greyed while that holds.</summary>
     bool HasInvalidPreviewStart { get; }
 
+    /// <summary>Fills <see cref="PreviewStartText" /> with the playhead time and keeps it as the song's, one undo step.</summary>
+    ICommand PreviewStartAtPlayheadCommand { get; }
+
     double AudioVolume { get; set; }
 
     double PreviewVolume { get; set; }
@@ -123,6 +126,9 @@ public interface IRocksmithExportScreen : IDialogScreen<bool>
     bool HasFindings { get; }
 
     IReadOnlyList<IExportFinding> ValidationItems { get; }
+
+    /// <summary>What the export would drop, change or refuse, listed on request before anything is written.</summary>
+    IExportPreview Preview { get; }
 
     /// <summary>
     /// Closes the export and opens the Inspector's Issues tab, where the whole-project report lists
@@ -222,6 +228,38 @@ public interface IExportArrangementRow : INotifyPropertyChanged
     string TypeLabel { get; }
 
     bool IsSelected { get; set; }
+}
+
+/// <summary>
+///     The export dialog's "What the export changes" section: a dry run of the export's own steps on a copy of
+///     the chart, listed on request. Shown visibly disabled, with its reason, when there is nothing it can run on.
+/// </summary>
+public interface IExportPreview : INotifyPropertyChanged
+{
+    /// <summary>Why <see cref="ListCommand" /> is greyed; empty when it is not.</summary>
+    string UnavailableReason { get; }
+
+    bool HasUnavailableReason { get; }
+
+    /// <summary>"3 changes", that the export ships the chart as charted, "Listing changes…", or why the run failed; empty before the first run.</summary>
+    string Summary { get; }
+
+    bool HasSummary { get; }
+
+    bool HasRows { get; }
+
+    IReadOnlyList<IExportPreviewRow> Rows { get; }
+
+    /// <summary>Runs the dry run off the UI thread and lists what it found.</summary>
+    ICommand ListCommand { get; }
+}
+
+/// <summary>One change the export would make: where ("Lead · bar 12 · 0:31.250") and what.</summary>
+public interface IExportPreviewRow
+{
+    string Location { get; }
+
+    string Message { get; }
 }
 
 /// <summary>One pre-export finding; one with a time can seek the editor behind the dialog.</summary>

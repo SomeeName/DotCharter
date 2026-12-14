@@ -26,34 +26,34 @@
         <Separator />
         <MenuItem Header="{localization:Loc Menu_Generate_HandShape}"
                   AutomationProperties.Name="{localization:Loc Menu_GenerateHandShape}"
-                  Command="{Binding GenerateHandShapeCommand}" IsEnabled="{Binding EditingAvailability.Enabled[GenerateHandShape]}" ToolTip.Tip="{Binding EditingAvailability[GenerateHandShape]}" ToolTip.ShowOnDisabled="True"
+                  Command="{Binding EditCommands.GenerateHandShapeCommand}" IsEnabled="{Binding EditingAvailability.Enabled[GenerateHandShape]}" ToolTip.Tip="{Binding EditingAvailability[GenerateHandShape]}" ToolTip.ShowOnDisabled="True"
                   InputGesture="{Binding ProjectState.Keybinds.GenerateHandShape, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}" />
         <MenuItem Header="{localization:Loc Menu_Generate_Arpeggio}"
                   AutomationProperties.Name="{localization:Loc Menu_GenerateArpeggio}"
-                  Command="{Binding GenerateArpeggioCommand}" IsEnabled="{Binding EditingAvailability.Enabled[GenerateArpeggio]}" ToolTip.Tip="{Binding EditingAvailability[GenerateArpeggio]}" ToolTip.ShowOnDisabled="True"
+                  Command="{Binding EditCommands.GenerateArpeggioCommand}" IsEnabled="{Binding EditingAvailability.Enabled[GenerateArpeggio]}" ToolTip.Tip="{Binding EditingAvailability[GenerateArpeggio]}" ToolTip.ShowOnDisabled="True"
                   InputGesture="{Binding ProjectState.Keybinds.GenerateArpeggio, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}" />
         <MenuItem Header="{localization:Loc Menu_Generate_HandShapesArrangement}"
                   AutomationProperties.Name="{localization:Loc Menu_GenerateHandShapesArrangement}"
-                  Command="{Binding GenerateHandShapesForArrangementCommand}" />
+                  Command="{Binding EditCommands.GenerateHandShapesForArrangementCommand}" />
         <MenuItem Header="{localization:Loc Menu_Generate_AcceptSuggested}"
-                  Command="{Binding AcceptSuggestedHandShapesCommand}"
+                  Command="{Binding EditCommands.AcceptSuggestedHandShapesCommand}"
                   InputGesture="{Binding ProjectState.Keybinds.AcceptSuggestedHandShapes, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}"
                   IsEnabled="{Binding EditingAvailability.Enabled[AcceptSuggestedHandShapes]}" ToolTip.Tip="{Binding EditingAvailability[AcceptSuggestedHandShapes|Menu_AcceptSuggestedHandShapes_Tip]}" ToolTip.ShowOnDisabled="True"
                   AutomationProperties.Name="{localization:Loc Menu_AcceptSuggestedHandShapes}" />
         <MenuItem Header="{localization:Loc Menu_Generate_AcceptSuggestedArpeggios}"
-                  Command="{Binding AcceptSuggestedArpeggiosCommand}"
+                  Command="{Binding EditCommands.AcceptSuggestedArpeggiosCommand}"
                   InputGesture="{Binding ProjectState.Keybinds.AcceptSuggestedArpeggios, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}"
                   IsEnabled="{Binding EditingAvailability.Enabled[AcceptSuggestedArpeggios]}" ToolTip.Tip="{Binding EditingAvailability[AcceptSuggestedArpeggios|Menu_AcceptSuggestedArpeggios_Tip]}" ToolTip.ShowOnDisabled="True"
                   AutomationProperties.Name="{localization:Loc Menu_AcceptSuggestedArpeggios}" />
         <MenuItem Header="{localization:Loc Menu_Generate_ChordShapeFromHandShape}"
                   AutomationProperties.Name="{localization:Loc Menu_ApplyHandShapeTemplateToChords}"
                   ToolTip.Tip="{localization:Loc Menu_ApplyHandShapeTemplateToChords}"
-                  Command="{Binding ApplyHandShapeTemplateToChordsCommand}"
+                  Command="{Binding ChordTools.ApplyHandShapeTemplateToChordsCommand}"
                   InputGesture="{Binding ProjectState.Keybinds.ApplyHandShapeTemplateToChords, Converter={x:Static converters:KeyChordToGestureConverter.Instance}}" />
         <Separator />
         <MenuItem Header="{localization:Loc Menu_Generate_Structure}"
                   AutomationProperties.Name="{localization:Loc Menu_GenerateStructure}"
-                  Command="{Binding GenerateStructureCommand}"
+                  Command="{Binding EditCommands.GenerateStructureCommand}"
                   ToolTip.Tip="{localization:Loc Menu_GenerateStructure_Tip}">
             <MenuItem.Icon>
                 <PathIcon
@@ -90,10 +90,10 @@
         </MenuItem>
         <!-- Also on a right-click of the empty highway; here it is found by someone looking for a fix. -->
         <MenuItem Header="{localization:Loc Timeline_Ctx_ApplyDlcBuilderFixes}"
-                  Command="{Binding ApplyDlcBuilderFixesCommand}"
+                  Command="{Binding EditCommands.ApplyDlcBuilderFixesCommand}"
                   ToolTip.Tip="{localization:Loc Menu_ApplyDlcBuilderFixes_Tip}" />
         <Separator />
-        <MenuItem Header="{localization:Loc Menu_Refret}" Command="{Binding RefretCommand}"
+        <MenuItem Header="{localization:Loc Menu_Refret}" Command="{Binding EditCommands.RefretCommand}"
                   IsEnabled="{Binding EditingAvailability.Enabled[Refret]}" ToolTip.Tip="{Binding EditingAvailability[Refret|Menu_Refret_Tip]}" ToolTip.ShowOnDisabled="True">
             <MenuItem.Icon>
                 <PathIcon
@@ -102,7 +102,7 @@
             </MenuItem.Icon>
         </MenuItem>
         <MenuItem Header="{localization:Loc Menu_RemoveDoubleStopNames}"
-                  Command="{Binding RemoveDoubleStopChordNamesCommand}"
+                  Command="{Binding EditCommands.RemoveDoubleStopChordNamesCommand}"
                   ToolTip.Tip="{localization:Loc Menu_RemoveDoubleStopNames_Tip}">
             <MenuItem.Icon>
                 <PathIcon
@@ -110,7 +110,7 @@
                     Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
             </MenuItem.Icon>
         </MenuItem>
-        <MenuItem Header="{localization:Loc Menu_SquashLevels}" Command="{Binding SquashLevelsCommand}">
+        <MenuItem Header="{localization:Loc Menu_SquashLevels}" Command="{Binding EditCommands.SquashLevelsCommand}">
             <MenuItem.Icon>
                 <PathIcon
                     Data="M5,6H19V8H5V6M8,11H16V13H8V11M11,16H13V18H11V16Z"
@@ -126,7 +126,7 @@
             <PathIcon Data="{DynamicResource IconRepeat}"
                       Width="14" Height="14" Foreground="{DynamicResource TextMuted}" />
         </MenuItem.Icon>
-        <MenuItem Header="{localization:Loc Menu_PropagatePhrase}" Command="{Binding PropagatePhraseCommand}"
+        <MenuItem Header="{localization:Loc Menu_PropagatePhrase}" Command="{Binding EditCommands.PropagatePhraseCommand}"
                   ToolTip.Tip="{localization:Loc Menu_PropagatePhrase_Tip}">
             <MenuItem.Icon>
                 <PathIcon

@@ -11,7 +11,7 @@
          menu): the shared AmpFxPanel in a Fire modal — translucent scrim, one
          centred card, an explicit close. Its own view (lifted out of
          PlayModeView on 2026-09-27) so it can be built and measured on its own;
-         PlayModeView hosts it once, gated on `IsAmpFxOpen`, and prewarms it with
+         PlayModeView hosts it once, gated on `AmpFx.IsOpen`, and prewarms it with
          the other hidden screens. -->
     <Panel>
         <Border Theme="{StaticResource FireOverlayScrimBorder}" Classes="FireOverlayScrim" />
@@ -30,7 +30,7 @@
                                Text="{localization:Loc PlayMode_AmpFx_Title}" />
                     <Button Grid.Column="1" x:Name="AmpFxOverlayClose" Theme="{StaticResource FireOverlayCloseButton}" Classes="FireOverlayClose"
                             VerticalAlignment="Center"
-                            Command="{Binding CloseAmpFxCommand}"
+                            Command="{Binding AmpFx.CloseCommand}"
                             ToolTip.Tip="{localization:Loc Action_Close}"
                             AutomationProperties.Name="{localization:Loc Action_Close}">
                         <PathIcon Data="{DynamicResource IconClose}" />

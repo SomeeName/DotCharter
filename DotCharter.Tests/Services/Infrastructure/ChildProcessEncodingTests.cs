@@ -78,9 +78,9 @@ public sealed class ChildProcessEncodingTests
         var offenders = new List<string>();
 
         foreach (var file in new[] { root, Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone") }
-                     .SelectMany(r => Directory.EnumerateFiles(r, "*.cs", SearchOption.AllDirectories)))
+                     .SelectMany(r => RepoSnapshot.EnumerateFiles(r, "*.cs", SearchOption.AllDirectories)))
         {
-            var text = File.ReadAllText(file);
+            var text = RepoSnapshot.ReadAllText(file);
             var name = Path.GetRelativePath(root, file);
 
             Check("RedirectStandardOutput", "StandardOutputEncoding");

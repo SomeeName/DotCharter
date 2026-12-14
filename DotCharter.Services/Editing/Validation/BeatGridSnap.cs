@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.Anchors;
 using DotCharter.Services.State;
 
 namespace DotCharter.Services.Editing.Validation;
@@ -24,6 +25,13 @@ public static class BeatGridSnap
 
     /// <summary>Up to this a position off the grid is snapped by the fix.</summary>
     public const double MaxSnapMs = 3.0;
+
+    /// <summary>
+    ///     Up to this a D41 is still offered the snap, and a Guitar Pro tuplet run is snapped on import only when every
+    ///     note of the run is within it: a fifth or seventh of a beat lands a few ms off the nearest line, a note placed
+    ///     further away is the charter's call.
+    /// </summary>
+    public const double MaxRunSnapMs = 6.0;
 
     /// <summary>The straight and the triplet subdivisions of one beat.</summary>
     private static readonly int[] Subdivisions = [16, 24];
@@ -66,19 +74,35 @@ public static class BeatGridSnap
         : ArrangementIssueType.NoteOffGrid;
 
     /// <summary>
-    ///     One undo step that moves the note or chord of a D40 finding onto its nearest grid line, together with
-    ///     the hand shapes and anchors that start with it; a sustain keeps its end. Null when the finding has no
-    ///     unambiguous snap: a stale finding, a bend (its points are absolute), a sound that ends where this one
-    ///     starts (a Link-Next or legato join), or a grid line that another sound already holds.
+    ///     One undo step that moves the note or chord of a D40 finding (up to <see cref="MaxSnapMs" /> off) or a D41
+    ///     finding (up to <see cref="MaxRunSnapMs" /> off) onto its nearest grid line, together with the hand shapes
+    ///     and anchors that start with it; a sustain keeps its end. Null when the finding has no unambiguous snap: a
+    ///     stale finding, a bend (its points are absolute), a sound that ends where this one starts (a Link-Next or
+    ///     legato join), or a grid line that another sound already holds.
     /// </summary>
     public static IChartAction? Snap(ChartLevel level, ArrangementIssue issue, IList<BeatMarker> beats)
     {
-        if (issue.Type != ArrangementIssueType.NoteNearlyOnGrid || Source(level, issue) is not { } from) return null;
-        if (Nearest(from, beats) is not { } near || Judge(near.OffMs) != ArrangementIssueType.NoteNearlyOnGrid) return null;
+        if (issue.Type is not (ArrangementIssueType.NoteNearlyOnGrid or ArrangementIssueType.NoteOffGrid)
+            || Source(level, issue) is not { } from)
+        {
+            return null;
+        }
+
+        return SnapPosition(level, from, beats, MaxRunSnapMs);
+    }
+
+    /// <summary>
+    ///     The move of everything at <paramref name="from" /> onto its nearest grid line (see <see cref="Snap" /> for what
+    ///     travels along and when there is none), or null when the line is more than <paramref name="maxMs" /> away.
+    /// </summary>
+    public static IChartAction? SnapPosition(ChartLevel level, FractionalPosition from, IList<BeatMarker> beats, double maxMs)
+    {
+        if (Nearest(from, beats) is not { } near || near.OffMs > maxMs + EdgeEpsilonMs) return null;
         var to = near.Nearest;
 
         var notes = level.Notes.Where(n => n.Position == from).ToList();
         var chords = level.Chords.Where(c => c.Position == from).ToList();
+        if (notes.Count + chords.Count == 0) return null;
         if (notes.Any(n => n.BendValues.Count > 0) || chords.Any(c => c.ChordNotes.Any(cn => cn.BendValues.Count > 0))) return null;
         if (level.Notes.Any(n => n.Position == to) || level.Chords.Any(c => c.Position == to)) return null;
         if (JoinedFromBefore(level, from)) return null;
@@ -95,14 +119,52 @@ public static class BeatGridSnap
                 [.. shapes.Select(h => Moved(h, to))]));
         }
 
-        var anchors = level.Anchors.Where(a => a.Position == from).ToList();
+        var anchors = AnchorCarry.Under(level.Anchors, level.Notes, level.Chords, notes, chords, p => p == from ? to : p);
         if (anchors.Count > 0)
         {
-            actions.Add(new MutateAnchorsAction(level.Anchors, anchors, anchors.Select(a => a.Clone()).ToList(),
+            actions.Add(new MutateAnchorsAction(level.Anchors, [.. anchors], anchors.Select(a => a.Clone()).ToList(),
                 [.. anchors.Select(a => new FretAnchor(to, a.Fret, a.Width))]));
         }
 
         return actions.Count == 1 ? actions[0] : new CompositeAction(actions);
+    }
+
+    /// <summary>
+    ///     A Guitar Pro tuplet run (a fifth or seventh of a beat, which the grid has no line for) moved onto the nearest
+    ///     grid lines at import, so the chart starts without a D40 or D41 per note. A run is the off-grid sounds that follow
+    ///     each other; it moves only as a whole, when every sound is within <see cref="MaxRunSnapMs" /> of its line, the
+    ///     lines are all different and free, and each sound can move (<see cref="SnapPosition" />). A run that is further
+    ///     off stays as written. Returns how many sounds moved.
+    /// </summary>
+    public static int SnapRuns(ChartLevel level, IList<BeatMarker> beats)
+    {
+        var positions = level.Notes.Select(n => n.Position).Concat(level.Chords.Select(c => c.Position))
+            .Distinct().Order().ToList();
+        var runs = new List<List<FractionalPosition>>();
+        List<FractionalPosition>? current = null;
+        foreach (var position in positions)
+        {
+            if (Nearest(position, beats) is null)
+            {
+                current = null;
+                continue;
+            }
+
+            if (current is null) runs.Add(current = []);
+            current.Add(position);
+        }
+
+        var moved = 0;
+        foreach (var run in runs)
+        {
+            var plans = run.Select(p => SnapPosition(level, p, beats, MaxRunSnapMs)).ToList();
+            var targets = run.Select(p => Nearest(p, beats)!.Value.Nearest).ToList();
+            if (plans.Any(a => a is null) || targets.Distinct().Count() != targets.Count) continue;
+            foreach (var plan in plans) plan!.Execute();
+            moved += run.Count;
+        }
+
+        return moved;
     }
 
     /// <summary>Where the finding's note or chord stands on the live level, or null when it is gone.</summary>

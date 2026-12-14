@@ -73,8 +73,8 @@ public sealed class Preview3DComposedOnlyTests
     [Fact]
     public void TheAirspaceWorkarounds_StayGone()
     {
-        var layout = Code("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Layout.cs");
-        Assert.Contains("public bool Is3DPreviewActive => IsPreviewVisible && IsChartEditorVisible;", layout);
+        var layout = Code("DotCharter.UI", "ViewModels", "Shell", "EditorPanelLayout.cs");
+        Assert.Contains("public bool Is3DPreviewActive => IsPreviewVisible && _inputs.IsEditorSurface();", layout);
 
         var window = MainWindowSource.ReadAllText();
         Assert.DoesNotContain("Preview3DFreezeFrame", window);

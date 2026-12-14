@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.Fingering;
 
 namespace DotCharter.Services.Editing.Improvement;
@@ -58,7 +59,7 @@ namespace DotCharter.Services.Editing.Improvement;
 /// <c>DynamicDifficultyEngine</c> clamps against) — except the structural
 /// COUNT / END / noguitar phrases, which stay at 0. See UpdatePhraseInfos.
 /// </summary>
-public sealed class LevelGenerationService : ILevelGenerationService
+public sealed class LevelGenerationService(IChordNamingPolicy policy) : ILevelGenerationService
 {
     /// <summary>Levels with keep-ratio below this get technique stripping.</summary>
     private const double SimplifyBelowRatio = 0.5;
@@ -75,7 +76,7 @@ public sealed class LevelGenerationService : ILevelGenerationService
 
         var sounds = RankSounds(source, arrangement, beats);
         var newLevels = new List<ChartLevel>(levelCount);
-        var chords = new ChordReductionPlanner(arrangement, songStyle);
+        var chords = new ChordReductionPlanner(policy, arrangement, songStyle);
 
         for (var k = 0; k < levelCount; k++)
         {
@@ -402,7 +403,8 @@ public sealed class LevelGenerationService : ILevelGenerationService
             Harmonic = root.Harmonic,
             BassPicking = root.BassPicking,
             Ignore = chord.Ignore || root.Ignore,
-            Accent = chord.Accent
+            Accent = chord.Accent,
+            Staccato = chord.Staccato
         };
         if (!keepTechniques) return true;
 
@@ -410,7 +412,9 @@ public sealed class LevelGenerationService : ILevelGenerationService
         foreach (var bend in root.BendValues) rootNote.BendValues.Add(bend.Clone());
         rootNote.SlideTo = root.SlideTo;
         rootNote.UnpitchedSlide = root.UnpitchedSlide;
+        rootNote.PickScrape = root.PickScrape;
         rootNote.Tremolo = root.Tremolo;
+        rootNote.LeftHandTap = root.LeftHandTap;
         rootNote.Vibrato = root.Vibrato;
         rootNote.VibratoStrength = root.VibratoStrength;
         rootNote.Hopo = root.Hopo;

@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using DotCharter.UI.Gallery.Pages.Inspector;
 using DotCharter.UI.Gallery.Pages.Screens;
 using DotCharter.UI.Gallery.Pages.Tokens;
 
@@ -45,6 +46,7 @@ public static class GalleryCatalog
     public static IReadOnlyList<GalleryPage> All { get; } =
     [
         ..DesignSystemPages.All,
+        ..InspectorV2Pages.All,
         ..ScreenPages.All
     ];
 }

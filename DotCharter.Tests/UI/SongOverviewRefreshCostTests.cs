@@ -138,7 +138,7 @@ public sealed class SongOverviewRefreshCostTests
         var state = new ProjectState();
         var history = new HistoryService(logger);
         return (new SongOverviewViewModel(state, history, logger, FakeLocalization.English(),
-            DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy), history, state);
+            DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.IChartEditorSurface>().Proxy, DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Presentation.Dialogs.IDialogs>().Proxy), history, state);
     }
 
     private static ChartProject ProjectWith(string tone, string section, string phrase)

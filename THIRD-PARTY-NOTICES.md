@@ -653,6 +653,7 @@ and is missing from this list.
 | `DotCharter.Services/Export/DynamicDifficulty/` | §2.1 (Rocksmith2014.NET) |
 | `DotCharter.Tone/Audio/Dsp/Tones/` | §2.1 (Rocksmith2014.NET) |
 | `DotCharter.Tests/Services/Parsing/Fixtures/` | §2.10 |
+| `DotCharter.Tests/Services/Audio/Dsp/Tones/Fixtures/` | DotCharter's own: short clips of DotCharter's own stock riff (made in code), played back through the owner's own copy of the game and recorded; project-owned test data for the private repo, provenance OWNER in `DotCharter.Tests/Fixtures/PROVENANCE.md` |
 | `DotCharter.Tests/Services/Export/Audio/Fixtures/` | DotCharter's own (GPL-3.0-or-later): synthetic decoder-parity burst, self-made with Python and ffmpeg/libmp3lame; recipe in `DotCharter.Tests/Fixtures/PROVENANCE.md` |
 | `DotCharter.Tests/Services/Export/Fixtures/Rs7/` | §2.10 |
 | `DotCharter.Tests/Services/Export/DynamicDifficulty/Fixtures/` | §2.10 |

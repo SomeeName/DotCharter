@@ -1,4 +1,3 @@
-using System.Reflection;
 using DotCharter.Services.Audio.LivePlay;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
@@ -35,9 +34,8 @@ public sealed class PauseCaptureReviewTests
         Assert.False(h.Audio.IsPlaying);
         var ev = new LiveDetectionEvent(false, (ulong)(capturedMs * PlayModeReviewHarness.SampleRate / 1000),
             capturedMs / 1000d, [new LivePitch(45, 0, 1)], 110, [], 0, 1, 1, 0, 1, LiveTechniqueFlags.None);
-        var uiType = h.Live.GetType().GetNestedType("TickUiState", BindingFlags.NonPublic)!;
-        var ui = Activator.CreateInstance(uiType, nonPublic: true)!;
-        PlayModeReviewHarness.Invoke(h.Live, "JudgeDetectionEvent", ev, 900d, false, ui);
+        var ui = new DotCharter.Services.Audio.LivePlay.LivePlayTickUiState();
+        PlayModeReviewHarness.Invoke(h.Live.Worker, "JudgeDetectionEvent", ev, 900d, false, ui);
         Assert.Equal(expected == LivePlayVerdict.Hit ? LivePlayVerdict.Hit : null, sound.Verdict);
         h.FinishForResults();
         Assert.Equal(expected, sound.Verdict);
@@ -120,8 +118,7 @@ public sealed class PauseCaptureReviewTests
         Assert.False(h.Audio.IsPlaying);
         var ev = new LiveDetectionEvent(false, (ulong)(capturedMs * PlayModeReviewHarness.SampleRate / 1000),
             capturedMs / 1000d, [new LivePitch(45, 0, 1)], 110, [], 0, 1, 1, 0, 1, LiveTechniqueFlags.None);
-        var uiType = h.Live.GetType().GetNestedType("TickUiState", BindingFlags.NonPublic)!;
-        var ui = Activator.CreateInstance(uiType, nonPublic: true)!;
-        PlayModeReviewHarness.Invoke(h.Live, "JudgeDetectionEvent", ev, h.Audio.CurrentTimeMs, false, ui);
+        var ui = new DotCharter.Services.Audio.LivePlay.LivePlayTickUiState();
+        PlayModeReviewHarness.Invoke(h.Live.Worker, "JudgeDetectionEvent", ev, h.Audio.CurrentTimeMs, false, ui);
     }
 }

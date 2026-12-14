@@ -182,12 +182,14 @@ public class DroppedFileRoutingTests
     public void ProjectOpenRequest_IsWiredToTheNormalEditorSurface()
     {
         var shell = SourceText.StripComments(Read("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.cs"));
-        var destinations = SourceText.StripComments(Read("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Destinations.cs"));
+        var destinations = shell;
 
         Assert.Contains("Project.ProjectOpened += OnProjectOpened", shell, StringComparison.Ordinal);
         Assert.Contains("Project.ProjectOpened -= OnProjectOpened", shell, StringComparison.Ordinal);
-        Assert.Matches(@"private void OnProjectOpened\(\)\s*\{\s*PlayMode.EndForProjectOpen\(\);\s*ShowEditor\(\);\s*\}", destinations);
-        Assert.Matches(@"private void ShowEditor\(\)\s*\{\s*IsGameplayPresentation = false;\s*SelectedMainTabIndex = ChartEditorTabIndex;\s*\}", destinations);
+        Assert.Matches(@"private void OnProjectOpened\(\) => PlayLaunch\.ShowEditorForProjectOpen\(\);", destinations);
+        var launch = SourceText.StripComments(Read("DotCharter.Presentation", "Screens", "PlayMode", "PlayModeLaunch.cs"));
+        Assert.Matches(@"public void ShowEditorForProjectOpen\(\)\s*\{\s*_run.EndForProjectOpen\(\);\s*ShowEditor\(\);\s*\}", launch);
+        Assert.Matches(@"public void ShowEditor\(\)\s*\{\s*_presentation\.IsGameplayPresentation = false;\s*_navigator\.Show\(ShellDestination\.Chart\);\s*\}", launch);
     }
 
     /// <summary>

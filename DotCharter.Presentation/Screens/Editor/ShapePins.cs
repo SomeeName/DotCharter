@@ -11,9 +11,8 @@ internal sealed class ShapePins(IChartEditorSurface editor, IHistoryService hist
     /// <summary>Pins or unpins the card's shape; a ghost grip, or a shape outside the arrangement, is left alone.</summary>
     public void SetPinned(ShapePanelRowViewModel row, bool value)
     {
-        if (!row.CanTogglePin || row.Template.Pinned == value) return;
-        if (editor.ActiveArrangement?.ChordTemplates.Any(t => ReferenceEquals(t, row.Template)) != true) return;
-        history.Do(new SetTemplatePinnedAction(row.Template, value));
+        if (editor.ActiveArrangement is { } arrangement && GripPins.SetPinned(arrangement, row.Template, value) is { } action)
+            history.Do(action);
     }
 
     /// <summary>Pins every unpinned fingered shape in one undo step and says how many; the history change refreshes the tab.</summary>

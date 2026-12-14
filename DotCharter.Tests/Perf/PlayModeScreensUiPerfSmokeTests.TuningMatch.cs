@@ -44,7 +44,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             AssertLaidOut(view, "GetReadyExpectedTuningCaption");
             Capture(view, "getready-tuningmatch-on.png");
 
-            vm.SelectedFlowArrangement = vm.FlowArrangements[1];
+            vm.GetReady.SelectedFlowArrangement = vm.GetReady.FlowArrangements[1];
             view.UpdateLayout();
 
             Assert.False(toggle.IsEffectivelyEnabled, "Drop D against E standard cannot be shifted");

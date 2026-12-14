@@ -3,12 +3,12 @@
 // anything REPLACES the open project, the Open Recent (MRU) list, and
 // arrangement + vocal-track creation and deletion.
 using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Dialogs;
 using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Services.Editing.Maintenance;
-using DotCharter.Services.Import.Audio;
 using DotCharter.Services.Session;
 using DotCharter.Services.Plugins;
 using DotCharter.Tone.Diagnostics;
@@ -32,10 +32,17 @@ namespace DotCharter.UI.ViewModels.Shell;
 /// </summary>
 public sealed partial class ProjectMenuViewModel : ViewModelBase, IDisposable
 {
+    /// <summary>Copy structure fits the copied markers to each arrangement's notes (the menu's checkmark; kept in the app's settings).</summary>
+    [ObservableProperty] private bool _fitCopiedStructure;
+
+    partial void OnFitCopiedStructureChanged(bool value) => _config?.Update(c => c.FitCopiedStructure = value);
+
+    private readonly IConfigurationService? _config;
+
     private readonly IProjectSessionService _projectSession;
     private readonly ProjectState _projectState;
     private readonly ImportMenuViewModel _imports;
-    private readonly IChartMaintenanceService _chartMaintenance;
+    private readonly IChartGenerationMaintenance _chartMaintenance;
     private readonly IDialogs _hostedDialogs;
     private readonly IUiDispatcher _ui;
     private readonly IAppLogger _logger;
@@ -55,7 +62,7 @@ public sealed partial class ProjectMenuViewModel : ViewModelBase, IDisposable
         IProjectSessionService projectSession,
         ProjectState projectState,
         ImportMenuViewModel imports,
-        IChartMaintenanceService chartMaintenance,
+        IChartGenerationMaintenance chartMaintenance,
         IDialogs hostedDialogs,
         IUiDispatcher ui,
         IAppLogger logger,
@@ -65,8 +72,11 @@ public sealed partial class ProjectMenuViewModel : ViewModelBase, IDisposable
         IShellLauncher? shell = null,
         IExportTargetWriter? exportFiles = null,
         ReferencePitchOffer? referencePitchOffer = null,
-        IPackageFileOpener? packageOpener = null)
+        IPackageFileOpener? packageOpener = null,
+        IConfigurationService? config = null)
     {
+        _config = config;
+        _fitCopiedStructure = config?.LoadAppConfig().FitCopiedStructure ?? false;
         _packageOpener = packageOpener;
         _referencePitchOffer = referencePitchOffer;
         _projectSession = projectSession;
@@ -317,23 +327,7 @@ public sealed partial class ProjectMenuViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var path = await _fileStorage.OpenFilePickerAsync(
-            _localization["Picker_SelectAudioFile"],
-            new[]
-            {
-                new FilePickerFilter(_localization["Picker_AudioFiles"], AudioFileTypes.PickerPatterns),
-                FilePickerFilters.AllFiles
-            },
-            _projectSession.AppConfig.LastAudioDir);
-
-        if (string.IsNullOrEmpty(path))
-        {
-            _logger.Info(AppLogCategory.Audio, "Attach audio canceled at the file picker.");
-            return;
-        }
-
-        // A song tuned off A440 is offered its correction on the status rail; nothing changes without the click.
-        if (await _projectSession.AttachAudioAsync(path) && _referencePitchOffer != null) await _referencePitchOffer.OfferAsync();
+        await new AudioAttachFlow(_projectSession, _localization, _logger, _fileStorage, _referencePitchOffer).RunAsync();
     }
 
     [RelayCommand]
@@ -397,7 +391,7 @@ public sealed partial class ProjectMenuViewModel : ViewModelBase, IDisposable
     ///     not bring it back.
     /// </summary>
     [RelayCommand]
-    private void DeleteArrangement() => _chartMaintenance.DeleteActiveArrangement();
+    private void DeleteArrangement() => _projectState.Show(_chartMaintenance.DeleteActiveArrangement(), _localization);
 
     [RelayCommand]
     private void NewVocalTrack()
@@ -408,7 +402,7 @@ public sealed partial class ProjectMenuViewModel : ViewModelBase, IDisposable
 
     /// <summary>Undoable, for the same reason as <see cref="DeleteArrangement" />.</summary>
     [RelayCommand]
-    private void DeleteVocalTrack() => _chartMaintenance.DeleteActiveVocalTrack();
+    private void DeleteVocalTrack() => _projectState.Show(_chartMaintenance.DeleteActiveVocalTrack(), _localization);
 
     /// <summary>Opens a dialog nobody awaits; a fault is logged rather than lost.</summary>
     private void Launch(Func<Task> show, string what) => DialogLaunch.Run(_logger, show, what);

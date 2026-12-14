@@ -15,7 +15,7 @@ public partial class MainWindow
         if (change.Property != WindowStateProperty) return;
         // Fullscreen drops the full-bleed caption (ShellPresentation.ShowsWindowCaption).
         if (DataContext is ViewModels.Shell.MainWindowViewModel vm)
-            vm.IsWindowFullScreen = WindowState == WindowState.FullScreen;
+            vm.Chrome.IsWindowFullScreen = WindowState == WindowState.FullScreen;
         // Null only before InitializeComponent has built the chrome.
         WindowChrome?.ShowWindowState(WindowState);
     }

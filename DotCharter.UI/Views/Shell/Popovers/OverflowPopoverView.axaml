@@ -87,10 +87,10 @@
                           ColumnSpacing="{StaticResource FirePopoverGapTight}">
                         <Button Grid.Column="0" Theme="{StaticResource FirePopoverGridActionButton}" Classes="FirePopoverGridAction"
                                 Content="{localization:Loc Menu_ZoomOut}"
-                                Command="{Binding ZoomOutCommand}" />
+                                Command="{Binding EditCommands.ZoomOutCommand}" />
                         <Button Grid.Column="1" Theme="{StaticResource FirePopoverGridActionButton}" Classes="FirePopoverGridAction"
                                 Content="{localization:Loc Menu_ZoomIn}"
-                                Command="{Binding ZoomInCommand}" />
+                                Command="{Binding EditCommands.ZoomInCommand}" />
                     </Grid>
                 </StackPanel>
             </Border>

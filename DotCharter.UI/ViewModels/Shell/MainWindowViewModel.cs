@@ -1,13 +1,15 @@
 ﻿// The shell root: the injected services, the constructor that wires the whole
-// shell together, the child view models it exposes, top-level tab switching and
-// the Esc chain. Everything else lives in MainWindowViewModel.<Topic>.cs.
+// shell together and the child view models it exposes. Each other job is a
+// collaborator: top-level surfaces (Navigator), the Esc chain, the panel layout
+// (Panels), the window chrome (Chrome), the edit commands (EditCommands) and
+// playing a song (PlayLaunch).
 using DotCharter.Presentation.Contracts.Shell;
+using DotCharter.Presentation.Navigation;
 using DotCharter.Presentation.Shared;
 using DotCharter.Services.Diagnostics;
 using DotCharter.Tone.Diagnostics;
 using DotCharter.Tone.UI.ViewModels.Shell;
 using DotCharter.UI.ViewModels.CommandPalette;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.UI.Input;
 using DotCharter.UI.ViewModels.Application;
@@ -20,24 +22,14 @@ using DotCharter.Services.Session;
 
 namespace DotCharter.UI.ViewModels.Shell;
 
-public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcutCatalog
+public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcutCatalog, IShellDestinations
 {
-    private const int ChartEditorTabIndex = 0;
-    private const int SongBrowserTabIndex = 1;
-    private const int SettingsTabIndex = 2;
-    private const int PlayModeTabIndex = 3;
-    private const int HomeTabIndex = 4;
     private readonly IUiDispatcher _ui;
-    private readonly IChartMaintenanceService _chartMaintenance;
-    private readonly DotCharter.Services.Editing.Structure.IStructureGenerationService _structureGeneration;
-    private readonly IEventEditingService _eventEditing;
+    private readonly ChartMaintenanceSet _chartMaintenance;
     private readonly IGlobalEditingCoordinator _globalEditing;
     private readonly IHighwayEditingService _highwayEditing;
-    private readonly IChartPenService _pen;
     private readonly IAppLogger _logger;
     private readonly ILocalizationService _localization;
-
-    private readonly DotCharter.Presentation.Shared.SettingsSession _settings;
 
     /// <summary>The four file importers' doors; null only where a test builds the shell by hand.</summary>
 
@@ -47,26 +39,12 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
 
     private readonly IProjectSessionService _projectSession;
 
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsChartEditorVisible))]
-    [NotifyPropertyChangedFor(nameof(IsSongBrowserVisible))]
-    [NotifyPropertyChangedFor(nameof(IsSettingsVisible))]
-    [NotifyPropertyChangedFor(nameof(IsPlayModeVisible))]
-    [NotifyPropertyChangedFor(nameof(IsHomeVisible))]
-    [NotifyPropertyChangedFor(nameof(IsShellChromeVisible))]
-    [NotifyPropertyChangedFor(nameof(IsActivityRailVisible))]
-    [NotifyPropertyChangedFor(nameof(TitleBarRowHeight))]
-    [NotifyPropertyChangedFor(nameof(IsBackBarVisible))]
-    [NotifyPropertyChangedFor(nameof(IsWindowCaptionVisible))]
-    [NotifyPropertyChangedFor(nameof(Is3DPreviewActive))]
-    [NotifyPropertyChangedFor(nameof(IsToolbarVisible))]
-    private int _selectedMainTabIndex;
+    private readonly ShellEscapeChain _escape;
 
     public MainWindowViewModel(
         IAppLogger logger,
         IProjectSessionService projectSession,
-        IChartMaintenanceService chartMaintenance,
+        ChartMaintenanceSet chartMaintenance,
         DotCharter.Services.Editing.Structure.IStructureGenerationService structureGeneration,
         ProjectState projectState,
         TransportViewModel transport,
@@ -101,7 +79,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
         DotCharter.Services.Gameplay.Profiles.IPlayerProfileService? playerProfiles = null)
     {
         _recovery = recovery;
-        _settings = settingsSession ?? new DotCharter.Presentation.Shared.SettingsSession();
+        var settings = settingsSession ?? new DotCharter.Presentation.Shared.SettingsSession();
+        Navigator = new ShellNavigator(settings);
         _logger = logger;
         // The shell's own words come from its status rail's localization rather
         // than a parameter of their own: the shell is over its dependency budget
@@ -111,13 +90,15 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
         _ui = ui;
         _projectSession = projectSession;
         _chartMaintenance = chartMaintenance;
-        _structureGeneration = structureGeneration;
         _globalEditing = globalEditing;
         _highwayEditing = highwayEditing;
-        _eventEditing = eventEditing;
-        _pen = pen;
         StemMixer = stemMixer;
         StatusBar = statusBar;
+        Chrome = new ShellChromeState(() => Navigator.CurrentSurface, () => IsRunPresenting, Navigator.Show);
+        Chrome.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ShellChromeState.ShellContext)) toneRig.SyncRigCloseButton();
+        };
 
         ProjectState = projectState;
         Transport = transport;
@@ -127,6 +108,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
         SongBrowser = songBrowser;
         SheetMusicPane = sheetMusicPane;
         PhraseCatalog = phraseCatalog;
+        SongSummary = new EditorSongSummary(projectState, _localization);
         ProjectState.PropertyChanged += (_, e) =>
         {
             // Forward the ORIGINAL args object: ProjectState raises its 60 Hz
@@ -136,13 +118,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
             OnPropertyChanged(e);
             if (e.PropertyName is nameof(ProjectState.ActiveArrangement) or nameof(ProjectState.ActiveProject))
                 OnActiveChartChanged();
-            if (e.PropertyName is nameof(ProjectState.TotalAudioLengthMs)
-                or nameof(ProjectState.ActiveProject) or nameof(ProjectState.ActiveArrangement)
-                or nameof(ProjectState.Beats) or nameof(ProjectState.CurrentProjectPath))
-            {
-                OnPropertyChanged(nameof(IsEditorLaunchCardVisible));
-                OnPropertyChanged(nameof(SongMapFacts));
-            }
         };
         // Title-bar dirty marker: the session derives dirty from the undo
         // history, so this fires on the UI thread (edits are UI-driven).
@@ -154,6 +129,10 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
         {
             if (e.PropertyName == nameof(StatusBar.ProjectName)) OnPropertyChanged(nameof(WindowTitle));
         };
+        // The Lock beat map checkmark: an applied proposal (lockBeatMap) or its undo changes the flag through the history.
+        TempoMap = new(chartMaintenance.Tempo, projectState, _localization);
+        ChordTools = new(chartMaintenance.Chords, projectState, _localization);
+        chartEditor.HistoryChanged += TempoMap.RefreshBeatMapLock;
         _projectSession.ProjectDirtyChanged += () =>
         {
             OnPropertyChanged(nameof(WindowTitle));
@@ -163,26 +142,16 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
         // The status rail's chips show the CURRENT chart's lint issues and ride the inspector's own
         // 150 ms cadence (IssueSummary, re-announced by each debounced RecomputeIssues). They open the
         // Issues tab (IssuesDoors: Findings; the quality report and the EOF export's Show open their own sections).
-        var issuesDoors = new IssuesDoors(Inspector, () => (SelectedMainTabIndex, IsInspectorVisible) = (ChartEditorTabIndex, true));
+        var issuesDoors = new IssuesDoors(Inspector, ShowInspectorOnChart);
         StatusBar.OpenChartIssues = issuesDoors.Findings;
 
-        TabMenu = new(this);
 
         Inspector.Issues.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName != nameof(Editor.Inspector.InspectorIssuesViewModel.IssueSummary)) return;
-            var important = 0;
-            var warnings = 0;
-            foreach (var issue in Inspector.Issues.Items)
-            {
-                if (issue.Severity == ArrangementIssueSeverity.Important) important++;
-                else warnings++;
-            }
-
-            StatusBar.SetChartIssueCounts(important, warnings);
+            if (e.PropertyName == nameof(Editor.Inspector.InspectorIssuesViewModel.IssueSummary)) ShowChartIssueCounts();
         };
 
-        SongBrowser.SongLoaded += () => SelectedMainTabIndex = ChartEditorTabIndex;
+        SongBrowser.SongLoaded += () => Navigator.Show(ShellDestination.Chart);
         PlayMode = playMode;
         StemSeparation = stemSeparation;
         StemSeparation.StemsApplied += OnStemsApplied;
@@ -192,84 +161,49 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
         Export = export;
         Project = project;
         Project.ProjectOpened += OnProjectOpened;
+        EditCommands = new EditorCommands(
+            new EditorCommandServices(chartMaintenance, structureGeneration, globalEditing, eventEditing, _localization, logger),
+            new EditorCommandSurfaces(projectState, chartEditor, transport, shellDialogs, imports, project),
+            AdjustSelectionLength);
         ShellDialogs = shellDialogs;
         ShellDialogs.ShowChartIssues = issuesDoors.Project;
-        ToneRig.ShellChromeVisibleSource = () => IsShellChromeVisible;
-        ToneRig.OpenSettingsRequested += OpenSettings;
+        ToneRig.ShellChromeVisibleSource = () => Chrome.IsShellChromeVisible;
+        ToneRig.OpenSettingsRequested += Navigator.OpenSettings;
         Help.CommandUsageIds = () => CommandCatalog.Build(this, _localization).Select(c => c.UsageId);
-        PlayMode.ExitToEditorRequested += ShowEditor;
-        // Start's button, Esc on Song Select and the pause menu's Home all
-        // land on Home, which took the retired Play Mode menu's place.
-        PlayMode.HomeRequested += () =>
-        {
-            IsGameplayPresentation = false;
-            SelectedMainTabIndex = HomeTabIndex;
-        };
-        // Gameplay runs in the editor surface but presented Rocksmith-style:
-        // highway + HUD only, all charting chrome collapsed until results.
-        PlayMode.ShowEditorSurfaceRequested += () =>
-        {
-            SelectedMainTabIndex = ChartEditorTabIndex;
-            IsGameplayPresentation = true;
-        };
-        PlayMode.ShowPlayModeSurfaceRequested += () =>
-        {
-            IsGameplayPresentation = false;
-            SelectedMainTabIndex = PlayModeTabIndex;
-        };
-        PlayMode.RiffRepeaterRequested += () => ShowPracticeToolsInGameplay = true;
-        // Pause: swap to the Play Mode surface WITHOUT restoring the chrome (the pause menu floats over the backdrop).
-        PlayMode.ShowPauseSurfaceRequested += () => SelectedMainTabIndex = PlayModeTabIndex;
-        PlayMode.OpenSettingsRequested += () => SelectedMainTabIndex = SettingsTabIndex;
-        // Get Ready's "T TUNER" hint. The dialog is the shell's, so the screen
-        // asks rather than reaching across — the same shape as the stem-
-        // separation request below.
-        PlayMode.TunerRequested += () => ShellDialogs.OpenTunerCommand.Execute(null);
-        // Observed (not fire-and-forget): a faulted separation surfaced only
-        // via UnobservedTaskException made the Play Mode button appear dead.
-        PlayMode.StemSeparationRequested += async () =>
-        {
-            try
-            {
-                await RunStemSeparationForPlayMode();
-            }
-            catch (Exception ex)
-            {
-                _logger.Error(AppLogCategory.Audio, "Play Mode stem separation failed", ex);
-            }
-        };
-        LivePlay.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName != nameof(LivePlayViewModel.IsActive)) return;
-            // Run over: the riff-repeater strip doesn't leak into the next one.
-            if (!LivePlay.IsActive) ShowPracticeToolsInGameplay = false;
-            OnPropertyChanged(nameof(IsPracticeStripVisible));
-        };
-        // Speed ladder steps go through the transport so its speed slider,
-        // the engine and the practice session stay one value.
-        LivePlay.PlaybackSpeedChangeRequested += speed => Transport.PlaybackSpeed = speed;
         PlaybackCoordinator = playbackCoordinator;
         KeybindHandler = keybindHandler;
         MultiTrackOverlay = multiTrackOverlay;
         Dialogs = dialogs;
 
-        _settings.PropertyChanged += OnSettingsSessionChanged;
+        WireNavigator();
 
         // View ▸ Reset Layout (also in the command palette) discards a
         // hand-tuned layout — splitters, every floated pane, both pop-out
         // windows and the persisted DockLayout — on one click, with no undo.
         // A menu verb takes the app-wide modal prompt; see ConfirmLayoutResetAsync.
-        ConfirmLayoutResetAsync = () => Dialogs.Message.ShowAsync(
-            _localization["ResetLayout_ConfirmTitle"],
-            _localization["ResetLayout_ConfirmMessage"],
-            MessageDialogKind.Warning,
-            confirmation: true);
-
         _projectSession.Initialize();
-        // Restore the persisted minimap preference. AFTER Initialize, which is
-        // what loads the config; assigning it here also means the setter's own
-        // "value unchanged ⇒ no write" check makes this a no-op on disk.
-        IsMinimapVisible = AppConfig.ShowMinimap;
+        // The layout restores the persisted minimap and side-inspector preferences,
+        // so it is built AFTER Initialize, which is what loads the config.
+        Panels = new EditorPanelLayout(
+            new EditorPanelInputs(() => AppConfig, SaveAppConfig, () => IsChartEditorVisible, () => LivePlay.IsActive),
+            OnGameplayPresentationChanged, tab => Inspector.SelectedTabIndex = tab, PhraseCatalog.RequestFocusSearch)
+        {
+            ConfirmLayoutResetAsync = () => Dialogs.Message.ShowAsync(
+                _localization["ResetLayout_ConfirmTitle"],
+                _localization["ResetLayout_ConfirmMessage"],
+                MessageDialogKind.Warning,
+                confirmation: true)
+        };
+        Inspector.SoundV2.FollowDock(Panels.SideInspector);
+        PlayLaunch = new PlayModeLaunch(Navigator, playMode.Run,
+            new PlayModeLaunchSteps(playMode.LaunchScreen.OpenSongAsync, stemSeparation.SeparateStemsAsync,
+                playMode.GetReady.RefreshStemAvailability, EndLiveRun),
+            Panels, logger);
+        _escape = new ShellEscapeChain(
+            new ShellEscapeLayers(Dialogs, settings, toneRig, playMode, shellDialogs, pen, chartEditor),
+            Navigator, Panels, logger);
+        TabMenu = new(this);
+        WirePlayModeRequests();
         // Crash recovery: leftover autosave snapshots mean the previous
         // session died mid-edit. Checked at background priority so it runs
         // after the startup project reload (queued above by Initialize) has
@@ -300,13 +234,73 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
         switch (StartupRouting.SurfaceFor(AppConfig, playerProfiles?.Profiles.Count ?? 1))
         {
             case StartupSurface.Start:
-                SelectedMainTabIndex = PlayModeTabIndex;
+                Navigator.Show(ShellDestination.Play);
                 break;
             case StartupSurface.Home:
-                ShellContext = ShellContext.Playing;
-                SelectedMainTabIndex = HomeTabIndex;
+                Chrome.ShellContext = ShellContext.Playing;
+                Navigator.Show(ShellDestination.Home);
                 break;
         }
+    }
+
+    /// <summary>Play Mode's and a run's requests for another surface, the pause, the tuner and the backing-track stems.</summary>
+    private void WirePlayModeRequests()
+    {
+        PlayMode.ExitToEditorRequested += PlayLaunch.ShowEditor;
+        // Start's button, Esc on Song Select and the pause menu's Home all
+        // land on Home, which took the retired Play Mode menu's place.
+        PlayMode.HomeRequested += PlayLaunch.GoHome;
+        PlayMode.ShowEditorSurfaceRequested += PlayLaunch.ShowEditorSurface;
+        PlayMode.ShowPlayModeSurfaceRequested += PlayLaunch.ShowPlayModeSurface;
+        PlayMode.RiffRepeaterRequested += () => Panels.ShowPracticeToolsInGameplay = true;
+        PlayMode.ShowPauseSurfaceRequested += PlayLaunch.ShowPauseSurface;
+        PlayMode.OpenSettingsRequested += Navigator.OpenSettings;
+        // Get Ready's "T TUNER" hint. The dialog is the shell's, so the screen
+        // asks rather than reaching across — the same shape as the stem-
+        // separation request below.
+        PlayMode.GetReady.TunerRequested += () => ShellDialogs.OpenTunerCommand.Execute(null);
+        PlayMode.GetReady.StemSeparationRequested += PlayLaunch.OnStemSeparationRequested;
+        LivePlay.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(LivePlayViewModel.IsActive)) return;
+            // Run over: the riff-repeater strip doesn't leak into the next one.
+            Panels.OnLivePlayActiveChanged();
+        };
+        // Speed ladder steps go through the transport so its speed slider,
+        // the engine and the practice session stay one value.
+        LivePlay.PlaybackSpeedChangeRequested += speed => Transport.PlaybackSpeed = speed;
+    }
+
+    /// <summary>The navigator's switches reach the shell's surfaces, and its flags reach the window's bindings.</summary>
+    private void WireNavigator()
+    {
+        Navigator.SurfaceChanged += OnSurfaceChanged;
+        Navigator.SettingsClosed += OnSettingsClosed;
+        Navigator.LibraryReopened += () => _ = SongBrowser.Activate();
+        Navigator.PropertyChanged += (_, e) => OnPropertyChanged(
+            e.PropertyName == nameof(ShellNavigator.SelectedTabIndex) ? nameof(SelectedMainTabIndex) : e.PropertyName);
+    }
+
+    /// <summary>The status rail's chips: the current chart's lint issues, important ones apart.</summary>
+    private void ShowChartIssueCounts()
+    {
+        var important = 0;
+        var warnings = 0;
+        foreach (var issue in Inspector.Issues.Items)
+        {
+            if (issue.Severity == ArrangementIssueSeverity.Important) important++;
+            else warnings++;
+        }
+
+        StatusBar.SetChartIssueCounts(important, warnings);
+    }
+
+    private bool IsRunPresenting => Panels.IsGameplayPresentation;
+
+    private void ShowInspectorOnChart()
+    {
+        Navigator.Show(ShellDestination.Chart);
+        Panels.IsInspectorVisible = true;
     }
 
     public StemMixerViewModel StemMixer { get; }
@@ -317,9 +311,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
     /// <summary>The named phrase catalog pane (EOF's fret catalog).</summary>
     public PhraseCatalogViewModel PhraseCatalog { get; }
 
-    public StringOrderToggle StringOrder => _stringOrder ??= new StringOrderToggle(ProjectState, _projectSession);
+    public DotCharter.Presentation.Screens.Editor.StringOrderToggle StringOrder => _stringOrder ??= new(ProjectState, _projectSession);
 
-    private StringOrderToggle? _stringOrder;
+    private DotCharter.Presentation.Screens.Editor.StringOrderToggle? _stringOrder;
 
     // Seams for view code-behind that cannot take constructor injection
     // (views are created from XAML): timeline input glue and input logging
@@ -352,31 +346,105 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
     internal IGlobalEditingCoordinator GlobalEditing => _globalEditing;
     /// <summary>The taskbar and alt-tab caption: the song, then the app, as the status
     /// rail names it (not the arrangement, which read "DotCharter - Combo").</summary>
-    public string WindowTitle => ComposeWindowTitle(StatusBar.ProjectName, _projectSession.IsProjectDirty);
+    public string WindowTitle => WindowTitleComposer.Compose(StatusBar.ProjectName, _projectSession.IsProjectDirty);
 
-    /// <summary>Trailing asterisk = unsaved changes (the standard desktop marker).</summary>
-    internal static string ComposeWindowTitle(string projectName, bool dirty)
+    /// <summary>The empty editor's launch card and the song map's caption.</summary>
+    public EditorSongSummary SongSummary { get; }
+
+    /// <summary>The editor's panes: which are up, where the Inspector sits, and the gameplay presentation.</summary>
+    public EditorPanelLayout Panels { get; }
+
+    /// <summary>The window's chrome: title bar and rail, back bar, caption and the top row's height.</summary>
+    public ShellChromeState Chrome { get; }
+
+    /// <summary>The Edit and Tools menus' chart verbs, their keybinds and their palette entries.</summary>
+    public EditorCommands EditCommands { get; }
+
+    public SelectionEditsViewModel SelectionEdits => ShellDialogs.SelectionEdits;
+
+    /// <summary>Why a selection-dependent editing verb is unavailable: menu tooltips, palette subtitles, blocked-key message.</summary>
+    public EditingAvailability EditingAvailability => _editingAvailability ??=
+        new EditingAvailability(ChartEditor.Selection, ProjectState, _localization);
+
+    private EditingAvailability? _editingAvailability;
+    private FhpGenerationViewModel? _fhpGeneration;
+
+    /// <summary>The FHP generators (menu and palette).</summary>
+    public FhpGenerationViewModel FhpGeneration => _fhpGeneration ??= new(_chartMaintenance.Generation, EditingAvailability, ProjectState, _localization);
+    private TimeNudgeViewModel? _timeNudge;
+
+    /// <summary>Nudging the selection earlier or later in time: the menu, the palette and the keys.</summary>
+    public TimeNudgeViewModel TimeNudge => _timeNudge ??= new TimeNudgeViewModel(
+        _highwayEditing, ChartEditor.Selection, Transport, ProjectState, _localization);
+
+    // Increase / Decrease length: the target is chosen by TimelineWheelAdjuster.ApplyToSelection
+    // (selected sounds, then hand shapes, then the lyric).
+    private TimelineWheelAdjuster? _lengthAdjuster;
+
+    private bool AdjustSelectionLength(int deltaSteps)
     {
-        var mark = dirty ? "*" : string.Empty;
-        return projectName.Length > 0 ? $"{projectName}{mark} — DotCharter" : $"DotCharter{mark}";
+        _lengthAdjuster ??= InteractionFactory.CreateWheelAdjuster();
+        return _lengthAdjuster.ApplyToSelection(this, deltaSteps) == WheelAdjustmentResult.Changed;
     }
+
+    /// <summary>A run starts or ends presenting: the highway takes Play Mode's String order, and a run is Playing.</summary>
+    private void OnGameplayPresentationChanged(bool value)
+    {
+        ProjectState.GameplayPresentation = value;
+        if (value) Chrome.ShellContext = ShellContext.Playing;
+        ToneRig.SyncRigCloseButton();
+        Chrome.Refresh();
+    }
+    /// <summary>The Tempo map menu's beat verbs and the Lock beat map checkmark.</summary>
+    public DotCharter.Presentation.Screens.Editor.TempoMapToolsViewModel TempoMap { get; }
+
+    /// <summary>The chord verbs of the Edit, Tools and Arrangement menus, the keys and the palette.</summary>
+    public DotCharter.Presentation.Screens.Editor.ChordToolsViewModel ChordTools { get; }
+
+    // IShellDestinations: Presentation's navigation seam, routed through the navigator.
+    private void OnProjectOpened() => PlayLaunch.ShowEditorForProjectOpen();
+
+    public void Go(ShellDestination destination)
+    {
+        // Home's Play opens the song library: Start is behind Home, not ahead of it.
+        if (destination == ShellDestination.Play && PlayMode.IsStartScreen)
+            PlayMode.LaunchScreen.OpenSongSelectCommand.Execute(null);
+
+        Navigator.Show(destination);
+    }
+
+    public void OpenRig() => ToneRig.IsPedalboardOpen = true;
+
+    public Task PlaySongAsync(string songKey, string arrangementName) => PlayLaunch.PlaySongAsync(songKey, arrangementName);
+
+    public void OpenCommandPalette() => CommandPalette.Open();
+
     public string ActiveArrangementName => ChartEditor.ActiveArrangement?.Name ?? "—";
 
-    private void OnActiveChartChanged()
-    {
-        OnPropertyChanged(nameof(ActiveArrangementName));
-        OnPropertyChanged(nameof(IsBeatMapLocked));
-    }
+    private void OnActiveChartChanged() => OnPropertyChanged(nameof(ActiveArrangementName));
     public SongBrowserViewModel SongBrowser { get; }
     public AudioPlaybackCoordinator PlaybackCoordinator { get; }
     public ChartKeybindHandler KeybindHandler { get; }
     public MultiTrackOverlayViewModel MultiTrackOverlay { get; }
     public IAppDialogService Dialogs { get; }
-    public bool IsChartEditorVisible => SelectedMainTabIndex == ChartEditorTabIndex;
-    public bool IsSongBrowserVisible => SelectedMainTabIndex == SongBrowserTabIndex;
-    public bool IsSettingsVisible => SelectedMainTabIndex == SettingsTabIndex;
-    public bool IsPlayModeVisible => SelectedMainTabIndex == PlayModeTabIndex;
-    public bool IsHomeVisible => SelectedMainTabIndex == HomeTabIndex;
+
+    /// <summary>The top-level surface; the six members below forward it for the window's bindings.</summary>
+    public ShellNavigator Navigator { get; }
+
+    public int SelectedMainTabIndex
+    {
+        get => Navigator.SelectedTabIndex;
+        set => Navigator.SelectedTabIndex = value;
+    }
+
+    public bool IsChartEditorVisible => Navigator.IsChartEditorVisible;
+    public bool IsSongBrowserVisible => Navigator.IsSongBrowserVisible;
+    public bool IsSettingsVisible => Navigator.IsSettingsVisible;
+    public bool IsPlayModeVisible => Navigator.IsPlayModeVisible;
+    public bool IsHomeVisible => Navigator.IsHomeVisible;
+
+    /// <summary>Playing a song: Play Mode's surfaces, the backing-track stems and the HUD's pause and end.</summary>
+    public PlayModeLaunch PlayLaunch { get; }
 
     public PlayModeViewModel PlayMode { get; }
 
@@ -410,18 +478,10 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
     /// <summary>Raised by <see cref="ExitApplication" />; MainWindow answers it
     /// with <c>Close()</c> so File ▸ Exit runs the SAME path as the caption
     /// button — the unsaved-changes gate in <c>OnClosing</c> included. Never
-    /// call <c>App.TerminateNow</c> from here: that skips the gate.</summary>
+    /// call <c>AppShutdown.TerminateNow</c> from here: that skips the gate.</summary>
     public event Action? ExitRequested;
 
-    /// <summary>Pre-play "backing track" setup: run the normal stem
-    /// separation, then tell Play Mode stems are available for muting.</summary>
-    private async Task RunStemSeparationForPlayMode()
-    {
-        await StemSeparation.SeparateStemsAsync();
-        PlayMode.RefreshStemAvailability();
-    }
-
-    private void OnStemsApplied() => IsStemMixerVisible = true;
+    private void OnStemsApplied() => Panels.IsStemMixerVisible = true;
 
     /// <summary>The Ctrl+Shift+P command palette. Its catalogue is rebuilt from
     /// this shell each time it opens (see <see cref="ViewModels.CommandPalette.CommandCatalog" />), so the
@@ -436,9 +496,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
 
     public void Dispose()
     {
-        _settings.PropertyChanged -= OnSettingsSessionChanged;
+        Navigator.Dispose();
         StemSeparation.StemsApplied -= OnStemsApplied;
-        ToneRig.OpenSettingsRequested -= OpenSettings;
+        ToneRig.OpenSettingsRequested -= Navigator.OpenSettings;
         Project.ProjectOpened -= OnProjectOpened;
         ToneRig.Dispose();
         Project.Dispose();
@@ -446,115 +506,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
         GC.SuppressFinalize(this);
     }
 
-    public void HandleEscapeKey()
-    {
-        // Settings is hosted as an embedded "tab" rather than a true modal
-        // dialog, so we deliberately skip it here — Esc inside Settings would
-        // otherwise close the whole panel and surprise the user (it's also
-        // very easy to fat-finger Esc while editing keybinds). Users can
-        // leave Settings via the side-rail or the Close button.
-        if (Dialogs.CloseTopDialog() is { } closed)
-        {
-            _logger.Info(AppLogCategory.Input, $"Escape pressed; closing dialog {closed}.");
-        }
-        else if (_settings.IsOpen)
-        {
-            _logger.Trace(AppLogCategory.Input, "Escape pressed inside Settings; ignored.");
-        }
-        else if (ToneRig.IsPedalboardOpen && ToneRig.Pedalboard?.Browser.IsDeleteConfirmOpen == true)
-        {
-            // The tone-delete confirmation is the other modal on the rig: Esc
-            // keeps the tone and closes it, like its Cancel.
-            _logger.Info(AppLogCategory.Input, "Escape pressed; cancelling the tone delete confirmation.");
-            ToneRig.Pedalboard.Browser.CancelDelete();
-        }
-        else if (ToneRig.IsPedalboardOpen && ToneRig.Pedalboard?.Browser.IsSaveDialogOpen == true)
-        {
-            // The "save as new" modal sits ON TOP of the pedalboard — Esc closes
-            // that first; only a second Esc dismisses the whole overlay.
-            _logger.Info(AppLogCategory.Input, "Escape pressed; cancelling the pedalboard save dialog.");
-            ToneRig.Pedalboard.Browser.IsSaveDialogOpen = false;
-        }
-        else if (ToneRig.IsPedalboardOpen && ToneRig.Pedalboard?.IsBrowserOpen == true)
-        {
-            // …and the TONE BROWSER drawer is the layer between them: it opens
-            // over the board, and the save modal opens over IT. This rung was
-            // missing HERE and present in `PlayModeViewModel.TryCloseOverlay`,
-            // over the SAME `PedalboardViewModel` singleton — so browsing tones
-            // in the chart editor and pressing Esc threw away the whole rig
-            // overlay, while the identical gesture in Play Mode closed only the
-            // drawer. Esc walks the three down in the order they were stacked,
-            // in both hosts.
-            _logger.Info(AppLogCategory.Input, "Escape pressed; closing the editor tone browser drawer.");
-            ToneRig.Pedalboard.IsBrowserOpen = false;
-        }
-        else if (ToneRig.IsPedalboardOpen)
-        {
-            // The editor's tone-rig pedalboard overlay is the topmost editor
-            // surface — Esc dismisses it before falling through to clearing the
-            // chart selection.
-            _logger.Info(AppLogCategory.Input, "Escape pressed; closing the editor pedalboard overlay.");
-            ToneRig.IsPedalboardOpen = false;
-        }
-        else if (PlayMode.TryCloseOverlay())
-        {
-            // A Play Mode overlay (Amp/FX, gameplay settings, planner)
-            // was open — Esc dismisses it before falling through to pause or
-            // back-navigation (matters most for Amp/FX opened over the pause
-            // menu, where Esc would otherwise resume the run underneath it).
-            _logger.Info(AppLogCategory.Input, "Escape pressed; closing Play Mode overlay.");
-        }
-        else if (IsGameplayPresentation || PlayMode.IsPausedScreen || PlayMode.IsFailedScreen)
-        {
-            // Esc during a game run = Rocksmith-style pause menu; Esc on the
-            // pause menu = resume; Esc on the fail-out overlay = quit (the run
-            // is already over — NavigateBack owns that route).
-            _logger.Info(AppLogCategory.Input, "Escape pressed during gameplay; toggling pause.");
-            if (PlayMode.IsFailedScreen) PlayMode.NavigateBack();
-            else if (PlayMode.IsPausedScreen) PlayMode.ResumeGameplayCommand.Execute(null);
-            else PlayMode.PauseGameplay();
-        }
-        // Esc on the LAUNCH screen does not quit the application: Esc
-        // is the key you press to back out of things, and having the one screen
-        // where nothing is open answer it by closing the program turns a reflex
-        // into a way to lose your place. Quitting stays on the window's own
-        // close button and File → Exit, both of which run the
-        // unsaved-changes prompt. The footer prints no hint for it — a printed
-        // shortcut that does nothing is worse than no shortcut.
-        else if (IsHomeVisible)
-        {
-            // Home sits one step past Play Mode's Start screen; Esc goes back to it.
-            _logger.Info(AppLogCategory.Input, "Escape pressed on Home; back to the Start screen.");
-            PlayMode.CurrentScreen = PlayModeScreen.Start;
-            SelectedMainTabIndex = PlayModeTabIndex;
-        }
-        else if (IsPlayModeVisible)
-        {
-            // Inside Play Mode, Esc walks one screen back.
-            _logger.Info(AppLogCategory.Input, "Escape pressed in Play Mode; navigating back.");
-            PlayMode.NavigateBack();
-        }
-        else if (ShellDialogs.InlineEdit.Lyric.IsOpen)
-        {
-            ShellDialogs.InlineEdit.Lyric.Cancel();
-        }
-        else if (_pen.RevertPendingEntry())
-        {
-            // The keyboard pen has an in-progress fret entry — Esc reverts it
-            // (audit 03 §6.3 step 3: the commit is implicit, Esc is the undo of
-            // the digits you just typed). Sits directly ahead of "clear the
-            // selection" because reverting must not also drop the target you
-            // were typing onto. RevertPendingEntry claims the key ONLY when it
-            // actually reverted, so with no entry pending this branch is
-            // invisible and Esc behaves exactly as it always has.
-            _logger.Info(AppLogCategory.Input, "Escape pressed; reverted the pen's in-progress fret entry.");
-        }
-        else
-        {
-            _logger.Info(AppLogCategory.Input, "Escape pressed; clearing chart selections.");
-            ChartEditor.Selection.ClearSelections();
-        }
-    }
+    /// <summary>The Esc key everywhere in the window; see <see cref="ShellEscapeChain" />.</summary>
+    public void HandleEscapeKey() => _escape.HandleEscapeKey();
 
     public void LoadAppConfig() => _projectSession.LoadAppConfig();
 
@@ -570,31 +523,25 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
 
     public string[] GetTuningNames(int stringCount, int[] offsets) => TuningUtilities.GetTuningNames(stringCount, offsets);
 
-    partial void OnSelectedMainTabIndexChanged(int value)
+    private void OnSurfaceChanged(ShellDestination surface)
     {
-        TrackShellContext(value);
-        StatusBar.IsEditorSurface = value == ChartEditorTabIndex;
+        var value = ShellTabs.TabOf(surface);
+        Chrome.TrackSurface();
+        ToneRig.SyncRigCloseButton();
+        Panels.OnSurfaceChanged();
+        StatusBar.IsEditorSurface = value == ShellTabs.Chart;
 
         // The tone preview belongs to the chart editor; a chart synth that is still
         // on takes the chart's tones back when the editor is.
-        if (value != ChartEditorTabIndex) ToneRig.StopTonePreviewOutsideTheEditor();
+        if (value != ShellTabs.Chart) ToneRig.StopTonePreviewOutsideTheEditor();
         else ToneRig.ResumeTonePreviewInTheEditor();
 
-        // Leaving the Settings tab reverts the page's unsaved edits; the
-        // settings shell posts that work so the destination view paints first.
-        if (value != SettingsTabIndex) _settings.IsOpen = false;
-
-        if (value == SongBrowserTabIndex)
+        // The navigator opens and closes the settings session after this
+        // (ShellNavigator.OnSelectedTabIndexChanged).
+        if (value == ShellTabs.Library)
         {
             // Defer scan/config-load so the visibility flip paints first.
             _ui.Post(() => _ = SongBrowser.Activate());
-        }
-        else if (value == SettingsTabIndex)
-        {
-            // The settings shell loads every tab on the next dispatcher frame
-            // (it probes audio devices and re-reads the JSON config), so the
-            // page appears without the freeze.
-            _settings.IsOpen = true;
         }
 
         // Leaving the chart editor - for the game shell (menu / song select), the
@@ -613,23 +560,16 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
         // engine was mid-open, paid on the UI thread before the window exists.
         // Pausing a transport that was never started is a no-op by definition,
         // so the guard costs nothing and skips the whole native round-trip.
-        if (value != ChartEditorTabIndex && !LivePlay.IsActive && Transport.IsPlaying)
+        if (value != ShellTabs.Chart && !LivePlay.IsActive && Transport.IsPlaying)
             Transport.PauseCommand.Execute(null);
     }
 
-    private void OnSettingsSessionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    /// <summary>Settings closed from inside: the inspector rereads what the page may have changed.</summary>
+    private void OnSettingsClosed()
     {
-        if (e.PropertyName is not (null or "" or nameof(DotCharter.Presentation.Shared.SettingsSession.IsOpen))) return;
-        if (!_settings.IsOpen && SelectedMainTabIndex == SettingsTabIndex)
-        {
-            Inspector.Queue.MarkStale();
-            if (Inspector.IsSoundTabSelected) Inspector.Queue.EnsureCurrent();
-            SelectedMainTabIndex = ChartEditorTabIndex;
-        }
+        Inspector.Queue.MarkStale();
+        if (Inspector.IsSoundTabSelected) Inspector.Queue.EnsureCurrent();
     }
-
-    [RelayCommand]
-    private void OpenSettings() => SelectedMainTabIndex = SettingsTabIndex;
 
     // `ShowChartEditorCommand` is DELETED (0.58). Its two siblings above and
     // below ARE bound (File menu entries); this one never was, because the editor
@@ -643,36 +583,11 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable, IShortcut
     [RelayCommand]
     private void ExitApplication() => ExitRequested?.Invoke();
 
-    [RelayCommand]
-    private void OpenPlayMode() => SelectedMainTabIndex = PlayModeTabIndex;
-
-    /// <summary>HUD pause button: same as Esc during gameplay.</summary>
-    [RelayCommand]
-    private void PauseGameplayRun()
+    /// <summary>The end of a run the HUD asks for: the live run stops, then the transport.</summary>
+    private void EndLiveRun()
     {
-        if (!IsGameplayPresentation) return;
-        PlayMode.PauseGameplay();
-    }
-
-    /// <summary>HUD "end run" button: straight to the results.</summary>
-    [RelayCommand]
-    private void EndGameplayRun()
-    {
-        if (!IsGameplayPresentation) return;
         LivePlay.IsActive = false;
         Transport.StopCommand.Execute(null);
-    }
-
-    [RelayCommand]
-    private void OpenSongBrowser()
-    {
-        if (SelectedMainTabIndex == SongBrowserTabIndex)
-        {
-            _ = SongBrowser.Activate();
-            return;
-        }
-
-        SelectedMainTabIndex = SongBrowserTabIndex;
     }
 
     // There is no `RequestApplicationExit`: a seam like that would be DEAD but

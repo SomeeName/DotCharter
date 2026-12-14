@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace DotCharter.Tests.Infrastructure;
@@ -52,14 +50,11 @@ public sealed class PersonalDataLintTests
         var scanned = 0;
         foreach (var relative in tracked)
         {
-            var path = Path.Combine(root, relative);
-            if (!File.Exists(path)) continue; // the submodule gitlink, or a file deleted in the work tree
-
-            var bytes = File.ReadAllBytes(path);
-            if (IsBinary(bytes)) continue;
+            var text = RepoSnapshot.Text(relative); // null: the submodule gitlink, a file deleted in the work tree, or binary
+            if (text is null) continue;
 
             scanned++;
-            var lines = Encoding.UTF8.GetString(bytes).Split('\n');
+            var lines = text.Split('\n');
             for (var i = 0; i < lines.Length; i++)
             {
                 if (Patterns.Any(p => p.IsMatch(lines[i])))
@@ -110,17 +105,8 @@ public sealed class PersonalDataLintTests
 
     private static string Join(params string[] parts) => string.Concat(parts);
 
-    internal static bool IsBinary(byte[] bytes) => bytes.AsSpan(0, Math.Min(bytes.Length, 8192)).Contains((byte)0);
+    internal static bool IsBinary(byte[] bytes) => RepoSnapshot.IsBinary(bytes);
 
-    internal static List<string> TrackedFiles(string root)
-    {
-        var start = new ProcessStartInfo("git", "ls-files -z")
-        {
-            WorkingDirectory = root,
-            StandardOutputEncoding = Encoding.UTF8
-        };
-        var git = BoundedProcess.Run(start, TimeSpan.FromMinutes(2), "git ls-files");
-        Assert.True(git.ExitCode == 0, $"git ls-files failed ({git.ExitCode}): {git.StandardError}");
-        return [.. git.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries)];
-    }
+    /// <summary>The tracked files of the shared <see cref="RepoSnapshot" /> (one <c>git ls-files</c> per process).</summary>
+    internal static List<string> TrackedFiles(string root) => [.. RepoSnapshot.TrackedFiles];
 }

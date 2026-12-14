@@ -68,56 +68,24 @@ public class EventEditingService : IEventEditingService
             return false;
         }
 
-        var existing = _scope.EventPoints.FirstOrDefault(ep => ep.Position.Equals(position));
-        if (existing != null)
+        // SectionMarkerEdits.Stamp replaces a marker there rather than editing it in place: an EventPoint
+        // is captured by reference in history, so editing one behind the undo stack's back leaves a
+        // node that cannot restore what it replaced. A chart-steps proposal stamps through it too.
+        if (SectionMarkerEdits.Stamp(_scope.EventPoints, position, LastSection, LastPhrase) is not { } action)
         {
-            if (string.Equals(existing.Section, LastSection, StringComparison.Ordinal) &&
-                string.Equals(existing.Phrase, LastPhrase, StringComparison.Ordinal))
-            {
-                _logger.Info(AppLogCategory.Events,
-                    $"Stamp section skipped: '{LastSection}' is already the marker at {position}.");
-                return false;
-            }
-
-            // Replace rather than mutate in place: an EventPoint is captured by
-            // reference in history, so editing one behind the undo stack's back
-            // leaves a node that cannot restore what it replaced.
-            var replacement = new EventPoint
-            {
-                Position = existing.Position,
-                Section = LastSection,
-                Phrase = LastPhrase,
-                Status = existing.Status,
-                Events = existing.Events
-            };
-
-            var replaced = _historyManager.Do(new CompositeAction(new List<IChartAction>
-            {
-                new RemoveEventPointsAction(_scope.EventPoints, new[] { existing }),
-                new AddEventPointsAction(_scope.EventPoints, new[] { replacement })
-            }));
-
-            if (replaced)
-            {
-                _logger.Info(AppLogCategory.Events,
-                    $"Stamped section '{LastSection}' (phrase '{LastPhrase}') over the marker at {position}.");
-            }
-
-            return replaced;
+            _logger.Info(AppLogCategory.Events,
+                $"Stamp section skipped: '{LastSection}' is already the marker at {position}.");
+            return false;
         }
 
-        var added = _historyManager.Do(new AddEventPointsAction(_scope.EventPoints, new[]
-        {
-            new EventPoint { Position = position, Section = LastSection, Phrase = LastPhrase }
-        }));
-
-        if (added)
+        var stamped = _historyManager.Do(action);
+        if (stamped)
         {
             _logger.Info(AppLogCategory.Events,
                 $"Stamped section '{LastSection}' (phrase '{LastPhrase}') at {position}.");
         }
 
-        return added;
+        return stamped;
     }
 
     public void RemoveEventPoints(IEnumerable<EventPoint> eventPoints)

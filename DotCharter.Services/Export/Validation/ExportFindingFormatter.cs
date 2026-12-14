@@ -9,9 +9,9 @@ namespace DotCharter.Services.Export.Validation;
 public static class ExportFindingFormatter
 {
     /// <summary>Every Export.Validation.* resource has one {0} fed by the detail, or no placeholder at all;
-    /// a detail written "a|b|c" fills {0}, {1}, {2} (the six-string drop's counts).</summary>
+    /// a detail written "a|b|c" fills {0}, {1}, {2} (the six-string drop's counts, the duplicate key and the folders holding it).</summary>
     public static string FormatMessage(ExportValidationFinding finding, ILocalizationService localization) =>
-        finding.MessageKey == ChartExportValidator.KeySixStringDrop
+        finding.MessageKey is ChartExportValidator.KeySixStringDrop or ChartExportValidator.KeyProjectKeyClash
             ? localization.Format(finding.MessageKey, [.. finding.Detail.Split('|')])
             : localization.Format(finding.MessageKey, finding.Detail);
 

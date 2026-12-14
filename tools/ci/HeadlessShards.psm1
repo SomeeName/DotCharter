@@ -270,10 +270,12 @@ function Invoke-HeadlessShards {
         [string]$Culture = '',
         [string]$WorkingDirectory = (Get-Location).Path,
         [TimeSpan]$ShardTimeout = [TimeSpan]::FromMinutes(60),
-        [int]$SampleSeconds = 2
+        [int]$SampleSeconds = 2,
+        [double]$MinFreeGB = 16,
+        [int]$HostBatch = 20
     )
     $runs = @(Start-TestShards -Plan $Plan -DotnetTestArgs $DotnetTestArgs -ResultsDir $ResultsDir -Label $Label `
-        -Culture $Culture -WorkingDirectory $WorkingDirectory)
+        -Culture $Culture -WorkingDirectory $WorkingDirectory -MinFreeGB $MinFreeGB -HostBatch $HostBatch)
     return Wait-TestShards -Runs $runs -ShardTimeout $ShardTimeout -SampleSeconds $SampleSeconds
 }
 
@@ -286,6 +288,13 @@ function Invoke-HeadlessShards {
     args.txt (the full `dotnet` command line), so a shard that hangs or dies
     can be rebuilt and run alone (#1127). $HangDumpTimeout: see New-TestShardArgs;
     it is applied only when the project has the HangDump extension.
+    $MinFreeGB (default 16, #1694; 0 = off): the memory floor, Wait-ShardMemoryFloor before every shard.
+    $HostBatch (#1659; default 20, #1694, so every caller batches; 0 = off): a shard that lists more than this many classes runs them
+    in batches of at most that many, one after the other, each in a FRESH testhost
+    (Get-ShardBatches), because one host's memory piles up over many classes. The
+    next batch starts inside Wait-TestShards; the batch TRX files are merged into
+    the shard's TRX there. A shard with its own CommandArgs (a remainder) and
+    -ListTests are never batched.
 #>
 function Start-TestShards {
     param(
@@ -296,7 +305,10 @@ function Start-TestShards {
         [string]$Culture = '',
         [string]$WorkingDirectory = (Get-Location).Path,
         [switch]$ListTests,
-        [string]$HangDumpTimeout = '20m'
+        [string]$HangDumpTimeout = '20m',
+        [double]$MinFreeGB = 16,
+        [int]$HostBatch = 20,
+        [switch]$MemLog
     )
     New-Item -ItemType Directory -Force -Path $ResultsDir | Out-Null
     if ($HangDumpTimeout -and -not (Test-ShardHangDumpSupported $DotnetTestArgs $WorkingDirectory)) { $HangDumpTimeout = '' }
@@ -305,6 +317,7 @@ function Start-TestShards {
     if ($Culture) { $env:DOTCHARTER_HEADLESS_CULTURE = $Culture }
     try {
         foreach ($shard in $Plan) {
+            if ($MinFreeGB -gt 0) { Wait-ShardMemoryFloor $MinFreeGB $runs $WorkingDirectory "$Label shard $($shard.Index)" }
             $dir = Join-Path $ResultsDir ("{0}-shard{1}" -f $Label, $shard.Index)
             if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
             New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -312,23 +325,152 @@ function Start-TestShards {
             $filter = @()
             if ($shard.PSObject.Properties['CommandArgs'] -and $null -ne $shard.CommandArgs) { $filter = @($shard.CommandArgs) }
             else { foreach ($c in $shard.Classes) { $filter += @('--filter-class', $c) } }
-            $argv = New-TestShardArgs $DotnetTestArgs $filter $trxName $dir -ListTests:$ListTests -HangDumpTimeout $HangDumpTimeout
+            $batches = @()
+            if ($HostBatch -gt 0 -and -not $ListTests -and -not ($shard.PSObject.Properties['CommandArgs'] -and $null -ne $shard.CommandArgs)) {
+                $batches = Get-ShardBatches @($shard.Classes | Where-Object { $_ }) $HostBatch
+            }
+            $batched = $batches.Count -gt 1
+            $pending = New-Object 'System.Collections.Generic.List[object]'
+            $batchTrx = @()
+            if ($batched) {
+                for ($k = 0; $k -lt $batches.Count; $k++) {
+                    $bTrx = "{0}-shard{1}-b{2}.trx" -f $Label, $shard.Index, ($k + 1)
+                    $bFilter = @(); foreach ($c in $batches[$k]) { $bFilter += @('--filter-class', $c) }
+                    $bArgv = New-TestShardArgs $DotnetTestArgs $bFilter $bTrx $dir -HangDumpTimeout $HangDumpTimeout
+                    $bLine = ($bArgv | ForEach-Object { ConvertTo-CommandLineArgument $_ }) -join ' '
+                    $item = [pscustomobject]@{ Line = $bLine; Out = (Join-Path $dir "stdout-b$($k + 1).log"); Err = (Join-Path $dir "stderr-b$($k + 1).log"); Trx = (Join-Path $dir $bTrx); MemLog = $(if ($MemLog) { Join-Path $dir "memlog-b$($k + 1).tsv" } else { '' }) }
+                    $batchTrx += $item.Trx
+                    if ($k -gt 0) { $pending.Add($item) }
+                }
+                $trxArgs = $batches[0]
+                $first = @(); foreach ($c in $trxArgs) { $first += @('--filter-class', $c) }
+                $argv = New-TestShardArgs $DotnetTestArgs $first ("{0}-shard{1}-b1.trx" -f $Label, $shard.Index) $dir -HangDumpTimeout $HangDumpTimeout
+            }
+            else { $argv = New-TestShardArgs $DotnetTestArgs $filter $trxName $dir -ListTests:$ListTests -HangDumpTimeout $HangDumpTimeout }
             $line = ($argv | ForEach-Object { ConvertTo-CommandLineArgument $_ }) -join ' '
             Set-Content -LiteralPath (Join-Path $dir 'classes.txt') -Value ([string[]]@($shard.Classes | Where-Object { $_ }))
             Set-Content -LiteralPath (Join-Path $dir 'args.txt') -Value "dotnet $line"
             $out = Join-Path $dir 'stdout.log'; $err = Join-Path $dir 'stderr.log'
-            $proc = Start-Process -FilePath 'dotnet' -ArgumentList $line -WorkingDirectory $WorkingDirectory `
-                -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow -PassThru
+            if ($batched) { $out = Join-Path $dir 'stdout-b1.log'; $err = Join-Path $dir 'stderr-b1.log' }
+            $memLogPath = ''
+            if ($MemLog) { $memLogPath = Join-Path $dir $(if ($batched) { 'memlog-b1.tsv' } else { 'memlog.tsv' }) }
+            $previousMemLog = $env:DOTCHARTER_HEADLESS_MEMLOG
+            if ($memLogPath) { $env:DOTCHARTER_HEADLESS_MEMLOG = $memLogPath }
+            try {
+                $proc = Start-Process -FilePath 'dotnet' -ArgumentList $line -WorkingDirectory $WorkingDirectory `
+                    -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow -PassThru
+            }
+            finally { $env:DOTCHARTER_HEADLESS_MEMLOG = $previousMemLog }
             $null = $proc.Handle  # Windows PowerShell 5.1 loses ExitCode unless the handle is cached now
             $runs += [pscustomobject]@{
                 Index = $shard.Index; Classes = $shard.Classes; Weight = $shard.Weight; Process = $proc
                 Started = Get-Date; Elapsed = [TimeSpan]::Zero; PeakBytes = [long]0; ExitCode = $null; TimedOut = $false
                 TrxPath = Join-Path $dir $trxName; LogPath = Join-Path $dir 'shard.log'; StdOut = $out; StdErr = $err
+                Pending = $pending; BatchTrx = $batchTrx; Batches = [Math]::Max(1, $batches.Count); BatchPeaks = @(); BatchSeconds = [double]0
+                BatchExitCode = [int]0; BatchOuts = @($out); BatchErrs = @($err); BatchCurrentPeak = [long]0; BatchNumber = 1; WorkDir = $WorkingDirectory
+                MemLogs = @($(if ($memLogPath) { $memLogPath }))
             }
         }
     }
     finally { $env:DOTCHARTER_HEADLESS_CULTURE = $previousCulture }
     return $runs
+}
+
+<#
+    HOST BATCHES (#1659). The classes split, in order, into groups of at most
+    $Size (the last group the rest): 45 classes at 20 are 20, 20 and 5. Each
+    group runs in a fresh testhost. $Size 0 or less = one group.
+#>
+function Get-ShardBatches([string[]]$Classes, [int]$Size) {
+    $all = @($Classes | Where-Object { $_ })
+    $out = New-Object 'System.Collections.Generic.List[string[]]'
+    if ($all.Count -eq 0) { return ,$out }
+    if ($Size -le 0) { $Size = $all.Count }
+    for ($i = 0; $i -lt $all.Count; $i += $Size) { $out.Add([string[]]@($all[$i..([Math]::Min($i + $Size, $all.Count) - 1)])) }
+    return ,$out
+}
+
+# True while a batched run still has a batch to start.
+function Test-ShardHasPending($Run) {
+    return [bool]($Run.PSObject.Properties['Pending'] -and $Run.Pending -and $Run.Pending.Count -gt 0)
+}
+
+# A run's current host has ended: books its peak, exit code and time, then starts the next batch
+# in a fresh host (or drops the rest when the shard was killed as hung).
+function Step-ShardBatch($Run) {
+    $Run.Process.WaitForExit()
+    $Run.BatchPeaks += [long]$Run.BatchCurrentPeak
+    $Run.BatchSeconds += ($Run.Process.ExitTime - $Run.Process.StartTime).TotalSeconds
+    if ($Run.BatchExitCode -eq 0 -and $Run.Process.ExitCode -ne 0) { $Run.BatchExitCode = [int]$Run.Process.ExitCode }
+    if ($Run.TimedOut) { $Run.Pending.Clear(); return }
+    $next = $Run.Pending[0]
+    $Run.Pending.RemoveAt(0)
+    $previousMemLog = $env:DOTCHARTER_HEADLESS_MEMLOG
+    if ($next.MemLog) { $env:DOTCHARTER_HEADLESS_MEMLOG = $next.MemLog; $Run.MemLogs += $next.MemLog }
+    try {
+        $proc = Start-Process -FilePath 'dotnet' -ArgumentList $next.Line -WorkingDirectory $Run.WorkDir `
+            -RedirectStandardOutput $next.Out -RedirectStandardError $next.Err -NoNewWindow -PassThru
+    }
+    finally { $env:DOTCHARTER_HEADLESS_MEMLOG = $previousMemLog }
+    $null = $proc.Handle
+    $Run.Process = $proc
+    $Run.Started = Get-Date
+    $Run.BatchCurrentPeak = [long]0
+    $Run.BatchNumber++
+    $Run.BatchOuts += $next.Out
+    $Run.BatchErrs += $next.Err
+}
+
+<#
+    THE MEMORY FLOOR (#1656). A testhost starts only while at least $FloorGB of
+    physical memory is free. Under it the next one waits while a testhost of
+    this checkout is still running, since that one frees its memory when it
+    ends; with none running it starts anyway, as waiting could never end.
+    Pure: the caller passes the free bytes and the running count.
+#>
+function Get-ShardStartDecision([long]$FreeBytes, [double]$FloorGB, [int]$Running) {
+    if ($FloorGB -le 0 -or ($FreeBytes / 1GB) -ge $FloorGB) { return 'start' }
+    if ($Running -gt 0) { return 'wait' }
+    return 'start-anyway'
+}
+
+# The testhosts of the checkout at $Root still running: $Runs' own processes and
+# every DotCharter.Tests / testhost process whose executable lies under $Root
+# (another lane's shards in the same run).
+function Get-RunningTestHostCount([object[]]$Runs, [string]$Root) {
+    $count = @($Runs | Where-Object { $_ -and -not $_.Process.HasExited }).Count
+    $prefix = [IO.Path]::GetFullPath($Root).TrimEnd('\') + '\'
+    foreach ($p in @(Get-Process -Name 'DotCharter.Tests', 'testhost' -ErrorAction SilentlyContinue)) {
+        $path = $null
+        try { $path = $p.Path } catch { }
+        if ($path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { $count++ }
+    }
+    return $count
+}
+
+# Free physical memory in bytes. DOTCHARTER_FREE_MEMORY_GB overrides the reading (a test probe, #1829):
+# a test sets it to force "low memory" or "plenty" without depending on the machine. Trains never set it.
+function Get-ShardFreeMemoryBytes {
+    $probe = $env:DOTCHARTER_FREE_MEMORY_GB
+    $gb = 0.0
+    if ($probe -and [double]::TryParse($probe, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$gb)) { return [long]($gb * 1GB) }
+    return [long](Get-CimInstance Win32_OperatingSystem -Property FreePhysicalMemory).FreePhysicalMemory * 1KB
+}
+
+# Blocks until Get-ShardStartDecision says start (polls every $PollSeconds, at most $MaxMinutes).
+function Wait-ShardMemoryFloor([double]$FloorGB, [object[]]$Runs, [string]$Root, [string]$What, [int]$PollSeconds = 5, [int]$MaxMinutes = 30) {
+    $deadline = (Get-Date).AddMinutes($MaxMinutes)
+    $waited = $false
+    while ($true) {
+        $free = Get-ShardFreeMemoryBytes
+        $decision = Get-ShardStartDecision $free $FloorGB (Get-RunningTestHostCount $Runs $Root)
+        $freeText = '{0:0.0} GB free, floor {1:0.#} GB' -f ($free / 1GB), $FloorGB
+        if ($decision -eq 'start-anyway') { Write-Host "  memory floor: $What starts anyway ($freeText, no testhost of this checkout left to wait for)"; return }
+        if ($decision -eq 'start') { if ($waited) { Write-Host "  memory floor: $What starts ($freeText)" }; return }
+        if ((Get-Date) -gt $deadline) { Write-Host "  memory floor: $What starts after waiting $MaxMinutes min ($freeText)"; return }
+        if (-not $waited) { Write-Host "  memory floor: $What waits for a testhost to finish ($freeText)"; $waited = $true }
+        Start-Sleep -Seconds $PollSeconds
+    }
 }
 
 # The dotnet-stack global tool, or $null when it is not installed.
@@ -361,22 +503,38 @@ function Get-ShardStackTestFrames([string]$StackText) {
 <#
     Writes stacks.txt into a hung shard's folder before it is killed: every
     process under the shard (the testhost and anything it started) reported by
-    dotnet-stack, each process bounded by $ToolSeconds and all of them together by
-    twice that (a process past the budget is listed, not sampled), so a loaded
-    box cannot hold the shard past its kill for minutes. On a loaded box
-    dotnet-stack can exit 0 without printing anything while a later call works
-    (#1162), so an empty report is asked for again until the process's bound is
-    spent. Without dotnet-stack the file says so and points at the MTP hang dump
-    the shard's --hangdump-timeout leaves in the same folder. Returns Path and
-    Tests (Get-ShardStackTestFrames).
+    dotnet-stack. All the calls together are bounded by twice $ToolSeconds (a
+    process past that budget is listed, not sampled), so a loaded box cannot
+    hold the shard past its kill for minutes, and each call by $ToolSeconds.
+    dotnet-stack samples for only 10 ms by default, and on a loaded box that
+    window often catches no thread at all (an empty report, exit 0, #1162) or
+    not the hanging test's thread (#1218). Each call therefore asks for a
+    longer window (its hidden --duration: 1 s, doubling per call up to 8 s),
+    an empty report is asked for again, and so is a report with managed
+    stacks but no DotCharter.Tests method until some process has named a test;
+    only the last report of a process is kept. A call that gives no report in
+    time is killed, waited for, and asked again too. The shard's root (the
+    dotnet test CLI, which never runs a test) is sampled last, and each
+    process may use whatever is left of the shared budget, so the test host
+    gets it first instead of a fixed half. Error text with no managed frame
+    (not a .NET process) is not asked for again. Without dotnet-stack the file
+    says so and points at the MTP hang dump the shard's --hangdump-timeout
+    leaves in the same folder. Returns Path and Tests
+    (Get-ShardStackTestFrames). $Clock is the only time source for the bounds
+    (Get-Date; a test hands in its own so what it sees never depends on how
+    fast a loaded box starts processes, #1170): each call's wait is fixed from
+    the clock before the call starts.
 #>
-function Save-ShardHangStacks($Run, [string]$StackTool, [int]$ToolSeconds = 60) {
+function Save-ShardHangStacks($Run, [string]$StackTool, [int]$ToolSeconds = 60, [scriptblock]$Clock = { Get-Date }) {
     $dir = Split-Path -Parent $Run.StdOut
     $path = Join-Path $dir 'stacks.txt'
     $snapshot = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name -ErrorAction SilentlyContinue)
-    $ids = @(Get-ProcessTreeIds $Run.Process.Id $snapshot)
+    $root = [int]$Run.Process.Id
+    $ids = @(@(Get-ProcessTreeIds $root $snapshot | Where-Object { $_ -ne $root }) + $root)
+    $named = $false
+    $window = $true
     $text = New-Object 'System.Collections.Generic.List[string]'
-    $deadline = (Get-Date).AddSeconds(2 * $ToolSeconds)
+    $deadline = (& $Clock).AddSeconds(2 * $ToolSeconds)
     if (-not $StackTool) {
         $text.Add('dotnet-stack is not installed (dotnet tool install -g dotnet-stack), so no stacks were taken.')
         $text.Add('The MTP hang dump (*.dmp) in this folder, written at the shard''s --hangdump-timeout, holds them instead.')
@@ -384,28 +542,47 @@ function Save-ShardHangStacks($Run, [string]$StackTool, [int]$ToolSeconds = 60) 
     foreach ($id in $ids) {
         if (-not $StackTool) { break }
         $name = ($snapshot | Where-Object { [int]$_.ProcessId -eq $id } | Select-Object -First 1).Name
-        $out = Join-Path $dir "stack-$id.tmp"
         $text.Add("=== process $id ($name) ===")
-        $left = [int]($deadline - (Get-Date)).TotalSeconds
-        if ($left -le 0) { $text.Add('Not sampled: the stack budget was spent.'); continue }
-        $until = (Get-Date).AddSeconds([Math]::Min($ToolSeconds, $left))
+        if ((& $Clock) -ge $deadline) { $text.Add('Not sampled: the stack budget was spent.'); continue }
         $calls = 0
+        $outs = New-Object 'System.Collections.Generic.List[string]'
         try {
             while ($true) {
                 $calls++
-                $p = Start-Process -FilePath $StackTool -ArgumentList "report -p $id" -RedirectStandardOutput $out `
+                # A call killed below may still hold its files for a moment, so every call writes its own.
+                $out = Join-Path $dir "stack-$id-$calls.tmp"
+                $outs.Add($out)
+                $wait = [Math]::Max(1, [Math]::Min(1000.0 * $ToolSeconds, ($deadline - (& $Clock)).TotalMilliseconds))
+                $arguments = "report -p $id"
+                if ($window) { $arguments += ' --duration ' + [TimeSpan]::FromSeconds([Math]::Min(8, [Math]::Pow(2, $calls - 1))).ToString('c') }
+                $p = Start-Process -FilePath $StackTool -ArgumentList $arguments -RedirectStandardOutput $out `
                     -RedirectStandardError "$out.err" -NoNewWindow -PassThru
-                $answered = $p.WaitForExit([Math]::Max(1, [int]($until - (Get-Date)).TotalMilliseconds))
-                if (-not $answered) { Stop-ProcessTree $p.Id; $text.Add("dotnet-stack gave no report in time (call $calls).") }
+                $answered = $p.WaitForExit([int]$wait)
+                if (-not $answered) {
+                    # The diagnostics port serves one client at a time: the next call must not meet this one.
+                    Stop-ProcessTree $p.Id
+                    $null = $p.WaitForExit(10000)
+                    $text.Add("dotnet-stack gave no report in time (call $calls).")
+                }
                 $report = @(foreach ($f in @($out, "$out.err")) { if (Test-Path -LiteralPath $f) { Get-Content -LiteralPath $f } })
-                foreach ($l in $report) { $text.Add([string]$l) }
-                if (-not $answered -or @($report | Where-Object { ([string]$_).Trim() }).Count -gt 0) { break }
-                Start-Sleep -Milliseconds 500
-                if ((Get-Date) -ge $until) { $text.Add("dotnet-stack printed nothing in $calls call(s)."); break }
+                $joined = $report -join "`n"
+                $empty = -not $joined.Trim()
+                $testless = -not $empty -and -not $named -and $joined -match '(?m)^\s*\S+!\S+\(' -and @(Get-ShardStackTestFrames $joined).Count -eq 0
+                # A dotnet-stack too old for --duration says so; ask again with its default window.
+                $unknown = $window -and $joined -match 'Unrecognized command or argument'
+                if ($unknown) { $window = $false }
+                if ($answered -and -not ($empty -or $testless -or $unknown)) { break }
+                if ($answered) { Start-Sleep -Milliseconds 500 }
+                if ((& $Clock) -ge $deadline) {
+                    if ($answered) { $text.Add($(if ($empty) { "dotnet-stack printed nothing in $calls call(s)." } else { "dotnet-stack named no test method in $calls call(s)." })) }
+                    break
+                }
             }
+            foreach ($l in $report) { $text.Add([string]$l) }
+            if (@(Get-ShardStackTestFrames $joined).Count -gt 0) { $named = $true }
         }
         catch { $text.Add("dotnet-stack failed: $($_.Exception.Message)") }
-        finally { Remove-Item -LiteralPath $out, "$out.err" -Force -ErrorAction SilentlyContinue }
+        finally { foreach ($o in $outs) { Remove-Item -LiteralPath $o, "$o.err" -Force -ErrorAction SilentlyContinue } }
     }
     Set-Content -LiteralPath $path -Value $text.ToArray()
     return [pscustomobject]@{ Path = $path; Tests = [string[]]@(Get-ShardStackTestFrames ($text.ToArray() -join "`n")) }
@@ -430,8 +607,10 @@ function Wait-TestShards {
     $peakSum = [long]0
     $finished = $false
     try {
-    while (@($runs | Where-Object { -not $_.Process.HasExited }).Count -gt 0) {
+    while (@($runs | Where-Object { -not $_.Process.HasExited -or (Test-ShardHasPending $_) }).Count -gt 0) {
         Start-Sleep -Seconds $SampleSeconds
+        # A batched shard whose host ended gets its next batch in a fresh host (#1659).
+        foreach ($r in $runs) { if ($r.Process.HasExited -and (Test-ShardHasPending $r)) { Step-ShardBatch $r } }
         $snapshot = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId -ErrorAction SilentlyContinue)
         $sum = [long]0
         foreach ($r in $runs) {
@@ -441,6 +620,7 @@ function Wait-TestShards {
                 try { $bytes += (Get-Process -Id $id -ErrorAction Stop).WorkingSet64 } catch { }
             }
             if ($bytes -gt $r.PeakBytes) { $r.PeakBytes = $bytes }
+            if ($r.PSObject.Properties['BatchCurrentPeak'] -and $bytes -gt $r.BatchCurrentPeak) { $r.BatchCurrentPeak = $bytes }
             $sum += $bytes
             # Stacks once; a shard whose kill did not take is killed again on the next sample, never sampled again.
             if ($r.TimedOut) { Stop-ProcessTree $r.Process.Id; try { $r.Process.Kill() } catch { } }
@@ -470,7 +650,19 @@ function Wait-TestShards {
         if ($r.TimedOut -and ($null -eq $r.ExitCode -or $r.ExitCode -eq 0)) { $r.ExitCode = 124 }
         $r.Elapsed = $r.Process.ExitTime - $r.Process.StartTime
         $text = @()
-        foreach ($f in @($r.StdOut, $r.StdErr)) { if (Test-Path -LiteralPath $f) { $text += Get-Content -LiteralPath $f } }
+        if ($r.PSObject.Properties['BatchPeaks'] -and $r.Batches -gt 1) {
+            # Fold the batches: every host's peak, the worst exit code, the summed time, one TRX (#1659).
+            $r.BatchPeaks += [long]$r.BatchCurrentPeak
+            $r.BatchSeconds += ($r.Process.ExitTime - $r.Process.StartTime).TotalSeconds
+            if ($r.BatchExitCode -ne 0 -and $r.ExitCode -eq 0) { $r.ExitCode = $r.BatchExitCode }
+            $r.Elapsed = [TimeSpan]::FromSeconds($r.BatchSeconds)
+            $r.PeakBytes = [long](($r.BatchPeaks | Measure-Object -Maximum).Maximum)
+            $text += ("[HeadlessShards] shard {0}: {1} hosts; peak per host GB: {2}" -f $r.Index, $r.BatchPeaks.Count, `
+                (($r.BatchPeaks | ForEach-Object { '{0:0.00}' -f ($_ / 1GB) }) -join ' '))
+            $merged = Merge-HeadlessTrx @($r.BatchTrx) $r.TrxPath
+        }
+        $files = if ($r.PSObject.Properties['BatchOuts']) { @($r.BatchOuts) + @($r.BatchErrs) } else { @($r.StdOut, $r.StdErr) }
+        foreach ($f in $files) { if (Test-Path -LiteralPath $f) { $text += Get-Content -LiteralPath $f } }
         if ($r.PSObject.Properties['HangNote']) { $text += $r.HangNote }
         # The MTP hang dump lists the cases still running in <exe>_<pid>_hang.log, not on stdout.
         foreach ($hangLog in @(Get-ChildItem -LiteralPath (Split-Path -Parent $r.StdOut) -Recurse -Filter '*_hang.log' -ErrorAction SilentlyContinue)) {
@@ -891,6 +1083,71 @@ function Save-HeadlessFailureEvidence {
     return $Folder
 }
 
+<#
+    RETAINED-HEAP GROWTH PER CLASS (#1697). HeadlessMemoryProbe appends one
+    tab-separated line per released app: class, method, working set (MB), managed
+    heap after a full GC (MB). A class "keeps memory" when the heap after its LAST
+    case sits above the heap after the previous class's last case, in the SAME
+    host (one log file = one testhost; the first class of a host has no
+    predecessor, so its growth is 0). Each line is measured when the NEXT dispatch
+    starts, once the case's app is no longer Avalonia's current one (#1721), so
+    the last case of a host has no line. Pure: takes the lines of ONE log,
+    returns one row per class in run order.
+#>
+function Get-HeadlessMemoryGrowth([string[]]$Lines) {
+    $order = New-Object 'System.Collections.Generic.List[string]'
+    $heap = @{}
+    foreach ($line in @($Lines)) {
+        if (-not $line) { continue }
+        $f = $line.TrimEnd("`r").Split("`t")
+        if ($f.Count -lt 4) { continue }
+        $mb = 0.0
+        if (-not [double]::TryParse($f[3], [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$mb)) { continue }
+        if (-not $heap.ContainsKey($f[0])) { $order.Add($f[0]) }
+        $heap[$f[0]] = $mb
+    }
+    $rows = @(); $previous = $null
+    foreach ($class in $order) {
+        $growth = if ($null -eq $previous) { 0.0 } else { $heap[$class] - $previous }
+        $rows += [pscustomobject]@{ Class = $class; HeapMB = [double]$heap[$class]; GrowthMB = [double]$growth }
+        $previous = $heap[$class]
+    }
+    return $rows
+}
+
+<#
+    THE REPORT DECISION (#1697). Rows from Get-HeadlessMemoryGrowth (any number of
+    hosts, concatenated): the $Top classes by growth (growth above 0 only; ties by
+    class name), and which of them pass $ThresholdMB (0 = no threshold). The
+    headless lane fails when Exceeds is above 0 (#1721).
+#>
+function Get-HeadlessMemoryReport([object[]]$Rows, [int]$Top = 10, [double]$ThresholdMB = 50) {
+    $worst = @(@($Rows) | Where-Object { $_ -and $_.GrowthMB -gt 0 } | Sort-Object @{ Expression = { $_.GrowthMB }; Descending = $true }, Class | Select-Object -First $Top)
+    $over = @(if ($ThresholdMB -gt 0) { $worst | Where-Object { $_.GrowthMB -gt $ThresholdMB } })
+    return [pscustomobject]@{
+        Top = @($worst | ForEach-Object { [pscustomobject]@{ Class = $_.Class; HeapMB = $_.HeapMB; GrowthMB = $_.GrowthMB; Exceeds = ($ThresholdMB -gt 0 -and $_.GrowthMB -gt $ThresholdMB) } })
+        Exceeds = $over.Count
+        ThresholdMB = $ThresholdMB
+    }
+}
+
+# Reads every memlog of the runs (one file per host batch); returns the report lines to print and how many classes passed the threshold.
+function Format-HeadlessMemoryReport([object[]]$Runs, [int]$Top = 10, [double]$ThresholdMB = 50) {
+    $rows = @()
+    foreach ($r in @($Runs)) {
+        foreach ($p in @($r.MemLogs)) {
+            if ($p -and (Test-Path -LiteralPath $p)) { $rows += @(Get-HeadlessMemoryGrowth @(Get-Content -LiteralPath $p)) }
+        }
+    }
+    if ($rows.Count -eq 0) { return [pscustomobject]@{ Lines = @('  retained heap per class: no memory log was written (probe off or no app released).'); Exceeds = 0 } }
+    $report = Get-HeadlessMemoryReport $rows $Top $ThresholdMB
+    $out = @("  retained heap growth per class, top $Top of $($rows.Count) (full GC; fails above $ThresholdMB MB):")
+    if ($report.Top.Count -eq 0) { $out += '    no class grew the retained heap.' }
+    foreach ($t in $report.Top) { $out += ('    {0,8:0.0} MB  (heap {1:0} MB)  {2}{3}' -f $t.GrowthMB, $t.HeapMB, $t.Class, $(if ($t.Exceeds) { '  <- OVER THRESHOLD' } else { '' })) }
+    if ($report.Exceeds -gt 0) { $out += "    $($report.Exceeds) class(es) over $ThresholdMB MB." }
+    return [pscustomobject]@{ Lines = $out; Exceeds = $report.Exceeds }
+}
+
 Export-ModuleMember -Function Get-HeadlessClassName, Read-HeadlessTestListing, New-TestListingArgs, New-TestShardArgs, Get-HeadlessDiscovery, `
     Read-HeadlessShardWeights, New-HeadlessShardPlan, Invoke-HeadlessShards, Start-TestShards, Wait-TestShards, Merge-HeadlessTrx, `
     Write-HeadlessShardWeights, Stop-ProcessTree, ConvertTo-CommandLineArgument, `
@@ -898,4 +1155,6 @@ Export-ModuleMember -Function Get-HeadlessClassName, Read-HeadlessTestListing, N
     Get-HeadlessHarnessFaults, Test-HeadlessHarnessFault, Read-HeadlessTrxFailures, Get-HeadlessRaceRerunDecision, `
     New-HeadlessProcessStartInfo, Test-HeadlessExitAccepted, Read-HeadlessTrxCounts, Get-HeadlessIncompleteClasses, `
     New-HeadlessBlockingEntry, Resolve-HeadlessRetry, Get-HeadlessIsolationCandidates, Resolve-HeadlessIsolatedRun, `
-    Get-HeadlessFailureEvidenceRoot, Remove-OldHeadlessFailureFolders, Save-HeadlessFailureEvidence
+    Get-HeadlessFailureEvidenceRoot, Remove-OldHeadlessFailureFolders, Save-HeadlessFailureEvidence, `
+    Get-ShardStartDecision, Get-RunningTestHostCount, Wait-ShardMemoryFloor, Get-ShardBatches, `
+    Get-HeadlessMemoryGrowth, Get-HeadlessMemoryReport, Format-HeadlessMemoryReport

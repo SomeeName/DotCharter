@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Dialogs;
@@ -26,14 +25,14 @@ public sealed class ToneDesignerGearDragUiPerfSmokeTests
             window.MouseMove(start);
             window.MouseDown(start, MouseButton.Left);
             window.MouseUp(start, MouseButton.Left);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Same(from, vm.Editor.SelectedGearSlot);
 
             FoldTheTopRows(list, window, vm);
             var target = Drag(list, window, from, to);
             Assert.Contains("GearDropOk", target.Classes);
             window.MouseUp(Head(list, window, to), MouseButton.Left);
-            Settle(window);
+            HeadlessSettle.Settle(window);
 
             Assert.Equal("Pedal_EQ5", to.SelectedOption.Gear?.Key);
             Assert.False(from.HasGear);
@@ -52,14 +51,14 @@ public sealed class ToneDesignerGearDragUiPerfSmokeTests
             Assert.Contains("GearDropNo", target.Classes);
             window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             window.MouseUp(Head(list, window, amp), MouseButton.Left);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal("", vm.Editor.GearMoveNote);
             Assert.True(list.IsEffectivelyVisible, "Escape closed the dialog, not the drag");
             AssertNoMarks(list);
 
             Drag(list, window, from, amp);
             window.MouseUp(Head(list, window, amp), MouseButton.Left);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal("Pedal_EQ5", from.SelectedOption.Gear?.Key);
             var note = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "GearMoveNote");
             Assert.True(note.IsEffectivelyVisible && note.Bounds.Width > 1, "the refusal is not shown");
@@ -72,10 +71,10 @@ public sealed class ToneDesignerGearDragUiPerfSmokeTests
         {
             var from = SlotOf(vm, "Pedal_EQ5");
             vm.Editor.SelectedGearSlot = from;
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.True(list.ContainerFromItem(from)!.Focus(), "the gear row takes no focus");
             window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.Alt);
-            Settle(window);
+            HeadlessSettle.Settle(window);
 
             var now = SlotOf(vm, "Pedal_EQ5");
             Assert.NotSame(from, now);
@@ -93,9 +92,9 @@ public sealed class ToneDesignerGearDragUiPerfSmokeTests
     private static void FoldTheTopRows(ListBox list, Window window, ToneDesignerViewModel vm)
     {
         vm.Editor.SelectedGearSlot = vm.Editor.GearSlots[^1];
-        Settle(window);
+        HeadlessSettle.Settle(window);
         list.Scroll!.Offset = default;
-        Settle(window);
+        HeadlessSettle.Settle(window);
     }
 
     private static Control Drag(ListBox list, Window window, ToneGearSlot from, ToneGearSlot to)
@@ -105,7 +104,7 @@ public sealed class ToneDesignerGearDragUiPerfSmokeTests
         window.MouseDown(start, MouseButton.Left);
         window.MouseMove(start + new Point(0, 10));
         window.MouseMove(Head(list, window, to));
-        Settle(window);
+        HeadlessSettle.Settle(window);
         return list.ContainerFromItem(to)!;
     }
 
@@ -131,20 +130,11 @@ public sealed class ToneDesignerGearDragUiPerfSmokeTests
             SurfaceShowRewarmUiPerfSmokeTests.WithDialogHost(provider, (host, window) =>
             {
                 _ = host.ShowAsync<IToneDesignerScreen, bool>();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var view = host.OpenViews[^1];
                 act(view.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "GearSlotList"), window, Assert.IsType<ToneDesignerViewModel>(view.DataContext));
                 host.CloseTop();
-                Settle(window);
+                HeadlessSettle.Settle(window);
             });
         }, CancellationToken.None);
-
-    private static void Settle(Window window)
-    {
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
-        Dispatcher.UIThread.RunJobs();
-        // Hit testing reads the last rendered frame.
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-    }
 }

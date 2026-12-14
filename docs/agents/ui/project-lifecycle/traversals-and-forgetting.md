@@ -9,8 +9,8 @@ user's unsaved work is the failure mode every rule here exists to prevent.
 
 - **The coordinators (in Services since wave 0: `Editing/`, `Editing/Maintenance/`, `Session/`) hold three EXHAUSTIVE chart traversals, and all three used
   to be written by hand (0.41).** The tempo-map tools' position walks
-  (`ChartMaintenanceService.TempoMap`) now delegate to
-  `Core/Utilities/ChartProjectPositions` — the ONE walk, with the "a new
+  (`TempoMapMaintenance`) now delegate to
+  `Core/Charts/ChartProjectPositions` — the ONE walk, with the "a new
   position-bearing element class MUST be added here" rule and a reflection guard
   behind it (see `DotCharter.Core/AGENTS.md`); both hand-written copies had
   omitted `ChartLevel.FretHandMutes` and `Arrangement.NotationVoices`, so Insert

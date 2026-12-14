@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.UI.ViewModels.Editor.Inspector;
 
@@ -27,6 +28,7 @@ public sealed record IssueIgnoreCommands(ICommand Ignore, ICommand IgnoreAllLike
 public sealed partial class InspectorIssueRows : ObservableObject
 {
     private readonly ILocalizationService _localization;
+    private readonly IChordNamingPolicy _naming;
     private readonly ICommand _jump;
     private readonly ICommand _fix;
     private readonly Func<ChartProject?> _project;
@@ -43,9 +45,10 @@ public sealed partial class InspectorIssueRows : ObservableObject
 
     [ObservableProperty] private IssueLevelChoice? _selectedLevel;
 
-    public InspectorIssueRows(ILocalizationService localization, ICommand jump, ICommand fix, Func<ChartProject?> project,
+    public InspectorIssueRows(ILocalizationService localization, IChordNamingPolicy naming, ICommand jump, ICommand fix, Func<ChartProject?> project,
         IssueIgnoreCommands ignore)
     {
+        _naming = naming;
         _project = project;
         _localization = localization;
         _jump = jump;
@@ -100,7 +103,7 @@ public sealed partial class InspectorIssueRows : ObservableObject
     {
         var index = LevelOf(issue);
         var level = index >= 0 ? _arrangement!.Levels[index] : null;
-        return IssueFixViewModel.CanOffer(issue, _arrangement, level, _beats, _project());
+        return IssueFixViewModel.CanOffer(_naming, issue, _arrangement, level, _beats, _project());
     }
 
     internal string MessageOf(ArrangementIssue issue) => ArrangementIssueText.Of(issue, _localization);

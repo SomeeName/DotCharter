@@ -25,6 +25,17 @@ public class JsonConfigurationService : IConfigurationService, IDisposable
 
     private readonly object _configSync = new();
     private volatile AppConfig? _appConfigCache;
+
+    /// <summary>
+    ///     The file <see cref="_appConfigCache" /> was loaded from, and so the only file
+    ///     it may be saved to. Resolving the path again at save time let a config
+    ///     loaded from one folder be written over the config in another when the root
+    ///     moved in between (a test root released while a service still held its
+    ///     config): a fresh config with empty keys replaced the user's whole file.
+    ///     Guarded by <see cref="_configSync" />.
+    /// </summary>
+    private string? _appConfigLoadedFrom;
+
     private IAppLogger? _logger;
 
     /// <summary>
@@ -173,6 +184,7 @@ public class JsonConfigurationService : IConfigurationService, IDisposable
                         AdoptRocksmithKeys(config, path);
                         _degraded = null;
                         _degradedLogged = false;
+                        _appConfigLoadedFrom = path;
                         _appConfigCache = config;
                         LogTrace($"Loaded app config from '{path}' ({json.Length} bytes).");
                         return config;
@@ -227,6 +239,7 @@ public class JsonConfigurationService : IConfigurationService, IDisposable
             _degradedLogged = false;
             var fallback = new AppConfig();
             AdoptRocksmithKeys(fallback, path);
+            _appConfigLoadedFrom = path;
             _appConfigCache = fallback;
             return fallback;
         }
@@ -271,9 +284,9 @@ public class JsonConfigurationService : IConfigurationService, IDisposable
 
     /// <summary>
     ///     Performs any coalesced app-config write immediately and waits for it.
-    ///     Both exit paths call this (<c>App.TerminateNow</c> — which
+    ///     Both exit paths call this (<c>AppShutdown.TerminateNow</c> — which
     ///     <c>TerminateProcess</c>es, so <see cref="Dispose" /> never runs — and
-    ///     <c>App.RunCleanShutdown</c>), as does anything about to read
+    ///     <c>AppShutdown.RunCleanShutdown</c>), as does anything about to read
     ///     <c>appconfig.json</c> FROM DISK rather than through this service (the
     ///     diagnostics bundle and the config backup are the two).
     ///     <para>
@@ -338,7 +351,7 @@ public class JsonConfigurationService : IConfigurationService, IDisposable
         }
 
         _appConfigCache = config;
-        _appConfigWriter.Queue(AppConfigPath, config);
+        _appConfigWriter.Queue(_appConfigLoadedFrom ?? AppConfigPath, config);
     }
 
     /// <summary>
@@ -355,12 +368,44 @@ public class JsonConfigurationService : IConfigurationService, IDisposable
         lock (_configSync)
         {
             config.UnknownSettings?.Remove("ExtendedRangeFormat");
+            KeepKeysOnDisk(path, config);
             json = JsonSerializer.Serialize(config, _jsonOptions);
         }
 
         // Atomic — a truncated appconfig.json resets every setting the user has.
         AtomicFile.WriteAllText(path, json);
         LogTrace($"Saved app config to '{path}' ({json.Length} bytes).");
+    }
+
+    /// <summary>
+    ///     The app never edits the keys (nothing in the UI names them), so a save never
+    ///     empties them: when the config being written holds none and the file holds
+    ///     some (pasted in while the app ran, or a save from a default config), the
+    ///     file's keys are kept and adopted. Caller holds <see cref="_configSync" />.
+    /// </summary>
+    private void KeepKeysOnDisk(string path, AppConfig config)
+    {
+        config.RocksmithKeys ??= new RocksmithKeysConfig();
+        if (config.RocksmithKeys.HasAnyValue() || !File.Exists(path)) return;
+
+        try
+        {
+            using var document = JsonDocument.Parse(AtomicFile.ReadAllText(path));
+            if (!document.RootElement.TryGetProperty(nameof(AppConfig.RocksmithKeys), out var section)) return;
+            if (section.ValueKind != JsonValueKind.Object) return;
+
+            var onDisk = section.Deserialize<RocksmithKeysConfig>(_jsonOptions);
+            if (onDisk == null) return;
+            onDisk.Normalize();
+            if (!onDisk.HasAnyValue()) return;
+
+            config.RocksmithKeys = onDisk;
+            ReportInfo("Kept the keys already in appconfig.json; this save held none.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // Unreadable now: the write below is the same one it always was.
+        }
     }
 
     public void InvalidateCache()
@@ -370,11 +415,14 @@ public class JsonConfigurationService : IConfigurationService, IDisposable
         // before the import predates it, and letting it land would write the
         // pre-import settings straight back over the imported file — the exact
         // failure the cache invalidation itself exists to prevent.
-        _appConfigWriter.Discard(AppConfigPath);
+        string? loadedFrom;
+        lock (_configSync) loadedFrom = _appConfigLoadedFrom;
+        _appConfigWriter.Discard(loadedFrom ?? AppConfigPath);
 
         lock (_configSync)
         {
             _appConfigCache = null;
+            _appConfigLoadedFrom = null;
             _degraded = null;
             _degradedLogged = false;
         }
@@ -623,11 +671,15 @@ public class JsonConfigurationService : IConfigurationService, IDisposable
     ///     every launch until they are back, at Warning so it reaches the status bar. A
     ///     first run has no record, so it is silent.
     /// </summary>
+    /// <inheritdoc />
+    public bool RocksmithKeysRemoved { get; private set; }
+
     private void CheckKeysFingerprint(AppConfig config, string path)
     {
         var record = RocksmithKeysFingerprint.PathBeside(path);
         try
         {
+            RocksmithKeysRemoved = false;
             if (config.RocksmithKeys.HasAnyValue())
             {
                 var current = RocksmithKeysFingerprint.Compute(config.RocksmithKeys);
@@ -636,6 +688,7 @@ public class JsonConfigurationService : IConfigurationService, IDisposable
             }
             else if (RocksmithKeysFingerprint.Read(record) != null)
             {
+                RocksmithKeysRemoved = true;
                 ReportWarning(RocksmithKeysFingerprint.VanishedMessage);
             }
         }
@@ -676,6 +729,7 @@ public class JsonConfigurationService : IConfigurationService, IDisposable
         if (applied < 2) NormalizeKeybindsWave2(config);
         if (applied < 3) NormalizeKeybindsWave3(config);
         if (applied < 4) NormalizeKeybindsWave4(config);
+        if (applied < 5) NormalizeKeybindsWave5(config);
 
         config.MigrationVersion = Math.Max(applied, KeybindConfig.CurrentMigrationVersion);
         // Not a wave: a hand-edited file can carry a bad MIDI bind on any load.
@@ -759,9 +813,11 @@ public class JsonConfigurationService : IConfigurationService, IDisposable
         // these is a verb DotCharter already had under a chord of its own
         // invention, moved onto the one EOF_SRC spells for the same verb, and
         // every new home was free (KeybindDefaultsTests.NoTwoDefaultChordsCollide
-        // is what says so). The ones EOF has and DotCharter has no verb for —
-        // Toggle Anchor (A), Place RS Phrase (Shift+P), Select Rest (Shift+End) —
-        // are NOT invented here; a keybind onto nothing is worse than none.
+        // is what says so). The ones EOF has and DotCharter had no verb for —
+        // Toggle Anchor (A), Select Rest (Shift+End) — are NOT invented here; a
+        // keybind onto nothing is worse than none. Place RS Phrase (Shift+P) got
+        // its verb later, PlacePhrase, and wave 5 makes room for it.
+        // Wave 5 also hands Shift+S on to PlaceSection, EOF's own verb for it.
         MoveIfDefault(() => config.SetLoopStart, v => config.SetLoopStart = v,
             new KeyChord(Key.OemOpenBrackets, KeyModifiers.Alt),
             new KeyChord(Key.Home, KeyModifiers.Alt)); // EOF: Set start point
@@ -842,6 +898,25 @@ public class JsonConfigurationService : IConfigurationService, IDisposable
             new KeyChord(Key.I, KeyModifiers.Control | KeyModifiers.Shift),
             new KeyChord(Key.J, KeyModifiers.Control | KeyModifiers.Shift)); // displaced by ToggleIgnore
     }
+
+    /// <summary>
+    ///     Wave 5: EOF's Place RS Section (Shift+S) and Place RS Phrase (Shift+P) arrive as the Place section and
+    ///     Place phrase dialogs, and the repeat-last Stamp section moves off Shift+S onto Shift+M. A file written before
+    ///     has no row for the two new verbs, so they load their defaults; when the charter already gave that chord to
+    ///     another action, the new verb starts without a key instead of taking theirs.
+    /// </summary>
+    private static void NormalizeKeybindsWave5(KeybindConfig config)
+    {
+        MoveIfDefault(() => config.StampSection, v => config.StampSection = v,
+            new KeyChord(Key.S, KeyModifiers.Shift), new KeyChord(Key.M, KeyModifiers.Shift));
+        if (ChordTakenByAnother(config, nameof(KeybindConfig.PlaceSection), config.PlaceSection)) config.PlaceSection = KeyChord.None;
+        if (ChordTakenByAnother(config, nameof(KeybindConfig.PlacePhrase), config.PlacePhrase)) config.PlacePhrase = KeyChord.None;
+    }
+
+    private static bool ChordTakenByAnother(KeybindConfig config, string property, KeyChord chord) =>
+        chord != KeyChord.None && typeof(KeybindConfig).GetProperties()
+            .Where(p => p.PropertyType == typeof(KeyChord) && p.CanRead && p.Name != property)
+            .Any(p => (KeyChord)p.GetValue(config)! == chord);
 
     /// <summary>Re-home a keybind ONLY if it still carries the old default —
     /// never overwrite a chord the user chose themselves.</summary>

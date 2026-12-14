@@ -74,9 +74,9 @@ public sealed class McpToneToolsTests
 
         var slots = await rig.ReadAsync("get_tone_slots", new { arrangement = 0, arrangementName = "Lead" });
 
-        Assert.Equal("clean", slots.GetProperty("base").GetString());
-        Assert.Equal("crunch", slots.GetProperty("a").GetString());
-        Assert.Equal("", slots.GetProperty("b").GetString());
+        Assert.Equal("clean", slots.GetProperty("default").GetString());
+        Assert.Equal(["crunch"], slots.GetProperty("tones").EnumerateArray().Select(t => t.GetString()));
+        Assert.Equal(["crunch"], slots.GetProperty("exported").GetProperty("slots").EnumerateArray().Select(t => t.GetString()));
         var change = Assert.Single(slots.GetProperty("toneChanges").EnumerateArray());
         Assert.Equal("3.1", change.GetProperty("position").GetProperty("at").GetString());
         Assert.Equal("crunch", change.GetProperty("tone").GetString());
@@ -188,15 +188,55 @@ public sealed class McpToneToolsTests
     }
 
     [Fact]
-    public async Task Tone_slots_change_only_the_ones_named()
+    public async Task Get_tones_marks_each_tone_unused_or_lists_the_arrangements_and_places_that_use_it()
     {
         await using var rig = await StartAsync();
 
-        await HeldThenAppliedThenUndoneAsync(rig, "propose_tone_slots",
-            new { arrangement = 0, arrangementName = "Lead", revision = rig.Fixture.Arrangement.GetRevision(), b = "spare" }, () =>
+        var tones = (await rig.ReadAsync("get_tones")).GetProperty("tones").EnumerateArray().ToDictionary(t => t.GetProperty("key").GetString()!);
+
+        Assert.False(tones["clean"].GetProperty("unused").GetBoolean());
+        var clean = Assert.Single(tones["clean"].GetProperty("usedIn").EnumerateArray());
+        Assert.Equal("Lead", clean.GetProperty("arrangementName").GetString());
+        Assert.Equal(["base"], clean.GetProperty("places").EnumerateArray().Select(p => p.GetString()));
+        var crunch = Assert.Single(tones["crunch"].GetProperty("usedIn").EnumerateArray());
+        Assert.Equal(1, crunch.GetProperty("toneChangeCount").GetInt32());
+        Assert.Equal(["3.1"], crunch.GetProperty("toneChanges").EnumerateArray().Select(p => p.GetString()));
+        Assert.True(tones["spare"].GetProperty("unused").GetBoolean());
+        Assert.Equal(0, tones["spare"].GetProperty("usedIn").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Remove_unused_deletes_every_unused_tone_in_one_undo_step_and_keeps_the_used_ones()
+    {
+        await using var rig = await StartAsync();
+        ToneProposalFixture.AddTone(rig.Fixture.Project, "spare2");
+
+        await HeldThenAppliedThenUndoneAsync(rig, "propose_tone_delete", new { removeUnused = true }, () =>
+            Assert.Equal(["clean", "crunch"], rig.Fixture.Project.ToneDefinitions.Select(t => t.Key)), changes: 2);
+    }
+
+    [Fact]
+    public async Task Remove_unused_never_removes_a_tone_only_a_tone_change_in_another_arrangement_uses_and_refuses_when_all_are_used()
+    {
+        await using var rig = await StartAsync();
+        rig.Fixture.Arrangement.ToneChanges.Add(new ToneChange { Position = ChartProposalFixture.At(16), ToneName = "spare" });
+
+        var refused = await rig.ReadAsync("propose_tone_delete", new { removeUnused = true });
+
+        Assert.Equal(ChartProposalRejectionCodes.NoChange, Code(refused));
+        Assert.Equal(3, rig.Fixture.Project.ToneDefinitions.Count);
+    }
+
+    [Fact]
+    public async Task Arrangement_tones_tick_the_list_and_leave_the_slots_to_export()
+    {
+        await using var rig = await StartAsync();
+
+        await HeldThenAppliedThenUndoneAsync(rig, "propose_arrangement_tones",
+            new { arrangement = 0, arrangementName = "Lead", revision = rig.Fixture.Arrangement.GetRevision(), tones = new[] { "crunch", "spare" } }, () =>
             {
                 var lead = rig.Fixture.Arrangement;
-                Assert.Equal(("clean", "clean", "crunch", "spare"), (lead.ToneBase, lead.StartingTone, lead.ToneA, lead.ToneB));
+                Assert.Equal(("clean", "clean", "crunch", ""), (lead.ToneBase, lead.StartingTone, lead.ToneA, lead.ToneB));
                 Assert.Equal(["crunch", "spare"], lead.ToneNames);
             });
     }
@@ -239,10 +279,7 @@ public sealed class McpToneToolsTests
         var crunch = ToneRevisions.Of(Tone(rig, "crunch"));
         var revision = rig.Fixture.Arrangement.GetRevision();
         object Edit(object gear) => new { key = "crunch", revision = crunch, gear = new[] { gear } };
-        object Slots(string slot, string key) => new Dictionary<string, object>
-        {
-            ["arrangement"] = 0, ["arrangementName"] = "Lead", ["revision"] = revision, [slot] = key
-        };
+        object Tones(params string[] keys) => new { arrangement = 0, arrangementName = "Lead", revision, tones = keys };
 
         await RefusedAsync(rig, "unknown-tone", "propose_tone_edit", new { key = "nope", revision = 1, volumeDb = -9 });
         await RefusedAsync(rig, "stale-revision", "propose_tone_edit", new { key = "crunch", revision = crunch + 1, volumeDb = -9 });
@@ -256,33 +293,29 @@ public sealed class McpToneToolsTests
         await RefusedAsync(rig, "tone-exists", "propose_tone_rename", new { key = "crunch", revision = crunch, newKey = "spare" });
         await RefusedAsync(rig, "bad-tone-key", "propose_tone_rename", new { key = "crunch", revision = crunch, newKey = " drive" });
         await RefusedAsync(rig, "stale-revision", "propose_tone_delete", new { key = "spare", revision = 1 });
-        await RefusedAsync(rig, "unknown-tone", "propose_tone_slots", Slots("b", "nope"));
-        await RefusedAsync(rig, "duplicate", "propose_tone_slots", Slots("b", "crunch"));
-        await RefusedAsync(rig, "no-change", "propose_tone_slots", Slots("a", "crunch"));
-        await RefusedAsync(rig, "stale-revision", "propose_tone_slots",
-            new { arrangement = 0, arrangementName = "Lead", revision = revision + 1, b = "spare" });
+        await RefusedAsync(rig, "unknown-tone", "propose_arrangement_tones", Tones("crunch", "nope"));
+        await RefusedAsync(rig, "duplicate", "propose_arrangement_tones", Tones("crunch", "crunch"));
+        await RefusedAsync(rig, "no-change", "propose_arrangement_tones", Tones("crunch"));
+        await RefusedAsync(rig, "stale-revision", "propose_arrangement_tones",
+            new { arrangement = 0, arrangementName = "Lead", revision = revision + 1, tones = new[] { "crunch", "spare" } });
 
         Tone(rig, "spare").Json = "{}";
         await RefusedAsync(rig, "tone-unreadable", "propose_tone_edit", new { key = "spare", revision = ToneRevisions.Of(Tone(rig, "spare")), volumeDb = -9 });
         rig.Fixture.Arrangement.ArrangementType = ArrangementType.Vocal;
-        await RefusedAsync(rig, "unknown-arrangement", "propose_tone_slots", Slots("b", "spare"));
+        await RefusedAsync(rig, "unknown-arrangement", "propose_arrangement_tones", Tones("crunch", "spare"));
     }
 
     [Fact]
-    public async Task Slots_that_would_cut_a_placed_tone_off_are_refused()
+    public async Task Unticking_a_tone_a_tone_change_uses_is_refused()
     {
         await using var rig = await StartAsync();
-        foreach (var key in new[] { "t1", "t2", "t3" }) ToneProposalFixture.AddTone(rig.Fixture.Project, key);
 
-        await RefusedAsync(rig, "too-many-tones", "propose_tone_slots", new
+        await RefusedAsync(rig, "tone-in-use", "propose_arrangement_tones", new
         {
             arrangement = 0,
             arrangementName = "Lead",
             revision = rig.Fixture.Arrangement.GetRevision(),
-            a = "spare",
-            b = "t1",
-            c = "t2",
-            d = "t3"
+            tones = new[] { "spare" }
         });
     }
 
@@ -296,7 +329,7 @@ public sealed class McpToneToolsTests
         var delete = await IdAsync(rig, "propose_tone_delete", new { key = "spare", revision = ToneRevisions.Of(Tone(rig, "spare")) });
         var create = await IdAsync(rig, "propose_tone", New());
         var other = await IdAsync(rig, "propose_tone", New(key: "lead2"));
-        var slots = await IdAsync(rig, "propose_tone_slots", new { arrangement = 0, arrangementName = "Lead", revision, b = "spare" });
+        var slots = await IdAsync(rig, "propose_arrangement_tones", new { arrangement = 0, arrangementName = "Lead", revision, tones = new[] { "crunch", "spare" } });
 
         f.Arrangement.ToneC = "spare";
         Tone(rig, "spare").Json = Tone(rig, "spare").Json.Replace("-12.000", "-11.000", StringComparison.Ordinal);

@@ -176,7 +176,8 @@ public sealed class AmpFxRigParameterSetTests
     // ══ The palette rebuild is ONE pass over the catalogue ════════════════════
 
     /// <summary>
-    ///     <c>AmpFxRigViewModel.RebuildGearGroups</c> enumerates the rail's
+    ///     <c>RigGearCatalog.Rebuild</c> (the palette behind
+    ///     <c>AmpFxRigViewModel.RebuildGearGroups</c>) enumerates the rail's
     ///     cards <b>once</b>.
     ///
     ///     <para>
@@ -196,20 +197,20 @@ public sealed class AmpFxRigParameterSetTests
     public void RebuildGearGroups_ReadsTheCatalogueOnce_NotOncePerCategory()
     {
         var source = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(),
-            "DotCharter.Tone.UI", "ViewModels", "PlayMode", "AmpFxRigViewModel.cs"));
-        var body = MethodBody(source, "private void RebuildGearGroups()");
+            "DotCharter.Tone.UI", "ViewModels", "PlayMode", "RigGearCatalog.cs"));
+        var body = MethodBody(source, "public IReadOnlyList<RigGearItem> Rebuild(");
 
         // Anti-vacuity: the body must really be the rebuild.
-        Assert.Contains("GearGroups.Clear();", body);
+        Assert.Contains("Groups.Clear();", body);
         Assert.Contains("FireRigCategory.DisplayOrder", body);
 
-        var reads = Occurrences(body, "GearRail.Cards");
+        var reads = Occurrences(body, "_rail.Cards");
         Assert.True(reads == 1,
-            $"RebuildGearGroups reads GearRail.Cards {reads} times; one pass over the catalogue means once");
+            $"RigGearCatalog.Rebuild reads _rail.Cards {reads} times; one pass over the catalogue means once");
 
         // …and that read comes BEFORE the DisplayOrder loop, which is what makes
         // it a pass over the cards rather than a pass per identity.
-        Assert.True(body.IndexOf("GearRail.Cards", StringComparison.Ordinal)
+        Assert.True(body.IndexOf("_rail.Cards", StringComparison.Ordinal)
                     < body.IndexOf("FireRigCategory.DisplayOrder", StringComparison.Ordinal),
             "the catalogue is scanned inside the DisplayOrder loop — that is O(identities × cards)");
 
@@ -217,7 +218,7 @@ public sealed class AmpFxRigParameterSetTests
         // reason: one ForModule call site, and it is in the bucketing pass.
         var lookups = Occurrences(body, "FireRigCategory.ForModule(");
         Assert.True(lookups == 1,
-            $"RebuildGearGroups calls FireRigCategory.ForModule from {lookups} sites; one pass means one");
+            $"RigGearCatalog.Rebuild calls FireRigCategory.ForModule from {lookups} sites; one pass means one");
     }
 
     private static int Occurrences(string haystack, string needle)
@@ -237,7 +238,7 @@ public sealed class AmpFxRigParameterSetTests
     private static string MethodBody(string source, string signature)
     {
         var at = source.IndexOf(signature, StringComparison.Ordinal);
-        Assert.True(at >= 0, $"'{signature}' is not in AmpFxRigViewModel.cs — this lint is scanning nothing");
+        Assert.True(at >= 0, $"'{signature}' is not in RigGearCatalog.cs — this lint is scanning nothing");
 
         var open = source.IndexOf('{', at + signature.Length);
         Assert.True(open >= 0, $"'{signature}' has no body");

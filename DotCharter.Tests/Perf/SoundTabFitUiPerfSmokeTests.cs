@@ -63,7 +63,7 @@ public sealed class SoundTabFitUiPerfSmokeTests
             var sound = pane.View.GetVisualDescendants().OfType<SoundInspectorView>().Single();
             AssertFits(pane, Named<Control>(sound, "SoundPlacementCard"), "Placement");
             pane.Vm.Sections.ChooseCommand.Execute(SoundSection.Technique);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             AssertFits(pane, Named<Control>(sound, "SoundNoteTechniqueCard"), "Technique");
         }), CancellationToken.None);
 
@@ -111,7 +111,7 @@ public sealed class SoundTabFitUiPerfSmokeTests
             Select(pane, chord!);
             // #601: the findings are their own section of the rail.
             pane.Vm.Sections.ChooseCommand.Execute(SoundSection.Findings);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Capture(pane, "chord-694x534");
 
             var raw = pane.Vm.Issues.Items.Where(i => ReferenceEquals(i.Chord, chord)).ToList();
@@ -136,7 +136,7 @@ public sealed class SoundTabFitUiPerfSmokeTests
         await HeadlessSessionFixture.Dispatch(() => WithPane(pane =>
         {
             pane.Selection.ClearSelections();
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Capture(pane, "empty-694x534");
 
             var sound = pane.View.GetVisualDescendants().OfType<SoundInspectorView>().Single();
@@ -147,7 +147,7 @@ public sealed class SoundTabFitUiPerfSmokeTests
             }
 
             pane.Vm.SelectedTabIndex = InspectorViewModel.IssuesTabIndex;
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Capture(pane, "issues-694x534");
             var issues = pane.View.GetVisualDescendants().OfType<IssuesInspectorView>().Single();
             Assert.True(issues.Bounds is { Width: > 1, Height: > 1 }, $"the Issues tab laid out as {issues.Bounds}");
@@ -181,7 +181,7 @@ public sealed class SoundTabFitUiPerfSmokeTests
                 pane.Vm.ChordTemplateEditor.ChooseApplyRungCommand.Execute(ChordApplyRung.ThisChord);
                 // #601: the slide field lives in the chord's Technique section.
                 pane.Vm.Sections.ChooseCommand.Execute(SoundSection.Technique);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Capture(pane, "chord-partial-slide-694x534");
 
                 var sound = pane.View.GetVisualDescendants().OfType<SoundInspectorView>().Single();
@@ -191,19 +191,19 @@ public sealed class SoundTabFitUiPerfSmokeTests
                 Assert.True(field.Bounds is { Width: > 1, Height: > 1 }, $"the slide field laid out as {field.Bounds}.");
 
                 page.SelectStringCommand.Execute(1);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.Equal(6m, field.Value);
                 page.SelectStringCommand.Execute(2);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.Null(field.Value);
 
                 // Typed on the 5 and copied: the 8 moves by the same +2.
                 page.SelectStringCommand.Execute(1);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 field.Value = 7;
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 copy.Command!.Execute(null);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.Equal(6, low().SlideTo);
                 Click(pane, apply);
                 Assert.Equal(7, low().SlideTo);
@@ -211,31 +211,31 @@ public sealed class SoundTabFitUiPerfSmokeTests
 
                 // 22 would put the 8 on fret 25: the review names the chord, and Confirm keeps its slides.
                 field.Value = 22;
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 copy.Command!.Execute(null);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Click(pane, apply);
                 Capture(pane, "chord-slide-refused-694x534");
                 Assert.True(footer.IsReviewing, "an off-board slide asked nothing before writing.");
                 var ask = Named<TextBlock>(sound, "NoteFooterAskText");
                 Assert.True(ask.IsEffectivelyVisible && ask.Bounds is { Width: > 1, Height: > 1 }, $"the review laid out as {ask.Bounds}.");
                 footer.ConfirmCommand.Execute(null);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.Equal(7, low().SlideTo);
                 Assert.Equal(10, high().SlideTo);
                 // The footer's Discard belongs to the leave question (#751 P4 review): drop the refused draft directly.
                 pane.Vm.Staged.Engine.Discard(StagedPage.Technique);
                 pane.Vm.Staged.Refresh();
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
 
                 // The mask narrows it to the 8 alone: its own target reads, and a typed one moves only it.
                 state.StringEditMask = StringEditMask.FromStrings(2);
                 page.SelectStringCommand.Execute(2);
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Assert.Equal(10m, field.Value);
                 Assert.False(copy.IsEnabled, "Copy offers strings the mask leaves out.");
                 field.Value = 9;
-                Settle(pane.Window);
+                HeadlessSettle.Settle(pane.Window);
                 Click(pane, apply);
                 Assert.Equal(7, low().SlideTo);
                 Assert.Equal(9, high().SlideTo);
@@ -252,7 +252,7 @@ public sealed class SoundTabFitUiPerfSmokeTests
     {
         Assert.True(button.IsEffectivelyVisible && button.IsEnabled, $"'{button.Name}' is not on screen or not enabled.");
         button.Command!.Execute(button.CommandParameter);
-        Settle(pane.Window);
+        HeadlessSettle.Settle(pane.Window);
     }
 
     /// <summary>
@@ -275,7 +275,7 @@ public sealed class SoundTabFitUiPerfSmokeTests
             Select(pane, chord);
             // #601: the repeat line lives in the chord's Technique section, under "Whole chord".
             pane.Vm.Sections.ChooseCommand.Execute(SoundSection.Technique);
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Capture(pane, "chord-repeat-verdict-694x534");
 
             var sound = pane.View.GetVisualDescendants().OfType<SoundInspectorView>().Single();
@@ -285,7 +285,7 @@ public sealed class SoundTabFitUiPerfSmokeTests
             Assert.Equal(RepeatVerdictText.Format(verdicts[chord], arrangement.Tuning.Length, arrangement.Tuning, localization), line.Text);
 
             pane.Selection.SelectedChords.Add(pane.Level.Chords.First(c => !ReferenceEquals(c, chord)));
-            Settle(pane.Window);
+            HeadlessSettle.Settle(pane.Window);
             Assert.False(line.IsEffectivelyVisible, "the repeat line speaks for ONE chord, not a selection.");
         }), CancellationToken.None);
 
@@ -314,12 +314,12 @@ public sealed class SoundTabFitUiPerfSmokeTests
             var level = Seed(state);
             vm.SelectedTabIndex = 0;
             vm.Issues.RefreshIssues();
-            HeadlessIssuePass.Settle(vm.Issues);
+            HeadlessIssuePass.Await(vm.Issues);
 
             var view = new InspectorView { DataContext = vm };
             window = new Window { Width = PaneWidth, Height = PaneHeight, Content = view };
             window.Show();
-            Settle(window);
+            HeadlessSettle.Settle(window);
 
             body(new Pane(window, view, vm, selection, level));
         }
@@ -380,24 +380,12 @@ public sealed class SoundTabFitUiPerfSmokeTests
         pane.Selection.ClearSelections();
         if (sound is GuitarNote note) pane.Selection.SelectedNotes.Add(note);
         else if (sound is Chord chord) pane.Selection.SelectedChords.Add(chord);
-        Settle(pane.Window);
+        HeadlessSettle.Settle(pane.Window);
     }
 
     private static T Named<T>(Control root, string name) where T : Control =>
         root.GetLogicalDescendants().OfType<T>().FirstOrDefault(c => c.Name == name)
         ?? throw new Xunit.Sdk.XunitException($"no {typeof(T).Name} named '{name}' in {root.GetType().Name} — repoint this test.");
-
-    private static void Settle(Window window)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-
-        Dispatcher.UIThread.RunJobs();
-    }
 
     private static void Capture(Pane pane, string name)
     {
@@ -407,10 +395,10 @@ public sealed class SoundTabFitUiPerfSmokeTests
 
         // The whole tab, unclipped, so the before/after shows what scrolls.
         pane.Window.Height = 2000;
-        Settle(pane.Window);
+        HeadlessSettle.Settle(pane.Window);
         Save(pane.Window, Path.Combine(ArtifactDirectory, name.Replace("694x534", "694x2000", StringComparison.Ordinal) + ".png"));
         pane.Window.Height = PaneHeight;
-        Settle(pane.Window);
+        HeadlessSettle.Settle(pane.Window);
     }
 
     private static void Save(Window window, string path)

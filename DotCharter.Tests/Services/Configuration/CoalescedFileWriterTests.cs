@@ -106,8 +106,8 @@ public sealed class CoalescedFileWriterTests
     }
 
     /// <summary>(c) The exit paths' half: a pending write must survive the way
-    /// out. <c>App.TerminateNow</c> calls Flush (it TerminateProcess-es, so no
-    /// Dispose ever runs) and <c>App.RunCleanShutdown</c> reaches Dispose through
+    /// out. <c>AppShutdown.TerminateNow</c> calls Flush (it TerminateProcess-es, so no
+    /// Dispose ever runs) and <c>AppShutdown.RunCleanShutdown</c> reaches Dispose through
     /// the container — both are pinned here.</summary>
     [Fact]
     public void FlushDrainsAPendingWrite()

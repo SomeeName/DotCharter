@@ -10,7 +10,7 @@ public sealed class ArrangementAutoFixServiceTests
         arr.Levels.Add(new ChartLevel());
         setup(arr);
         var result = new ArrangementFixResult();
-        new ArrangementAutoFixService().Fix(arr, result);
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, result);
         return (arr, result);
     }
 
@@ -101,7 +101,7 @@ public sealed class ArrangementAutoFixServiceTests
         chord.ChordNotes.Add(new ChordNote { StringIndex = 1, Fret = 4 });
         arr.Levels[0].Chords.Add(chord);
 
-        var service = new ArrangementAutoFixService();
+        var service = new ArrangementAutoFixService(TestChordNaming.Policy);
         var first = new ArrangementFixResult();
         service.Fix(arr, first);
         Assert.True(first.TotalChanges > 0);
@@ -202,7 +202,7 @@ public sealed class ArrangementAutoFixServiceTests
             Assert.Equal(value, property.GetValue(next));
             Assert.False(result.Changes.ContainsKey("linkedNotesJoined"));
             var second = new ArrangementFixResult();
-            new ArrangementAutoFixService().Fix(arr, second);
+            new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, second);
             Assert.Equal(0, second.TotalChanges);
         }
     }
@@ -351,10 +351,10 @@ public sealed class ArrangementAutoFixServiceTests
         note.SlideTo = 5;
         arr.Levels[0].Notes.Add(note);
 
-        new ArrangementAutoFixService().Fix(arr, new ArrangementFixResult());
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, new ArrangementFixResult());
 
         var second = new ArrangementFixResult();
-        new ArrangementAutoFixService().Fix(arr, second);
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, second);
 
         Assert.Equal(0, second.TotalChanges);
     }
@@ -372,10 +372,10 @@ public sealed class ArrangementAutoFixServiceTests
         });
         arr.Levels[0].Chords.Add(chord);
 
-        new ArrangementAutoFixService().Fix(arr, new ArrangementFixResult());
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, new ArrangementFixResult());
 
         var second = new ArrangementFixResult();
-        new ArrangementAutoFixService().Fix(arr, second);
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, second);
 
         Assert.Equal(0, second.TotalChanges);
     }
@@ -445,11 +445,11 @@ public sealed class ArrangementAutoFixServiceTests
         arr.EventPoints.Add(new EventPoint { Phrase = "riff1", Position = new FractionalPosition(5) });
 
         var first = new ArrangementFixResult();
-        new ArrangementAutoFixService().Fix(arr, first);
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, first);
         Assert.True(first.TotalChanges > 0, "fixture must actually trip the pipeline");
 
         var second = new ArrangementFixResult();
-        new ArrangementAutoFixService().Fix(arr, second);
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, second);
 
         Assert.Equal(0, second.TotalChanges);
     }
@@ -493,7 +493,7 @@ public sealed class ArrangementAutoFixServiceTests
         var before = validator.Validate(arr, beats)
             .Count(i => i.Type == ArrangementIssueType.AnchorOnOrBelowCapo);
 
-        new ArrangementAutoFixService().Fix(arr, new ArrangementFixResult());
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, new ArrangementFixResult());
 
         var after = validator.Validate(arr, beats)
             .Count(i => i.Type == ArrangementIssueType.AnchorOnOrBelowCapo);

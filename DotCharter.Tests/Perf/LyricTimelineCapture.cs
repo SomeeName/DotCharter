@@ -28,7 +28,8 @@ internal static class LyricTimelineCapture
         {
             ActiveBeats = vm.ChartEditor.Beats,
             LyricPhrases = vm.ChartEditor.ActiveVocalTrack!.Phrases,
-            SelectedLyric = vm.ChartEditor.Selection.SelectedLyric
+            SelectedLyric = vm.ChartEditor.Selection.SelectedLyric,
+            SelectedLyrics = vm.ChartEditor.Selection.SelectedLyrics
         };
         FrameSnapshot.BuildSnapshot(bounds.StartMs, bounds.EndMs, 0, snapshot, context, []);
         Assert.Equal(expectedPhraseCount, snapshot.LyricPhraseCount);
@@ -55,7 +56,7 @@ internal static class LyricTimelineCapture
         try
         {
             renderer.Child = new Image { Source = bitmap, IsHitTestVisible = false };
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, name);
         }
         finally

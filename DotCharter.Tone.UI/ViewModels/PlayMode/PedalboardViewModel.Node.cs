@@ -8,7 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using DotCharter.Tone.Audio.Dsp;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
 using DotCharter.Tone.Online.Tone3000;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.Controls.Fire;
 using JuceSharp.Dsp;
 

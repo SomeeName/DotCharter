@@ -11,6 +11,7 @@ using DotCharter.Services.Parsing.Rscp;
 using DotCharter.Services.Session;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Session;
 
@@ -352,7 +353,7 @@ public sealed class ProjectFileExtensionSessionTests : IDisposable
             var history = new HistoryService(logger);
             Editor = new ChartEditorViewModel(
                 State, transport, history, selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
             Editor.ApplyProject(project, resetHistory: true);
             State.CurrentProjectPath = projectPath;

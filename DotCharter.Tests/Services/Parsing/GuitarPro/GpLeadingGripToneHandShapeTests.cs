@@ -90,7 +90,7 @@ public sealed class GpLeadingGripToneHandShapeTests
 
         // The tab marks the authored beat (the origin's position) let ring, as the real file does.
         var letRing = level.Notes.Where(n => n.Position != Target).Select(n => n.Position).ToHashSet();
-        GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, letRing);
+        GpHandShapeBuilder.BuildLetRingHandShapes(TestChordNaming.Policy, level, arr, letRing);
         return (level, arr);
     }
 

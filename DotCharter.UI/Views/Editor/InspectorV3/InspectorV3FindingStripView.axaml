@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:conv="using:DotCharter.UI.Converters"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3FindingStripView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The slim findings strip of layouts B, C and D: the first finding (its codes, what is wrong, what else it causes)
+         with its fix, and how many more there are; with none, a quiet "OK · No findings" where the layout keeps the
+         strip in place. The fixes sit under the text until the strip is wide enough to hold them beside it. -->
+    <Border x:Name="V3FindingStrip" Theme="{StaticResource V3Card}" Classes="V3Card" Padding="6,4">
+        <Panel>
+            <Border x:Name="V3StripFinding" Background="{DynamicResource V3Box}" CornerRadius="6" Padding="6,3" IsVisible="{Binding Shape.HasFindingRows}">
+                <Grid x:Name="V3StripGrid" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+                    <ItemsControl ItemsSource="{Binding Shape.FirstFindingRow.Codes, FallbackValue={x:Null}}" VerticalAlignment="Top" Margin="0,3,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="v2:SoundCodeTag">
+                                <Border Theme="{StaticResource V3Tag}" Classes="V3Tag" Classes.o="{Binding !IsBlocking}">
+                                    <TextBlock Text="{Binding Code}" FontFamily="{StaticResource FireFontMono}" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="V3StripText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" MinHeight="24">
+                        <Run Text="{Binding Shape.FirstFindingRow.Text, FallbackValue=''}" FontWeight="SemiBold" />
+                        <Run Text="{Binding Shape.FirstFindingRow.Also, FallbackValue=''}" Foreground="{DynamicResource V3Muted}" />
+                    </TextBlock>
+                    <StackPanel x:Name="V3StripFixes" Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <ItemsControl ItemsSource="{Binding Shape.FirstFindingRow.StripFixes, FallbackValue={x:Null}}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="v2:SoundFixRow">
+                                        <Button Theme="{StaticResource V3Button}" Classes="bt h24" Classes.p="{Binding IsPrimary}" Classes.g="{Binding IsDetails}"
+                                                Content="{Binding Label}" Command="{Binding Command}" AutomationProperties.Name="{Binding Label}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        <TextBlock Text="{Binding Shape.MoreFindings}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" IsVisible="{Binding Shape.HasMoreFindings}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border x:Name="V3StripQuiet" Background="{DynamicResource V3Box}" CornerRadius="6" Padding="6,3" IsVisible="{Binding Shape.HasNoFindingRows}">
+                <StackPanel Orientation="Horizontal" Spacing="8" MinHeight="24">
+                    <Border Theme="{StaticResource V3Tag}" Classes="V3Tag gn" VerticalAlignment="Center">
+                        <TextBlock Text="{localization:Loc InspectorV2_Ok}" />
+                    </Border>
+                    <TextBlock Text="{localization:Loc InspectorV2_NoFindings}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </Panel>
+    </Border>
+</UserControl>

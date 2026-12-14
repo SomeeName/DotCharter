@@ -2,7 +2,8 @@ namespace DotCharter.Services.State;
 
 /// <summary>
 /// Marks the arrangements a committed chart action can have changed, so
-///     <see cref="Arrangement.GetRevision" /> moves on every edit. <see cref="HistoryService" /> calls it
+///     <see cref="Arrangement.GetRevision" /> moves on every edit, and the project, whose
+///     <see cref="ChartProject.GetRevision" /> moves on every edit at all. <see cref="HistoryService" /> calls it
 ///     for each do, merged gesture tick, direct push, undo and redo, and for an apply that threw.
 ///     <para>
 ///         It errs WIDE: an action it cannot place marks every arrangement of the project. Only two
@@ -24,6 +25,9 @@ internal static class ChartEditRevisions
             scope?.MarkEdited();
             return;
         }
+
+        // The project-wide stamp moves on every committed edit, wherever it landed.
+        project.MarkEdited();
 
         var reached = new List<Arrangement>(2);
         if (action == null || !TryPlace(action, project, scope, reached))

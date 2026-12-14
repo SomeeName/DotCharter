@@ -1,0 +1,112 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:conv="using:DotCharter.UI.Converters"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3ShapeView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The v3 Shape section's body: the string table (name, pitch, fret stepper, finger, ghost), the ‹ Frets › pager
+         over the lying board, and the Frets code / Name / Arpeggio / Double-stop line. From 524 px the table and the
+         board stand side by side (the code-behind switches it by width). -->
+    <StackPanel x:Name="V3Shape" Spacing="6">
+        <Grid x:Name="V3ShapeTop" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <Grid x:Name="V3ShapeTable" RowDefinitions="Auto,*">
+                <Grid x:Name="V3ShapeHeader" Height="28" ColumnDefinitions="34,28,76,146,28" ColumnSpacing="8">
+                    <TextBlock Grid.Column="0" Grid.ColumnSpan="2" Text="{localization:Loc InspectorV2_Column_String}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{localization:Loc InspectorV2_Column_Fret}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Text="{localization:Loc InspectorV2_Column_Finger}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Grid.ColumnSpan="2" Text="{localization:Loc InspectorV2_Column_Ghost}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center"
+                               HorizontalAlignment="Right" TextAlignment="Right" />
+                </Grid>
+                <ItemsControl Grid.Row="1" x:Name="V3ShapeRows" ItemsSource="{Binding Shape.Rows}" Margin="0,4,0,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Spacing="{Binding $parent[v3view:InspectorV3ShapeView].RowGap}" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="v2:SoundShapeRow">
+                            <Grid Height="{Binding $parent[v3view:InspectorV3ShapeView].RowHeight}" ColumnDefinitions="34,28,76,146,28" ColumnSpacing="8">
+                                <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center">
+                                    <TextBlock.Foreground>
+                                        <MultiBinding Converter="{x:Static conv:StringBrushConverter.Instance}">
+                                            <Binding Path="Index" />
+                                            <Binding Path="$parent[UserControl].((v2:InspectorSoundViewModel)DataContext).Board.Colors" />
+                                        </MultiBinding>
+                                    </TextBlock.Foreground>
+                                </TextBlock>
+                                <TextBlock Grid.Column="1" Classes="pitch" Text="{Binding Pitch}" FontFamily="{StaticResource FireFontMono}" VerticalAlignment="Center" />
+                                <Border Grid.Column="2" Theme="{StaticResource V3Well}" Classes="V3Well" Classes.unpl="{Binding IsUnplayed}">
+                                    <Grid ColumnDefinitions="24,*,24">
+                                        <Button Grid.Column="0" Theme="{StaticResource V3Button}" Classes="st" Content="−" Command="{Binding DecreaseCommand}" Height="{Binding $parent[v3view:InspectorV3ShapeView].RowHeight}"
+                                                AutomationProperties.Name="{localization:Loc InspectorV2_Decrease}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding FretText}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <TextBlock.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                    <Binding Path="!IsStaged" />
+                                                    <Binding Path="!IsUnplayed" />
+                                                </MultiBinding>
+                                            </TextBlock.IsVisible>
+                                        </TextBlock>
+                                        <TextBlock Grid.Column="1" Text="{Binding FretText}" FontFamily="{StaticResource FireFontMono}" Opacity="0.7"
+                                                   Foreground="{DynamicResource V3Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   IsVisible="{Binding IsUnplayed}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding FretText}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsStaged}"
+                                                   Foreground="{DynamicResource V3Staged}" />
+                                        <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="st" Content="+" Command="{Binding IncreaseCommand}" Height="{Binding $parent[v3view:InspectorV3ShapeView].RowHeight}"
+                                                AutomationProperties.Name="{localization:Loc InspectorV2_Increase}" />
+                                    </Grid>
+                                </Border>
+                                <Border Grid.Column="3" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0">
+                                    <ItemsControl ItemsSource="{Binding Fingers}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="v2:SoundChoice">
+                                                <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsSelected}" Classes.none="{Binding IsNone}"
+                                                        Width="24" Height="{Binding $parent[v3view:InspectorV3ShapeView].RowHeight}" Padding="0" Content="{Binding Caption}" Command="{Binding ChooseCommand}"
+                                                        CommandParameter="{Binding Value}" AutomationProperties.Name="{Binding Caption}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+                                <CheckBox Grid.Column="4" Theme="{StaticResource V3Check}" IsChecked="{Binding IsGhost, Mode=OneWay}" IsEnabled="{Binding CanGhost}"
+                                          Command="{Binding GhostCommand}" AutomationProperties.Name="{Binding GhostName}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+            <StackPanel Grid.Column="1" x:Name="V3ShapeSide" Spacing="4">
+                <!-- ‹ Frets › · Fit shape (when paged away) · Full board / Close-up at the right edge. -->
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6">
+                    <Border Theme="{StaticResource V3Well}" Classes="V3Well" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Theme="{StaticResource V3Button}" Classes="st" Content="‹" Command="{Binding Shape.PagePreviousCommand}"
+                                    IsEnabled="{Binding Shape.CanPagePrevious}"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_PrevFrets}" ToolTip.Tip="{localization:Loc InspectorV2_PrevFrets}" />
+                            <TextBlock Text="{Binding Shape.PagerText}" Margin="4,0" VerticalAlignment="Center" />
+                            <Button Theme="{StaticResource V3Button}" Classes="st" Content="›" Command="{Binding Shape.PageNextCommand}"
+                                    IsEnabled="{Binding Shape.CanPageNext}"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_NextFrets}" ToolTip.Tip="{localization:Loc InspectorV2_NextFrets}" />
+                        </StackPanel>
+                    </Border>
+                    <Button Grid.Column="1" Theme="{StaticResource V3Button}" Classes="bt g sm" Content="{localization:Loc InspectorV2_FitShape}"
+                            Command="{Binding Shape.FitCommand}" IsVisible="{Binding Shape.CanFit}" VerticalAlignment="Center" />
+                    <Button x:Name="V3ShapeFull" Grid.Column="3" Theme="{StaticResource V3Button}" Classes="bt g" Content="{Binding Shape.FullBoardText}"
+                            AutomationProperties.Name="{localization:Loc InspectorV3_FullBoard_Name}" Command="{Binding Shape.ToggleFullBoardCommand}" VerticalAlignment="Center" />
+                </Grid>
+                <v3:InspectorV3Board x:Name="V3ShapeBoard" RowHeight="32" State="{Binding Board}" PickCommand="{Binding PickCommand}"
+                                     Page="{Binding Shape.BoardPage}" IsFull="{Binding Shape.IsFullBoard}" ShownCount="{Binding Shape.BoardCount, Mode=OneWayToSource}"
+                                     AutomationProperties.Name="{localization:Loc InspectorV2_Section_Shape}" />
+            </StackPanel>
+        </Grid>
+        <v3view:InspectorV3ShapeFootView x:Name="V3ShapeFoot" />
+    </StackPanel>
+</UserControl>

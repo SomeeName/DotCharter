@@ -353,7 +353,7 @@ public partial class ChordTemplateEditorViewModel : ViewModelBase, IChordFingerS
         // matches; otherwise build the display template from the chord's notes.
         if (selectedChords.Count > 0 && arr != null)
         {
-            var display = ChordDisplayTemplates.Resolve(selectedChords[0], arr, _fingeringService, Names.ChordNaming,
+            var display = ChordDisplayTemplates.Resolve(_editor.ChordNaming, selectedChords[0], arr, _fingeringService, Names.ChordNaming,
                 ArrangementFingeringStyle.OfSong(_editor.ActiveProject, arr));
             SelectedDropdownTemplate = AvailableTemplates.FirstOrDefault(t => t.Template.Id == display.Id);
             LoadTemplate(display, arr.Tuning.Length);
@@ -906,7 +906,7 @@ public partial class ChordTemplateEditorViewModel : ViewModelBase, IChordFingerS
         if (value) _namesBeforeUnnamed[Template] = Template.Name;
         newState.Name = value ? string.Empty
             : _namesBeforeUnnamed.TryGetValue(Template, out var remembered) && remembered.Length > 0 ? remembered
-            : arr == null ? string.Empty : NewChordNames.For(arr, Template.Frets, Names.ChordNaming(arr));
+            : arr == null ? string.Empty : NewChordNames.For(_editor.ChordNaming, arr, Template.Frets, Names.ChordNaming(arr));
         var previousName = Template.Name;
         ApplyTemplateEdit(newState, ChordTemplateEditKind.Name);
         if (value && Template is { Unnamed: true }) _namesBeforeUnnamed[Template] = previousName;

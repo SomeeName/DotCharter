@@ -24,7 +24,7 @@ public sealed class GpRealArtifactImportTests
 
     private static GpImportResult ImportAll(string path, out List<GpTrackInfo> tracks)
     {
-        var importer = new GpImporter();
+        var importer = new GpImporter(TestChordNaming.Policy);
         tracks = importer.GetAvailableTracks(path);
         return importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
     }

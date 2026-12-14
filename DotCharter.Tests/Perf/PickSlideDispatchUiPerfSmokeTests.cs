@@ -64,13 +64,14 @@ public sealed class PickSlideDispatchUiPerfSmokeTests
                     ChordOf: _ => KeyChord.None, CanRun: _ => true,
                     SelectedNotes: 1, SelectedChords: 0, DisabledReason: _ => null);
                 var group = TimelineContextMenuBuilder.ForSound(actions).Single(r => r.LocKey == "Menu_GroupTechnique");
-                Assert.Single(group.Children!, r => r.LocKey == "Menu_PickSlide").Invoke!();
+                var marks = Assert.Single(group.Children!, r => r.LocKey == "Menu_GroupMarks");
+                Assert.Single(marks.Children!, r => r.LocKey == "Menu_PickSlide").Invoke!();
             }
             else
             {
                 var handler = new ChartKeybindHandler(() => false, new FakeAppLogger());
                 var registrar = new AppKeybindRegistrar(handler, shell.ProjectState, null!, null!, global, highway,
-                    null!, config, null!, null!, null!, null!, shell, null!, new MatchPatternStore(config));
+                    null!, config, null!, null!, null!, null!, shell, null!, new MatchPatternStore(config), null!);
                 registrar.RegisterAll();
                 handler.RefreshBinds();
                 var chord = shell.ProjectState.Keybinds.PickSlide;

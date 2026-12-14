@@ -1,0 +1,528 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:vmi="using:DotCharter.UI.ViewModels.Editor.Inspector"
+             xmlns:ctl="using:DotCharter.UI.Controls"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:converters="using:DotCharter.UI.Converters"
+             xmlns:inspector="using:DotCharter.UI.Views.Editor.Inspector"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3MixerView"
+             x:DataType="vm:InspectorViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}"
+             Background="{DynamicResource V3Bg}">
+    <UserControl.Resources>
+        <!-- The Levels groups' icons (24 px grid, stroked like the rail's) and accents: a faint tint on the head, the full
+             colour on the icon, the group's name and its faders' fill. -->
+        <StreamGeometry x:Key="V3IconRecording">M3,12 H4.5 M7.5,8 V16 M11.5,4.5 V19.5 M15.5,7.5 V16.5 M19.5,10.5 V13.5</StreamGeometry>
+        <StreamGeometry x:Key="V3IconPick">M12,20.5 C8,16.5 4.5,12.5 4.5,8.5 C4.5,5.5 8,3.5 12,3.5 C16,3.5 19.5,5.5 19.5,8.5 C19.5,12.5 16,16.5 12,20.5 Z</StreamGeometry>
+        <StreamGeometry x:Key="V3IconMaster">M4,9.5 H7.5 L12.5,5.5 V18.5 L7.5,14.5 H4 Z M16,9.5 A3.5,3.5 0 0 1 16,14.5 M18.5,7 A7,7 0 0 1 18.5,17</StreamGeometry>
+        <!-- A row's name sits under the head's name, past the icon. -->
+        <Thickness x:Key="V3LevelIndent">20,0,0,0</Thickness>
+        <x:Double x:Key="V3LevelNameIndent">20</x:Double>
+        <!-- One level row: name, lying fader (double-click resets to 0 dB), dB value (double-click resets too), small M / S. -->
+        <DataTemplate x:Key="V3LevelRow" x:DataType="vmi:MixerV3Channel">
+            <v3:InspectorV3MixerRow x:Name="V3MixerRow" MinHeight="26" Spacing="8" Background="Transparent" ToolTip.Tip="{Binding Tip}"
+                                    NameWidth="{Binding $parent[v3:InspectorV3Section].Tag, FallbackValue=0}">
+                <TextBlock Text="{Binding Name}" Margin="{StaticResource V3LevelIndent}" VerticalAlignment="Center"
+                           Opacity="{Binding IsMuted, Converter={x:Static converters:BoolConverters.ToDimmedOpacity}}" />
+                <Slider Theme="{StaticResource V3Slider}" Minimum="{x:Static vmi:MixerV3Channel.PositionMinimum}" Maximum="{x:Static vmi:MixerV3Channel.PositionMaximum}" SmallChange="0.01" LargeChange="0.05"
+                        ctl:ResetOnDoubleClick.DefaultValue="{x:Static vmi:MixerV3Channel.ZeroDbPosition}" Value="{Binding Position, Mode=TwoWay}"
+                        VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" />
+                <TextBlock x:Name="V3StripDb" Text="{Binding DbText}" FontFamily="{StaticResource FireFontMono}" FontSize="{StaticResource V3Size11}" TextAlignment="Right" MinWidth="58"
+                           Background="Transparent" DoubleTapped="OnDbDoubleTapped" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                    <Button Theme="{StaticResource V3Button}" Classes="mini" Classes.on="{Binding IsMuted}" Width="24" Content="{localization:Loc MixerRedesign_MuteShort}"
+                            ToolTip.Tip="{localization:Loc InspectorV3_Mixer_Mute}" AutomationProperties.Name="{localization:Loc InspectorV3_Mixer_Mute}" Click="OnMute" />
+                    <Button Theme="{StaticResource V3Button}" Classes="mini" Classes.on="{Binding IsSoloed}" Width="24" Content="{localization:Loc MixerRedesign_SoloShort}"
+                            IsEnabled="{Binding CanSolo}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding SoloTip}"
+                            AutomationProperties.Name="{localization:Loc Inspector_Solo}" Click="OnSolo" />
+                </StackPanel>
+            </v3:InspectorV3MixerRow>
+        </DataTemplate>
+        <!-- A group's head: the same row with the group's icon (the ContentControl's Tag) and its name in the accent; the
+             recording without audio shows "none attached" and Attach audio instead of a fader. -->
+        <DataTemplate x:Key="V3LevelHead" x:DataType="vmi:MixerV3Channel">
+            <Border Classes="V3LevelHead" ToolTip.Tip="{Binding Tip}">
+                <Panel>
+                    <v3:InspectorV3MixerRow x:Name="V3MixerRow" MinHeight="26" Spacing="8" IsVisible="{Binding HasFader}"
+                                            NameWidth="{Binding $parent[v3:InspectorV3Section].Tag, FallbackValue=0}">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Viewbox Width="14" Height="14"><Path Classes="V3LevelIcon" Theme="{StaticResource V3Icon}" Data="{ReflectionBinding $parent[ContentControl].Tag}" /></Viewbox>
+                            <TextBlock Classes="V3LevelName" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Opacity="{Binding IsMuted, Converter={x:Static converters:BoolConverters.ToDimmedOpacity}}" />
+                        </StackPanel>
+                        <Slider Theme="{StaticResource V3Slider}" Minimum="{x:Static vmi:MixerV3Channel.PositionMinimum}" Maximum="{x:Static vmi:MixerV3Channel.PositionMaximum}" SmallChange="0.01" LargeChange="0.05"
+                                ctl:ResetOnDoubleClick.DefaultValue="{x:Static vmi:MixerV3Channel.ZeroDbPosition}" Value="{Binding Position, Mode=TwoWay}"
+                                VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" />
+                        <TextBlock x:Name="V3StripDb" Text="{Binding DbText}" FontFamily="{StaticResource FireFontMono}" FontSize="{StaticResource V3Size11}" TextAlignment="Right" MinWidth="58"
+                                   Background="Transparent" DoubleTapped="OnDbDoubleTapped" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                            <Button Theme="{StaticResource V3Button}" Classes="mini" Classes.on="{Binding IsMuted}" Width="24" Content="{localization:Loc MixerRedesign_MuteShort}"
+                                    ToolTip.Tip="{localization:Loc InspectorV3_Mixer_Mute}" AutomationProperties.Name="{localization:Loc InspectorV3_Mixer_Mute}" Click="OnMute" />
+                            <Button Theme="{StaticResource V3Button}" Classes="mini" Classes.on="{Binding IsSoloed}" Width="24" Content="{localization:Loc MixerRedesign_SoloShort}"
+                                    IsEnabled="{Binding CanSolo}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding SoloTip}"
+                                    AutomationProperties.Name="{localization:Loc Inspector_Solo}" Click="OnSolo" />
+                        </StackPanel>
+                    </v3:InspectorV3MixerRow>
+                    <WrapPanel ItemSpacing="8" LineSpacing="4" MinHeight="26" IsVisible="{Binding IsUnattached}">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Viewbox Width="14" Height="14"><Path Classes="V3LevelIcon" Theme="{StaticResource V3Icon}" Data="{ReflectionBinding $parent[ContentControl].Tag}" /></Viewbox>
+                            <TextBlock Classes="V3LevelName" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Border Theme="{StaticResource V3Tag}" Classes="V3Tag o" VerticalAlignment="Center" ToolTip.Tip="{localization:Loc InspectorV3_Mixer_NoAudio}">
+                            <TextBlock Text="{localization:Loc InspectorV3_Mixer_NoneAttached}" />
+                        </Border>
+                        <Button x:Name="V3StripAttach" Theme="{StaticResource V3Button}" Classes="bt sm p" VerticalAlignment="Center"
+                                Content="{localization:Loc InspectorV3_Mixer_AttachAudio}" AutomationProperties.Name="{localization:Loc InspectorV3_Mixer_AttachAudio}"
+                                ToolTip.Tip="{localization:Loc InspectorV3_Mixer_NoAudio}"
+                                Command="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).StemSeparation.AttachAudioCommand, FallbackValue={x:Null}}" />
+                    </WrapPanel>
+                </Panel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Border.V3LevelHead">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="6,1,4,1" />
+            <Setter Property="Margin" Value="-6,0,-4,0" />
+        </Style>
+        <Style Selector="Path.V3LevelIcon">
+            <Setter Property="Stroke" Value="{DynamicResource V3Muted}" />
+        </Style>
+        <Style Selector="StackPanel.rec Border.V3LevelHead"><Setter Property="Background" Value="{DynamicResource V3LevelRecHead}" /></Style>
+        <Style Selector="StackPanel.rec Path.V3LevelIcon"><Setter Property="Stroke" Value="{DynamicResource V3LevelRec}" /></Style>
+        <Style Selector="StackPanel.rec TextBlock.V3LevelName"><Setter Property="Foreground" Value="{DynamicResource V3LevelRec}" /></Style>
+        <Style Selector="StackPanel.rec Slider /template/ RepeatButton#V3Fill"><Setter Property="Background" Value="{DynamicResource V3LevelRec}" /></Style>
+        <Style Selector="StackPanel.chart Border.V3LevelHead"><Setter Property="Background" Value="{DynamicResource V3LevelChartHead}" /></Style>
+        <Style Selector="StackPanel.chart Path.V3LevelIcon"><Setter Property="Stroke" Value="{DynamicResource V3LevelChart}" /></Style>
+        <Style Selector="StackPanel.chart TextBlock.V3LevelName"><Setter Property="Foreground" Value="{DynamicResource V3LevelChart}" /></Style>
+        <Style Selector="StackPanel.chart Slider /template/ RepeatButton#V3Fill"><Setter Property="Background" Value="{DynamicResource V3LevelChart}" /></Style>
+        <Style Selector="StackPanel.guitar Border.V3LevelHead"><Setter Property="Background" Value="{DynamicResource V3LevelGuitarHead}" /></Style>
+        <Style Selector="StackPanel.guitar Path.V3LevelIcon"><Setter Property="Stroke" Value="{DynamicResource V3LevelGuitar}" /></Style>
+        <Style Selector="StackPanel.guitar TextBlock.V3LevelName"><Setter Property="Foreground" Value="{DynamicResource V3LevelGuitar}" /></Style>
+        <Style Selector="StackPanel.guitar Slider /template/ RepeatButton#V3Fill"><Setter Property="Background" Value="{DynamicResource V3LevelGuitar}" /></Style>
+        <Style Selector="StackPanel.master Border.V3LevelHead"><Setter Property="Background" Value="{DynamicResource V3LevelMasterHead}" /></Style>
+        <Style Selector="StackPanel.master Path.V3LevelIcon"><Setter Property="Stroke" Value="{DynamicResource V3LevelMaster}" /></Style>
+        <Style Selector="StackPanel.master TextBlock.V3LevelName"><Setter Property="Foreground" Value="{DynamicResource V3LevelMaster}" /></Style>
+        <Style Selector="StackPanel.master Slider /template/ RepeatButton#V3Fill"><Setter Property="Background" Value="{DynamicResource V3LevelMaster}" /></Style>
+    </UserControl.Styles>
+    <!-- The v3 Mixer area: a head with the Stems / EQ / Chart sound tabs, then one flowed body a tab.
+           * Stems: Levels in four groups, each with an icon, an accent and its own fader: Recording (the whole song; with
+             stems an Original / Stems switch and the rows of the side that plays), Chart (the sound of the charted notes),
+             My guitar (the live input) and Master, all in one card: with stems its first row is the Original / Stems switch
+             with "Waveform follows mix" beside it, Reset levels sits in its head and the guitar roles follow the stem rows.
+           * EQ: Routing first, then Response (the graph and the six band chips) and the selected band, whose head holds
+             On / Solo / Reset.
+           * Chart sound: Instrument (On / Off in its head, the engine notice as one line, the VST instrument), Routing and
+             Play style (Guitar / Bass in its head).
+         Every control binds the view model the classic Mixer tab binds, so an edit takes the same path to the engine. -->
+    <Grid RowDefinitions="Auto,*">
+        <Border x:Name="V3MixerHead" BorderBrush="{DynamicResource V3Line}" BorderThickness="0,0,0,1" Padding="10,4" MinHeight="36">
+            <Grid x:Name="V3MixerHeadGrid" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <TextBlock Text="{localization:Loc Inspector_Tab_Mixer}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Border x:Name="V3MixerTabs" Grid.Column="2" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0" HorizontalAlignment="Left"
+                        AutomationProperties.Name="{localization:Loc InspectorV3_Mixer_Tabs}">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="V3MixerStemsTab" Theme="{StaticResource V3Button}" Classes="seg wide" Classes.on="{Binding MixerSections.IsStems}"
+                                Content="{localization:Loc Inspector_Stems}" AutomationProperties.Name="{localization:Loc Inspector_Stems}"
+                                Command="{Binding MixerSections.ChooseCommand}" CommandParameter="{x:Static vmi:MixerSection.Stems}" />
+                        <Button x:Name="V3MixerEqTab" Theme="{StaticResource V3Button}" Classes="seg wide" Classes.on="{Binding MixerSections.IsEq}"
+                                Content="{localization:Loc Mixer_Section_Eq}" AutomationProperties.Name="{localization:Loc Mixer_Section_Eq}"
+                                Command="{Binding MixerSections.ChooseCommand}" CommandParameter="{x:Static vmi:MixerSection.Eq}" />
+                        <Button x:Name="V3MixerChartTab" Theme="{StaticResource V3Button}" Classes="seg wide" Classes.on="{Binding MixerSections.IsMidi}"
+                                Content="{localization:Loc Toolbar_Mix_MidiInst}" AutomationProperties.Name="{localization:Loc Toolbar_Mix_MidiInst}"
+                                Command="{Binding MixerSections.ChooseCommand}" CommandParameter="{x:Static vmi:MixerSection.Midi}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ── Stems ── -->
+        <Panel x:Name="V3MixerStemsBody" Grid.Row="1" IsVisible="{Binding MixerSections.IsStems}">
+            <ScrollViewer x:Name="StemsScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+                <v3:InspectorV3FlowPanel x:Name="StemsFlow" Margin="8">
+                    <!-- Levels: the one card of the Stems tab. Reset levels sits in its head. With the Rocksmith mix on, the
+                         reason comes first, as plain text, and everything under it is disabled. Then, with stems, the
+                         choice of what plays (Original mix / Stems) leads the card with "Waveform follows mix" beside it,
+                         and four groups follow, each a head row with its own icon, accent and fader (the group's tooltip
+                         says what it controls). The Recording group lists the rows of the side that plays, then the guitar
+                         roles. The code-behind puts the widest name in Tag so every fader starts at the same x. -->
+                    <v3:InspectorV3Section x:Name="V3MixerLevels" Title="{localization:Loc Mixer_Card_Levels}" Summary="{Binding MixerSections.V3.LevelsSummary, FallbackValue=''}">
+                        <v3:InspectorV3Section.Action>
+                            <Button x:Name="V3ResetLevels" Theme="{StaticResource V3Button}" Classes="bt sm" Content="{localization:Loc Mixer_Stems_ResetLevels}"
+                                    AutomationProperties.Name="{localization:Loc Mixer_Stems_ResetLevels}" ToolTip.Tip="{localization:Loc Mixer_Stems_ResetLevelsTip}"
+                                    IsVisible="{Binding StemMixer.HasStems}" IsEnabled="{Binding !Transport.RocksmithMix.IsOn}"
+                                    Command="{Binding StemMixer.ResetLevelsCommand}" />
+                        </v3:InspectorV3Section.Action>
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Name="V3RocksmithMixReason" Text="{Binding Transport.RocksmithMix.MixerTip}" Foreground="{DynamicResource V3Staged}"
+                                       TextWrapping="Wrap" IsVisible="{Binding Transport.RocksmithMix.IsOn}" />
+                            <inspector:InspectorConfirmRow DataContext="{Binding StemMixer.ResetLevelsConfirm}" />
+                            <StackPanel x:Name="V3LevelGroups" Spacing="8" DataContext="{Binding MixerSections.V3}" x:DataType="vmi:MixerV3ViewModel"
+                                        IsEnabled="{Binding !$parent[UserControl].((vm:InspectorViewModel)DataContext).Transport.RocksmithMix.IsOn, FallbackValue=True}"
+                                        ToolTip.Tip="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).Transport.RocksmithMix.MixerTip, FallbackValue={x:Null}}"
+                                        ToolTip.ShowOnDisabled="True">
+                                <!-- What plays: one switch over every row; the original mix's note is its tooltip. -->
+                                <WrapPanel x:Name="V3PlaybackRow" ItemSpacing="12" LineSpacing="6" IsVisible="{Binding HasStems}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{localization:Loc Mixer_Playback_Source}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                                        <Border x:Name="V3PlaybackSwitch" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0" ToolTip.Tip="{localization:Loc Mixer_Playback_SourceTip}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button x:Name="V3PlayOriginal" Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding PlaysOriginal}" Click="OnPlayOriginal"
+                                                        Content="{localization:Loc Mixer_Playback_Original}" AutomationProperties.Name="{localization:Loc Mixer_Playback_Original}"
+                                                        ToolTip.Tip="{localization:Loc Mixer_Playback_OriginalNote}" />
+                                                <Button x:Name="V3PlayStems" Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding PlaysStems}" Click="OnPlayStems"
+                                                        Content="{localization:Loc Mixer_Playback_Stems}" AutomationProperties.Name="{localization:Loc Mixer_Playback_Stems}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                    <!-- A view option of the mix: the timeline waveform draws what this switch and the faders let through. -->
+                                    <StackPanel x:Name="V3WaveformFollowsMix" Orientation="Horizontal" Spacing="4" ToolTip.Tip="{localization:Loc Mixer_WaveformFollowsMix_Tip}">
+                                        <CheckBox Theme="{StaticResource V3Check}" VerticalAlignment="Center"
+                                                  IsChecked="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).StemMixer.WaveformFollowsMix, FallbackValue=False}"
+                                                  AutomationProperties.Name="{localization:Loc Mixer_WaveformFollowsMix}" />
+                                        <TextBlock Text="{localization:Loc Mixer_WaveformFollowsMix}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </WrapPanel>
+                                <StackPanel x:Name="V3LevelsRecording" Classes="V3LevelGroup rec" Spacing="2">
+                                    <ContentControl x:Name="V3RecordingHead" Content="{Binding Recording}" ContentTemplate="{DynamicResource V3LevelHead}" Tag="{StaticResource V3IconRecording}" />
+                                    <ItemsControl x:Name="V3RecordingRows" ItemsSource="{Binding RecordingRows}" ItemTemplate="{DynamicResource V3LevelRow}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="2" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                    <!-- #260: the guitar stem as Lead (centre) / Rhythm (sides), under the stem rows it splits. -->
+                                    <inspector:GuitarRolesView x:Name="V3GuitarRoles" Margin="{StaticResource V3LevelIndent}"
+                                                               DataContext="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).StemMixer.GuitarRoles, FallbackValue={x:Null}}" />
+                                    <Button x:Name="V3SeparateStems" Theme="{StaticResource V3Button}" Classes="bt sm" HorizontalAlignment="Left" Margin="{StaticResource V3LevelIndent}"
+                                            IsVisible="{Binding CanSeparate}" Content="{localization:Loc Mixer_Playback_Separate}"
+                                            AutomationProperties.Name="{localization:Loc Mixer_Playback_Separate}" ToolTip.Tip="{localization:Loc Mixer_Playback_SeparateTip}"
+                                            Command="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).StemSeparation.SeparateStemsCommand, FallbackValue={x:Null}}" />
+                                </StackPanel>
+                                <StackPanel x:Name="V3LevelsChart" Classes="V3LevelGroup chart">
+                                    <ContentControl Content="{Binding Chart}" ContentTemplate="{DynamicResource V3LevelHead}" Tag="{StaticResource V3IconSound}" />
+                                </StackPanel>
+                                <StackPanel x:Name="V3LevelsGuitar" Classes="V3LevelGroup guitar">
+                                    <ContentControl Content="{Binding Guitar}" ContentTemplate="{DynamicResource V3LevelHead}" Tag="{StaticResource V3IconPick}" />
+                                </StackPanel>
+                                <StackPanel x:Name="V3LevelsMaster" Classes="V3LevelGroup master">
+                                    <ContentControl Content="{Binding Master}" ContentTemplate="{DynamicResource V3LevelHead}" Tag="{StaticResource V3IconMaster}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </v3:InspectorV3Section>
+                </v3:InspectorV3FlowPanel>
+            </ScrollViewer>
+            <Border x:Name="StemsThumb" Width="4" CornerRadius="2" Background="{DynamicResource V3Thumb}" HorizontalAlignment="Right"
+                    VerticalAlignment="Top" Margin="0,0,2,0" IsHitTestVisible="False" IsVisible="False" />
+        </Panel>
+
+        <!-- ── EQ ── -->
+        <Panel x:Name="V3MixerEqBody" Grid.Row="1" IsVisible="{Binding MixerSections.IsEq}">
+            <ScrollViewer x:Name="EqScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+                <v3:InspectorV3FlowPanel x:Name="EqFlow" Margin="8" DataContext="{Binding Transport.Eq}" x:DataType="vmi:EqModuleViewModel">
+                    <v3:InspectorV3Section x:Name="V3EqRouting" Title="{localization:Loc InspectorV3_Mixer_Routing}"
+                                           Summary="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).MixerSections.V3.EqRoutingSummary, FallbackValue=''}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{localization:Loc Inspector_EqRouteTip}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" />
+                            <Grid ColumnDefinitions="64,Auto" ColumnSpacing="8" MinHeight="28">
+                                <TextBlock Text="{localization:Loc InspectorV3_Mixer_ApplyTo}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <Border Grid.Column="1" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsRouteSong}" Content="{localization:Loc Inspector_EqRouteSong}"
+                                                AutomationProperties.Name="{localization:Loc Inspector_EqRouteSong}" Command="{Binding SetRouteSongCommand}" />
+                                        <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsRouteGuitar}" Content="{localization:Loc InspectorV3_Mixer_GuitarIn}"
+                                                AutomationProperties.Name="{localization:Loc InspectorV3_Mixer_GuitarIn}" Command="{Binding SetRouteGuitarCommand}" />
+                                        <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsRouteBoth}" Content="{localization:Loc Inspector_EqRouteBoth}"
+                                                AutomationProperties.Name="{localization:Loc Inspector_EqRouteBoth}" Command="{Binding SetRouteBothCommand}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <Grid ColumnDefinitions="64,*,62" ColumnSpacing="8">
+                                <TextBlock Text="{localization:Loc Inspector_EqTrim}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                                <Slider Grid.Column="1" Theme="{StaticResource V3Slider}" Minimum="-12" Maximum="12" Value="{Binding TrimDb}"
+                                        AutomationProperties.Name="{localization:Loc Inspector_EqTrim}" />
+                                <TextBlock Grid.Column="2" Text="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).MixerSections.V3.EqTrimReadout, FallbackValue=''}" FontFamily="{StaticResource FireFontMono}" TextAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                        </StackPanel>
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="V3EqResponse" Title="{localization:Loc InspectorV3_Mixer_ResponseTitle}" ElasticCap="420"
+                                           Summary="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).MixerSections.V3.BandsSummary, FallbackValue=''}">
+                        <v3:InspectorV3Section.Action>
+                            <Button Theme="{StaticResource V3Button}" Classes="bt" Classes.on="{Binding IsBypassed}" Content="{localization:Loc Mixer_Eq_Bypass}"
+                                    AutomationProperties.Name="{localization:Loc Mixer_Eq_Bypass}" ToolTip.Tip="{localization:Loc Inspector_EqPowerTip}"
+                                    IsEnabled="{Binding IsLive}" Click="OnBypass" />
+                        </v3:InspectorV3Section.Action>
+                        <Grid RowDefinitions="*,Auto,Auto" RowSpacing="6">
+                            <v3:InspectorV3EqGraph x:Name="EqGraph" Section="{Binding Section}" SelectedBand="{Binding SelectedIndex, Mode=TwoWay}" IsLive="{Binding IsLive}"
+                                                   ToolTip.Tip="{localization:Loc Inspector_EqPlotTip}" />
+                            <ItemsControl x:Name="EqChips" Grid.Row="1" ItemsSource="{Binding Bands}" Margin="-3">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid x:Name="EqChipGrid" Columns="6" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vmi:EqBandChipViewModel">
+                                        <Button Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsSelected}" Margin="3" HorizontalAlignment="Stretch"
+                                                Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding PickerLabel}">
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{Binding Index, Converter={x:Static v3:InspectorV3EqGraph.BandBrush}}" />
+                                                <TextBlock VerticalAlignment="Center" Text="{Binding V3ChipLabel}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Grid x:Name="V3EqEngineLine" Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding !IsLive}" ToolTip.Tip="{Binding UnavailableReason}">
+                                <Border Theme="{StaticResource V3Tag}" Classes="V3Tag am" VerticalAlignment="Top">
+                                    <TextBlock Text="{localization:Loc InspectorV3_Mixer_NotAvailable}" />
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="{localization:Loc MixerRedesign_EngineBanner}" Foreground="{DynamicResource V3Staged}" TextWrapping="Wrap" />
+                            </Grid>
+                        </Grid>
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="V3EqBand" Title="{Binding SelectedTitle}" ToggleName="{localization:Loc Mixer_Card_Band}">
+                        <v3:InspectorV3Section.Action>
+                            <StackPanel x:Name="V3EqBandHead" Orientation="Horizontal" Spacing="3">
+                                <Button Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding SelectedBand.IsEnabled}" Content="{localization:Loc InspectorV3_Mixer_On}"
+                                        ToolTip.Tip="{localization:Loc InspectorV3_Mixer_Enabled}" AutomationProperties.Name="{localization:Loc InspectorV3_Mixer_Enabled}"
+                                        Command="{Binding SelectedBand.ToggleEnabledCommand}" />
+                                <Button Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsSelectedSoloed}" Content="{localization:Loc Inspector_EqSolo}"
+                                        AutomationProperties.Name="{localization:Loc Inspector_EqSolo}" Command="{Binding ToggleSoloCommand}" />
+                                <Button Theme="{StaticResource V3Button}" Classes="ch" Content="{localization:Loc InspectorV3_Mixer_Reset}"
+                                        AutomationProperties.Name="{localization:Loc InspectorV3_Mixer_Reset}" Command="{Binding Edits.ResetCommand}" />
+                            </StackPanel>
+                        </v3:InspectorV3Section.Action>
+                        <StackPanel Spacing="6">
+                            <WrapPanel ItemSpacing="8" LineSpacing="4" MinHeight="28">
+                                <TextBlock Text="{localization:Loc InspectorV3_Mixer_Type}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" Width="64" Height="28" Padding="0,6" />
+                                <Border Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0">
+                                    <ItemsControl ItemsSource="{Binding Types}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vmi:EqTypeOptionViewModel">
+                                                <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsSelected}"
+                                                        Content="{Binding V3Label}"
+                                                        AutomationProperties.Name="{Binding V3Label}" Command="{Binding PickCommand}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+                            </WrapPanel>
+                            <Grid ColumnDefinitions="64,*,62" ColumnSpacing="8">
+                                <TextBlock Text="{localization:Loc Inspector_EqFreq}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                                <Slider Grid.Column="1" Theme="{StaticResource V3Slider}" Minimum="0" Maximum="1" Value="{Binding SelectedFrequencyNormalized}"
+                                        AutomationProperties.Name="{localization:Loc Inspector_EqFreq}" ToolTip.Tip="{localization:Loc InspectorV3_Mixer_Logarithmic}" />
+                                <TextBlock Grid.Column="2" Text="{Binding SelectedFrequencyText}" FontFamily="{StaticResource FireFontMono}" TextAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                            <Grid ColumnDefinitions="64,*,62" ColumnSpacing="8" IsVisible="{Binding SelectedHasGain}">
+                                <TextBlock Text="{localization:Loc Inspector_EqGain}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                                <Slider Grid.Column="1" Theme="{StaticResource V3Slider}" Minimum="-18" Maximum="18" Value="{Binding SelectedGainDb}"
+                                        AutomationProperties.Name="{localization:Loc Inspector_EqGain}" />
+                                <TextBlock Grid.Column="2" Text="{Binding SelectedGainText}" FontFamily="{StaticResource FireFontMono}" TextAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                            <Grid ColumnDefinitions="64,*,62" ColumnSpacing="8">
+                                <TextBlock Text="{localization:Loc Inspector_EqQ}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                                <Slider Grid.Column="1" Theme="{StaticResource V3Slider}" Minimum="0" Maximum="1" Value="{Binding SelectedQNormalized}"
+                                        AutomationProperties.Name="{localization:Loc Inspector_EqQ}" />
+                                <TextBlock Grid.Column="2" Text="{Binding SelectedQText}" FontFamily="{StaticResource FireFontMono}" TextAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                            <Grid ColumnDefinitions="64,Auto,*,Auto" ColumnSpacing="8" MinHeight="28">
+                                <TextBlock Text="{localization:Loc Inspector_EqSlopeLabel}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding SelectedSlopeText}" FontFamily="{StaticResource FireFontMono}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="3" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" IsVisible="{Binding !SelectedHasGain}"
+                                           Text="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).MixerSections.V3.NoGainText, FallbackValue=''}" />
+                            </Grid>
+                            <inspector:InspectorConfirmRow DataContext="{Binding Edits.ResetConfirm}" />
+                        </StackPanel>
+                    </v3:InspectorV3Section>
+                </v3:InspectorV3FlowPanel>
+            </ScrollViewer>
+            <Border x:Name="EqThumb" Width="4" CornerRadius="2" Background="{DynamicResource V3Thumb}" HorizontalAlignment="Right"
+                    VerticalAlignment="Top" Margin="0,0,2,0" IsHitTestVisible="False" IsVisible="False" />
+        </Panel>
+
+        <!-- ── Chart sound ── (the sections keep the design's reading order across the columns) -->
+        <Panel x:Name="V3MixerChartBody" Grid.Row="1" IsVisible="{Binding MixerSections.IsMidi}">
+            <ScrollViewer x:Name="ChartScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+                <v3:InspectorV3FlowPanel x:Name="ChartFlow" Margin="8" HasLead="False" KeepsOrder="True">
+                    <v3:InspectorV3Section x:Name="V3ChartInstrument" Title="{localization:Loc InspectorV3_Mixer_Instrument}">
+                        <v3:InspectorV3Section.Action>
+                            <Border x:Name="V3ChartSoundSwitch" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0" ToolTip.Tip="{localization:Loc Toolbar_Mix_MidiInst}"
+                                    IsEnabled="{Binding Transport.CanPlayChart}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="V3ChartSoundOff" Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding !Transport.MidiEnabled}"
+                                            Content="{localization:Loc DspLabel_Off}" AutomationProperties.Name="{localization:Loc DspLabel_Off}" Click="OnChartSoundOff" />
+                                    <Button x:Name="V3ChartSoundOn" Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding Transport.MidiEnabled}"
+                                            Content="{localization:Loc InspectorV3_Mixer_On}" AutomationProperties.Name="{localization:Loc InspectorV3_Mixer_On}" Click="OnChartSoundOn" />
+                                </StackPanel>
+                            </Border>
+                        </v3:InspectorV3Section.Action>
+                        <StackPanel Spacing="6" DataContext="{Binding Transport.ChartSynthInstrument}" x:DataType="vmi:ChartSynthInstrumentViewModel">
+                            <!-- Without an engine: one line, the long reason in its tooltip. -->
+                            <Grid x:Name="V3ChartEngineLine" ColumnDefinitions="Auto,*" ColumnSpacing="8" ToolTip.Tip="{localization:Loc InspectorV3_Mixer_EngineNote}"
+                                  IsVisible="{Binding !$parent[UserControl].((vm:InspectorViewModel)DataContext).Transport.CanPlayChart, FallbackValue=False}">
+                                <Border Theme="{StaticResource V3Tag}" Classes="V3Tag am" VerticalAlignment="Top">
+                                    <TextBlock Text="{localization:Loc InspectorV3_Mixer_NotAvailable}" />
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="{localization:Loc MixerRedesign_EngineBanner}" Foreground="{DynamicResource V3Staged}" TextWrapping="Wrap" />
+                            </Grid>
+                            <StackPanel Spacing="6" IsEnabled="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).Transport.CanPlayChart, FallbackValue=False}">
+                            <Grid ColumnDefinitions="64,*,*" ColumnSpacing="8">
+                                <TextBlock Grid.Column="1" Text="{localization:Loc MixerRedesign_Model}" Foreground="{DynamicResource V3Muted}" FontSize="{StaticResource V3Size11}" />
+                                <TextBlock Grid.Column="2" Text="{localization:Loc MixerRedesign_Pickup}" Foreground="{DynamicResource V3Muted}" FontSize="{StaticResource V3Size11}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="64,*,*" ColumnSpacing="8" IsEnabled="{Binding IsAvailable}">
+                                <TextBlock Text="{localization:Loc Mixer_ChartSynth_Guitar}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                                <ComboBox Grid.Column="1" Theme="{StaticResource V3MixSelect}" HorizontalAlignment="Stretch" ItemsSource="{Binding GuitarModels}"
+                                          SelectedItem="{Binding SelectedGuitarModel}" PlaceholderText="{localization:Loc Mixer_Midi_NotAvailable}"
+                                          AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_Guitar}" ToolTip.Tip="{localization:Loc Mixer_ChartSynth_Model_Tip}" />
+                                <ComboBox Grid.Column="2" Theme="{StaticResource V3MixSelect}" HorizontalAlignment="Stretch" ItemsSource="{Binding GuitarPickups}"
+                                          SelectedItem="{Binding SelectedGuitarPickup}" PlaceholderText="{localization:Loc Mixer_Midi_NotAvailable}"
+                                          AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_GuitarPickup}" ToolTip.Tip="{localization:Loc Mixer_ChartSynth_Pickup_Tip}" />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="4" Margin="72,0,0,0" IsVisible="{Binding GuitarHasCoilSplit}">
+                                <CheckBox Theme="{StaticResource V3Check}" IsChecked="{Binding GuitarCoilSplit}" AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_CoilSplit}"
+                                          ToolTip.Tip="{localization:Loc Mixer_ChartSynth_CoilSplit_Tip}" />
+                                <TextBlock Text="{localization:Loc Mixer_ChartSynth_CoilSplit}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="64,*,*" ColumnSpacing="8" IsEnabled="{Binding IsAvailable}">
+                                <TextBlock Text="{localization:Loc Mixer_ChartSynth_Bass}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                                <ComboBox Grid.Column="1" Theme="{StaticResource V3MixSelect}" HorizontalAlignment="Stretch" ItemsSource="{Binding BassModels}"
+                                          SelectedItem="{Binding SelectedBassModel}" PlaceholderText="{localization:Loc Mixer_Midi_NotAvailable}"
+                                          AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_Bass}" ToolTip.Tip="{localization:Loc Mixer_ChartSynth_Model_Tip}" />
+                                <ComboBox Grid.Column="2" Theme="{StaticResource V3MixSelect}" HorizontalAlignment="Stretch" ItemsSource="{Binding BassPickups}"
+                                          SelectedItem="{Binding SelectedBassPickup}" PlaceholderText="{localization:Loc Mixer_Midi_NotAvailable}"
+                                          AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_BassPickup}" ToolTip.Tip="{localization:Loc Mixer_ChartSynth_Pickup_Tip}" />
+                            </Grid>
+                            <TextBlock Text="{Binding ToneOverrideText}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" IsVisible="{Binding HasToneOverride}" />
+                            <WrapPanel ItemSpacing="6" LineSpacing="6">
+                                <Button x:Name="V3ChartVst" Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc Mixer_ChartSynth_VstLink}"
+                                        AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_VstLink}" ToolTip.Tip="{localization:Loc Mixer_ChartSynth_VstLink_Tip}"
+                                        Click="OnVstInstrument" />
+                                <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc ChartSynth_Override_ThisTone}" IsVisible="{Binding CanOverrideTone}"
+                                        AutomationProperties.Name="{localization:Loc ChartSynth_Override_ThisTone}" ToolTip.Tip="{localization:Loc ChartSynth_Override_ThisTone_Tip}"
+                                        Command="{Binding OverrideToneCommand}" />
+                                <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc ChartSynth_Override_UseMine}" IsVisible="{Binding HasToneOverride}"
+                                        AutomationProperties.Name="{localization:Loc ChartSynth_Override_UseMine}" ToolTip.Tip="{localization:Loc ChartSynth_Override_UseMine_Tip}"
+                                        Command="{Binding UseMyInstrumentCommand}" />
+                                <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc Mixer_Midi_ResetInstrument}"
+                                        AutomationProperties.Name="{localization:Loc Mixer_Midi_ResetInstrument}" ToolTip.Tip="{localization:Loc Mixer_Midi_ResetInstrumentTip}"
+                                        Command="{Binding ResetInstrumentCommand}" />
+                            </WrapPanel>
+                            <inspector:InspectorConfirmRow DataContext="{Binding ResetConfirm}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="V3ChartRouting" Title="{localization:Loc InspectorV3_Mixer_Routing}"
+                                           Summary="{Binding MixerSections.V3.ChartRoutingSummary, FallbackValue=''}">
+                        <StackPanel Spacing="6" DataContext="{Binding Transport.SoundRouting}" x:DataType="vmi:ChartSoundRoutingViewModel">
+                            <TextBlock Text="{localization:Loc Mixer_ChartSound_Source}" Foreground="{DynamicResource V3Muted}" />
+                            <WrapPanel ItemSpacing="6" LineSpacing="6">
+                                <Button Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsSongTones}" Tag="SongTones" Click="OnSource"
+                                        Content="{localization:Loc Mixer_ChartSynth_ToneSource_Song}" AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_ToneSource_Song}"
+                                        ToolTip.Tip="{localization:Loc Mixer_ChartSynth_ToneSource_Tip}" />
+                                <Button Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsMyInstrument}" Tag="MyInstrument" Click="OnSource"
+                                        IsEnabled="{Binding CanUseMyInstrument}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{localization:Loc Mixer_ChartSound_Source_MyInstrument_Tip}"
+                                        Content="{localization:Loc Mixer_ChartSound_Source_MyInstrument}" AutomationProperties.Name="{localization:Loc Mixer_ChartSound_Source_MyInstrument}" />
+                                <Button Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsOwnRig}" Tag="OwnRig" Click="OnSource"
+                                        Content="{localization:Loc Mixer_ChartSynth_ToneSource_OwnRig}" AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_ToneSource_OwnRig}" />
+                                <Button Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding IsInstrumentThroughRig}" Tag="InstrumentThroughRig" Click="OnSource"
+                                        IsEnabled="{Binding CanUseInstrumentThroughRig}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{localization:Loc Mixer_InstrumentThroughRig_Tip}"
+                                        Content="{localization:Loc Mixer_ChartSound_Source_InstrumentRig}" AutomationProperties.Name="{localization:Loc Mixer_ChartSound_Source_InstrumentRig}" />
+                            </WrapPanel>
+                            <TextBlock Text="{Binding SourceUnavailableReason}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap"
+                                       IsVisible="{Binding SourceUnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <Grid ColumnDefinitions="64,Auto" ColumnSpacing="8" MinHeight="28">
+                                <TextBlock Text="{localization:Loc InspectorV3_Mixer_Route}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                                <Border Grid.Column="1" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0" IsEnabled="{Binding CanChooseSeatRoute}"
+                                        ToolTip.Tip="{localization:Loc Mixer_ChartSound_Route_Tip}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsGuitarOnly}" Tag="GuitarOnly" Click="OnRoute"
+                                                Content="{localization:Loc Mixer_ChartSound_Route_Guitar}" AutomationProperties.Name="{localization:Loc Mixer_ChartSound_Route_Guitar}" />
+                                        <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsBassOnly}" Tag="BassOnly" Click="OnRoute"
+                                                Content="{localization:Loc Mixer_ChartSynth_Bass}" AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_Bass}" />
+                                        <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsGuitarAndBass}" Tag="GuitarAndBass" Click="OnRoute"
+                                                Content="{localization:Loc Mixer_ChartSound_Route_Both}" AutomationProperties.Name="{localization:Loc Mixer_ChartSound_Route_Both}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="{Binding SeatRouteUnavailableReason}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap"
+                                       IsVisible="{Binding SeatRouteUnavailableReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <Grid ColumnDefinitions="64,Auto" ColumnSpacing="8" MinHeight="28">
+                                <TextBlock Text="{localization:Loc Inspector_Offset}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                                <NumericUpDown Grid.Column="1" Width="84" Height="28" ShowButtonSpinner="False" FontFamily="{StaticResource FireFontMono}"
+                                               Background="{DynamicResource V3WellFill}" BorderBrush="{DynamicResource V3Line}" CornerRadius="6"
+                                               Minimum="-500" Maximum="500" Increment="5" FormatString="0 ms"
+                                               Value="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).Transport.MidiOffsetMs, FallbackValue=0}"
+                                               AutomationProperties.Name="{localization:Loc Inspector_Offset}" ToolTip.Tip="{localization:Loc Inspector_MidiOffsetTip}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto" ColumnSpacing="6">
+                                <Button Theme="{StaticResource V3Button}" Classes="bt g" Content="{localization:Loc Mixer_Midi_ResetRouting}"
+                                        AutomationProperties.Name="{localization:Loc Mixer_Midi_ResetRouting}" ToolTip.Tip="{localization:Loc Mixer_Midi_ResetRoutingTip}"
+                                        Command="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).Transport.ResetRoutingCommand, FallbackValue={x:Null}}" />
+                            </Grid>
+                            <inspector:InspectorConfirmRow DataContext="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).Transport.ResetRoutingConfirm, FallbackValue={x:Null}}" />
+                        </StackPanel>
+                    </v3:InspectorV3Section>
+                    <v3:InspectorV3Section x:Name="V3ChartPlayStyle" Title="{localization:Loc Mixer_Card_PlayStyle}"
+                                           Summary="{Binding MixerSections.V3.PlayStyleSummary, FallbackValue=''}" IsEmpty="{Binding !SynthPlayStyle.CanReset}">
+                        <v3:InspectorV3Section.Action>
+                            <Border x:Name="V3PlayStyleSwitch" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0" IsVisible="{Binding SynthPlayStyle.HasProject}"
+                                    IsEnabled="{Binding Transport.CanPlayChart}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding SynthPlayStyle.EditingGuitar}" Click="OnPlayStyleGuitar"
+                                            Content="{localization:Loc Mixer_ChartSynth_Guitar}" AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_Guitar}" />
+                                    <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding SynthPlayStyle.EditingBass}" Click="OnPlayStyleBass"
+                                            Content="{localization:Loc Mixer_ChartSynth_Bass}" AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_Bass}" />
+                                </StackPanel>
+                            </Border>
+                        </v3:InspectorV3Section.Action>
+                        <StackPanel Spacing="6" DataContext="{Binding SynthPlayStyle}" x:DataType="vmi:ChartSynthPlayStyleViewModel"
+                                    IsEnabled="{Binding $parent[UserControl].((vm:InspectorViewModel)DataContext).Transport.CanPlayChart, FallbackValue=False}">
+                            <TextBlock Text="{Binding NoProjectText}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" IsVisible="{Binding !HasProject}" />
+                            <StackPanel Spacing="6" IsVisible="{Binding HasProject}">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                                    <CheckBox Theme="{StaticResource V3Check}" IsChecked="{Binding HandShapesRing}" AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_Style_ShapesRing}"
+                                              ToolTip.Tip="{localization:Loc Mixer_ChartSynth_Style_ShapesRing_Tip}" />
+                                    <TextBlock Grid.Column="1" Text="{localization:Loc Mixer_ChartSynth_Style_ShapesRing}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </Grid>
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
+                                    <CheckBox Theme="{StaticResource V3Check}" IsChecked="{Binding HoldSingleNoteGaps}" AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_Style_HoldNotes}"
+                                              ToolTip.Tip="{localization:Loc Mixer_ChartSynth_Style_HoldNotes_Tip}" />
+                                    <TextBlock Grid.Column="1" Text="{localization:Loc Mixer_ChartSynth_Style_HoldNotes}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <ComboBox Grid.Column="2" Theme="{StaticResource V3MixSelect}" Width="90" ItemsSource="{Binding GapChoices}" SelectedItem="{Binding SingleNoteGap}"
+                                              IsEnabled="{Binding HoldSingleNoteGaps}" AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_Style_NoteGap}"
+                                              ToolTip.Tip="{localization:Loc Mixer_ChartSynth_Style_Gap_Tip}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
+                                    <CheckBox Theme="{StaticResource V3Check}" IsChecked="{Binding HoldChordGaps}" AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_Style_HoldChords}"
+                                              ToolTip.Tip="{localization:Loc Mixer_ChartSynth_Style_HoldChords_Tip}" />
+                                    <TextBlock Grid.Column="1" Text="{localization:Loc Mixer_ChartSynth_Style_HoldChords}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <ComboBox Grid.Column="2" Theme="{StaticResource V3MixSelect}" Width="90" ItemsSource="{Binding GapChoices}" SelectedItem="{Binding ChordGap}"
+                                              IsEnabled="{Binding HoldChordGaps}" AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_Style_ChordGap}"
+                                              ToolTip.Tip="{localization:Loc Mixer_ChartSynth_Style_Gap_Tip}" />
+                                </Grid>
+                                <Button Theme="{StaticResource V3Button}" Classes="bt g" HorizontalAlignment="Left" Content="{localization:Loc Mixer_ChartSynth_Style_Reset}"
+                                        AutomationProperties.Name="{localization:Loc Mixer_ChartSynth_Style_Reset}" ToolTip.Tip="{localization:Loc Mixer_ChartSynth_Style_Reset_Tip}"
+                                        Command="{Binding ResetToDefaultsCommand}" />
+                                <inspector:InspectorConfirmRow DataContext="{Binding ResetConfirm}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </v3:InspectorV3Section>
+                </v3:InspectorV3FlowPanel>
+            </ScrollViewer>
+            <Border x:Name="ChartThumb" Width="4" CornerRadius="2" Background="{DynamicResource V3Thumb}" HorizontalAlignment="Right"
+                    VerticalAlignment="Top" Margin="0,0,2,0" IsHitTestVisible="False" IsVisible="False" />
+        </Panel>
+    </Grid>
+</UserControl>

@@ -211,19 +211,19 @@ bite whatever you came for, plus the row that tells you which file to open.
   (`DynamicResource` in a top-level dialog view). In code a test calls
   `Perf/TextAndToggleThemes.Themed()`.
   - **The whole-template toggles are worn directly.** `FireChoiceToggle`,
-    `FireSegmentItemToggle`, `FireNavRowToggle` and `FireRailToggle` were reached
+    `FireSegmentItemToggle`, `FireNavRowToggle` and `FirePlaceToggle` were reached
     by a global `ToggleButton.X { Theme }` style; a ToggleButton now names the
     theme itself (and keeps `FireChoice` / `FireSegmentItem`, which their
     `^.FireChoice.Card` / `^.FireSegmentItem.Dense` / `^.Tab` rules and the
     descendant `:is(ToggleButton).FireSegmentItem TextBlock` rules need). The
-    rail's rig toggle wears `FireRailToggle` with no class. The `RadioButton.X`
+    title bar's Rig place wears `FirePlaceToggle` with no class. The `RadioButton.X`
     spellings are still global styles — RadioButton is not converted yet.
   - **One copy:** the ToggleButton `^.Compact` lives in `CompactToggle` and, first,
     in `FireGhostToggle` (`Compact FireGhost`). `ChipToggle` carries the one
     `Transitions` setter this layer has, unchanged from its global days.
   - **The panel families are ControlThemes too (#428):** `FirePopoverBodyPanel`,
     `FirePopoverControlsPanel`, `FireSectionHeaderPanel`, `FireKickerPanel`,
-    `FireEmptyStatePanel`, `FireRailStackPanel` (StackPanel) and
+    `FireEmptyStatePanel` (StackPanel) and
     `FirePopoverKickerGrid`, `FirePopoverRowGrid`, `FirePopoverFooterGrid` (Grid).
     A global `StackPanel.X` / `Grid.X` rule was attached to every StackPanel /
     Grid of the app (~25,000 frames on the prewarmed shell). Their CHILD rules

@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Windows.Input;
 using DotCharter.Core.Domain.Guitar;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Fretboard;
 using DotCharter.Presentation.Dialogs;
 
 namespace DotCharter.Presentation.Contracts.Editor;

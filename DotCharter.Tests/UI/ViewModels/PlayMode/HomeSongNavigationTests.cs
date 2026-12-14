@@ -5,6 +5,7 @@ using DotCharter.Services.Gameplay.Stats;
 using DotCharter.Services.Session;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 
@@ -25,14 +26,14 @@ public sealed class HomeSongNavigationTests : IDisposable
         var session = new Session(state);
         var vm = CreateVm(state, session);
 
-        await vm.OpenSongAsync(path, requested);
+        await vm.LaunchScreen.OpenSongAsync(path, requested);
 
         Assert.Equal(path, Assert.Single(session.Loaded));
         Assert.Equal(PlayModeScreen.TuningCheck, vm.CurrentScreen);
-        Assert.Equal(expected, vm.SelectedFlowArrangement!.Name);
-        Assert.Equal(2, vm.FlowArrangements.Count);
+        Assert.Equal(expected, vm.GetReady.SelectedFlowArrangement!.Name);
+        Assert.Equal(2, vm.GetReady.FlowArrangements.Count);
         Assert.Equal(expected == "Bass" ? 4 : 6, vm.GuidedTuning.Strings.Count);
-        Assert.Empty(vm.FlowError);
+        Assert.Empty(vm.GetReady.FlowError);
         Assert.False(vm.SongSelect.IsLibraryLoading);
     }
 
@@ -43,10 +44,10 @@ public sealed class HomeSongNavigationTests : IDisposable
         var session = new Session(state);
         var vm = CreateVm(state, session);
 
-        await vm.OpenSongAsync("lib:removed", "Lead");
+        await vm.LaunchScreen.OpenSongAsync("lib:removed", "Lead");
 
         Assert.Equal(PlayModeScreen.SongSelect, vm.CurrentScreen);
-        Assert.NotEmpty(vm.FlowError);
+        Assert.NotEmpty(vm.GetReady.FlowError);
         Assert.Empty(session.Loaded);
         Assert.False(vm.SongSelect.IsLibraryLoading);
     }
@@ -66,10 +67,10 @@ public sealed class HomeSongNavigationTests : IDisposable
         var session = new Session(state);
         var vm = CreateVm(state, session, new SeamFiles());
 
-        await vm.OpenSongAsync(path, "Bass:Bass");
+        await vm.LaunchScreen.OpenSongAsync(path, "Bass:Bass");
 
         Assert.Equal(PlayModeScreen.SongSelect, vm.CurrentScreen);
-        Assert.NotEmpty(vm.FlowError);
+        Assert.NotEmpty(vm.GetReady.FlowError);
         Assert.Empty(session.Loaded);
     }
 
@@ -82,7 +83,7 @@ public sealed class HomeSongNavigationTests : IDisposable
         var session = new Session(state);
         var vm = CreateVm(state, session, new SeamFiles(path));
 
-        await vm.OpenSongAsync(path, "Bass:Bass");
+        await vm.LaunchScreen.OpenSongAsync(path, "Bass:Bass");
 
         Assert.Equal(path, Assert.Single(session.Loaded));
         Assert.Equal(PlayModeScreen.TuningCheck, vm.CurrentScreen);
@@ -140,12 +141,12 @@ public sealed class HomeSongNavigationTests : IDisposable
         var session = new Session(state) { ReplaceProject = false };
         var vm = CreateVm(state, session);
 
-        await vm.OpenSongAsync(path, "Bass:Bass");
+        await vm.LaunchScreen.OpenSongAsync(path, "Bass:Bass");
 
         Assert.Same(previous, state.ActiveProject);
         Assert.Equal(PlayModeScreen.SongSelect, vm.CurrentScreen);
-        Assert.Empty(vm.FlowArrangements);
-        Assert.NotEmpty(vm.FlowError);
+        Assert.Empty(vm.GetReady.FlowArrangements);
+        Assert.NotEmpty(vm.GetReady.FlowError);
         Assert.False(vm.SongSelect.IsLibraryLoading);
     }
 
@@ -162,9 +163,9 @@ public sealed class HomeSongNavigationTests : IDisposable
         var session = new Session(state) { BeforeLoad = path => path == first ? barrier.Task : Task.CompletedTask };
         var vm = CreateVm(state, session);
 
-        var requestA = vm.OpenSongAsync(first, "Lead:Lead");
+        var requestA = vm.LaunchScreen.OpenSongAsync(first, "Lead:Lead");
         Assert.Equal(first, Assert.Single(session.Loaded));
-        var requestB = vm.OpenSongAsync(second, "Bass:Bass");
+        var requestB = vm.LaunchScreen.OpenSongAsync(second, "Bass:Bass");
         var startedTogether = session.Loaded.Count > 1;
         barrier.SetResult();
         await Task.WhenAll(requestA, requestB);
@@ -172,8 +173,8 @@ public sealed class HomeSongNavigationTests : IDisposable
         Assert.False(startedTogether, "Home requests must not load two charts concurrently.");
         Assert.Equal(new[] { first, second }, session.Loaded);
         Assert.Equal(PlayModeScreen.TuningCheck, vm.CurrentScreen);
-        Assert.Equal("second", vm.FlowSongTitle);
-        Assert.Equal("Bass", vm.SelectedFlowArrangement!.Name);
+        Assert.Equal("second", vm.GetReady.FlowSongTitle);
+        Assert.Equal("Bass", vm.GetReady.SelectedFlowArrangement!.Name);
     }
 
     [Fact]
@@ -191,7 +192,7 @@ public sealed class HomeSongNavigationTests : IDisposable
             if (args.PropertyName == nameof(vm.CurrentScreen)) screens.Add(vm.CurrentScreen);
         };
 
-        var request = vm.OpenSongAsync(path, "Bass:Bass");
+        var request = vm.LaunchScreen.OpenSongAsync(path, "Bass:Bass");
         var screenWhileLoading = vm.CurrentScreen;
         barrier.SetResult();
         await request;
@@ -200,7 +201,7 @@ public sealed class HomeSongNavigationTests : IDisposable
         Assert.Equal(new[] { PlayModeScreen.TuningCheck }, screens);
     }
 
-    private sealed class Session(ProjectState state) : IProjectSessionService
+    internal sealed class Session(ProjectState state) : IProjectSessionService
     {
         public Func<string, Task>? BeforeLoad { get; init; }
         public bool ReplaceProject { get; init; } = true;

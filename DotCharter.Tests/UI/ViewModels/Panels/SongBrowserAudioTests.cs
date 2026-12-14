@@ -4,6 +4,8 @@ using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Session;
+using DotCharter.Services.Editing.ChordShapes;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.Panels;
 
@@ -141,13 +143,13 @@ public sealed class SongBrowserAudioTests
             play.SongSelect.FilterPass.RunImmediately();
             Assert.Single(play.SongSelect.SongList);
 
-            await play.OpenSongAsync("lib:second", "Lead:Combo");
+            await play.LaunchScreen.OpenSongAsync("lib:second", "Lead:Combo");
 
-            Assert.Equal(DotCharter.UI.ViewModels.PlayMode.PlayModeScreen.TuningCheck, play.CurrentScreen);
+            Assert.Equal(PlayModeScreen.TuningCheck, play.CurrentScreen);
             Assert.Equal("Requested song", h.State.ActiveProject!.Chart.SongName);
-            Assert.Equal("lib:second", play.SelectedSong!.SongIdentity);
-            Assert.Equal("Combo", play.SelectedFlowArrangement!.Name);
-            Assert.Empty(play.FlowError);
+            Assert.Equal("lib:second", play.LaunchScreen.SelectedSong!.SongIdentity);
+            Assert.Equal("Combo", play.GetReady.SelectedFlowArrangement!.Name);
+            Assert.Empty(play.GetReady.FlowError);
         }
         finally
         {
@@ -173,16 +175,16 @@ public sealed class SongBrowserAudioTests
                 new DotCharter.Services.Gameplay.Stats.GameplayStatsService(store),
                 new DotCharter.Services.Gameplay.Leaderboards.LeaderboardService(profiles),
                 h.State, songBrowser: h.Vm, projectSession: h.Session, localization: FakeLocalization.English());
-            var scan = play.OpenSongSelectCommand.ExecuteAsync(null);
+            var scan = play.LaunchScreen.OpenSongSelectCommand.ExecuteAsync(null);
             Assert.True(play.SongSelect.IsLibraryLoading);
-            Assert.True(play.NavigateBack());
-            var request = play.OpenSongAsync("lib:second", "Lead:Combo");
+            Assert.True(play.Run.NavigateBack());
+            var request = play.LaunchScreen.OpenSongAsync("lib:second", "Lead:Combo");
             var waited = !request.IsCompleted;
             scanResult.SetResult([Item("second", "Requested song").Song]);
             await Task.WhenAll(scan, request);
 
             Assert.True(waited, "The Home request was discarded while scanning.");
-            Assert.Equal(DotCharter.UI.ViewModels.PlayMode.PlayModeScreen.TuningCheck, play.CurrentScreen);
+            Assert.Equal(PlayModeScreen.TuningCheck, play.CurrentScreen);
             Assert.Equal("Requested song", h.State.ActiveProject!.Chart.SongName);
             Assert.Equal(1, h.Library.ScanCalls);
         }
@@ -318,7 +320,7 @@ public sealed class SongBrowserAudioTests
             var selection = new SelectionService();
             var editor = new ChartEditorViewModel(
                 State, transport, new HistoryService(logger), selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
             Vm = new SongBrowserViewModel(
                 new FakeFileStorageService(), Config, Library, logger, Session, State, editor, transport,

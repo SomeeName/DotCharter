@@ -230,7 +230,11 @@ public sealed class RelayCommandReachabilityTests
         foreach (var (path, text) in texts)
         {
             if (!path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) continue;
-            foreach (Match m in Regex.Matches(text, @"\b(\w+ViewModel)\??\s+(\w+)\s*(?:\{|=>|;|=)"))
+            // A view model's member, or a get-only property of any type: the shell's collaborators
+            // (`public EditorCommands EditCommands { get; }`) pin `EditCommands.CutCommand` the same way.
+            var members = Regex.Matches(text, @"\b(\w+ViewModel)\??\s+(\w+)\s*(?:\{|=>|;|=)")
+                .Concat(Regex.Matches(text, @"\bpublic\s+(\w+)\??\s+(\w+)\s*\{\s*get;\s*\}"));
+            foreach (var m in members)
             {
                 if (!membersByName.TryGetValue(m.Groups[2].Value, out var set))
                     membersByName[m.Groups[2].Value] = set = new HashSet<string>(StringComparer.Ordinal);

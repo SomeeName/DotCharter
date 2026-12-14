@@ -5,8 +5,9 @@ using CommunityToolkit.Mvvm.Input;
 namespace DotCharter.UI.ViewModels.Editor.Inspector;
 
 /// <summary>
-///     One string of the Shape page's grid: the chord's fret on it (Note), the grip's fret (Grip), its ghost
-///     toggle and its finger. Values read across every target; a disagreement shows as mixed.
+///     One string of the Shape page's grid: the fret struck on it at the opening, by a chord or a single note
+///     (Note), the grip's fret (Grip), its ghost toggle and its finger. Values read across every target; a
+///     disagreement shows as mixed.
 /// </summary>
 public sealed class GripRow : ObservableObject
 {
@@ -19,6 +20,7 @@ public sealed class GripRow : ObservableObject
     private int[] _fingers = [];
     private bool? _ghost;
     private bool _canFinger;
+    private GripNoteCell _noteCell;
 
     internal GripRow(GripInspectorViewModel owner, int index, string label, string mixed, string fingerMixed)
     {
@@ -46,7 +48,22 @@ public sealed class GripRow : ObservableObject
     public bool CanEditFinger => CanEditGrip && _canFinger;
     public bool CanEditGhost => CanEditGrip && HasGrip;
     public bool HasChord => _chordFrets.Any(f => f.HasValue);
+
+    /// <summary>
+    ///     The Note cell takes a fret: to re-fret the note (a muted one keeps its mute), or to add one on an empty
+    ///     string.
+    /// </summary>
+    public bool CanEditNote => _noteCell is GripNoteCell.Edit or GripNoteCell.Muted or GripNoteCell.LastNote;
+
+    /// <summary>The Note cell's tooltip: what typing does there, or why the cell is greyed.</summary>
+    public string NoteTip { get; private set; } = "";
+    /// <summary>The fret hand mutes the note at the opening: the cell shows its fret with a mute mark.</summary>
+    public bool IsNoteMuted => HasChord && _owner.MutedStrings.Contains(StringIndex);
     public bool HasGrip => _gripFrets.Any(f => f.HasValue);
+
+    /// <summary>The opening strikes another fret here than the grip holds. A muted note and a mixed value are not
+    ///     compared.</summary>
+    internal bool NoteDiffersFromGrip => !IsNoteMuted && _chordFrets is [int note] && _gripFrets is [int grip] && note != grip;
     public bool HasMixedChordFret => _chordFrets.Length > 1;
     public bool HasMixedGripFret => _gripFrets.Length > 1;
     public bool HasMixedFinger => _fingers.Length > 1;
@@ -64,10 +81,11 @@ public sealed class GripRow : ObservableObject
         get => FretText(_chordFrets);
         set
         {
-            if (HasChord && IsIncludedInMask && value != ChordFretText && TryFret(value, out var fret))
-            {
-                _owner.SetChordFret(StringIndex, fret);
-            }
+            if (!CanEditNote || value == ChordFretText) return;
+            if (string.IsNullOrWhiteSpace(value)) _owner.SetNoteFret(StringIndex, null);
+            else if (TryFret(value, out var fret)) _owner.SetNoteFret(StringIndex, fret);
+            // A refused edit (the opening's last note cleared, a fret off the neck) puts the cell back.
+            OnPropertyChanged();
         }
     }
 
@@ -93,9 +111,12 @@ public sealed class GripRow : ObservableObject
 
     // chordFingers: the fingers the chords' own templates state here. They join the grips' only on a string a
     // grip covers, so a chord whose template disagrees with its shape shows as mixed.
-    internal void Update(int?[] chord, ChordTemplate[] grips, Arrangement? arrangement, IReadOnlyCollection<int> chordFingers)
+    internal void Update(int?[] chord, ChordTemplate[] grips, Arrangement? arrangement, IReadOnlyCollection<int> chordFingers,
+        GripNoteCell noteCell, string noteTip)
     {
         _chordFrets = chord;
+        _noteCell = noteCell;
+        NoteTip = noteTip;
         _gripFrets = grips.Select(g => g.Frets.TryGetValue(StringIndex, out var fret) ? (int?)fret : null).Distinct().ToArray();
         var gripFingers = grips.Where(g => g.Frets.ContainsKey(StringIndex)).Select(g => g.GetFinger(StringIndex)).ToArray();
         _fingers = gripFingers.Length == 0 ? [] : gripFingers.Concat(chordFingers).Distinct().ToArray();
@@ -123,6 +144,25 @@ public sealed class GripRow : ObservableObject
 
     private static bool TryFret(string? text, out int fret) =>
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out fret) && fret <= FretLimits.MaxFret;
+}
+
+/// <summary>What a row's Note cell allows; <see cref="NoOpening" /> and <see cref="Masked" /> grey it.</summary>
+internal enum GripNoteCell
+{
+    /// <summary>Nothing is struck at the opening.</summary>
+    NoOpening,
+
+    /// <summary>The string is outside the string-edit mask.</summary>
+    Masked,
+
+    /// <summary>The opening mutes this string with the fret hand: re-fret it (the mute stays) or clear it.</summary>
+    Muted,
+
+    /// <summary>Type a fret to re-fret or add a note, clear it to remove one.</summary>
+    Edit,
+
+    /// <summary>The opening's only note: it can be re-fretted but not removed.</summary>
+    LastNote
 }
 
 /// <summary>One finger cell (T, 1–4) of a grip row; a second press on the lit finger clears it.</summary>

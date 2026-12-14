@@ -1,7 +1,7 @@
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.Tone.Audio.Dsp.Presets;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;

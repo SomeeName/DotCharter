@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace DotCharter.UI.ViewModels.PlayMode;
 
 /// <summary>
@@ -161,4 +163,43 @@ public sealed class LaunchFacts : ILaunchFacts
         !hasEngine ? LaunchInputState.NoDevice
         : inputSampleRate > 0 ? LaunchInputState.Connected
         : LaunchInputState.NoInput;
+
+    /// <summary>Builds the launch screen's figures from what the app knows right
+    /// now: the library (its playable songs, how many are library songs rather
+    /// than own charts, whether a scan runs or has finished), the input stream's
+    /// sample rate, the output latency (the calibrated round trip, else the
+    /// driver's estimate; zero or less prints no figure rather than a plausible
+    /// one) and the app version.</summary>
+    public static LaunchFacts Compose(ILocalizationService loc, int songCount, int librarySongCount, bool scanning,
+        bool scanCompleted, int inputSampleRate, double latencyMs, string appVersion)
+    {
+        var libraryState = StateFor(songCount, scanning, scanCompleted);
+        var inputState = InputStateFor(hasEngine: true, inputSampleRate);
+        return new LaunchFacts
+        {
+            // The LIBRARY's count, as Home and the Library print it: own charts are
+            // playable here but are not library songs.
+            LibraryCount = loc.Plural("PlayMode_Launch_SongOne", "PlayMode_Launch_SongsFmt", librarySongCount),
+            LibraryState = libraryState,
+            LibraryStateLabel = libraryState switch
+            {
+                LaunchLibraryState.Ready => loc["PlayMode_Launch_LibraryReady"],
+                LaunchLibraryState.Scanning => loc["PlayMode_Launch_LibraryScanning"],
+                LaunchLibraryState.Empty => loc["PlayMode_Launch_LibraryEmpty"],
+                _ => loc["PlayMode_Launch_LibraryPending"]
+            },
+            InputState = inputState,
+            InputLabel = inputState switch
+            {
+                LaunchInputState.Connected => loc["PlayMode_Launch_InputConnected"],
+                LaunchInputState.NoInput => loc["PlayMode_Launch_InputNone"],
+                _ => loc["PlayMode_Launch_NoDevice"]
+            },
+            // The same figure and format Home prints.
+            LatencyLabel = latencyMs > 0
+                ? loc.Format("PlayMode_Menu_LatencyFmt", latencyMs.ToString("0.0", CultureInfo.CurrentCulture))
+                : "",
+            AppVersion = appVersion
+        };
+    }
 }

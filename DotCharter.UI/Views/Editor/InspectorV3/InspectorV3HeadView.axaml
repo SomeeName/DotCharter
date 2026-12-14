@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:vm="using:DotCharter.UI.ViewModels.Editor"
+             xmlns:conv="using:DotCharter.UI.Converters"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3HeadView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- The v3 head: kind, name and summary, the findings pill, the ‹ n / m › queue stepper, the strings filter and
+         the queue picker, on one line when it fits and two when it does not (InspectorV3HeadPanel). -->
+    <Border x:Name="V3Head" MinHeight="36" Padding="10,4" BorderBrush="{DynamicResource V3Line}" BorderThickness="0,0,0,1">
+        <v3:InspectorV3HeadPanel x:Name="V3HeadLine" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Title}" FontSize="{StaticResource V3Size13}" FontWeight="Bold" VerticalAlignment="Center" />
+            <TextBlock x:Name="V3HeadName" Text="{Binding Name}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold" VerticalAlignment="Center"
+                       IsVisible="{Binding HasSound}" />
+            <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource V3Muted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <!-- The pill slot (the head panel places its children by index): a chord's findings, or several sounds'. -->
+            <Panel x:Name="V3HeadPill">
+                <Panel.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                        <Binding Path="IsChord" />
+                        <Binding Path="Multi.HasFindings" />
+                    </MultiBinding>
+                </Panel.IsVisible>
+                <Border Theme="{StaticResource V3Tag}" Classes="V3Tag" Classes.o="{Binding Shape.FindingsTone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=o}"
+                        Classes.gn="{Binding Shape.FindingsTone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=gn}"
+                        IsVisible="{Binding IsChord}">
+                    <TextBlock Text="{Binding Shape.PillText}" FontWeight="SemiBold" />
+                </Border>
+                <Border x:Name="V3HeadMultiFindings" Theme="{StaticResource V3Tag}" Classes="V3Tag o" IsVisible="{Binding !IsChord}">
+                    <TextBlock Text="{Binding Multi.FindingsPill}" FontWeight="SemiBold" />
+                </Border>
+            </Panel>
+            <Border x:Name="V3HeadStepper" Theme="{StaticResource V3Well}" Classes="V3Well">
+                <StackPanel Orientation="Horizontal">
+                    <Button Theme="{StaticResource V3Button}" Classes="st" Content="‹"
+                            Command="{Binding PreviousSoundCommand}"
+                            AutomationProperties.Name="{localization:Loc InspectorV2_PrevSound}" ToolTip.Tip="{localization:Loc InspectorV2_PrevSound}" />
+                    <TextBlock Text="{Binding $parent[ed:InspectorView].((vm:InspectorViewModel)DataContext).Queue.PositionLabel, FallbackValue={x:Null}}"
+                               FontFamily="{StaticResource FireFontMono}" MinWidth="28" Margin="4,0"
+                               TextAlignment="Center" VerticalAlignment="Center" />
+                    <Button Theme="{StaticResource V3Button}" Classes="st" Content="›"
+                            Command="{Binding NextSoundCommand}"
+                            AutomationProperties.Name="{localization:Loc InspectorV2_NextSound}" ToolTip.Tip="{localization:Loc InspectorV2_NextSound}" />
+                </StackPanel>
+            </Border>
+            <StackPanel x:Name="V3HeadScope" Orientation="Horizontal" Spacing="8">
+                <StackPanel.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="IsChord" />
+                        <Binding Path="$parent[v3view:InspectorV3HeadView].ShowsScope" />
+                    </MultiBinding>
+                </StackPanel.IsVisible>
+                <TextBlock Text="{localization:Loc InspectorV2_Strings}" Foreground="{DynamicResource V3Muted}" VerticalAlignment="Center" />
+                <Border Theme="{StaticResource V3Well}" Classes="V3Well" Padding="0">
+                    <ItemsControl ItemsSource="{Binding Shape.MaskChoices}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="v2:SoundChoice">
+                                <Button Theme="{StaticResource V3Button}" Classes="seg" Classes.on="{Binding IsSelected}" MinWidth="26"
+                                        Content="{Binding Caption}" Command="{Binding ChooseCommand}" CommandParameter="{Binding Value}"
+                                        AutomationProperties.Name="{Binding Caption}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
+            <ComboBox x:Name="V3HeadMove" MinWidth="150" Height="28" MinHeight="28" Padding="10,0" CornerRadius="6" FontSize="{StaticResource V3Size12}"
+                      Background="{DynamicResource V3WellFill}" BorderBrush="{DynamicResource V3Line}" BorderThickness="1" Foreground="{DynamicResource V3Text}"
+                      ItemsSource="{Binding $parent[ed:InspectorView].((vm:InspectorViewModel)DataContext).Queue.Filters, FallbackValue={x:Null}}"
+                      SelectedItem="{Binding $parent[ed:InspectorView].((vm:InspectorViewModel)DataContext).Queue.SelectedFilter, FallbackValue={x:Null}}"
+                      AutomationProperties.Name="{localization:Loc InspectorV2_QueueTip}" ToolTip.Tip="{localization:Loc InspectorV2_QueueTip}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SoundQueueFilterOption">
+                        <TextBlock Text="{Binding HeadCaption}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </v3:InspectorV3HeadPanel>
+    </Border>
+</UserControl>

@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:contracts="using:DotCharter.Presentation.Contracts.Dialogs"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             xmlns:dlgv="clr-namespace:DotCharter.UI.Views.Dialogs;assembly=DotCharter"
+             x:Class="DotCharter.UI.Views.Dialogs.PlaceMarkerDialogView"
+             x:DataType="contracts:IPlaceMarkerScreen"
+             x:CompileBindings="True">
+
+    <!-- Place section (Shift+S) and Place phrase (Shift+P), EOF's marker dialogs.
+         Grammar: Views/Dialogs/DialogStyles.axaml. Hosted by Views/Shell/DialogHost, which focuses
+         `NameBox` on open (FocusOnOpen) - keep the x:Name. Typing filters the section list; Up/Down
+         in the box move its selection (code-behind); Enter is the default button. A DockPanel, not a Grid,
+         and a list hidden until bound: every Grid and ListBox in the dialog host pays a style-rule frame
+         (StyleIncludeScopeUiPerfSmokeTests). The footer docks first, so it stays at the very bottom. -->
+    <Grid x:Name="DialogGrid" Classes="DialogFrame">
+        <Border Theme="{DynamicResource DialogCardBorder}" Classes="DialogCard Sm">
+            <DockPanel>
+
+                <Grid Theme="{DynamicResource DialogHeadGrid}" DockPanel.Dock="Top" Classes="DialogHead" ColumnDefinitions="Auto,*">
+                    <Border Theme="{DynamicResource DialogIconBoxBorder}" Grid.Column="0" Classes="DialogIconBox">
+                        <PathIcon Classes="DialogIcon" Data="{DynamicResource IconMapMarker}" />
+                    </Border>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Theme="{DynamicResource DialogTitleText}" Classes="DialogTitle" Text="{Binding Title}" />
+                        <TextBlock Theme="{DynamicResource DialogSubtitleText}" Classes="DialogSubtitle" Text="{Binding Subtitle}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBox x:Name="NameBox" DockPanel.Dock="Top" dlgv:FocusOnOpen.IsTarget="True" MinHeight="28"
+                         Text="{Binding Name}"
+                         PlaceholderText="{localization:Loc Dialog_PlaceMarker_NameLabel}"
+                         AutomationProperties.Name="{localization:Loc Dialog_PlaceMarker_NameLabel}" />
+                <Border Theme="{DynamicResource DialogFooterBorder}" DockPanel.Dock="Bottom" Classes="DialogFooter">
+                    <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">
+                        <Button Theme="{DynamicResource FireGhostButton}" Classes="DlgAction FireGhost Row" Content="{localization:Loc Action_Cancel}"
+                                Command="{Binding CancelCommand}" IsCancel="True" />
+                        <Button x:Name="PlaceButton" Classes="DlgAction Primary" Content="{Binding PlaceLabel}"
+                                AutomationProperties.Name="{Binding PlaceLabel}"
+                                Command="{Binding PlaceCommand}" IsDefault="True" />
+                    </StackPanel>
+                </Border>
+                <TextBlock x:Name="ProblemText" DockPanel.Dock="Bottom" Margin="0,8,0,0" Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" TextWrapping="Wrap"
+                           Text="{Binding Problem}" IsVisible="{Binding !CanPlace}" />
+
+                <ListBox x:Name="ChoiceList" Margin="0,8,0,0" MaxHeight="220" IsVisible="{Binding IsSection, FallbackValue=False}"
+                         ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedChoice}"
+                         AutomationProperties.Name="{localization:Loc Dialog_PlaceMarker_Choices}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="contracts:IMarkerNameChoice">
+                            <TextBlock Text="{Binding Display}" Foreground="{DynamicResource FireTextBody}" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

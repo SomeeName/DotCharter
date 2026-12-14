@@ -1,3 +1,6 @@
+using DotCharter.Tests.Services.Tempo;
+using DotCharter.Services.Editing.ChordShapes;
+
 namespace DotCharter.Tests.Services.Editing.Improvement;
 
 public sealed class LevelGenerationServiceTests
@@ -13,7 +16,7 @@ public sealed class LevelGenerationServiceTests
         arrangement.Levels.Add(new ChartLevel { DifficultyIndex = 10 });
         arrangement.Levels.Add(new ChartLevel { DifficultyIndex = 0 });
 
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, LevelCount, BuildBeats()));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount, BuildBeats()));
 
         Assert.True(sourceNoteCount > 0);
         Assert.Equal(sourceNoteCount, arrangement.Levels[LevelCount - 1].Notes.Count);
@@ -24,7 +27,7 @@ public sealed class LevelGenerationServiceTests
     {
         var arrangement = BuildDenseArrangement();
 
-        var changed = new LevelGenerationService().TryGenerate(arrangement, LevelCount, BuildBeats());
+        var changed = new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount, BuildBeats());
 
         Assert.True(changed);
         Assert.Equal(LevelCount, arrangement.Levels.Count);
@@ -44,7 +47,7 @@ public sealed class LevelGenerationServiceTests
         var arrangement = BuildDenseArrangement();
         var built = new List<int>();
 
-        new LevelGenerationService().TryGenerate(arrangement, LevelCount, BuildBeats(),
+        new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount, BuildBeats(),
             new InlineProgress(built.Add));
 
         Assert.Equal(Enumerable.Range(1, LevelCount), built);
@@ -55,7 +58,7 @@ public sealed class LevelGenerationServiceTests
     {
         var built = new List<int>();
 
-        Assert.False(new LevelGenerationService().TryGenerate(BuildDenseArrangement(), 1, BuildBeats(),
+        Assert.False(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(BuildDenseArrangement(), 1, BuildBeats(),
             new InlineProgress(built.Add)));
 
         Assert.Empty(built);
@@ -74,7 +77,7 @@ public sealed class LevelGenerationServiceTests
         var sourceChordCount = arrangement.Levels[0].Chords.Count;
         var sourceBends = arrangement.Levels[0].Notes.Sum(n => n.BendValues.Count);
 
-        new LevelGenerationService().TryGenerate(arrangement, LevelCount, BuildBeats());
+        new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount, BuildBeats());
 
         var top = arrangement.Levels[^1];
         Assert.Equal(sourceNoteCount, top.Notes.Count);
@@ -87,7 +90,7 @@ public sealed class LevelGenerationServiceTests
     {
         var arrangement = BuildDenseArrangement();
 
-        new LevelGenerationService().TryGenerate(arrangement, LevelCount, BuildBeats());
+        new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount, BuildBeats());
 
         for (var k = 0; k + 1 < arrangement.Levels.Count; k++)
         {
@@ -104,8 +107,8 @@ public sealed class LevelGenerationServiceTests
         var first = BuildDenseArrangement();
         var second = BuildDenseArrangement();
 
-        new LevelGenerationService().TryGenerate(first, LevelCount, BuildBeats());
-        new LevelGenerationService().TryGenerate(second, LevelCount, BuildBeats());
+        new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(first, LevelCount, BuildBeats());
+        new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(second, LevelCount, BuildBeats());
 
         Assert.Equal(Fingerprint(first), Fingerprint(second));
     }
@@ -115,7 +118,7 @@ public sealed class LevelGenerationServiceTests
     {
         var arrangement = BuildDenseArrangement();
 
-        new LevelGenerationService().TryGenerate(arrangement, LevelCount, BuildBeats());
+        new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount, BuildBeats());
 
         foreach (var level in arrangement.Levels)
         {
@@ -137,7 +140,7 @@ public sealed class LevelGenerationServiceTests
             .ToList();
         Assert.NotEmpty(phraseStarts);
 
-        new LevelGenerationService().TryGenerate(arrangement, LevelCount, BuildBeats());
+        new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount, BuildBeats());
 
         var lowest = arrangement.Levels[0];
         foreach (var boundary in phraseStarts)
@@ -153,7 +156,7 @@ public sealed class LevelGenerationServiceTests
     {
         var arrangement = BuildDenseArrangement();
 
-        new LevelGenerationService().TryGenerate(arrangement, LevelCount, BuildBeats());
+        new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount, BuildBeats());
 
         var lowest = arrangement.Levels[0];
         Assert.NotEmpty(lowest.Notes);
@@ -179,7 +182,7 @@ public sealed class LevelGenerationServiceTests
         var expectedString = rootChordNote.StringIndex;
         var expectedFret = rootChordNote.Fret;
 
-        new LevelGenerationService().TryGenerate(arrangement, LevelCount, BuildBeats());
+        new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount, BuildBeats());
 
         var lowest = arrangement.Levels[0];
         Assert.Empty(lowest.Chords);
@@ -208,7 +211,7 @@ public sealed class LevelGenerationServiceTests
         arrangement.Levels.Add(level);
         arrangement.EventPoints.Add(new EventPoint { Position = new FractionalPosition(0), Phrase = "riff" });
 
-        new LevelGenerationService().TryGenerate(arrangement, 2);
+        new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, 2);
 
         var lowest = arrangement.Levels[0];
         var survivor = Assert.Single(lowest.Notes);
@@ -226,7 +229,7 @@ public sealed class LevelGenerationServiceTests
     {
         var arrangement = BuildDenseArrangement();
 
-        new LevelGenerationService().TryGenerate(arrangement, LevelCount, BuildBeats());
+        new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount, BuildBeats());
 
         Assert.All(arrangement.PhraseInfos.Values, info => Assert.Equal(LevelCount - 1, info.MaxDifficulty));
         foreach (var phrase in arrangement.EventPoints.Where(ep => ep.Phrase.Length > 0).Select(ep => ep.Phrase))
@@ -242,12 +245,12 @@ public sealed class LevelGenerationServiceTests
     {
         var arrangement = BuildDenseArrangement();
 
-        Assert.False(new LevelGenerationService().TryGenerate(arrangement, levelCount));
+        Assert.False(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, levelCount));
         Assert.Single(arrangement.Levels);
     }
 
     [Fact]
-    public void TryGenerate_ReturnsFalse_WhenArrangementHasNoLevels() => Assert.False(new LevelGenerationService().TryGenerate(new Arrangement(), LevelCount));
+    public void TryGenerate_ReturnsFalse_WhenArrangementHasNoLevels() => Assert.False(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(new Arrangement(), LevelCount));
 
     [Fact]
     public void TryGenerate_RoundTripsWithLevelSquash()
@@ -256,7 +259,7 @@ public sealed class LevelGenerationServiceTests
         var sourceNoteCount = arrangement.Levels[0].Notes.Count;
         var sourceChordCount = arrangement.Levels[0].Chords.Count;
 
-        new LevelGenerationService().TryGenerate(arrangement, LevelCount, BuildBeats());
+        new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount, BuildBeats());
         Assert.Equal(LevelCount, arrangement.Levels.Count);
 
         // Squash puts every phrase back onto its MaxDifficulty level — which
@@ -270,13 +273,7 @@ public sealed class LevelGenerationServiceTests
     // ---------------------------------------------------------------- helpers
 
     /// <summary>16 beats, a measure every 4 beats, 120 BPM.</summary>
-    private static List<BeatMarker> BuildBeats()
-    {
-        var beats = new List<BeatMarker>();
-        for (var i = 0; i < 16; i++)
-            beats.Add(new BeatMarker { Time = i * 500.0, Bpm = 120, IsMeasure = i % 4 == 0 });
-        return beats;
-    }
+    private static List<BeatMarker> BuildBeats() => BeatGridFixtures.Even(16, markMeasures: true);
 
     /// <summary>A single max-difficulty level: two phrases ("verse" @ 0,
     /// "chorus" @ 8), 16th-note runs with techniques, a chord, anchors, a

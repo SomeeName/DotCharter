@@ -403,7 +403,7 @@ public class RigConfig
     /// <see cref="AiProviderSettings.Disabled"/> — the feature is off
     /// and the panel hidden until the user picks a provider under Settings → AI.
     /// <para>The API key is NOT here and never will be: it lives DPAPI-encrypted
-    /// in <c>ai-secrets.bin</c> (<see cref="DpapiAiSecretStore"/>),
+    /// in <c>ai-secrets.bin</c> (<c>DpapiAiSecretStore</c>),
     /// which is on <c>ConfigBackupRules</c>' credential list, so a
     /// settings backup or an update payload can never carry it.</para>
     /// </summary>

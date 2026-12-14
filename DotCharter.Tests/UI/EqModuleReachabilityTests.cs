@@ -106,7 +106,7 @@ public sealed class EqModuleReachabilityTests
         // state was lost.
         var service = AudioServiceSourceWithoutComments();
 
-        var reattach = service.IndexOf("engine.SetBandPass((float)Math.Max(0.0, _bpFreq)",
+        var reattach = service.IndexOf("_host.AddMasterBusState(\"master filters\", engine => _mixer.WriteFiltersTo(engine));",
             StringComparison.Ordinal);
         Assert.True(reattach > 0, "the engine-rebuild filter replay block moved — re-point this lint");
 

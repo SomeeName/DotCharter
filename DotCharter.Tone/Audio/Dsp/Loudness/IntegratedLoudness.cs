@@ -1,3 +1,4 @@
+
 namespace DotCharter.Tone.Audio.Dsp.Loudness;
 
 /// <summary>
@@ -101,7 +102,7 @@ public static class IntegratedLoudness
     {
         var peak = 0f;
         foreach (var v in mono) peak = MathF.Max(peak, MathF.Abs(v));
-        return peak > 0f ? 20.0 * Math.Log10(peak) : double.NegativeInfinity;
+        return DbMath.ToDb(peak, double.NegativeInfinity);
     }
 
     private static double Lufs(double meanSquare)
@@ -131,7 +132,7 @@ public static class IntegratedLoudness
             const double gainDb = 3.999843853973347;
             const double q = 0.7071752369554196;
             var k = Math.Tan(Math.PI * f0 / sampleRate);
-            var vh = Math.Pow(10.0, gainDb / 20.0);
+            var vh = DbMath.FromDb(gainDb);
             var vb = Math.Pow(vh, 0.4996667741545416);
             var a0 = 1.0 + k / q + k * k;
             return new Biquad(

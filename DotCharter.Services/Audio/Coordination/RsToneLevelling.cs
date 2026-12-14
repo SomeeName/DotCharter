@@ -30,6 +30,16 @@ public sealed class RsToneLevelling
     public bool IsEnabled => _meter is not null;
 
     /// <summary>
+    ///     True while the editor's Rocksmith mix is on: each tone is levelled to its
+    ///     IN-GAME level (<see cref="RsToneLoudnessPolicy.InGameGainDb" />, the inverted
+    ///     Volume 1:1) with a limiter at the game's tone ceiling after it, instead of the
+    ///     song-relative intent.
+    ///     Callers level again after a flip; levelling from the converted preset makes
+    ///     that safe.
+    /// </summary>
+    public bool InGameVolumes { get; set; }
+
+    /// <summary>
     ///     The levelled copy of <paramref name="converted" /> (every alias of one tone
     ///     keeps pointing at ONE preset object). <paramref name="volumesDb" /> holds the
     ///     Rocksmith <c>Volume</c> per key; the tones of the map are the set the intent
@@ -60,7 +70,10 @@ public sealed class RsToneLevelling
             volumes.Add(volumesDb.TryGetValue(key, out var v) ? v : float.NaN);
         }
 
-        var intents = RsToneLoudnessPolicy.IntentOffsetsDb(volumes);
+        var inGame = InGameVolumes;
+        // In the Rocksmith mix each tone is levelled from its own Volume; otherwise from its
+        // song-relative intent.
+        var intents = inGame ? volumes : RsToneLoudnessPolicy.IntentOffsetsDb(volumes);
         var levelled = new Dictionary<DcRigPreset, DcRigPreset>(ReferenceEqualityComparer.Instance);
         for (var i = 0; i < distinct.Count; i++)
         {
@@ -73,9 +86,12 @@ public sealed class RsToneLevelling
 
             if (_meter.TryGetCached(body) is { } loudness)
             {
-                levelled[preset] = loudness.IsMeasured
-                    ? WithLevel(preset, RsToneLoudnessPolicy.NeededGainDb(loudness, intents[i]))
-                    : preset;
+                levelled[preset] = !loudness.IsMeasured
+                    ? preset
+                    : inGame
+                        ? WithCeiling(WithLevel(preset, RsToneLoudnessPolicy.InGameGainDb(loudness, intents[i])),
+                            (float)RsToneLoudnessPolicy.InGamePeakCeilingDbfs)
+                        : WithLevel(preset, RsToneLoudnessPolicy.NeededGainDb(loudness, intents[i]));
             }
             else
             {
@@ -99,19 +115,52 @@ public sealed class RsToneLevelling
         }
     }
 
-    /// <summary>The chain without its trailing master <c>gain</c>, or null for a preset
-    /// that has none (not a conversion: left alone).</summary>
+    /// <summary>The chain without its trailing master <c>gain</c> (and the in-game
+    /// ceiling after it), or null for a preset that has none (not a conversion: left
+    /// alone).</summary>
     public static IReadOnlyList<DcRigModule>? Body(DcRigPreset preset)
-        => TrailingGainDb(preset) is null ? null : preset.Modules.Take(preset.Modules.Count - 1).ToList();
+        => GainIndex(preset) is var i and >= 0 ? preset.Modules.Take(i).ToList() : null;
 
-    /// <summary>The trailing master gain (dB), or null when the last module is not an
-    /// active <c>gain</c>.</summary>
+    /// <summary>The trailing master gain (dB), or null when the chain does not end in an
+    /// active <c>gain</c> (optionally followed by the in-game ceiling's limiter).</summary>
     public static float? TrailingGainDb(DcRigPreset preset)
+        => GainIndex(preset) is var i and >= 0
+            ? preset.Modules[i].Params.TryGetValue("gainDb", out var g) ? g : 0f
+            : null;
+
+    /// <summary>
+    ///     <paramref name="preset" /> with a peak limiter at <paramref name="ceilingDbfs" />
+    ///     after its trailing gain (the game's tone ceiling): loudness follows the gain
+    ///     and only the peaks are held. A limiter already there is replaced.
+    /// </summary>
+    public static DcRigPreset WithCeiling(DcRigPreset preset, float ceilingDbfs)
     {
-        if (preset.Modules.Count == 0) return null;
-        var last = preset.Modules[^1];
-        if (last.ModuleTypeId != DcRigTargetCatalog.Gain || last.Bypassed) return null;
-        return last.Params.TryGetValue("gainDb", out var g) ? g : 0f;
+        var i = GainIndex(preset);
+        if (i < 0) return preset;
+        var modules = preset.Modules.Take(i + 1).ToList();
+        modules.Add(new DcRigModule(DcRigTargetCatalog.Limiter, new Dictionary<string, float>(StringComparer.Ordinal)
+        {
+            ["ceilingDb"] = ceilingDbfs,
+            ["releaseMs"] = CeilingReleaseMs,
+            ["lookaheadMs"] = CeilingLookaheadMs,
+            ["gainDb"] = 0f
+        }));
+        return preset with { Modules = modules };
+    }
+
+    /// <summary>The in-game ceiling limiter's release (ms).</summary>
+    public const float CeilingReleaseMs = 80f;
+
+    /// <summary>The in-game ceiling limiter's look-ahead (ms).</summary>
+    public const float CeilingLookaheadMs = 1f;
+
+    /// <summary>The index of the trailing master gain: the last module, or the one
+    /// before a trailing limiter; -1 when that is not an active <c>gain</c>.</summary>
+    private static int GainIndex(DcRigPreset preset)
+    {
+        var i = preset.Modules.Count - 1;
+        if (i > 0 && preset.Modules[i].ModuleTypeId == DcRigTargetCatalog.Limiter) i--;
+        return i >= 0 && preset.Modules[i].ModuleTypeId == DcRigTargetCatalog.Gain && !preset.Modules[i].Bypassed ? i : -1;
     }
 
     /// <summary>
@@ -158,10 +207,11 @@ public sealed class RsToneLevelling
     public static DcRigPreset WithTrailingGain(DcRigPreset preset, float gainDb)
     {
         var modules = preset.Modules.ToList();
-        var last = modules[^1];
-        modules[^1] = last with
+        var i = GainIndex(preset);
+        if (i < 0) i = modules.Count - 1;
+        modules[i] = modules[i] with
         {
-            Params = new Dictionary<string, float>(last.Params, StringComparer.Ordinal) { ["gainDb"] = gainDb }
+            Params = new Dictionary<string, float>(modules[i].Params, StringComparer.Ordinal) { ["gainDb"] = gainDb }
         };
         return preset with { Modules = modules };
     }

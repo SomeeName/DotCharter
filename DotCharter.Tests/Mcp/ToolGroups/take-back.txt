@@ -1,0 +1,4 @@
+# The "take-back" tool group, in list order: name, read or change, chart (refused with no chart open) or any, byte budget, a minimal call.
+# Each row's budget: the most bytes that tool may take in the tool list (name, description, input schema as JSON). The group's cap is the sum. A tool that grows raises its own number only.
+revert_proposal change chart 448 {"id":"x"}
+withdraw_proposal change any 448 {"id":"x"}

@@ -30,6 +30,9 @@ public interface IGuitarMonitorMixer
 
     double InputVolume { get; set; }
     double MonitorVolume { get; set; }
+
+    /// <summary>The Rocksmith mix the preview tells which tone path plays; null without one.</summary>
+    RocksmithMixState? RocksmithMix => null;
 }
 
 /// <summary>
@@ -77,6 +80,7 @@ public sealed partial class ChartTonePreviewController : ObservableObject, IDisp
     private readonly RsTonePlaybackCoordinator _tones;
     private readonly ProjectState _projectState;
     private readonly IGuitarMonitorMixer? _mixer;
+    private readonly IDisposable? _rocksmithMixWatch;
     private readonly IAppLogger? _logger;
     private readonly IHistoryService? _history;
 
@@ -92,6 +96,7 @@ public sealed partial class ChartTonePreviewController : ObservableObject, IDisp
     private ObservableCollection<ToneChange>? _watchedChanges;
     private MonitorMixRestore? _restore;
     private bool _disposed;
+    private string _slotSignature = "";
 
     // The rig is driven for TWO reasons: the toolbar toggle (IsOn, which
     // also makes the live guitar audible) and the built-in chart synth, which
@@ -143,10 +148,11 @@ public sealed partial class ChartTonePreviewController : ObservableObject, IDisp
             Refresh();
         };
         _onToneChangesChanged = (_, _) => RefreshSchedule();
-        _onHistoryChanged = RefreshSchedule;
+        _onHistoryChanged = OnHistoryChanged;
 
         _projectState.PropertyChanged += _onProjectStateChanged;
         _history?.HistoryChanged += _onHistoryChanged;
+        _rocksmithMixWatch = mixer?.RocksmithMix?.Watch(this, rocksmith);
 
         Refresh();
     }
@@ -313,6 +319,7 @@ public sealed partial class ChartTonePreviewController : ObservableObject, IDisp
         var arrangement = _projectState.ActiveArrangement;
         WatchProject(project, arrangement);
 
+        _slotSignature = SlotSignature(arrangement);
         var summary = _tones.PrepareForProject(project, arrangement, _bodyEdits);
         Rocksmith?.SetProjectTones(EditorRocksmithTonePreview.ParseTones(project, _bodyEdits));
         var reason = ResolveReason(project, arrangement, summary);
@@ -456,6 +463,24 @@ public sealed partial class ChartTonePreviewController : ObservableObject, IDisp
         return "";
     }
 
+    /// <summary>
+    ///     A history step (do, undo or redo; the Tone designer, Auto-fix and MCP all
+    ///     record through it) that moved the active arrangement's tone slots needs the
+    ///     full <see cref="Refresh" />: which tones the arrangement references decides
+    ///     availability. Any other step only re-arms the schedule.
+    /// </summary>
+    private void OnHistoryChanged()
+    {
+        if (_disposed) return;
+        if (!string.Equals(SlotSignature(_projectState.ActiveArrangement), _slotSignature, StringComparison.Ordinal))
+            Refresh();
+        else
+            RefreshSchedule();
+    }
+
+    private static string SlotSignature(Arrangement? a) =>
+        a is null ? "" : string.Join('', a.ToneBase, a.ToneA, a.ToneB, a.ToneC, a.ToneD);
+
     private void OnProjectStatePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         // ProjectState publishes the playhead through this same channel at up to
@@ -586,6 +611,7 @@ public sealed partial class ChartTonePreviewController : ObservableObject, IDisp
     {
         if (_disposed) return;
         _disposed = true;
+        _rocksmithMixWatch?.Dispose();
 
         // Disposed at SHUTDOWN, after the audio engine: abandon the preview
         // rather than TurnOff, whose restore would rebuild the board into chains

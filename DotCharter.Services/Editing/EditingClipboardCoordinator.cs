@@ -2,6 +2,7 @@ using DotCharter.Services.Editing.Catalog;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Tempo;
+using DotCharter.Services.Editing.Tones;
 using DotCharter.Services.State;
 using Chord = DotCharter.Core.Domain.Guitar.Chord;
 using EventPoint = DotCharter.Core.Domain.Events.EventPoint;
@@ -98,8 +99,22 @@ public sealed class EditingClipboardCoordinator
         var chordsToCopy = _selectionManager.SelectedChords.ToList();
         var handShapesToCopy = _selectionManager.SelectedHandShapes.ToList();
         var anchorsToCopy = _selectionManager.SelectedAnchors.ToList();
+        return focusArea == EditorFocusArea.NoteHighway
+            ? PromoteRiffContent(track, notesToCopy, chordsToCopy, handShapesToCopy, anchorsToCopy)
+            : (notesToCopy, chordsToCopy, handShapesToCopy, anchorsToCopy);
+    }
 
-        if (focusArea == EditorFocusArea.NoteHighway && (notesToCopy.Count > 0 || chordsToCopy.Count > 0))
+    /// <summary>
+    ///     What phrase capture stores for the given sounds, hand shapes and anchors of <paramref name="track" />: the hand
+    ///     shapes over the sounds and the anchors governing them are pulled in. The riff library's capture step
+    ///     (<c>CaptureRiffStep</c>) runs the same promotion over the sounds of a range.
+    /// </summary>
+    public static (List<GuitarNote> Notes, List<Chord> Chords, List<HandShape> HandShapes, List<FretAnchor> Anchors)
+        PromoteRiffContent(TrackEditorContext track, List<GuitarNote> notesToCopy, List<Chord> chordsToCopy,
+            List<HandShape> handShapesToCopy, List<FretAnchor> anchorsToCopy)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        if (notesToCopy.Count > 0 || chordsToCopy.Count > 0)
         {
             var minPos = FractionalPosition.Min(
                 notesToCopy.Count > 0 ? notesToCopy.Min(n => n.Position) : new FractionalPosition(9999),
@@ -285,6 +300,16 @@ public sealed class EditingClipboardCoordinator
         }
 
         return check;
+    }
+
+    /// <summary>
+    ///     Adding the pasted tone changes, and ticking any tone they name that the arrangement does not use yet, in the
+    ///     same undo step: a pasted change to an unticked tone is otherwise one the game never switches to.
+    /// </summary>
+    private static IEnumerable<IChartAction> PasteToneActions(Arrangement arrangement, List<ToneChange> tonesToAdd)
+    {
+        yield return new AddToneChangesAction(arrangement.ToneChanges, tonesToAdd);
+        if (ArrangementToneTicks.TickAction(arrangement, tonesToAdd.Select(t => t.ToneName)) is { } tick) yield return tick;
     }
 
     private static PhrasePasteOutcome Outcome(PhrasePasteCheck check) => new(
@@ -493,7 +518,7 @@ public sealed class EditingClipboardCoordinator
         if (tonesToRemove.Count > 0)
             additionalActions.Add(new RemoveToneChangesAction(track.Tones, tonesToRemove));
         if (tonesToAdd.Count > 0)
-            additionalActions.Add(new AddToneChangesAction(track.Tones, tonesToAdd));
+            additionalActions.AddRange(PasteToneActions(track.Arrangement, tonesToAdd));
 
         _highwayEditingService.CommitHandShapeDragAndDrop(
             notesToRemove, notesToAdd,

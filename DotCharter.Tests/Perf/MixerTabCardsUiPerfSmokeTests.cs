@@ -50,7 +50,7 @@ public sealed class MixerTabCardsUiPerfSmokeTests
                 window = NarrowWidthLayout.NewWindow(width, 370, view);
                 window.Show();
                 vm.SelectedTabIndex = InspectorViewModel.MixerTabIndex;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var mixer = view.GetVisualDescendants().OfType<MixerInspectorView>().Single();
                 Assert.True(mixer.Bounds is { Width: > 1, Height: > 1 }, $"the Mixer tab laid out as {mixer.Bounds}");
 
@@ -69,7 +69,7 @@ public sealed class MixerTabCardsUiPerfSmokeTests
                     // what a click on the entry does: the lit one unchecks itself locally first
                     entry.IsChecked = false;
                     entry.Command!.Execute(entry.CommandParameter);
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                     NarrowWidthLayout.Capture(window, $"mixer-{section}-{width}x370-{culture}");
 
                     Assert.Equal(section, vm.MixerSections.Section);
@@ -93,7 +93,7 @@ public sealed class MixerTabCardsUiPerfSmokeTests
                 // Design D offers Stems on a song without stems too: it says why and offers "Separate stems".
                 var stemMixer = services.GetRequiredService<StemMixerViewModel>();
                 vm.MixerSections.ChooseCommand.Execute(MixerSection.Stems);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var noStems = NarrowWidthLayout.Named<StackPanel>(mixer, "StemNoStemsState");
                 Assert.Equal(!stemMixer.HasStems, noStems.IsVisible);
                 // A plain window, as a floated pane is (no shell DataContext): the button still holds the shell's
@@ -137,7 +137,7 @@ public sealed class MixerTabCardsUiPerfSmokeTests
                 window.Show();
                 vm.SelectedTabIndex = InspectorViewModel.MixerTabIndex;
                 vm.MixerSections.ChooseCommand.Execute(MixerSection.Eq);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var mixer = view.GetVisualDescendants().OfType<MixerInspectorView>().Single();
                 var plot = mixer.GetVisualDescendants().OfType<ColumnFlowEqPlot>().Single();
                 Assert.True(plot.IsEffectivelyVisible && plot.Bounds is { Width: > 1, Height: > 1 }, $"the EQ plot laid out as {plot.Bounds}");
@@ -182,7 +182,7 @@ public sealed class MixerTabCardsUiPerfSmokeTests
                 window.Show();
                 vm.SelectedTabIndex = InspectorViewModel.MixerTabIndex;
                 vm.MixerSections.ChooseCommand.Execute(MixerSection.Eq);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var mixer = view.GetVisualDescendants().OfType<MixerInspectorView>().Single();
                 var eq = mixer.GetVisualDescendants().OfType<EqModuleView>().Single();
                 var cards = NarrowWidthLayout.Named<ColumnFlowPanel>(eq, "EqCards");
@@ -190,7 +190,7 @@ public sealed class MixerTabCardsUiPerfSmokeTests
                 var band = NarrowWidthLayout.Named<ColumnFlowCard>(eq, "EqBandCard");
 
                 cards.ShowPage(band);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Contains(band, cards.ShownCards);
                 Assert.Equal(cards.ShownCards.Contains(response), eq.IsPollingSpectrum);
                 var chips = eq.GetVisualDescendants().OfType<ToggleButton>().Where(t => t.Name == "EqChipSelect").ToList();
@@ -212,7 +212,7 @@ public sealed class MixerTabCardsUiPerfSmokeTests
                 if (module.IsLive)
                 {
                     module.Edits.ResetCommand.Execute(null);
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                     var ask = NarrowWidthLayout.Named<InspectorConfirmRow>(eq, "EqResetConfirm");
                     Assert.True(ask.Bounds is { Width: > 1, Height: > 1 }, $"the reset question laid out as {ask.Bounds}");
                     NarrowWidthLayout.Capture(window, $"mixer-eq-band-ask-{width}x370-{culture}");
@@ -224,7 +224,7 @@ public sealed class MixerTabCardsUiPerfSmokeTests
                 }
 
                 cards.ShowPage(response);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(eq.IsPollingSpectrum, "the analyser does not poll with the Response card on the page");
             }
             finally

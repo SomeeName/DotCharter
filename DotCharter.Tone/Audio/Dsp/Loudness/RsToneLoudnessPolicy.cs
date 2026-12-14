@@ -1,3 +1,5 @@
+using DotCharter.Tone.Audio.Dsp.Tones;
+
 namespace DotCharter.Tone.Audio.Dsp.Loudness;
 
 /// <summary>
@@ -65,33 +67,98 @@ public static class RsToneLoudnessPolicy
     ///     gain cannot give goes into that amp's output trim
     ///     (<c>RsToneLevelling.Level</c>).
     /// </summary>
-    public static float NeededGainDb(ToneLoudness body, float intentDb)
+    public static float NeededGainDb(ToneLoudness body, float intentDb) => NeededGainDb(body, intentDb, PeakCeilingDbfs);
+
+    /// <summary><see cref="NeededGainDb(ToneLoudness, float)" /> under <paramref name="ceilingDbfs" />
+    /// instead of <see cref="PeakCeilingDbfs" />.</summary>
+    public static float NeededGainDb(ToneLoudness body, float intentDb, double ceilingDbfs)
     {
         var gain = TargetLufs + intentDb - body.Lufs;
-        gain = Math.Min(gain, PeakCeilingDbfs - body.PeakDbfs);
+        gain = Math.Min(gain, ceilingDbfs - body.PeakDbfs);
         return (float)gain;
     }
 
     /// <summary>
-    ///     Each tone's intended offset (dB) from the reference: its Rocksmith
-    ///     <c>Volume</c> minus the MEDIAN Volume of <paramref name="volumesDb" /> (the
-    ///     tones played together), clamped to ±<see cref="MaxIntentDb" />. A missing
-    ///     (NaN) Volume, or a lone tone, asks for nothing.
+    ///     Where the game holds a tone's peaks (dBFS), measured in the game. It is a PEAK
+    ///     ceiling: the editor's Rocksmith mix puts a limiter here at the end of the tone's
+    ///     chain, so loudness keeps rising with a more negative Volume until the peaks get
+    ///     there. It never caps the gain.
+    /// </summary>
+    public const double InGamePeakCeilingDbfs = -1.7;
+
+    /// <summary>
+    ///     The calibration phrase's loudness (LUFS) a tone plays at in the game at
+    ///     <see cref="RsToneAuthoring.DefaultVolumeDb" />. Measured in the game with its
+    ///     default bass tone: it plays 5.1 dB under <see cref="TargetLufs" /> there. The
+    ///     game does not level tones, so a tone whose gear is louder or quieter than that
+    ///     one sits off by that difference.
+    /// </summary>
+    public const double InGameTargetLufs = TargetLufs - 5.1;
+
+    /// <summary>The quietest Volume the game plays (dB); measured in the game.</summary>
+    public const float InGameQuietestVolumeDb = -0.5f;
+
+    /// <summary>
+    ///     The loudest Volume taken at its value (dB). In the game the level keeps rising
+    ///     1 dB per dB until the peak ceiling holds it (about Volume -28 for the measured
+    ///     tone; -36 and -48 played the same). This bound only keeps the gain inside the
+    ///     gain module's range; the ceiling decides what is heard.
+    /// </summary>
+    public const float InGameLoudestVolumeDb = -36f;
+
+    /// <summary>
+    ///     A tone's offset (dB) from <see cref="InGameTargetLufs" /> as the GAME plays it,
+    ///     for the editor's Rocksmith mix: its Volume works inverted, 1 dB per dB (more
+    ///     negative is louder), from <see cref="InGameQuietestVolumeDb" /> down, and a
+    ///     Volume of 0 or above plays at the loudest level, not silent. Measured against
+    ///     <see cref="RsToneAuthoring.DefaultVolumeDb" /> (not the song's median), because
+    ///     the game balances a tone against the SONG, not against its siblings. A missing
+    ///     (NaN) Volume asks for nothing.
+    /// </summary>
+    public static float InGameIntentDb(float volumeDb)
+    {
+        if (float.IsNaN(volumeDb)) return 0f;
+        var played = volumeDb >= 0f
+            ? InGameLoudestVolumeDb
+            : Math.Clamp(volumeDb, InGameLoudestVolumeDb, InGameQuietestVolumeDb);
+        return RsToneAuthoring.DefaultVolumeDb - played;
+    }
+
+    /// <summary>
+    ///     The gain (dB) <paramref name="body" /> needs to play at its in-game level for
+    ///     <paramref name="volumeDb" />: <see cref="InGameTargetLufs" /> plus
+    ///     <see cref="InGameIntentDb" />. No peak clamp: <see cref="InGamePeakCeilingDbfs" />
+    ///     is a limiter after the gain, not a cap on it.
+    /// </summary>
+    public static float InGameGainDb(ToneLoudness body, float volumeDb)
+        => (float)(InGameTargetLufs + InGameIntentDb(volumeDb) - body.Lufs);
+
+    /// <summary>
+    ///     Each tone's intended offset (dB) from the reference: the MEDIAN Volume of
+    ///     <paramref name="volumesDb" /> (the tones played together) minus the tone's own
+    ///     Rocksmith <c>Volume</c>, clamped to ±<see cref="MaxIntentDb" />. The sign was
+    ///     confirmed by ear in the game: a MORE NEGATIVE Volume (a bigger
+    ///     DLC Builder number) is LOUDER, so it asks for a positive offset. With fewer
+    ///     than two known Volumes (a lone tone) the reference is
+    ///     <see cref="RsToneAuthoring.DefaultVolumeDb" /> instead of the median, so an edit
+    ///     to a lone tone's Volume is heard. A missing (NaN) Volume asks for nothing.
     /// </summary>
     public static IReadOnlyList<float> IntentOffsetsDb(IReadOnlyList<float> volumesDb)
     {
         ArgumentNullException.ThrowIfNull(volumesDb);
         var known = volumesDb.Where(float.IsFinite).Order().ToArray();
         var result = new float[volumesDb.Count];
-        if (known.Length < 2) return result;
+        if (known.Length == 0) return result;
 
-        var median = known.Length % 2 == 1
-            ? known[known.Length / 2]
-            : 0.5f * (known[known.Length / 2 - 1] + known[known.Length / 2]);
+        var reference = known.Length < 2
+            ? RsToneAuthoring.DefaultVolumeDb
+            : known.Length % 2 == 1
+                ? known[known.Length / 2]
+                : 0.5f * (known[known.Length / 2 - 1] + known[known.Length / 2]);
         for (var i = 0; i < result.Length; i++)
         {
             result[i] = float.IsFinite(volumesDb[i])
-                ? Math.Clamp(volumesDb[i] - median, -MaxIntentDb, MaxIntentDb)
+                ? Math.Clamp(reference - volumesDb[i], -MaxIntentDb, MaxIntentDb)
                 : 0f;
         }
 

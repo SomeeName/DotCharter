@@ -3,6 +3,7 @@
              xmlns:conv="using:DotCharter.UI.Converters"
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
              xmlns:vm="using:DotCharter.UI.ViewModels.PlayMode"
+             xmlns:run="using:DotCharter.Presentation.Screens.PlayMode"
              x:Class="DotCharter.UI.Views.PlayMode.Screens.CountdownView"
              x:DataType="vm:PlayModeViewModel">
     <UserControl.Resources>
@@ -58,21 +59,21 @@
                     HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock Theme="{StaticResource EyebrowText}" Text="{localization:Loc PlayMode_Countdown_Eyebrow}" Classes="Eyebrow"
                        HorizontalAlignment="Center" />
-            <TextBlock Theme="{StaticResource ScreenTitleText}" Text="{Binding FlowSongTitle}" Classes="ScreenTitle"
+            <TextBlock Theme="{StaticResource ScreenTitleText}" Text="{Binding GetReady.FlowSongTitle}" Classes="ScreenTitle"
                        HorizontalAlignment="Center" TextAlignment="Center"
                        TextTrimming="CharacterEllipsis" MaxWidth="720" />
-            <TextBlock Theme="{StaticResource ScreenSubtitleText}" Text="{Binding FlowSongArtist}" Classes="ScreenSubtitle"
+            <TextBlock Theme="{StaticResource ScreenSubtitleText}" Text="{Binding GetReady.FlowSongArtist}" Classes="ScreenSubtitle"
                        HorizontalAlignment="Center" TextAlignment="Center"
                        TextTrimming="CharacterEllipsis" MaxWidth="720" />
 
-            <TextBlock Text="{Binding CountdownLabel}" HorizontalAlignment="Center"
+            <TextBlock Text="{Binding Starter.CountdownLabel}" HorizontalAlignment="Center"
                        Margin="{StaticResource GapTopSm}"
                        FontSize="{StaticResource FontSizeCountdown}" FontWeight="Bold"
                        Foreground="{DynamicResource AccentColor}" />
 
             <!-- Beat pips: one per countdown step, from the same counter the
                  figure prints. -->
-            <ItemsControl x:Name="CountdownPipRow" ItemsSource="{Binding CountdownPips}"
+            <ItemsControl x:Name="CountdownPipRow" ItemsSource="{Binding Starter.CountdownPips}"
                           HorizontalAlignment="Center">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -81,7 +82,7 @@
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:CountInPip">
+                    <DataTemplate x:DataType="run:CountInPip">
                         <Border Width="34" Height="3" CornerRadius="2"
                                 Background="{DynamicResource BorderDefault}">
                             <Border IsVisible="{Binding IsLit}" CornerRadius="2"
@@ -99,10 +100,10 @@
                      view's style scope, so that class would match nothing and
                      render an unstyled row. Fire.axaml is app-scoped. -->
                 <Border Theme="{StaticResource FireTagBorder}" Classes="FireTag">
-                    <TextBlock Text="{Binding SelectedFlowArrangement.DisplayName}" />
+                    <TextBlock Text="{Binding GetReady.SelectedFlowArrangement.DisplayName}" />
                 </Border>
                 <Border Theme="{StaticResource FireTagBorder}" Classes="FireTag">
-                    <TextBlock Text="{Binding FlowTuningAndCapoLabel}" />
+                    <TextBlock Text="{Binding GetReady.FlowTuningAndCapoLabel}" />
                 </Border>
             </StackPanel>
 

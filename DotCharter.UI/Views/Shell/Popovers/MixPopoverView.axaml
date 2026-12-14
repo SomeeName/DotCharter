@@ -44,7 +44,30 @@
                  (started on attach, stopped on detach). Pan keeps its row and has
                  no mute or solo; its empty slots keep every fader the same length. -->
             <StackPanel Theme="{StaticResource FirePopoverBodyPanel}" Classes="FirePopoverBody">
+                <!-- The Rocksmith mix replaces these levels while it is on: one reason, then the game's two sliders. -->
+                <StackPanel x:Name="RocksmithMixRows" IsVisible="{Binding Transport.RocksmithMix.IsOn}">
+                    <TextBlock x:Name="RocksmithMixReason" TextWrapping="Wrap" Margin="0,0,0,4"
+                               Theme="{StaticResource FirePopoverChordText}" Classes="FirePopoverChord"
+                               Text="{Binding Transport.RocksmithMix.MixerTip}" />
+                    <appControls:MixLevelRow x:Name="RocksmithMusicRow"
+                                             Label="{localization:Loc Toolbar_RocksmithMix_Music}"
+                                             Minimum="0" Maximum="100"
+                                             Value="{Binding Transport.RocksmithMix.Music}"
+                                             ValueText="{Binding Transport.RocksmithMix.MusicText}"
+                                             ResetCommand="{Binding Transport.RocksmithMix.ResetCommand}"
+                                             ResetCommandParameter="Music"
+                                             HasMute="False" HasSolo="False" />
+                    <appControls:MixLevelRow x:Name="RocksmithInstrumentRow"
+                                             Label="{localization:Loc Toolbar_RocksmithMix_Instrument}"
+                                             Minimum="0" Maximum="100"
+                                             Value="{Binding Transport.RocksmithMix.Instrument}"
+                                             ValueText="{Binding Transport.RocksmithMix.InstrumentText}"
+                                             ResetCommand="{Binding Transport.RocksmithMix.ResetCommand}"
+                                             ResetCommandParameter="Instrument"
+                                             HasMute="False" HasSolo="False" />
+                </StackPanel>
                 <appControls:MixLevelRow x:Name="MasterRow"
+                                         IsEnabled="{Binding !Transport.RocksmithMix.IsOn}"
                                          ToolTip.Tip="{localization:Loc Toolbar_Master}"
                                          Label="{localization:Loc Toolbar_Master}"
                                          Minimum="0.0" Maximum="1.0"
@@ -56,6 +79,7 @@
                                          MuteName="{localization:Loc Inspector_MuteMaster}"
                                          HasSolo="False" />
                 <appControls:MixLevelRow x:Name="SongRow"
+                                         IsEnabled="{Binding !Transport.RocksmithMix.IsOn}"
                                          ToolTip.Tip="{localization:Loc Toolbar_SongVolume}"
                                          Label="{localization:Loc Toolbar_Mix_Song}"
                                          Minimum="0.0" Maximum="2.0"
@@ -68,6 +92,7 @@
                                          IsSoloed="{Binding Transport.IsSongSoloed}"
                                          SoloName="{localization:Loc Inspector_SoloSong}" />
                 <appControls:MixLevelRow x:Name="GuitarRow"
+                                         IsEnabled="{Binding !Transport.RocksmithMix.IsOn}"
                                          ToolTip.Tip="{localization:Loc Toolbar_InputGain}"
                                          Label="{localization:Loc Toolbar_Mix_GuitarIn}"
                                          Accent="Guitar"
@@ -84,6 +109,7 @@
                                          LevelDb="{Binding Transport.InputMeter.LevelDb}"
                                          MeterTip="{Binding Transport.InputMeter.PeakLabel}" />
                 <appControls:MixLevelRow x:Name="ChartSoundRow"
+                                         IsEnabled="{Binding !Transport.RocksmithMix.IsOn}"
                                          ToolTip.Tip="{localization:Loc Toolbar_MidiInstVolume_Tip}"
                                          Label="{localization:Loc Toolbar_Mix_MidiInst}"
                                          Accent="Midi"

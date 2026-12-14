@@ -1,5 +1,6 @@
 using Avalonia.Input;
 using DotCharter.Services.Editing.HandShapes;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.UI.Input.Tools;
 
@@ -22,13 +23,14 @@ public class HandShapeInteractionTool : IEditorTool
 
     public HandShapeInteractionTool(IHighwayEditingService highwayEditingService,
         IFingeringGenerationService fingeringService, IHistoryService history, ILocalizationService localization,
-        IAppLogger logger)
+        IAppLogger logger,
+        IChordNamingPolicy chordNaming)
     {
         _highwayEditingService = highwayEditingService;
         _localization = localization;
         _logger = logger;
-        _draw = new HandShapeDrawGesture(fingeringService, highwayEditingService);
-        _acceptor = new HandShapeSuggestionAcceptor(history, logger);
+        _draw = new HandShapeDrawGesture(chordNaming, fingeringService, highwayEditingService);
+        _acceptor = new HandShapeSuggestionAcceptor(chordNaming, history, logger);
     }
 
     public void OnPointerPressed(PointerPressedEventArgs e, ToolContext context)
@@ -88,9 +90,9 @@ public class HandShapeInteractionTool : IEditorTool
                     SelectionBulkOps.ReplaceWith(selection.SelectedHandShapes, [hs]);
 
                 context.Viewport.ShowContextMenu(TimelineContextMenuBuilder.ForHandShape(
-                    () => vm.GripsFromHeldNotesCommand.Execute(null),
-                    () => vm.HandShapesFromLetRingCommand.Execute(null),
-                    vm.EditingAvailability.ReasonFor(vm.HandShapesFromLetRingCommand)));
+                    () => vm.EditCommands.GripsFromHeldNotesCommand.Execute(null),
+                    () => vm.EditCommands.HandShapesFromLetRingCommand.Execute(null),
+                    vm.EditingAvailability.ReasonFor(vm.EditCommands.HandShapesFromLetRingCommand)));
             }
             else if (hs != null)
             {

@@ -173,7 +173,7 @@ public sealed class HistoryByteBudgetTests
         var working = ChartProjectCloner.CloneArrangement(arrangement, retainIdentities: true);
         working.Levels.Clear();
         _ = ChartProjectFootprint.EstimateBytes(working);
-        var identities = typeof(ChartProjectCloner).Assembly.GetType("DotCharter.Core.Utilities.ChartSnapshotIdentities")!;
+        var identities = typeof(ChartProjectCloner).Assembly.GetType("DotCharter.Core.Charts.ChartSnapshotIdentities")!;
         var tables = identities.GetField("Collections", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
             .GetValue(null)!;
         var args = new object?[] { working.Levels, null };

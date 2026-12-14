@@ -1,0 +1,267 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:part="using:DotCharter.UI.Views.Editor.InspectorV2"
+             xmlns:ctl="using:DotCharter.UI.Controls"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3NoteDenseView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- A note in layouts C and D (the design's dense note form): labels in one column and 22 px controls in the next
+         (string, fret and length, finger, pick). C puts the note's technique row under them as the dense table draws it,
+         with its icon legend; D adds Mute, HOPO and Harmonic as worded rows in the same columns and moves the flags and
+         the slide target beside, under the board. The board and the bends stand on the right. -->
+    <UserControl.Styles>
+        <Style Selector="TextBlock.dh">
+            <Setter Property="Foreground" Value="{DynamicResource V3Muted}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+    <Grid x:Name="V3NoteDense" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel x:Name="V3NoteDenseLeft" Spacing="6" Grid.IsSharedSizeScope="True">
+            <Grid x:Name="V3NoteDenseForm" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="V3NoteLabel" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Row="0" Classes="dh" Text="{localization:Loc InspectorV2_Column_String}" />
+                <Panel Grid.Column="1">
+                <Border Theme="{StaticResource V3Well}" Classes="V3Well" Height="22" Padding="0">
+                    <ItemsControl x:Name="V3NoteDenseStrings" ItemsSource="{Binding Note.Strings}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="v2:SoundChoice">
+                                <Button Theme="{StaticResource V3Button}" Classes="mini" Classes.on="{Binding IsSelected}" MinWidth="28" Padding="6,0" Content="{Binding Caption}"
+                                        Command="{Binding ChooseCommand}" CommandParameter="{Binding Value}" AutomationProperties.Name="{Binding Caption}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+                </Panel>
+                <TextBlock Grid.Row="1" Classes="dh" Text="{localization:Loc InspectorV2_Column_Fret}" />
+                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Border x:Name="V3NoteDenseFret" Theme="{StaticResource V3Well}" Classes="V3Well" Height="22" Padding="0">
+                        <Grid ColumnDefinitions="17,30,17">
+                            <Button Theme="{StaticResource V3Button}" Classes="stm" Content="−" Command="{Binding Note.FretDownCommand}" IsEnabled="{Binding Note.CanFretDown}"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_FretDown}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Note.Fret}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="stm" Content="+" Command="{Binding Note.FretUpCommand}" IsEnabled="{Binding Note.CanFretUp}"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_FretUp}" />
+                        </Grid>
+                    </Border>
+                    <TextBlock Classes="dh" Text="{localization:Loc InspectorV2_Field_Length}" />
+                    <Border x:Name="V3NoteDenseLength" Theme="{StaticResource V3Well}" Classes="V3Well" Height="22" Padding="0">
+                        <Grid ColumnDefinitions="17,30,17">
+                            <Button Theme="{StaticResource V3Button}" Classes="stm" Content="−" Command="{Binding Note.LengthDownCommand}" IsEnabled="{Binding Note.CanLengthDown}"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_LengthDown}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Note.Length}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="stm" Content="+" Command="{Binding Note.LengthUpCommand}" IsEnabled="{Binding Note.CanLengthUp}"
+                                    AutomationProperties.Name="{localization:Loc InspectorV2_LengthUp}" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+                <TextBlock Grid.Row="2" Classes="dh" Text="{localization:Loc InspectorV2_Column_Finger}" />
+                <Panel Grid.Row="2" Grid.Column="1">
+                <Border Theme="{StaticResource V3Well}" Classes="V3Well" Height="22" Padding="0">
+                    <ItemsControl x:Name="V3NoteDenseFingers" ItemsSource="{Binding Note.Fingers}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="v2:SoundChoice">
+                                <Button Theme="{StaticResource V3Button}" Classes="mini" Classes.on="{Binding IsSelected}" MinWidth="28" Padding="6,0" Content="{Binding Caption}"
+                                        Command="{Binding ChooseCommand}" CommandParameter="{Binding Value}" AutomationProperties.Name="{Binding Caption}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+                </Panel>
+                <TextBlock Grid.Row="3" Classes="dh" Text="{localization:Loc InspectorV2_Field_Pick}" />
+                <Panel Grid.Row="3" Grid.Column="1">
+                <Border Theme="{StaticResource V3Well}" Classes="V3Well" Height="22" Padding="0">
+                    <ItemsControl x:Name="V3NoteDensePicks" ItemsSource="{Binding Note.Picks}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="v2:SoundChoice">
+                                <Button Theme="{StaticResource V3Button}" Classes="mini" Classes.on="{Binding IsSelected}" MinWidth="28" Padding="6,0" Content="{Binding Caption}"
+                                        Command="{Binding ChooseCommand}" CommandParameter="{Binding Value}" AutomationProperties.Name="{Binding Caption}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+                </Panel>
+            </Grid>
+            <!-- D: Mute, HOPO and Harmonic as worded rows under the form. -->
+            <ItemsControl x:Name="V3NoteDenseRows" ItemsSource="{Binding WholeGroups}" IsVisible="{Binding $parent[v3view:InspectorV3NoteDenseView].IsHybrid}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="v2:SoundCellGroup">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="V3NoteLabel" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Classes="dh" Text="{Binding Caption}" />
+                            <Border Grid.Column="1" Theme="{StaticResource V3Well}" Classes="V3Well" Height="22" Padding="0">
+                                <ItemsControl ItemsSource="{Binding Cells}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="v2:SoundCell">
+                                            <Button Theme="{StaticResource V3Button}" Classes="mini" Classes.on="{Binding IsSelected}" Classes.none="{Binding IsNone}"
+                                                    Padding="6,0" Content="{Binding Text}" Command="{Binding Command}" CommandParameter="{Binding Pick}"
+                                                    AutomationProperties.Name="{Binding Name}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <!-- C: the note's technique row under its headers, as the dense table draws a string, then the icon legend. -->
+            <StackPanel x:Name="V3NoteDenseTable" Spacing="3" IsVisible="{Binding !$parent[v3view:InspectorV3NoteDenseView].IsHybrid}">
+                <ItemsControl ItemsSource="{Binding DenseColumns, Converter={x:Static part:InspectorDenseRules.NoteHeadOf}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel ItemSpacing="4" LineSpacing="2" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.DataTemplates>
+                        <DataTemplate DataType="v2:SoundColumn">
+                            <TextBlock Text="{Binding Caption}" Height="14" TextAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource V3Muted}"
+                                       FontSize="{StaticResource V3Size11}" Width="{Binding Field, Converter={x:Static part:InspectorDenseRules.TableWidth}}" />
+                        </DataTemplate>
+                        <DataTemplate DataType="part:DenseHeadFlags">
+                            <ItemsControl ItemsSource="{Binding Columns}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="v2:SoundColumn">
+                                        <Panel Width="20" Height="14" Background="Transparent" ToolTip.Tip="{Binding Caption}" AutomationProperties.Name="{Binding Caption}">
+                                            <ctl:InspectorTechniqueGlyph Glyph="{Binding Glyph}" Width="14" Height="14" Foreground="{DynamicResource V3Muted}" />
+                                        </Panel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DataTemplate>
+                    </ItemsControl.DataTemplates>
+                </ItemsControl>
+                <ItemsControl x:Name="V3NoteDenseCells" ItemsSource="{Binding NoteRow, Converter={x:Static part:InspectorDenseRules.NoteLineOf}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel ItemSpacing="4" LineSpacing="2" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.DataTemplates>
+                        <DataTemplate DataType="v2:SoundCellGroup">
+                            <Panel Width="{Binding Field, Converter={x:Static part:InspectorDenseRules.TableWidth}}">
+                                <Border Theme="{StaticResource V3Well}" Classes="V3Well" Height="22" Padding="0" IsVisible="{Binding IsStepper}">
+                                    <Grid ColumnDefinitions="17,*,17">
+                                        <Button Theme="{StaticResource V3Button}" Classes="stm" Content="−" Command="{Binding First.Command}"
+                                                CommandParameter="{Binding First.Pick}" AutomationProperties.Name="{Binding First.Name}" ToolTip.Tip="{Binding First.Name}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Text}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="stm" Content="+" Command="{Binding Second.Command}"
+                                                CommandParameter="{Binding Second.Pick}" AutomationProperties.Name="{Binding Second.Name}" ToolTip.Tip="{Binding Second.Name}" />
+                                    </Grid>
+                                </Border>
+                                <Border Theme="{StaticResource V3Well}" Classes="V3Well" Height="22" Padding="0" IsVisible="{Binding !IsStepper}">
+                                    <ItemsControl ItemsSource="{Binding Cells}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="v2:SoundCell">
+                                                <Button Theme="{StaticResource V3Button}" Classes="mini" Classes.on="{Binding IsSelected}" Classes.none="{Binding IsNone}"
+                                                        Command="{Binding Command}" CommandParameter="{Binding Pick}"
+                                                        AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding Name}">
+                                                    <Panel>
+                                                        <TextBlock Text="{Binding Text}" IsVisible="{Binding !HasGlyph}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        <ctl:InspectorTechniqueGlyph Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" Width="14" Height="14" />
+                                                    </Panel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+                            </Panel>
+                        </DataTemplate>
+                        <DataTemplate DataType="part:DenseFlags">
+                            <ItemsControl ItemsSource="{Binding Flags}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="v2:SoundCellGroup">
+                                        <Button Theme="{StaticResource V3Button}" Classes="fl" Classes.on="{Binding First.IsSelected}" Width="20"
+                                                Command="{Binding First.Command}" CommandParameter="{Binding First.Pick}"
+                                                AutomationProperties.Name="{Binding First.Name}" ToolTip.Tip="{Binding First.Name}">
+                                            <ctl:InspectorTechniqueGlyph Glyph="{Binding First.Glyph}" Width="14" Height="14" />
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DataTemplate>
+                    </ItemsControl.DataTemplates>
+                </ItemsControl>
+                <ItemsControl x:Name="V3NoteDenseLegend" ItemsSource="{Binding Legend}" Margin="0,4,0,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="2" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="v2:SoundColumn">
+                            <StackPanel Orientation="Horizontal" Spacing="3">
+                                <ctl:InspectorTechniqueGlyph Glyph="{Binding Glyph}" Width="12" Height="12" Foreground="{DynamicResource V3Muted}" />
+                                <TextBlock Text="{Binding Caption}" Foreground="{DynamicResource V3Muted}" FontSize="{StaticResource V3Size11}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+        <StackPanel x:Name="V3NoteDenseRight" Grid.Column="1" Width="224" Spacing="6">
+            <Border Theme="{StaticResource V3Well}" Classes="V3Well" Height="NaN" Padding="4,6">
+                <v3:InspectorV3Board x:Name="V3NoteDenseBoard" RowHeight="12" State="{Binding Board}" PickCommand="{Binding PickCommand}" />
+            </Border>
+            <!-- D: the flags as chips and the slide target, under the board. -->
+            <StackPanel Spacing="6" IsVisible="{Binding $parent[v3view:InspectorV3NoteDenseView].IsHybrid}">
+                <ItemsControl x:Name="V3NoteDenseFlags" ItemsSource="{Binding WholeFlags}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="v2:SoundCellGroup">
+                            <Button Theme="{StaticResource V3Button}" Classes="ch" Classes.on="{Binding First.IsSelected}" Content="{Binding First.Text}"
+                                    Command="{Binding First.Command}" CommandParameter="{Binding First.Pick}" AutomationProperties.Name="{Binding First.Name}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="dh" Text="{localization:Loc InspectorV2_Field_SlideTo}" />
+                    <Border Theme="{StaticResource V3Well}" Classes="V3Well" Height="22" Padding="0">
+                        <Grid ColumnDefinitions="17,30,17">
+                            <Button Theme="{StaticResource V3Button}" Classes="stm" Content="−" Command="{Binding Note.SlideTo.First.Command, FallbackValue={x:Null}}"
+                                    CommandParameter="{Binding Note.SlideTo.First.Pick, FallbackValue={x:Null}}" AutomationProperties.Name="{localization:Loc InspectorV2_SlideDown}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Note.SlideTo.Text, FallbackValue=''}" FontFamily="{StaticResource FireFontMono}" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Theme="{StaticResource V3Button}" Classes="stm" Content="+" Command="{Binding Note.SlideTo.Second.Command, FallbackValue={x:Null}}"
+                                    CommandParameter="{Binding Note.SlideTo.Second.Pick, FallbackValue={x:Null}}" AutomationProperties.Name="{localization:Loc InspectorV2_SlideUp}" />
+                        </Grid>
+                    </Border>
+                    <TextBlock Classes="dh" Text="{localization:Loc InspectorV2_TargetFret}" />
+                </StackPanel>
+            </StackPanel>
+            <v3view:InspectorV3BendsView IsCompact="True" DataContext="{Binding $parent[ed:InspectorView].DataContext}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

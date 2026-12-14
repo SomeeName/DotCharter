@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.Views.Shell;
 using DotCharter.UI.Platform;
+using DotCharter.UI.Input;
 
 namespace DotCharter.UI.Views.PlayMode;
 
@@ -278,7 +279,7 @@ public partial class PlayModeView : UserControl, IPrewarmableSurfaces, IPrewarmC
     private PlayModeViewModel? _vm;
 
     /// <summary>Where this view publishes the Get Ready screen's key presses;
-    /// the view model subscribes (<see cref="PlayModeViewModel.AttachKeySource" />).</summary>
+    /// the view model subscribes (<see cref="GetReadyViewModel.AttachKeySource" />).</summary>
     private readonly AvaloniaKeyGestureSource _keys = new();
 
     public PlayModeView()
@@ -297,7 +298,7 @@ public partial class PlayModeView : UserControl, IPrewarmableSurfaces, IPrewarmC
         _settingsMeterTimer.Tick += (_, _) =>
         {
             _vm?.Settings.PollGameplaySettingsMeters();
-            _vm?.PollGetReadyMeters();
+            _vm?.GetReady.PollGetReadyMeters();
         };
 
         DataContextChanged += (_, _) => WireViewModel();
@@ -323,7 +324,7 @@ public partial class PlayModeView : UserControl, IPrewarmableSurfaces, IPrewarmC
         {
             _vm.PropertyChanged -= OnViewModelPropertyChanged;
             _vm.Settings.PropertyChanged -= OnSettingsPropertyChanged;
-            _vm.DetachKeySource(_keys);
+            _vm.GetReady.DetachKeySource(_keys);
         }
 
         _vm = DataContext as PlayModeViewModel;
@@ -341,13 +342,13 @@ public partial class PlayModeView : UserControl, IPrewarmableSurfaces, IPrewarmC
         // The settings modal is its own view model: its open flag is
         // announced there, not on Play Mode.
         _vm.Settings.PropertyChanged += OnSettingsPropertyChanged;
-        _vm.AttachKeySource(_keys);
+        _vm.GetReady.AttachKeySource(_keys);
         if (_vm.IsResultsScreen) StartReveal();
         SyncSettingsMeterTimer();
         // The DataContext can arrive either side of the attach; the launch
         // warm-up is latched, so asking from both is free and asking from
         // neither would leave the boot screen's chips empty forever.
-        if (_attached && _vm.IsStartScreen) _vm.EnterLaunchScreen();
+        if (_attached && _vm.IsStartScreen) _vm.LaunchScreen.EnterLaunchScreen();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -397,7 +398,7 @@ public partial class PlayModeView : UserControl, IPrewarmableSurfaces, IPrewarmC
     /// </summary>
     private void OnGetReadyKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Handled || _vm is not { CanHandleGetReadyKeys: true }) return;
+        if (e.Handled || _vm is not { GetReady.CanHandleGetReadyKeys: true }) return;
 
         // A text input keeps its keys. The screen carries combo boxes and a
         // slider, and a bare "T" has to stay typeable inside one.
@@ -436,7 +437,7 @@ public partial class PlayModeView : UserControl, IPrewarmableSurfaces, IPrewarmC
         // `PhraseCatalogView`'s `EnsureLoaded()`: the view's attach is the
         // open-it-early path, and the method is latched + Background-deferred
         // internally so this is never work in front of the first frame.
-        if (_vm is { IsStartScreen: true }) _vm.EnterLaunchScreen();
+        if (_vm is { IsStartScreen: true }) _vm.LaunchScreen.EnterLaunchScreen();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

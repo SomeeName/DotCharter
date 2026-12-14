@@ -61,7 +61,7 @@ public sealed class RsGearLibraryUsage
     public static RsGearLibraryUsage Snapshot()
     {
         var path = Path.Combine(TestPaths.RepoRoot(), SnapshotRelativePath);
-        return File.Exists(path) ? Parse(File.ReadAllText(path)) : Empty;
+        return File.Exists(path) ? Parse(RepoSnapshot.ReadAllText(path)) : Empty;
     }
 
     /// <summary>
@@ -110,7 +110,7 @@ public sealed class RsGearLibraryUsage
         List<string> files;
         try
         {
-            files = Directory.EnumerateFiles(root, "*.psarc", SearchOption.AllDirectories)
+            files = RepoSnapshot.EnumerateFiles(root, "*.psarc", SearchOption.AllDirectories)
                 .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
                 .ToList();
         }

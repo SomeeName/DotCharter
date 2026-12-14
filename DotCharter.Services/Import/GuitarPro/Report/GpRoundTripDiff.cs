@@ -87,10 +87,13 @@ public static class GpRoundTripDiff
         var sustainError = Math.Abs(b.Sustain.DoubleValue - a.Sustain.DoubleValue) * 48;
         if (sustainError * Ticks / 48 > 1)
             found.Add(sustainError < 1 ? "sustain<1/48" : sustainError < 6 ? "sustain<1/8" : "sustain");
-        if (b.Hopo != a.Hopo)
+        // Compared as Rocksmith gets them: a hammer-on from nothing goes out as Guitar Pro's left-hand tap and comes
+        // back as the left-hand tap mark, which Rocksmith gets as the same hammer-on.
+        var (bHopo, aHopo) = (RocksmithMarks.Hopo(b), RocksmithMarks.Hopo(a));
+        if (bHopo != aHopo)
         {
-            found.Add(b.Hopo == HopoType.HammerOn && before.FromNothing ? "hopo:from-nothing"
-                : b.Hopo == HopoType.Tap || a.Hopo == HopoType.Tap ? "tap" : $"hopo:{b.Hopo}>{a.Hopo}");
+            found.Add(bHopo == HopoType.HammerOn && before.FromNothing ? "hopo:from-nothing"
+                : bHopo == HopoType.Tap || aHopo == HopoType.Tap ? "tap" : $"hopo:{bHopo}>{aHopo}");
         }
 
         if (b.BassPicking != a.BassPicking) found.Add("slap-pop");
@@ -100,7 +103,17 @@ public static class GpRoundTripDiff
         if (b.BendValues.Count != a.BendValues.Count) found.Add("bend");
         if (b.Vibrato != a.Vibrato) found.Add("vibrato");
         if (b.Tremolo != a.Tremolo) found.Add("tremolo");
+        DiffMarks(b, a, chord, cameBackAsTheMark: a.LeftHandTap && bHopo == HopoType.HammerOn && before.FromNothing, found);
+    }
+
+    /// <summary>The musical marks. A hammer-on from nothing that comes back as the left-hand tap mark is no loss.</summary>
+    private static void DiffMarks(IGuitarSound b, IGuitarSound a, string chord, bool cameBackAsTheMark, HashSet<string> found)
+    {
         if (b.Accent != a.Accent) found.Add(b.Accent ? "accent:lost" + chord : "accent:gained" + chord);
+        if (b.Staccato != a.Staccato) found.Add(b.Staccato ? "staccato:lost" + chord : "staccato:gained" + chord);
+        if (b.SlideIn != a.SlideIn) found.Add("slide-in" + chord);
+        if (b.LeftHandTap != a.LeftHandTap && !cameBackAsTheMark)
+            found.Add(b.LeftHandTap ? "left-hand-tap:lost" + chord : "left-hand-tap:gained" + chord);
     }
 
     private static SortedDictionary<Slot, Sound> Sounds(ChartLevel level)

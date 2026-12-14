@@ -39,6 +39,7 @@ public class RscpWriter
         BuildNotationVoicesNode(root, arrangements);
         RscpLinkGroups.Write(root, project);
         RscpGpSource.Write(root, project);
+        RscpStoredTabs.Write(root, project);
 
         root.Add(new XElement("text", project.TextContent));
 
@@ -52,19 +53,7 @@ public class RscpWriter
         doc.Add(root);
     }
 
-    /// <summary>The song's own export volumes, the signatures they were measured from and the manual flags; absent while unmeasured.</summary>
-    private static void AddVolumes(XElement root, ChartData chart)
-    {
-        if (chart.AudioVolume is { } audioVolume) root.Add(new XElement("dcAudioVolume", FormatDouble(audioVolume)));
-        if (chart.PreviewVolume is { } previewVolume) root.Add(new XElement("dcPreviewVolume", FormatDouble(previewVolume)));
-        if (!string.IsNullOrWhiteSpace(chart.AudioVolumeSignature)) root.Add(new XElement("dcAudioVolumeSig", chart.AudioVolumeSignature.Trim()));
-        if (!string.IsNullOrWhiteSpace(chart.PreviewVolumeSignature)) root.Add(new XElement("dcPreviewVolumeSig", chart.PreviewVolumeSignature.Trim()));
-        if (chart.AudioVolumeManual) root.Add(new XElement("dcAudioVolumeManual", "true"));
-        if (chart.PreviewVolumeManual) root.Add(new XElement("dcPreviewVolumeManual", "true"));
-        if (chart.PreviewStartMs is { } previewStart and >= 0) root.Add(new XElement("dcPreviewStartMs", FormatDouble(previewStart)));
-    }
-
-    private static string FormatDouble(double v)
+    internal static string FormatDouble(double v)
     {
         // RsCharter's XStream serializes Java doubles via Double.toString(),
         // which always emits a decimal point (e.g. "9216.0"). Mirror that so
@@ -154,7 +143,7 @@ public class RscpWriter
         if (!string.IsNullOrWhiteSpace(project.Chart.Version) && project.Chart.Version.Trim() != "1")
             root.Add(new XElement("dcVersion", project.Chart.Version.Trim()));
 
-        AddVolumes(root, project.Chart);
+        RscpSongFields.Add(root, project.Chart);
 
         // Project state with no rscharter field. Same additive dc* contract:
         // absent at the default, so a chart that never carried them is
@@ -168,6 +157,7 @@ public class RscpWriter
         //                     Guitar Pro; the sheet strip fell back to C major
         //                     on every reopen.
         if (project.IsBeatMapLocked) root.Add(new XElement("dcBeatMapLocked", "true"));
+        if (Mp3PrimingMigration.Records(project)) root.Add(new XElement("dcAudioTiming", project.AudioTiming));
         //   dcProvenance     — play-only content stays play-only across a save;
         // absent when unrestricted. Written BEFORE
         //                      <arrangements>: the header index answers the FIRST
@@ -250,6 +240,7 @@ public class RscpWriter
             beatNode.Add(new XAttribute("sig", $"{b.BeatsInMeasure}/{b.NoteDenominator}"));
             if (b.IsMeasure) beatNode.Add(new XAttribute("bar", "T"));
             if (b.IsAnchor) beatNode.Add(new XAttribute("anchor", "T"));
+            if (b.HasFermata) beatNode.Add(new XAttribute("fermata", "T"));
             beatsNode.Add(beatNode);
         }
 
@@ -419,6 +410,7 @@ public class RscpWriter
         BuildAnnotationsNode(root, project);
         BuildToneDefinitionsNode(root, project);
         RscpIgnoredFindings.Write(root, project);
+        RscpProposalHistory.Write(root, project);
     }
 
     private void BuildAnnotationsNode(XElement root, ChartProject project)
@@ -564,6 +556,8 @@ public class RscpWriter
             // imported CDLC lost its whole tone assignment on the first save
             // and exported with the default tone.
             AddIfNotEmpty(arrNode, "toneBase", arr.ToneBase);
+            // The project file keeps the raw A to D fields: they are the slot planner's order
+            // hint, not the slots an export writes. The ticked tones are the <tones> list below.
             AddIfNotEmpty(arrNode, "toneA", arr.ToneA);
             AddIfNotEmpty(arrNode, "toneB", arr.ToneB);
             AddIfNotEmpty(arrNode, "toneC", arr.ToneC);
@@ -580,6 +574,7 @@ public class RscpWriter
             // Written only when it differs from the type the parser falls back
             // to, so a chart that never carried a name stays byte-identical.
             if (arr.Name != arr.ArrangementType.ToString()) AddIfNotEmpty(arrNode, "name", arr.Name);
+            AddIfNotEmpty(arrNode, "id", arr.Id);
 
             // Per-arrangement metadata overrides (RS-XML artistName /
             // artistNameSort / albumName / albumYear). Populated by
@@ -828,6 +823,10 @@ public class RscpWriter
     private void AddNoteAttributes(XElement sn, GuitarNote n)
     {
         if (n.Accent) sn.Add(new XAttribute("accent", "T"));
+        if (n.Staccato) sn.Add(new XAttribute("staccato", "T"));
+        if (RscpSlideIn.Format(n.SlideIn) is { } slideIn) sn.Add(new XAttribute(RscpSlideIn.Attribute, slideIn));
+        if (RscpSlideIn.FormatFret(n) is { } slideInFret) sn.Add(new XAttribute(RscpSlideIn.FretAttribute, slideInFret));
+        if (n.LeftHandTap) sn.Add(new XAttribute("leftHandTap", "T"));
         if (n.Ignore) sn.Add(new XAttribute("ignore", "T"));
         // Provenance for the flag above: absent means "the user set it", so a
         // pre-0.35 file (and any hand-authored ignore) is never retracted by
@@ -857,6 +856,8 @@ public class RscpWriter
         if (n.LinkNext) sn.Add(new XAttribute("linkNext", "T"));
         if (n.SlideTo.HasValue) sn.Add(new XAttribute("slideTo", n.SlideTo.Value));
         if (n.UnpitchedSlide) sn.Add(new XAttribute("unpitchedSlide", "T"));
+        // Additive: absent unless the note is a pick scrape, so older files stay byte-identical.
+        if (n.PickScrape) sn.Add(new XAttribute("pickScrape", "T"));
     }
 
     /// <summary>
@@ -910,6 +911,7 @@ public class RscpWriter
         if (c.SplitIntoNotes) sc.Add(new XAttribute("splitIntoNotes", "T"));
         if (c.ForceNoNotes) sc.Add(new XAttribute("forceNoNotes", "T"));
         if (c.Accent) sc.Add(new XAttribute("accent", "T"));
+        if (c.Staccato) sc.Add(new XAttribute("staccato", "T"));
         if (c.Ignore) sc.Add(new XAttribute("ignore", "T"));
         if (c.IgnoreDerived) sc.Add(new XAttribute("ignDer", "T"));
         if (c.PassOtherNotes) sc.Add(new XAttribute("crazy", "T"));
@@ -958,7 +960,7 @@ public class RscpWriter
         if (n.Tremolo) cn.Add(new XAttribute("tremolo", "T"));
         // Backward-tolerant extension (like nd/gf): rscharter has no per-string
         // accent; absent when false so accent-free charts stay byte-identical.
-        if (n.Accent) cn.Add(new XAttribute("accent", "T"));
+        AddChordNoteMarks(cn, n);
         // Backward-tolerant too. Without it, importing an RS chart and saving
         // it would silently compact every sustained repeated chord on the next
         // export — see ChordNote.ExplicitSustain.
@@ -970,6 +972,17 @@ public class RscpWriter
         if (n.BendValues.Count > 0) cn.Add(new XAttribute("bendValues", BuildBendValuesString(n.BendValues)));
 
         return cn;
+    }
+
+    /// <summary>A chord string's written marks, each absent when off so a chart without them stays byte-identical.</summary>
+    private static void AddChordNoteMarks(XElement cn, ChordNote n)
+    {
+        if (n.Accent) cn.Add(new XAttribute("accent", "T"));
+        if (n.Staccato) cn.Add(new XAttribute("staccato", "T"));
+        if (RscpSlideIn.Format(n.SlideIn) is { } slideIn) cn.Add(new XAttribute(RscpSlideIn.Attribute, slideIn));
+        if (RscpSlideIn.FormatFret(n) is { } slideInFret) cn.Add(new XAttribute(RscpSlideIn.FretAttribute, slideInFret));
+        if (n.LeftHandTap) cn.Add(new XAttribute("leftHandTap", "T"));
+        if (n.PickScrape) cn.Add(new XAttribute("pickScrape", "T"));
     }
 
     private void BuildHandShapesNode(XElement levelNode, ChartLevel level)

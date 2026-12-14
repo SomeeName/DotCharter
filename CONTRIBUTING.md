@@ -82,6 +82,10 @@ A change is done when something would fail if it regressed:
   faults build clean and only fail at runtime.
 - **Prove the test is not vacuous**: break the thing on purpose, watch the test
   fail, restore it. Say in the PR that you did.
+- **A size or constructor limit fails?** Extract a collaborator with its own
+  responsibility and tests. A new `partial` file or a nested type moved out does
+  not help: the size checks count a type over all its partial files, and a type
+  may only become partial where a source generator needs it.
 
 Adding a menu command, a setting, a string, a note technique, a pedal or a native
 call? The [cookbook](docs/dev/cookbook/README.md) lists the files to touch, in
@@ -101,10 +105,14 @@ Also:
   (`DotCharter.Tests/Infrastructure/AssemblyLayeringTests.cs`), not a convention.
 - User-visible text goes into all THREE resource files
   (`DotCharter.Localization/Resources{,.de-DE,.ja-JP}.resx`).
-- Source files have a size budget (`SourceFileSizeBudgetTests`). Extract a
-  collaborator rather than growing a large file.
+- Source files have a size budget (`SourceFileSizeBudgetTests`), counted in
+  code only: comments and blank lines do not count.
+- A type that is too big is redesigned into collaborators with their own jobs,
+  even if that rewrites the whole file; partial files, moved-out nested types
+  and helpers that take their parent (`ParentPassingLintTests`) are not
+  refactoring.
 - Methods have a complexity budget (`MethodComplexityBudgetTests`: cyclomatic
-  complexity 25, 150 lines). Extract a method or a type, or use a table.
+  complexity 25, 120 code lines). Extract a method or a type, or use a table.
 - No machine paths, real names or personal e-mail addresses in tracked files
   (`PersonalDataLintTests`).
 - Comments say what the code does and WHY it is the way it is (or what would

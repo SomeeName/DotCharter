@@ -30,7 +30,7 @@ public sealed class HeadlessStaticLeakGuardTests
 
         var dispatches = Regex.Matches(code, @"(?:Get\(\)|GetForDispatch\([^)]*\))\.Dispatch\(").Count;
         var guarded = Regex.Matches(code,
-            @"finally\s*\{\s*DrainAppBackgroundWork\(\);\s*ReleaseIsolatedApp\(\);\s*\}\s*"
+            @"finally\s*\{\s*SettleBackgroundChecks\(\);\s*DrainAppBackgroundWork\(\);\s*ReleaseIsolatedApp\(\);\s*\}\s*"
             + @"HeadlessStaticLeakGuard\.ThrowIfAnyStaticHoldsAReleasedApp\(\);").Count;
 
         Assert.True(dispatches >= 4, $"found {dispatches} Dispatch overloads — the lint lost its subject");

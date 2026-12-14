@@ -112,7 +112,7 @@ public sealed class VstSandboxRetryStateTests
             f.Children[0].Crash();
             return Task.FromException(new IOException("old owner exited during unload"));
         };
-        var gate = VstSandboxPerSeatFixture.Field<SemaphoreSlim>(f.Service, "_vstGate");
+        var gate = f.Service.Plugins.VstGate;
         await gate.WaitAsync(TestContext.Current.CancellationToken);
         Exception? error;
         try { error = await Record.ExceptionAsync(() => f.Chain(staying, existing, f.Entry(1, moved.Id))); }

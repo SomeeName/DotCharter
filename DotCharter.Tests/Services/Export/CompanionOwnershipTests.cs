@@ -2,6 +2,7 @@ using DotCharter.Services.Export;
 using DotCharter.Services.Export.DlcBuilder;
 using DotCharter.Tests.Services.Parsing.Eof;
 using DotCharter.Tone.Infrastructure.Storage;
+using DotCharter.Tests.Services.Tempo;
 
 namespace DotCharter.Tests.Services.Export;
 
@@ -298,17 +299,7 @@ public sealed class CompanionOwnershipTests : IDisposable
             Chart = { SongName = "My Song", Artist = "Tester" }
         };
 
-        for (var i = 0; i < 32; i++)
-        {
-            project.Beats.Add(new BeatMarker
-            {
-                Time = i * 500.0,
-                IsMeasure = i % 4 == 0,
-                Bpm = 120,
-                BeatsInMeasure = 4,
-                NoteDenominator = 4
-            });
-        }
+        foreach (var beat in BeatGridFixtures.Even(32, markMeasures: true)) project.Beats.Add(beat);
 
         var arrangement = new Arrangement { Name = "Lead" };
         for (var i = 0; i < 6; i++) arrangement.TuningPitches.Add(new TuningOffset(0));

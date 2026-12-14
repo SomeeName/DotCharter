@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.ChordShapes;
 using System.Globalization;
 using System.Xml;
 using System.IO.Compression;
@@ -23,12 +24,12 @@ namespace DotCharter.Services.Parsing.GuitarPro;
 ///         <item><see cref="DotCharter.Services.Editing.FretAnchors.FretAnchorGenerationService"/> — infers anchors from left-hand fingers</item>
 ///     </list>
 /// </summary>
-public sealed class GpImporter
+public sealed class GpImporter(IChordNamingPolicy policy)
 {
     public List<GpTrackInfo> GetAvailableTracks(string gpFilePath)
     {
         if (IsLegacyBinaryFormat(gpFilePath))
-            return new GpLegacyImporter().GetTracks(gpFilePath);
+            return new GpLegacyImporter(policy).GetTracks(gpFilePath);
 
         if (GpxContainer.IsGpx(gpFilePath))
         {
@@ -156,7 +157,7 @@ public sealed class GpImporter
         settings ??= GpImportSettings.Default;
         if (IsLegacyBinaryFormat(gpFilePath))
         {
-            var legacy = new GpLegacyImporter().Import(gpFilePath, trackIdsToImport, settings);
+            var legacy = new GpLegacyImporter(policy).Import(gpFilePath, trackIdsToImport, settings);
             GpMeterGrid.ToBeatGrid(legacy, settings.ImportTimeSignatures);
             GpDeadNoteSlide.TrimSustains(legacy);
             GpAudioCheck.Mark(legacy);
@@ -168,22 +169,25 @@ public sealed class GpImporter
         if (doc == null) return new GpImportResult();
 
         var result = new GpImportResult();
-        var arrangementParser = new GpArrangementParser();
+        var arrangementParser = new GpArrangementParser(policy);
 
         GpMetadataParser.Populate(doc, result.Metadata);
         result.Arrangements.AddRange(arrangementParser.Parse(doc, trackIdsToImport, settings, result.Metadata.ChordNamingChart()));
         foreach (var (id, arrangement) in arrangementParser.ArrangementsByTrackId)
             result.ArrangementsByTrackId[id] = arrangement;
-        foreach (var (arrangement, slideIns) in arrangementParser.SlideInsMaterialized)
-            result.SlideInsMaterialized[arrangement] = slideIns;
+        foreach (var (arrangement, slideIns) in arrangementParser.SlideInsMarked)
+            result.SlideInsMarked[arrangement] = slideIns;
         foreach (var (arrangement, dropped) in arrangementParser.DroppedNotes)
             result.DroppedNotes[arrangement] = dropped;
         result.DeadSlideSounds.UnionWith(arrangementParser.DeadSlideSounds);
         result.GraceTimingGuesses.UnionWith(arrangementParser.GraceTimingGuesses);
+        foreach (var (sound, flags) in arrangementParser.NoteParser.SlideFlags)
+            result.SlideFlags[sound] = flags;
         GpMeterGrid.ToBeatGrid(result, settings.ImportTimeSignatures);
         GpDeadNoteSlide.TrimSustains(result);
         GpAudioCheck.Mark(result);
         GpPostProcessor.FinishHandShapes(result);
+        if (settings.ImportToneChanges) GpToneChanges.PlaceAll(result, settings.ImportTimeSignatures);
         return result;
     }
 

@@ -79,6 +79,18 @@ public sealed partial class SoundNextTaskViewModel : ObservableObject
 
     public string ReadinessDetail => HasBlockers ? _localization["Inspector_Task_BlockersDetail"] : _localization["Inspector_Task_ReadyDetail"];
 
+    /// <summary>The v3 Next up section's summary, "task 1 of 3"; empty when nothing needs work.</summary>
+    public string TaskOf => TaskCount == 0 ? "" : _localization.Format("InspectorV3_TaskOf", TaskCount);
+
+    /// <summary>The v3 Export readiness pill: Blocked while a sound blocks the export, Ready otherwise.</summary>
+    public string ReadinessBadge => _localization[HasBlockers ? "InspectorV3_Readiness_Blocked" : "InspectorV3_Readiness_Ready"];
+
+    /// <summary>The v3 Export readiness note: "194 sounds block the export. The export refuses the package until these are fixed."</summary>
+    public string ReadinessNote => HasBlockers
+        ? _localization.Plural("InspectorV3_Readiness_BlockersOne", "InspectorV3_Readiness_Blockers", _queue.BlocksExportCount) + " " +
+          _localization["Inspector_Task_BlockersDetail"]
+        : _localization["Inspector_Task_ReadyDetail"];
+
     private int TaskCount =>
         (_queue.MissingFingeringCount > 0 ? 1 : 0) + (_queue.UnnamedChordCount > 0 ? 1 : 0) + (_queue.BlocksExportCount > 0 ? 1 : 0);
 
@@ -111,5 +123,8 @@ public sealed partial class SoundNextTaskViewModel : ObservableObject
         OnPropertyChanged(nameof(HasBlockers));
         OnPropertyChanged(nameof(ReadinessTitle));
         OnPropertyChanged(nameof(ReadinessDetail));
+        OnPropertyChanged(nameof(TaskOf));
+        OnPropertyChanged(nameof(ReadinessBadge));
+        OnPropertyChanged(nameof(ReadinessNote));
     }
 }

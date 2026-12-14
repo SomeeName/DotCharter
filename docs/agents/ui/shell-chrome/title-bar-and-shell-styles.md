@@ -2,7 +2,7 @@
 
 Extracted verbatim from `DotCharter.UI/AGENTS.md`. **Read this before touching
 `Views/Shell/`, the menu bar, the transport bar, the status rail, any popover
-that hangs off those two rails, or the activity rail.**
+that hangs off those two rails, or the title bar's places.**
 
 Related: the workspace *between* those rails (the timeline gutter, the ribbon,
 the minimap strip, the dock chrome) is [editor-workspace.md](../editor-workspace.md);

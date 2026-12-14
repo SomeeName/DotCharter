@@ -40,24 +40,24 @@ hit-testing, drag-geometry and param-marshalling rules.
 where a new capability goes; the per-surface detail is in
 [`pedalboard/`](pedalboard/), one file per row of the table at the bottom.
 
-**`PedalboardViewModel.cs` is THIRTEEN files, not one 188 KB read** (ten hold the class itself; `.Node`, `.Params` and `.BoardColumns` hold the card, param and column types) — open the one
+**`PedalboardViewModel.cs` is ONE file for the class since #1760** (`.Node`, `.Params` and `.BoardColumns` hold the card, param and column types; the rest are collaborators) — open the one
 that owns your change rather than the root:
 
 | File | What lives there |
 |---|---|
 | `PedalboardViewModel.cs` | The injected services + constructor, rack zoom, the panel toggles, master bypass, `Sync` / `ResyncAll` and `RebuildBoardColumns`, pedal selection. **`Sync` is INCREMENTAL since 0.59** — it diffs the chain by native NodeId, keeps a surviving node's `PedalNodeViewModel` (mirroring params/bypass/branch from the service, never re-pushing to native) and keeps the selection while its node survives, so an add inflates ONE card and a tone switch reuses the shared modules. The full-teardown path is `ResyncAll`; a neural amp whose `modelPath` changed rebuilds its ONE card (skin + faceplate resolve at construction). Guarded by `PedalboardIncrementalSyncTests`. **It also re-asserts the master bypass** — see the bullet below |
-| `.Seats.cs` | The SEAT picker (0.57; dormant since couch co-op was removed 2026-09-19 — nothing publishes a second seat) — `SetSeats`, the repoint + `ResyncAll()` (**never the incremental `Sync`** — node ids are per-chain and the reused card would keep editing the seat it was built against). See the seat note at the bottom of this file |
-| `.Routing.cs` | Split/parallel routing: `RoutingSerial`/`Split2`/`Split3`, `AnySplitter`, `EnsureClosingMerger` |
-| `.ChainEdits.cs` | `AddGear*` / `Duplicate` / `Replace` / `Remove` (+ ONE level of undo: `LastRemoved` / `CanUndoRemove` / `UndoRemove`) / `MoveUp`/`MoveDown`/`MoveTo` / `DropToRow`. Duplicate and Replace both go through `AddGearAt` FIRST and only then copy the unit (params, string params, bypass, branch) or remove the old node, so a refused native call leaves the board as it was; a routing JUNCTION is neither duplicated nor replaced, and is never snapshotted for undo (half a splitter/merger pair put back alone opens a region with no close). The undo snapshot is dropped by `ResyncAll` and by a preset apply — it holds a chain INDEX read off a board that is gone |
-| `.NeuralAmp.cs` | The bounded namamp status poll + the capture-manifest lookup |
-| `.Presets.cs` | `BuildCurrentRig` (`DcRigSnapshot.FromChain` — WITH the scenes), `OnPresetApplied`, the A/B compare slots |
-| `.History.cs` | Undo / redo over whole-rig snapshots (`RigHistory`, `RigEditState.IsSameState`; `CommitHistoryStep` for a discrete gesture) and the unit clipboard |
-| `.Scenes.cs` | SCENES A–H: `SceneSlots`, `SelectSceneAt` / `RenameScene` / `StoreScene` / `ClearScene`, `RefreshScenes` — see [pedalboard/scenes-and-setlists.md](pedalboard/scenes-and-setlists.md) |
-| `.Spillover.cs` | The rig-wide spillover switch (`Spillover`, `CanToggleSpillover`, `SpilloverTip`) — written to every seat's chain, and its availability is re-raised on engine attach |
+| `ViewModels/PlayMode/RigSeatRoster.cs` (#1760) | The SEAT list (0.57; dormant since couch co-op was removed 2026-09-19 — nothing publishes a second seat): `Replace` drops seats past the engine's ceiling and keeps the current seat. The ROOT keeps `SelectedSeat`, `SetSeats` and the repoint + `ResyncAll()` (**never the incremental `Sync`** — node ids are per-chain), which moves the `EngineAttached` subscription before the resync |
+| `ViewModels/PlayMode/RigRoutingEditor.cs` (#1760) | Split/parallel routing over `IRigChainEditHost` + the chain editor: `RoutingSerial`/`Split2`/`Split3`, `AnySplitter`; the root forwards `RoutingBranches` / `IsRouting*` and the three commands; `NotifyRoutingMode` stays in the root (it runs inside `RebuildBoardColumns`) |
+| `ViewModels/PlayMode/RigChainEditor.cs` (#1760) | Every structural edit over `IRigChainEditHost` (the board's nested `ChainEditHost`): `AddGear*` / `Duplicate` / `Replace` / `Remove` (+ ONE level of undo: `LastRemoved` / `CanUndoRemove` / `UndoRemove`) / `MoveUp`/`MoveDown`/`MoveTo`/`DropToRow`, `EnsureClosingMerger`, the unit clipboard (Copy / Cut / Paste) and the keyboard gestures (Ctrl+D, Ctrl+B, Del). The root forwards every bound name and command; `ResyncAll` and the preset apply drop the undo snapshot |
+| `Logic/RigEditHistory.cs` (#1760) | Undo / redo over whole-rig snapshots (`RigHistory`, `RigEditState.IsSameState`): which card edits count (`Track`), bursts by its `Clock`, `Commit` for a discrete gesture, and `ApplyQuietly`, the guard an undo, redo or scene switch runs under. The board keeps `UndoCommand` / `RedoCommand`, `CanUndo` / `CanRedo`, `NoteEdit` and `HistoryClock` as forwarders (root file). Tests: `UI/RigEditHistoryTests` |
+| `Logic/RigSceneController.cs` (#1760) | SCENES A–H over an `IRigSceneHost` (the board's nested `SceneHost`): `Select` (deferred while a tone arrives, `ApplyDeferred` / `CancelDeferred`), `Rename` / `Store` / `Clear`, `Refresh` of the bar. The board keeps `SceneSlots`, `ActiveSceneIndex` and `SelectSceneAt` / `RenameScene` / `StoreScene` / `ClearScene` — see [pedalboard/scenes-and-setlists.md](pedalboard/scenes-and-setlists.md). Tests: `UI/RigSceneControllerTests` |
+| `Logic/RigSpilloverSetting.cs` (#1760) | The rig-wide spillover setting: read once from `RigConfig`, persisted on change and written to every seat's chain. The board keeps `Spillover`, `CanToggleSpillover`, `SpilloverTip` and `RaiseSpilloverAvailability` (re-raised on engine attach). Tests: `UI/RigSpilloverSettingTests` |
+| `ViewModels/PlayMode/RigCaptureLibraryIndex.cs`, `RigNeuralAmpStatusPoll.cs` (#1760) | The capture-manifest lookup + library choices (invalidated by `Sync` / `ResyncAll`) and the bounded namamp status poll |
+| `ViewModels/PlayMode/RigCompareSwitch.cs` (#1760) | The A/B compare slots, SWITCH / A / B / seed and the lamp state; the root keeps `CompareSlotLabel` / `IsCompareSlotA|B` / the commands, `CompareLevel`, `BuildCurrentRig` (`DcRigSnapshot.FromChain` — WITH the scenes) and `OnPresetApplied` |
 | `.Node.cs` | `PedalNodeViewModel` — one pedal card |
-| `.BoardColumns.cs` | `BoardColumnViewModel` / `PedalColumnViewModel` / `RegionColumnViewModel` / `RegionRowViewModel`. `RebuildBoardColumns` also raises **`BoardStructureChanged`** — one signal per finished structural gesture, which is what the Fire screen's lane fold (`AmpFxRigViewModel.BoardSegments`, its own partial `AmpFxRigViewModel.BoardSegments.cs`) hangs off — see [fire/amp-fx-rig-screen.md](fire/amp-fx-rig-screen.md) § "The board folds into LANES" |
+| `.BoardColumns.cs` | `BoardColumnViewModel` / `PedalColumnViewModel` / `RegionColumnViewModel` / `RegionRowViewModel`. `RebuildBoardColumns` also raises **`BoardStructureChanged`** — one signal per finished structural gesture, which is what the Fire screen's lane fold (`AmpFxRigViewModel.BoardSegments`, folded by `RigBoardFold.cs` since #1762) hangs off — see [fire/amp-fx-rig-screen.md](fire/amp-fx-rig-screen.md) § "The board folds into LANES" |
 | `.Params.cs` | `PedalParamViewModel` + `PedalStringParamViewModel` |
-| `.MidiControls.cs` | Shared MIDI input bridge and owned control disposal; `HandleMidiControl` (the scene CC, then the knob assignments) and `HandleMidiProgram` (setlist song n / own tone n) |
+| `ViewModels/PlayMode/RigMidiControlRouter.cs` (#1760) | `HandleControl` (the scene CC, then the knob assignments) and `HandleProgram` (setlist song n / own tone n) over `IRigMidiTarget`; the root keeps the shared MIDI input bridge (`MidiControls`) and the class's `Dispose` |
 
 **A self-contained cluster leaves as a COLLABORATOR, not a partial**
 (`Infrastructure/SplitTypePartialRatchetTests` pins the partial set; it may only shrink).
@@ -70,22 +70,9 @@ were already their own view models — `Setlists` (`RigSetlistsViewModel`, see
 (`RigBoardMetersViewModel`) — are declared in the
 ROOT beside `RigTuner` and `Workspace`; their one-property partials are gone.
 
-The partials that STAY share too much with the rest of the class to leave
-without seams that would reorder the sync / engine-attach paths (counted over
-comment-stripped source, 2026-10-03: members it USES from the root and siblings
-+ members of it the others use):
-
-| Partial | Shared | Why it stays |
-|---|---|---|
-| `.ChainEdits` | 11 + 9 | Every structural edit: `Nodes`, `CreateNodeVm`, `RebuildBoardColumns`, `SelectedNode`, the routing junctions; its undo snapshot is dropped by `ResyncAll` and the preset apply |
-| `.History` | 10 + 5 | `Sync`, `BuildCurrentRig`, the chain edits' snapshot/restore; its `_applyingHistory` / `NoteEdit` / `CommitHistoryStep` are written from the root's `RebuildBoardColumns`, Scenes and Presets |
-| `.Scenes` | 10 + 4 | Switches through `Browser`, master bypass, `_applyingHistory`, `Sync` and `CommitHistoryStep`; `RefreshScenes` and `_sceneAfterApply` are part of `Sync` / `ResyncAll` |
-| `.Routing` | 8 + 4 | Adds/moves/removes junctions through ChainEdits; `NotifyRoutingMode` runs inside `RebuildBoardColumns` |
-| `.Presets` | 7 + 3 | `BuildCurrentRig` / `OnPresetApplied` (→ `Sync`, deferred scene, undo-snapshot drop) are the browser's seams, built in the ctor |
-| `.NeuralAmp` | 6 + 6 | Owns `_captureIndex`, reset by `Sync` / `ResyncAll`, and the per-card callbacks `CreateNodeVm` hands out |
-| `.Seats` | 5 + 1 | REPOINTS `_dsp` and moves the `EngineAttached` subscription (`_onEngineAttached`) before `ResyncAll` — the seat/engine rebind order |
-| `.MidiControls` | 11 + 0 | The glue between `Controls`, `Setlists`, `Browser`, `SelectSceneAt` and the preset service; `RigMidiInputViewModel.BindRigScope` takes the whole board; it also holds the class's `Dispose` |
-| `.Spillover` | 3 + 1 | Writes every seat's chain (`_chains`), and `RaiseSpilloverAvailability` is the engine-attach signal (`OnEngineAttachedOnUi`) that `AmpFxRigViewModel` re-checks the re-amp recorder on |
+No partial of the class is left (#1760): the six that stayed (chain edits, routing, presets + A/B, neural amp,
+seats, MIDI) became the collaborators in the table above, each with its own tests under
+`DotCharter.Tests/UI/ViewModels/PlayMode/`. The root keeps the bindings and the orchestration.
 
 Shared fields, the constructor and the owned collaborators stay in the ROOT, so "where does this come from" is
 one look. Nothing else about the type changed in that split — every member moved
@@ -140,7 +127,7 @@ chain. Consequences for anything you change here:
   the JuceSharp 0.9 gear wave, and the list itself is windowed now — see the gear
   panel bullet below). `AmpFxRigViewModel.GearLibraryTab` (Browse / Favourites) is the
   only writer of `ShowFavoritesOnly`. `AmpFxRigViewModel.AddTargetLane`
-  (`AddTargetLanes`, in its own `AmpFxRigViewModel.GearLibrary.cs` partial) is
+  (`AddTargetLanes`; the lanes it offers come from `RigBoardFold.LaneBranches`) is
   where a plain gear-panel click lands when NO insert gap is armed: null = the
   end of the chain, 1..3 = a lane of the LIVE region, seated through `DropToRow`
   at the same slot `InsertIntoLane` computes. An armed gap always wins, only
@@ -190,7 +177,7 @@ chain. Consequences for anything you change here:
   built on the prewarm drain (the rig screen is force-realized at
   `PlayModeView.HiddenSurfaces`) and rebuilt on the UI thread on every tab
   click, favourite toggle and coalesced keystroke, inside the ≤150 ms switch
-  budget. `RebuildGearGroups` is ONE pass over the cards for the same reason —
+  budget. `RebuildGearGroups` (its palette is `RigGearCatalog.Rebuild`, #1762) is ONE pass over the cards for the same reason —
   it re-scanned them once per identity. Ceiling pinned by
   `Perf/PlayModeScreensUiPerfSmokeTests
   .TheGearPalette_RealizesAViewportsWorthOfRows_NotTheWholeCatalogue` (derived
@@ -278,11 +265,11 @@ name are not still the controls. Re-verified 2026-08-08.
 | you are touching **scenes (A–H), setlists or MIDI program change / the scene CC** — where scenes live (`DcRigPreset.Scenes`, `IDspChainService.Scenes`), why a switch never adds a node, why `FromChain` and not `FromNodes`, the scene bar, the Setlists rail panel, the performance keys | current | [pedalboard/scenes-and-setlists.md](pedalboard/scenes-and-setlists.md) |
 | you are touching tone presets, the Tones view's library (`RigTonesView`: head, sidebar, cards), the TONE3000 / NAM capture browser (**its panel was missing v0.43→0.57 — read the note at the top of that file**), the legacy filter or A/B compare | current | [pedalboard/presets-and-nam-captures.md](pedalboard/presets-and-nam-captures.md) |
 | you are opening the rig from the CHART EDITOR — the overlay sizing, the DI singleton, the airspace freeze-frame, the three owners of the chain, the entry points | current — the OVERLAY is; it hosts `AmpFxRigView`, not the `PedalboardView` the body still names | [pedalboard/editor-host.md](pedalboard/editor-host.md) |
-| you are touching a pedal FACE, a `KnobStyle`, `DspModuleVisuals`, a shared `Pedal*Template` or the neural-amp head — i.e. anything drawn | **HISTORY** — every DRAWN control in it (`RotaryKnob`, `PedalEnclosure`, `CableLayer`, `RigNoise`/`RigTextures`, `RigTunerStrobe`, `TreadleControl`, `GearThumbnail`, `SignalFlowLayout`) is deleted. `Controls/Dsp/` is now 13 PURE helper files and nothing else. The pure-helper bullets are still true | [pedalboard/widgets-and-faces.md](pedalboard/widgets-and-faces.md) |
+| you are touching a pedal FACE, a `KnobStyle`, `DspModuleVisuals`, a shared `Pedal*Template` or the neural-amp head — i.e. anything drawn | **HISTORY** — every DRAWN control in it (`RotaryKnob`, `PedalEnclosure`, `CableLayer`, `RigNoise`/`RigTextures`, `RigTunerStrobe`, `TreadleControl`, `GearThumbnail`, `SignalFlowLayout`) is deleted. `Logic/` (was `Controls/Dsp/`) is now 13 PURE helper files and nothing else. The pure-helper bullets are still true | [pedalboard/widgets-and-faces.md](pedalboard/widgets-and-faces.md) |
 | you are touching the board itself: the live-reflow drag (**two rects, never mix them up**), split/parallel routing and its two INVARIANTS, the junction skin, or the rack's scroll/zoom | **HISTORY** — `SplitBoardPanel`, `BoardArrangeMath`, `BoardDragGeometry` and `BoardDropZone` are all deleted. The two ROUTING invariants still hold on `PedalboardViewModel` | [pedalboard/board-drag-and-routing.md](pedalboard/board-drag-and-routing.md) |
 | you are touching the routing-mode toolbar or the rig tuner panel | **HISTORY** — `SignalChainCanvas` and `SignalFlowLayout` are deleted; `RigTunerMath` survives | [pedalboard/chain-builder-and-tuner.md](pedalboard/chain-builder-and-tuner.md) |
 | you are reading code or comments that reference the RETIRED rack's seven-region shell (`PedalboardView.axaml`, its regions and its `Inert` rule) | **HISTORY**, and says so in its own title | [pedalboard/rack-shell.md](pedalboard/rack-shell.md) |
-| the **seat picker** — which PLAYER's rig this surface is editing (ABI v28+; dormant, see the note below) | current | `ViewModels/PlayMode/PedalboardViewModel.Seats.cs` + the note below |
+| the **seat picker** — which PLAYER's rig this surface is editing (ABI v28+; dormant, see the note below) | current | `ViewModels/PlayMode/RigSeatRoster.cs` (seat list) + `PedalboardViewModel.cs` (`SetSeats`, the repoint) + the note below |
 | the rig **tuner's concert pitch** — `RigTunerViewModel.ReferenceHz` / `ReferenceLabel` over `AppConfig.TunerReferenceHz` (A4, default 440, clamped 415..466 by `RigTunerMath.ClampReference`). Every mapping member of `RigTunerMath` has a reference overload and the 440 ones DELEGATE to them, so there is one grid; changing it drops the stale reading exactly as a seat change does. `UI/RigTunerReferenceTests` | current | `ViewModels/PlayMode/RigTunerViewModel.cs` |
 
 **The rig can be pointed at any SEAT (0.57).** Every seat has had its own

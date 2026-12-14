@@ -6,6 +6,7 @@ using DotCharter.Services.Editing.Playback;
 using DotCharter.Services.Editing.Targets;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Audio.Coordination;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Audio.Coordination;
 
@@ -455,6 +456,78 @@ public sealed class AudioPlaybackCoordinatorTests
         Assert.True(seekCleared.IsSet);
     }
 
+    /// <summary>
+    ///     The timer thread must never read the editor's live note, chord and beat lists while the UI thread edits
+    ///     them: a torn read hands on half an edit. Here one thread rewrites the chart over
+    ///     and over (8 notes on fret 3, then 4 notes on fret 5) while another ticks the coordinator with the MIDI
+    ///     preview and the claps on. Every list the tick hands on must be one whole chart: no exception, no count
+    ///     between the two, no frets mixed. Each thread runs a fixed number of rounds.
+    /// </summary>
+    [Fact]
+    public void ChartEditedWhileTicking_TickSeesWholeChartsOnly()
+    {
+        const int edits = 3000;
+        const int ticks = 30000;
+        var h = new Harness();
+        h.Transport.ClapsEnabled = true;
+        h.Audio.IsVstInstrumentEnabled = true;
+        for (var i = 0; i < 8; i++)
+            h.State.PlacedNotes.Add(new GuitarNote { Position = new FractionalPosition(i + 1), Fret = 3 });
+        h.Coordinator.RefreshChartSnapshot();
+        var torn = 0;
+        var seen = 0;
+        h.Audio.DuringUpdateMidiNotes = notes =>
+        {
+            seen++;
+            var count = notes.Count;
+            var fret = count > 0 ? notes[0].Fret : -1;
+            var whole = (count == 8 && fret == 3) || (count == 4 && fret == 5);
+            for (var i = 0; i < count && whole; i++)
+                whole = notes[i].Fret == fret;
+            if (!whole) torn++;
+        };
+        Exception? tickFault = null;
+        using var start = new Barrier(2);
+
+        var ticker = new Thread(Tick) { IsBackground = true };
+        ticker.Start();
+
+        void Tick()
+        {
+            start.SignalAndWait(TestContext.Current.CancellationToken);
+            try
+            {
+                for (var i = 0; i < ticks; i++)
+                {
+                    var t = i % 7000;
+                    h.Audio.RawPlayheadMs = t;
+                    h.Coordinator.OnAudioPositionChanged(null, t);
+                }
+            }
+            catch (Exception ex)
+            {
+                tickFault = ex;
+            }
+        }
+
+        // This thread is the UI thread: it edits the lists and, after each whole
+        // edit, runs the copy the coordinator queued for it.
+        start.SignalAndWait(TestContext.Current.CancellationToken);
+        for (var e = 0; e < edits; e++)
+        {
+            var (count, fret) = e % 2 == 0 ? (4, 5) : (8, 3);
+            h.State.PlacedNotes.Clear();
+            for (var i = 0; i < count; i++)
+                h.State.PlacedNotes.Add(new GuitarNote { Position = new FractionalPosition(i + 1), Fret = fret });
+            h.Coordinator.RefreshChartSnapshot();
+        }
+
+        Assert.True(ticker.Join(TimeSpan.FromSeconds(60)), "The ticking thread never finished; the box was starved.");
+        Assert.Null(tickFault);
+        Assert.Equal(ticks, seen);
+        Assert.Equal(0, torn);
+    }
+
     private sealed class Harness
     {
         public Harness()
@@ -480,7 +553,7 @@ public sealed class AudioPlaybackCoordinatorTests
             Loop = new EditorLoopService(State, new EditTargetService(Selection, scope, config), scope, logger);
             Transport = new TransportViewModel(Audio, State, config, FakeLocalization.KeysOnly(), null, logger, Loop);
             var trackContexts = new TrackContextRegistry(State, Selection);
-            Editor = new ChartEditorViewModel(State, Transport, history, Selection, tempo, trackContexts, FakeLocalization.KeysOnly());
+            Editor = new ChartEditorViewModel(State, Transport, history, Selection, tempo, trackContexts, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
             Coordinator = new AudioPlaybackCoordinator(Audio, Transport, Editor, State, Loop, Ui);
 
             // Every scheduling test below models the transport PLAYING; the scheduler
@@ -501,15 +574,24 @@ public sealed class AudioPlaybackCoordinatorTests
         /// posts went to an Avalonia dispatcher no loop was pumping.</summary>
         public HeldUiDispatcher Ui { get; } = new();
 
-        /// <summary>Beats are 500 ms apart, so beatIndex 1 == 500 ms.</summary>
-        public void AddNote(int beatIndex) =>
+        /// <summary>
+        ///     Beats are 500 ms apart, so beatIndex 1 == 500 ms. The held dispatcher never runs the coordinator's
+        ///     queued chart copy, so the helper takes it, as the UI thread would after the edit.
+        /// </summary>
+        public void AddNote(int beatIndex)
+        {
             State.PlacedNotes.Add(new GuitarNote
             {
                 Position = new FractionalPosition(beatIndex), StringIndex = 0, Fret = 3
             });
+            Coordinator.RefreshChartSnapshot();
+        }
 
-        public void AddChord(int beatIndex) =>
+        public void AddChord(int beatIndex)
+        {
             State.PlacedChords.Add(new Chord { Position = new FractionalPosition(beatIndex) });
+            Coordinator.RefreshChartSnapshot();
+        }
     }
 
     private sealed class HeldUiDispatcher : IUiDispatcher

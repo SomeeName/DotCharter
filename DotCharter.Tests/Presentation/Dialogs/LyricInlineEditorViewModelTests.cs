@@ -3,6 +3,7 @@ using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Services.Editing.Lyrics;
 using DotCharter.Services.Import.Lyrics;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Presentation.Dialogs;
 
@@ -313,7 +314,7 @@ public sealed class LyricInlineEditorViewModelTests
         var rig = new InlineEditRig();
         var history = new CapturingHistory();
         var edit = new ChartEditDialogServices(rig.Chart.Editor, history, rig.Chart.State,
-            rig.Chart.Services.Config, FakeLocalization.English(), new FakeAppLogger());
+            rig.Chart.Services.Config, FakeLocalization.English(), new FakeAppLogger(), FixedChordNamingPolicy.Default);
         var inline = new LyricInlineEditorViewModel(edit);
         inline.Begin(1000, null);
         inline.Text = "first";

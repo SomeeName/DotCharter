@@ -99,6 +99,20 @@ public class ChartData
     // Embedded cover art, stored as a path relative to the project folder (like
     // AudioFileName). Empty when the project has no cover art.
     public string CoverArtPath { get; set; } = "";
+
+    /// <summary>
+    ///     What the Rocksmith export dialog remembers for this song, so a reopen finds it again. Empty = not set
+    ///     (the dialog's own default). Saved as <c>&lt;dcExportPreviewAudio&gt;</c>, <c>&lt;dcExportAlbumArt&gt;</c>
+    ///     (a cover outside the project folder; one inside is <see cref="CoverArtPath" />) and <c>&lt;dcExportOutput&gt;</c>.
+    /// </summary>
+    public string ExportPreviewAudioPath { get; set; } = "";
+
+    public string ExportAlbumArtPath { get; set; } = "";
+
+    public string ExportOutputPath { get; set; } = "";
+
+    /// <summary>The export dialog's test-build folder for this song; null follows the Settings default. Saved as <c>&lt;dcExportTestFolder&gt;</c>.</summary>
+    public string? ExportTestFolder { get; set; }
     public double Time { get; set; }
 
     // There is NO project-level tuning here, and adding one back is the bug this

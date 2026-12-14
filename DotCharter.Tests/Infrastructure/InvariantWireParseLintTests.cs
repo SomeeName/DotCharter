@@ -83,7 +83,7 @@ public sealed class InvariantWireParseLintTests
             var directory = Path.Combine(root, relative);
             Assert.True(Directory.Exists(directory), $"Scanned root '{relative}' does not exist — the lint is blind.");
 
-            foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
             {
                 if (IsBuildOutput(file)) continue;
                 scannedFiles++;
@@ -91,7 +91,7 @@ public sealed class InvariantWireParseLintTests
                 var relativeFile = Path.GetRelativePath(root, file);
                 if (Allowed.Any(a => a.File == relativeFile.Replace('\\', '/'))) continue;
 
-                var text = SourceText.StripComments(File.ReadAllText(file));
+                var text = SourceText.StripComments(RepoSnapshot.ReadAllText(file));
                 foreach (Match match in NumericParse.Matches(text))
                 {
                     checkedCalls++;

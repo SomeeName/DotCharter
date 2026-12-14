@@ -4,7 +4,8 @@ namespace DotCharter.Tests.UI;
 ///     The tone rig has ONE view model and TWO hosts — the chart editor's overlay
 ///     and Play Mode — and each host owns its own Esc walk-up:
 ///     <c>MainWindowViewModel.HandleEscapeKey</c> and
-///     <c>PlayModeViewModel.TryCloseOverlay</c>. Since v0.43 they close over the
+///     <c>PlayModeToneRigViewModel.TryClose</c> (Play Mode's Esc walk reaches it
+///     through <c>RunController.TryCloseOverlay</c>). Since v0.43 they close over the
 ///     same <c>PedalboardViewModel</c> singleton, so a layer the rig can be IN is
 ///     a layer both walks have to know about.
 ///     <para>
@@ -32,10 +33,10 @@ public sealed class RigEscapeParityTests
     ];
 
     [Theory]
-    [InlineData("HandleEscapeKey", @"DotCharter.UI\ViewModels\Shell\MainWindowViewModel.cs",
+    [InlineData("HandleEscapeKey", @"DotCharter.UI\Input\ShellEscapeChain.cs",
         "public void HandleEscapeKey()")]
-    [InlineData("TryCloseOverlay", @"DotCharter.UI\ViewModels\PlayMode\PlayModeViewModel.Overlays.cs",
-        "public bool TryCloseOverlay()")]
+    [InlineData("TryClose", @"DotCharter.UI\ViewModels\PlayMode\PlayModeToneRigViewModel.cs",
+        "public bool TryClose()")]
     public void EveryRigHost_UnwindsTheSameLayersInTheSameOrder(
         string label, string relativePath, string signature)
     {

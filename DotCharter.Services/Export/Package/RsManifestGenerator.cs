@@ -108,11 +108,7 @@ internal static class RsManifestGenerator
             // the header (like old-toolkit packages) so importers that only
             // read the .hsan — including DotCharter's own — can resolve tone
             // change names. The game ignores unknown header fields.
-            attr["Tone_A"] = GetToneSlot(arrangement, 0);
-            attr["Tone_B"] = GetToneSlot(arrangement, 1);
-            attr["Tone_Base"] = arrangement.ToneBase;
-            attr["Tone_C"] = GetToneSlot(arrangement, 2);
-            attr["Tone_D"] = GetToneSlot(arrangement, 3);
+            AddToneSlots(attr, arrangement);
             return Sorted(attr);
         }
 
@@ -134,11 +130,7 @@ internal static class RsManifestGenerator
         attr["SongPartition"] = arrangement.SongPartition;
         attr["TargetScore"] = 100_000;
         attr["Techniques"] = CreateTechniqueMap(sng);
-        attr["Tone_A"] = GetToneSlot(arrangement, 0);
-        attr["Tone_B"] = GetToneSlot(arrangement, 1);
-        attr["Tone_Base"] = arrangement.ToneBase;
-        attr["Tone_C"] = GetToneSlot(arrangement, 2);
-        attr["Tone_D"] = GetToneSlot(arrangement, 3);
+        AddToneSlots(attr, arrangement);
         attr["Tone_Multiplayer"] = "";
         // Full tone definitions come from the tone designer (imported from an
         // existing package); without them the game falls back to a default tone.
@@ -147,7 +139,21 @@ internal static class RsManifestGenerator
         return Sorted(attr);
     }
 
-    private static string GetToneSlot(RsPackageArrangement arrangement, int index) => index < arrangement.ToneSlots.Length ? arrangement.ToneSlots[index] : "";
+    /// <summary>
+    ///     Tone_Base and the slots. Tone_A to Tone_D are always written, empty when unused, as the game and every
+    ///     package before the Extended Range mod have them. Tone_E to Tone_Z are written only when the slot holds a
+    ///     tone: the mod switches them, the game without it ignores them. The SNG's tone-event ids index the same list.
+    /// </summary>
+    private static void AddToneSlots(JsonObject attr, RsPackageArrangement arrangement)
+    {
+        attr["Tone_Base"] = arrangement.ToneBase;
+        for (var i = 0; i < ToneSlotPlan.MaxSlots; i++)
+        {
+            var tone = i < arrangement.ToneSlots.Length ? arrangement.ToneSlots[i] : "";
+            if (i < ToneSlotPlan.ClassicSlotCount || !string.IsNullOrWhiteSpace(tone))
+                attr[$"Tone_{ToneSlotPlan.SlotLetter(i)}"] = tone;
+        }
+    }
 
     /// <summary>Embeds the full tone definitions this arrangement references.
     /// Each body is re-parsed per manifest because a <c>JsonNode</c> can only

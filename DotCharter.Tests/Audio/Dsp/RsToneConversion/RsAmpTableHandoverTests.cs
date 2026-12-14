@@ -22,11 +22,11 @@ public sealed partial class RsAmpTableHandoverTests
         var audio = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone", "Audio");
         string Code(string file) => Comments().Replace(File.ReadAllText(Path.Combine(audio, file)), "");
 
-        var replay = Code("JuceAudioPlaybackService.EngineLifecycle.cs");
-        var body = replay[replay.IndexOf("void ReapplyMasterBusStateLocked(", StringComparison.Ordinal)..];
-        Assert.Contains("_rsAmpTable.Push(RsGameTables.Process", body[..body.IndexOf("void Reapply(", StringComparison.Ordinal)], StringComparison.Ordinal);
-
         var main = Code("JuceAudioPlaybackService.cs");
+        var body = main[main.IndexOf("void RegisterEngineStateReplays(", StringComparison.Ordinal)..];
+        Assert.Contains("AddMasterBusState(\"Rocksmith amp chains\", _ => _rsAmpTable.Push(RsGameTables.Process",
+            body[..body.IndexOf("\n    }", StringComparison.Ordinal)], StringComparison.Ordinal);
+
         Assert.Contains("_rsAmpTable = new Engine.RsAmpTableHandover(", main, StringComparison.Ordinal);
         Assert.Contains("_rsAmpTable.Dispose();", main, StringComparison.Ordinal);
 

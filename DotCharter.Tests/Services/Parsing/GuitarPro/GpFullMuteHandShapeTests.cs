@@ -1,6 +1,7 @@
 using DotCharter.Services.Editing.HandShapes;
 using DotCharter.Services.Parsing.GuitarPro;
 using DotCharter.Tests.Services.Editing.HandShapes;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Parsing.GuitarPro;
 
@@ -28,7 +29,7 @@ public sealed class GpFullMuteHandShapeTests
         level.Chords.Add(Strum(1, MuteType.Full, Dead));
         level.Chords.Add(Strum(2, MuteType.None, Played));
 
-        GpPostProcessor.Run(level, arr);
+        GpPostProcessor.Run(TestChordNaming.Policy, level, arr);
 
         var bar = Assert.Single(level.HandShapes);
         var played = arr.ChordTemplates.Single(t => t.Id == bar.TemplateId);
@@ -61,7 +62,7 @@ public sealed class GpFullMuteHandShapeTests
         var fingers = new GpAuthoredFingering();
         fingers.Set(3, new FractionalPosition(1), 1);
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr, fingers);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr, fingers);
 
         Assert.Equal(2, level.HandShapes.Count);
     }
@@ -74,7 +75,7 @@ public sealed class GpFullMuteHandShapeTests
         level.Chords.Add(Strum(0, MuteType.Full, Dead));
         level.Chords.Add(Strum(1, MuteType.None, Played));
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         Assert.Equal(2, level.HandShapes.Count);
     }
@@ -92,7 +93,7 @@ public sealed class GpFullMuteHandShapeTests
         level.Chords.Add(Strum(2, MuteType.None, Dead));
         level.Chords.Add(Strum(3, MuteType.Full, Dead));
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         var bars = level.HandShapes.OrderBy(h => h.Position).ToList();
         Assert.Equal(2, bars.Count);
@@ -111,7 +112,7 @@ public sealed class GpFullMuteHandShapeTests
         level.Chords.Add(Strum(1, MuteType.Full, Dead));
         foreach (var c in level.Chords) c.TemplateId = -1;
 
-        var plan = ArrangementHandShapeGenerator.Plan(arr);
+        var plan = ArrangementHandShapeGenerator.Plan(FixedChordNamingPolicy.Default, arr);
         var bar = Assert.Single(plan.Levels.SelectMany(l => l.HandShapes));
         Assert.Equal(2, bar.Chords.Count);
         Assert.Equal(11, bar.GripOf(level.Chords[1]).Frets[3]);

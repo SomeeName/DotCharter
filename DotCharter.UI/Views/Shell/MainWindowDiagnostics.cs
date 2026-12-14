@@ -390,7 +390,7 @@ internal sealed class MainWindowDiagnostics(
             var assembled = docService.AssembleProject(project, shell.Transport.Bpm,
                 projectState.CurrentAudioFileName, shell.ChartEditor.LyricPhrases);
             var assembleMs = cloneSw.Elapsed.TotalMilliseconds;
-            var snapshot = Core.Utilities.ChartProjectCloner.Clone(assembled);
+            var snapshot = Core.Charts.ChartProjectCloner.Clone(assembled);
             cloneSw.Stop();
             var cloneAllocMb = (GC.GetAllocatedBytesForCurrentThread() - cloneAlloc0) / 1_000_000.0;
             logger?.Info(AppLogCategory.Rendering,

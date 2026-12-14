@@ -60,41 +60,25 @@
         <Control x:Name="FocusSink" Focusable="True" Width="0" Height="0"
                  IsTabStop="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
 
-        <!-- ACTIVITY RAIL + title bar + main content.
-
-             A 54 px icon rail ran down this edge until 0.50 and was removed for
-             a good reason that still holds: it was not navigation. Six of its
-             eight icons toggled PANELS, which the View menu and the tool rail's
-             right-hand icons already do — three ways to open the inspector is
-             two too many — and it spent the one axis the editor cannot spare on
-             duplicates.
-
-             `ActivityRailView` is the Graphite workbench's rail and it is the
-             opposite shape: every row is a DESTINATION and the panel toggles
-             stayed where they went. It spans both rows so the window edge reads
-             as one column from the title bar down to the status rail, which is
-             what makes the layout a workbench rather than a title bar with a
-             sidebar under it. -->
+        <!-- Title bar + main content. The app's places (Home, Library, Chart,
+             Rig) and Settings live IN the title bar (WindowChromeView), so no
+             column is spent on navigation and every screen gets the full width. -->
         <!-- Row 0's height is BOUND rather than fixed at 38: a hidden title
              bar in a fixed row still reserves its 38 px, and a full-bleed
              surface would then sit under a 38 px band of nothing. -->
-        <Grid x:Name="TitleContentGrid" ColumnDefinitions="Auto, *">
+        <Grid x:Name="TitleContentGrid">
             <Grid.RowDefinitions>
-                <RowDefinition Height="{Binding TitleBarRowHeight}" />
+                <RowDefinition Height="{Binding Chrome.TitleBarRowHeight, Converter={x:Static converters:PixelsToGridLengthConverter.Instance}}" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-
-            <shellViews:ActivityRailView x:Name="ActivityRail"
-                                         Grid.Row="0" Grid.RowSpan="2" Grid.Column="0"
-                                         IsVisible="{Binding IsActivityRailVisible}" />
 
             <!-- THE WINDOW CHROME: the title bar, the back bar and the window caption,
                  one at a time in this row (#654). Its own view and so its own
                  namescope: code reaches the rows through this element
                  (`WindowChrome.TitleBarRow`, `WindowChrome.MainMenuBarHost`). -->
-            <shellViews:WindowChromeView x:Name="WindowChrome" Grid.Row="0" Grid.Column="1" />
+            <shellViews:WindowChromeView x:Name="WindowChrome" Grid.Row="0" />
 
-            <DockPanel Grid.Row="1" Grid.Column="1" LastChildFill="True">
+            <DockPanel Grid.Row="1" LastChildFill="True">
                 <!-- Toolbar is chart-editor only. Named so the post-first-frame
                      prewarm can realize it while Play Mode owns the window (see
                      HiddenShellSurfaces) — otherwise its first layout is charged
@@ -104,7 +88,7 @@
                      six popover views it declares) is not built in front of the
                      first frame. -->
                 <ContentControl x:Name="EditorToolbarHost" DockPanel.Dock="Top"
-                                IsVisible="{Binding IsToolbarVisible}" Content="{Binding}">
+                                IsVisible="{Binding Panels.IsToolbarVisible}" Content="{Binding}">
                     <ContentControl.ContentTemplate>
                         <DataTemplate x:DataType="viewModels:MainWindowViewModel">
                             <shellViews:ToolbarView x:Name="EditorToolbar" />
@@ -120,7 +104,13 @@
                      and prewarmed at Opacity 0 (see PrewarmTopLevelViews), so
                      switching to them later is still a cheap flip. -->
                 <Grid ClipToBounds="True">
-                    <Grid x:Name="MainSplitGrid"
+                    <!-- The editor and, when View ▸ Inspector at the side is on, the full-height
+                         Inspector on the right (Layout/SideInspectorLayout moves the one BottomDock
+                         here and sets the two side columns: 0 px at the bottom or while it overlays). -->
+                    <Grid x:Name="EditorSideSplitGrid"
+                          IsVisible="{Binding IsChartEditorVisible}"
+                          ColumnDefinitions="*,0,0">
+                    <Grid x:Name="MainSplitGrid" Grid.Column="0"
                           IsVisible="{Binding IsChartEditorVisible}">
                         <Grid.RowDefinitions>
                             <!-- Row 0 contains timeline + fixed-height minimap
@@ -173,18 +163,22 @@
                                  is one element less in the timeline's layout
                                  for exactly the same line of pixels. -->
                             <!-- SONG MAP (Chart Editor.dc.html). The strip is a
-                                 fixed 52 px: a 118 px caption cell continuing the
-                                 timeline's gutter down past the ruler, then the
-                                 map itself.
+                                 fixed 52 px: a caption cell as wide as the
+                                 timeline's gutter (TimelineGutterMetrics),
+                                 continuing it down past the ruler, then the map
+                                 itself. The cell prints a short label and the
+                                 song's length; the full name and the bar count
+                                 are its tooltip, because they do not fit.
 
                                  THE POINTER HANDLERS MOVED ONTO THE INNER BORDER
                                  and that is not tidiness. `MinimapDragController`
                                  maps a seek as `e.GetPosition(sender).X /
                                  sender.Bounds.Width` over the WHOLE song, so on
-                                 the outer frame the caption's 118 px would be
+                                 the outer frame the caption's width would be
                                  part of that width — every seek would land early,
-                                 by 118/W of the song, and the viewport rectangle
-                                 would sit 118 px right of where it belongs. As
+                                 by that share of the song, and the viewport
+                                 rectangle would sit that far right of where it
+                                 belongs. As
                                  the inner border it is the map's own box and the
                                  mapping is correct by construction. It needs the
                                  transparent Background to be hit-testable at all;
@@ -192,14 +186,24 @@
                             <Border DockPanel.Dock="Bottom"
                                     Classes="MinimapFrame"
                                     Height="52"
-                                    IsVisible="{Binding IsMinimapShown}">
-                                <Grid ColumnDefinitions="118,*">
+                                    IsVisible="{Binding Panels.IsMinimapShown}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="{x:Static controls:TimelineGutterMetrics.Column}" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
                                     <Border Grid.Column="0" Classes="SongMapCaption">
+                                        <ToolTip.Tip>
+                                            <StackPanel>
+                                                <TextBlock Text="{localization:Loc Timeline_SongMap}" />
+                                                <TextBlock Text="{Binding SongSummary.SongMapFacts}" />
+                                            </StackPanel>
+                                        </ToolTip.Tip>
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Theme="{StaticResource FireEyebrowText}" Classes="FireEyebrow"
-                                                       Text="{localization:Loc Timeline_SongMap}" />
+                                                       Text="{localization:Loc Timeline_SongMap_Short}" />
                                             <TextBlock Classes="SongMapFacts"
-                                                       Text="{Binding SongMapFacts}" />
+                                                       Text="{Binding SongSummary.SongMapDuration}" />
                                         </StackPanel>
                                     </Border>
                                     <Border Grid.Column="1"
@@ -252,10 +256,10 @@
                                      realizing the editor leaves the sheet dock
                                      cold. It is one View-menu toggle away. -->
                                 <Border Grid.Row="0" x:Name="SheetMusicDock"
-                                        IsVisible="{Binding IsSheetMusicVisible}">
+                                        IsVisible="{Binding Panels.IsSheetMusicVisible}">
                                     <Panel>
                                         <dock:DockControl x:Name="TopDock" />
-                                        <Border IsVisible="{Binding IsSheetMusicFloating}"
+                                        <Border IsVisible="{Binding Panels.IsSheetMusicFloating}"
                                     Classes="DockHomeCard"
                                     HorizontalAlignment="Center" VerticalAlignment="Center"
                                     Padding="{StaticResource FirePadCard}"
@@ -278,7 +282,7 @@
                                               VerticalAlignment="Stretch"
                                               Background="{DynamicResource BorderDefault}"
                                               ResizeDirection="Rows"
-                                              IsVisible="{Binding IsSheetSplitterVisible}" />
+                                              IsVisible="{Binding Panels.IsSheetSplitterVisible}" />
 
                                 <Panel Grid.Row="2">
                             <ContentControl x:Name="TimelineSlot"
@@ -293,13 +297,18 @@
                               PointerPressed="Timeline_PointerPressed"
                               PointerWheelChanged="Timeline_PointerWheelChanged"
                               ClipToBounds="True"
-                              ColumnDefinitions="118,*"
                               RowDefinitions="Auto,*,*">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{x:Static controls:TimelineGutterMetrics.Column}" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <!-- THE GUTTER (Chart Timeline.reference.png). One
                                  caption per ribbon row, one row per string
                                  (a tick in that string's colour + its NOTE NAME,
-                                 which a drop tuning changes, + a dim string
-                                 number, LOW/HIGH on the outer two), then TIME.
+                                 which a drop tuning changes, + the string
+                                 number small underneath), then TIME. The other
+                                 rows print short labels with the full name as
+                                 a tooltip.
 
                                  Custom-drawn, because every caption has to land
                                  on the renderer's own lane Y — and those reflow
@@ -309,12 +318,11 @@
                                  a second copy; a caption one pixel off its lane
                                  names the wrong string.
 
-                                 Its 118 px is the design's own width, and it
-                                 is NOT free: the renderer is column 1, and both
-                                 StackedTracksView and the SONG MAP caption cell
-                                 mirror the same 118 so a stacked row's chart
-                                 lines up with this one time-for-time. Move one,
-                                 move all three in the same change. -->
+                                 Its width is TimelineGutterMetrics.Width and
+                                 it is NOT free: the renderer is column 1, and
+                                 both StackedTracksView and the SONG MAP caption
+                                 cell read the same number so a stacked row's
+                                 chart lines up with this one time-for-time. -->
                             <!-- Right-click a lane header: the lane menu. A
                                  PrewarmableFlyout, so the shell's popover prewarm
                                  realizes it off the first-open path
@@ -369,7 +377,7 @@
                             <shellViews:EditorLaunchCardView
                                     Grid.Row="1" Grid.Column="1"
                                     x:Name="EditorLaunchCard"
-                                    IsVisible="{Binding IsEditorLaunchCardVisible}" />
+                                    IsVisible="{Binding SongSummary.IsEditorLaunchCardVisible}" />
                             <!-- Deferred host: StackedTracksView is only
                                  needed once the user toggles stacked
                                  timelines on; building it eagerly cost
@@ -382,7 +390,7 @@
                                             Grid.ColumnSpan="2"
                                             HorizontalContentAlignment="Stretch"
                                             VerticalContentAlignment="Stretch"
-                                            IsVisible="{Binding IsStackedTracksVisible}" />
+                                            IsVisible="{Binding Panels.IsStackedTracksVisible}" />
                         </Grid>
                             </ContentControl>
                             <!-- Shown while the timeline floats in its own window. -->
@@ -417,7 +425,7 @@
                                       Background="{DynamicResource BorderDefault}"
                                       ResizeDirection="Rows"
                                       ResizeBehavior="PreviousAndNext"
-                                      IsVisible="{Binding IsDockRowSplitterVisible}" />
+                                      IsVisible="{Binding Panels.IsDockRowSplitterVisible}" />
 
                         <!-- Docking bottom area. Inspector is a dockable tool
                              (can be dragged/floated); 3D Preview is a fixed
@@ -427,7 +435,7 @@
                         <Grid x:Name="InspectorSplitGrid"
                               Grid.Row="2"
                               MinHeight="0"
-                              IsVisible="{Binding IsBottomDockVisible}">
+                              IsVisible="{Binding Panels.IsBottomDockVisible}">
                             <!-- The Inspector column never goes under the dock's MinWidth: a
                                  narrower cell (a narrow window) arranged
                                  the dock past its left edge. -->
@@ -437,13 +445,17 @@
                                 <ColumnDefinition Width="2*" />
                             </Grid.ColumnDefinitions>
                             <dock:DockControl Grid.Column="0"
-                                              Grid.ColumnSpan="{Binding InspectorColumnSpan}"
+                                              Grid.ColumnSpan="{Binding Panels.InspectorColumnSpan}"
                                               x:Name="BottomDock"
                                               MinWidth="320" />
                             <!-- While the Inspector floats, its spot says so and offers the way
                                  back (DockLayoutController.DockPaneHome). A card, not a cover: the
                                  rest of the dock stays a drop target for dragging it home. -->
-                            <Border Grid.Column="0" Grid.ColumnSpan="{Binding InspectorColumnSpan}" IsVisible="{Binding IsInspectorFloating}"
+                            <!-- Only at the bottom: at the side this spot belongs to the 3D preview.
+                                 The wrapper has no background, so it is no hit-test cover. -->
+                            <Panel Grid.Column="0" Grid.ColumnSpan="{Binding Panels.InspectorColumnSpan}"
+                                   IsVisible="{Binding Panels.SideInspector.IsAtBottom}">
+                            <Border IsVisible="{Binding Panels.IsInspectorFloating}"
                                     Classes="DockHomeCard"
                                     HorizontalAlignment="Center" VerticalAlignment="Center"
                                     Padding="{StaticResource FirePadCard}"
@@ -457,6 +469,7 @@
                                             Content="{localization:Loc Dock_Floating_DockBack}" />
                                 </StackPanel>
                             </Border>
+                            </Panel>
                             <!-- The same visible seam as the sheet strip's splitter: on the
                                  transparent default the Inspector and the 3D preview read as
                                  two loose panels with nothing to grab between them. -->
@@ -467,13 +480,13 @@
                                           Background="{DynamicResource BorderDefault}"
                                           ResizeDirection="Columns"
                                           ResizeBehavior="PreviousAndNext"
-                                          IsVisible="{Binding AreBothBottomPanelsVisible}" />
-                            <Border Grid.Column="{Binding PreviewColumnStart}"
-                                    Grid.ColumnSpan="{Binding PreviewColumnSpan}"
+                                          IsVisible="{Binding Panels.AreBothBottomPanelsVisible}" />
+                            <Border Grid.Column="{Binding Panels.PreviewColumnStart}"
+                                    Grid.ColumnSpan="{Binding Panels.PreviewColumnSpan}"
                                     Background="{DynamicResource FireSurfaceChrome}"
                                     BorderBrush="{DynamicResource FireBorderSeam}"
                                     BorderThickness="1,1,0,0"
-                                    IsVisible="{Binding Is3DPreviewActive}">
+                                    IsVisible="{Binding Panels.Is3DPreviewActive}">
                                 <Grid RowDefinitions="Auto,*">
                                     <!-- Header mirrors the dock tool chrome; the pop-out
                                          action moves the single Preview3DView instance
@@ -482,7 +495,7 @@
                                          game run: the immersive HUD owns the strip, and a
                                          "3D preview" pane title reads as editor chrome. -->
                                     <Border Grid.Row="0" Classes="PaneHeader"
-                                            IsVisible="{Binding !IsGameplayPresentation}">
+                                            IsVisible="{Binding !Panels.IsGameplayPresentation}">
                                         <!-- The workspace grammar on the header ONLY: the
                                              Preview3DView below includes its own copy (for the
                                              floated pane), and one control must not get both. -->
@@ -526,6 +539,39 @@
                                 </Grid>
                             </Border>
                         </Grid>
+                    </Grid>
+                    <GridSplitter Grid.Column="1" x:Name="SideInspectorSplitter"
+                                  HorizontalAlignment="Stretch"
+                                  VerticalAlignment="Stretch"
+                                  Background="{DynamicResource BorderDefault}"
+                                  ResizeDirection="Columns"
+                                  ResizeBehavior="PreviousAndNext"
+                                  IsVisible="{Binding Panels.SideInspector.IsDocked}" />
+                    <!-- Pinned it sits in column 2; unpinned it overlays the chart's right side and
+                         slides in and out by its TranslateTransform only (it stays built). -->
+                    <Border x:Name="SideInspectorHost" Grid.Column="2" ZIndex="20" IsVisible="False"
+                            Background="{DynamicResource FireSurfaceChrome}"
+                            BorderBrush="{DynamicResource FireBorderSeam}"
+                            BorderThickness="1,0,0,0">
+                        <Panel>
+                            <Panel x:Name="SideInspectorDockSlot" />
+                            <!-- The pin sits in the Inspector's own header row, left of the dock's
+                                 float and close buttons (that row is the dock's tool chrome). -->
+                            <Button x:Name="SideInspectorPinButton" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Compact"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,60,0"
+                                    Height="20" MinHeight="0" MinWidth="0" Padding="{StaticResource FirePadBadge}"
+                                    Command="{Binding Panels.SideInspector.TogglePinCommand}"
+                                    ToolTip.Tip="{localization:Loc Inspector_SidePin_Tip}"
+                                    AutomationProperties.Name="{localization:Loc Inspector_SidePin}">
+                                <Panel>
+                                    <PathIcon Data="{DynamicResource IconPin}" Width="12" Height="12"
+                                              IsVisible="{Binding Panels.SideInspector.IsPinned}" />
+                                    <PathIcon Data="{DynamicResource IconPinOff}" Width="12" Height="12"
+                                              IsVisible="{Binding !Panels.SideInspector.IsPinned}" />
+                                </Panel>
+                            </Button>
+                        </Panel>
+                    </Border>
                     </Grid>
 
                     <!-- Hidden top-level views. The hosts are EMPTY here on
@@ -598,7 +644,7 @@
                  wrapper card would be a second title bar and a second close button
                  for one surface. Collapses (IsVisible=false) when shut, so it costs
                  nothing while closed. -->
-            <Panel x:Name="PedalboardOverlay" Grid.Row="1" Grid.Column="1" ZIndex="550"
+            <Panel x:Name="PedalboardOverlay" Grid.Row="1" ZIndex="550"
                    IsVisible="{Binding ToneRig.IsPedalboardOpen}">
                 <!-- The gate is on the PANEL, not on the rig. The rig VIEW is the
                      ContentTemplate body of a host (#194): built when a layout pass
@@ -637,7 +683,7 @@
          shell; the rail itself is the host's ContentTemplate body (#194), so it
          is not built in front of the first frame on a full-bleed boot. -->
     <ContentControl x:Name="StatusBarHost" Grid.Row="1" Content="{Binding StatusBar}"
-                    IsVisible="{Binding IsShellChromeVisible}"
+                    IsVisible="{Binding Chrome.IsShellChromeVisible}"
                     HorizontalContentAlignment="Stretch">
         <ContentControl.ContentTemplate>
             <DataTemplate x:DataType="appViewModels:StatusBarViewModel">

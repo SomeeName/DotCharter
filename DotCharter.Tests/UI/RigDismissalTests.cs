@@ -7,11 +7,11 @@ namespace DotCharter.Tests.UI;
 ///     the host.</b>
 ///     <para>
 ///         The rig is one control shown by two surfaces. The chart editor shows
-///         it over a shell with an ACTIVITY RAIL whose rig row is a two-way
-///         toggle, so that row is the door in both directions and the header
+///         it over a shell whose TITLE BAR carries a Rig place, a two-way
+///         toggle, so that place is the door in both directions and the header
 ///         draws no ✕ — a second door onto one boolean is the shape
 ///         <c>RelayCommandReachabilityTests</c> exists to flag. Play Mode has no
-///         rail at all (a run is a game and hides every piece of chrome), so
+///         title bar at all (a run is a game and hides every piece of chrome), so
 ///         there the ✕ is the only pointer door and it stays.
 ///     </para>
 ///     <para>
@@ -29,7 +29,7 @@ public sealed class RigDismissalTests
 
         var at = rig.IndexOf("x:Name=\"RigCloseButton\"", StringComparison.Ordinal);
         Assert.True(at > 0,
-            "the rig header has no close button at all — Play Mode has no activity rail, so deleting " +
+            "the rig header has no close button at all — Play Mode has no title bar, so deleting " +
             "it outright leaves that host with no POINTER way out of the rig");
 
         var button = rig[at..rig.IndexOf("/>", at, StringComparison.Ordinal)];
@@ -38,9 +38,9 @@ public sealed class RigDismissalTests
     }
 
     /// <summary>
-    ///     The shell's overlay turns it off exactly where the rail is, and Play
+    ///     The shell's overlay turns it off exactly where the title bar is, and Play
     ///     Mode never does. Over Home or a player's full-bleed Library there is
-    ///     no rail, so the shell's ✕ comes back — it follows the chrome flag, at
+    ///     no title bar, so the shell's ✕ comes back — it follows the chrome flag, at
     ///     build and whenever the surface or the context changes.
     ///     `ShowCloseButton` defaults to TRUE, so a host that forgets keeps its
     ///     ✕ — the safe direction for a dismissal affordance.
@@ -59,24 +59,24 @@ public sealed class RigDismissalTests
     }
 
     /// <summary>
-    ///     …and the editor's replacement really is reachable: the rail's rig row
-    ///     is a focusable two-way toggle over the SAME flag the ✕ used to clear,
-    ///     and the rail is visible wherever the editor is.
+    ///     …and the editor's replacement really is reachable: the title bar's Rig
+    ///     place is a focusable two-way toggle over the SAME flag the ✕ used to
+    ///     clear, and the title bar is visible wherever the editor is.
     /// </summary>
     [Fact]
-    public void TheEditorsReplacementDoor_IsTheRailsTwoWayRigToggle()
+    public void TheEditorsReplacementDoor_IsTheTitleBarsTwoWayRigToggle()
     {
-        var rail = Source("DotCharter.UI", "Views", "Shell", "ActivityRailView.axaml");
+        var rail = Source("DotCharter.UI", "Views", "Shell", "TitleBarPlacesView.axaml");
 
-        var at = rail.IndexOf("x:Name=\"RailRig\"", StringComparison.Ordinal);
-        Assert.True(at > 0, "the activity rail has no rig row — the editor now has no way out of the rig");
+        var at = rail.IndexOf("x:Name=\"PlaceRig\"", StringComparison.Ordinal);
+        Assert.True(at > 0, "the title bar has no Rig place — the editor now has no way out of the rig");
 
         var row = rail[at..rail.IndexOf("</ToggleButton>", at, StringComparison.Ordinal)];
         Assert.Contains("IsPedalboardOpen, Mode=TwoWay", row, StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.Name", row, StringComparison.Ordinal);
 
         // A RadioButton here would be a one-way trip: it cannot uncheck itself,
-        // so the rig would open and never close from the rail.
+        // so the rig would open and never close from the title bar.
         Assert.StartsWith("<ToggleButton", rail[rail.LastIndexOf('<', at)..], StringComparison.Ordinal);
     }
 
@@ -86,8 +86,8 @@ public sealed class RigDismissalTests
     {
         foreach (var (project, parts) in new (string, string[])[]
                  {
-                     ("editor", ["DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.cs"]),
-                     ("Play Mode", ["DotCharter.UI", "ViewModels", "PlayMode", "PlayModeViewModel.Overlays.cs"])
+                     ("editor", ["DotCharter.UI", "Input", "ShellEscapeChain.cs"]),
+                     ("Play Mode", ["DotCharter.UI", "ViewModels", "PlayMode", "PlayModeToneRigViewModel.cs"])
                  })
         {
             var source = Source(parts);

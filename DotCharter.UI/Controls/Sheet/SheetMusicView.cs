@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using DotCharter.Services.Export.Sheet;
 using DotCharter.Tone.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.UI.Controls.Sheet;
 
@@ -57,6 +58,10 @@ public sealed class SheetMusicView : UserControl
     /// </summary>
     public static readonly StyledProperty<ISelectionService?> SelectionProperty =
         AvaloniaProperty.Register<SheetMusicView, ISelectionService?>(nameof(Selection));
+
+    /// <summary>The policy the exported tab names new chords by; nothing renders until it is bound.</summary>
+    public static readonly StyledProperty<IChordNamingPolicy?> ChordNamingProperty =
+        AvaloniaProperty.Register<SheetMusicView, IChordNamingPolicy?>(nameof(ChordNaming));
 
     /// <summary>
     /// The app-wide undo history. The strip subscribes to
@@ -291,6 +296,12 @@ public sealed class SheetMusicView : UserControl
         set => SetValue(SelectionProperty, value);
     }
 
+    public IChordNamingPolicy? ChordNaming
+    {
+        get => GetValue(ChordNamingProperty);
+        set => SetValue(ChordNamingProperty, value);
+    }
+
     public IHistoryService? History
     {
         get => GetValue(HistoryProperty);
@@ -501,7 +512,8 @@ public sealed class SheetMusicView : UserControl
             _renderCts?.Cancel();
             _renderCts = cts;
             var state = ProjectState;
-            if (state?.ActiveArrangement == null || state.ActiveLevel == null || state.Beats.Count == 0)
+            if (state?.ActiveArrangement == null || state.ActiveLevel == null || state.Beats.Count == 0
+                || ChordNaming is not { } naming)
             {
                 ClearResult();
                 _statusText.IsVisible = true;
@@ -522,7 +534,7 @@ public sealed class SheetMusicView : UserControl
             // it. It is also the only way to find out whether anything the
             // notation shows actually changed.
             var export = DotCharter.Services.Diagnostics.UiWorkTiming.Measure("Sheet export", () => AlphaTexExporter.Export(
-                state.ActiveProject, state.ActiveArrangement, state.ActiveLevel, state.Beats));
+                naming, state.ActiveProject, state.ActiveArrangement, state.ActiveLevel, state.Beats));
 
             // Device pixels per unit drive the render resolution in both layouts — the window's
             // scaling AND the interface scale's layout transform (VisualPixelScale). With the
@@ -1126,7 +1138,7 @@ public sealed class SheetMusicView : UserControl
             // Strip: prefer the exact tab-digit cell; fall back to a full-height
             // beat column in notation-only mode or off the staff.
             var stringIdx = MapSourceYToString(srcY);
-            if (stringIdx >= 0 && TryStringCell(stringIdx, out var cellTop, out var cellHeight))
+            if (stringIdx >= 0 && SheetHitIndex.TryStringCell(_stringLattice, stringIdx, out var cellTop, out var cellHeight))
             {
                 top = cellTop;
                 height = cellHeight;
@@ -1136,32 +1148,6 @@ public sealed class SheetMusicView : UserControl
         var perMeasure = _cursorOverlay.SourceWidth / Math.Max(1, _measureSpans.Count);
         var band = Math.Clamp(perMeasure * 0.2, 8.0, 60.0);
         _hoverOverlay.SetHover(new HoverBand(centerX, top, height, band));
-    }
-
-    /// <summary>Source-space Y cell of one tab string line (line ± half the
-    /// average line spacing), so a hover box lands on the exact digit.</summary>
-    private bool TryStringCell(int stringIndex, out double top, out double height)
-    {
-        top = 0;
-        height = 0;
-        var lattice = _stringLattice;
-        if (lattice.Count == 0) return false;
-
-        var y = double.NaN;
-        double minY = double.MaxValue, maxY = double.MinValue;
-        foreach (var l in lattice)
-        {
-            if (l.StringIndex == stringIndex) y = l.Y;
-            if (l.Y < minY) minY = l.Y;
-            if (l.Y > maxY) maxY = l.Y;
-        }
-        if (double.IsNaN(y)) return false;
-
-        var spacing = lattice.Count > 1 ? (maxY - minY) / (lattice.Count - 1) : 14.0;
-        if (spacing <= 0) spacing = 14.0;
-        top = y - spacing / 2;
-        height = spacing;
-        return true;
     }
 
     /// <summary>
@@ -1197,30 +1183,11 @@ public sealed class SheetMusicView : UserControl
     {
         if (_pageMode)
         {
-            var lines = ResolveSystemLines(srcY);
+            var lines = SheetHitIndex.ResolveSystemLines(_systemLattices, srcY);
             return lines == null ? -1 : SheetHitIndex.NearestStringOnLines(lines, srcY);
         }
 
         return SheetHitIndex.NearestStringOnLines(_stringLattice, srcY);
-    }
-
-    /// <summary>Lines of the system whose Y band contains (or is nearest to)
-    /// srcY, or null when there are no per-system lattices.</summary>
-    private IReadOnlyList<SheetMusicRenderer.StringLine>? ResolveSystemLines(double srcY)
-    {
-        var systems = _systemLattices;
-        if (systems.Count == 0) return null;
-
-        SheetMusicRenderer.SystemStringLattice? best = null;
-        var bestDist = double.MaxValue;
-        foreach (var s in systems)
-        {
-            if (s.Lines.Count == 0) continue;
-            var dist = srcY < s.Top ? s.Top - srcY : srcY > s.Bottom ? srcY - s.Bottom : 0;
-            if (dist < bestDist) { bestDist = dist; best = s; }
-        }
-
-        return best?.Lines;
     }
 
     /// <summary>GP-style keys (digits type a fret, +/- step the note value) —

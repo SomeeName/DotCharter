@@ -42,7 +42,7 @@ public sealed class IssuesIgnoreGroupUiPerfSmokeTests
             AssertLaidOut(Inside<Button>(groupButton.GetVisualParent()!, "IssueRowIgnore"), "the group's Ignore all");
 
             groupButton.Command!.Execute(groupButton.CommandParameter);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var member = vm.Issues.Rows.Items.First(row => row.IsMember && row.Issue.MessageKey == group.Issue.MessageKey);
             var memberButton = RowButton(issues, member);
             AssertLaidOut(memberButton, "an occurrence row");
@@ -52,13 +52,13 @@ public sealed class IssuesIgnoreGroupUiPerfSmokeTests
             var countBefore = vm.Issues.IssueCount;
             vm.Issues.IgnoreAllLike(group.Issue);
             vm.FlushIssueRefresh();
-            Settle(window, vm);
+            AwaitIssuePass(window, vm);
             Assert.Equal(countBefore - Lines, vm.Issues.IssueCount);
             NarrowWidthLayout.Capture(window, $"issues-repeated-lyrics-ignored-{culture}");
             AssertLaidOut(NarrowWidthLayout.Named<CheckBox>(issues, "ShowIgnoredIssuesBox"), "Show ignored");
 
             vm.Issues.ShowIgnoredIssues = true;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var ignored = vm.Issues.Rows.Items.Single(row => row.IsGroup && row.IsIgnored);
             AssertLaidOut(Inside<Button>(RowButton(issues, ignored).GetVisualParent()!, "IssueRowIgnore"), "Stop ignoring");
         })), CancellationToken.None);
@@ -70,7 +70,7 @@ public sealed class IssuesIgnoreGroupUiPerfSmokeTests
     {
         var list = NarrowWidthLayout.Named<ItemsControl>(issues, "IssueGroupList");
         list.ScrollIntoView(row);
-        if (TopLevel.GetTopLevel(list) is Window window) NarrowWidthLayout.Settle(window);
+        if (TopLevel.GetTopLevel(list) is Window window) HeadlessSettle.Settle(window);
         return issues.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "IssueRow" && ReferenceEquals(b.DataContext, row));
     }
 
@@ -102,9 +102,14 @@ public sealed class IssuesIgnoreGroupUiPerfSmokeTests
         var previousProject = state.ActiveProject;
         var previousArrangement = state.ActiveArrangement;
         var previousTab = vm.SelectedTabIndex;
+        // The repeated findings here are lyric warnings, which are hidden unless Check lyrics is on.
+        var config = services.GetRequiredService<IConfigurationService>().LoadAppConfig();
+        var previousCheckLyrics = config.CheckLyrics;
         Window? window = null;
         try
         {
+            config.CheckLyrics = true;
+            state.CheckLyrics = true;
             NarrowWidthLayout.SeedSong(state);
             services.GetRequiredService<ISelectionService>().ClearSelections();
             var track = new VocalTrack { Name = "Lead Vocals" };
@@ -127,11 +132,11 @@ public sealed class IssuesIgnoreGroupUiPerfSmokeTests
             window.Show();
             vm.SelectedTabIndex = InspectorViewModel.IssuesTabIndex;
             vm.IssuesSections.Open(IssuesSection.Findings);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             vm.FlushIssueRefresh();
-            Settle(window, vm);
+            AwaitIssuePass(window, vm);
             vm.Issues.RecomputeIssues();
-            Settle(window, vm);
+            AwaitIssuePass(window, vm);
             body(window, vm, view.GetVisualDescendants().OfType<IssuesInspectorView>().Single());
         }
         finally
@@ -141,20 +146,15 @@ public sealed class IssuesIgnoreGroupUiPerfSmokeTests
             window?.Close();
             state.ActiveProject = previousProject;
             state.ActiveArrangement = previousArrangement;
+            config.CheckLyrics = previousCheckLyrics;
+            state.CheckLyrics = previousCheckLyrics;
         }
     }
 
-    /// <summary>The pass runs off the UI thread and lands through the dispatcher: pump until it has.</summary>
-    private static void Settle(Window window, InspectorViewModel vm)
+    /// <summary>The pass runs off the UI thread and lands through the dispatcher: wait for it, then lay out.</summary>
+    private static void AwaitIssuePass(Window window, InspectorViewModel vm)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(60);
-        while (!vm.Issues.Pending.IsCompleted && DateTime.UtcNow < deadline)
-        {
-            NarrowWidthLayout.Settle(window);
-            if (!vm.Issues.Pending.IsCompleted) Thread.Sleep(5);
-        }
-
-        Assert.True(vm.Issues.Pending.IsCompleted, "the Issues tab's validation did not land in 60 s: the box was starved or the pass never finished");
-        NarrowWidthLayout.Settle(window);
+        HeadlessIssuePass.Await(vm.Issues);
+        HeadlessSettle.Settle(window);
     }
 }

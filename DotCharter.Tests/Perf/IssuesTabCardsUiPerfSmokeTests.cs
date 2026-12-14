@@ -48,7 +48,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
         await HeadlessSessionFixture.Dispatch(() => WithPane(width, height, (window, vm, issues) =>
         {
             vm.IssuesSections.Open(section);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, $"issues-{section}-{width}x{height}");
             AssertSectionFits(issues, section, $"{section} @{width}x{height}");
 
@@ -57,7 +57,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             Assert.True(rows.Extent.Height > rows.Viewport.Height + 1,
                 $"@{width}x{height}: extent {rows.Extent.Height:0.#} fits the viewport {rows.Viewport.Height:0.#}; the fixture is too small to prove the scroll");
             rows.Offset = new Vector(0, rows.Extent.Height);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.True(rows.Offset.Y > 0, "the findings list does not scroll");
             Assert.True(Math.Abs(rows.Offset.Y + rows.Viewport.Height - rows.Extent.Height) < 1, "the findings list cannot scroll to its end");
         }), CancellationToken.None);
@@ -81,7 +81,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
                     foreach (var section in Enum.GetValues<IssuesSection>())
                     {
                         vm.IssuesSections.Open(section);
-                        NarrowWidthLayout.Settle(window);
+                        HeadlessSettle.Settle(window);
                         NarrowWidthLayout.Capture(window, $"issues-{section}-{width}x370-{culture}");
                         AssertSectionFits(issues, section, $"{section} @{width}x370 {culture}");
                     }
@@ -102,7 +102,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             foreach (var section in Enum.GetValues<IssuesSection>())
             {
                 vm.IssuesSections.Open(section);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, $"issues-review-{section}");
             }
         }), CancellationToken.None);
@@ -112,14 +112,14 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
         await HeadlessSessionFixture.Dispatch(() => WithPane(530, 900, (window, vm, issues) =>
         {
             vm.IssuesSections.Open(IssuesSection.Project);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var row = Named<ItemsControl>(issues, "ArrangementDifficultyList").GetVisualDescendants().OfType<Button>()
                 .Single(b => b.DataContext is ProjectArrangementRow { IsSongWide: true });
             Assert.True(row.IsEffectivelyVisible && row.Bounds is { Width: > 1, Height: > 1 }, $"the song-wide row laid out as {row.Bounds}");
             Assert.False(string.IsNullOrEmpty(ToolTip.GetTip(row) as string), "the song-wide row has no tooltip");
 
             row.Command!.Execute(row.CommandParameter);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(IssuesSection.Findings, vm.IssuesSections.Section);
             Assert.Contains(issues.CardFor(IssuesSection.Findings), Cards(issues).ShownCards);
         }), CancellationToken.None);
@@ -129,7 +129,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
         await HeadlessSessionFixture.Dispatch(() => WithPane(530, 900, (window, vm, issues) =>
         {
             vm.IssuesSections.Open(IssuesSection.Project);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var rows = Named<ItemsControl>(issues, "ArrangementDifficultyList").GetVisualDescendants().OfType<Button>().ToList();
             Assert.True(rows.Count >= 2, "the seed has four arrangements");
             var rowTexts = rows.Select(r => r.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Bounds.Height > 0)
@@ -158,18 +158,18 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             try
             {
                 window.Show();
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(busy.Bounds.Width > 1 && clippedPart.TranslatePoint(default, pane)!.Value.X < -1, "the fixture must put a part outside the pane");
                 var passing = Misfits(pane);
                 Assert.True(passing.Count == 0, "clipped parts were judged: " + string.Join("; ", passing));
 
                 clip.ClipToBounds = false;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Contains(Misfits(pane), p => p.StartsWith("Border spans x", StringComparison.Ordinal));
 
                 clip.ClipToBounds = true;
                 clip.Margin = new Thickness(250, 0, 0, 0);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Contains(Misfits(pane), p => p.StartsWith("Border spans x 250", StringComparison.Ordinal));
             }
             finally
@@ -210,7 +210,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
                 }
 
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(section, vm.IssuesSections.Section);
                 Assert.Contains(card, cards.ShownCards);
                 Assert.True(card.Bounds is { Width: > 1, Height: > 1 }, $"{card.Name} laid out as {card.Bounds}");
@@ -232,7 +232,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
 
             row.Command!.Execute(finding);
             row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             Assert.Same(finding, vm.Issues.IssueDetail.Issue);
             Assert.Contains(Named<Control>(issues, "IssuesFixesCard"), Cards(issues).ShownCards);
@@ -249,7 +249,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             var withFix = vm.Issues.Rows.Items.ToList().FindIndex(r => r.HasFix);
             Assert.True(withFix >= 0, "the seed has no finding the fix menu can fix");
             list.ScrollIntoView(withFix);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Contains(issues.GetVisualDescendants().OfType<Button>(), b => b.Name == "IssueRowFix" && b.IsVisible
                 && ReferenceEquals(b.DataContext, vm.Issues.Rows.Items[withFix]));
         }), CancellationToken.None);
@@ -270,21 +270,21 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             AssertListIsThePage("the tab opened");
 
             vm.IssuesSections.Open(IssuesSection.Project);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal([Named<Control>(issues, "IssuesProjectCard")], cards.ShownCards);
             vm.IssuesSections.Open(IssuesSection.Findings);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             AssertListIsThePage("Findings opened again");
 
             var row = ShownRows().First();
             row.Command!.Execute(row.CommandParameter);
             row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal([Named<Control>(issues, "IssuesFixesCard")], cards.ShownCards);
             Assert.Equal(IssuesSection.Findings, vm.IssuesSections.Section);
 
             cards.Pager.Buttons.Single(b => AutomationProperties.GetName(b) == ColumnFlowPanel.GetTitle(list)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             AssertListIsThePage("the Findings page picked");
 
             List<Button> ShownRows() => [.. issues.GetVisualDescendants().OfType<Button>()
@@ -312,7 +312,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             vm.Issues.IssueGroups.Add(new InspectorIssueGroup(ArrangementIssueSeverity.Warning, many));
             vm.Issues.IssueCount = many.Count;
             vm.IssuesSections.Open(IssuesSection.Findings);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(300, vm.Issues.Rows.Items.Count);
 
             var list = Named<ItemsControl>(issues, "IssueGroupList");
@@ -326,19 +326,19 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             Assert.True(rows.Viewport.Height > 1 && rows.Extent.Height > rows.Viewport.Height * 4,
                 $"extent {rows.Extent.Height:0.#} over viewport {rows.Viewport.Height:0.#}: the list did not take a bounded height");
             list.ScrollIntoView(299);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Contains(issues.GetVisualDescendants().OfType<Button>(), b => b.Name == "IssueRow" && b.IsEffectivelyVisible
                 && ReferenceEquals(b.DataContext, vm.Issues.Rows.Items[299]));
             Assert.True(list.GetRealizedContainers().Count() < 40, "scrolling to the end realized the whole list");
 
             list.ScrollIntoView(0);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var first = issues.GetVisualDescendants().OfType<Button>()
                 .First(b => b.Name == "IssueRow" && ReferenceEquals(b.DataContext, vm.Issues.Rows.Items[0]));
             Assert.True(first.Focus(NavigationMethod.Tab), "the first finding row would not take keyboard focus");
             window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
             window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var next = window.FocusManager?.GetFocusedElement() as Control;
             Assert.True(next is { DataContext: IssueListRow row } && !ReferenceEquals(row, vm.Issues.Rows.Items[0]),
                 $"Tab from the first row went to {next?.GetType().Name} '{next?.Name}', not the next finding");
@@ -354,7 +354,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             var idle = chrome.BorderBrush?.ToString();
 
             Assert.True(row.Focus(NavigationMethod.Tab), "the finding row would not take keyboard focus");
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             Assert.True(row.IsFocused);
             Assert.NotEqual(idle, chrome.BorderBrush?.ToString());
@@ -378,9 +378,9 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             arrangement.Levels.Add(new ChartLevel { DifficultyIndex = arrangement.Levels.Count });
             vm.Issues.Rows.Rebuild(vm.Issues.IssueGroups, arrangement, vm.ProjectState.Beats);
             vm.IssuesSections.Open(IssuesSection.Findings);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Named<Button>(issues, "IssuesAutoFix").Command!.Execute(null); // what a click runs (a raised Click event runs no command)
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, $"issues-autofix-ask-{width}-{culture}");
 
             var ask = Named<Control>(issues, "AutoFixConfirmRow");
@@ -391,7 +391,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             AssertSectionFits(issues, IssuesSection.Findings, $"auto-fix ask @{width} {culture}");
 
             Named<Button>(issues, "ConfirmNo").Command!.Execute(null); // what a click runs (a raised Click event runs no command)
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.False(ask.IsVisible);
         })), CancellationToken.None);
 
@@ -405,7 +405,7 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
         {
             var stampFont = issues.GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("ColumnFlowStamp")).FontFamily;
             vm.IssuesSections.Open(IssuesSection.Project);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             foreach (var name in new[] { "ExportCheckTitle" })
                 Assert.NotEqual(stampFont, Named<TextBlock>(issues, name).FontFamily);
 
@@ -416,16 +416,16 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
                 Assert.True(Named<Button>(issues, name).Bounds is { Width: > 1, Height: > 1 }, $"{name} has no size");
 
             vm.IssuesSections.Open(IssuesSection.Findings);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var row = issues.GetVisualDescendants().OfType<Button>().First(b => b.Name == "IssueRow" && b.IsEffectivelyVisible);
             row.Command!.Execute(row.CommandParameter);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var status = Named<TextBlock>(issues, "IssueDetailStatus");
             Assert.True(status.IsEffectivelyVisible && !string.IsNullOrEmpty(status.Text), "the Fixes card has no status line");
             var about = Named<Button>(issues, "IssueRuleInfoButton");
             var flyout = Assert.IsAssignableFrom<Flyout>(about.Flyout);
             flyout.ShowAt(about);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var info = Assert.IsAssignableFrom<Control>(flyout.Content);
             Assert.True(info.Bounds is { Width: > 1, Height: > 1 }, $"the offline Explain laid out as {info.Bounds}");
             Assert.False(string.IsNullOrEmpty(vm.Issues.IssueSuggestion));
@@ -609,11 +609,11 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
             window = NarrowWidthLayout.NewWindow(width, height, view);
             window.Show();
             vm.SelectedTabIndex = InspectorViewModel.IssuesTabIndex;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             SettleProjectCheck(window, vm.ExportReadiness);
             SettleIssuesPass(window, vm);
             SeedContent(vm);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             body(window, vm, view.GetVisualDescendants().OfType<IssuesInspectorView>().Single());
         }
         finally
@@ -636,12 +636,12 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
         var deadline = DateTime.UtcNow.AddSeconds(60);
         while (!ProjectCheckLanded(readiness) && DateTime.UtcNow < deadline)
         {
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             if (!ProjectCheckLanded(readiness)) Thread.Sleep(5);
         }
 
         Assert.True(ProjectCheckLanded(readiness), "the whole-project check did not land in 60 s: the box was starved or the check never finished");
-        NarrowWidthLayout.Settle(window);
+        HeadlessSettle.Settle(window);
     }
 
     /// <summary>
@@ -657,12 +657,12 @@ public sealed class IssuesTabCardsUiPerfSmokeTests
         var deadline = DateTime.UtcNow.AddSeconds(60);
         while (!IssuesPassLanded(vm) && DateTime.UtcNow < deadline)
         {
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             if (!IssuesPassLanded(vm)) Thread.Sleep(5);
         }
 
         Assert.True(IssuesPassLanded(vm), "the Issues tab's validation did not land in 60 s: the box was starved or the pass never finished");
-        NarrowWidthLayout.Settle(window);
+        HeadlessSettle.Settle(window);
     }
 
     private static bool IssuesPassLanded(InspectorViewModel vm) => vm.Issues.Pending.IsCompleted;

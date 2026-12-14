@@ -1,4 +1,3 @@
-using DotCharter.Services.Editing.Validation.Rules;
 using DotCharter.Services.Export.Validation;
 
 namespace DotCharter.Services.Editing.Quality;
@@ -37,9 +36,22 @@ public sealed class ChartQualityReporter(IArrangementValidationService rules)
     /// <summary>How far apart two checks may place the same fault and still be one finding.</summary>
     private const double SameTimeMs = 1.0;
 
+    // The song audio's length a caller bound with WithAudioLength, used when Build is given none.
+    private double? _audioLengthMs;
+
+    /// <summary>
+    ///     This reporter's checks with the song audio's length bound in, for callers that hand the reporter on (a proposal
+    ///     step looks its finding up in the report later). Without it the after-song-end check cannot run and D05 says so.
+    /// </summary>
+    /// <summary>The arrangement rules this reporter runs, for a caller that fixes what they find (Fix chart's finding pass).</summary>
+    public IArrangementValidationService Rules => rules;
+
+    public ChartQualityReporter WithAudioLength(double audioLengthMs) => new(rules) { _audioLengthMs = audioLengthMs };
+
     public ChartQualityReport Build(ChartProject project, double? audioLengthMs = null)
     {
         ArgumentNullException.ThrowIfNull(project);
+        audioLengthMs ??= _audioLengthMs;
         var findings = new List<QualityFinding>();
         var exportFindings = new ChartExportValidator().Validate(project);
         var merged = new bool[exportFindings.Count];
@@ -100,9 +112,10 @@ public sealed class ChartQualityReporter(IArrangementValidationService rules)
         return new ChartQualityReport(sorted, summaries);
     }
 
-    /// <summary>Lyrics belong to the project, so their style findings are listed once, under no arrangement.</summary>
-    private static IEnumerable<QualityFinding> LyricFindings(ChartProject project) =>
-        LyricStyleRule.CheckAll(project, project.Beats).Select(issue => new QualityFinding(QualityChecks.ChartRules,
+    /// <summary>Lyrics belong to the project, so their style findings are listed once, under no arrangement.
+    /// They come through the rules service, which leaves the warnings out while Check lyrics is off.</summary>
+    private IEnumerable<QualityFinding> LyricFindings(ChartProject project) =>
+        rules.ValidateLyrics(project, project.Beats).Select(issue => new QualityFinding(QualityChecks.ChartRules,
             Severity(issue), issue.Code, null, null, issue.TimeMs, null, issue, null));
 
     private static int SameFaultIndex(IReadOnlyList<ExportValidationFinding> exports, bool[] merged, string arrangementName,

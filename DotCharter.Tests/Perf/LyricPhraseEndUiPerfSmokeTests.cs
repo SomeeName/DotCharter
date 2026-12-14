@@ -33,7 +33,7 @@ public sealed class LyricPhraseEndUiPerfSmokeTests
             var starts = new[] { first.Position, second.Position, last.Position, otherPhrase.Position };
             var ends = (first.EndPosition, second.EndPosition, last.EndPosition, otherPhrase.EndPosition);
             var before = rig.History.GetUndoSteps().Count;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, "733-inspector-before-repair");
             var button = NarrowWidthLayout.Named<Button>(view, "LyricsCloseGaps");
             Assert.True(button.Bounds is { Width: > 0, Height: > 0 });
@@ -47,7 +47,7 @@ public sealed class LyricPhraseEndUiPerfSmokeTests
             Assert.Equal(last.Position - gap, second.EndPosition);
             Assert.Equal((ends.Item3, ends.Item4), (last.EndPosition, otherPhrase.EndPosition));
             Assert.Equal(before + 1, rig.History.GetUndoSteps().Count);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, "733-inspector-after");
             rig.History.Undo();
             Assert.Equal(ends, (first.EndPosition, second.EndPosition, last.EndPosition, otherPhrase.EndPosition));
@@ -65,14 +65,14 @@ public sealed class LyricPhraseEndUiPerfSmokeTests
             NarrowWidthLayout.Capture(window, "624-before");
 
             checkbox.IsChecked = false;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             Assert.Single(rig.Track.Phrases);
             Assert.Equal(["e", "Sa"], rig.First.Lyrics.Select(l => l.Text));
             Assert.False(checkbox.IsChecked);
             NarrowWidthLayout.Capture(window, "624-after");
             rig.History.Undo();
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(2, rig.Track.Phrases.Count);
             Assert.True(checkbox.IsChecked);
         }), CancellationToken.None);
@@ -94,13 +94,13 @@ public sealed class LyricPhraseEndUiPerfSmokeTests
             foreach (var key in "x-ray")
             {
                 window.KeyTextInput(key.ToString());
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Equal(2, rig.Track.Phrases.Count);
                 Assert.Equal("e", lyric.Text);
             }
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             Assert.Equal("x-ray", lyric.Text);
             Assert.False(lyric.IsWordPart);
@@ -109,10 +109,10 @@ public sealed class LyricPhraseEndUiPerfSmokeTests
 
             box.SelectAll();
             window.KeyTextInput("hel-");
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(2, rig.Track.Phrases.Count);
             NarrowWidthLayout.Named<Button>(view, "LyricsSelectedDelete").Focus();
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             Assert.Equal("hel", lyric.Text);
             Assert.True(lyric.IsWordPart);
@@ -137,12 +137,12 @@ public sealed class LyricPhraseEndUiPerfSmokeTests
             box.Focus();
             box.SelectAll();
             window.KeyTextInput("hey");
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal("e", lyric.Text);
             var before = rig.History.GetUndoSteps().Count;
 
             rig.Editor.CommitPendingEdits();
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             Assert.True(box.IsFocused);
             Assert.Equal("hey", lyric.Text);
@@ -150,7 +150,7 @@ public sealed class LyricPhraseEndUiPerfSmokeTests
             Assert.Equal(before + 1, rig.History.GetUndoSteps().Count);
             var node = rig.History.CurrentNodeId;
             NarrowWidthLayout.Named<Button>(view, "LyricsSelectedDelete").Focus();
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(node, rig.History.CurrentNodeId);
             rig.History.Undo();
             Assert.Equal("e", lyric.Text);
@@ -210,7 +210,7 @@ public sealed class LyricPhraseEndUiPerfSmokeTests
         window.Show();
         try
         {
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             body(new Rig(services.GetRequiredService<IHistoryService>(), services.GetRequiredService<ILocalizationService>(),
                 editor, track, first), window, view);
         }

@@ -156,7 +156,7 @@ public sealed class RscpChartSerializerRoundtripTests : IDisposable
         doc.Save(path);
         Assert.Equal("1", ser.Load(path).Chart.Version);
         project.Chart.Version = "7";
-        Assert.Equal("7", DotCharter.Core.Utilities.ChartProjectCloner.Clone(project).Chart.Version);
+        Assert.Equal("7", DotCharter.Core.Charts.ChartProjectCloner.Clone(project).Chart.Version);
     }
 
     /// <summary>The forward-compatibility half of the v3 stability contract

@@ -111,22 +111,22 @@ public sealed partial class ToneDesignerViewModelTests
     }
 
     [Fact]
-    public void ASlotEdit_IsRecordedAtOnce_AndUndoRestoresTheRowAndTheArrangement()
+    public void ATick_IsRecordedAtOnce_AndUndoRestoresTheMarkAndTheArrangement()
     {
         var (project, harness, vm) = OpenWithClean();
-        var lead = project.Arrangements[0];
-        var row = vm.Arrangements.First(r => ReferenceEquals(r.Arrangement, lead));
+        var bass = project.Arrangements[1];
+        ToneDesignerToneMark Clean() => vm.Arrangements.First(r => ReferenceEquals(r.Arrangement, bass)).Tones.Single(m => m.Key == "clean");
 
-        row.ToneC = "solo";
-        Assert.Equal("solo", lead.ToneC);   // not only on close
+        Clean().IsTicked = true;
+        Assert.Equal(["clean"], bass.ToneNames);   // not only on close
 
         vm.UndoCommand.Execute(null);
-        Assert.Equal("", lead.ToneC);
-        Assert.Equal("", vm.Arrangements.First(r => ReferenceEquals(r.Arrangement, lead)).ToneC);
+        Assert.Empty(bass.ToneNames);
+        Assert.False(Clean().IsTicked);
 
         vm.RedoCommand.Execute(null);
-        Assert.Equal("solo", lead.ToneC);
-        Assert.Equal("solo", vm.Arrangements.First(r => ReferenceEquals(r.Arrangement, lead)).ToneC);
+        Assert.Equal(["clean"], bass.ToneNames);
+        Assert.True(Clean().IsTicked);
         Assert.Single(harness.History.GetUndoSteps());
     }
 
@@ -148,7 +148,7 @@ public sealed partial class ToneDesignerViewModelTests
         Assert.Equal("clean", project.ToneDefinitions[0].Key);
         Assert.Equal("clean", lead.ToneBase);
         Assert.Equal("clean", vm.ProjectTones[0].Key);
-        Assert.Equal("clean", vm.Arrangements.First(r => ReferenceEquals(r.Arrangement, lead)).ToneBase);
+        Assert.True(vm.Arrangements.First(r => ReferenceEquals(r.Arrangement, lead)).Tones.Single(m => m.Key == "clean").IsDefault);
 
         vm.RedoCommand.Execute(null);
         Assert.Equal("clean_v2", vm.ProjectTones[0].Key);
@@ -160,26 +160,27 @@ public sealed partial class ToneDesignerViewModelTests
     {
         var (project, harness, vm) = OpenWithClean();
         var lead = project.Arrangements[0];
-        var start = (project.ToneDefinitions[0].Json, lead.ToneC, project.ToneDefinitions.Count);
+        string Ticked() => string.Join(",", lead.ToneNames);
+        var start = (project.ToneDefinitions[0].Json, Ticked(), project.ToneDefinitions.Count);
 
         vm.Editor.EditName = "Renamed";
         vm.EndEditGesture();
         vm.AddToneCommand.Execute(null);
-        vm.Arrangements.First(r => ReferenceEquals(r.Arrangement, lead)).ToneC = "solo";
+        vm.Arrangements.First(r => ReferenceEquals(r.Arrangement, lead)).Tones.Single(m => m.Key == vm.SelectedTone!.Key).IsTicked = true;
         vm.EndEditGesture();
         vm.DeleteToneCommand.Execute(null);
         var steps = harness.History.GetUndoSteps().Count;
-        var end = (project.ToneDefinitions.Select(d => d.Json + d.Key).ToList(), lead.ToneC);
+        var end = (project.ToneDefinitions.Select(d => d.Json + d.Key).ToList(), Ticked());
 
         for (var i = 0; i < steps; i++) vm.UndoCommand.Execute(null);
-        Assert.Equal(start, (project.ToneDefinitions[0].Json, lead.ToneC, project.ToneDefinitions.Count));
+        Assert.Equal(start, (project.ToneDefinitions[0].Json, Ticked(), project.ToneDefinitions.Count));
         Assert.Equal(["clean"], vm.ProjectTones.Select(t => t.Key));
 
         for (var i = 0; i < steps; i++) vm.RedoCommand.Execute(null);
         Assert.Equal(end.Item1.Count, project.ToneDefinitions.Count);
         Assert.Equal(end.Item1.Select(x => x.Length), project.ToneDefinitions.Select(d => (d.Json + d.Key).Length));
         Assert.Equal(end.Item1, project.ToneDefinitions.Select(d => d.Json + d.Key));
-        Assert.Equal(end.Item2, lead.ToneC);
+        Assert.Equal(end.Item2, Ticked());
         Assert.Equal(project.ToneDefinitions.Select(d => d.Key), vm.ProjectTones.Select(t => t.Key));
     }
 

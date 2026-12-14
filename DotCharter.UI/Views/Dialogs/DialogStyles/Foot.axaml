@@ -1,6 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-
+
 
     <!-- ─── THE BUTTON LADDER, in the footer's two action slots.
          Fire orders actions ghost > quiet > primary and gives ONLY the primary
@@ -22,7 +22,7 @@
          a dialog view is built before it is parented under the host whose
          Styles hold these). A theme ranks BELOW every style, so the
          descendant rules in this grammar (`Border.DlgStrip TextBlock`,
-         `Border.DlgSection Grid.DlgRow:nth-last-child(1)`, …) beat a family
+         `Border.DlgSection > StackPanel > Grid.DlgRow:nth-last-child(1)`, …) beat a family
          rule whatever their order: each was checked to be the one that won
          before as well. The `SelectableTextBlock` halves stay styles: only
          SelectableTextBlocks carry them. UI/StyleIncludeScopeTests. -->

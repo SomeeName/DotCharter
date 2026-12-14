@@ -3,6 +3,7 @@ using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Parsing.Rscp;
 using DotCharter.Tests.Services.State.Linking;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.HandShapes;
 
@@ -29,7 +30,7 @@ public sealed class HeldNoteGripsTests
         session.History.LinksPropagated += reports.AddRange;
         foreach (var shape in runs[1]) chart.Selection.SelectedHandShapes.Add(shape);
 
-        var result = HeldNoteGrips.Apply(chart.Track, session.Config, session.History);
+        var result = HeldNoteGrips.Apply(FixedChordNamingPolicy.Default, chart.Track, session.History);
 
         Assert.Equal((5, 5, 0), result);
         var firsts = chart.Level.HandShapes.Where(h => h.Position == new FractionalPosition(12) ||
@@ -47,7 +48,7 @@ public sealed class HeldNoteGripsTests
             Assert.Equal(new FractionalPosition(12), report.Source.Position);
             Assert.Equal(2, report.Targets.Count);
         }
-        Assert.Equal((0, 5, 0), HeldNoteGrips.Apply(chart.Track, session.Config, session.History));
+        Assert.Equal((0, 5, 0), HeldNoteGrips.Apply(FixedChordNamingPolicy.Default, chart.Track, session.History));
         session.History.Undo();
         Assert.All(firsts, h => Assert.Null(h.GhostMask));
     }
@@ -153,15 +154,18 @@ public sealed class HeldNoteGripsTests
     }
 
     [Theory]
-    [InlineData("gap", "xxxx6x")]
+    [InlineData("gap", "xx7x6x")]
+    [InlineData("eighth gap", "xx7x6x")]
     [InlineData("minimum spacing", "xx7x6x")]
+    [InlineData("note in gap", "xxxx6x")]
+    [InlineData("chord in gap", "xxxx6x")]
     [InlineData("overlap", "xxxx6x")]
     [InlineData("unselected", "xxxx6x")]
-    [InlineData("open", "xxxx6x")]
+    [InlineData("open", "x07x6x")]
     [InlineData("muted note", "xxxx6x")]
     [InlineData("muted chord", "xxxx6x")]
     [InlineData("mute marker", "xxxx6x")]
-    public void HeldFretsCarryOnlyAcrossTouchingSelectedShapesWithoutAReset(string reset, string expected)
+    public void HeldFretsCarryAcrossSelectedShapesUnlessASoundStartsBetweenThem(string reset, string expected)
     {
         var chart = new Fixture();
         var first = chart.Shape(0, 1);
@@ -174,10 +178,49 @@ public sealed class HeldNoteGripsTests
         if (reset == "muted chord") chart.Chord(new(1), (3, 5)).ChordNotes[0].Mute = MuteType.Full;
         if (reset == "mute marker") chart.Level.FretHandMutes.Add(new FretHandMute(new(1)));
         if (reset == "minimum spacing") first.EndPosition -= new FractionalPosition(new Fraction(1, 16));
-        if (reset == "gap") first.EndPosition -= new FractionalPosition(new Fraction(1, 4));
+        if (reset is "gap" or "note in gap" or "chord in gap") first.EndPosition -= new FractionalPosition(new Fraction(1, 4));
+        if (reset == "eighth gap") first.EndPosition -= new FractionalPosition(new Fraction(1, 8));
+        if (reset == "note in gap") chart.Note(new(0, new Fraction(7, 8)), 3, 5);
+        if (reset == "chord in gap") chart.Chord(new(0, new Fraction(7, 8)), (3, 5), (4, 7));
         if (reset == "overlap") first.EndPosition += new FractionalPosition(new Fraction(1, 4));
         chart.Apply(reset == "unselected" ? [first, last] : [first, middle, last]);
         Assert.Equal(expected, chart.Frets(last));
+    }
+
+    [Fact]
+    public void AnUnselectedShapeBetweenTwoSelectedShapesStillBreaksTheRun()
+    {
+        var chart = new Fixture();
+        var first = chart.Shape(0, 1);
+        chart.Shape(1, 2);
+        var last = chart.Shape(3, 4);
+        chart.Note(new(0), 2, 7);
+        chart.Note(new(3), 4, 6);
+
+        chart.Apply([first, last]);
+
+        Assert.Equal("xxxx6x", chart.Frets(last));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 2, "2 selected shapes unchanged: no held notes carry into them, or they already match them")]
+    [InlineData(0, 0, 1, "1 selected shape unchanged: no held notes carry into it, or it already matches them")]
+    [InlineData(2, 0, 2, "2 shapes changed")]
+    [InlineData(1, 1, 3, "1 of 3 shapes set; 1 has two frets on one string")]
+    public void TheStatusLineSaysWhyNothingChanged(int changed, int conflicts, int selected, string expected) =>
+        Assert.Equal(expected, DotCharter.Presentation.CommandResultText.Format(HeldNoteGrips.Status((changed, selected, conflicts)), FakeLocalization.English()));
+
+    [Fact]
+    public void ARerunOfAnUnchangedRunReportsWhyNothingChanged()
+    {
+        var chart = new Fixture();
+        var run = chart.AddRun(0);
+        chart.Apply(run);
+
+        var result = chart.Apply(run);
+
+        Assert.Equal((0, 5, 0), result);
+        Assert.StartsWith("5 selected shapes unchanged", DotCharter.Presentation.CommandResultText.Format(HeldNoteGrips.Status(result), FakeLocalization.English()));
     }
 
     [Fact]
@@ -199,9 +242,10 @@ public sealed class HeldNoteGripsTests
     }
 
     [Theory]
-    [InlineData(false, "x075xx")]
-    [InlineData(true, "xx75xx")]
-    public void MidShapeResetKeepsPlayedFretsInTheGripButClearsCarry(bool muted, string expected)
+    [InlineData(false, "x075x8", 0b101010, "x07568", 0b101110)]
+    [InlineData(true, "xx75xx", 0b01000, "xxx56x", 0b01000)]
+    public void AMidShapeMuteClearsCarryButAnOpenStringKeepsIt(bool muted, string expected, int mask,
+        string lastFrets, int lastMask)
     {
         var chart = new Fixture();
         var first = chart.Shape(0, 1);
@@ -218,9 +262,89 @@ public sealed class HeldNoteGripsTests
         chart.Apply([first, middle, last]);
 
         Assert.Equal(expected, chart.Frets(middle));
-        Assert.Equal(muted ? 0b01000 : 0b01010, chart.Mask(middle));
-        Assert.Equal("xxx56x", chart.Frets(last));
-        Assert.Equal(1 << 3, chart.Mask(last));
+        Assert.Equal(mask, chart.Mask(middle));
+        Assert.Equal(lastFrets, chart.Frets(last));
+        Assert.Equal(lastMask, chart.Mask(last));
+    }
+
+    // An arpeggio over one grip: D3 hammered, open G, B1, then a new bar opens on the open B.
+    // The hand still holds D3 and the open G still rings, so both belong to the new grip.
+    [Fact]
+    public void AnOpenStringPickDoesNotReleaseTheFrettedNotesOrTheRingingOpenStrings()
+    {
+        var chart = new Fixture();
+        var first = chart.Shape(0, 2);
+        var second = chart.Shape(2, 3);
+        chart.Note(new(0), 2, 3);
+        chart.Note(new(0, new Fraction(1, 2)), 3, 0);
+        chart.Note(new(1), 4, 1);
+        chart.Note(new(2), 4, 0);
+
+        chart.Apply([first, second]);
+
+        Assert.Equal("xx301x", chart.Frets(first));
+        Assert.Equal("xx300x", chart.Frets(second));
+        Assert.Equal(0b01100, chart.Mask(second));
+    }
+
+    [Theory]
+    [InlineData(5, "xx5x1x")]
+    [InlineData(0, "xx0x1x")]
+    public void StrikingAHeldStringAtAnotherFretReleasesTheOldFret(int fret, string expected)
+    {
+        var chart = new Fixture();
+        var first = chart.Shape(0, 1);
+        var second = chart.Shape(1, 2);
+        chart.Note(new(0), 2, 3);
+        chart.Note(new(0, new Fraction(1, 2)), 4, 1);
+        chart.Note(new(1), 2, fret);
+
+        chart.Apply([first, second]);
+
+        Assert.Equal(expected, chart.Frets(second));
+    }
+
+    [Theory]
+    [InlineData(true, "xxxx1x")]
+    [InlineData(false, "xx301x")]
+    public void AFretHandMuteReleasesHeldFretsAndRingingOpenStrings(bool muted, string expected)
+    {
+        var chart = new Fixture();
+        var first = chart.Shape(0, 1);
+        var second = chart.Shape(1, 2);
+        chart.Note(new(0), 2, 3);
+        chart.Note(new(0, new Fraction(1, 2)), 3, 0);
+        if (muted) chart.Level.FretHandMutes.Add(new FretHandMute(new(1)));
+        chart.Note(new(1, new Fraction(1, 2)), 4, 1);
+
+        chart.Apply([first, second]);
+
+        Assert.Equal(expected, chart.Frets(second));
+    }
+
+    [Theory]
+    [InlineData("anchor moves away", 6, "xxx06x")]
+    [InlineData("anchor stays", 4, "xx304x")]
+    [InlineData("five frets away", 8, "xxx08x")]
+    [InlineData("four frets away", 7, "xx307x")]
+    public void AHeldFretOutOfTheNewHandsReachIsReleased(string move, int fret, string expected)
+    {
+        var chart = new Fixture();
+        var first = chart.Shape(0, 1);
+        var second = chart.Shape(1, 2);
+        if (move.StartsWith("anchor", StringComparison.Ordinal))
+        {
+            chart.Level.Anchors.Add(new FretAnchor(new(0), 1));
+            chart.Level.Anchors.Add(new FretAnchor(new(1), move == "anchor moves away" ? 5 : 1));
+        }
+
+        chart.Note(new(0), 2, 3);
+        chart.Note(new(0, new Fraction(1, 2)), 3, 0);
+        chart.Note(new(1), 4, fret);
+
+        chart.Apply([first, second]);
+
+        Assert.Equal(expected, chart.Frets(second));
     }
 
     [Fact]
@@ -274,7 +398,7 @@ public sealed class HeldNoteGripsTests
         {
             Selection.SelectedHandShapes.Clear();
             foreach (var shape in shapes) Selection.SelectedHandShapes.Add(shape);
-            return HeldNoteGrips.Apply(Track, new AppConfig(), History);
+            return HeldNoteGrips.Apply(FixedChordNamingPolicy.Default, Track, History);
         }
 
         public HandShape[] AddRun(int at)

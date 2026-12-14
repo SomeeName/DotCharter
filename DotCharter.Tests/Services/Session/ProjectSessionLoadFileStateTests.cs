@@ -8,6 +8,7 @@ using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Session;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Session;
 
@@ -108,7 +109,7 @@ public sealed class ProjectSessionLoadFileStateTests : IDisposable
             var history = new HistoryService(logger);
             var editor = new ChartEditorViewModel(
                 State, transport, history, selection,
-                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(State, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
             var previous = new ChartProject { AudioFileName = "previous-song.wav" };
             previous.Arrangements.Add(new Arrangement { Name = "Lead Guitar" });

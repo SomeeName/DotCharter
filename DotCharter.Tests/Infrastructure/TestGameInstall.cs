@@ -28,6 +28,8 @@ internal static class TestGameInstall
     [ModuleInitializer]
     internal static void Install()
     {
+        // Module initializers run before Main, in no set order: isolate first.
+        TestProcessIsolation.Apply();
         GameInstall.BackgroundLoadDisabled = true;
         GameInstall.Use(Reader);
     }

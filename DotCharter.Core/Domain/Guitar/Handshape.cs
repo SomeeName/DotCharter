@@ -1,6 +1,6 @@
 ﻿using DotCharter.Core.Domain.Events;
 using DotCharter.Core.Domain.Primitives;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Timing;
 
 namespace DotCharter.Core.Domain.Guitar;
 
@@ -23,7 +23,8 @@ public class HandShape : ITimedElement
 
     /// <summary>
     ///     True when a sound at <paramref name="position" /> is played INSIDE this
-    ///     hand shape. Start is inclusive, <see cref="EndPosition" /> is EXCLUSIVE.
+    ///     hand shape. Start is inclusive, <see cref="EndPosition" /> is EXCLUSIVE, so a zero-length
+    ///     shape covers nothing (the hand-shape coverage index answers the same).
     ///     <para>
     ///         Exclusive because shapes ABUT: the per-chord shapes every tab importer
     ///         emits park one shape's end exactly on the next one's start, so a

@@ -27,7 +27,7 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
     private readonly ProjectState _projectState;
     private readonly ChartEditorViewModel _chartEditor;
     private readonly IArrangementValidationService _validationService;
-    private readonly IChartMaintenanceService _chartMaintenance;
+    private readonly IChartGenerationMaintenance _chartMaintenance;
     private readonly ExportReadinessViewModel _exportReadiness;
     private readonly ILocalizationService _localization;
     private IInspectorIssuesHost? _host;
@@ -72,6 +72,9 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
     /// <summary>Also list the issues on easier difficulty levels than the hardest.</summary>
     [ObservableProperty] private bool _showEasierLevelIssues;
 
+    /// <summary>Why the next Ignore is intended: typed on the finding's detail, saved with the ignore, then cleared. Optional.</summary>
+    [ObservableProperty] private string _ignoreReason = "";
+
     /// <summary>Issues on easier levels other than the one on screen; the toggle hides or shows them.</summary>
     [ObservableProperty] private int _easierLevelIssueCount;
 
@@ -81,11 +84,40 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
     /// <summary>Findings of the last pass the charter ignored: out of the count and, unless shown, the list.</summary>
     [ObservableProperty] private int _ignoredIssueCount;
 
+    /// <summary>The v3 Issues area over this tab and the whole-project check, built when first shown.</summary>
+    public IssuesV3ViewModel V3 => _v3 ??= new(this, _exportReadiness, _projectState, _localization);
+
+    private IssuesV3ViewModel? _v3;
+
+    private bool _tabShown;
+    private bool _v2LayoutShown;
+
+    /// <summary>The Issues tab opened or closed (<see cref="InspectorTabActivation" />).</summary>
+    internal void ShowTab(bool shown)
+    {
+        _tabShown = shown;
+        ShowV3();
+    }
+
+    /// <summary>The dock's layout changed between Classic and a v2 layout (<see cref="InspectorSoundV2Panel" />).</summary>
+    internal void ShowV2Layout(bool shown)
+    {
+        _v2LayoutShown = shown;
+        ShowV3();
+    }
+
+    // builds the area the first time it shows, not to hide it
+    private void ShowV3()
+    {
+        if (_tabShown && _v2LayoutShown) V3.IsShown = true;
+        else _v3?.IsShown = false;
+    }
+
     public InspectorIssuesViewModel(
         ProjectState projectState,
         ChartEditorViewModel chartEditor,
         IArrangementValidationService validationService,
-        IChartMaintenanceService chartMaintenance,
+        IChartGenerationMaintenance chartMaintenance,
         ExportReadinessViewModel exportReadiness,
         IHistoryService historyService,
         ILocalizationService localization,
@@ -103,7 +135,7 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
         _history = historyService;
         WeakLanguageSubscription.Subscribe(localization, this, static vm => vm.OnLanguageChanged());
         // the fix menu for the finding last jumped to (E04 / I46).
-        IssueFix = new IssueFixViewModel(historyService, localization);
+        IssueFix = new IssueFixViewModel(historyService, localization, chartEditor.ChordNaming);
         // the finding the Fixes card shows.
         IssueDetail = new IssueDetailViewModel();
         AutoFixConfirm = new InspectorPendingAction().ClearOn(projectState, historyService);
@@ -114,7 +146,7 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
             new RelayCommand<ArrangementIssue?>(IgnoreAllLike),
             new RelayCommand<ArrangementIssue?>(StopIgnoring),
             new RelayCommand<ArrangementIssue?>(StopIgnoringAllLike));
-        Rows = new InspectorIssueRows(localization, JumpToIssueCommand, FixIssueCommand, () => _projectState.ActiveProject, Ignore);
+        Rows = new InspectorIssueRows(localization, chartEditor.ChordNaming, JumpToIssueCommand, FixIssueCommand, () => _projectState.ActiveProject, Ignore);
         IssueGroups.CollectionChanged += (_, _) => Rows.Rebuild(IssueGroups, _projectState.ActiveArrangement, _projectState.Beats);
         IssueDetail.PropertyChanged += (_, _) =>
         {
@@ -221,7 +253,7 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
     /// <summary>
     ///     One-click "fix the mechanical ones" from the Issues tab: runs the
     ///     safe structural auto-fix pipeline (one undoable snapshot, see
-    ///     ChartMaintenanceService.AutoFixChart) and re-validates, so the list
+    ///     ChartGenerationMaintenance.AutoFixChart) and re-validates, so the list
     ///     that remains is the genuine chart-review work.
     /// </summary>
     /// <remarks>Design D asks first ("Auto-fix 14 visible arrangement findings?", <see cref="AutoFixConfirm" />); Confirm runs it.</remarks>
@@ -237,8 +269,16 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
 
     private void RunAutoFix()
     {
-        _chartMaintenance.AutoFixChart();
+        _projectState.Show(_chartMaintenance.AutoFixChart(), _localization);
         RecomputeIssues();
+    }
+
+    /// <summary>Puts a finding on the detail and its fix menu without moving the editor (the v3 list's first line).</summary>
+    internal void Offer(ArrangementIssue issue)
+    {
+        IssueFix.Offer(issue, _projectState.ActiveArrangement, LevelOwning(_projectState.ActiveArrangement, issue), _projectState.Beats,
+            _projectState.ActiveProject);
+        IssueDetail.Offer(issue);
     }
 
     [RelayCommand]
@@ -379,6 +419,7 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
         _listed = [];
         _ignored = [];
         IgnoredIssueCount = 0;
+        DlcBuilderIgnored = [];
         Items.ResetWith([]);
         IssueCount = 0;
         IssueFix.Offer(null, null, null);
@@ -442,7 +483,7 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
         IReadOnlyList<ArrangementIssue> issues = [];
         var check = snapshot.CheckIssues(copy =>
         {
-            var lyrics = LyricStyleRule.CheckAll(copy, beats);
+            var lyrics = _validationService.ValidateLyrics(copy, beats);
             if (arrangementIndex < 0) return issues = lyrics;
             var arrangement = copy.Arrangements[arrangementIndex];
             // The project too: the tone BODIES a tone change needs live there, not on
@@ -505,6 +546,7 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
         _listed = results;
         _ignored = new HashSet<ArrangementIssue>(ignored, ReferenceEqualityComparer.Instance);
         IgnoredIssueCount = ignored.Count;
+        DlcBuilderIgnored = DlcBuilderAlsoChecks.Among(ignored);
         results = shown;
         // One Reset, not Clear + N Adds:
         // this runs on the 150 ms debounce after every edit and the list is
@@ -553,6 +595,7 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
     {
         if (_disposed) return;
         OnPropertyChanged(nameof(ShowIgnoredLabel));
+        OnPropertyChanged(nameof(DlcBuilderIgnoredText));
         RebuildIssueGroups();
     }
 
@@ -594,6 +637,38 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
     /// <summary>"Show ignored (75)".</summary>
     public string ShowIgnoredLabel => _localization.Format("Inspector_Issues_ShowIgnored", IgnoredIssueCount);
 
+    /// <summary>
+    ///     The ignored findings DLC Builder still reports (<see cref="DlcBuilderAlsoChecks" />), per code: ignoring
+    ///     them here does not stop DLC Builder, so export readiness warns about them.
+    /// </summary>
+    public IReadOnlyList<(string Code, int Count)> DlcBuilderIgnored
+    {
+        get;
+        private set
+        {
+            if (field.SequenceEqual(value)) return;
+            field = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasDlcBuilderIgnored));
+            OnPropertyChanged(nameof(DlcBuilderIgnoredCount));
+            OnPropertyChanged(nameof(DlcBuilderIgnoredText));
+        }
+    } = [];
+
+    public bool HasDlcBuilderIgnored => DlcBuilderIgnored.Count > 0;
+
+    /// <summary>How many ignored findings DLC Builder still reports, all codes together (the short Issues head's badge).</summary>
+    public int DlcBuilderIgnoredCount => DlcBuilderIgnored.Sum(d => d.Count);
+
+    /// <summary>"6 ignored findings (I43) are still reported by DLC Builder. Ignoring them only hides them here."</summary>
+    public string DlcBuilderIgnoredText => HasDlcBuilderIgnored
+        ? _localization.Plural("Inspector_Issues_DlcBuilderIgnoredOne", "Inspector_Issues_DlcBuilderIgnoredMany", DlcBuilderIgnored.Sum(d => d.Count),
+            string.Join(", ", DlcBuilderIgnored.Select(d => d.Code)))
+        : "";
+
+    /// <summary>The clock an ignore is stamped with (who and when); a test sets its own.</summary>
+    internal TimeProvider Clock { get; set; } = TimeProvider.System;
+
     /// <summary>Every row's Ignore / Ignore all / Stop ignoring.</summary>
     public IssueIgnoreCommands Ignore { get; }
 
@@ -625,9 +700,11 @@ public sealed partial class InspectorIssuesViewModel : ViewModelBase, IDisposabl
     {
         if (_projectState.ActiveProject is not { } project) return;
         // An error is never ignored, whichever door asks.
-        var add = ignore.Where(FindingIgnores.IsIgnorable).Select(i => FindingIgnores.EntryFor(i, project)).ToList();
+        var now = Clock.GetUtcNow();
+        var add = ignore.Where(FindingIgnores.IsIgnorable).Select(i => FindingIgnores.EntryFor(i, project, IgnoredFindingSource.Charter, now, IgnoreReason)).ToList();
         var remove = restore.Select(i => FindingIgnores.EntryFor(i, project)).ToList();
         if (_history.Do(new SetIgnoredFindingsAction(project.IgnoredFindings, add, remove))) RecomputeIssues();
+        if (add.Count > 0) IgnoreReason = "";
     }
 
     partial void OnEasierLevelIssueCountChanged(int value)

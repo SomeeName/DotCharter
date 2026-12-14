@@ -2,7 +2,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.ComponentModel;
-using DotCharter.Localization;
 using DotCharter.Services.Editing;
 
 namespace DotCharter.Services.State;
@@ -72,9 +71,20 @@ public class ProjectState : ObservableObject
     {
     }
 
-    /// <summary>The app's state: the rail opens on the localized "drop a file" hint.</summary>
-    public ProjectState(ILocalizationService localization) =>
-        EditorUi.MainDisplayMessage = localization["Status_DragDrop"];
+    /// <summary>
+    ///     What turns a <see cref="CommandResult" /> into the status line. The app installs it where it builds the state
+    ///     (the UI side owns the wording); a bare state shows nothing.
+    /// </summary>
+    public Action<CommandResult>? ResultPresenter { get; set; }
+
+    /// <summary>
+    ///     The one event for a line with no caller to return it to: progress while a step still runs (decoding audio,
+    ///     writing the padded files, starting the audio engine) and an outcome that arrives after its call returned
+    ///     (the engine ready on a worker thread, a stem alignment that finishes after an undo, a load that a queue or a
+    ///     restore started). A command whose caller awaits it returns its <see cref="CommandResult" /> instead and
+    ///     never goes through here (the Add silence verbs do). The presenter says the line.
+    /// </summary>
+    public void Report(CommandResult result) => ResultPresenter?.Invoke(result);
 
     public Arrangement? ActiveArrangement
     {
@@ -462,13 +472,38 @@ public class ProjectState : ObservableObject
         set => SetStateProperty(UserSettings.InspectorApplyStep, value, v => UserSettings.InspectorApplyStep = v);
     }
 
-    /// <summary>The editor preferences AppConfig stores and this state mirrors: both String orders and the inspector's
-    /// Apply step.</summary>
+    /// <summary>Check lyrics (<see cref="UserSettingsState.CheckLyrics"/>): the Issues tab re-validates when it flips.
+    /// The filter itself reads the config (<c>ArrangementValidationService.ValidateLyrics</c>).</summary>
+    public bool CheckLyrics
+    {
+        get => UserSettings.CheckLyrics;
+        set => SetStateProperty(UserSettings.CheckLyrics, value, v => UserSettings.CheckLyrics = v);
+    }
+
+    /// <summary>Moves on each save of Settings ▸ Charting rules (<see cref="UserSettingsState.ChartingRulesRevision"/>):
+    /// the Issues tab re-validates, and the rules read the config (<c>ChartingRulesRule</c>).</summary>
+    public int ChartingRulesRevision
+    {
+        get => UserSettings.ChartingRulesRevision;
+        set => SetStateProperty(UserSettings.ChartingRulesRevision, value, v => UserSettings.ChartingRulesRevision = v);
+    }
+
+    /// <summary>Moves on each save of Settings ▸ Editor's Inspector rows (<see cref="UserSettingsState.InspectorLayoutRevision"/>):
+    /// the Inspector reads the saved dock and layouts again (<c>InspectorSoundV2Panel</c>).</summary>
+    public int InspectorLayoutRevision
+    {
+        get => UserSettings.InspectorLayoutRevision;
+        set => SetStateProperty(UserSettings.InspectorLayoutRevision, value, v => UserSettings.InspectorLayoutRevision = v);
+    }
+
+    /// <summary>The editor preferences AppConfig stores and this state mirrors: both String orders, the inspector's
+    /// Apply step and Check lyrics.</summary>
     public void ApplyEditorPreferences(AppConfig config)
     {
         InvertStrings = config.InvertStrings;
         PlayModeInvertStrings = config.PlayModeInvertStrings;
         InspectorApplyStep = config.InspectorApplyStep;
+        CheckLyrics = config.CheckLyrics;
     }
 
     public bool EnableFilmicTonemap
@@ -720,14 +755,6 @@ public class ProjectState : ObservableObject
         }
     }
 
-    // Latest highway/timeline pointer time, kept up-to-date by ToolCoordinator.
-    // Used as the target for "paste at mouse cursor" and similar features.
-    public double LastPointerTimeMs
-    {
-        get => EditorUi.LastPointerTimeMs;
-        set => EditorUi.LastPointerTimeMs = value;
-    }
-
     public bool ShowWaveform
     {
         get => UserSettings.ShowWaveform;
@@ -825,8 +852,7 @@ public class ProjectState : ObservableObject
         var actionChanged = !ReferenceEquals(MainDisplayAction, action);
         if (!messageChanged && !severityChanged && !actionChanged) return;
 
-        EditorUi.MainDisplayMessage = message;
-        EditorUi.MainDisplaySeverity = severity;
+        EditorUi.SetMainDisplay(message, severity);
         MainDisplayAction = action;
         if (severityChanged) OnPropertyChanged(nameof(MainDisplaySeverity));
         if (actionChanged) OnPropertyChanged(nameof(MainDisplayAction));

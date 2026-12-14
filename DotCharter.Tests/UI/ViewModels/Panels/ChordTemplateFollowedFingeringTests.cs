@@ -4,6 +4,7 @@ using DotCharter.Services.Editing.Tracks;
 using DotCharter.Tone.Diagnostics;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Panels;
 
@@ -127,7 +128,7 @@ public sealed class ChordTemplateFollowedFingeringTests
 
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), State, config, FakeLocalization.KeysOnly());
             Editor = new ChartEditorViewModel(State, transport, History, Selection, new TempoService(logger),
-                new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly());
+                new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         }
 
         public Arrangement Arrangement { get; } = new() { Name = "Lead", ArrangementType = ArrangementType.Lead };

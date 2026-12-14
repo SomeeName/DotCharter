@@ -176,8 +176,9 @@ public sealed partial class ExportMenuViewModel : ViewModelBase
         {
             // Snapshot, then serialize + write on a worker — see ExportGuitarPro.
             var snapshot = ChartProjectCloner.Clone(project);
+            var slideInFrets = _config.LoadAppConfig().ExportSlideInFretDistance;
             var result = await Task.Run(
-                () => DotCharter.Services.Parsing.Eof.EofExporter.ExportToFile(snapshot, path));
+                () => DotCharter.Services.Parsing.Eof.EofExporter.ExportToFile(snapshot, path, slideInFretDistance: slideInFrets));
             var losses = EofLossSummary.From(result.Report);
             ReportEofExport(Path.GetFileName(path), losses);
             _logger.Info(AppLogCategory.Project,
@@ -272,7 +273,7 @@ public sealed partial class ExportMenuViewModel : ViewModelBase
             // here with FileMode.Create truncated the user's existing PDF the
             // moment the export started, so any failure downstream left a
             // zero-byte file where a good one had been.
-            await new SheetPdfExporter(_localization).ExportToFileAsync(
+            await new SheetPdfExporter(_localization, _sheetMusicPane.ChordNaming).ExportToFileAsync(
                 projectSnapshot, arrangementSnapshot, levelSnapshot, beatsSnapshot, staves, format, path);
             _projectState.SetMessage(_localization.Format(
                 "SheetPdf_Done", Path.GetFileName(path)), StatusSeverity.Success);

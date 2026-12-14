@@ -13,6 +13,7 @@ using DotCharter.Tests.Presentation.Dialogs;
 using DotCharter.Tests.Services.State.Linking;
 using DotCharter.UI.Views.Shell;
 using Microsoft.Extensions.DependencyInjection;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -235,7 +236,7 @@ public sealed class LinkDialogsUiPerfSmokeTests
     {
         var link = LinkHarness.WithRhythm();
         var edit = new ChartEditDialogServices(RecordingProxy.Create<IChartEditorSurface>().Proxy, link.History, link.State,
-            new FakeConfigurationService { AppConfig = link.Config }, FakeLocalization.English(), new FakeAppLogger());
+            new FakeConfigurationService { AppConfig = link.Config }, FakeLocalization.English(), new FakeAppLogger(), FixedChordNamingPolicy.Default);
         return (edit, link);
     }
 
@@ -273,7 +274,7 @@ public sealed class LinkDialogsUiPerfSmokeTests
             Dispatcher.UIThread.RunJobs();
             container.Measure(new Size(hostWidth, HostHeight));
             container.Arrange(new Rect(0, 0, hostWidth, HostHeight));
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             capture?.Invoke(window);
             assert(Assert.Single(host.OpenViews));
             host.CloseTop();

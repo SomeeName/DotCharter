@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using DotCharter.Services.Editing.ChordShapes;
 using Chord = DotCharter.Core.Domain.Guitar.Chord;
 using GuitarNote = DotCharter.Core.Domain.Guitar.GuitarNote;
 using HandShape = DotCharter.Core.Domain.Guitar.HandShape;
@@ -34,7 +35,8 @@ internal readonly record struct SelectedSoundMutationTargets(
     IReadOnlyList<Chord> SelectedChords,
     Arrangement? Arrangement,
     StringEditMask Mask,
-    Action? OnPostExecute)
+    Action? OnPostExecute,
+    IChordNamingPolicy Naming)
 {
     /// <summary>
     ///     The chords a TECHNIQUE verb writes in place of the selected ones when the "Apply to"

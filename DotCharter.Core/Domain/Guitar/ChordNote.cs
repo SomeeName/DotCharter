@@ -1,12 +1,16 @@
 ﻿using System.Collections.ObjectModel;
 using DotCharter.Core.Domain.Primitives;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Charts;
 
 namespace DotCharter.Core.Domain.Guitar;
 
 public class ChordNote : IGuitarSound
 {
     public bool Accent { get; set; }
+    public bool Staccato { get; set; }
+    public SlideInDirection SlideIn { get; set; }
+    public int? SlideInFret { get; set; }
+    public bool LeftHandTap { get; set; }
     public BassPickingType BassPicking { get; set; } = BassPickingType.None;
     public int Fret { get; set; }
 
@@ -66,6 +70,8 @@ public class ChordNote : IGuitarSound
 
     public ObservableCollection<BendValue> BendValues { get; set; } = [];
 
+    public bool PickScrape { get; set; }
+
     public ChordNote Clone()
     {
         using var identities = ChartSnapshotIdentities.BeginCapture();
@@ -83,6 +89,11 @@ public class ChordNote : IGuitarSound
     internal void CopyFieldsFrom(ChordNote other)
     {
         Accent = other.Accent;
+        Staccato = other.Staccato;
+        SlideIn = other.SlideIn;
+        SlideInFret = other.SlideInFret;
+        LeftHandTap = other.LeftHandTap;
+        PickScrape = other.PickScrape;
         StringIndex = other.StringIndex;
         Fret = other.Fret;
         GraceFret = other.GraceFret;

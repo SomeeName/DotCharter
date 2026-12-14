@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using DotCharter.Services.Export.Audio;
 using DotCharter.Tone.Infrastructure.Storage;
+using DotCharter.Tests.Services.Tempo;
 
 namespace DotCharter.Tests.Services.Export;
 
@@ -128,17 +129,7 @@ public partial class WwiseFreeExportTests : IDisposable
             }
         };
 
-        for (var i = 0; i < 64; i++)
-        {
-            project.Beats.Add(new BeatMarker
-            {
-                Time = i * 500.0,
-                IsMeasure = i % 4 == 0,
-                Bpm = 120,
-                BeatsInMeasure = 4,
-                NoteDenominator = 4
-            });
-        }
+        foreach (var beat in BeatGridFixtures.Even(64, markMeasures: true)) project.Beats.Add(beat);
 
         var arrangement = new Arrangement { Name = "Lead" };
         for (var i = 0; i < 6; i++) arrangement.TuningPitches.Add(new TuningOffset(0));

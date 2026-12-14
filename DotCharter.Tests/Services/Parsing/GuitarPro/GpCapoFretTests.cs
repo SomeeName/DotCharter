@@ -47,7 +47,7 @@ public sealed class GpCapoFretTests
         var path = WriteGpFile(gpif);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
         }
@@ -243,7 +243,7 @@ public sealed class GpCapoFretTests
     {
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
         }
@@ -379,7 +379,7 @@ public sealed class GpCapoFretTests
     /// <summary>
     ///     A GP4 slide-IN is the discrete NEGATIVE value <c>-1</c>, and the GP5
     ///     bitmask spells it <c>0x10</c>. Either way it is a sentinel, never a
-    ///     fret: it must reach <c>GpPostProcessor.MaterializeSlideIns</c> intact
+    ///     fret: it must reach <c>GpPostProcessor.MarkSlideIns</c> (the start fret is built at export, <c>RocksmithSlideIns</c>) intact
     ///     and be resolved against the ABSOLUTE target, the default two frets below
     ///     it. No negative slide target may survive import.
     /// </summary>
@@ -397,7 +397,7 @@ public sealed class GpCapoFretTests
                 FxBeat.RestBeat(0))
         }, capo: 3);
 
-        var notes = ImportLegacy(path).Levels[0].Notes.OrderBy(n => n.Position).ToList();
+        var notes = RocksmithSlideIns.ForRocksmith(ImportLegacy(path)).Levels[0].Notes.OrderBy(n => n.Position).ToList();
 
         Assert.Equal(2, notes.Count);
         Assert.Equal(6, notes[0].Fret);    // origin: the default two frets below the absolute 8
@@ -581,7 +581,7 @@ public sealed class GpCapoFretTests
         var target = SlideInTarget(fret: 6);
         level.Notes.Add(target);
 
-        GpPostProcessor.MaterializeSlideIns(level, capo: 5);
+        SlideInExportTestHelper.MarkAndTranslate(level, capo: 5);
 
         var note = Assert.Single(level.Notes);
         Assert.Same(target, note);
@@ -597,7 +597,7 @@ public sealed class GpCapoFretTests
         var target = SlideInTarget(fret: 9);
         level.Notes.Add(target);
 
-        GpPostProcessor.MaterializeSlideIns(level, capo: 5);
+        SlideInExportTestHelper.MarkAndTranslate(level, capo: 5);
 
         var origin = Assert.Single(level.Notes, n => !ReferenceEquals(n, target));
         Assert.Equal(7, origin.Fret);
@@ -612,7 +612,7 @@ public sealed class GpCapoFretTests
         var level = new ChartLevel();
         level.Notes.Add(SlideInTarget(fret: 2));
 
-        GpPostProcessor.MaterializeSlideIns(level);
+        SlideInExportTestHelper.MarkAndTranslate(level);
 
         Assert.Single(level.Notes);
     }

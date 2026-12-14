@@ -59,7 +59,7 @@ public sealed partial class DialogConstructionUiPerfSmokeTests
                 view.DataContext = metadata;
                 var advanced = NarrowWidthLayout.Named<Expander>(view, "AdvancedMetadata");
                 advanced.IsExpanded = true;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 var scroll = advanced.FindAncestorOfType<ScrollViewer>();
                 Assert.NotNull(scroll);
                 var scrollbar = scroll.GetVisualDescendants().OfType<ScrollBar>()
@@ -72,7 +72,7 @@ public sealed partial class DialogConstructionUiPerfSmokeTests
                 {
                     scroll.Offset = new Vector(scroll.Offset.X, scroll.Offset.Y
                         + NarrowWidthLayout.TopIn(advanced, scroll));
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                     NarrowWidthLayout.Capture(window, capture);
                 }
 

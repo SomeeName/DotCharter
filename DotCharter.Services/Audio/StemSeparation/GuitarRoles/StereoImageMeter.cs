@@ -52,7 +52,7 @@ public sealed class StereoImageMeter
         // so the side share is (E_L + E_R - 2 E_LR) / (2 (E_L + E_R)).
         var sideShare = total > 0 ? Math.Clamp((total - 2 * _sumLr) / (2 * total), 0, 1) : 0;
         var rms = _frames > 0 ? Math.Sqrt(total / (2.0 * _frames)) : 0;
-        var rmsDbfs = rms > 0 ? 20 * Math.Log10(rms) : double.NegativeInfinity;
+        var rmsDbfs = DbMath.ToDb(rms, double.NegativeInfinity);
         return new StereoImageStats(Math.Clamp(correlation, -1, 1), sideShare, rmsDbfs, _frames);
     }
 }

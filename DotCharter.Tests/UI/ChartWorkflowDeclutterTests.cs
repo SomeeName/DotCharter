@@ -24,7 +24,7 @@ public sealed class ChartWorkflowDeclutterTests
     [Theory]
     [InlineData("Project.NewVocalTrackCommand")]
     [InlineData("Project.DeleteVocalTrackCommand")]
-    [InlineData("InsertVocalAtPlayheadCommand")]
+    [InlineData("ChordTools.InsertVocalAtPlayheadCommand")]
     [InlineData("ShellDialogs.OpenVocalTrackSettingsCommand")]
     [InlineData("Project.NewArrangementCommand")]
     [InlineData("ShellDialogs.OpenArrangementSettingsCommand")]

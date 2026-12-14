@@ -51,14 +51,22 @@ public sealed class ChartProposalsBlockUiPerfSmokeTests
             Held(host.Propose(f.Project, f.Request(ChartProposalKind.ChordNames) with { Chords = [f.Chord(24, name: "Em")] }));
             f.ChordAt(8).TemplateId = ChartProposalFixture.PowerG;
             vm.Proposals.ApplyCommand.Execute(vm.Proposals.Rows.Single(r => r.Proposal.Id == stale.Id));
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, $"issues-proposals-{width}-{culture}");
 
             Assert.Equal(2, vm.Proposals.Rows.Count);
             var frame = NarrowWidthLayout.Named<Border>(issues, "ProposalsFrame");
             AssertLaidOut(frame, "the block's frame");
             AssertLaidOut(NarrowWidthLayout.Named<TextBlock>(issues, "ProposalsHeadline"), "the block's heading");
+            Assert.False(NarrowWidthLayout.Named<Button>(issues, "ProposalsApplyAll").IsVisible, "Apply all shows for one proposal that fits");
             var (frameLeft, frameRight) = NarrowWidthLayout.Span(frame, issues);
+            // The reason box sits inside the frame, above the rows.
+            var reason = NarrowWidthLayout.Named<TextBox>(issues, "ProposalsReason");
+            AssertLaidOut(reason, "the reason box");
+            var (reasonLeft, reasonRight) = NarrowWidthLayout.Span(reason, issues);
+            Assert.True(reasonLeft >= frameLeft && reasonRight <= frameRight + 0.5, $"the reason box spans {reasonLeft}..{reasonRight} outside the frame {frameLeft}..{frameRight}");
+            Assert.True(NarrowWidthLayout.TopIn(reason, issues) + reason.Bounds.Height <= NarrowWidthLayout.TopIn(NarrowWidthLayout.Named<ItemsControl>(issues, "ProposalRows"), issues) + 0.5,
+                "the reason box overlaps the rows");
             Assert.True(frameLeft >= 0 && frameRight <= issues.Bounds.Width + 0.5,
                 $"the block spans {frameLeft}..{frameRight} in a tab {issues.Bounds.Width} wide");
             var frameBottom = NarrowWidthLayout.TopIn(frame, issues) + frame.Bounds.Height;
@@ -94,8 +102,12 @@ public sealed class ChartProposalsBlockUiPerfSmokeTests
                 Assert.Equal(apply.Bounds.Height, reject.Bounds.Height, 1);
             }
 
+            var ids = vm.Proposals.Rows.Select(r => r.Proposal.Id).ToList();
+            vm.Proposals.Reason = "wrong grip";
             foreach (var row in vm.Proposals.Rows.ToList()) vm.Proposals.RejectCommand.Execute(row);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
+            Assert.Equal(["wrong grip", null], ids.Select(id => host.List().Single(p => p.Id == id).Reason));
+            Assert.Equal("", vm.Proposals.Reason);
             Assert.Equal(0, block.Bounds.Height);
             Assert.Equal(cardsTopEmpty, NarrowWidthLayout.TopIn(cards, issues), 1);
         })), CancellationToken.None);
@@ -112,11 +124,19 @@ public sealed class ChartProposalsBlockUiPerfSmokeTests
         await HeadlessSessionFixture.Dispatch(() => InCulture(culture, () => WithProposals(width, 620, (window, vm, f, host, issues) =>
         {
             HoldTones(f, host);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, $"issues-tone-proposals-{width}-{culture}");
 
             Assert.Equal(4, vm.Proposals.Rows.Count);
             var (_, frameRight) = NarrowWidthLayout.Span(NarrowWidthLayout.Named<Border>(issues, "ProposalsFrame"), issues);
+
+            // With several proposals waiting, Apply all sits right of the heading, inside the block.
+            var applyAll = NarrowWidthLayout.Named<Button>(issues, "ProposalsApplyAll");
+            var heading = NarrowWidthLayout.Named<TextBlock>(issues, "ProposalsHeadline");
+            AssertLaidOut(applyAll, "Apply all");
+            var (applyAllLeft, applyAllRight) = NarrowWidthLayout.Span(applyAll, issues);
+            Assert.True(NarrowWidthLayout.Span(heading, issues).Right <= applyAllLeft + 0.5, "the heading runs into Apply all");
+            Assert.True(applyAllRight <= frameRight + 0.5, "Apply all runs out of the block");
             foreach (var row in vm.Proposals.Rows)
             {
                 var button = issues.GetVisualDescendants().OfType<Button>()
@@ -136,6 +156,165 @@ public sealed class ChartProposalsBlockUiPerfSmokeTests
             }
         })), CancellationToken.None);
 
+    /// <summary>
+    ///     #1382: a chart-steps row says what each step does on its own line inside the row, and once applied the row stays
+    ///     with Revert in Apply's place, which takes back exactly that proposal's change.
+    /// </summary>
+    [Theory]
+    [InlineData("en-US", 480)]
+    [InlineData("de-DE", 480)]
+    [InlineData("ja-JP", 1100)]
+    public async Task StepRows_ShowALinePerStep_AndAnAppliedRowOffersRevert(string culture, int width) =>
+        await HeadlessSessionFixture.Dispatch(() => InCulture(culture, () => WithProposals(width, 620, (window, vm, f, host, issues) =>
+        {
+            var lead = new ChartArrangementTarget(0, f.Arrangement.Name);
+            var before = f.Arrangement.EventPoints.Count;
+            Held(host.Propose(f.Project, new ChartProposalRequest(ChartProposalFixture.Client, ChartProposalKind.Operations, -1, "", f.Project.GetRevision())
+            {
+                Operations = [new AddEventStep(lead, ChartProposalFixture.At(24), ["E3"]), new AddEventStep(lead, ChartProposalFixture.At(25), ["B0"]),
+                    new AddEventStep(lead, ChartProposalFixture.At(26), ["B1"])]
+            }));
+            HeadlessSettle.Settle(window);
+            NarrowWidthLayout.Capture(window, $"issues-step-lines-{width}-{culture}");
+
+            var row = vm.Proposals.Rows.Single();
+            Assert.Equal(3, row.DetailText.Split(Environment.NewLine).Length);
+            var button = issues.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ProposalRow" && ReferenceEquals(b.DataContext, row));
+            var detail = Inside<TextBlock>(button, "ProposalDetail");
+            AssertLaidOut(detail, "the step lines");
+            Assert.True(detail.Bounds.Height >= 3 * detail.FontSize, $"the three step lines do not each have a line ({detail.Bounds.Height} high at {detail.FontSize})");
+
+            vm.Proposals.ApplyCommand.Execute(row);
+            HeadlessSettle.Settle(window);
+            NarrowWidthLayout.Capture(window, $"issues-applied-revert-{width}-{culture}");
+            Assert.Equal(before + 3, f.Arrangement.EventPoints.Count);
+            var applied = vm.Proposals.Rows.Single();
+            Assert.True(applied is { IsApplied: true, CanRevert: true, CanApply: false });
+            var appliedButton = issues.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ProposalRow" && ReferenceEquals(b.DataContext, applied));
+            var line = appliedButton.GetVisualParent()!;
+            var revert = Inside<Button>(line, "ProposalRevert");
+            AssertLaidOut(revert, "Revert");
+            AssertLaidOut(Inside<TextBlock>(appliedButton, "ProposalApplied"), "the applied note");
+            Assert.False(Inside<Button>(line, "ProposalApply").IsVisible, "an applied row still offers Apply");
+            Assert.False(Inside<Button>(line, "ProposalReject").IsVisible, "an applied row still offers Reject");
+            var (_, frameRight) = NarrowWidthLayout.Span(NarrowWidthLayout.Named<Border>(issues, "ProposalsFrame"), issues);
+            Assert.True(NarrowWidthLayout.Span(appliedButton, issues).Right <= NarrowWidthLayout.Span(revert, issues).Left + 0.5, "the row runs into Revert");
+            Assert.True(NarrowWidthLayout.Span(revert, issues).Right <= frameRight + 0.5, "Revert runs out of the block");
+
+            vm.Proposals.Reason = "the cues belong on the chorus";
+            vm.Proposals.RevertCommand.Execute(applied);
+            HeadlessSettle.Settle(window);
+            Assert.Equal(before, f.Arrangement.EventPoints.Count);
+            Assert.Equal("the cues belong on the chorus", host.List().Single(p => p.Id == applied.Proposal.Id).Reason);
+            Assert.Equal("", vm.Proposals.Reason);
+            Assert.False(vm.Proposals.HasRows);
+        })), CancellationToken.None);
+
+    /// <summary>
+    ///     #1445: with ten applied proposals and three waiting the block stops at its share of the tab and its rows scroll inside it, so
+    ///     the Findings card under it keeps a usable height and its all-clear line (or its list) ends above Refresh. Each
+    ///     applied row has Dismiss, "Clear finished" empties the block, and the folded block is only its heading.
+    /// </summary>
+    [Theory]
+    [InlineData("en-US", 480)]
+    [InlineData("en-US", 1100)]
+    [InlineData("de-DE", 480)]
+    [InlineData("ja-JP", 480)]
+    [InlineData("ja-JP", 1100)]
+    public async Task ManyAppliedProposals_ScrollInsideTheBlock_AndTheIssuesListKeepsAUsableHeight(string culture, int width) =>
+        await HeadlessSessionFixture.Dispatch(() => InCulture(culture, () => WithProposals(width, 520, (window, vm, f, host, issues) =>
+        {
+            var lead = new ChartArrangementTarget(0, f.Arrangement.Name);
+            var ids = new List<string>();
+            // The host keeps at most ChartProposalHost.MaxRevertable applied proposals revertable: that many applied
+            // rows, and three still waiting under them.
+            for (var beat = 20; beat < 20 + ChartProposalHost.MaxRevertable; beat++)
+            {
+                var proposal = Held(host.Propose(f.Project, new ChartProposalRequest(ChartProposalFixture.Client, ChartProposalKind.Operations, -1, "",
+                    f.Project.GetRevision())
+                {
+                    Operations = [new AddEventStep(lead, ChartProposalFixture.At(beat), ["E3"])]
+                }));
+                vm.Proposals.ApplyCommand.Execute(vm.Proposals.Rows.Single(r => r.Proposal.Id == proposal.Id));
+                HeadlessSettle.Settle(window);
+                Assert.Equal(ChartProposalStatus.Applied, host.List().Single(p => p.Id == proposal.Id).Status);
+                ids.Add(proposal.Id);
+            }
+
+            foreach (var beat in (int[])[4, 8, 12])
+            {
+                Held(host.Propose(f.Project, new ChartProposalRequest(ChartProposalFixture.Client, ChartProposalKind.Operations, -1, "",
+                    f.Project.GetRevision())
+                {
+                    Operations = [new AddEventStep(lead, ChartProposalFixture.At(beat), ["B0"])]
+                }));
+            }
+
+            HeadlessSettle.Settle(window);
+            NarrowWidthLayout.Capture(window, $"issues-proposals-folded-{width}-{culture}");
+
+            // Later events land in the earlier proposals' places, so most can no longer be reverted and fold away;
+            // shown, all of them are rows: the worst case for the block's height.
+            vm.Proposals.ShowEditedSince = true;
+            HeadlessSettle.Settle(window);
+            NarrowWidthLayout.Capture(window, $"issues-proposals-many-{width}-{culture}");
+            Assert.Equal(ids.Count, vm.Proposals.Rows.Count(r => ids.Contains(r.Proposal.Id)));
+            Assert.Equal(3, vm.Proposals.Rows.Count(r => r.IsWaiting));
+
+            var frame = NarrowWidthLayout.Named<Border>(issues, "ProposalsFrame");
+            var cards = NarrowWidthLayout.Named<Control>(issues, "IssuesCards");
+            var tab = issues.Bounds.Height;
+            AssertLaidOut(frame, "the block's frame");
+            var frameBottom = NarrowWidthLayout.TopIn(frame, issues) + frame.Bounds.Height;
+            Assert.True(frameBottom <= tab * 0.45, $"the block ends at {frameBottom} in a tab {tab} high");
+            Assert.True(frameBottom <= NarrowWidthLayout.TopIn(cards, issues) + 0.5, $"the block ends at {frameBottom}, below the cards");
+            Assert.True(cards.Bounds.Height >= tab * 0.5, $"the cards keep {cards.Bounds.Height} of a tab {tab} high");
+
+            // The Findings card's content ends above Refresh: the all-clear line or the list, whichever shows.
+            var refresh = NarrowWidthLayout.Named<Button>(issues, "IssuesRefresh");
+            AssertLaidOut(refresh, "Refresh");
+            var allClear = NarrowWidthLayout.Named<Control>(issues, "IssuesAllClear");
+            var content = allClear.IsVisible ? allClear : NarrowWidthLayout.Named<Control>(issues, "IssueGroupList");
+            AssertLaidOut(content, "the findings");
+            var contentBottom = NarrowWidthLayout.TopIn(content, issues) + content.Bounds.Height;
+            Assert.True(contentBottom <= NarrowWidthLayout.TopIn(refresh, issues) + 0.5,
+                $"the findings end at {contentBottom}, over Refresh at {NarrowWidthLayout.TopIn(refresh, issues)}");
+
+            // The rows scroll inside the block, and every applied row has Dismiss beside Revert, inside the frame.
+            var scroll = NarrowWidthLayout.Named<ScrollViewer>(issues, "ProposalsScroll");
+            Assert.True(scroll.Extent.Height > scroll.Viewport.Height + 1, $"the rows ({scroll.Extent.Height}) do not scroll in {scroll.Viewport.Height}");
+            var (frameLeft, frameRight) = NarrowWidthLayout.Span(frame, issues);
+            var first = vm.Proposals.Rows.First(r => r.IsApplied);
+            var line = issues.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ProposalRow" && ReferenceEquals(b.DataContext, first)).GetVisualParent()!;
+            var revert = Inside<Button>(line, "ProposalRevert");
+            var dismiss = Inside<Button>(line, "ProposalDismiss");
+            AssertLaidOut(dismiss, "Dismiss");
+            Assert.True(NarrowWidthLayout.Span(revert, issues).Right <= NarrowWidthLayout.Span(dismiss, issues).Left + 0.5, "Revert runs into Dismiss");
+            Assert.True(NarrowWidthLayout.Span(dismiss, issues).Right <= frameRight + 0.5 && frameLeft >= 0, "Dismiss runs out of the block");
+            var clear = NarrowWidthLayout.Named<Button>(issues, "ProposalsClearFinished");
+            AssertLaidOut(clear, "Clear finished");
+            Assert.True(NarrowWidthLayout.Span(clear, issues).Right <= frameRight + 0.5, "Clear finished runs out of the block");
+
+            // Folded, the block is its heading only.
+            vm.Proposals.ToggleExpandedCommand.Execute(null);
+            HeadlessSettle.Settle(window);
+            Assert.False(scroll.IsEffectivelyVisible);
+            Assert.True(frame.Bounds.Height < 60, $"the folded block is {frame.Bounds.Height} high");
+            vm.Proposals.ToggleExpandedCommand.Execute(null);
+
+            vm.Proposals.ClearFinishedCommand.Execute(null);
+            HeadlessSettle.Settle(window);
+            NarrowWidthLayout.Capture(window, $"issues-proposals-cleared-{width}-{culture}");
+            Assert.Equal(3, vm.Proposals.Rows.Count);
+            Assert.All(vm.Proposals.Rows, r => Assert.True(r.IsWaiting));
+            foreach (var row in vm.Proposals.Rows.ToList()) vm.Proposals.RejectCommand.Execute(row);
+            HeadlessSettle.Settle(window);
+            Assert.False(vm.Proposals.HasRows);
+            Assert.Equal(0, NarrowWidthLayout.Named<ChartProposalsView>(issues, "IssuesProposals").Bounds.Height);
+            vm.Proposals.ShowEditedSince = false;
+            Assert.All(ids, id => Assert.Equal(ChartProposalStatus.Applied, host.List().Single(p => p.Id == id).Status));
+        })), CancellationToken.None);
+
     /// <summary>#1144: the app's own dialog host is what tells the block that the Tone Designer is open.</summary>
     [Fact]
     public async Task WhileTheRealDialogHostShowsTheToneDesigner_ATonesApplyWaits() =>
@@ -149,19 +328,21 @@ public sealed class ChartProposalsBlockUiPerfSmokeTests
             services.AddScoped<IToneDesignerScreen>(_ => SurfaceShowRewarmUiPerfSmokeTests.ToneDesigner(f.Project));
             using var provider = services.BuildServiceProvider();
             using var vm = new ChartProposalsViewModel(f.Host, state, app.GetRequiredService<ChartEditorViewModel>(), f.History,
-                FakeLocalization.English(), new TestUiDispatcher(), provider.GetRequiredService<DialogsSlot>());
+                FakeLocalization.English(), new TestUiDispatcher(), provider.GetRequiredService<DialogsSlot>(),
+                DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IProjectSilencePadding>().Proxy,
+                DotCharter.Tests.Presentation.Dialogs.RecordingProxy.Create<DotCharter.Services.Editing.Proposals.IProjectMediaCommands>().Proxy);
             HoldTones(f, f.Host);
             var before = f.Project.ToneDefinitions.Count;
             SurfaceShowRewarmUiPerfSmokeTests.WithDialogHost(provider, (host, window) =>
             {
                 _ = host.ShowAsync<IToneDesignerScreen, bool>();
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 vm.ApplyCommand.Execute(vm.Rows[0]);
                 Assert.Equal(before, f.Project.ToneDefinitions.Count);
                 Assert.Equal(4, vm.Rows.Count);
 
                 host.CloseTop();
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 vm.ApplyCommand.Execute(vm.Rows[0]);
                 Assert.Equal(before + 1, f.Project.ToneDefinitions.Count);
             });
@@ -209,23 +390,23 @@ public sealed class ChartProposalsBlockUiPerfSmokeTests
         Held(host.Propose(f.Project, rename with { Tone = rename.Tone! with { NewKey = "clean_verse" } }));
         Held(host.Propose(f.Project, f.Request(ChartProposalKind.ToneSlots) with
         {
-            Tone = new ToneProposalRequest("") { Slots = new ToneSlotsProposal(Base: "crunch", A: "clean") }
+            Tone = new ToneProposalRequest("") { Assignment = new ArrangementTonesProposal(Default: "crunch", Tones: ["clean", "crunch"]) }
         }));
     }
 
-    private static void AssertLaidOut(Control control, string what) =>
+    internal static void AssertLaidOut(Control control, string what) =>
         Assert.True(control.IsEffectivelyVisible && control.Bounds is { Width: > 1, Height: > 1 }, $"{what} laid out as {control.Bounds}");
 
-    private static T Inside<T>(Visual root, string name) where T : Control =>
+    internal static T Inside<T>(Visual root, string name) where T : Control =>
         root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
-    private static ChartProposal Held(ChartProposalVerdict verdict)
+    internal static ChartProposal Held(ChartProposalVerdict verdict)
     {
         Assert.True(verdict.IsHeld, string.Join("; ", verdict.Rejections.Select(r => $"{r.Code}: {r.Reason}")));
         return verdict.Proposal!;
     }
 
-    private static void InCulture(string culture, Action body)
+    internal static void InCulture(string culture, Action body)
     {
         var localization = LocalizationService.Instance;
         var restore = localization.ConfiguredCulture;
@@ -242,7 +423,7 @@ public sealed class ChartProposalsBlockUiPerfSmokeTests
     }
 
     /// <summary>The proposal fixture's chart in the real inspector, on the Issues tab, with the app's own host.</summary>
-    private static void WithProposals(int width, double height,
+    internal static void WithProposals(int width, double height,
         Action<Window, InspectorViewModel, ChartProposalFixture, ChartProposalHost, IssuesInspectorView> body)
     {
         var services = App.Services ?? throw new InvalidOperationException("the headless app session did not boot.");
@@ -264,7 +445,7 @@ public sealed class ChartProposalsBlockUiPerfSmokeTests
             window.Show();
             vm.SelectedTabIndex = InspectorViewModel.IssuesTabIndex;
             vm.IssuesSections.Open(IssuesSection.Findings);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             body(window, vm, f, host, view.GetVisualDescendants().OfType<IssuesInspectorView>().Single());
         }
         finally

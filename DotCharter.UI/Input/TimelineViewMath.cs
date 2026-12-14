@@ -53,6 +53,30 @@ public static class TimelineViewMath
     }
 
     /// <summary>
+    ///     Where a pause parks the playhead: the position the user SAW.
+    ///     That is the frame the 2D timeline last drew,
+    ///     <paramref name="renderedAnchorMs" /> (published only while playing), when
+    ///     it is fresh — within <see cref="MaxAudioClockLagMs" /> of the heard clock
+    ///     plus the visual lead. Otherwise (the timeline is hidden, so the value is
+    ///     NaN or left over from an earlier pass) it is what both render clocks draw
+    ///     now: the heard position plus <paramref name="leadSpanMs" />, the song ms the
+    ///     visual lead spans (<c>IPlaybackTransport.AudibleSpanMs</c>).
+    ///     <para>
+    ///         Parking at the HEARD position instead, as a plain pause does, put the
+    ///         playhead back by the lead (up to 50 ms) plus the age of the coalesced
+    ///         UI value at every pause — the jump the owner reported.
+    ///     </para>
+    /// </summary>
+    public static double ResolvePausePlayheadMs(
+        double heardMs, double renderedAnchorMs, double leadSpanMs, double playbackSpeed)
+    {
+        var drawnNow = heardMs + leadSpanMs;
+        var fresh = double.IsFinite(renderedAnchorMs) &&
+                    Math.Abs(renderedAnchorMs - drawnNow) < MaxAudioClockLagMs * SpeedFactor(playbackSpeed);
+        return Math.Max(0.0, fresh ? renderedAnchorMs : drawnNow);
+    }
+
+    /// <summary>
     ///     <see cref="MaxAudioClockLagMs" /> is a WALL-CLOCK budget (the ≤60 Hz
     ///     publish interval plus dispatcher latency) but the two clocks it
     ///     compares are SONG time, and song time runs <c>speed</c> times faster

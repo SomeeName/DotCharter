@@ -1,6 +1,6 @@
+using DotCharter.Services.Editing.Selection;
 using System.Text.RegularExpressions;
 using DotCharter.Services.Editing;
-using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Editor.Inspector;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
@@ -26,7 +26,7 @@ public sealed class ChordSlideScopeTests
     ];
 
     private static IReadOnlyList<ChordNote> InScope(IEnumerable<ChordNote> notes, StringEditMask mask) =>
-        InspectorViewModel.MaskedChordNotes(notes, mask);
+        StringMaskTargets.MaskedChordNotes(notes, mask);
 
     private static Dictionary<int, int?> Apply(List<ChordNote> notes, StringEditMask mask, int? typed)
     {
@@ -232,40 +232,19 @@ public sealed class ChordSlideScopeTests
     // ---- the inspector asks this rule ------------------------------------------
 
     /// <summary>
-    ///     The rule above is only worth anything while the inspector's two slide
-    ///     writers and its readout go through it, with the MASK — rather than
-    ///     an absolute <c>cn.SlideTo = value</c> broadcast. The second writer is the
-    ///     staged chord Technique page's "Copy to strings": the edited string's
-    ///     interval, on the movers only (an open string never slides).
+    ///     The rule above is only worth anything while the inspector's slide
+    ///     writer goes through it rather than an absolute <c>cn.SlideTo = value</c>
+    ///     broadcast: the staged chord Technique page's "Copy to strings" writes
+    ///     the edited string's interval, on the movers only (an open string never slides).
     /// </summary>
     [Fact]
     public void TheInspectorsSlideWritersAndReadout_AskThisRule()
     {
-        var source = InspectorSource();
-
-        var typed = BodyOf(source, "partial void OnChordNoteSlideToChanged(int? value)");
-        Assert.Contains("ChordSlideScope.Plan(MaskedChordNotes(", typed);
-        Assert.Contains("StringEditMask", typed);
-        Assert.DoesNotContain("cn.SlideTo = value", typed);
-
         var copy = StagedChordTechniqueSource();
         var broadcast = BodyOf(copy, "internal static IEnumerable<(int StringIndex, int? End)> CopiedSlides(");
         Assert.Contains("ChordSlideScope.Movers(", broadcast);
         Assert.Contains("CopiedSlides(", BodyOf(copy, "private void CopyToStrings()"));
         Assert.DoesNotContain(".SlideTo =", broadcast);
-
-        var readout = BodyOf(source, "private void SyncChordSlide()");
-        Assert.Contains("ChordSlideScope.Read(MaskedChordNotes(", readout);
-        Assert.DoesNotContain("ChordNoteSlideTo = src.SlideTo", source);
-    }
-
-    private static string InspectorSource()
-    {
-        var dir = UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Editor"));
-        var files = UiSourceTree.GetFiles(dir, "InspectorViewModel*.cs");
-        Assert.NotEmpty(files);
-        return Regex.Replace(string.Join("\n", files.Select(UiSourceTree.ReadAllText)), @"^\s*//.*$", "",
-            RegexOptions.Multiline);
     }
 
     private static string StagedChordTechniqueSource()

@@ -24,7 +24,7 @@ public sealed class LoopClearCompletionReviewTests
             h.Audio.PublishPosition(ms);
             h.Ui.Flush();
             h.Tick();
-            if (ms == 2010) h.Live.ClearLoopCommand.Execute(null);
+            if (ms == 2010) h.Live.Loops.ClearLoopCommand.Execute(null);
         }
         var report = Assert.IsType<LivePlaySessionReport>(PlayModeReviewHarness.Invoke(h.Live, "StopCore"));
         Assert.Equal(1, report.Result.Misses);

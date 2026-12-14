@@ -5,41 +5,42 @@ namespace DotCharter.Services.Editing.Proposals;
 /// <summary>
 ///     The structural check of a structure proposal: each change names the live marker it touches by
 ///     position AND name, lands on the beat grid (a section on a bar line), and uses a name Rocksmith
-///     keeps. A bad change rejects the whole proposal; nothing is repaired.
+///     keeps. A bad change rejects the whole proposal (every bad change is listed); nothing is repaired.
 /// </summary>
 public static class ChartStructureProposalValidator
 {
     /// <summary>The longest marker name a proposal may set.</summary>
     public const int MaxNameLength = 64;
 
-    /// <summary>Checks every change; the changes with their names normalised, or why not.</summary>
+    /// <summary>
+    ///     Checks every change, not only up to the first bad one: the good changes with their names normalised, and a
+    ///     rejection in <paramref name="rejections" /> for each bad one, at its own spot. True when none was bad.
+    /// </summary>
     public static bool TryPlan(ChartProposalRequest request, Arrangement arrangement, IList<BeatMarker> beats,
-        out List<ChartStructureChange>? changes, out ChartProposalRejection? rejection)
+        out List<ChartStructureChange> changes, List<ChartProposalRejection> rejections)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(arrangement);
         ArgumentNullException.ThrowIfNull(beats);
-        changes = null;
-        rejection = null;
-        var list = new List<ChartStructureChange>();
+        ArgumentNullException.ThrowIfNull(rejections);
+        var failed = rejections.Count;
+        changes = [];
         var landed = new HashSet<(ChartStructureKind, FractionalPosition)>();
         foreach (var change in request.Structure!)
         {
-            if (!TryChange(change, arrangement, beats, out var checkedChange, out rejection)) return false;
-            if (checkedChange.To is { } to && !landed.Add((change.Kind, to)))
-            {
-                rejection = new(ChartProposalRejectionCodes.Conflict, $"two {Noun(change.Kind)}s land here", to);
-                return false;
-            }
-
-            list.Add(checkedChange);
+            if (!TryChange(change, arrangement, beats, out var checkedChange, out var rejection))
+                rejections.Add(rejection!);
+            else if (checkedChange.To is { } to && !landed.Add((change.Kind, to)))
+                rejections.Add(new(ChartProposalRejectionCodes.Conflict, $"two {Noun(change.Kind)}s land here", to));
+            else
+                changes.Add(checkedChange);
         }
 
-        changes = list;
-        return true;
+        return rejections.Count == failed;
     }
 
-    private static bool TryChange(ChartStructureChange change, Arrangement arrangement, IList<BeatMarker> beats,
+    /// <summary>Checks one change as <see cref="TryPlan" /> checks each; the structure steps use it too.</summary>
+    internal static bool TryChange(ChartStructureChange change, Arrangement arrangement, IList<BeatMarker> beats,
         out ChartStructureChange checkedChange, out ChartProposalRejection? rejection)
     {
         checkedChange = change;
@@ -98,7 +99,7 @@ public static class ChartStructureProposalValidator
         position.Fraction == Fraction.Zero && position.BeatId >= 0 && position.BeatId < beats.Count &&
         (kind == ChartStructureKind.Phrase || beats[position.BeatId].IsMeasure);
 
-    private static bool TryName(ChartStructureKind kind, string name, out string? normalized)
+    internal static bool TryName(ChartStructureKind kind, string name, out string? normalized)
     {
         normalized = null;
         if (string.IsNullOrWhiteSpace(name) || name.Length > MaxNameLength || name.Any(char.IsControl)) return false;
@@ -113,6 +114,10 @@ public static class ChartStructureProposalValidator
         normalized = trimmed;
         return true;
     }
+
+    /// <summary>The trimmed name of the <paramref name="kind" /> marker at <paramref name="at" />, or null when there is none.</summary>
+    internal static string? NameAt(Arrangement arrangement, FractionalPosition at, ChartStructureKind kind) =>
+        arrangement.EventPoints.Where(e => e.Position == at).Select(e => NameOf(e, kind).Trim()).FirstOrDefault(n => n.Length > 0);
 
     private static string NameOf(EventPoint e, ChartStructureKind kind) =>
         (kind == ChartStructureKind.Section ? e.Section : e.Phrase) ?? "";

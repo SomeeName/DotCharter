@@ -175,7 +175,7 @@ public sealed class GpDeadNoteSlideEdgeTests
     {
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             return Assert.Single(importer.ImportTracks(path, [Assert.Single(importer.GetAvailableTracks(path)).Id]));
         }
         finally

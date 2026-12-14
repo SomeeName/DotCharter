@@ -78,21 +78,26 @@ public sealed class GpTiedSlideMergeTests
     }
 
     [Fact]
-    public void TiedNote_WhoseTailSlidesOff_MergesAndAdoptsTheSlide()
+    public void TiedNote_WhoseTailSlidesOff_StaysTwoLinkedSounds()
     {
         // The slide-off belongs to the END of the held sound: GP writes it on the
-        // tie's second half only. Merging must carry it onto the merged sound
-        // rather than leaving a second strike behind to hold it.
+        // tie's second half only and slides off only there. One merged sound would
+        // slide across the whole sustain from the first attack, so the held half
+        // links into a second sound that carries the slide-off.
         var level = new ChartLevel();
         level.Notes.Add(Note(4, Quarter, linkNext: true));
         level.Notes.Add(Note(5, Quarter, linkNext: false, slideTo: 4, unpitched: true));
 
         GpPostProcessor.MergeTiedNotes(level, 6);
 
-        var note = Assert.Single(level.Notes);
-        Assert.Equal(new FractionalPosition(2), note.Sustain);
-        Assert.True(note.UnpitchedSlide);
-        Assert.Equal(4, note.SlideTo);
+        Assert.Equal(2, level.Notes.Count);
+        var held = level.Notes[0];
+        var tail = level.Notes[1];
+        Assert.True(held.LinkNext);
+        Assert.False(held.UnpitchedSlide);
+        Assert.Null(held.SlideTo);
+        Assert.True(tail.UnpitchedSlide);
+        Assert.Equal(4, tail.SlideTo);
     }
 
     [Fact]

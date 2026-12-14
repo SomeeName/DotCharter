@@ -40,13 +40,13 @@ public sealed class ChartSynthFeeder
     /// </summary>
     public bool Tick(long nowMs, IChartSynthEngine engine, Arrangement? arrangement, IList<GuitarNote> notes,
         IList<Chord> chords, IList<BeatMarker> beats, IList<HandShape>? handShapes, double bpm,
-        ChartSynthPlayStyle? style = null)
+        ChartSynthPlayStyle? style = null, IList<FretAnchor>? anchors = null)
     {
         ArgumentNullException.ThrowIfNull(engine);
         if (Interlocked.CompareExchange(ref _ticking, 1, 0) != 0) return false;
         try
         {
-            return TickCore(nowMs, engine, arrangement, notes, chords, beats, handShapes, bpm, style);
+            return TickCore(nowMs, engine, arrangement, notes, chords, beats, handShapes, bpm, style, anchors);
         }
         finally
         {
@@ -56,7 +56,7 @@ public sealed class ChartSynthFeeder
 
     private bool TickCore(long nowMs, IChartSynthEngine engine, Arrangement? arrangement, IList<GuitarNote> notes,
         IList<Chord> chords, IList<BeatMarker> beats, IList<HandShape>? handShapes, double bpm,
-        ChartSynthPlayStyle? style)
+        ChartSynthPlayStyle? style, IList<FretAnchor>? anchors)
     {
         if (!engine.IsChartSynthEnabled || arrangement == null)
         {
@@ -68,10 +68,10 @@ public sealed class ChartSynthFeeder
         _checkedOnce = true;
         _lastCheckMs = nowMs;
 
-        var fingerprint = ChartNoteEventBuilder.Fingerprint(arrangement, notes, chords, beats, handShapes, bpm, style);
+        var fingerprint = ChartNoteEventBuilder.Fingerprint(arrangement, notes, chords, beats, handShapes, bpm, style, anchors);
         if (engine.UploadedChartFingerprint == fingerprint) return false;
 
-        var upload = ChartNoteEventBuilder.Build(arrangement, notes, chords, beats, handShapes, bpm, style);
+        var upload = ChartNoteEventBuilder.Build(arrangement, notes, chords, beats, handShapes, bpm, style, anchors);
         if (!engine.UploadChartNotes(upload)) return false;
         Uploads++;
         return true;

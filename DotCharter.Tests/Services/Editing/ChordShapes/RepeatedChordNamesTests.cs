@@ -1,13 +1,15 @@
 using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.HandShapes;
+using DotCharter.Services.Export.Rocksmith;
 using DotCharter.Services.Parsing.GuitarPro;
 using DotCharter.Services.Parsing.Xml.Song;
 
 namespace DotCharter.Tests.Services.Editing.ChordShapes;
 
 /// <summary>
-///     "Name only the first chord of a hand shape": a later chord that repeats the same named grip inside one
-///     hand shape plays an unnamed twin, on Guitar Pro import and Generate hand shapes; a chord that already
+///     "Name only the first chord of a hand shape": a later chord that plays the same named grip inside one
+///     hand shape plays an unnamed twin, on Guitar Pro import and Generate hand shapes, unless it would ship as
+///     the game's repeat box (#1282): a repeat plays what the chord before it plays. A chord that already
 ///     played a template is never repointed, and the exporters write the twin's name empty.
 /// </summary>
 public sealed class RepeatedChordNamesTests
@@ -15,7 +17,7 @@ public sealed class RepeatedChordNamesTests
     private static readonly (int String, int Fret)[] AMinor = [(1, 0), (2, 2), (3, 2), (4, 1), (5, 0)];
 
     [Fact]
-    public void Plan_RepointsEveryRepeatAfterTheFirst_ToOneUnnamedTwin()
+    public void Plan_RepointsEveryLaterChordThatIsNoRepeat_ToOneUnnamedTwin()
     {
         var grip = Grip(3, "Am");
         var chords = Enumerable.Range(0, 3).Select(i => Strum(i, -1)).ToList();
@@ -64,35 +66,52 @@ public sealed class RepeatedChordNamesTests
     }
 
     [Fact]
-    public void GuitarProImport_NamesOnlyTheFirstChordOfAHandShape()
+    public void Plan_ARepeatFollowsTheChordBeforeIt_NamedOrCopy()
     {
-        var arrangement = Standard();
-        var level = new ChartLevel();
-        for (var beat = 0; beat < 4; beat++) level.Chords.Add(Strum(beat, -1));
+        var grip = Grip(3, "Am");
+        var chords = Enumerable.Range(0, 4).Select(i => Strum(i, -1)).ToList();
+        var shape = new List<ShapeChord>
+        {
+            new(chords[0], grip, true), new(chords[1], grip, true, true), new(chords[2], grip, true), new(chords[3], grip, true, true)
+        };
 
-        GpPostProcessor.Run(level, arrangement);
+        var plan = RepeatedChordNames.Plan([grip], [shape], 7);
 
-        var shape = Assert.Single(level.HandShapes);
-        var names = level.Chords.Select(c => arrangement.ChordTemplates.Single(t => t.Id == c.TemplateId).Name).ToList();
-        Assert.Equal([names[0], "", "", ""], names);
-        Assert.Equal(level.Chords[0].TemplateId, shape.TemplateId);
-        Assert.Equal(2, arrangement.ChordTemplates.Count);
+        Assert.Equal([(chords[2], 7), (chords[3], 7)], plan.Repoints);
     }
 
     [Fact]
-    public void GenerateHandShapes_NamesOnlyTheFirstChord_AndUndoRestoresEverything()
+    public void GuitarProImport_KeepsTheNameOnRepeats_AndGivesTheCopyOnlyToAChordThatIsNoRepeat()
+    {
+        var arrangement = Standard();
+        var level = new ChartLevel();
+        for (var beat = 0; beat < 4; beat++) level.Chords.Add(Strum(beat, -1, passOther: beat == 2));
+
+        GpPostProcessor.Run(FixedChordNamingPolicy.Default, level, arrangement);
+
+        var shape = Assert.Single(level.HandShapes);
+        var names = Names(arrangement, level);
+        Assert.NotEmpty(names[0]);
+        Assert.Equal([names[0], names[0], "", ""], names);
+        Assert.Equal(level.Chords[0].TemplateId, shape.TemplateId);
+        Assert.Equal(2, arrangement.ChordTemplates.Count);
+        Assert.Equal([false, true, false, true], ShipsAsRepeat(arrangement, level));
+    }
+
+    [Fact]
+    public void GenerateHandShapes_KeepsTheNameOnRepeats_AndUndoRestoresEverything()
     {
         var arrangement = Standard();
         var level = new ChartLevel();
         arrangement.Levels.Add(level);
         arrangement.ChordTemplates.Add(Grip(0, "Am"));
-        for (var beat = 0; beat < 3; beat++) level.Chords.Add(Strum(beat, -1));
+        for (var beat = 0; beat < 4; beat++) level.Chords.Add(Strum(beat, -1, passOther: beat == 2));
 
-        var actions = ArrangementHandShapeGenerator.BuildActions(arrangement, ArrangementHandShapeGenerator.Plan(arrangement));
+        var actions = ArrangementHandShapeGenerator.BuildActions(FixedChordNamingPolicy.Default, arrangement, ArrangementHandShapeGenerator.Plan(FixedChordNamingPolicy.Default, arrangement));
         foreach (var action in actions) action.Execute();
 
-        var names = level.Chords.Select(c => arrangement.ChordTemplates.Single(t => t.Id == c.TemplateId).Name).ToList();
-        Assert.Equal(["Am", "", ""], names);
+        Assert.Equal(["Am", "Am", "", ""], Names(arrangement, level));
+        Assert.Equal([false, true, false, true], ShipsAsRepeat(arrangement, level));
 
         foreach (var action in Enumerable.Reverse(actions)) action.Undo();
         Assert.Single(arrangement.ChordTemplates);
@@ -102,21 +121,14 @@ public sealed class RepeatedChordNamesTests
     [Fact]
     public void TheSettingOff_KeepsTheNameOnEveryChord()
     {
-        try
-        {
-            RepeatedChordNames.Configure(static () => false);
-            var arrangement = Standard();
-            var level = new ChartLevel();
-            for (var beat = 0; beat < 3; beat++) level.Chords.Add(Strum(beat, -1));
+        var policy = new FixedChordNamingPolicy { NameOnlyFirstChordInHandShape = false };
+        var arrangement = Standard();
+        var level = new ChartLevel();
+        for (var beat = 0; beat < 3; beat++) level.Chords.Add(Strum(beat, -1, passOther: beat == 2));
 
-            GpPostProcessor.Run(level, arrangement);
+        GpPostProcessor.Run(policy, level, arrangement);
 
-            Assert.Single(arrangement.ChordTemplates);
-        }
-        finally
-        {
-            RepeatedChordNames.Configure(static () => true);
-        }
+        Assert.Single(arrangement.ChordTemplates);
     }
 
     [Fact]
@@ -128,8 +140,8 @@ public sealed class RepeatedChordNamesTests
         var level = new ChartLevel { DifficultyIndex = 0 };
         arrangement.Levels.Add(level);
         project.Arrangements.Add(arrangement);
-        for (var beat = 0; beat < 3; beat++) level.Chords.Add(Strum(beat, -1));
-        GpPostProcessor.Run(level, arrangement);
+        for (var beat = 0; beat < 3; beat++) level.Chords.Add(Strum(beat, -1, passOther: beat == 2));
+        GpPostProcessor.Run(FixedChordNamingPolicy.Default, level, arrangement);
 
         var song = new RsXmlSongWriter().Write(project).Root!;
         var templates = song.Element("chordTemplates")!.Elements("chordTemplate").ToList();
@@ -137,6 +149,16 @@ public sealed class RepeatedChordNamesTests
         Assert.Equal([arrangement.ChordTemplates[0].Name, ""], templates.Select(t => (string)t.Attribute("chordName")!));
         Assert.NotEmpty(arrangement.ChordTemplates[0].Name);
         Assert.Equal("", (string)templates[1].Attribute("displayName")!);
+    }
+
+    private static List<string> Names(Arrangement arrangement, ChartLevel level) =>
+        [.. level.Chords.Select(c => arrangement.ChordTemplates.Single(t => t.Id == c.TemplateId).Name)];
+
+    private static List<bool> ShipsAsRepeat(Arrangement arrangement, ChartLevel level)
+    {
+        var beats = Enumerable.Range(0, 16).Select(i => new BeatMarker { Time = i * 500.0, Bpm = 120 }).ToList();
+        var repeats = RepeatChords.Compute(arrangement.ChordTemplates, level.Notes, level.Chords, level.HandShapes, beats);
+        return [.. level.Chords.Select(repeats.Contains)];
     }
 
     private static Arrangement Standard()
@@ -156,11 +178,12 @@ public sealed class RepeatedChordNamesTests
         return template;
     }
 
-    private static Chord Strum(int beat, int templateId)
+    private static Chord Strum(int beat, int templateId, bool passOther = false)
     {
         var chord = new Chord
         {
-            Position = new FractionalPosition(beat), NotationDuration = new Fraction(1, 1), TemplateId = templateId
+            Position = new FractionalPosition(beat), NotationDuration = new Fraction(1, 1), TemplateId = templateId,
+            PassOtherNotes = passOther
         };
         foreach (var (stringIndex, fret) in AMinor)
             chord.ChordNotes.Add(new ChordNote { StringIndex = stringIndex, Fret = fret, Sustain = new FractionalPosition(1) });

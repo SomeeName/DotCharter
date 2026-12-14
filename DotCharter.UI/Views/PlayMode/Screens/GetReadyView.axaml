@@ -69,7 +69,7 @@
             <Grid ColumnDefinitions="Auto,20,*,Auto,14,Auto">
                 <Button AutomationProperties.Name="{localization:Loc PlayMode_Back}" Grid.Column="0" x:Name="GetReadyBackButton" Theme="{StaticResource FireBackButton}" Classes="FireBack"
                         VerticalAlignment="Center"
-                        Command="{Binding BackCommand}">
+                        Command="{Binding Run.BackCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource FireSpaceMd}">
                         <PathIcon Data="{DynamicResource IconChevronLeft}" Width="11" Height="11"
                                   Foreground="{DynamicResource FireTextSecondary}"
@@ -85,11 +85,11 @@
                     <StackPanel Orientation="Horizontal"
                                 Spacing="{StaticResource FireSpaceLg}">
                         <TextBlock x:Name="GetReadySongTitle" Theme="{StaticResource FireScreenTitleText}" Classes="FireScreenTitle"
-                                   Text="{Binding FlowSongName}"
+                                   Text="{Binding GetReady.FlowSongName}"
                                    TextTrimming="CharacterEllipsis" MaxWidth="520" />
                         <TextBlock Theme="{StaticResource FireSubtitleText}" Classes="FireSubtitle" VerticalAlignment="Bottom"
-                                   IsVisible="{Binding HasFlowSongArtist}"
-                                   Text="{Binding FlowSongArtist}"
+                                   IsVisible="{Binding GetReady.HasFlowSongArtist}"
+                                   Text="{Binding GetReady.FlowSongArtist}"
                                    TextTrimming="CharacterEllipsis" MaxWidth="260" />
                     </StackPanel>
                     <!-- A run Live Play REFUSED (no input device, no chart)
@@ -101,8 +101,8 @@
                          thing it is about and Enter re-runs. -->
                     <TextBlock x:Name="GetReadyFlowError" Theme="{StaticResource FireStatusText}" Classes="FireStatusText Danger"
                                TextWrapping="Wrap" MaxWidth="780"
-                               Text="{Binding FlowError}"
-                               IsVisible="{Binding FlowError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                               Text="{Binding GetReady.FlowError}"
+                               IsVisible="{Binding GetReady.FlowError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <!-- SETLIST (#646): where the setlist stands, and the songs
                          skipped on the way here because they would not open.
                          Bound through the IGetReadySetlist contract. -->
@@ -123,26 +123,26 @@
                      latency is the engine's MEASURED figure. -->
                 <Border Grid.Column="3" x:Name="GetReadyInputChip"
                         Theme="{StaticResource FireStatusPillBorder}" Classes="FireStatusPill"
-                        Classes.Success="{Binding IsInputOpen}"
-                        Classes.Warn="{Binding !IsInputOpen}"
+                        Classes.Success="{Binding GetReady.IsInputOpen}"
+                        Classes.Warn="{Binding !GetReady.IsInputOpen}"
                         VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal"
                                 Spacing="{StaticResource FireSpaceMd}"
                                 VerticalAlignment="Center">
                         <Border Theme="{StaticResource FireDotBorder}" Classes="FireDot"
-                                Classes.Success="{Binding IsInputOpen}"
-                                Classes.Warn="{Binding !IsInputOpen}" />
+                                Classes.Success="{Binding GetReady.IsInputOpen}"
+                                Classes.Warn="{Binding !GetReady.IsInputOpen}" />
                         <TextBlock Theme="{StaticResource FireStatusText}" Classes="FireStatusText"
-                                   Classes.Success="{Binding IsInputOpen}"
-                                   Classes.Warn="{Binding !IsInputOpen}"
-                                   Text="{Binding InputChipLabel}" />
+                                   Classes.Success="{Binding GetReady.IsInputOpen}"
+                                   Classes.Warn="{Binding !GetReady.IsInputOpen}"
+                                   Text="{Binding GetReady.InputChipLabel}" />
                     </StackPanel>
                 </Border>
 
                 <TextBlock Grid.Column="5" x:Name="GetReadyBestLabel"
                            Theme="{StaticResource FireMonoText}" Classes="FireMono" VerticalAlignment="Center"
-                           IsVisible="{Binding HasFlowBest}"
-                           Text="{Binding FlowBestHeaderLabel}" />
+                           IsVisible="{Binding GetReady.HasFlowBest}"
+                           Text="{Binding GetReady.FlowBestHeaderLabel}" />
             </Grid>
         </Border>
 
@@ -172,16 +172,16 @@
                                      means changing something. -->
                                 <TextBlock Grid.Column="2" x:Name="GetReadyTuningLockup"
                                            Theme="{StaticResource FireMonoText}" Classes="FireMono Faint"
-                                           Classes.Warn="{Binding FlowTuningNeedsAttention}"
+                                           Classes.Warn="{Binding GetReady.FlowTuningNeedsAttention}"
                                            VerticalAlignment="Center"
-                                           ToolTip.Tip="{Binding FlowTuningNotes}"
-                                           Text="{Binding FlowTuningAndCapoLabel}" />
+                                           ToolTip.Tip="{Binding GetReady.FlowTuningNotes}"
+                                           Text="{Binding GetReady.FlowTuningAndCapoLabel}" />
                             </Grid>
 
                             <ListBox x:Name="GetReadyPathList" Classes="FireList"
                                      AutomationProperties.Name="{localization:Loc PlayMode_GetReady_Path_Title}"
-                                     ItemsSource="{Binding FlowArrangements}"
-                                     SelectedItem="{Binding SelectedFlowArrangement, Mode=TwoWay}">
+                                     ItemsSource="{Binding GetReady.FlowArrangements}"
+                                     SelectedItem="{Binding GetReady.SelectedFlowArrangement, Mode=TwoWay}">
                                 <ListBox.Styles>
                                     <!-- A row is announced by its own words, not its CLR type name (#311). -->
                                     <Style Selector="ListBoxItem" x:DataType="vm:ArrangementOption">
@@ -314,15 +314,15 @@
                                         Theme="{StaticResource FireSegmentBorder}" Classes="FireSegment">
                                     <UniformGrid Columns="3">
                                         <RadioButton Classes="FireSegmentItem" GroupName="GetReadyHit"
-                                                     IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.HitWindowIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2, Mode=TwoWay}">
+                                                     IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.Judging.HitWindowIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2, Mode=TwoWay}">
                                             <TextBlock Text="{localization:Loc LivePlay_HitWindow_Strict}" />
                                         </RadioButton>
                                         <RadioButton Classes="FireSegmentItem" GroupName="GetReadyHit"
-                                                     IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.HitWindowIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1, Mode=TwoWay}">
+                                                     IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.Judging.HitWindowIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1, Mode=TwoWay}">
                                             <TextBlock Text="{localization:Loc LivePlay_HitWindow_Normal}" />
                                         </RadioButton>
                                         <RadioButton Classes="FireSegmentItem" GroupName="GetReadyHit"
-                                                     IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.HitWindowIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0, Mode=TwoWay}">
+                                                     IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.Judging.HitWindowIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0, Mode=TwoWay}">
                                             <TextBlock Text="{localization:Loc LivePlay_HitWindow_Lenient}" />
                                         </RadioButton>
                                     </UniformGrid>
@@ -343,15 +343,15 @@
                                         Theme="{StaticResource FireSegmentBorder}" Classes="FireSegment">
                                     <UniformGrid Columns="3">
                                         <RadioButton Classes="FireSegmentItem Dense" GroupName="GetReadyChords"
-                                                     IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.ChordStrictnessIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2, Mode=TwoWay}">
+                                                     IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.Judging.ChordStrictnessIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2, Mode=TwoWay}">
                                             <TextBlock Text="{localization:Loc LivePlay_HitWindow_Strict}" />
                                         </RadioButton>
                                         <RadioButton Classes="FireSegmentItem Dense" GroupName="GetReadyChords"
-                                                     IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.ChordStrictnessIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1, Mode=TwoWay}">
+                                                     IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.Judging.ChordStrictnessIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1, Mode=TwoWay}">
                                             <TextBlock Text="{localization:Loc PlayMode_Chord_Standard}" />
                                         </RadioButton>
                                         <RadioButton Classes="FireSegmentItem Dense" GroupName="GetReadyChords"
-                                                     IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.ChordStrictnessIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0, Mode=TwoWay}">
+                                                     IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.Judging.ChordStrictnessIndex, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0, Mode=TwoWay}">
                                             <TextBlock Text="{localization:Loc LivePlay_HitWindow_Lenient}" />
                                         </RadioButton>
                                     </UniformGrid>
@@ -372,27 +372,27 @@
                                 <Border Grid.Column="2" x:Name="GetReadySpeed" Theme="{StaticResource FireSegmentBorder}" Classes="FireSegment">
                                     <UniformGrid Columns="6">
                                         <RadioButton Classes="FireSegmentItem Dense" GroupName="GetReadySpeed"
-                                                     IsChecked="{Binding PracticeSpeedPercent, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=50, Mode=TwoWay}">
+                                                     IsChecked="{Binding GetReady.PracticeSpeedPercent, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=50, Mode=TwoWay}">
                                             <TextBlock Text="50" />
                                         </RadioButton>
                                         <RadioButton Classes="FireSegmentItem Dense" GroupName="GetReadySpeed"
-                                                     IsChecked="{Binding PracticeSpeedPercent, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=60, Mode=TwoWay}">
+                                                     IsChecked="{Binding GetReady.PracticeSpeedPercent, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=60, Mode=TwoWay}">
                                             <TextBlock Text="60" />
                                         </RadioButton>
                                         <RadioButton Classes="FireSegmentItem Dense" GroupName="GetReadySpeed"
-                                                     IsChecked="{Binding PracticeSpeedPercent, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=70, Mode=TwoWay}">
+                                                     IsChecked="{Binding GetReady.PracticeSpeedPercent, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=70, Mode=TwoWay}">
                                             <TextBlock Text="70" />
                                         </RadioButton>
                                         <RadioButton Classes="FireSegmentItem Dense" GroupName="GetReadySpeed"
-                                                     IsChecked="{Binding PracticeSpeedPercent, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=80, Mode=TwoWay}">
+                                                     IsChecked="{Binding GetReady.PracticeSpeedPercent, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=80, Mode=TwoWay}">
                                             <TextBlock Text="80" />
                                         </RadioButton>
                                         <RadioButton Classes="FireSegmentItem Dense" GroupName="GetReadySpeed"
-                                                     IsChecked="{Binding PracticeSpeedPercent, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=90, Mode=TwoWay}">
+                                                     IsChecked="{Binding GetReady.PracticeSpeedPercent, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=90, Mode=TwoWay}">
                                             <TextBlock Text="90" />
                                         </RadioButton>
                                         <RadioButton Classes="FireSegmentItem Dense" GroupName="GetReadySpeed"
-                                                     IsChecked="{Binding PracticeSpeedPercent, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=100, Mode=TwoWay}">
+                                                     IsChecked="{Binding GetReady.PracticeSpeedPercent, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=100, Mode=TwoWay}">
                                             <TextBlock Text="100" />
                                         </RadioButton>
                                     </UniformGrid>
@@ -428,44 +428,44 @@
                                     <TextBlock x:Name="GetReadyOnScreenLabel"
                                                Theme="{StaticResource FireMonoText}" Classes="FireMono Faint"
                                                TextWrapping="Wrap" MaxWidth="92"
-                                               Text="{Binding RunVisibleSecondsOnScreenLabel}" />
+                                               Text="{Binding GetReady.RunVisibleSecondsOnScreenLabel}" />
                                 </StackPanel>
                                 <Button Grid.Column="2" x:Name="GetReadyScrollDown"
                                         Theme="{StaticResource FireIconActionButton}" Classes="FireIconAction" VerticalAlignment="Center"
-                                        Command="{Binding ScrollSpeedDownCommand}"
+                                        Command="{Binding GetReady.ScrollSpeedDownCommand}"
                                         AutomationProperties.Name="{localization:Loc PlayMode_ScrollSpeedDown}"
                                         ToolTip.Tip="{localization:Loc PlayMode_ScrollSpeedDown}"
                                         Content="−" />
                                 <Slider Grid.Column="4" Classes="FireSlider"
                                         VerticalAlignment="Center"
-                                        Minimum="{Binding RunScrollSpeedMinimum}"
-                                        Maximum="{Binding RunScrollSpeedMaximum}"
+                                        Minimum="{Binding GetReady.RunScrollSpeedMinimum}"
+                                        Maximum="{Binding GetReady.RunScrollSpeedMaximum}"
                                         TickFrequency="0.1" IsSnapToTickEnabled="True"
                                         AutomationProperties.Name="{localization:Loc PlayMode_ScrollSpeed}"
-                                        Value="{Binding RunScrollSpeed, Mode=TwoWay}" />
+                                        Value="{Binding GetReady.RunScrollSpeed, Mode=TwoWay}" />
                                 <Button Grid.Column="6" x:Name="GetReadyScrollUp"
                                         Theme="{StaticResource FireIconActionButton}" Classes="FireIconAction" VerticalAlignment="Center"
-                                        Command="{Binding ScrollSpeedUpCommand}"
+                                        Command="{Binding GetReady.ScrollSpeedUpCommand}"
                                         AutomationProperties.Name="{localization:Loc PlayMode_ScrollSpeedUp}"
                                         ToolTip.Tip="{localization:Loc PlayMode_ScrollSpeedUp}"
                                         Content="+" />
                                 <TextBlock Grid.Column="8" x:Name="GetReadyScrollValue"
                                            Theme="{StaticResource FireMonoText}" Classes="FireMono Value"
                                            HorizontalAlignment="Right" VerticalAlignment="Center"
-                                           Text="{Binding RunScrollSpeed, StringFormat={}{0:0.0}}" />
+                                           Text="{Binding GetReady.RunScrollSpeed, StringFormat={}{0:0.0}}" />
                             </Grid>
 
                             <!-- §3.8: the action states its consequence. -->
                             <StackPanel Spacing="{StaticResource FireSpaceXs}">
                                 <Button x:Name="GetReadySaveDefault" Theme="{StaticResource FireQuietButton}" Classes="FireQuiet Link"
                                         HorizontalAlignment="Left"
-                                        Command="{Binding SaveRunSettingsAsDefaultCommand}"
+                                        Command="{Binding GetReady.SaveRunSettingsAsDefaultCommand}"
                                         Content="{localization:Loc PlayMode_GetReady_SaveDefault}" />
                                 <TextBlock Theme="{StaticResource FireConsequenceText}" Classes="FireConsequence"
-                                           IsVisible="{Binding !IsRunSpeedSavedAsDefault}"
+                                           IsVisible="{Binding !GetReady.IsRunSpeedSavedAsDefault}"
                                            Text="{localization:Loc PlayMode_GetReady_SaveDefault_Consequence}" />
                                 <TextBlock Theme="{StaticResource FireConsequenceText}" Classes="FireConsequence"
-                                           IsVisible="{Binding IsRunSpeedSavedAsDefault}"
+                                           IsVisible="{Binding GetReady.IsRunSpeedSavedAsDefault}"
                                            Text="{localization:Loc PlayMode_GetReady_SaveDefault_Done}" />
                             </StackPanel>
                         </StackPanel>
@@ -494,7 +494,7 @@
                 <Button AutomationProperties.Name="{localization:Loc PlayMode_Start}" Grid.Column="0" x:Name="GetReadyStartButton" Theme="{StaticResource FirePrimaryButton}" Classes="FirePrimary"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
-                        Command="{Binding ConfirmTuningCommand}">
+                        Command="{Binding GetReady.ConfirmTuningCommand}">
                     <Grid ColumnDefinitions="Auto,16,Auto,*,Auto">
                         <PathIcon Grid.Column="0" Data="{DynamicResource IconPlay}"
                                   Width="15" Height="15" VerticalAlignment="Center" />
@@ -513,7 +513,7 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             ToolTip.Tip="{localization:Loc PlayMode_GetReady_SkipSetup_Consequence}"
-                            Command="{Binding SkipTuningCommand}"
+                            Command="{Binding GetReady.SkipTuningCommand}"
                             Content="{localization:Loc PlayMode_GetReady_SkipSetup}" />
                 </StackPanel>
 
@@ -521,7 +521,7 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
                         VerticalAlignment="Center"
-                        Command="{Binding BackCommand}"
+                        Command="{Binding Run.BackCommand}"
                         Content="{localization:Loc PlayMode_Back}" />
 
                 <Border Grid.Column="5" Theme="{StaticResource FireRuleBorder}" Classes="FireRule Vertical" Height="34"
@@ -532,7 +532,7 @@
                 <ToggleButton AutomationProperties.Name="{localization:Loc PlayMode_CqtVerifier}" Grid.Column="6" x:Name="GetReadyCqtToggle" Theme="{StaticResource FireChoiceToggle}" Classes="FireChoice"
                               VerticalAlignment="Center"
                               ToolTip.Tip="{localization:Loc PlayMode_CqtVerifier_Tip}"
-                              IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.UseCqtVerifier, Mode=TwoWay}">
+                              IsChecked="{Binding $parent[Window].((shellVm:MainWindowViewModel)DataContext).LivePlay.Judging.UseCqtVerifier, Mode=TwoWay}">
                     <StackPanel Spacing="{StaticResource FireSpaceXxs}">
                         <TextBlock Theme="{StaticResource FireRowTitleText}" Classes="FireRowTitle"
                                    Text="{localization:Loc PlayMode_CqtVerifier}" />
@@ -547,7 +547,7 @@
                         Content="{localization:Loc PlayMode_Pedalboard}" />
                 <Button Grid.Column="10" x:Name="GetReadyAmpFx" Theme="{StaticResource FireGhostButton}" Classes="FireGhost"
                         VerticalAlignment="Center"
-                        Command="{Binding OpenAmpFxCommand}"
+                        Command="{Binding AmpFx.OpenCommand}"
                         Content="{localization:Loc PlayMode_AmpFx}" />
 
                 <!-- Every one of these is wired: ENTER and T are claimed by

@@ -35,7 +35,8 @@ public sealed partial class StagedChordTechniqueViewModel(InspectorStagedPages o
     private static readonly TechniqueField[] StringFields =
     [
         TechniqueField.Mute, TechniqueField.Harmonic, TechniqueField.BassPicking, TechniqueField.Hopo, TechniqueField.Vibrato,
-        TechniqueField.UnpitchedSlide, TechniqueField.LinkNext, TechniqueField.Tremolo, TechniqueField.Ignore
+        TechniqueField.UnpitchedSlide, TechniqueField.LinkNext, TechniqueField.Tremolo, TechniqueField.Ignore, TechniqueField.SlideIn,
+        TechniqueField.PickScrape
     ];
 
     private int _active = -1;
@@ -74,6 +75,21 @@ public sealed partial class StagedChordTechniqueViewModel(InspectorStagedPages o
 
     public int Hopo { get => Read(TechniqueField.Hopo); set => Stage(TechniqueField.Hopo, value); }
 
+    /// <summary>The edited string's slide-in mark: 0 none, 1 from below, 2 from above.</summary>
+    public int SlideIn { get => Read(TechniqueField.SlideIn); set => Stage(TechniqueField.SlideIn, value); }
+
+    /// <summary>The edited string's slide-in start fret; empty follows the hand position. Another chord keeps the interval.</summary>
+    public int? SlideInFret
+    {
+        get => Value(new StagedKey(TechniqueField.SlideInFret, _active));
+        set
+        {
+            if (!IsEditable || value == SlideInFret) return;
+            Engine.StageTechnique(new StagedKey(TechniqueField.SlideInFret, _active), value is > 0 ? value : null);
+            Staged();
+        }
+    }
+
     public bool Vibrato { get => On(TechniqueField.Vibrato); set => Stage(TechniqueField.Vibrato, Bit(value)); }
 
     public bool UnpitchedSlide { get => On(TechniqueField.UnpitchedSlide); set => Stage(TechniqueField.UnpitchedSlide, Bit(value)); }
@@ -81,6 +97,8 @@ public sealed partial class StagedChordTechniqueViewModel(InspectorStagedPages o
     public bool LinkNext { get => On(TechniqueField.LinkNext); set => Stage(TechniqueField.LinkNext, Bit(value)); }
 
     public bool Tremolo { get => On(TechniqueField.Tremolo); set => Stage(TechniqueField.Tremolo, Bit(value)); }
+
+    public bool PickScrape { get => On(TechniqueField.PickScrape); set => Stage(TechniqueField.PickScrape, Bit(value)); }
 
     /// <summary>The edited string's own Ignore.</summary>
     public bool StringIgnore { get => On(TechniqueField.Ignore); set => Stage(TechniqueField.Ignore, Bit(value)); }
@@ -100,6 +118,7 @@ public sealed partial class StagedChordTechniqueViewModel(InspectorStagedPages o
     public int Strum { get => Whole(TechniqueField.Strum) ?? 0; set => StageWhole(TechniqueField.Strum, value); }
 
     public bool Accent { get => Whole(TechniqueField.Accent) == 1; set => StageWhole(TechniqueField.Accent, Bit(value)); }
+    public bool Staccato { get => Whole(TechniqueField.Staccato) == 1; set => StageWhole(TechniqueField.Staccato, Bit(value)); }
 
     /// <summary>The whole chord's Ignore.</summary>
     public bool ChordIgnore { get => Whole(TechniqueField.Ignore) == 1; set => StageWhole(TechniqueField.Ignore, Bit(value)); }
@@ -225,10 +244,15 @@ public sealed partial class StagedChordTechniqueViewModel(InspectorStagedPages o
         }
     }
 
+    /// <summary>A string's Ignore with nothing of its own staged shows a staged whole-chord Ignore, since Apply
+    /// writes that to every string.</summary>
     private int? Value(StagedKey key)
     {
         if (Chord is not { } chord) return null;
-        return Engine.Technique.TryGetValue(key, out var staged) ? staged : StagedTechnique.Read(chord, key, out _);
+        if (Engine.Technique.TryGetValue(key, out var staged)) return staged;
+        var wholeIgnore = new StagedKey(TechniqueField.Ignore);
+        if (key is { Field: TechniqueField.Ignore, StringIndex: not null } && Engine.Technique.TryGetValue(wholeIgnore, out var whole)) return whole;
+        return StagedTechnique.Read(chord, key, out _);
     }
 
     private int Read(TechniqueField field) => Value(new StagedKey(field, _active)) ?? 0;

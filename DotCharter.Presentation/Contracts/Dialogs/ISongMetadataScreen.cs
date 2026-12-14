@@ -49,6 +49,9 @@ public interface ISongMetadataScreen : IDialogScreen<bool>, ISongNamesFields
     /// <summary>The key above is the song's key: chord names are always spelled in it.</summary>
     bool KeyLocked { get; set; }
 
+    /// <summary>The tab files stored with the project, one row each.</summary>
+    StoredTabsPart Tabs { get; }
+
     /// <summary>The estimated key, its runner-up and confidence; or why there is none.</summary>
     string KeyEstimateLabel { get; }
 

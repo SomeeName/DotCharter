@@ -4,7 +4,7 @@ using DotCharter.Core.Domain.Events;
 using DotCharter.Core.Domain.Guitar;
 using DotCharter.Core.Domain.Primitives;
 using DotCharter.Core.Domain.Project;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Timing;
 
 namespace DotCharter.Core.Linking;
 
@@ -189,6 +189,26 @@ public sealed class MeasureContentIndex
         return new MeasureContentKey(sb.ToString(), soundCount);
     }
 
+    /// <summary>
+    ///     Every sound of the level that starts in <paramref name="measure" />, in onset order, with the token
+    ///     <see cref="KeyFor" /> writes for it (onset relative to the measure start). <see cref="NearRepeatFinder" />
+    ///     compares bars by these, so a near repeat and a link agree on what "plays the same" means.
+    /// </summary>
+    public IReadOnlyList<(ITimedElement Sound, string Token)> SoundTokensFor(int measure)
+    {
+        var start = Measures[measure].Start;
+        var end = Measures[measure].End;
+        var tokens = new List<(ITimedElement, string)>();
+        for (var i = LowerBound(start); i < _sounds.Count && _sounds[i].Position < end; i++)
+        {
+            var sound = _sounds[i];
+            if (sound.Voice != 0) continue;
+            tokens.Add(sound.Note != null ? (sound.Note, NoteToken(sound.Note, start, end)) : (sound.Chord!, ChordToken(sound.Chord!, start, end)));
+        }
+
+        return tokens;
+    }
+
     private bool Fingering => _integrity || _options.IncludeFingering;
 
     private string NoteToken(GuitarNote note, FractionalPosition start, FractionalPosition end)
@@ -221,6 +241,7 @@ public sealed class MeasureContentIndex
         AppendTemplate(sb, chord.TemplateId);
         if (chord.Strum != PickDirectionType.None) sb.Append(CultureInfo.InvariantCulture, $",st{(int)chord.Strum}");
         if (chord.Accent) sb.Append(",ac");
+        if (chord.Staccato) sb.Append(",sc");
         if (chord.SplitIntoNotes) sb.Append(",sp");
         if (chord.ForceNoNotes) sb.Append(",nn");
         if (chord.PassOtherNotes) sb.Append(",po");
@@ -259,8 +280,13 @@ public sealed class MeasureContentIndex
         if (sound.Vibrato) sb.Append(CultureInfo.InvariantCulture, $",v{sound.VibratoStrength}");
         if (sound.Tremolo) sb.Append(",tr");
         if (sound.Accent) sb.Append(",ac");
+        if (sound.Staccato) sb.Append(",sc");
+        if (sound.SlideIn != SlideInDirection.None) sb.Append(CultureInfo.InvariantCulture, $",si{(int)sound.SlideIn}");
+        if (sound.SlideInFret is { } slideInFret) sb.Append(CultureInfo.InvariantCulture, $",sf{slideInFret}");
+        if (sound.LeftHandTap) sb.Append(",lt");
         if (sound.SlideTo is { } slide) sb.Append(CultureInfo.InvariantCulture, $",sl{slide}");
         if (sound.UnpitchedSlide) sb.Append(",us");
+        if (sound.PickScrape) sb.Append(",ps");
         if (_integrity && sound.LinkNext) sb.Append(",ln");
     }
 

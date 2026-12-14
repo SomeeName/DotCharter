@@ -50,7 +50,7 @@ public sealed class GpExporterNotationRoundTripTests
         var path = WriteGpFile(gpif);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
         }
@@ -68,7 +68,7 @@ public sealed class GpExporterNotationRoundTripTests
         try
         {
             File.WriteAllBytes(path, bytes);
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
         }

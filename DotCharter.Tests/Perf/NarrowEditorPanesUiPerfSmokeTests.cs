@@ -54,15 +54,15 @@ public sealed class NarrowEditorPanesUiPerfSmokeTests
             }
             localization.SetConfiguredCulture(culture);
             var previousStatus = shell.LivePlay.CalibrationStatus;
-            var previousSummary = shell.LivePlay.PassSummary;
-            shell.LivePlay.PassSummary = localization.Format("LivePlay_PassSummary", 123, 99.9);
+            var previousSummary = shell.LivePlay.Loops.PassSummary;
+            shell.LivePlay.Loops.PassSummary = localization.Format("LivePlay_PassSummary", 123, 99.9);
             shell.LivePlay.CalibrationStatus = messages.MaxBy(message => message.Length)!;
             var strip = new Preview3DPracticeStripView { DataContext = shell };
             var window = NewWindow(width, 400, strip);
             window.Show();
             try
             {
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(strip.Bounds is { Width: > 1, Height: > 1 },
                     $"the practice strip laid out as {strip.Bounds}: it rendered nothing");
 
@@ -108,7 +108,7 @@ public sealed class NarrowEditorPanesUiPerfSmokeTests
             finally
             {
                 shell.LivePlay.CalibrationStatus = previousStatus;
-                shell.LivePlay.PassSummary = previousSummary;
+                shell.LivePlay.Loops.PassSummary = previousSummary;
                 localization.SetConfiguredCulture(previousCulture);
                 window.Close();
             }
@@ -137,10 +137,12 @@ public sealed class NarrowEditorPanesUiPerfSmokeTests
             window.Show();
             try
             {
-                Settle(window);
-                // Attach reloads the catalog; select the in-memory fixture after that reload.
+                HeadlessSettle.Settle(window);
+                // Attach reloads the catalog; select the in-memory fixture after that reload. It joins the list first: the
+                // library's list drops a selection it does not hold, and an earlier class may have left riffs in the library.
+                model.Entries.Add(selectedEntry);
                 model.SelectedEntry = selectedEntry;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.NotEmpty(model.CompatibilityMessage);
                 Assert.True(view.Bounds is { Width: > 1, Height: > 1 },
                     $"the Riff Library laid out as {view.Bounds}: it rendered nothing");
@@ -150,7 +152,7 @@ public sealed class NarrowEditorPanesUiPerfSmokeTests
                 var cards = view.Cards;
                 var details = Named<ColumnFlowCard>(view, "RiffDetailsCard");
                 cards.ShowPage(details);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.Contains(details, cards.ShownCards);
                 var verdicts = details.GetVisualDescendants().OfType<TextBlock>()
                     .Where(text => text.Text == model.CompatibilityMessage && text.IsEffectivelyVisible).ToList();
@@ -163,7 +165,7 @@ public sealed class NarrowEditorPanesUiPerfSmokeTests
 
                 var capture = Named<ColumnFlowCard>(view, "RiffCaptureCard");
                 cards.ShowPage(capture);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var nameBox = Named<TextBox>(view, "NewPhraseNameBox");
                 var (cardLeft, cardRight) = Span(capture, view);
                 var (boxLeft, boxRight) = Span(nameBox, view);
@@ -180,6 +182,7 @@ public sealed class NarrowEditorPanesUiPerfSmokeTests
             {
                 model.StatusMessage = previousStatus;
                 model.SelectedEntry = previousEntry;
+                model.Entries.Remove(selectedEntry);
                 window.Close();
             }
         }, CancellationToken.None);
@@ -218,7 +221,7 @@ public sealed class NarrowEditorPanesUiPerfSmokeTests
             try
             {
                 host.ItemsSource = Enumerable.Range(0, rowCount).Cast<object>().ToList();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(view.Bounds is { Width: > 1, Height: > 1 },
                     $"the stacked tracks laid out as {view.Bounds}: they rendered nothing");
                 Assert.Equal(rowCount, rows.Count);
@@ -251,7 +254,7 @@ public sealed class NarrowEditorPanesUiPerfSmokeTests
                 Assert.Equal(rowCount > 1, scroll.Extent.Height > scroll.Viewport.Height + 1);
                 var point = scroll.TranslatePoint(new Point(60, 40), window)!.Value;
                 window.MouseWheel(point, new Vector(0, -1), RawInputModifiers.None);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 if (rowCount > 1)
                 {
                     Assert.True(scroll.Offset.Y > 0, "an overflowing stacked pane did not scroll");

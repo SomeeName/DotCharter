@@ -1,4 +1,5 @@
-﻿using System.Collections.ObjectModel;
+﻿using DotCharter.UI.Diagnostics;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Tone.UI.ViewModels.Shell;
@@ -69,7 +70,7 @@ public class MultiTrackOverlayViewModel : ViewModelBase
                 // this property for exactly that case (see
                 // NotifyActiveArrangementChanged) and it is the only signal that
                 // reaches here.
-                DotCharter.UI.Views.Shell.SurfaceShowTiming.Measure(nameof(MultiTrackOverlayViewModel), () =>
+                SurfaceShowTiming.Measure(nameof(MultiTrackOverlayViewModel), () =>
                 {
                     RefreshActiveFlags();
                     RefreshArrangementMetadata();
@@ -323,15 +324,7 @@ public class MultiTrackOverlayViewModel : ViewModelBase
     {
         if (isActive)
         {
-            ctx.Ribbon.ShowTones = _appConfig.RibbonShowTones;
-            ctx.Ribbon.ShowSections = _appConfig.RibbonShowSections;
-            ctx.Ribbon.ShowPhrases = _appConfig.RibbonShowPhrases;
-            ctx.Ribbon.ShowLyrics = _appConfig.RibbonShowLyrics;
-            ctx.Ribbon.ShowMeasureMetadata = _appConfig.RibbonShowMeasureInfo;
-            ctx.Ribbon.ShowLinks = _appConfig.RibbonShowLinks;
-            ctx.Ribbon.ShowShowlights = _appConfig.RibbonShowShowlights;
-            ctx.Ribbon.AutoHideEmpty = _appConfig.RibbonAutoHideEmpty;
-            ctx.Ribbon.CompactRows = _appConfig.RibbonCompactRows;
+            RibbonVisibilityConfig.Load(ctx.Ribbon, _appConfig);
         }
         else
         {
@@ -362,15 +355,7 @@ public class MultiTrackOverlayViewModel : ViewModelBase
     private void OnActiveRibbonChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_activeRibbon is not { } ribbon) return;
-        _appConfig.RibbonShowTones = ribbon.ShowTones;
-        _appConfig.RibbonShowSections = ribbon.ShowSections;
-        _appConfig.RibbonShowPhrases = ribbon.ShowPhrases;
-        _appConfig.RibbonShowLyrics = ribbon.ShowLyrics;
-        _appConfig.RibbonShowMeasureInfo = ribbon.ShowMeasureMetadata;
-        _appConfig.RibbonShowLinks = ribbon.ShowLinks;
-        _appConfig.RibbonShowShowlights = ribbon.ShowShowlights;
-        _appConfig.RibbonAutoHideEmpty = ribbon.AutoHideEmpty;
-        _appConfig.RibbonCompactRows = ribbon.CompactRows;
+        RibbonVisibilityConfig.Save(ribbon, _appConfig);
         _configService.SaveAppConfig(_appConfig);
     }
 

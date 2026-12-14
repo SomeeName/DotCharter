@@ -1,4 +1,5 @@
-﻿using System.Collections.ObjectModel;
+﻿// ChartRenderer: the 2D timeline control.
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -159,7 +160,7 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
         _layers.Add(new NoteLayer());
         _layers.Add(new LinkLayer());
         _layers.Add(new ShowlightLayer());
-        _layers.Add(new PlayheadLayer());
+        _layers.AddRange([new TempoLaneLayer(), new StemPitchLaneLayer(), new PlayheadLayer()]);
     }
 
     public ChartEditorViewModel? Editor
@@ -698,22 +699,19 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
         // the lead (~100 ms, i.e. 100 px at 1 px/ms) for the whole of playback.
         // The speed goes in too: the trust budget is wall-clock and the two
         // clocks are song time (see TimelineViewMath.SpeedFactor).
-        var exactTimeMs = TimelineViewMath.ResolveRenderPlayheadMs(
-            uiTimeMs, audioTimeMs, isPlayingNow, VisualLeadTiming.EffectiveLeadMs,
-            _audioService?.PlaybackSpeed ?? 1.0);
-
         //
-        // On the playing→paused transition the lead does NOT drop in a single
-        // frame — that read as the playhead "jittering back" on every pause
-        // (the lead reaches up to 50 ms ≈ many px).
-        // Instead the residual eases out over ~120 ms wall-clock; the loop
-        // stays alive until it settles. Clicks during the decay map through
-        // the unled anchor, an error bounded by the shrinking residual for a
-        // tenth of a second — invisible in practice, unlike the snap.
-        // The shared rule (RenderLeadEase): while playing the lead is already
-        // inside ResolveRenderPlayheadMs above; paused, only the easing residual.
+        // The lead goes through the shared rule (RenderLeadEase): 0 while paused,
+        // eased IN after Play. A pause parks AT the drawn playhead, lead included
+        // (TransportViewModel.Pause), so nothing is eased out on pause: the
+        // parked frame is the last playing frame. Play resumes from that position
+        // and the audio clock holds it until the song is heard, so the lead has
+        // to come in from zero or the first playing frame jumps forward by it.
         var appliedLeadMs = _leadEase.Resolve(isPlayingNow, VisualLeadTiming.EffectiveLeadMs, Environment.TickCount64);
-        if (!isPlayingNow) exactTimeMs += appliedLeadMs;
+        // The lead is wall ms; the song ms it spans come from the audio clock, so a
+        // rate change bends the led playhead the way the heard audio bends.
+        var exactTimeMs = TimelineViewMath.ResolveRenderPlayheadMs(
+            uiTimeMs, audioTimeMs, isPlayingNow, 0, _audioService?.PlaybackSpeed ?? 1.0);
+        if (isPlayingNow && _audioService != null) exactTimeMs += _audioService.AudibleSpanMs(appliedLeadMs);
 
         // (The former TotalTimeMs>0 "fit whole song" branch is gone: nothing
         // ever set ChartRenderer.TotalTimeMs — the whole-song overview lives
@@ -755,11 +753,11 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
         // Publish the main timeline's width so viewport-center zoom anchoring
         // works from visual-tree-less commands (keybinds/toolbar). Stacked
         // override rows skip this — the main renderer is canonical.
-        if (_projectState != null && OverrideArrangement == null &&
+        if (OverrideArrangement == null &&
             // ReSharper disable once CompareOfFloatsByEqualityOperator
-            _projectState.EditorUi.TimelineViewportWidthPx != boundsW)
+            Editor.TimelineView.TimelineViewportWidthPx != boundsW)
         {
-            _projectState.EditorUi.TimelineViewportWidthPx = boundsW;
+            Editor.TimelineView.TimelineViewportWidthPx = boundsW;
         }
 
         var ts = StatsLogEnabled ? Stopwatch.GetTimestamp() : 0L;
@@ -882,11 +880,7 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
                     eventPoints, eventPoints.Count, tones, tones.Count);
             }
 
-            // BackgroundLayer draws these labels after BeginFrame, too late
-            // to add glyphs then. Also covers in-place text edits and resolving.
-            ChartTextPreRegistration.RegisterAnnotations(atlas, Editor.Annotations);
-
-            Editor.ShowlightRow.RegisterGlyphs(atlas, Editor.Localization);
+            ChartTextPreRegistration.RegisterEditorText(atlas, Editor);
 
             var sig = ComputeRegisterSignature();
             if (sig != _lastRegisterSig)
@@ -1009,8 +1003,8 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
 
         // Polling audio time only needs a continuous render loop during playback.
         // While paused we stay in continuous mode for the duration of an
-        // interactive scrub (BeginContinuousRender) so motion looks smooth —
-        // and for the brief pause-lead decay so the ease-out actually animates.
+        // interactive scrub (BeginContinuousRender) so motion looks smooth, and
+        // while the lead's ease-in after Play is still running.
         if (_audioService?.IsPlaying == true || Transport.IsPlaying || _continuousRenderRequests > 0 ||
             _leadEase.IsEasing)
         {
@@ -1018,7 +1012,7 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
         }
     }
 
-    /// <summary>The render clock's lead and its pause ease-out (shared with the 3D
+    /// <summary>The render clock's lead and its ease-in after Play (shared with the 3D
     /// highway).</summary>
     private readonly RenderLeadEase _leadEase = new();
 
@@ -1147,7 +1141,7 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
         var active = editor.ActiveArrangement;
         var isOverride = ovr != null && ovr != active;
         var sourceArr = ovr ?? active;
-        var sourceLevel = SnapshotSourceLevel(sourceArr, isOverride);
+        var sourceLevel = OffscreenLevel ?? SnapshotSourceLevel(sourceArr, isOverride);
 
         _snapshotCtx.Capo = sourceArr?.Capo ?? 0;
         _snapshotCtx.Chart = editor.CurrentChart;
@@ -1166,7 +1160,7 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
         _snapshotCtx.ActiveTemplates = sourceArr?.ChordTemplates is { } templates
             ? templates
             : Array.Empty<ChordTemplate>();
-        _snapshotCtx.ActiveBeats = editor.Beats;
+        _snapshotCtx.ActiveBeats = OffscreenProject?.Beats ?? editor.Beats;
         _snapshotCtx.BeatsVersion = editor.HistoryRevision;
         _snapshotCtx.ActiveAnchors = sourceLevel?.Anchors ?? editor.Anchors;
         _snapshotCtx.ActiveHandShapes = sourceLevel?.HandShapes ?? editor.HandShapes;
@@ -1191,11 +1185,9 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
         (_snapshotCtx.EditTargetSections, _snapshotCtx.EditTargetPhrases, _snapshotCtx.ProposedEventPoints) =
             editor.UseHighlight.EventsOn(sourceArr);
 
-        // Selection / preview / hover are global singletons (Phase 1-4); per-track
-        // selection lands in Phase 5. Selection markers are overlay flags
-        // matched by reference against this arrangement's own notes/chords —
-        // safe to pass through globally because non-matching items just
-        // won't be flagged.
+        // Selection / preview / hover are global singletons. Selection markers are
+        // overlay flags matched by reference against this arrangement's own
+        // notes/chords, so passing them globally flags nothing foreign.
         _snapshotCtx.SelectedNotes = editor.SelectedNotes;
         _snapshotCtx.SelectedChords = editor.SelectedChords;
         _snapshotCtx.SelectedHandShapes = editor.SelectedHandShapes;
@@ -1220,9 +1212,8 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
             ? editor.PreviewEventPoints
             : EmptyEventPoints;
 
-        // Hover markers are overlays matched by reference against this
-        // arrangement's own items, so cross-panel ghosting can't happen —
-        // pass them through globally.
+        // Hover markers match this arrangement's own items by reference,
+        // so they cannot ghost across panels: pass them through globally.
         _snapshotCtx.HoveredNote = editor.Selection.HoveredNote;
         _snapshotCtx.HoveredChord = editor.Selection.HoveredChord;
         _snapshotCtx.HoveredHandShape = editor.Selection.HoveredHandShape;
@@ -1231,6 +1222,7 @@ public partial class ChartRenderer : Decorator, ICustomHitTest, IChartViewport
         _snapshotCtx.HoveredAnchor = editor.Selection.HoveredAnchor;
         _snapshotCtx.HoveredLyric = editor.Selection.HoveredLyric;
         _snapshotCtx.SelectedLyric = editor.Selection.SelectedLyric;
+        _snapshotCtx.SelectedLyrics = editor.Selection.SelectedLyrics;
 
         // Ghost overlays only make sense on the active arrangement view —
         // when rendering an override, ghosts of *other* arrangements would

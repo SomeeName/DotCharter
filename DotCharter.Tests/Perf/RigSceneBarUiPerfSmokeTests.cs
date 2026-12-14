@@ -3,12 +3,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Tone.Audio.Dsp;
 using DotCharter.Tone.Audio.Dsp.Presets;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 using DotCharter.Tone.UI.Views.PlayMode;
 using DotCharter.Localization;
@@ -54,14 +53,8 @@ public sealed class RigSceneBarUiPerfSmokeTests
         var view = new AmpFxRigView { DataContext = new AmpFxRigViewModel(rig) };
         var window = new Window { Width = width, Height = height, Content = view };
         window.Show();
-        Settle(window);
+        HeadlessSettle.Settle(window);
         return new Open(rig, presets, view, window, clock);
-    }
-
-    private static void Settle(Window window)
-    {
-        Dispatcher.UIThread.RunJobs();
-        for (var pass = 0; pass < 4; pass++) window.UpdateLayout();
     }
 
     private static DspTonePreset Tone(DspTonePresetService presets, string name, float drive) =>
@@ -143,7 +136,7 @@ public sealed class RigSceneBarUiPerfSmokeTests
                 open.Rig.RenameScene(0, "Verse");
                 open.Rig.SelectSceneAt(4);
                 open.Rig.MidiControls.LastMessage = "CC 127 = 127 · ch 16";
-                Settle(open.Window);
+                HeadlessSettle.Settle(open.Window);
 
                 Assert.Equal("CC 127 = 127 · ch 16", open.Rig.MidiMonitorText);
                 Assert.True(slots[4].IsChecked);
@@ -202,7 +195,7 @@ public sealed class RigSceneBarUiPerfSmokeTests
                 var at = card.TranslatePoint(new Point(card.Bounds.Width / 2, card.Bounds.Height / 3), open.Window)!.Value;
                 open.Window.MouseDown(at, MouseButton.Left);
                 open.Window.MouseUp(at, MouseButton.Left);
-                Settle(open.Window);
+                HeadlessSettle.Settle(open.Window);
                 Assert.True(open.View.IsKeyboardFocusWithin, "a click on a unit did not put the keys on the rig");
 
                 Press(open, PhysicalKey.Digit3);
@@ -219,7 +212,7 @@ public sealed class RigSceneBarUiPerfSmokeTests
                     open.Rig.Setlists.AddCurrentToneCommand.Execute(null);
                 }
                 open.Rig.Setlists.ToggleActiveCommand.Execute(null);
-                Settle(open.Window);
+                HeadlessSettle.Settle(open.Window);
                 open.View.Focus();
 
                 Press(open, PhysicalKey.PageDown);
@@ -232,7 +225,7 @@ public sealed class RigSceneBarUiPerfSmokeTests
                 // typing "5" into the gear search is a search, not a scene
                 var search = open.View.FindControl<TextBox>("RigGearSearch")!;
                 search.Focus();
-                Settle(open.Window);
+                HeadlessSettle.Settle(open.Window);
                 Press(open, PhysicalKey.Digit5);
                 Assert.Equal(0, open.Rig.ActiveSceneIndex);
             }
@@ -256,7 +249,7 @@ public sealed class RigSceneBarUiPerfSmokeTests
 
                 var menu = button.ContextMenu!;
                 menu.Open(button);
-                Settle(open.Window);
+                HeadlessSettle.Settle(open.Window);
                 var items = menu.Items.OfType<MenuItem>().ToList();
                 Assert.Equal(3, items.Count);
                 Assert.All(items, i => Assert.NotNull(i.Command));
@@ -264,7 +257,7 @@ public sealed class RigSceneBarUiPerfSmokeTests
                 menu.Close();
 
                 slot.BeginRenameCommand.Execute(null);
-                Settle(open.Window);
+                HeadlessSettle.Settle(open.Window);
                 var field = bar.GetVisualDescendants().OfType<TextBox>()
                     .Single(t => t.Name == "SceneName" && ReferenceEquals(t.DataContext, slot));
                 var frame = field.GetVisualAncestors().OfType<Border>().First(b => b.Classes.Contains("FireField"));
@@ -280,7 +273,7 @@ public sealed class RigSceneBarUiPerfSmokeTests
                 slot.EditName = "Outro";
                 open.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
                 open.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-                Settle(open.Window);
+                HeadlessSettle.Settle(open.Window);
                 Assert.False(slot.IsRenaming);
                 Assert.Equal("Outro", slot.Name);
                 Assert.Equal("Outro", open.Rig.BuildCurrentRig().Scenes!.Slots[3].Name);
@@ -315,7 +308,7 @@ public sealed class RigSceneBarUiPerfSmokeTests
 
                 open.Rig.ToggleBrowserCommand.Execute(null);            // the Tones mode
                 browser.SelectedRail = browser.Rail.Single(r => r.Kind == PresetFilterKind.Setlists);
-                Settle(open.Window);
+                HeadlessSettle.Settle(open.Window);
 
                 Assert.True(browser.IsSetlistsSelected);
                 Assert.False(browser.ShowCards || browser.ShowNoCards);
@@ -345,12 +338,12 @@ public sealed class RigSceneBarUiPerfSmokeTests
 
                 // back on the library, the count is there and counts
                 browser.SelectedRail = browser.Rail.Single(r => r.Kind == PresetFilterKind.All);
-                Settle(open.Window);
+                HeadlessSettle.Settle(open.Window);
                 Assert.True(count.IsEffectivelyVisible, "the Tones count did not come back with the library");
                 Assert.NotEqual("0", count.GetVisualDescendants().OfType<TextBlock>().Single().Text);
 
                 browser.SelectedRail = browser.Rail[0];                 // back to the cards
-                Settle(open.Window);
+                HeadlessSettle.Settle(open.Window);
                 Assert.False(panel.IsEffectivelyVisible);
             }
             finally
@@ -372,13 +365,13 @@ public sealed class RigSceneBarUiPerfSmokeTests
             {
                 open.Rig.SelectNodeAt(0);
                 ((AmpFxRigViewModel)open.View.DataContext!).IsDetailsOpen = true;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var expander = open.View.GetVisualDescendants().OfType<Expander>().Single(e => e.Name == "RigEditorControllers" && e.IsEffectivelyVisible);
                 expander.IsExpanded = true;
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 var card = expander.GetVisualDescendants().OfType<RigMidiControlsView>().Single();
                 card.FindControl<Control>("RigMidiPerformance")!.BringIntoView();
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 foreach (var name in new[] { "RigMidiPerformance", "RigMidiProgramChange", "RigMidiSceneCc", "RigMidiChannel", "RigMidiLastMessage" })
                 {
                     var c = card.FindControl<Control>(name)!;
@@ -393,7 +386,7 @@ public sealed class RigSceneBarUiPerfSmokeTests
                 needed.Measure(Size.Infinity);
                 Assert.True(needed.DesiredSize.Width <= text.Bounds.Width, $"the scene CC box shows {text.Bounds.Width:F1} px, '127' needs {needed.DesiredSize.Width:F1}");
                 model.LastMessage = "PC 12 · ch 1";
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Capture(window, "midi-card.png");
             }
             finally
@@ -407,6 +400,6 @@ public sealed class RigSceneBarUiPerfSmokeTests
         open.Clock.Now += 10_000;
         open.Window.KeyPressQwerty(key, RawInputModifiers.None);
         open.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
-        Settle(open.Window);
+        HeadlessSettle.Settle(open.Window);
     }
 }

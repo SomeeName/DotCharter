@@ -4,7 +4,8 @@
              xmlns:viewModels="using:DotCharter.UI.ViewModels.Shell"
              x:Class="DotCharter.UI.Views.Shell.EditorLaunchCardView"
              x:DataType="viewModels:MainWindowViewModel"
-             HorizontalAlignment="Center" VerticalAlignment="Center">
+             HorizontalAlignment="Center" VerticalAlignment="Center"
+             Margin="12">
     <!-- The chart editor's LAUNCH CARD (P1-6), lifted out of MainWindow.axaml
          2026-09-12 so it can be laid out on its own in a test.
 
@@ -34,6 +35,14 @@
          containment is what `Perf/EditorLaunchCardContainmentUiPerfSmokeTests`
          measures. A token and not a `Window.Wide` selector: a `MaxWidth`
          written on the element is a LOCAL value and outranks every setter. -->
+    <!-- #1526: the card must fit the chart area it is shown in. It used to
+         be one vertical StackPanel, which measures its children with no
+         height limit, so a long Open recent list made the card taller than a
+         short chart area (the Inspector docked below it) and the list was cut
+         off mid-entry with no way to reach the rest. Now a DockPanel keeps the
+         icon, hint and buttons at the top and hands whatever height is left to
+         the recent list, which scrolls inside the card. Pinned by
+         Perf/EditorLaunchCardFitUiPerfSmokeTests. -->
     <Border x:Name="LaunchCardSurface"
             Background="{DynamicResource CardBackground}"
             BorderBrush="{DynamicResource BorderDefault}"
@@ -41,51 +50,62 @@
             CornerRadius="{StaticResource RadiusMd}"
             Padding="{StaticResource PaddingCardLg}"
             MaxWidth="{DynamicResource FireCardMaxWidth}">
-        <StackPanel Spacing="{StaticResource SpaceLg}">
-            <PathIcon Data="{DynamicResource IconMusicNote}" Width="28" Height="28"
-                      HorizontalAlignment="Center" Opacity="0.6"
-                      Foreground="{DynamicResource TextMuted}" />
-            <TextBlock Text="{localization:Loc Empty_Editor_Hint}"
-                       HorizontalAlignment="Center"
-                       TextWrapping="Wrap" TextAlignment="Center"
-                       Foreground="{DynamicResource TextMuted}"
-                       FontSize="{StaticResource FontSizeMd}" />
-            <WrapPanel x:Name="LaunchVerbs"
-                       Orientation="Horizontal"
-                       HorizontalAlignment="Center"
-                       ItemSpacing="{StaticResource SpaceMd}"
-                       LineSpacing="{StaticResource SpaceMd}">
-                <Button Theme="{StaticResource FirePrimaryButton}" Classes="FirePrimary Wide"
-                        Content="{localization:Loc Menu_NewProject}"
-                        Command="{Binding Imports.OpenNewProjectCommand}" />
-                <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Wide"
-                        Content="{localization:Loc Menu_OpenProject}"
-                        Command="{Binding Project.OpenProjectCommand}" />
-                <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Wide"
-                        Content="{localization:Loc Menu_AttachAudio}"
-                        Command="{Binding Project.AttachAudioCommand}" />
-            </WrapPanel>
+        <DockPanel VerticalSpacing="{StaticResource SpaceLg}">
+            <StackPanel DockPanel.Dock="Top" Spacing="{StaticResource SpaceLg}">
+                <PathIcon Data="{DynamicResource IconMusicNote}" Width="28" Height="28"
+                          HorizontalAlignment="Center" Opacity="0.6"
+                          Foreground="{DynamicResource TextMuted}" />
+                <TextBlock Text="{localization:Loc Empty_Editor_Hint}"
+                           HorizontalAlignment="Center"
+                           TextWrapping="Wrap" TextAlignment="Center"
+                           Foreground="{DynamicResource TextMuted}"
+                           FontSize="{StaticResource FontSizeMd}" />
+                <WrapPanel x:Name="LaunchVerbs"
+                           Orientation="Horizontal"
+                           HorizontalAlignment="Center"
+                           ItemSpacing="{StaticResource SpaceMd}"
+                           LineSpacing="{StaticResource SpaceMd}">
+                    <Button Theme="{StaticResource FirePrimaryButton}" Classes="FirePrimary Wide"
+                            Content="{localization:Loc Menu_NewProject}"
+                            Command="{Binding Imports.OpenNewProjectCommand}" />
+                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Wide"
+                            Content="{localization:Loc Menu_OpenProject}"
+                            Command="{Binding Project.OpenProjectCommand}" />
+                    <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Wide"
+                            Content="{localization:Loc Menu_AttachAudio}"
+                            Command="{Binding Project.AttachAudioCommand}" />
+                </WrapPanel>
+            </StackPanel>
             <!-- The MRU, one click from a cold start. Rows are
                  plain subtle buttons over the same item VMs the
-                 File ▸ Open Recent submenu binds. -->
-            <StackPanel Spacing="{StaticResource SpaceXs}"
-                        IsVisible="{Binding Project.HasRecentProjects}">
-                <TextBlock Text="{localization:Loc Menu_OpenRecent}"
+                 File ▸ Open Recent submenu binds. The last child of the
+                 DockPanel, so it gets the height left under the buttons and
+                 scrolls when the list is longer than that. -->
+            <DockPanel x:Name="LaunchRecentSection"
+                       VerticalSpacing="{StaticResource SpaceXs}"
+                       IsVisible="{Binding Project.HasRecentProjects}">
+                <TextBlock DockPanel.Dock="Top"
+                           Text="{localization:Loc Menu_OpenRecent}"
                            Foreground="{DynamicResource TextMuted}"
                            FontSize="{StaticResource FontSizeSm}" />
-                <ItemsControl ItemsSource="{Binding Project.RecentProjects}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="viewModels:RecentProjectItem">
-                            <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
-                                    HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Left"
-                                    Content="{Binding DisplayName}"
-                                    Command="{Binding OpenCommand}"
-                                    ToolTip.Tip="{Binding Path}" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </StackPanel>
+                <ScrollViewer x:Name="LaunchRecentScroll"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="LaunchRecentList"
+                                  ItemsSource="{Binding Project.RecentProjects}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="viewModels:RecentProjectItem">
+                                <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Content="{Binding DisplayName}"
+                                        Command="{Binding OpenCommand}"
+                                        ToolTip.Tip="{Binding Path}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </DockPanel>
     </Border>
 </UserControl>

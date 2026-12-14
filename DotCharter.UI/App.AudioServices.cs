@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DotCharter.UI;
 
-public partial class App
+internal static class AppAudioServices
 {
     /// <summary>
     ///     Set by test fixtures that boot the real app session, to keep real
@@ -29,7 +29,7 @@ public partial class App
     /// </summary>
     public const string UseNullAudioPlaybackServiceSwitch = "DotCharter.UseNullAudioPlaybackService";
 
-    private static void AddAudioServices(IServiceCollection services)
+    internal static void AddAudioServices(IServiceCollection services)
     {
         // JUCE migration (develop-juce): the OwnAudio-backed PlaybackService
         // has been removed. The new native engine (JuceSharp.Native +
@@ -229,7 +229,7 @@ public partial class App
     ///     once per seam it resolves, so it may call <c>Dispose</c> on it more than
     ///     once — harmless, <c>JuceAudioPlaybackService.Dispose</c> is idempotent,
     ///     and the clean-shutdown path disposes the audio service explicitly
-    ///     before the container (<see cref="RunCleanShutdown" />).
+    ///     before the container (<see cref="AppShutdown.RunCleanShutdown" />).
     ///     <para>
     ///         Pinned by <c>UI/AudioSeamRegistrationTests</c>: every seam here
     ///         resolves to the same object as <see cref="IAudioPlaybackService" />.
@@ -239,7 +239,8 @@ public partial class App
     {
         services.AddSingleton<IPlaybackTransport>(sp => sp.GetRequiredService<IAudioPlaybackService>());
         services.AddSingleton<IAudioDeviceControl>(sp => sp.GetRequiredService<IAudioPlaybackService>());
-        services.AddSingleton<IStemMixer>(sp => sp.GetRequiredService<IAudioPlaybackService>());
+        // The Rocksmith mix (EditorModule registers its state): the stem mixer every view model sees is the engine's, held back while that mix is on.
+        services.AddSingleton<IStemMixer>(sp => new DotCharter.Services.Audio.Coordination.RocksmithMixStemGate(sp.GetRequiredService<IAudioPlaybackService>(), sp.GetRequiredService<DotCharter.Services.Audio.Coordination.RocksmithMixState>()));
         services.AddSingleton<ILiveInputCapture>(sp => sp.GetRequiredService<IAudioPlaybackService>());
     }
 }

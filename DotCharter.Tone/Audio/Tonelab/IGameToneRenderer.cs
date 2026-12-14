@@ -11,7 +11,7 @@ public static class GameRenderRefusals
     /// <summary>No tonelab session is ready (no game, still starting, wrong protocol version).</summary>
     public const string NotReady = "game-not-ready";
 
-    /// <summary>A live in-game preview routes the guitar through the game: the game has one tone and one exchange.</summary>
+    /// <summary>Another offline render holds the game's exchange (a live preview is paused instead, then put back).</summary>
     public const string LivePreview = "live-preview-routing";
 
     /// <summary>The game was started with its own audio device (RS ASIO), so its input is that device, not the exchange.</summary>
@@ -22,6 +22,21 @@ public static class GameRenderRefusals
 
     /// <summary>The game refused the tone (<c>err …</c> to <c>tone apply-file</c>).</summary>
     public const string ToneRefused = "tone-refused";
+
+    /// <summary>
+    ///     The game took the tone but did not confirm it plays it (it gave up on the load, kept it pending, or does not say),
+    ///     so it may be playing its fallback tone: nothing is measured.
+    /// </summary>
+    public const string ToneNotLoaded = "tone-not-loaded";
+
+    /// <summary>
+    ///     The take never left the game's quiet, unprocessed path that plays before a tone switches in, so the requested tone
+    ///     was not heard at all.
+    /// </summary>
+    public const string ToneNotHeard = "tone-not-heard";
+
+    /// <summary>The requested tone switched in so late that less than a second of the clip is left to measure.</summary>
+    public const string ToneHeardTooLate = "tone-heard-too-late";
 
     /// <summary>A live preview claimed the route while the render ran, so the render may have heard its tone.</summary>
     public const string Interrupted = "interrupted-by-live-preview";
@@ -47,7 +62,7 @@ public sealed record GameRenderResult(float[]? Samples, string? Refusal, string 
 /// <summary>
 ///     Renders a dry DI through the real game, one Rocksmith tone after another. The
 ///     shipping implementation is <see cref="TonelabOfflineRenderer" /> (tonelab's shared-memory exchange, driven
-///     offline); tests hand in a fake. Never runs while a live preview routes audio through the game.
+///     offline); tests hand in a fake. A live preview routing audio through the game is paused for the render and put back.
 /// </summary>
 public interface IGameToneRenderer
 {
@@ -56,6 +71,18 @@ public interface IGameToneRenderer
 
     /// <summary>Whether a render could run now; cheap, no I/O.</summary>
     GameRenderAvailability Availability();
+
+    /// <summary>
+    ///     Finds a game side that is already running when none is attached, then answers <see cref="Availability" />.
+    ///     Never starts the game.
+    /// </summary>
+    Task<GameRenderAvailability> ConnectAsync(CancellationToken ct) => Task.FromResult(Availability());
+
+    /// <summary>
+    ///     While the game is starting or being restarted (after a failed tone load), waits until it is ready or
+    ///     <paramref name="limit" /> has passed, then answers <see cref="ConnectAsync" />. Never starts the game itself.
+    /// </summary>
+    Task<GameRenderAvailability> WaitUntilReadyAsync(TimeSpan limit, CancellationToken ct) => ConnectAsync(ct);
 
     /// <summary>
     ///     Renders <paramref name="di" /> through each of <paramref name="tones" /> in turn, then puts the game's own tone

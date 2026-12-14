@@ -5,6 +5,7 @@ using DotCharter.Services.Gameplay.Stats;
 using DotCharter.Services.Audio.LivePlay;
 using DotCharter.Services.Session;
 using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 
@@ -23,16 +24,16 @@ public sealed class PlaySetlistFlowTests : IDisposable
     public async Task Start_OpensTheFirstSongsGetReadyOnItsPathAndAtItsSpeed()
     {
         var (vm, _) = Create();
-        vm.PracticeSpeedPercent = 90;
+        vm.GetReady.PracticeSpeedPercent = 90;
         UseList(vm, Entry("first", "Bass", 80), Entry("second", "Lead"));
 
         await vm.Setlists.StartSetlistCommand.ExecuteAsync(null);
 
         Assert.True(vm.Setlists.IsRunning);
         Assert.Equal(PlayModeScreen.TuningCheck, vm.CurrentScreen);
-        Assert.Equal("first", vm.FlowSongTitle);
-        Assert.Equal("Bass", vm.SelectedFlowArrangement!.Name);
-        Assert.Equal(80, vm.PracticeSpeedPercent);
+        Assert.Equal("first", vm.GetReady.FlowSongTitle);
+        Assert.Equal("Bass", vm.GetReady.SelectedFlowArrangement!.Name);
+        Assert.Equal(80, vm.GetReady.PracticeSpeedPercent);
         Assert.Equal("Gig · song 1 of 2", vm.Setlists.ProgressLabel);
         Assert.Empty(vm.Setlists.SkippedNote);
     }
@@ -41,7 +42,7 @@ public sealed class PlaySetlistFlowTests : IDisposable
     public async Task NextFromResults_OpensTheNextSong_AndTheLastSongsResultsSayTheSetlistIsDone()
     {
         var (vm, _) = Create();
-        vm.PracticeSpeedPercent = 90;
+        vm.GetReady.PracticeSpeedPercent = 90;
         UseList(vm, Entry("first", "Bass", 80), Entry("second", "Lead"));
         await vm.Setlists.StartSetlistCommand.ExecuteAsync(null);
 
@@ -54,9 +55,9 @@ public sealed class PlaySetlistFlowTests : IDisposable
 
         Assert.True(vm.Setlists.IsRunning, "Next passes through Song Select without ending the setlist");
         Assert.Equal(PlayModeScreen.TuningCheck, vm.CurrentScreen);
-        Assert.Equal("second", vm.FlowSongTitle);
-        Assert.Equal("Lead", vm.SelectedFlowArrangement!.Name);
-        Assert.Equal(100, vm.PracticeSpeedPercent);
+        Assert.Equal("second", vm.GetReady.FlowSongTitle);
+        Assert.Equal("Lead", vm.GetReady.SelectedFlowArrangement!.Name);
+        Assert.Equal(100, vm.GetReady.PracticeSpeedPercent);
         Assert.Equal("Gig · song 2 of 2", vm.Setlists.ProgressLabel);
 
         vm.CurrentScreen = PlayModeScreen.Results;
@@ -64,10 +65,10 @@ public sealed class PlaySetlistFlowTests : IDisposable
         Assert.True(vm.Setlists.IsFinished);
         Assert.Equal("Setlist complete · 2 / 2 played", vm.Setlists.FinishedLabel);
 
-        vm.BackToSongSelectCommand.Execute(null);
+        vm.Run.BackToSongSelectCommand.Execute(null);
 
         Assert.False(vm.Setlists.IsRunning);
-        Assert.Equal(90, vm.PracticeSpeedPercent);
+        Assert.Equal(90, vm.GetReady.PracticeSpeedPercent);
     }
 
     [Fact]
@@ -82,8 +83,8 @@ public sealed class PlaySetlistFlowTests : IDisposable
 
         Assert.True(vm.Setlists.IsRunning);
         Assert.Equal(PlayModeScreen.TuningCheck, vm.CurrentScreen);
-        Assert.Equal("second", vm.FlowSongTitle);
-        Assert.Equal("Bass", vm.SelectedFlowArrangement!.Name);
+        Assert.Equal("second", vm.GetReady.FlowSongTitle);
+        Assert.Equal("Bass", vm.GetReady.SelectedFlowArrangement!.Name);
     }
 
     [Fact]
@@ -104,17 +105,17 @@ public sealed class PlaySetlistFlowTests : IDisposable
     public async Task EndFromPause_LeavesForSongSelectAndRestoresTheSpeed()
     {
         var (vm, _) = Create();
-        vm.PracticeSpeedPercent = 70;
+        vm.GetReady.PracticeSpeedPercent = 70;
         UseList(vm, Entry("first", "Lead", 50), Entry("second", "Lead"));
         await vm.Setlists.StartSetlistCommand.ExecuteAsync(null);
-        Assert.Equal(50, vm.PracticeSpeedPercent);
+        Assert.Equal(50, vm.GetReady.PracticeSpeedPercent);
         vm.CurrentScreen = PlayModeScreen.Paused;
 
         vm.Setlists.EndSetlistCommand.Execute(null);
 
         Assert.False(vm.Setlists.IsRunning);
         Assert.Equal(PlayModeScreen.SongSelect, vm.CurrentScreen);
-        Assert.Equal(70, vm.PracticeSpeedPercent);
+        Assert.Equal(70, vm.GetReady.PracticeSpeedPercent);
         Assert.Empty(vm.Setlists.ProgressLabel);
     }
 
@@ -130,7 +131,7 @@ public sealed class PlaySetlistFlowTests : IDisposable
 
         Assert.True(vm.Setlists.IsRunning);
         Assert.Equal(PlayModeScreen.TuningCheck, vm.CurrentScreen);
-        Assert.Equal("third", vm.FlowSongTitle);
+        Assert.Equal("third", vm.GetReady.FlowSongTitle);
         Assert.Equal("Skipped, not in your library: gone", vm.Setlists.SkippedNote);
         Assert.Equal("Gig · song 3 of 3", vm.Setlists.ProgressLabel);
         Assert.DoesNotContain(session.Loaded, p => p.Contains("gone", StringComparison.Ordinal));
@@ -158,7 +159,7 @@ public sealed class PlaySetlistFlowTests : IDisposable
         UseList(vm, Entry("first", "Lead"), Entry("second", "Lead"));
         await vm.Setlists.StartSetlistCommand.ExecuteAsync(null);
 
-        vm.BackCommand.Execute(null);
+        vm.Run.BackCommand.Execute(null);
 
         Assert.Equal(PlayModeScreen.SongSelect, vm.CurrentScreen);
         Assert.False(vm.Setlists.IsRunning);
@@ -175,8 +176,8 @@ public sealed class PlaySetlistFlowTests : IDisposable
         var (vm, _) = Create(profiles, setlists);
         await setlists.LoadAsync();
         var path = Chart("picked");
-        vm.SelectedSong = PlaySongItem.FromProject(path, true, FakeLocalization.English());
-        vm.PracticeSpeedPercent = 60;
+        vm.LaunchScreen.SelectedSong = PlaySongItem.FromProject(path, true, FakeLocalization.English());
+        vm.GetReady.PracticeSpeedPercent = 60;
 
         Assert.True(setlists.CanAddSong);
         setlists.AddSongToSetlistCommand.Execute(null);

@@ -151,6 +151,47 @@
                             </ListBox>
                         </Border>
 
+                        <!-- ── What the export changes ────────────── -->
+                        <!-- A dry run of the export's own steps on a copy, listed on request: it can take
+                             a few seconds, so it never runs on open. With nothing to run on, the button is
+                             greyed and the reason shows under it. -->
+                        <StackPanel x:Name="ExportPreviewSection" Spacing="4" Margin="{DynamicResource GapBottomMd}">
+                            <TextBlock Theme="{DynamicResource DlgSectionLabelText}" Classes="DlgSectionLabel"
+                                       Text="{localization:Loc Dialog_ExportPreview_Title}" />
+                            <TextBlock Theme="{DynamicResource DlgHintText}" x:Name="ExportPreviewHint" Classes="DlgHint" TextWrapping="Wrap"
+                                       Text="{localization:Loc Dialog_ExportPreview_Hint}" />
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                <Button x:Name="ExportPreviewListButton" Grid.Column="0" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Compact"
+                                        Height="{DynamicResource FireFieldHeight}" VerticalAlignment="Center"
+                                        Content="{localization:Loc Dialog_ExportPreview_List}"
+                                        AutomationProperties.Name="{localization:Loc Dialog_ExportPreview_List}"
+                                        ToolTip.Tip="{localization:Loc Dialog_ExportPreview_ListTip}"
+                                        Command="{Binding Preview.ListCommand}" />
+                                <TextBlock x:Name="ExportPreviewSummary" Grid.Column="1" Theme="{DynamicResource DlgHintText}" Classes="DlgHint"
+                                           VerticalAlignment="Center" TextWrapping="Wrap"
+                                           IsVisible="{Binding Preview.HasSummary}" Text="{Binding Preview.Summary}" />
+                            </Grid>
+                            <TextBlock x:Name="ExportPreviewUnavailable" Theme="{DynamicResource DlgHintText}" Classes="DlgHint" TextWrapping="Wrap"
+                                       IsVisible="{Binding Preview.HasUnavailableReason}" Text="{Binding Preview.UnavailableReason}" />
+                            <Border x:Name="ExportPreviewFrame" Theme="{DynamicResource DlgListFrameBorder}" Classes="DlgListFrame"
+                                    IsVisible="{Binding Preview.HasRows}">
+                                <ItemsControl x:Name="ExportPreviewList" ItemsSource="{Binding Preview.Rows}" Padding="4"
+                                              AutomationProperties.Name="{localization:Loc Dialog_ExportPreview_Title}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="contracts:IExportPreviewRow">
+                                            <Grid ColumnDefinitions="200,*" ColumnSpacing="8" Margin="2,1">
+                                                <TextBlock Grid.Column="0" Text="{Binding Location}" Foreground="{DynamicResource TextMuted}"
+                                                           FontSize="{DynamicResource FontSizeSm}" TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="{Binding Location}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Message}" Foreground="{DynamicResource TextPrimary}"
+                                                           FontSize="{DynamicResource FontSizeSm}" TextWrapping="Wrap" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </StackPanel>
+
                         <!-- ── Target ─────────────────────────────────────── -->
                         <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,400">
                             <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
@@ -338,10 +379,17 @@
                         <Grid Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow" ColumnDefinitions="*,400">
                             <TextBlock VerticalAlignment="Center" Theme="{DynamicResource DlgLabelText}" Grid.Column="0" Classes="DlgLabel"
                                        Text="{localization:Loc Dialog_Export_PreviewStart}" />
-                            <TextBox x:Name="PreviewStartBox" VerticalAlignment="Center" Grid.Column="1" Text="{Binding PreviewStartText, Mode=TwoWay}"
-                                     AutomationProperties.Name="{localization:Loc Dialog_Export_PreviewStart}"
-                                     ToolTip.Tip="{localization:Loc Dialog_Export_PreviewStartTip}"
-                                     PlaceholderText="{localization:Loc Dialog_Export_PreviewStartAuto}" />
+                            <Grid VerticalAlignment="Center" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBox x:Name="PreviewStartBox" Grid.Column="0" Text="{Binding PreviewStartText, Mode=TwoWay}"
+                                         AutomationProperties.Name="{localization:Loc Dialog_Export_PreviewStart}"
+                                         ToolTip.Tip="{localization:Loc Dialog_Export_PreviewStartTip}"
+                                         PlaceholderText="{localization:Loc Dialog_Export_PreviewStartAuto}" />
+                                <Button x:Name="PreviewStartAtPlayheadButton" Grid.Column="1" Theme="{DynamicResource FireGhostButton}" Classes="FireGhost Row Compact"
+                                        Content="{localization:Loc Dialog_Export_PreviewStartAtPlayhead}"
+                                        AutomationProperties.Name="{localization:Loc Dialog_Export_PreviewStartAtPlayhead}"
+                                        ToolTip.Tip="{localization:Loc Dialog_Export_PreviewStartAtPlayheadTip}"
+                                        Command="{Binding PreviewStartAtPlayheadCommand}" />
+                            </Grid>
                         </Grid>
                         <TextBlock Theme="{DynamicResource DlgHintText}" x:Name="PreviewStartInvalidHint" Classes="DlgHint"
                                    Margin="0,0,0,8" TextWrapping="Wrap" IsVisible="{Binding HasInvalidPreviewStart}"

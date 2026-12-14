@@ -1,4 +1,3 @@
-using System.Reflection;
 using DotCharter.Services.Audio.LivePlay;
 using DotCharter.Services.Gameplay.Leaderboards;
 using DotCharter.Services.Gameplay.Profiles;
@@ -8,6 +7,7 @@ using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.Core.Graphics;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 
@@ -55,8 +55,8 @@ public sealed class PlayModeRunUnwindTests : IDisposable
         state.HighwayScrollSpeed = 1.75;
         vm.CurrentScreen = PlayModeScreen.Countdown;
 
-        if (byEscape) Assert.True(vm.TryCloseOverlay());
-        else Assert.True(vm.NavigateBack());
+        if (byEscape) Assert.True(vm.Run.TryCloseOverlay());
+        else Assert.True(vm.Run.NavigateBack());
 
         Assert.Equal(0.85, transport.PlaybackSpeed, 3);
         Assert.Equal(1.75, state.HighwayScrollSpeed, 3);
@@ -68,15 +68,15 @@ public sealed class PlayModeRunUnwindTests : IDisposable
         var vm = NewVm(out var state, out var transport);
         transport.PlaybackSpeed = 1.0;
         state.HighwayScrollSpeed = HighwaySpeedPolicy.DefaultScrollSpeed;
-        vm.PracticeSpeedPercent = 50;
-        vm.RunScrollSpeed = 2.5;
+        vm.GetReady.PracticeSpeedPercent = 50;
+        vm.GetReady.RunScrollSpeed = 2.5;
 
         BeginGameplay(vm);
         Assert.Equal(0.5, transport.PlaybackSpeed, 3);
 
         // The run finished: the results screen is up with everything still applied.
         vm.CurrentScreen = PlayModeScreen.Results;
-        Assert.True(vm.NavigateBack());
+        Assert.True(vm.Run.NavigateBack());
 
         Assert.Equal(PlayModeScreen.SongSelect, vm.CurrentScreen);
         Assert.Equal(1.0, transport.PlaybackSpeed, 3);
@@ -89,8 +89,8 @@ public sealed class PlayModeRunUnwindTests : IDisposable
         var vm = NewVm(out var state, out var transport);
         transport.PlaybackSpeed = 1.0;
         state.HighwayScrollSpeed = HighwaySpeedPolicy.DefaultScrollSpeed;
-        vm.PracticeSpeedPercent = 60;
-        vm.RunScrollSpeed = 2.0;
+        vm.GetReady.PracticeSpeedPercent = 60;
+        vm.GetReady.RunScrollSpeed = 2.0;
 
         BeginGameplay(vm);
         vm.CurrentScreen = PlayModeScreen.Results;
@@ -116,8 +116,8 @@ public sealed class PlayModeRunUnwindTests : IDisposable
         var vm = NewVm(out var state, out var transport);
         transport.PlaybackSpeed = 1.0;
         state.HighwayScrollSpeed = HighwaySpeedPolicy.DefaultScrollSpeed;
-        vm.PracticeSpeedPercent = 70;
-        vm.RunScrollSpeed = 0.9;
+        vm.GetReady.PracticeSpeedPercent = 70;
+        vm.GetReady.RunScrollSpeed = 0.9;
 
         // Run one, then Restart from the pause menu: a countdown with the first
         // run's side effects still applied.
@@ -125,8 +125,8 @@ public sealed class PlayModeRunUnwindTests : IDisposable
         Assert.Equal(0.7, transport.PlaybackSpeed, 3);
         vm.CurrentScreen = PlayModeScreen.Countdown;
 
-        if (byEscape) Assert.True(vm.TryCloseOverlay());
-        else Assert.True(vm.NavigateBack());
+        if (byEscape) Assert.True(vm.Run.TryCloseOverlay());
+        else Assert.True(vm.Run.NavigateBack());
 
         Assert.NotEqual(PlayModeScreen.Countdown, vm.CurrentScreen);
         Assert.Equal(1.0, transport.PlaybackSpeed, 3);
@@ -146,7 +146,7 @@ public sealed class PlayModeRunUnwindTests : IDisposable
     {
         var vm = NewVm(out _, out var transport);
         transport.InputPitchShiftSemis = 0;
-        vm.SelectedFlowArrangement = new ArrangementOption(EbTunedArrangement(), FakeLocalization.English());
+        vm.GetReady.SelectedFlowArrangement = new ArrangementOption(EbTunedArrangement(), FakeLocalization.English());
         vm.DropTuner.IsOn = true;
 
         BeginGameplay(vm);
@@ -155,7 +155,7 @@ public sealed class PlayModeRunUnwindTests : IDisposable
         // PreparePrePlay on the next song pick — the flag the restore used to be
         // keyed on is now false while the shift is still applied.
         vm.DropTuner.IsOn = false;
-        vm.BackToSongSelectCommand.Execute(null);
+        vm.Run.BackToSongSelectCommand.Execute(null);
 
         Assert.Equal(0, transport.InputPitchShiftSemis);
     }
@@ -169,7 +169,7 @@ public sealed class PlayModeRunUnwindTests : IDisposable
         BeginGameplay(vm);
         // The editor's own shift, set while no run was applying one.
         transport.InputPitchShiftSemis = -3;
-        vm.BackToSongSelectCommand.Execute(null);
+        vm.Run.BackToSongSelectCommand.Execute(null);
 
         Assert.Equal(-3, transport.InputPitchShiftSemis);
     }
@@ -182,7 +182,7 @@ public sealed class PlayModeRunUnwindTests : IDisposable
     {
         var vm = NewVm(out _, out var transport);
         transport.InputPitchShiftSemis = 0;
-        vm.SelectedFlowArrangement = new ArrangementOption(TunedArrangement(+1), FakeLocalization.English());
+        vm.GetReady.SelectedFlowArrangement = new ArrangementOption(TunedArrangement(+1), FakeLocalization.English());
         // The stored per-song opt-in: the switch itself refuses a path above standard.
         vm.DropTuner.UseDropTuner = true;
         Assert.False(vm.DropTuner.IsOn);
@@ -225,13 +225,7 @@ public sealed class PlayModeRunUnwindTests : IDisposable
             livePlay: livePlay, transport: transport);
     }
 
-    private static void BeginGameplay(PlayModeViewModel vm)
-    {
-        var method = typeof(PlayModeViewModel).GetMethod("BeginGameplay",
-            BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(method);
-        method!.Invoke(vm, null);
-    }
+    private static void BeginGameplay(PlayModeViewModel vm) => vm.Starter.BeginGameplay();
 
     public void Dispose() => BestEffortDelete.Directory(_dir);
 }

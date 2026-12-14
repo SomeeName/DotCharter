@@ -56,6 +56,19 @@ public sealed class Win32GameMirrorFileSystemTests : IDisposable
     }
 
     [Fact]
+    public void TheHashAndStamp_ReadTheFile_AndTheFileIsLeftAsItWas()
+    {
+        var path = Path.Combine(_root, "cache.psarc");
+        File.WriteAllText(path, "abc");
+        var written = File.GetLastWriteTimeUtc(path);
+
+        Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", _fs.Sha256(path));
+        Assert.Equal(new GameFileStamp(3, written), _fs.Stamp(path));
+        Assert.Equal(written, File.GetLastWriteTimeUtc(path));
+        Assert.Null(_fs.Stamp(Path.Combine(_root, "missing.psarc")));
+    }
+
+    [Fact]
     public void AHardlink_SharesTheOriginalsIdentity_UntilTheOriginalIsReplaced()
     {
         MakeGame();

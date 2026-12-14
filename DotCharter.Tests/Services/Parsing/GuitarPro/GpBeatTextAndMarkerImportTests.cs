@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using DotCharter.Services.Import.GuitarPro;
 using DotCharter.Services.Parsing.GuitarPro;
 
 namespace DotCharter.Tests.Services.Parsing.GuitarPro;
@@ -28,7 +29,7 @@ public sealed class GpBeatTextAndMarkerImportTests
         var path = LegacyGpFixtureBuilder.WriteFile(version, [bar]);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var result = importer.ImportTracksWithMetadata(path, [1],
                 GpImportSettings.Default with { MarkersToSections = enabled });
             var arrangement = Assert.Single(result.Arrangements);
@@ -69,7 +70,7 @@ public sealed class GpBeatTextAndMarkerImportTests
         var path = WriteGpFile(gpif);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList(), settings));
         }
@@ -181,6 +182,39 @@ public sealed class GpBeatTextAndMarkerImportTests
 
         Assert.Contains("Verse", arr.Phrases);
         Assert.Contains("Zibble", arr.Phrases);
+    }
+
+    /// <summary>
+    ///     The whole File ▸ Import ▸ Guitar Pro (add new) path, the one the MCP importGuitarPro step runs too: with the
+    ///     markers setting on, a tab's section markers end up as sections of the new arrangement at the bars that carry
+    ///     them, whether the score's tempo map replaces the beat map or the tab goes onto the map already there (#1368).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SectionMarkers_ReachTheProject_ThroughTheAddNewImport(bool replaceGrid)
+    {
+        var path = WriteGpFile(TwoSectionMarkers("Intro", "Verse 2"));
+        try
+        {
+            var config = new AppConfig { GpImportMarkersToSections = true };
+            var importer = new GpImporter(TestChordNaming.Policy);
+            var ids = importer.GetAvailableTracks(path).Select(t => t.Id).ToList();
+            var result = importer.ImportTracksWithMetadata(path, ids, GpImportSettings.FromConfig(config));
+            var project = new ChartProject();
+            for (var beat = 0; beat <= 8; beat++)
+                project.Beats.Add(new BeatMarker { Time = beat * 500.0, IsMeasure = beat % 4 == 0, BeatsInMeasure = 4 });
+
+            GpAddNewImport.Apply(project, result, config, replaceGrid);
+
+            var sections = project.Arrangements[^1].EventPoints.Where(e => !string.IsNullOrEmpty(e.Section)).OrderBy(e => e.Position).ToList();
+            Assert.Equal(["intro", "verse"], sections.Select(e => e.Section));
+            Assert.Equal([new FractionalPosition(0), new FractionalPosition(4)], sections.Select(e => e.Position));
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
     }
 
     [Fact]

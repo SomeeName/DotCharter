@@ -37,13 +37,14 @@ public sealed class ChartImprovementService : IChartImprovementService
             result.Add("phrase-start anchors", EnsurePhraseStartAnchors(arrangement));
             result.Add("end phrase", EnsureEndPhrase(arrangement, project.Beats, totalAudioLengthMs));
 
+            var boundaries = BoundaryCrossing.Of(arrangement);
             foreach (var level in arrangement.Levels)
             {
                 result.Add("chord sustains", NormalizeChordNoteSustains(level));
                 result.Add("dangling link-next targets", RemoveUnnecessaryLinkNextTargets(level));
                 result.Add("invalid link-nexts", RemoveInvalidLinkNextPatterns(level));
                 result.Add("slide handshapes", FixChordSlideHandShapes(level));
-                result.Add("handshape spacing", ImproveHandShapeLengths(level, project.Beats, spacing));
+                result.Add("handshape spacing", ImproveHandShapeLengths(level, project.Beats, spacing, boundaries));
             }
         }
 
@@ -455,7 +456,7 @@ public sealed class ChartImprovementService : IChartImprovementService
         return changes;
     }
 
-    private static int ImproveHandShapeLengths(ChartLevel level, IList<BeatMarker> beats, SpacingGap spacing)
+    private static int ImproveHandShapeLengths(ChartLevel level, IList<BeatMarker> beats, SpacingGap spacing, IReadOnlyList<ChartBoundary> boundaries)
     {
         if (beats.Count < 2 || level.HandShapes.Count == 0) return 0;
 
@@ -482,6 +483,12 @@ public sealed class ChartImprovementService : IChartImprovementService
                 GetBeatFraction(lastPos, beats, 4))
             {
                 var extendedEnd = handShape.EndPosition + GetBeatFraction(lastPos, beats, 4);
+                // Never grown across a phrase start, a section start or END (D18): the game cuts it there.
+                foreach (var boundary in boundaries)
+                {
+                    if (boundary.Position >= handShape.EndPosition && boundary.Position < extendedEnd) extendedEnd = boundary.Position;
+                }
+
                 var nextLimit = GetNextHandShapeLimit(orderedHandShapes, i, index);
                 handShape.EndPosition = nextLimit.HasValue
                     ? FractionalPosition.Min(extendedEnd, nextLimit.Value)

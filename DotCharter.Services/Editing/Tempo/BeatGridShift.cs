@@ -50,6 +50,21 @@ public static class BeatGridShift
 
     private const double DefaultBeatLengthMs = 500.0;
 
+    /// <summary>
+    ///     The one check a WHOLE-GRID move (Shift+drag on a beat, "Start M1 at")
+    ///     makes before <see cref="Apply" />: beats may not go before 0:00, so an
+    ///     earlier move stops where the first beat reaches 0:00. Align beat grid
+    ///     does not use it; its small fixes drop a beat pushed past 0:00 instead.
+    /// </summary>
+    /// <returns>The offset to apply, and whether it had to be cut short.</returns>
+    public static (double OffsetMs, bool Clamped) LimitAtZero(IReadOnlyList<BeatMarker> beats, double offsetMs)
+    {
+        ArgumentNullException.ThrowIfNull(beats);
+        if (beats.Count == 0 || !double.IsFinite(offsetMs)) return (offsetMs, false);
+        var earliest = -Math.Max(0, beats[0].Time);
+        return offsetMs < earliest ? (earliest, true) : (offsetMs, false);
+    }
+
     public static BeatGridShiftResult Apply(ChartProject project, double offsetMs)
     {
         ArgumentNullException.ThrowIfNull(project);

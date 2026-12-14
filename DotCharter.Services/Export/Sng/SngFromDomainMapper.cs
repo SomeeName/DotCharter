@@ -42,26 +42,31 @@ internal static class SngFromDomainMapper
     ///     because one caller threaded the setting and the other did not.
     /// </param>
     /// <param name="toneSlots">
-    ///     The tone slot table the PACKAGE will declare as <c>Tone_A</c>..<c>Tone_D</c>
+    ///     The tone slot table the PACKAGE will declare as <c>Tone_A</c>..<c>Tone_Z</c>
     ///     in the manifest. A tone-change event in the SNG carries nothing but an
     ///     INDEX into that table, so the two must be the same list: the builder lets
     ///     a caller override the slots (<c>RocksmithBuildOptions.ToneMap</c>, which is
     ///     what the tone designer supplies), and resolving them here from the
     ///     arrangement's own fields instead pointed every tone change at whatever
     ///     tone happened to sit at that index in the OTHER list. Null falls back to
-    ///     <see cref="RsToneSlots.Resolve" />, which is the same answer when no override
+    ///     <see cref="RsToneSlots.ResolveAll" />, which is the same answer when no override
     ///     exists.
     /// </param>
+    /// <param name="slideInFretDistance">How many frets away a slide-in starts (<see cref="RocksmithSlideIns" />).</param>
     public static SngBuildResult BuildInstrumental(
         Arrangement arrangement,
         IList<BeatMarker> beats,
         double songLengthMs,
         DateTime? conversionTime = null,
         DoubleStopNameOptions? chordNameOptions = null,
-        IReadOnlyList<string>? toneSlots = null)
+        IReadOnlyList<string>? toneSlots = null,
+        int slideInFretDistance = RocksmithSlideIns.DefaultFretDistance)
     {
         if (beats.Count == 0)
             throw new InvalidDataException("Cannot export an arrangement without a beat map.");
+
+        // Slide-in marks become short start notes here, as in the XML writer (RocksmithSlideIns, the one place).
+        arrangement = RocksmithSlideIns.ForRocksmith(arrangement, slideInFretDistance);
 
         if (SngFormatLimits.ExportRefusal(arrangement) is { } refusal) throw new InvalidDataException(refusal);
 
@@ -462,9 +467,9 @@ internal static class SngFromDomainMapper
 
         // The manifest's slot table wins when the build supplied one: an SNG
         // tone event is only an index into it.
-        var slots = context.ToneSlots ?? RsToneSlots.Resolve(arrangement).Slots;
+        var slots = context.ToneSlots ?? RsToneSlots.ResolveAll(arrangement).Slots;
         var slotLookup = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (var i = 0; i < slots.Count; i++) slotLookup.TryAdd(slots[i], i);
+        for (var i = 0; i < Math.Min(slots.Count, ToneSlotPlan.MaxSlots); i++) slotLookup.TryAdd(slots[i], i);
 
         foreach (var change in arrangement.ToneChanges.OrderBy(t => t.Position))
         {
@@ -927,7 +932,7 @@ internal static class SngFromDomainMapper
 
             var (slideTo, slideUnpitchTo) = ResolveSlides(note.SlideTo, note.UnpitchedSlide);
 
-            var mask = CreateMaskForNote(note, parentPrev, isArpeggio, sustainMs, bendValues.Count, slideTo,
+            var mask = SngNoteMasks.CreateMaskForNote(note, parentPrev, isArpeggio, sustainMs, bendValues.Count, slideTo,
                 slideUnpitchTo);
 
             // Pitched slides get an anchor extension at the slide target.
@@ -953,7 +958,7 @@ internal static class SngFromDomainMapper
                 SlideTo = slideTo,
                 SlideUnpitchTo = slideUnpitchTo,
                 LeftHand = (sbyte)Math.Clamp(note.LeftHandFinger, -1, 4),
-                Tap = note.Hopo == HopoType.Tap ? (sbyte)1 : (sbyte)-1,
+                Tap = RocksmithMarks.Hopo(note) == HopoType.Tap ? (sbyte)1 : (sbyte)-1,
                 PickDirection = note.PickDirection == PickDirectionType.Up ? (sbyte)1 : (sbyte)0,
                 Slap = note.BassPicking == BassPickingType.Slap ? (sbyte)1 : (sbyte)-1,
                 Pluck = note.BassPicking == BassPickingType.Pop ? (sbyte)1 : (sbyte)-1,
@@ -993,7 +998,7 @@ internal static class SngFromDomainMapper
             // bare repeat placeholder.
             var sustainMs = hasChordNotes ? entity.SustainMs : 0;
             var template = chordId >= 0 ? context.Templates[chordId] : null;
-            var mask = CreateMaskForChord(chord, template, sustainMs, chordNotesId, hasChordNotes, isArpeggio);
+            var mask = SngNoteMasks.CreateMaskForChord(chord, template, sustainMs, chordNotesId, hasChordNotes, isArpeggio);
             mask = context.Rs7Block?.WithDoubleStop(mask, template, chordId) ?? mask;
 
             initial = new RsNote
@@ -1074,93 +1079,6 @@ internal static class SngFromDomainMapper
         return unpitched ? ((sbyte)-1, target) : (target, (sbyte)-1);
     }
 
-    /// <summary>SNG note mask for a single note.
-    /// Reference: XmlToSngNote.fs createMaskForNote.</summary>
-    private static uint CreateMaskForNote(
-        GuitarNote note, short parentPrev, bool isArpeggio, int sustainMs, int bendCount,
-        sbyte slideTo, sbyte slideUnpitchTo)
-    {
-        var mask = RsNoteMask.Single;
-        if (note.Fret == 0) mask |= RsNoteMask.Open;
-        if (sustainMs > 0) mask |= RsNoteMask.Sustain;
-        if (slideTo != -1) mask |= RsNoteMask.Slide;
-        if (slideUnpitchTo != -1) mask |= RsNoteMask.UnpitchedSlide;
-        if (note.Hopo == HopoType.Tap) mask |= RsNoteMask.Tap;
-        if (note.Vibrato || note.VibratoStrength > 0) mask |= RsNoteMask.Vibrato;
-        if (bendCount > 0) mask |= RsNoteMask.Bend;
-        if (parentPrev != -1) mask |= RsNoteMask.Child;
-        if (isArpeggio) mask |= RsNoteMask.Arpeggio;
-
-        if (note.LinkNext) mask |= RsNoteMask.Parent;
-        if (note.Accent) mask |= RsNoteMask.Accent;
-        if (note.Tremolo) mask |= RsNoteMask.Tremolo;
-        if (note.Mute == MuteType.Full) mask |= RsNoteMask.Mute;
-        if (note.Mute == MuteType.Palm) mask |= RsNoteMask.PalmMute;
-        if (note.Hopo == HopoType.HammerOn) mask |= RsNoteMask.HammerOn;
-        if (note.Hopo == HopoType.PullOff) mask |= RsNoteMask.PullOff;
-        if (note.Harmonic == HarmonicType.Normal) mask |= RsNoteMask.Harmonic;
-        if (note.Harmonic == HarmonicType.Pinch) mask |= RsNoteMask.PinchHarmonic;
-        if (note.Ignore) mask |= RsNoteMask.Ignore;
-        if (note.BassPicking == BassPickingType.Pop) mask |= RsNoteMask.Pluck;
-        if (note.BassPicking == BassPickingType.Slap) mask |= RsNoteMask.Slap;
-
-        return mask;
-    }
-
-    /// <summary>SNG note mask for a chord.
-    /// Reference: XmlToSngNote.fs createMaskForChord.</summary>
-    private static uint CreateMaskForChord(
-        Chord chord, RsChordTemplate? template, int sustainMs, int chordNotesId, bool hasChordNotes, bool isArpeggio)
-    {
-        var mask = RsNoteMask.Chord;
-        if (template != null && template.Frets.Count(f => f != -1) == 2) mask |= RsNoteMask.DoubleStop;
-        if (hasChordNotes) mask |= RsNoteMask.ChordPanel;
-        if (template != null && (template.Mask & 0x1) != 0) mask |= RsNoteMask.Arpeggio;
-        if (sustainMs > 0) mask |= RsNoteMask.Sustain;
-        if (chordNotesId != -1) mask |= RsNoteMask.ChordNotes;
-        if (isArpeggio) mask |= RsNoteMask.Arpeggio;
-
-        if (chord.Accent) mask |= RsNoteMask.Accent;
-        if (chord.IsFullyMuted()) mask |= RsNoteMask.FretHandMute;
-        if (chord.Ignore) mask |= RsNoteMask.Ignore;
-        if (chord.HasLinkNext()) mask |= RsNoteMask.Parent;
-        if (chord.IsPalmMuted()) mask |= RsNoteMask.PalmMute;
-
-        return mask;
-    }
-
-    /// <summary>SNG note mask for a chord note (no Single/Child bits).
-    /// Reference: XmlToSngNote.fs createMaskForChordNote.</summary>
-    private static uint CreateMaskForChordNote(ChordNote note, int sustainMs)
-    {
-        var mask = 0u;
-        if (note.Fret == 0) mask |= RsNoteMask.Open;
-        if (sustainMs > 0) mask |= RsNoteMask.Sustain;
-        if (note.SlideTo.HasValue && !note.UnpitchedSlide) mask |= RsNoteMask.Slide;
-        if (note.SlideTo.HasValue && note.UnpitchedSlide) mask |= RsNoteMask.UnpitchedSlide;
-        if (note.Vibrato || note.VibratoStrength > 0) mask |= RsNoteMask.Vibrato;
-        if (note.BendValues.Count > 0) mask |= RsNoteMask.Bend;
-        if (note.Hopo == HopoType.Tap) mask |= RsNoteMask.Tap;
-
-        if (note.LinkNext) mask |= RsNoteMask.Parent;
-        if (note.Ignore) mask |= RsNoteMask.Ignore;
-        // Accent IS modeled per chord note (ChordNote : IGuitarSound) — the rscp
-        // and XML writers both emit it, so dropping it here made an accent
-        // survive a save but vanish from the exported psarc.
-        if (note.Accent) mask |= RsNoteMask.Accent;
-        if (note.Tremolo) mask |= RsNoteMask.Tremolo;
-        if (note.Mute == MuteType.Full) mask |= RsNoteMask.Mute;
-        if (note.Mute == MuteType.Palm) mask |= RsNoteMask.PalmMute;
-        if (note.Hopo == HopoType.HammerOn) mask |= RsNoteMask.HammerOn;
-        if (note.Hopo == HopoType.PullOff) mask |= RsNoteMask.PullOff;
-        if (note.Harmonic == HarmonicType.Normal) mask |= RsNoteMask.Harmonic;
-        if (note.Harmonic == HarmonicType.Pinch) mask |= RsNoteMask.PinchHarmonic;
-        if (note.BassPicking == BassPickingType.Pop) mask |= RsNoteMask.Pluck;
-        if (note.BassPicking == BassPickingType.Slap) mask |= RsNoteMask.Slap;
-
-        return mask;
-    }
-
     /// <summary>Creates (or reuses) the deduplicated chord-notes record.
     /// Reference: XmlToSngNote.fs createChordNotes.</summary>
     private static int CreateChordNotes(
@@ -1185,7 +1103,7 @@ internal static class SngFromDomainMapper
             var stringIndex = Math.Clamp(note.StringIndex, 0, SngStringLimits.MaxNoteStringIndex(context.Arrangement));
             var sustainMs = SustainMsFromDelta(chordTimeMs, note.Sustain, chord.Position, context.Beats);
 
-            var mask = CreateMaskForChordNote(note, sustainMs);
+            var mask = SngNoteMasks.CreateMaskForChordNote(note, sustainMs);
             var (slideTo, slideUnpitchTo) = ResolveSlides(note.SlideTo, note.UnpitchedSlide);
             var vibrato = (short)(note.Vibrato ? Math.Max(note.VibratoStrength, 80) : 0);
             var bends = note.BendValues.OrderBy(b => b.Position).Take(32).Select(bend =>

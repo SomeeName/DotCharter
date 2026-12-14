@@ -5,6 +5,7 @@ using DotCharter.Services.Parsing.Rscp;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Audio.Coordination;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI;
 
@@ -254,7 +255,7 @@ public sealed class ProjectSwitchCycleMemoryTests
             Editor = new ChartEditorViewModel(
                 State,
                 new TransportViewModel(new FakeAudioPlaybackService(), State, config, FakeLocalization.KeysOnly()),
-                new HistoryService(logger), selection, new TempoService(logger), Registry, FakeLocalization.KeysOnly());
+                new HistoryService(logger), selection, new TempoService(logger), Registry, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
             Overlay = new MultiTrackOverlayViewModel(
                 Ghosts, Stacked,
                 // Stored into a MultiTrackEntry only; no path under test invokes

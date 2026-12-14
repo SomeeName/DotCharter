@@ -7,6 +7,13 @@ public sealed class StemTrack
 {
     public string Name { get; init; } = string.Empty;
     public string Path { get; init; } = string.Empty;
+
+    /// <summary>
+    ///     Where the stem plays against the song, in ms (a new project stem's <c>Offset</c>). Non-zero
+    ///     only for stems a cached archive separated from an MP3 decode that kept the encoder delay,
+    ///     which play late by that delay.
+    /// </summary>
+    public double OffsetMs { get; init; }
 }
 
 /// <summary>

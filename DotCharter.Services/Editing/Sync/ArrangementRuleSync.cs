@@ -40,7 +40,7 @@ internal static class ArrangementRuleSync
 
     public static Result Run(
         Arrangement source, Arrangement target, ChartLevel sourceLevel, ChartLevel targetLevel,
-        ArrangementStringMap strings, bool apply)
+        ArrangementStringMap strings, ArrangementSyncOptions options, bool apply)
     {
         var (groups, mappingOf) = Learn(source, sourceLevel, targetLevel, strings);
         if (groups.Count == 0) return new Result(0, 0, 0, 0, 0);
@@ -59,8 +59,20 @@ internal static class ArrangementRuleSync
         var anchorMoves = Carry(
             Items(anchors, a => OnlyMapping(sounds, a.Position, anchorEnd[a])), a => (a.Fret, a.Width), ref conflicts);
 
+        // The options decide what is written: only the kinds picked, and only inside the range.
+        chordMoves = options.Copies(ArrangementSyncFeatures.Fingerings)
+            ? chordMoves.Where(m => options.Covers(m.Chord.Position)).ToList()
+            : [];
+        shapeMoves = options.Copies(ArrangementSyncFeatures.HandShapes)
+            ? shapeMoves.Where(m => ArrangementSoundSync.InRange(targetLevel, m.Item, options)).ToList()
+            : [];
+        anchorMoves = options.Copies(ArrangementSyncFeatures.Anchors)
+            ? anchorMoves.Where(m => options.Covers(m.Item.Position)).ToList()
+            : [];
+
         // A bar over a repointed chord follows it when it was in step, unless the rule
-        // already gave that bar its own authored answer.
+        // already gave that bar its own authored answer. It belongs to the fingering it keeps
+        // in step with, so it comes with the fingerings even when hand shapes are not picked.
         var ruled = new HashSet<HandShape>(shapeMoves.Select(m => m.Item), ReferenceEqualityComparer.Instance);
         var followers = ChordHandShapeSync.Follow(targetLevel.HandShapes, targetLevel.Chords, chordMoves)
             .Where(r => !ruled.Contains(r.Shape))

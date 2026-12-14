@@ -197,6 +197,37 @@ public sealed class ChartProposalHostTests
     }
 
     [Fact]
+    public void AnAnchorProposalThatLeavesAPitchedSlideWithoutAnFhpShift_IsRejectedAsD123()
+    {
+        var f = new ChartProposalFixture();
+        var half = new FractionalPosition(0, new Fraction(1, 2));
+        // A slide from 5 to 6 on beat 2 and the FHP that follows it to 6, so the chart holds the shift now.
+        var slide = f.Level.Notes.Single(n => n.Position == At(2) && n.StringIndex == 2);
+        slide.SlideTo = 6;
+        slide.Sustain = half;
+        f.Level.Anchors.Add(new FretAnchor(At(2) + half, 6, 4));
+
+        // The proposal states one FHP for the whole span, which takes the shift away again.
+        var verdict = Propose(f, f.Anchors(0, 8, new ProposalAnchor(At(0), 5, 4)));
+
+        Assert.False(verdict.IsHeld, "the proposal was held");
+        Assert.Contains(verdict.Rejections, x => x.Code == Codes.Rules && x.Finding == "D123");
+    }
+
+    [Fact]
+    public void AnAnchorProposalThatMovesTheHandOneFretAndStraightBack_IsRejectedAsD127()
+    {
+        var f = new ChartProposalFixture();
+
+        // 5, then 6 for the 7 on beat 1 (which the hand on 5 plays with the ring finger too), then back to 5 (#1426).
+        var verdict = Propose(f, f.Anchors(0, 8, new ProposalAnchor(At(0), 5, 4), new ProposalAnchor(At(1), 6, 4),
+            new ProposalAnchor(At(2), 5, 4)));
+
+        Assert.False(verdict.IsHeld, "the proposal was held");
+        Assert.Contains(verdict.Rejections, x => x.Code == Codes.Rules && x.Finding == "D127");
+    }
+
+    [Fact]
     public void AnAnchorThatBreaksTheInspectorsRules_IsRejected()
     {
         var f = new ChartProposalFixture();
@@ -269,7 +300,9 @@ public sealed class ChartProposalHostTests
     private static void AssertRejected(ChartProposalVerdict verdict, string code)
     {
         Assert.False(verdict.IsHeld, "the proposal was held");
-        Assert.Equal(code, verdict.Rejections.Single().Code);
+        // Every problem is listed, so a proposal with one kind of fault answers with that code on every row.
+        Assert.NotEmpty(verdict.Rejections);
+        Assert.All(verdict.Rejections, r => Assert.Equal(code, r.Code));
     }
 
     /// <summary>The chord's template id in a snapshot taken before the apply.</summary>

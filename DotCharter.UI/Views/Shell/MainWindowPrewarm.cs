@@ -6,6 +6,7 @@
 // with any sibling partial, so it was a collaborator in hiding rather than a
 // page break. Owned by MainWindow, constructed in its ctor.
 
+using DotCharter.UI.Diagnostics;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
@@ -75,7 +76,7 @@ internal sealed class MainWindowPrewarm(
     /// </summary>
     internal void EnsureStackedTracksCreated(MainWindowViewModel vm)
     {
-        if (!vm.IsStackedTracksVisible) return;
+        if (!vm.Panels.IsStackedTracksVisible) return;
         _window.StackedTracksHost.Content ??= new StackedTracksView { DataContext = vm };
     }
 

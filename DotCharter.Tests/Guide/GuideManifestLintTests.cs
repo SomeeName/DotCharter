@@ -23,7 +23,7 @@ public sealed partial class GuideManifestLintTests
 
     private static readonly Lazy<string[]> AxamlTexts = new(() =>
     [
-        .. ViewProjects.SelectMany(p => Directory.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), p), "*.axaml", SearchOption.AllDirectories))
+        .. ViewProjects.SelectMany(p => RepoSnapshot.EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), p), "*.axaml", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                         && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Select(File.ReadAllText)
@@ -104,7 +104,7 @@ public sealed partial class GuideManifestLintTests
         {
             var path = Path.Combine(GuideManifest.GuideRoot, page.Page);
             Assert.True(File.Exists(path), $"{page.Page} is missing");
-            var markdown = File.ReadAllText(path);
+            var markdown = RepoSnapshot.ReadAllText(path);
             foreach (var shot in page.Shots)
             {
                 Assert.Contains($"](images/{shot.Image})", markdown, StringComparison.Ordinal);
@@ -128,18 +128,18 @@ public sealed partial class GuideManifestLintTests
         }
 
         var expected = shots.Select(s => s.Image).ToHashSet(StringComparer.Ordinal);
-        var strays = Directory.GetFiles(GuideManifest.ImageRoot, "*.png").Select(Path.GetFileName).Where(f => !expected.Contains(f!)).ToList();
+        var strays = RepoSnapshot.GetFiles(GuideManifest.ImageRoot, "*.png").Select(Path.GetFileName).Where(f => !expected.Contains(f!)).ToList();
         Assert.True(strays.Count == 0, "docs/guide/images holds pictures no manifest makes: " + string.Join(", ", strays));
     }
 
     [Fact]
     public void TheGuide_ShipsNothingPrivate()
     {
-        var files = Directory.EnumerateFiles(GuideManifest.GuideRoot, "*.*", SearchOption.AllDirectories)
+        var files = RepoSnapshot.EnumerateFiles(GuideManifest.GuideRoot, "*.*", SearchOption.AllDirectories)
             .Where(f => f.EndsWith(".md", StringComparison.Ordinal) || f.EndsWith(".json", StringComparison.Ordinal));
         foreach (var file in files)
         {
-            var text = File.ReadAllText(file);
+            var text = RepoSnapshot.ReadAllText(file);
             foreach (var word in PrivateWords)
                 Assert.False(text.Contains(word, StringComparison.OrdinalIgnoreCase), $"{Path.GetFileName(file)} mentions '{word}', which does not ship publicly");
         }

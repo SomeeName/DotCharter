@@ -7,7 +7,7 @@ namespace DotCharter.Services.Editing.Refret;
 ///     derived from the original note's sounding MIDI pitch under the
 ///     arrangement's tuning and capo.
 ///     Mutates the given arrangement in place; callers snapshot for undo
-///     (see ChartMaintenanceService's ProjectSnapshotAction pattern).
+///     (see ChartSnapshotUndo's ProjectSnapshotAction pattern).
 /// </summary>
 public interface IRefretService
 {

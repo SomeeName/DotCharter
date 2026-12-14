@@ -27,7 +27,7 @@
   `UI/Diagnostics/UsageInstrumentation`'s class handler over every `MenuItem`
   and `Button` click. Recording happens on the UI thread on the click, so it
   only bumps an int; the write is debounced and the app's terminate path
-  flushes it (`App.TerminateNow` kills the process, so `Dispose` never runs).
+  flushes it (`AppShutdown.TerminateNow` kills the process, so `Dispose` never runs).
   Nothing is uploaded.
 - **The ids must be STABLE and READABLE, and two of the three kinds were
   neither until 2026-09-03.** Keybind labels were `action.Method.Name`, which

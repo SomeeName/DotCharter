@@ -5,7 +5,7 @@ using DotCharter.UI.Controls.Themes;
 namespace DotCharter.UI.Converters;
 
 /// <summary>
-///     A string's colour SLOT (<see cref="DotCharter.Core.Utilities.StringColorSlots.For" />, which the
+///     A string's colour SLOT (<see cref="DotCharter.Core.Fretboard.StringColorSlots.For" />, which the
 ///     row computes from its string index and the arrangement's string count) → the brush the highway,
 ///     the lane gutter and the chord box draw that string in (<see cref="ChartTheme.StringBrushes" />).
 ///     Bound to the slot, never the raw string index: on a 7-string the index 0 is the low B, grey, and

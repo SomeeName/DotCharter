@@ -18,6 +18,7 @@ using DotCharter.Services.Session;
 using DotCharter.Services.Audio.Dsp.Tones;
 using DotCharter.Tone.Infrastructure.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using DotCharter.Services.Editing.ChordShapes;
 using ExportHarness = DotCharter.Tests.UI.ViewModels.Dialogs.RocksmithExportDialogViewModelTests.Harness;
 
 namespace DotCharter.Tests.Services.Export.Rsxr;
@@ -192,7 +193,7 @@ public sealed class RsxrUiPathTests : IDisposable
         var scope = new EditingScope(state);
         var selection = new SelectionService();
         using var editing = new HighwayEditingService(state, selection, harness.History, new StrictCollisionService(),
-            harness.Config, scope, new EditTargetService(selection, scope, harness.Config), harness.Logger);
+            harness.Config, scope, new EditTargetService(selection, scope, harness.Config), harness.Logger, FixedChordNamingPolicy.Default);
         state.PreviewNoteFret = 3;
         for (var i = 0; i < strings; i++) editing.ApplyPlacement(new FractionalPosition(4 + i * 2), i);
         int[] chordStrings = bass && strings == 6 ? [0, 5] : [0, 1];

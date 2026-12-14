@@ -53,8 +53,7 @@ public static class InspectorIssueFieldMap
     public static InspectorField Map(ArrangementIssueType type) => type switch
     {
         // Fret — the number itself is wrong or unplayable.
-        ArrangementIssueType.NoteFretBelowCapo => InspectorField.Fret,
-        ArrangementIssueType.FretNumberMoreThan24 => InspectorField.Fret,
+        // (the fret findings below capo, above 24 and off the harmony are FretFindings, in Fallback)
 
         // Length — it is the SUSTAIN that is wrong, not the placement.
         ArrangementIssueType.OverlappingNotes => InspectorField.Length,
@@ -150,6 +149,7 @@ public static class InspectorIssueFieldMap
     private static InspectorField MapStructure(ArrangementIssueType type) => type switch
     {
         ArrangementIssueType.ShowlightSequence => InspectorField.Position,
+        ArrangementIssueType.ShowlightAfterLastBeat => InspectorField.Position,
         ArrangementIssueType.LyricStyle => InspectorField.Position,
         ArrangementIssueType.HandShapeGap => InspectorField.Span,
         ArrangementIssueType.SectionNameVariety => InspectorField.Position,
@@ -182,6 +182,11 @@ public static class InspectorIssueFieldMap
         // D11 is about a hand shape that does NOT exist, so no field of the chord
         // owns it; the fix is auto-fix or Generate hand shapes.
         ArrangementIssueType.ChordOutsideHandShape => InspectorField.Card,
+        // D113 is about the template list as a whole; its fix moves chords across the arrangement.
+        ArrangementIssueType.UnnamedTemplateCopy => InspectorField.Card,
+        ArrangementIssueType.ChordNameTooLong => InspectorField.Card,
+        // D134 marks the note where a near repeat differs from its riff: the fret is what usually slipped.
+        ArrangementIssueType.NearRepeatBar => InspectorField.Fret,
 
         _ => MapToneConventions(type)
     };
@@ -197,6 +202,19 @@ public static class InspectorIssueFieldMap
         ArrangementIssueType.ToneGearContent => InspectorField.Card,
         ArrangementIssueType.DuplicateToneName => InspectorField.Card,
         ArrangementIssueType.CustomTuning => InspectorField.Card,
+        // D111 and D112 count the tones a whole arrangement switches between; no one field causes them.
+        ArrangementIssueType.TonesNeedExtendedRange => InspectorField.Card,
+        ArrangementIssueType.TooManyTonesToSwitch => InspectorField.Card,
+        // D122, the charter's own effect limit, is about a tone body like D22-D24.
+        ArrangementIssueType.RuleTooManyToneEffects => InspectorField.Card,
+        _ => MapChartingRules(type)
+    };
+
+    /// <summary>The charter's own rules (D118-D121): a phrase or section start is a time, an FHP shift sits on its anchor.</summary>
+    private static InspectorField MapChartingRules(ArrangementIssueType type) => type switch
+    {
+        ArrangementIssueType.RulePhraseWithoutSection or ArrangementIssueType.RuleEmptySectionNotNoguitar => InspectorField.Position,
+        ArrangementIssueType.RuleFhpShiftOffNote or ArrangementIssueType.RuleOneFretFhpShift => InspectorField.Anchor,
         _ => MapGridAndLeadIn(type)
     };
 
@@ -227,15 +245,38 @@ public static class InspectorIssueFieldMap
             or ArrangementIssueType.TempoAnchorSpam or ArrangementIssueType.TempoOffAudio => InspectorField.Card,
         // D110 counts the arrangement's unchecked guesses; its jump finds the first one, no field causes it.
         ArrangementIssueType.NeedsAudioCheck => InspectorField.Card,
-        _ => FhpFindings.Contains(type) ? InspectorField.Anchor : InspectorField.Card
+        // D114-D117, an unplayable grip: the fingering is what changes.
+        ArrangementIssueType.GripBarreOverLowerFret or ArrangementIssueType.GripCrossedFingers
+            or ArrangementIssueType.GripFingerOnTwoFrets or ArrangementIssueType.GripStretchTooWide => InspectorField.Fingering,
+        // I48, a linked slide's target with no tail: its sustain is what is missing.
+        ArrangementIssueType.SlideTargetWithoutSustain => InspectorField.Length,
+        // I50, single notes that form one grip with no hand shape: the shape is what is missing.
+        ArrangementIssueType.HeldGripWithoutHandShape => InspectorField.Card,
+        _ => Fallback(type)
     };
 
-    // FHP placement and reach (D50-D56): the anchor is what moves, or what decides the bending finger.
+    // The codes named by a set rather than an arm: the anchor findings below, and I49, a leftover slide-in mark, whose
+    // fix converts it (ArrangementIssueType.LeftoverSlideIn).
+    private static InspectorField Fallback(ArrangementIssueType type) => FhpFindings.Contains(type) ? InspectorField.Anchor
+        : FretFindings.Contains(type) ? InspectorField.Fret : type == ArrangementIssueType.LeftoverSlideIn ? InspectorField.SlideTo : InspectorField.Card;
+
+    // L01 and I38 (a fret below the capo or above 24) and D132 and D133 (a note that does not fit the harmony): the fret
+    // itself is wrong or unplayable, or likely the wrong one.
+    private static readonly HashSet<ArrangementIssueType> FretFindings = [ArrangementIssueType.NoteFretBelowCapo,
+        ArrangementIssueType.FretNumberMoreThan24, ArrangementIssueType.BassNoteOffGuitarChord, ArrangementIssueType.NoteOutsideKey];
+
+    // FHP placement and reach (D50-D56), a pitched slide with no FHP shift at its end (D123), a finger run under a hand
+    // that sits too low (D124), an FHP change that does nothing (D125-D127) and a late or one-note shift (D128, D129):
+    // the anchor is what moves, or what decides
+    // the bending finger.
     private static readonly HashSet<ArrangementIssueType> FhpFindings =
     [
         ArrangementIssueType.AnchorBeforeFirstNote, ArrangementIssueType.AnchorBetweenNotes,
         ArrangementIssueType.AnchorInsideSustain, ArrangementIssueType.AnchorOnHammerOnTarget,
-        ArrangementIssueType.AnchorFretAbove21, ArrangementIssueType.AnchorFretAbove24, ArrangementIssueType.BendNeedsPinky
+        ArrangementIssueType.AnchorFretAbove21, ArrangementIssueType.AnchorFretAbove24, ArrangementIssueType.BendNeedsPinky,
+        ArrangementIssueType.PitchedSlideWithoutFhpShift, ArrangementIssueType.FingerRunOffIndex,
+        ArrangementIssueType.FhpWidthOnlyChange, ArrangementIssueType.FhpRepeated, ArrangementIssueType.FhpOneFretBounce,
+        ArrangementIssueType.FhpShiftLate, ArrangementIssueType.FhpOneNoteMicroshift
     ];
 
     /// <summary>

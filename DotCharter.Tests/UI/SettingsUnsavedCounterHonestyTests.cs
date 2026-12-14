@@ -130,7 +130,8 @@ public sealed class SettingsUnsavedCounterHonestyTests
     private static readonly Type[] TrackedTabs =
     [
         typeof(GeneralSettingsViewModel), typeof(EditorSettingsViewModel),
-        typeof(PlaySettingsViewModel), typeof(FilesSettingsViewModel), typeof(AppearanceSettingsViewModel)
+        typeof(PlaySettingsViewModel), typeof(FilesSettingsViewModel), typeof(AppearanceSettingsViewModel),
+        typeof(ChartingRulesSettingsViewModel)
     ];
 
     private static List<string> TrackedOf(Type type) =>

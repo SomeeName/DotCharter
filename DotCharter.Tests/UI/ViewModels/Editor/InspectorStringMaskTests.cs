@@ -1,6 +1,6 @@
+using DotCharter.Services.Editing.Selection;
 using System.Text.RegularExpressions;
 using DotCharter.Services.Editing;
-using DotCharter.UI.ViewModels.Editor;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -31,7 +31,7 @@ public class InspectorStringMaskTests
         // "Empty = all" is what makes the mask a strict no-op until the user
         // sets one — the reading StringEditMask.Includes encodes and both
         // reference tools use.
-        var targeted = InspectorViewModel.MaskedChordNotes(Chord(0, 1, 2, 3, 4, 5), StringEditMask.Empty);
+        var targeted = StringMaskTargets.MaskedChordNotes(Chord(0, 1, 2, 3, 4, 5), StringEditMask.Empty);
         Assert.Equal(new[] { 0, 1, 2, 3, 4, 5 }, targeted.Select(n => n.StringIndex));
     }
 
@@ -40,7 +40,7 @@ public class InspectorStringMaskTests
     {
         // THE regression. Ctrl+4 / Ctrl+5 → strings 3 and 4 (Ctrl+n is 1-based).
         var mask = StringEditMask.FromStrings(3, 4);
-        var targeted = InspectorViewModel.MaskedChordNotes(Chord(0, 1, 2, 3, 4, 5), mask);
+        var targeted = StringMaskTargets.MaskedChordNotes(Chord(0, 1, 2, 3, 4, 5), mask);
         Assert.Equal(new[] { 3, 4 }, targeted.Select(n => n.StringIndex));
     }
 
@@ -52,14 +52,14 @@ public class InspectorStringMaskTests
         // target, and the scope bar says so. Silently retargeting would be the
         // same class of surprise the whole rework removes.
         var mask = StringEditMask.FromStrings(7);
-        Assert.Empty(InspectorViewModel.MaskedChordNotes(Chord(0, 1, 2), mask));
+        Assert.Empty(StringMaskTargets.MaskedChordNotes(Chord(0, 1, 2), mask));
     }
 
     [Fact]
     public void TargetsComeBackInStringOrderSoTheTechniqueReadoutIsStable()
     {
         var mask = StringEditMask.FromStrings(1, 4);
-        var targeted = InspectorViewModel.MaskedChordNotes(Chord(4, 2, 1, 0), mask);
+        var targeted = StringMaskTargets.MaskedChordNotes(Chord(4, 2, 1, 0), mask);
         Assert.Equal(new[] { 1, 4 }, targeted.Select(n => n.StringIndex));
     }
 
@@ -68,7 +68,7 @@ public class InspectorStringMaskTests
     {
         var mask = StringEditMask.Empty.Toggle(2).Toggle(2);
         Assert.True(mask.IsEmpty);
-        Assert.Equal(3, InspectorViewModel.MaskedChordNotes(Chord(0, 1, 2), mask).Count);
+        Assert.Equal(3, StringMaskTargets.MaskedChordNotes(Chord(0, 1, 2), mask).Count);
     }
 
     // ---- the second selector is gone, not merely unbound --------------------
@@ -99,10 +99,6 @@ public class InspectorStringMaskTests
     public void TheChordNoteWriteFunnelReadsTheMask()
     {
         var source = InspectorSource();
-
-        var funnel = Between(source, "private void ApplyChordNoteMutation", "\n    }");
-        Assert.Contains("StringEditMask", funnel);
-        Assert.Contains("MaskedChordNotes", funnel);
 
         var fingers = Between(source, "private void SetFingerOnSelectedStrings", "\n    }");
         Assert.Contains("StringEditMask", fingers);

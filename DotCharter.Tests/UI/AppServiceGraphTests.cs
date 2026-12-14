@@ -38,6 +38,23 @@ public sealed class AppServiceGraphTests
         Assert.NotNull(provider);
     }
 
+    /// <summary>
+    ///     The statics that cannot be built by DI (chord naming) and the proposal host's finding text come from the app's
+    ///     registrations, not from unwired defaults that differ from the app.
+    /// </summary>
+    [Fact]
+    public void The_policies_are_the_apps_own_not_unwired_defaults()
+    {
+        using var provider = BuildProvider();
+
+        var policy = provider.GetRequiredService<DotCharter.Services.Editing.ChordShapes.IChordNamingPolicy>();
+        Assert.IsType<DotCharter.Services.Editing.ChordShapes.ConfigChordNamingPolicy>(policy);
+        Assert.NotSame(DotCharter.Services.Editing.ChordShapes.FixedChordNamingPolicy.Default, policy);
+        Assert.Equal<Func<DotCharter.Services.Editing.Quality.QualityFinding, string>>(DotCharter.Mcp.McpFindingText.English,
+            provider.GetRequiredService<DotCharter.Services.Editing.Proposals.ChartProposalHost>().FindingText!);
+        Assert.Same(policy, provider.GetRequiredService<DotCharter.Services.Editing.Proposals.ChartProposalHost>().Operations.Naming);
+    }
+
     /// <summary>The export dialog's DLC-key check reads the registered Library index; a dropped registration fails here, not silently.</summary>
     [Fact]
     public void The_export_dialog_services_carry_the_registered_library_index()
@@ -48,6 +65,23 @@ public sealed class AppServiceGraphTests
         var io = scope.ServiceProvider.GetRequiredService<DotCharter.Presentation.Screens.Dialogs.RocksmithExportServices>();
 
         Assert.Same(scope.ServiceProvider.GetRequiredService<DotCharter.Services.Library.Index.ILibraryIndex>(), io.Library);
+    }
+
+    /// <summary>
+    ///     The keyboard's technique verbs reach the chord panel's "Apply to" ladder from the composition root, not from
+    ///     an inspector's constructor: the highway service has the reach with no inspector built, and with
+    ///     no chord in scope the reach keeps a key to the selection without building the chord panel.
+    /// </summary>
+    [Fact]
+    public void The_highway_service_has_the_technique_reach_without_an_inspector()
+    {
+        using var provider = BuildProvider();
+
+        var highway = provider.GetRequiredService<DotCharter.Services.Editing.Highway.IHighwayEditingService>();
+
+        var reach = Assert.IsType<DotCharter.UI.ViewModels.Editor.Inspector.ChordTechniqueKeyboardReach>(highway.TechniqueReach);
+        Assert.Same(provider.GetRequiredService<DotCharter.Services.Editing.Highway.IChordTechniqueReach>(), reach);
+        Assert.Null(reach.ChordsFor([new DotCharter.Core.Domain.Guitar.Chord()]));
     }
 
     [Fact]
@@ -155,7 +189,7 @@ public sealed class AppServiceGraphTests
     ///     <c>InvalidOperationException("… implements IAsyncDisposable. Use
     ///     DisposeAsync to dispose the container.")</c> the moment it reaches
     ///     one — so everything created BEFORE it silently never gets disposed,
-    ///     and <c>App.RunCleanShutdown</c>'s per-step guard swallows the throw
+    ///     and <c>AppShutdown.RunCleanShutdown</c>'s per-step guard swallows the throw
     ///     so nothing says so.
     ///     <para>
     ///         <c>MultiplayerViewModel</c> shipped exactly that shape: registered
@@ -231,9 +265,9 @@ public sealed class AppServiceGraphTests
     // build (#889); a public build registers the .dcsong source alone.
     private static readonly string[] KnownMultiRegistrations =
     [
-        "DotCharter.Presentation.Screens.Settings.ISettingsChangeSource x14",
-        "DotCharter.Presentation.Screens.Settings.ISettingsTab x14",
-        "DotCharter.Services.Editing.Validation.IArrangementRule x31",
+        "DotCharter.Presentation.Screens.Settings.ISettingsChangeSource x15",
+        "DotCharter.Presentation.Screens.Settings.ISettingsTab x15",
+        "DotCharter.Services.Editing.Validation.IArrangementRule x43",
         .. DotCharter.Services.Plugins.PluginLoader.Declared(typeof(DotCharter.UI.App).Assembly).Count == 0
             ? Array.Empty<string>()
             : ["DotCharter.Services.Library.ILibraryPackageSource x2"],

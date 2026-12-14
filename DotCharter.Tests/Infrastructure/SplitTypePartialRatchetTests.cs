@@ -5,7 +5,7 @@ namespace DotCharter.Tests.Infrastructure;
 /// <summary>
 ///     Every product type split across three or more partial files, with the exact
 ///     set of files that may declare it and a ceiling on the CLASS total — the
-///     summed size of those files, CR bytes not counted. A partial makes the FILE
+///     summed code bytes of those files (<see cref="CodeSize" />, #1795). A partial makes the FILE
 ///     small, not the CLASS (root <c>AGENTS.md</c>, "Split types"), and a new
 ///     partial is the easy way past <see cref="SourceFileSizeBudgetTests" />.
 ///     <para>
@@ -25,107 +25,49 @@ namespace DotCharter.Tests.Infrastructure;
 /// </summary>
 public sealed partial class SplitTypePartialRatchetTests
 {
-    private const int MaxSlackBytes = 8 * 1024;
+    private const int MaxSlackBytes = 4 * 1024;
 
     private const int SplitThreshold = 3;
 
-    private sealed record SplitType(string Type, string Folder, int CeilingBytes, string Reason, string[] Files)
+    private sealed record SplitType(string Type, string Folder, int CeilingBytes, string Reason, string[] Files,
+        bool RequireHeader = true)
     {
-        public string Project => Folder.Split('/')[0];
+        // JuceSharp C# lives in the submodule (#1687): scanned from JuceSharp/src, partials need no header.
+        public string Project => Folder.StartsWith("JuceSharp/", StringComparison.Ordinal) ? "JuceSharp/src" : Folder.Split('/')[0];
 
         public IEnumerable<string> Paths => Files.Select(file => $"{Folder}/{file}");
     }
 
-    // Ceilings were measured 2026-10-11 (#660): the class total plus ~2 KiB, rounded up to a KiB.
+    // Ceilings are code bytes (CodeSize: no comments, blank lines or whitespace between tokens), re-measured
+    // 2026-12-13 (#1795) and rounded up to a KiB.
     private static readonly SplitType[] Splits =
     [
-        new("JuceAudioPlaybackService", "DotCharter.Tone/Audio", 298 * 1024,
-            "one engine handle under one _gate: every partial reads the root's shared fields, and the rebuild replays all of them; " +
-                "the health monitor, the chart synth's request and the re-amp takes left as collaborators (#838)",
-            ["JuceAudioPlaybackService.cs", "JuceAudioPlaybackService.ChartSynth.cs", "JuceAudioPlaybackService.DeviceWatchdog.cs",
-                "JuceAudioPlaybackService.Devices.cs", "JuceAudioPlaybackService.EngineConfig.cs",
-                "JuceAudioPlaybackService.EngineLifecycle.cs", "JuceAudioPlaybackService.Eq.cs",
-                "JuceAudioPlaybackService.Media.cs", "JuceAudioPlaybackService.Midi.cs",
-                "JuceAudioPlaybackService.Mixer.cs", "JuceAudioPlaybackService.PlayerRouting.cs",
-                "JuceAudioPlaybackService.Playhead.cs", "JuceAudioPlaybackService.Reamp.cs", "JuceAudioPlaybackService.RigMidi.cs",
-                "JuceAudioPlaybackService.Sandbox.cs", "JuceAudioPlaybackService.Stems.cs",
-                "JuceAudioPlaybackService.Transport.cs", "JuceAudioPlaybackService.VstChain.cs"]),
-        new("PlayModeViewModel", "DotCharter.UI/ViewModels/PlayMode", 148 * 1024,
-            "the screens share one CurrentScreen and the root's injected fields; a screen leaves as a collaborator (ToneRig, Settings, SongSelect, RunResults, ListenBack)",
-            ["PlayModeViewModel.cs", "PlayModeViewModel.Flow.cs", "PlayModeViewModel.FrontDoor.cs", "PlayModeViewModel.Gameplay.cs",
-                "PlayModeViewModel.GetReady.cs", "PlayModeViewModel.HomeNavigation.cs", "PlayModeViewModel.Keys.cs",
-                "PlayModeViewModel.Launch.cs", "PlayModeViewModel.Overlays.cs", "PlayModeViewModel.Pause.cs",
-                "PlayModeViewModel.Results.cs", "PlayModeViewModel.RunControl.cs", "PlayModeViewModel.Screens.cs",
-                "PlayModeViewModel.Tones.cs"]),
-        new("ChartMaintenanceService", "DotCharter.Services/Editing/Maintenance", 98 * 1024,
-            "the chart verbs behind one IChartMaintenanceService, all recording through the root's history and snapshot-undo actions; " +
-                "the beat-grid math (TempoMapBeats), Add silence (ProjectSilencePadder), the note/chord conversions (ChordConversionCommands, " +
-                "PowerChordFrets) and Generate FHP (FhpGenerationCommands) left as collaborators (#838)",
-            ["ChartMaintenanceService.cs", "ChartMaintenanceService.ChordEditing.cs", "ChartMaintenanceService.Generation.cs",
-                "ChartMaintenanceService.PowerTools.cs", "ChartMaintenanceService.Rocksmith.cs",
-                "ChartMaintenanceService.Structure.cs", "ChartMaintenanceService.TempoMap.cs"]),
-        new("App", "DotCharter.UI", 139 * 1024,
-            "the composition root, one slice per area: ConfigureServices is the ONE object graph AppServiceGraphTests validates",
-            ["App.axaml.cs", "App.AiServices.cs", "App.AudioServices.cs", "App.EditingServices.cs", "App.GameplayServices.cs",
-                "App.MatchServices.cs", "App.OnlineServices.cs", "App.Shutdown.cs", "App.StateServices.cs",
-                "App.ViewModelServices.cs"]),
-        new("RsToneConverter", "DotCharter.Tone/Audio/Dsp/RsToneConversion", 115 * 1024,
-            "one static converter split by gear family; every partial feeds the root's slot routing, knob math and ParamMap",
-            ["RsToneConverter.cs", "RsToneConverter.Amp.cs", "RsToneConverter.GameCurveAcoustic.cs",
-                "RsToneConverter.GameCurveChorus.cs", "RsToneConverter.GameCurveGear.cs", "RsToneConverter.GearModels.cs",
-                "RsToneConverter.RsAmp.cs"]),
-        new("InspectorViewModel", "DotCharter.UI/ViewModels/Editor", 103 * 1024,
-            "what is left is entangled with the selection state and the root's two mutation funnels; tabs leave as collaborators under Inspector/",
-            ["InspectorViewModel.cs", "InspectorViewModel.Bends.cs", "InspectorViewModel.BulkEdits.cs",
-                "InspectorViewModel.Chords.cs", "InspectorViewModel.Notes.cs", "InspectorViewModel.SelectionIssues.cs",
-                "InspectorViewModel.SelectionState.cs", "InspectorViewModel.StringMask.cs"]),
-        new("LivePlayViewModel", "DotCharter.UI/ViewModels/Editor", 108 * 1024,
-            "the worker tick reads dozens of its siblings' members under one gate; the clusters that shared little already left (MAP.md)",
-            ["LivePlayViewModel.cs", "LivePlayViewModel.Judging.cs", "LivePlayViewModel.Loops.cs", "LivePlayViewModel.Meters.cs",
-                "LivePlayViewModel.Persistence.cs", "LivePlayViewModel.Session.cs", "LivePlayViewModel.Tick.cs",
-                "LivePlayViewModel.Tuning.cs", "LivePlayViewModel.UiState.cs"]),
-        new("PedalboardViewModel", "DotCharter.Tone.UI/ViewModels/PlayMode", 104 * 1024,
-            "why each partial stays is the shared-member table in docs/agents/ui/pedalboard.md; collaborators are declared in the root",
-            ["PedalboardViewModel.cs", "PedalboardViewModel.ChainEdits.cs", "PedalboardViewModel.History.cs",
-                "PedalboardViewModel.MidiControls.cs", "PedalboardViewModel.NeuralAmp.cs", "PedalboardViewModel.Presets.cs",
-                "PedalboardViewModel.Routing.cs", "PedalboardViewModel.Scenes.cs", "PedalboardViewModel.Seats.cs",
-                "PedalboardViewModel.Spillover.cs"]),
-        new("TransportViewModel", "DotCharter.UI/ViewModels/Editor", 77 * 1024,
-            "the editor transport's surfaces over one audio service; the root holds every backing field. The chart synth's " +
-                "instrument pickers left as Inspector/ChartSynthInstrumentViewModel (#838)",
-            ["TransportViewModel.cs", "TransportViewModel.ChartSynth.cs", "TransportViewModel.Mixer.cs",
-                "TransportViewModel.Popover.cs", "TransportViewModel.Vst.cs"]),
-        new("AmpFxRigViewModel", "DotCharter.Tone.UI/ViewModels/PlayMode", 89 * 1024,
-            "the rig screen's own state over the one PedalboardViewModel; the partials read the root's selection and chain",
-            ["AmpFxRigViewModel.cs", "AmpFxRigViewModel.BoardSegments.cs", "AmpFxRigViewModel.Details.cs",
-                "AmpFxRigViewModel.GearLibrary.cs"]),
-        new("RsTonePlaybackCoordinator", "DotCharter.Services/Audio/Coordination", 79 * 1024,
-            "ONE rig owner at a time: levelling and the tone edit act on the driver state the root holds",
-            ["RsTonePlaybackCoordinator.cs", "RsTonePlaybackCoordinator.Levelling.cs", "RsTonePlaybackCoordinator.ToneEdit.cs"]),
-        new("MainWindow", "DotCharter.UI/Views", 70 * 1024,
+        new("ChartRenderer", "DotCharter.UI/Controls", 31 * 1024,
+            "the 2D timeline control; the right-click menu and the offscreen frame for MCP render_measures (#1390) read its private " +
+                "snapshot context and layer stack, so they stay partials of it",
+            ["ChartRenderer.cs", "ChartRenderer.ContextMenu.cs", "ChartRenderer.Offscreen.cs"]),
+        new("MainWindow", "DotCharter.UI/Views", 25 * 1024,
             "one window's code-behind over one namescope; four former partials are already collaborators under Views/Shell/",
             ["MainWindow.axaml.cs", "MainWindow.Docking.cs", "MainWindow.Input.cs", "MainWindow.WindowChrome.cs"]),
-        new("FrameSnapshot", "DotCharter.Rendering/Data", 75 * 1024,
-            "one per-frame projection on the render hot path; every partial fills the same struct arrays",
-            ["FrameSnapshot.cs", "FrameSnapshot.Build.cs", "FrameSnapshot.Events.cs", "FrameSnapshot.Links.cs",
-                "FrameSnapshot.Notes.cs"]),
-        new("MainWindowViewModel", "DotCharter.UI/ViewModels/Shell", 73 * 1024,
-            ".Layout's panel flags ride the shell's ONE PropertyChanged stream; menus leave as per-surface view models",
-            ["MainWindowViewModel.cs", "MainWindowViewModel.Destinations.cs", "MainWindowViewModel.Editing.cs",
-                "MainWindowViewModel.Layout.cs"]),
-        new("ToneDesignViewModel", "DotCharter.UI/ViewModels/PlayMode", 55 * 1024,
+        new("ToneDesignViewModel", "DotCharter.UI/ViewModels/PlayMode", 18 * 1024,
             "this app's two blocks over the shared ToneDesignCoreViewModel; the section flow already lives in ToneSectionsViewModel",
             ["ToneDesignViewModel.cs", "ToneDesignViewModel.Match.cs", "ToneDesignViewModel.Sections.cs"]),
-        new("RigDockUnit", "DotCharter.Tone.UI/ViewModels/PlayMode", 59 * 1024,
+        new("RigDockUnit", "DotCharter.Tone.UI/ViewModels/PlayMode", 25 * 1024,
             "one dock unit's projections of the same PedalNodeViewModel, one partial per editor face",
             ["RigDockUnit.cs", "RigDockUnit.Cabinet.cs", "RigDockUnit.CaptureSearch.cs", "RigDockUnit.Details.cs",
                 "RigDockUnit.Enclosure.cs", "RigDockUnit.Faces.cs", "RigDockUnit.Families.cs", "RigDockUnit.Mic.cs"]),
-        new("RigSampler", "DotCharter.Services/Ai/Match", 57 * 1024,
+        new("RigSampler", "DotCharter.Services/Ai/Match", 25 * 1024,
             "one sampler in three parts (vocabulary, knob priors, algorithm), each header numbering the part",
             ["RigSampler.cs", "RigSampler.Knobs.cs", "RigSampler.Vocabulary.cs"]),
-        new("JuceDspChainService", "DotCharter.Tone/Audio/Dsp", 33 * 1024,
+        new("JuceDspChainService", "DotCharter.Tone/Audio/Dsp", 12 * 1024,
             "metering and spillover share the chain's engine lifetime gate with the root",
             ["JuceDspChainService.cs", "JuceDspChainService.Metering.cs", "JuceDspChainService.Spillover.cs"]),
+        new("JuceAudioEngine", "JuceSharp/src/JuceSharp", 52 * 1024,
+            "one native engine handle and its lock order, shared by every partial (#1687); JuceSharp is a submodule, so the " +
+                "partials carry no one-line header and the budget lives here",
+            ["JuceAudioEngine.cs", "JuceAudioEngine.Async.cs", "JuceAudioEngine.ChartSource.cs",
+                "JuceAudioEngine.ExternalInsert.cs", "JuceAudioEngine.Interface.cs", "JuceAudioEngine.Reamp.cs"],
+            RequireHeader: false),
     ];
 
     [Fact]
@@ -160,8 +102,8 @@ public sealed partial class SplitTypePartialRatchetTests
             .ToArray();
 
         Assert.True(failures.Length == 0,
-            "These classes outgrew their ceiling. Move a cluster into a real collaborator, "
-            + "not a new partial and not a higher ceiling:\n  " + string.Join("\n  ", failures));
+            "These classes outgrew their ceiling (code bytes). Extract a collaborator with its own job and tests that "
+            + "gets the data it needs, never its parent; never split the file and never raise the ceiling:\n  " + string.Join("\n  ", failures));
     }
 
     [Fact]
@@ -184,6 +126,7 @@ public sealed partial class SplitTypePartialRatchetTests
     {
         var root = TestPaths.RepoRoot();
         var failures = Splits
+            .Where(split => split.RequireHeader)
             .SelectMany(split => split.Paths)
             .Where(path => File.Exists(Path.Combine(root, path)))
             .Where(path => !OpensWithHeader(Path.Combine(root, path)))
@@ -242,12 +185,12 @@ public sealed partial class SplitTypePartialRatchetTests
         {
             if (DeclarationCache.TryGetValue(project, out var cached)) return cached;
 
-            var found = Directory.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories)
+            var found = RepoSnapshot.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories)
                 .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
                 .Where(relative => !relative.Contains("/bin/", StringComparison.Ordinal)
                     && !relative.Contains("/obj/", StringComparison.Ordinal))
                 .SelectMany(relative => PartialDeclaration()
-                    .Matches(SourceText.StripComments(File.ReadAllText(Path.Combine(root, relative))))
+                    .Matches(SourceText.StripComments(RepoSnapshot.ReadAllText(Path.Combine(root, relative))))
                     .Select(m => m.Groups["type"].Value)
                     .Distinct(StringComparer.Ordinal)
                     .Select(type => (Type: type, Path: relative)))
@@ -259,15 +202,8 @@ public sealed partial class SplitTypePartialRatchetTests
 
     private static int ClassTotal(string root, SplitType split) =>
         split.Paths
-            .Select(path => Path.Combine(root, path))
-            .Where(File.Exists)
-            .Sum(NormalizedSize);
-
-    private static int NormalizedSize(string file)
-    {
-        var bytes = File.ReadAllBytes(file);
-        return bytes.Length - bytes.Count(b => b == (byte)'\r');
-    }
+            .Where(path => File.Exists(Path.Combine(root, path)))
+            .Sum(CodeSize.FileBytes);
 
     private static bool OpensWithHeader(string file)
     {

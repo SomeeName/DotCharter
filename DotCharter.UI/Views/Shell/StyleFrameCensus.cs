@@ -58,6 +58,22 @@ internal static class StyleFrameCensus
         return new Result(realized.Count, frames, values, list, bySurface);
     }
 
+    /// <summary>Where a rule is attached: one line per control that carries a frame of the rule whose
+    /// selector is <paramref name="selector" />, as the control's type, name and parent chain (with the
+    /// templated parent when the control is a template part), so a ceiling failure names its controls.</summary>
+    internal static IEnumerable<string> Wearers(StyledElement root, string selector) =>
+        Realized(root).Where(e => AppliedFrames(e).Any(f => Read(f, "Source") is IStyle s && Describe(s) == selector))
+            .Select(Chain);
+
+    private static string Chain(StyledElement element)
+    {
+        var parts = new List<string>();
+        for (var e = element; e is not null && parts.Count < 4; e = e.Parent ?? (e as Visual)?.GetVisualParent())
+            parts.Add(e.GetType().Name + (e.Name is { Length: > 0 } n ? "#" + n : ""));
+        var templated = element.TemplatedParent is StyledElement t ? " (template part of " + t.GetType().Name + ")" : "";
+        return string.Join(" < ", parts) + templated;
+    }
+
     /// <summary>The value store's applied frames. The members are <c>[PrivateApi]</c>, so the
     /// reference assembly omits them: read through reflection (Avalonia is not trimmed).</summary>
     private static IEnumerable<object> AppliedFrames(StyledElement element)

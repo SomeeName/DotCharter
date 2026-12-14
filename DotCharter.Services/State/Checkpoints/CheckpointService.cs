@@ -79,12 +79,15 @@ public sealed class CheckpointService : ICheckpointService
     };
 
     private readonly IChartSerializer _serializer;
+    private readonly TimeProvider _time;
     private readonly object _sync = new();
 
-    public CheckpointService(string? rootDirectory = null, IChartSerializer? serializer = null)
+    public CheckpointService(string? rootDirectory = null, IChartSerializer? serializer = null,
+        TimeProvider? timeProvider = null)
     {
         RootDirectory = rootDirectory ?? Path.Combine(WritablePaths.ConfigRoot, FolderName);
         _serializer = serializer ?? new RscpChartSerializer();
+        _time = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>Folder name under the config root. A CONSTANT because
@@ -162,7 +165,7 @@ public sealed class CheckpointService : ICheckpointService
                                "could not be read, so writing a new one would unlist every checkpoint " +
                                "already stored for this project. No checkpoint was created.", failure);
 
-            var entry = CheckpointManifestOps.CreateEntry(name, songName, appVersion, DateTimeOffset.UtcNow);
+            var entry = CheckpointManifestOps.CreateEntry(name, songName, appVersion, _time.GetUtcNow());
 
             var snapshotPath = Path.Combine(dir, entry.SnapshotFileName);
             var tempPath = snapshotPath + TempSuffix;

@@ -1,12 +1,16 @@
-﻿// PedalboardViewModel root: the injected services, the constructor, the owned collaborators (tuner, workspace, setlists, macro bank, tempo, meters), rack zoom, the panel toggles, master bypass, Sync + the board-column rebuild, and pedal selection.
+﻿// PedalboardViewModel root: the injected services, the constructor, the owned collaborators (tuner, workspace, setlists, macro bank, tempo, meters), rack zoom, the panel toggles, master bypass, the undo history, scenes and spillover over their Logic collaborators, Sync + the board-column rebuild, pedal selection, and the bindings and orchestration over RigChainEditor, RigRoutingEditor, RigCompareSwitch, RigCaptureLibraryIndex, RigNeuralAmpStatusPoll, RigSeatRoster and RigMidiControlRouter.
 
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Tone.Audio.Dsp;
 using DotCharter.Tone.Audio.Dsp.Presets;
+using DotCharter.Tone.Audio.Dsp.RsToneConversion;
+using DotCharter.Tone.Audio.Dsp.Scenes;
+using DotCharter.Tone.Audio.Midi;
 using DotCharter.Tone.Online.Tone3000;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.ViewModels.Shell;
 using DotCharter.Tone.Infrastructure.Shell;
 
@@ -20,7 +24,7 @@ namespace DotCharter.Tone.UI.ViewModels.PlayMode;
 /// <see cref="DspParamInfo"/> metadata, so a new native module needs zero UI
 /// code here.
 /// </summary>
-public sealed partial class PedalboardViewModel : ViewModelBase
+public sealed partial class PedalboardViewModel : ViewModelBase, IDisposable
 {
     /// <summary>
     ///     The chain this surface is currently editing. NOT readonly:
@@ -51,14 +55,6 @@ public sealed partial class PedalboardViewModel : ViewModelBase
     private readonly DotCharter.Tone.Diagnostics.IUiDispatcher? _dispatcher;
     private readonly INamCaptureLibrary _namLibrary;
     private readonly ILocalizationService _loc;
-
-    /// <summary>Capture path → its library manifest, materialized ONCE per
-    /// <see cref="Sync"/> and dropped at the next one. A neural amp's faceplate
-    /// asks per card, and <see cref="INamCaptureLibrary.GetAll"/> is a directory
-    /// scan plus one JSON read per capture — cheap once, wasteful per card.
-    /// Null = not built yet for this rebuild; empty = built and the library is
-    /// empty/absent (so it is never rebuilt in a loop).</summary>
-    private Dictionary<string, NamCaptureManifest>? _captureIndex;
 
     /// <summary>Rack zoom bounds for the pedalboard's <c>LayoutTransform</c>.</summary>
     public const double MinZoom = 0.5;
@@ -176,7 +172,7 @@ public sealed partial class PedalboardViewModel : ViewModelBase
         Sync();
         // the board as it opened is the first undo point (Sync's own rebuild
         // noted an "edit" that is no edit at all)
-        ResetHistory();
+        Edits.Reset();
     }
 
     /// <summary>The words the rig prints: the host's localization, handed down to
@@ -239,6 +235,150 @@ public sealed partial class PedalboardViewModel : ViewModelBase
     /// the only output the engine meters, so the footer's OUTPUT bar reads it
     /// rather than pretending to be a master meter.</summary>
     public RigNodeMetersViewModel OutputMeters => _outputMeters ??= new(() => _dsp as IDspMeterSource, () => Nodes.LastOrDefault()?.NodeId);
+
+    // ---- Undo history and scenes (logic in Logic/RigEditHistory, Logic/RigSceneController) ----
+
+    private RigEditHistory? _edits;
+
+    /// <summary>Undo / redo over whole-rig snapshots; the board applies its steps
+    /// through the same verbatim apply the A/B compare uses.</summary>
+    private RigEditHistory Edits => _edits ??= new(BuildCurrentRig,
+        state => ApplyVerbatim("history", "History", state), RaiseHistoryState);
+
+    /// <summary>The clock the undo history coalesces bursts by (ms). Tests replace it.</summary>
+    internal Func<long> HistoryClock
+    {
+        get => Edits.Clock;
+        set => Edits.Clock = value;
+    }
+
+    public bool CanUndo => Edits.CanUndo;
+    public bool CanRedo => Edits.CanRedo;
+
+    /// <summary>Something about the rig changed: a step for undo (one per burst).</summary>
+    internal void NoteEdit() => Edits.NoteEdit();
+
+    private void RaiseHistoryState()
+    {
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Ctrl+Z: the rig as it was before the last edit (a knob drag is one step).</summary>
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private void Undo() => KeepSelectedSlot(Edits.Undo);
+
+    /// <summary>Ctrl+Y / Ctrl+Shift+Z: the edit undo took back.</summary>
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    private void Redo() => KeepSelectedSlot(Edits.Redo);
+
+    /// <summary>Runs a history step and keeps the editor on the same slot where there still is one.</summary>
+    private void KeepSelectedSlot(Func<bool> step)
+    {
+        var selected = SelectedNode is { } node ? Nodes.IndexOf(node) : -1;
+        if (!step()) return;
+        if (selected >= 0 && selected < Nodes.Count) SelectedNode = Nodes[selected];
+        RaiseHistoryState();
+    }
+
+    /// <summary>A snapshot of what was heard comes back exactly, never re-levelled:
+    /// a USER-origin apply onto the seat on screen, then the board re-reads the chain.</summary>
+    private void ApplyVerbatim(string id, string name, DcRigPreset rig)
+    {
+        _presets.ApplyToPlayer(SelectedPlayer, new DspTonePreset(
+            id, name, DspToneCategory.Clean, string.Empty, rig, DspToneOrigin.User));
+        Sync();
+    }
+
+    // ---- Spillover (ABI v37; logic in Logic/RigSpilloverSetting) ----
+
+    private RigSpilloverSetting? _spillover;
+
+    /// <summary>
+    ///     Whether a delay or reverb that a tone switch REMOVES keeps ringing
+    ///     (<c>RigConfig.RigSpillover</c>, on by default). Rig-wide: written to
+    ///     every seat's chain, each of which replays it onto every engine it is
+    ///     attached to — so a device change never quietly turns it off.
+    /// </summary>
+    public bool Spillover
+    {
+        get => SpilloverSetting.Value;
+        set
+        {
+            if (SpilloverSetting.Set(value)) OnPropertyChanged();
+        }
+    }
+
+    private RigSpilloverSetting SpilloverSetting => _spillover ??= new(_config, _chains);
+
+    /// <summary>
+    ///     False while no engine can honour the switch (none attached — which is
+    ///     also what an engine without the v37 entry points looks like, because
+    ///     the ABI check refuses it). The menu item is then DISABLED and says why
+    ///     (<see cref="SpilloverTip" />) rather than toggling something inert.
+    /// </summary>
+    public bool CanToggleSpillover => _dsp.SupportsSpillover;
+
+    /// <summary>What the switch does, or why it cannot be used right now.</summary>
+    public string SpilloverTip => _loc[
+        CanToggleSpillover ? "Rig_Spillover_Tip" : "Rig_Spillover_NoEngine"];
+
+    /// <summary>The engine came or went: the switch's availability follows it.</summary>
+    private void RaiseSpilloverAvailability()
+    {
+        OnPropertyChanged(nameof(CanToggleSpillover));
+        OnPropertyChanged(nameof(SpilloverTip));
+    }
+
+    private RigSceneController? _scenes;
+    private RigSceneSlotViewModel[]? _sceneSlots;
+
+    private RigSceneController Scenes => _scenes ??= new(new SceneHost(this), Edits);
+
+    /// <summary>
+    ///     The eight scene buttons (A–H) of the rig's scene bar. Always eight, so
+    ///     the bar never re-lays; the lamps and names are refreshed in place from
+    ///     the chain's scene set.
+    /// </summary>
+    public IReadOnlyList<RigSceneSlotViewModel> SceneSlots =>
+        _sceneSlots ??= Enumerable.Range(0, RigSceneSet.Count)
+            .Select(i => new RigSceneSlotViewModel(this, i))
+            .ToArray();
+
+    /// <summary>The scene that is playing (0..7). A rig without scenes plays A.</summary>
+    public int ActiveSceneIndex => Scenes.ActiveIndex;
+
+    /// <summary>Switches to scene <paramref name="index" /> (0..7 = A..H); see <see cref="RigSceneController.Select" />.</summary>
+    public void SelectSceneAt(int index) => Scenes.Select(index);
+
+    /// <summary>Names scene <paramref name="index" /> (blank = back to its letter).</summary>
+    public void RenameScene(int index, string? name) => Scenes.Rename(index, name);
+
+    /// <summary>Stores what is playing into scene <paramref name="index" />.</summary>
+    public void StoreScene(int index) => Scenes.Store(index);
+
+    /// <summary>Empties scene <paramref name="index" /> (never the one playing).</summary>
+    public void ClearScene(int index) => Scenes.Clear(index);
+
+    /// <summary>The board as the scene logic sees it.</summary>
+    private sealed class SceneHost(PedalboardViewModel board) : IRigSceneHost
+    {
+        public IDspChainService Chain => board._dsp;
+        public bool IsToneArriving => board.Browser.IsApplying;
+        public long ToneApplyGeneration => board.Browser.ApplyGeneration;
+        public DcRigPreset BuildCurrentRig() => board.BuildCurrentRig();
+
+        public void EnsureMasterBypassOff()
+        {
+            if (board.IsMasterBypassed) board.ToggleMasterBypass();
+        }
+
+        public void ApplySceneRig(DcRigPreset rig) => board.ApplyVerbatim("scene", "Scene", rig);
+        public void ShowSceneSlot(int index, string? name, bool stored, bool active) => board.SceneSlots[index].Update(name, stored, active);
+        public void ActiveSceneChanged() => board.OnPropertyChanged(nameof(ActiveSceneIndex));
+    }
 
     // ---- Rack zoom (persisted in AppConfig, scales the chain container) --------
 
@@ -438,7 +578,7 @@ public sealed partial class PedalboardViewModel : ViewModelBase
     /// </summary>
     public void Sync()
     {
-        _captureIndex = null; // a resync re-reads the library (a capture may have been downloaded)
+        Captures.Invalidate(); // a resync re-reads the library (a capture may have been downloaded)
         var nodes = _dsp.GetNodes();
 
         // Existing cards by native node id — the reuse key.
@@ -459,7 +599,7 @@ public sealed partial class PedalboardViewModel : ViewModelBase
         RebuildBoardColumns();
         RefreshNeuralAmpStatus();
         // a preset, an undo step or a restore brings its own scenes (or none)
-        RefreshScenes();
+        Scenes.Refresh();
     }
 
     /// <summary>
@@ -549,7 +689,7 @@ public sealed partial class PedalboardViewModel : ViewModelBase
     public void ResyncAll()
     {
         SelectedNode = null;
-        _captureIndex = null;
+        Captures.Invalidate();
         Nodes.Clear();
         foreach (var node in _dsp.GetNodes())
             Nodes.Add(CreateNodeVm(node));
@@ -573,7 +713,7 @@ public sealed partial class PedalboardViewModel : ViewModelBase
         // param values read off a board that is not the board on screen, so
         // "put it back" would drop somebody else's unit into this seat's chain at
         // a slot that means nothing here.
-        ClearRemovedUnitSnapshot();
+        ChainEdits.ClearRemovedUnitSnapshot();
 
         // The A/B slots are two snapshots of ONE board. Left alone, pressing
         // SWITCH after a repoint applied the previous seat's (or the previous
@@ -581,16 +721,16 @@ public sealed partial class PedalboardViewModel : ViewModelBase
         // the browser apply and the tuner each shipped. Emptied, not re-seeded:
         // the first press then FORKS from the new board, which is silent, where a
         // seed would apply a rig identical to the live one.
-        ResetCompareSlots();
+        Compare.Reset();
 
         // The scene bar follows the chain it now mirrors (another seat's, another
         // profile's, or the rig a new engine was restored with) — and a scene asked
         // for on the board that went away is not this board's to switch.
-        _sceneAfterApply = null;
-        RefreshScenes();
+        Scenes.CancelDeferred();
+        Scenes.Refresh();
 
         // …and the undo history: its steps are snapshots of the board that went away.
-        ResetHistory();
+        Edits.Reset();
     }
 
     /// <summary>Mutates <see cref="Nodes"/> into <paramref name="target"/> with
@@ -631,7 +771,7 @@ public sealed partial class PedalboardViewModel : ViewModelBase
     ///     ONE signal per finished structural gesture, including the mutations
     ///     that never touch <see cref="Nodes"/> (a branch re-tag, a 2↔3
     ///     re-width, a junction bypass). The Fire screen's lane fold
-    ///     (<c>AmpFxRigViewModel.RefreshBoardSegments</c>) hangs off this rather
+    ///     (<c>AmpFxRigViewModel.RefreshBoardSegments</c> over <c>RigBoardFold</c>) hangs off this rather
     ///     than off the collection, because the routing properties are a LAYOUT
     ///     input (the 0.16 stale-routing owner bug).
     /// </summary>
@@ -684,8 +824,8 @@ public sealed partial class PedalboardViewModel : ViewModelBase
     private PedalNodeViewModel CreateNodeVm(DspNode node)
     {
         var type = AvailableModules.FirstOrDefault(m => m.Id == node.ModuleTypeId);
-        var vm = new PedalNodeViewModel(_dsp, node, type, _loc, _audio, _files, LookupCaptureManifest,
-            ListLibraryChoices);
+        var vm = new PedalNodeViewModel(_dsp, node, type, _loc, _audio, _files, Captures.Lookup,
+            Captures.ListChoices);
         foreach (var param in vm.StringParams) param.PickerConfig = _config;
         // A junction bypass / enabledBranches change re-lays the board.
         vm.StructureChanged += RebuildBoardColumns;
@@ -695,7 +835,7 @@ public sealed partial class PedalboardViewModel : ViewModelBase
         // card the user is interacting with out from under them.)
         if (vm.IsNeuralAmp)
             vm.StringCommitted += ScheduleNeuralAmpStatusRefresh;
-        TrackEdits(vm);
+        Edits.Track(vm, vm.Params.Concat<INotifyPropertyChanged>(vm.StringParams));
         return vm;
     }
 
@@ -748,5 +888,418 @@ public sealed partial class PedalboardViewModel : ViewModelBase
     {
         SelectedNode = node;
         NodeSelectionRequested?.Invoke(this, node);
+    }
+
+    // ---- structural chain edits (RigChainEditor) ---------------------------
+
+    private RigChainEditor? _chainEdits;
+    private RigRoutingEditor? _routing;
+
+    /// <summary>The board's structural edits and the unit clipboard. Built on first
+    /// use; its undo-remove and clipboard state are republished here under the
+    /// names the views bind.</summary>
+    internal RigChainEditor ChainEdits
+    {
+        get
+        {
+            if (_chainEdits is not null) return _chainEdits;
+            _chainEdits = new RigChainEditor(new ChainEditHost(this), _loc);
+            _chainEdits.RemovedUnitChanged += () =>
+            {
+                OnPropertyChanged(nameof(LastRemoved));
+                OnPropertyChanged(nameof(CanUndoRemove));
+                OnPropertyChanged(nameof(UndoRemoveLabel));
+            };
+            _chainEdits.ClipboardChanged += () => OnPropertyChanged(nameof(CanPaste));
+            return _chainEdits;
+        }
+    }
+
+    /// <summary>The routing toolbar (serial / 2-branch / 3-branch) over the same edits.</summary>
+    internal RigRoutingEditor Routing
+    {
+        get
+        {
+            if (_routing is not null) return _routing;
+            _routing = new RigRoutingEditor(new ChainEditHost(this), ChainEdits);
+            _routing.ModeChanged += NotifyRoutingMode;
+            return _routing;
+        }
+    }
+
+    /// <inheritdoc cref="RigChainEditor.AddGear" />
+    public PedalNodeViewModel? AddGear(DspModuleType type) => ChainEdits.AddGear(type);
+
+    /// <inheritdoc cref="RigChainEditor.AddGearWithModel" />
+    public PedalNodeViewModel? AddGearWithModel(DspModuleType type, string paramId, int index) =>
+        ChainEdits.AddGearWithModel(type, paramId, index);
+
+    /// <inheritdoc cref="RigChainEditor.AddGearAt" />
+    public PedalNodeViewModel? AddGearAt(DspModuleType type, int index) => ChainEdits.AddGearAt(type, index);
+
+    /// <inheritdoc cref="RigChainEditor.DuplicateNode" />
+    public PedalNodeViewModel? DuplicateNode(PedalNodeViewModel? node) => ChainEdits.DuplicateNode(node);
+
+    /// <inheritdoc cref="RigChainEditor.ReplaceNode" />
+    public PedalNodeViewModel? ReplaceNode(PedalNodeViewModel? node, DspModuleType? type) => ChainEdits.ReplaceNode(node, type);
+
+    /// <inheritdoc cref="RigChainEditor.RestoreLastRemoved" />
+    public PedalNodeViewModel? RestoreLastRemoved() => ChainEdits.RestoreLastRemoved();
+
+    /// <inheritdoc cref="RigChainEditor.MoveTo" />
+    public bool MoveTo(PedalNodeViewModel? node, int newIndex) => ChainEdits.MoveTo(node, newIndex);
+
+    /// <inheritdoc cref="RigChainEditor.DropToRow" />
+    public bool DropToRow(PedalNodeViewModel? node, int newIndex, int branch) => ChainEdits.DropToRow(node, newIndex, branch);
+
+    /// <inheritdoc cref="RigChainEditor.LastRemoved" />
+    public RemovedUnitSnapshot? LastRemoved => ChainEdits.LastRemoved;
+
+    /// <inheritdoc cref="RigChainEditor.CanUndoRemove" />
+    public bool CanUndoRemove => ChainEdits.CanUndoRemove;
+
+    /// <inheritdoc cref="RigChainEditor.UndoRemoveLabel" />
+    public string UndoRemoveLabel => ChainEdits.UndoRemoveLabel;
+
+    /// <inheritdoc cref="RigChainEditor.CanPaste" />
+    public bool CanPaste => ChainEdits.CanPaste;
+
+    public RelayCommand<PedalNodeViewModel?> DuplicateCommand => ChainEdits.DuplicateCommand;
+    public RelayCommand<RigModuleReplacement?> ReplaceCommand => ChainEdits.ReplaceCommand;
+    public RelayCommand<PedalNodeViewModel?> RemoveCommand => ChainEdits.RemoveCommand;
+    public RelayCommand UndoRemoveCommand => ChainEdits.UndoRemoveCommand;
+    public RelayCommand<PedalNodeViewModel?> MoveUpCommand => ChainEdits.MoveUpCommand;
+    public RelayCommand<PedalNodeViewModel?> MoveDownCommand => ChainEdits.MoveDownCommand;
+    public RelayCommand<PedalNodeViewModel?> CopyCommand => ChainEdits.CopyCommand;
+    public RelayCommand<PedalNodeViewModel?> CutCommand => ChainEdits.CutCommand;
+    public RelayCommand<PedalNodeViewModel?> PasteCommand => ChainEdits.PasteCommand;
+    public RelayCommand DuplicateSelectedCommand => ChainEdits.DuplicateSelectedCommand;
+    public RelayCommand ToggleSelectedBypassCommand => ChainEdits.ToggleSelectedBypassCommand;
+    public RelayCommand DeleteSelectedCommand => ChainEdits.DeleteSelectedCommand;
+
+    /// <inheritdoc cref="RigRoutingEditor.RoutingBranches" />
+    public int RoutingBranches => Routing.RoutingBranches;
+
+    public bool IsRoutingSerial => Routing.IsRoutingSerial;
+    public bool IsRoutingSplit2 => Routing.IsRoutingSplit2;
+    public bool IsRoutingSplit3 => Routing.IsRoutingSplit3;
+    public RelayCommand RoutingSerialCommand => Routing.RoutingSerialCommand;
+    public RelayCommand RoutingSplit2Command => Routing.RoutingSplit2Command;
+    public RelayCommand RoutingSplit3Command => Routing.RoutingSplit3Command;
+
+    private void NotifyRoutingMode()
+    {
+        OnPropertyChanged(nameof(RoutingBranches));
+        OnPropertyChanged(nameof(IsRoutingSerial));
+        OnPropertyChanged(nameof(IsRoutingSplit2));
+        OnPropertyChanged(nameof(IsRoutingSplit3));
+    }
+
+    private sealed class ChainEditHost(PedalboardViewModel board) : IRigChainEditHost
+    {
+        public IDspChainService Chain => board._dsp;
+        public ObservableCollection<PedalNodeViewModel> Nodes => board.Nodes;
+        public IReadOnlyList<DspModuleType> AvailableModules => board.AvailableModules;
+
+        public PedalNodeViewModel? SelectedNode
+        {
+            get => board.SelectedNode;
+            set => board.SelectedNode = value;
+        }
+
+        public bool IsMasterBypassed => board.IsMasterBypassed;
+        public PedalNodeViewModel CreateNodeVm(DspNode node) => board.CreateNodeVm(node);
+        public void NodeCountChanged() => board.OnPropertyChanged(nameof(HasNodes));
+        public void RebuildBoardColumns() => board.RebuildBoardColumns();
+    }
+
+    // ---- the live-rig snapshot and preset apply ------------------------------------
+
+    /// <summary>Snapshots the live chain into a <see cref="DcRigPreset"/> for the
+    /// browser's save/overwrite actions — it is handed straight to
+    /// <see cref="IDspTonePresetService.SaveUser(string, DspToneCategory, string, DcRigPreset, string?)"/>, with an existing user id for
+    /// overwrite. <b>The snapshot LOOP itself is shared</b>
+    /// (<see cref="DcRigSnapshot"/>): it existed four times, and the two copies
+    /// that dropped the ABI-v22 string params and the ABI-v23 branch tag were the
+    /// two that hand the player's own board back to them (the RS in-game-tone
+    /// run's restore and the Tone Designer preview's), which is a MODELLESS —
+    /// i.e. silent — namamp. The service's own dead fifth copy
+    /// (<c>CaptureCurrent</c>) is gone for the same reason.
+    /// <para>
+    ///     WITH the rig's scenes (<see cref="DcRigSnapshot.FromChain" />), the live
+    ///     values folded into the scene that is playing — so a save keeps every
+    ///     scene, and an undo step can put a scene switch back.
+    /// </para></summary>
+    internal DcRigPreset BuildCurrentRig() => DcRigSnapshot.FromChain(_dsp);
+
+    /// <summary>Applying a preset diffs a whole new chain onto the service; rebuild
+    /// the pedal cards so the board mirrors the post-apply chain.</summary>
+    private void OnPresetApplied()
+    {
+        // Capture the incoming preset before Sync applies master bypass.
+        if (IsMasterBypassed) _bypassRestore = RigSceneChainEdits.BypassedNodes(_dsp);
+        Sync();
+        // The removed-unit snapshot belongs to the replaced chain.
+        ChainEdits.ClearRemovedUnitSnapshot();
+        // The incoming chain has no previous comparison trim to strip from its baseline.
+        CompareLevel.Forget();
+        Compare.Seed();
+        // …and a scene asked for while this tone was arriving lands on it now.
+        Scenes.ApplyDeferred();
+    }
+
+    private void OnPresetApplyFailed()
+    {
+        Scenes.CancelDeferred();
+        Sync();
+    }
+
+    // ---- A/B compare (RigCompareSwitch) --------------------------------------
+
+    private RigCompareSwitch? _compare;
+    private RigCompareLevelViewModel? _compareLevel;
+
+    internal RigCompareSwitch Compare
+    {
+        get
+        {
+            if (_compare is not null) return _compare;
+            _compare = new RigCompareSwitch(() => CompareLevel,
+                rig => _presets.ApplyToPlayer(SelectedPlayer, new DspTonePreset(
+                    "compare", "A/B", DspToneCategory.Clean, string.Empty, rig, DspToneOrigin.User)),
+                Sync);
+            _compare.StateChanged += () =>
+            {
+                OnPropertyChanged(nameof(CompareSlotLabel));
+                OnPropertyChanged(nameof(IsCompareSlotA));
+                OnPropertyChanged(nameof(IsCompareSlotB));
+            };
+            return _compare;
+        }
+    }
+
+    /// <inheritdoc cref="RigCompareSwitch.Label" />
+    public string CompareSlotLabel => Compare.Label;
+
+    /// <inheritdoc cref="RigCompareSwitch.IsSlotA" />
+    public bool IsCompareSlotA => Compare.IsSlotA;
+
+    public bool IsCompareSlotB => !IsCompareSlotA;
+
+    /// <inheritdoc cref="RigCompareSwitch.ToggleCommand" />
+    public RelayCommand ToggleCompareCommand => Compare.ToggleCommand;
+
+    /// <inheritdoc cref="RigCompareSwitch.SelectSlotCommand" />
+    public RelayCommand<string?> SelectCompareSlotCommand => Compare.SelectSlotCommand;
+
+    /// <inheritdoc cref="RigCompareSwitch.SeedCommand" />
+    public RelayCommand SeedCompareCommand => Compare.SeedCommand;
+
+    /// <summary>Level-matched switching, over the same slots.</summary>
+    public RigCompareLevelViewModel CompareLevel => _compareLevel ??= new(() => _dsp, () => OutputMeters, Compare.Slots, Sync);
+
+    // ---- neural-amp captures (RigCaptureLibraryIndex, RigNeuralAmpStatusPoll) -------
+
+    private RigCaptureLibraryIndex? _captures;
+    private RigNeuralAmpStatusPoll? _namPoll;
+
+    private RigCaptureLibraryIndex Captures => _captures ??= new(_namLibrary);
+
+    private RigNeuralAmpStatusPoll NamPoll => _namPoll ??= new(_dispatcher, () => _dsp, RefreshNeuralAmpStatus);
+
+    /// <summary>Re-reads each neural-amp card's poll-only <c>loaded</c> /
+    /// <c>rateMismatch</c> status from the service (no timer — piggybacks on the
+    /// natural Sync rebuild + <see cref="ScheduleNeuralAmpStatusRefresh"/>, per the
+    /// pedalboard's push-only sync model).</summary>
+    public void RefreshNeuralAmpStatus()
+    {
+        foreach (var n in Nodes)
+            n.RefreshNamStatus();
+    }
+
+    /// <inheritdoc cref="RigNeuralAmpStatusPoll.Schedule" />
+    public void ScheduleNeuralAmpStatusRefresh() => NamPoll.Schedule();
+
+    /// <inheritdoc cref="RigNeuralAmpStatusPoll.Interval" />
+    internal TimeSpan NamPollInterval
+    {
+        get => NamPoll.Interval;
+        set => NamPoll.Interval = value;
+    }
+
+    internal int NamPollAttempts
+    {
+        get => NamPoll.Attempts;
+        set => NamPoll.Attempts = value;
+    }
+
+    /// <inheritdoc cref="RigNeuralAmpStatusPoll.Current" />
+    internal Task? NamRefreshTask => NamPoll.Current;
+
+    /// <inheritdoc cref="RigCaptureLibraryIndex.ListChoices" />
+    internal IReadOnlyList<NamCaptureChoice> ListLibraryChoices(string fileFilter) => Captures.ListChoices(fileFilter);
+
+    /// <summary>The NAM browser's attribution link: true when the browser opened.</summary>
+    private static bool TryOpenUrl(IShellLauncher shell, string url)
+    {
+        try
+        {
+            shell.OpenUrl(url);
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception
+                                       or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>A capture was bound to a neural amp (the NAM browser's "Load into
+    /// rig", or a pedal card's modelPath file picker): rebuild the board and arm the
+    /// bounded status poll so the badge catches the async load.</summary>
+    private void OnNeuralAmpModelChanged()
+    {
+        Sync();
+        ScheduleNeuralAmpStatusRefresh();
+    }
+
+    // ---- seats (RigSeatRoster) -----------------------------------------------
+
+    private readonly RigSeatRoster _seatRoster = new();
+
+    /// <inheritdoc cref="RigSeatRoster" />
+    public ObservableCollection<RigSeatOption> Seats => _seatRoster.Seats;
+
+    /// <inheritdoc cref="RigSeatRoster.HasMultipleSeats" />
+    public bool HasMultipleSeats => _seatRoster.HasMultipleSeats;
+
+    [ObservableProperty] private RigSeatOption? _selectedSeat;
+
+    /// <summary>The seat every edit on this surface lands on. Seat 0 whenever
+    /// nothing has been selected, so no path can silently address a seat the
+    /// roster does not have.</summary>
+    public int SelectedPlayer => SelectedSeat?.Player ?? 0;
+
+    /// <summary>
+    ///     Point the rig at another seat.
+    ///
+    ///     <para>
+    ///         Repointing <c>_dsp</c> and re-syncing is the WHOLE switch: every
+    ///         <c>PedalNodeViewModel</c> is handed the chain by
+    ///         <c>CreateNodeVm</c>, so a rebuild re-binds all of them, and the
+    ///         board columns / neural-amp status are re-projected from the new
+    ///         chain's own nodes. Nothing is copied between seats — each one keeps
+    ///         the rig it already had, which is the point of per-player rigs.
+    ///     </para>
+    ///     <para>
+    ///         This is the one path that must use <c>ResyncAll</c> (the full
+    ///         teardown), never the incremental <c>Sync</c>: the diff reuses a
+    ///         card by node id, node ids are only unique per chain, and a reused
+    ///         card would go on editing the seat it was BUILT against.
+    ///     </para>
+    /// </summary>
+    partial void OnSelectedSeatChanged(RigSeatOption? value)
+    {
+        if (value is null) return;
+
+        // The TUNER moves with the board, always. It reads that seat's own capture ring (ABI v28),
+        // and never the GLOBAL tap for every seat: switching the
+        // rig to player 2 would leave the needle on player 1's guitar, so "tune each
+        // guitar" would tune one guitar twice. Set BEFORE the chain repoint so a
+        // `Sync()` that raises anything cannot observe a half-moved surface.
+        RigTuner.Player = value.Player;
+        OnPropertyChanged(nameof(SelectedPlayer));
+
+        // The engine-rebuild subscription follows the surface onto the new seat:
+        // every seat's chain raises EngineAttached for itself, and a handler left
+        // on the chain we are leaving would rebuild this board for somebody
+        // else's engine.
+        _dsp.EngineAttached -= _onEngineAttached;
+        _dsp = _chains.For(value.Player);
+        _dsp.EngineAttached += _onEngineAttached;
+        ResyncAll();
+    }
+
+    /// <summary>
+    ///     Replace the seat list (slot → display name), or
+    ///     collapse back to the single-player seat with an empty/one-entry list.
+    ///
+    ///     <para>
+    ///         Pushed IN rather than pulled: this view model is a DI singleton
+    ///         shared by the chart editor and Play Mode, and giving it a session
+    ///         dependency would make the rig unconstructable in every context that
+    ///         has no session.
+    ///     </para>
+    /// </summary>
+    public void SetSeats(IReadOnlyList<RigSeatOption>? seats)
+    {
+        var target = _seatRoster.Replace(seats, _chains.MaxPlayers, SelectedPlayer);
+        OnPropertyChanged(nameof(HasMultipleSeats));
+        if (!ReferenceEquals(SelectedSeat, target)) SelectedSeat = target;
+    }
+
+    // ---- MIDI controls (RigMidiControlRouter) --------------------------------
+
+    private RigMidiInputViewModel? _midiControls;
+    private RigMidiControlRouter? _midiRouter;
+
+    /// <summary>The MIDI control bridge shared by the editor and Play Mode rig hosts.</summary>
+    public RigMidiInputViewModel MidiControls
+    {
+        get
+        {
+            if (_midiControls is not null) return _midiControls;
+            _midiControls = new(_audio as IRigMidiInputSource, _config, _loc,
+                action => { if (_dispatcher is null) Avalonia.Threading.Dispatcher.UIThread.Post(action); else _dispatcher.Post(action); },
+                HandleMidiControl, HandleMidiProgram);
+            _midiControls.BindRigScope(this);
+            _midiControls.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(RigMidiInputViewModel.LastMessage)) OnPropertyChanged(nameof(MidiMonitorText));
+            };
+            Controls.LearningStarted += _midiControls.ClearPending;
+            return _midiControls;
+        }
+    }
+
+    /// <summary>The scene bar's MIDI monitor: the last message the controller sent.
+    /// Reads the MIDI bridge only if something already made it — a monitor must
+    /// not be what opens the device.</summary>
+    public string MidiMonitorText => _midiControls?.LastMessage ?? string.Empty;
+
+    private RigMidiControlRouter MidiRouter => _midiRouter ??= new(new MidiTarget(this));
+
+    /// <inheritdoc cref="RigMidiControlRouter.HandleControl" />
+    internal void HandleMidiControl(int channel, int controller, int value) => MidiRouter.HandleControl(channel, controller, value);
+
+    /// <inheritdoc cref="RigMidiControlRouter.HandleProgram" />
+    internal void HandleMidiProgram(int channel, int program) => MidiRouter.HandleProgram(channel, program);
+
+    private sealed class MidiTarget(PedalboardViewModel board) : IRigMidiTarget
+    {
+        public RigMidiRouting Routing => board._midiControls?.Routing ?? LoadRouting();
+        public bool IsLearning => board.Controls.Editor.IsLearning;
+        public void SelectScene(int index) => board.SelectSceneAt(index);
+        public void DriveAssignments(int channel, int controller, int value) => board.Controls.HandleMidiControl(channel, controller, value);
+        public bool SelectSetlistProgram(int program) => board.Setlists.SelectProgram(program);
+        public int OwnToneCount => board._presets.UserPresets.Count;
+        public void ApplyOwnTone(int index) => board.Browser.ApplyPreset(board._presets.UserPresets[index]);
+
+        private RigMidiRouting LoadRouting()
+        {
+            try { return RigMidiRouting.From(board._config.LoadRigConfig()); }
+            catch (Exception) { return RigMidiRouting.Default; }
+        }
+    }
+
+    public void Dispose()
+    {
+        _tempo?.Dispose();
+        _moduleMeters?.Dispose();
+        _outputMeters?.Dispose();
+        _boardMeters?.Dispose();
+        if (_midiControls is null) return;
+        Controls.LearningStarted -= _midiControls.ClearPending;
+        _midiControls.Dispose();
     }
 }

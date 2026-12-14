@@ -1,4 +1,5 @@
 using DotCharter.Core.Linking;
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Editing.Fingering;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.State;
@@ -7,10 +8,23 @@ namespace DotCharter.Services.Editing.HandShapes;
 
 internal static class LetRingHandShapes
 {
-    public static (int Created, int Existing) Apply(TrackEditorContext track, AppConfig config, IHistoryService history)
+    public static (int Created, int Existing) Apply(IChordNamingPolicy policy, TrackEditorContext track, AppConfig config, IHistoryService history)
     {
         if (track.Level is not { } level) return default;
         var selection = track.Selection.SelectedNotes.Cast<ITimedElement>().Concat(track.Selection.SelectedChords).ToHashSet();
+        var (action, created, existing) = Plan(policy, track.Project, track.Arrangement, level, track.Beats, selection, config);
+        var committed = action is not null && history.Do(action);
+        return (committed ? created : 0, existing);
+    }
+
+    /// <summary>
+    ///     The hand shapes the let-ring notes of <paramref name="selection" /> hold, as ONE action that has not run (null
+    ///     when there is none to add), with the count it adds and the count of hand shapes already over the run. The editor's
+    ///     Tools menu verb and the MCP step share it.
+    /// </summary>
+    public static (IChartAction? Action, int Created, int Existing) Plan(IChordNamingPolicy policy, ChartProject? project, Arrangement arrangement, ChartLevel level,
+        IList<BeatMarker> beats, IReadOnlySet<ITimedElement> selection, AppConfig config)
+    {
         if (selection.Count == 0) return default;
 
         var strikes = HeldNoteGrips.Strikes(level).ToArray();
@@ -22,15 +36,13 @@ internal static class LetRingHandShapes
         var existing = level.HandShapes.Where(h => h.Position < end && h.EndPosition > start && h.Position < h.EndPosition)
             .OrderBy(h => h.Position).ToArray();
         var onsets = strikes.Where(s => s.Position.IsWithin(start, end)).GroupBy(s => s.Position).OrderBy(g => g.Key);
-        var grips = new HeldGripBatch(track.Arrangement,
-            ArrangementFingeringStyle.OfSong(track.Project, track.Arrangement));
-        var pass = new ShapePass(grips, track.Beats, ChartSpacingEnforcer.SpacingGapOf(config));
+        var grips = new HeldGripBatch(policy, arrangement, ArrangementFingeringStyle.OfSong(project, arrangement), level.Anchors);
+        var pass = new ShapePass(grips, beats, ChartSpacingEnforcer.SpacingGapOf(config));
         Build(pass, onsets, selection, existing, start, end);
 
-        if (pass.Shapes.Count == 0) return (0, existing.Length);
+        if (pass.Shapes.Count == 0) return (null, 0, existing.Length);
         var add = new AddHandShapesAction(level.HandShapes, pass.Shapes);
-        var committed = grips.Commit(history, add, "History_HandShapesFromLetRing");
-        return (committed ? pass.Shapes.Count : 0, existing.Length);
+        return (grips.Build(add, "History_HandShapesFromLetRing"), pass.Shapes.Count, existing.Length);
     }
 
     private static void Build(ShapePass pass, IEnumerable<IGrouping<FractionalPosition, HeldNoteGrips.Strike>> onsets,

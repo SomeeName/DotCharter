@@ -28,6 +28,7 @@ namespace DotCharter.Services.Editing;
 public class GlobalEditingCoordinator : IGlobalEditingCoordinator
 {
     private readonly IConfigurationService _configService;
+    private readonly IChordNamingPolicy _policy;
     private readonly IHighwayEditingService _highwayEditingService;
     private readonly IHistoryService _historyManager;
     private readonly IAppLogger _logger;
@@ -59,8 +60,10 @@ public class GlobalEditingCoordinator : IGlobalEditingCoordinator
         ITrackContextRegistry trackContexts,
         IPhraseCatalogService phraseCatalog,
         IAppLogger logger,
-        ILocalizationService localization)
+        ILocalizationService localization,
+        IChordNamingPolicy policy)
     {
+        _policy = policy;
         _configService = configService;
         _phraseCatalog = phraseCatalog;
         _projectState = projectState;
@@ -77,10 +80,10 @@ public class GlobalEditingCoordinator : IGlobalEditingCoordinator
             clipboardManager, configService, highwayEditingService,
             selectionManager, tempoService, logger);
         _handShape = new HandShapeFromSelectionGenerator(
-            fingeringService, highwayEditingService, selectionManager, logger);
+            fingeringService, highwayEditingService, selectionManager, logger, policy);
         _handShapeSplitter = new HandShapeSplitter(
             fingeringService, highwayEditingService, selectionManager, configService, logger);
-        _suggestions = new HandShapeSuggestionAcceptor(historyManager, logger);
+        _suggestions = new HandShapeSuggestionAcceptor(policy, historyManager, logger);
         _tempoScale = new TempoScaleCoordinator(
             beatScaleService, historyManager, projectState, selectionManager, logger, localization);
     }
@@ -487,19 +490,19 @@ public class GlobalEditingCoordinator : IGlobalEditingCoordinator
         _handShape.Generate(track, arpeggio: true);
     }
 
-    public void AcceptSuggestedHandShapesInSelection(bool arpeggio)
+    public CommandResult AcceptSuggestedHandShapesInSelection(bool arpeggio)
     {
         var track = FocusedOrActive();
-        if (track?.Level is not { } level) return;
+        if (track?.Level is not { } level) return CommandResult.Silent;
 
         var selected = _selectionManager.SelectedNotes.Select(n => n.Position)
             .Concat(_selectionManager.SelectedChords.Select(c => c.Position));
-        var picks = HandShapeSuggestionAcceptor.Holding(HandShapeSuggester.Suggest(track.Arrangement, level), selected);
-        var accepted = _suggestions.Accept(track.Arrangement, level, picks, arpeggio,
+        var plan = HandShapeSuggestionAcceptor.PlanHolding(_policy, track.Arrangement, level, selected, arpeggio,
             ArrangementFingeringStyle.OfSong(track.Project, track.Arrangement));
-        _projectState.MainDisplayMessage = accepted == 0
-            ? _localization.Format("Status_NoSuggestedHandShapesInSelection")
-            : _localization.Plural("Status_SuggestedHandShapesAcceptedOne", "Status_SuggestedHandShapesAccepted", accepted);
+        var accepted = _suggestions.Commit(track.Arrangement, plan, arpeggio);
+        return accepted == 0
+            ? CommandResult.NothingToDo("Status_NoSuggestedHandShapesInSelection")
+            : CommandResult.Counted(CommandOutcome.Done, "Status_SuggestedHandShapesAcceptedOne", "Status_SuggestedHandShapesAccepted", accepted);
     }
 
     public void SplitHandShapeAtSelection()
@@ -513,28 +516,25 @@ public class GlobalEditingCoordinator : IGlobalEditingCoordinator
         _handShapeSplitter.SplitAtSelection(track);
     }
 
-    public void GripsFromHeldNotes()
+    public CommandResult GripsFromHeldNotes()
     {
         var track = FocusedOrActive();
-        if (track == null) return;
+        if (track == null) return CommandResult.Silent;
 
-        var (changed, selected, conflicts) = HeldNoteGrips.Apply(track, _configService.LoadAppConfig(), _historyManager);
-        _projectState.MainDisplayMessage = conflicts > 0
-            ? _localization.Format(conflicts == 1 ? "Status_HeldGripConflictOne" : "Status_HeldGripConflicts",
-                changed, selected, conflicts)
-            : _localization.Plural("Status_HeldGripsChangedOne", "Status_HeldGripsChanged", changed);
+        return HeldNoteGrips.Status(HeldNoteGrips.Apply(_policy, track, _historyManager));
     }
 
-    public void HandShapesFromLetRing()
+    public CommandResult HandShapesFromLetRing()
     {
         var track = FocusedOrActive();
-        if (track == null) return;
+        if (track == null) return CommandResult.Silent;
 
-        var (created, existing) = LetRingHandShapes.Apply(track, _configService.LoadAppConfig(), _historyManager);
-        var message = _localization.Plural("Status_LetRingShapesCreatedOne", "Status_LetRingShapesCreated", created);
-        if (existing > 0)
-            message += " " + _localization.Plural("Status_LetRingShapesSkippedOne", "Status_LetRingShapesSkipped", existing);
-        _projectState.MainDisplayMessage = message;
+        var (created, existing) = LetRingHandShapes.Apply(_policy, track, _configService.LoadAppConfig(), _historyManager);
+        var result = CommandResult.Counted(created > 0 ? CommandOutcome.Done : CommandOutcome.NothingToDo,
+            "Status_LetRingShapesCreatedOne", "Status_LetRingShapesCreated", created);
+        return existing > 0
+            ? result with { Also = CommandResult.Counted(CommandOutcome.NothingToDo, "Status_LetRingShapesSkippedOne", "Status_LetRingShapesSkipped", existing) }
+            : result;
     }
 
     public void DeleteSelected(EditorFocusArea focusArea)
@@ -571,15 +571,18 @@ public class GlobalEditingCoordinator : IGlobalEditingCoordinator
         // A lone selected LYRIC is deleted from either focus area: the lyric lane
         // sits in the event rows, but it is neither an event nor a tone, so Delete would otherwise do
         // nothing with one selected. With other content selected too, the focus-area rule below
-        // decides and the lyric is left alone.
-        if (_selectionManager.SelectedLyric is { } lyric && !HasNonLyricSelection())
+        // decides and the lyric is left alone. Every syllable of a multi-selection goes.
+        if (_selectionManager.SelectedLyric != null && !HasNonLyricSelection())
         {
-            foreach (var vocals in _projectState.ActiveProject?.VocalTracks ?? [])
+            foreach (var lyric in _selectionManager.SelectedLyrics.ToList())
             {
-                var phrase = vocals.Phrases.FirstOrDefault(p => p.Lyrics.Contains(lyric));
-                if (phrase == null) continue;
-                actions.Add(new RemoveLyricAction(vocals.Phrases, phrase, lyric));
-                break;
+                foreach (var vocals in _projectState.ActiveProject?.VocalTracks ?? [])
+                {
+                    var phrase = vocals.Phrases.FirstOrDefault(p => p.Lyrics.Contains(lyric));
+                    if (phrase == null) continue;
+                    actions.Add(new RemoveLyricAction(vocals.Phrases, phrase, lyric));
+                    break;
+                }
             }
 
             _selectionManager.SelectedLyric = null;

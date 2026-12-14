@@ -8,6 +8,7 @@ using DotCharter.Services.Infrastructure.Input;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Panels;
 using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 
@@ -41,26 +42,26 @@ public sealed class PlayModeViewModelTests : IDisposable
     {
         var vm = NewVm(out _);
         var keys = new KeySource();
-        vm.AttachKeySource(keys);
+        vm.GetReady.AttachKeySource(keys);
         vm.CurrentScreen = PlayModeScreen.TuningCheck;
         if (overlay == "rig") vm.ToneRig.IsPedalboardOpen = true;
         else if (overlay == "settings") vm.Settings.IsGameplaySettingsOpen = true;
-        else vm.IsAmpFxOpen = true;
+        else vm.AmpFx.IsOpen = true;
         var tunerAsked = 0;
-        vm.TunerRequested += () => tunerAsked++;
+        vm.GetReady.TunerRequested += () => tunerAsked++;
         try
         {
             Assert.False(keys.Press(ScreenKey.Enter).Handled);
             Assert.False(keys.Press(ScreenKey.T).Handled);
             Assert.Equal(0, tunerAsked);
             Assert.Equal(PlayModeScreen.TuningCheck, vm.CurrentScreen);
-            Assert.True(vm.TryCloseOverlay());
+            Assert.True(vm.Run.TryCloseOverlay());
             Assert.True(keys.Press(ScreenKey.T).Handled);
             Assert.Equal(1, tunerAsked);
         }
         finally
         {
-            vm.DetachKeySource(keys);
+            vm.GetReady.DetachKeySource(keys);
             vm.CurrentScreen = PlayModeScreen.SongSelect;
         }
     }
@@ -89,7 +90,7 @@ public sealed class PlayModeViewModelTests : IDisposable
             new LeaderboardService(profiles), new ProjectState(), FakeLocalization.English(), config);
 
         Assert.False(vm.UseInGameTones);            // off by default
-        Assert.False(vm.HasInGameTones);            // no coordinator ⇒ card hidden, no crash
+        Assert.False(vm.Tones.HasInGameTones);            // no coordinator ⇒ card hidden, no crash
 
         vm.UseInGameTones = true;
         Assert.True(config.AppConfig.UseInGameTones); // persisted app-wide
@@ -194,7 +195,7 @@ public sealed class PlayModeViewModelTests : IDisposable
         vm.CurrentScreen = PlayModeScreen.Failed;
         Assert.True(vm.IsFailedScreen);
 
-        Assert.True(vm.NavigateBack());
+        Assert.True(vm.Run.NavigateBack());
         Assert.True(vm.IsSongSelectScreen);
     }
 
@@ -224,7 +225,7 @@ public sealed class PlayModeViewModelTests : IDisposable
         var home = 0;
         vm.HomeRequested += () => home++;
 
-        vm.EnterHomeCommand.Execute(null);
+        vm.Run.EnterHomeCommand.Execute(null);
 
         Assert.Equal(1, home);
         Assert.True(vm.IsStartScreen);
@@ -237,13 +238,13 @@ public sealed class PlayModeViewModelTests : IDisposable
         var vm = NewVm(out _);
         var home = 0;
         vm.HomeRequested += () => home++;
-        vm.OpenSongSelectCommand.Execute(null);
+        vm.LaunchScreen.OpenSongSelectCommand.Execute(null);
 
-        Assert.True(vm.NavigateBack());
+        Assert.True(vm.Run.NavigateBack());
         Assert.Equal(1, home);
 
         vm.CurrentScreen = PlayModeScreen.Start;
-        Assert.False(vm.NavigateBack());
+        Assert.False(vm.Run.NavigateBack());
         Assert.True(vm.IsStartScreen);
     }
 
@@ -255,7 +256,7 @@ public sealed class PlayModeViewModelTests : IDisposable
         vm.HomeRequested += () => home++;
         vm.CurrentScreen = PlayModeScreen.Paused;
 
-        vm.AbortToHomeCommand.Execute(null);
+        vm.Run.AbortToHomeCommand.Execute(null);
 
         Assert.Equal(1, home);
         Assert.True(vm.IsSongSelectScreen);
@@ -277,7 +278,7 @@ public sealed class PlayModeViewModelTests : IDisposable
     {
         var vm = NewVm(out _);
         vm.CurrentScreen = PlayModeScreen.Results;
-        Assert.True(vm.NavigateBack());
+        Assert.True(vm.Run.NavigateBack());
         Assert.True(vm.IsSongSelectScreen);
     }
 

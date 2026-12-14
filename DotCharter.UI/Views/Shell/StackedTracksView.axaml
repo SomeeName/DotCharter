@@ -6,11 +6,11 @@
              xmlns:shell="using:DotCharter.UI.ViewModels.Shell"
              x:Class="DotCharter.UI.Views.Shell.StackedTracksView"
              x:DataType="shell:MainWindowViewModel">
-    <!-- The stacked-timeline rail: one 160 px header per extra arrangement,
-         beside that arrangement's own ChartRenderer. 0.38 shell pass — the
-         header column now says which track is ACTIVE before you read a word
-         (accent spine + accent chip, both driven by IsActive), and the two
-         actions sit under the name instead of competing with it.
+    <!-- The stacked-timeline rail: one narrow header per extra arrangement,
+         beside that arrangement's own ChartRenderer. The header is as wide as
+         the main timeline's gutter (TimelineGutterMetrics), so it holds only
+         the name, the accent spine that says which track is ACTIVE, a "⋯"
+         button with the track's actions and the row toggles.
 
          NOTE: this whole view is IsVisible-gated by the shell
          (MainWindow's StackedTracksHost), so it carries NO transitions and NO
@@ -22,7 +22,7 @@
 
         <!-- Compact micro-toggle for the per-row T/S/P ribbon visibility flags. -->
         <Style Selector="ToggleButton.RibbonChip">
-            <Setter Property="MinWidth" Value="22" />
+            <Setter Property="MinWidth" Value="18" />
             <Setter Property="MinHeight" Value="20" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="FontSize" Value="{StaticResource FontSizeMicro}" />
@@ -58,32 +58,20 @@
             <Setter Property="Background" Value="{DynamicResource PlayPanelFill}" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
             <Setter Property="BorderThickness" Value="0,0,1,0" />
-            <Setter Property="Padding" Value="{StaticResource PaddingCardSm}" />
+            <Setter Property="Padding" Value="{StaticResource PaddingChip}" />
         </Style>
 
-        <!-- Small stretch button under the track name.
-
-             The captions WRAP, and that is not cosmetic. These buttons live in
-             the header column, which is pinned to 118 px because it has to line
-             up with the main timeline's header so the renderer beside it starts
-             at the same x — it cannot grow to fit a word. After the card's
-             padding and the stack's left gap that leaves a 77 px slot, and
-             "Send selection here" needs 96 px in ENGLISH; German is longer
-             again ("Auswahl hierher senden"). A fixed column must be derived
-             from the longest thing that can land in it, and when the column
-             cannot move, the text has to. A Button's string Content does not
-             wrap on its own — it needs a ContentTemplate that says so. -->
-        <Style Selector="Button.TrackAction, ToggleButton.TrackAction">
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <!-- The "⋯" button under the track name. The header column is as wide
+             as the main timeline's gutter and cannot grow to fit a word ("Send
+             selection here" alone is wider than the whole column), so the
+             track's actions live in this button's menu. -->
+        <Style Selector="Button.TrackAction">
+            <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="FontSize" Value="{StaticResource FontSizeMicro}" />
-            <Setter Property="Padding" Value="4,2" />
-            <Setter Property="MinHeight" Value="22" />
-            <Setter Property="ContentTemplate">
-                <DataTemplate x:DataType="x:String">
-                    <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" />
-                </DataTemplate>
-            </Setter>
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="20" />
+            <Setter Property="MinWidth" Value="22" />
         </Style>
     </UserControl.Styles>
 
@@ -117,7 +105,11 @@
                     <Border BorderBrush="{DynamicResource BorderSubtle}"
                             BorderThickness="0,1,0,0"
                             MinHeight="120">
-                        <Grid ColumnDefinitions="118,*" ClipToBounds="True">
+                        <Grid ClipToBounds="True">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{x:Static controls:TimelineGutterMetrics.Column}" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <!-- Per-row header. Same width as the main timeline's
                                  header column so the renderer (column 1) aligns
                                  perfectly with the main ChartRenderer. -->
@@ -128,38 +120,47 @@
                                          editor is actually writing to. -->
                                     <Border Width="3" HorizontalAlignment="Left"
                                             VerticalAlignment="Stretch"
-                                            Margin="-12,-10"
+                                            Margin="-7,-2"
                                             Background="{DynamicResource AccentColor}"
                                             CornerRadius="0,2,2,0"
                                             IsHitTestVisible="False"
                                             IsVisible="{Binding IsActive}" />
-                                    <StackPanel Spacing="{StaticResource SpaceSm}"
-                                                VerticalAlignment="Top" Margin="{StaticResource GapLeftSm}">
+                                    <StackPanel Spacing="{StaticResource SpaceXs}"
+                                                VerticalAlignment="Top" Margin="{StaticResource GapTopXs}">
                                         <TextBlock Text="{Binding Name}"
+                                                   ToolTip.Tip="{Binding Name}"
                                                    FontWeight="SemiBold"
                                                    FontSize="{StaticResource FontSizeSm}"
                                                    Foreground="{DynamicResource TextPrimary}"
                                                    TextTrimming="CharacterEllipsis" />
-                                        <Border Classes="ShellChip Accent"
-                                                HorizontalAlignment="Left"
-                                                IsVisible="{Binding IsActive}">
-                                            <TextBlock Text="{localization:Loc StackedTracks_Active}" />
-                                        </Border>
+                                        <!-- The track's actions. The first item says the
+                                             track is active (the spine says it too), or
+                                             makes it active. -->
                                         <Button Classes="TrackAction"
-                                                Command="{Binding MakeActiveCommand}"
-                                                IsVisible="{Binding IsNotActive}"
-                                                Content="{localization:Loc StackedTracks_MakeActive}" />
-                                        <ToggleButton Classes="TrackAction"
-                                                      IsChecked="{Binding IsGhostVisible}"
-                                                      Content="{localization:Loc Toolbar_MultiTrack_ShowGhost}" />
-                                        <Button Classes="TrackAction"
-                                                Command="{Binding SendSelectionHereCommand}"
-                                                Content="{localization:Loc StackedTracks_SendSelectionHere}" />
-                                        <!-- Track-specific T/S/P row toggles. Song-wide lyrics
-                                             occupy only the active timeline's ribbon. -->
-                                        <StackPanel Orientation="Horizontal"
-                                                    Spacing="{StaticResource SpaceXs}"
-                                                    Margin="{StaticResource GapTopXs}">
+                                                Content="⋯"
+                                                AutomationProperties.Name="{localization:Loc StackedTracks_Actions}"
+                                                ToolTip.Tip="{localization:Loc StackedTracks_Actions}">
+                                            <Button.Flyout>
+                                                <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                                    <MenuItem Header="{localization:Loc StackedTracks_Active}"
+                                                              IsEnabled="False"
+                                                              IsVisible="{Binding IsActive}" />
+                                                    <MenuItem Header="{localization:Loc StackedTracks_MakeActive}"
+                                                              Command="{Binding MakeActiveCommand}"
+                                                              IsVisible="{Binding IsNotActive}" />
+                                                    <MenuItem Header="{localization:Loc Toolbar_MultiTrack_ShowGhost}"
+                                                              ToggleType="CheckBox"
+                                                              IsChecked="{Binding IsGhostVisible, Mode=TwoWay}" />
+                                                    <MenuItem Header="{localization:Loc StackedTracks_SendSelectionHere}"
+                                                              Command="{Binding SendSelectionHereCommand}" />
+                                                </MenuFlyout>
+                                            </Button.Flyout>
+                                        </Button>
+                                        <!-- Track-specific T/S/P row toggles, two to a line in
+                                             the narrow column. Song-wide lyrics occupy only the
+                                             active timeline's ribbon. -->
+                                        <WrapPanel ItemSpacing="{StaticResource SpaceXs}"
+                                                   LineSpacing="{StaticResource SpaceXs}">
                                             <ToggleButton Theme="{StaticResource RibbonChipToggle}" Classes="RibbonChip"
                                                           IsChecked="{Binding Ribbon.ShowTones}"
                                                           Content="T"
@@ -175,7 +176,7 @@
                                                           Content="P"
                                                           AutomationProperties.Name="{localization:Loc Ribbon_Phrases}"
                                                           ToolTip.Tip="{localization:Loc Ribbon_Phrases}" />
-                                        </StackPanel>
+                                        </WrapPanel>
                                     </StackPanel>
                                 </Grid>
                             </Border>

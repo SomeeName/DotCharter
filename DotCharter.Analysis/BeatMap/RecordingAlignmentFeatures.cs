@@ -1,3 +1,4 @@
+using DotCharter.Core.Signal;
 using JuceSharp.Dsp;
 
 namespace DotCharter.Analysis.BeatMap;
@@ -255,7 +256,7 @@ internal sealed class RecordingAlignmentFeatures
             var hz = (double)k * sampleRate / n;
             pitchClass[k] = hz is < ChromaMinHz or > ChromaMaxHz
                 ? -1
-                : (int)(((Math.Round(69 + 12 * Math.Log2(hz / 440.0)) % 12) + 12) % 12);
+                : (int)(((Math.Round(DbMath.HzToMidi(hz)) % 12) + 12) % 12);
         }
 
         var result = new float[frames][];

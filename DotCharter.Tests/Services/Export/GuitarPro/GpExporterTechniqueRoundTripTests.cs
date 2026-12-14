@@ -33,7 +33,7 @@ public sealed class GpExporterTechniqueRoundTripTests
         try
         {
             File.WriteAllBytes(path, bytes);
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var back = importer.ImportTracks(path, [.. importer.GetAvailableTracks(path).Select(t => t.Id)]);
             return (Assert.Single(back).Levels[0], ReadGpif(bytes));
         }
@@ -67,9 +67,10 @@ public sealed class GpExporterTechniqueRoundTripTests
     // ---- 1. hammer-on from nothing = left-hand tapping ----------------------------
 
     /// <summary>The first sound on its string is a hammer-on: there is no origin to mark, so
-    /// it goes out as a left-hand tap and comes back a hammer-on.</summary>
+    /// it goes out as a left-hand tap and comes back as the left-hand tap mark (#1425), which Rocksmith
+    /// gets as the same hammer-on.</summary>
     [Fact]
-    public void AHammerOnWithNothingBeforeItOnItsString_IsALeftHandTap_AndComesBackAHammerOn()
+    public void AHammerOnWithNothingBeforeItOnItsString_IsALeftHandTap_AndComesBackAsTheMark()
     {
         var (level, gpif) = RoundTrip(Part(6, [
             Note(0, 1, 5),
@@ -79,7 +80,8 @@ public sealed class GpExporterTechniqueRoundTripTests
 
         Assert.Contains("\"LeftHandTapped\"", gpif, StringComparison.Ordinal);
         var back = level.Notes.OrderBy(n => n.Position).ToList();
-        Assert.Equal([HopoType.None, HopoType.HammerOn, HopoType.HammerOn], back.Select(n => n.Hopo));
+        Assert.Equal([HopoType.None, HopoType.HammerOn, HopoType.HammerOn], back.Select(RocksmithMarks.Hopo));
+        Assert.Equal([false, true, false], back.Select(n => n.LeftHandTap));
     }
 
     /// <summary>The control: a hammer-on from a note on its string is an ordinary legato

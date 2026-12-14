@@ -41,3 +41,11 @@ public enum BassPickingType
     Pop,
     Slap
 }
+
+/// <summary>Where a slide-in comes from. The written mark names no start fret; see <see cref="IGuitarSound.SlideIn" />.</summary>
+public enum SlideInDirection
+{
+    None = 0,
+    FromBelow = 1,
+    FromAbove = 2
+}

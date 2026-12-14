@@ -1,16 +1,14 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using DotCharter.Core.Domain.Events;
 using DotCharter.Core.Domain.Project;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Timing;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Services.Editing.Events;
-using DotCharter.Services.State;
 using DotCharter.Tone.Infrastructure.Configuration;
 
 namespace DotCharter.Presentation.Screens.Dialogs;
 
 /// <summary>One section name the quick-add popover offers: the stored key and the label shown.</summary>
-public sealed record SectionSuggestion(string Key, string Display);
+public sealed record SectionSuggestion(string Key, string Display) : IMarkerNameChoice;
 
 /// <summary>
 ///     The section popover on the timeline's Sections row: a name box with the known section names as
@@ -92,41 +90,7 @@ public sealed class SectionQuickAddViewModel : ObservableObject
     public bool Commit()
     {
         if (!IsOpen || Resolve(Name) is not { } key) return false;
-        var editor = _edit.Editor;
-        var beats = editor.Beats;
-        var lookup = _target ?? editor.ActiveArrangement;
-        var timeMs = PlacementMs;
-        var position = TimelineMath.PositionFromMs(timeMs, beats);
-        var existing = lookup == null ? null : EventMarkerEdit.EventAt(lookup, timeMs, beats);
-        var tone = lookup == null ? null : EventMarkerEdit.NearestTone(lookup.ToneChanges, timeMs, beats);
-        if (tone != null) timeMs = tone.Position.GetPositionMs(beats);
-
-        var phrase = existing == null || string.IsNullOrWhiteSpace(existing.Phrase) || existing.Phrase == existing.Section
-            ? key
-            : existing.Phrase;
-        var solo = !string.IsNullOrWhiteSpace(phrase) && lookup != null &&
-                   lookup.PhraseInfos.TryGetValue(phrase, out var info) && info.Solo;
-        var fields = new EventMarkerFields(key, phrase, existing?.Status ?? SectionStatus.None,
-            existing?.Events ?? _events.LastEvents, solo, tone?.ToneName ?? "");
-
-        var remembered = existing == null ? _events.LastArrangementNames.ToHashSet(StringComparer.Ordinal) : [];
-        var targets = (_edit.State.ActiveProject?.Arrangements ?? [])
-            .Where(a => ReferenceEquals(a, lookup) || remembered.Contains(a.Name)).ToList();
-        if (targets.Count == 0 && lookup != null) targets.Add(lookup);
-
-        var actions = new List<IChartAction>();
-        foreach (var arrangement in targets)
-            EventMarkerEdit.AppendActions(arrangement, position, timeMs, beats, fields, actions);
-
-        _events.RememberLastMarker(key, phrase);
-        _events.RememberLastTargets(fields.Events, targets.Select(t => t.Name));
-        if (actions.Count > 0 && _edit.History.Do(new CompositeAction(actions) { LabelKey = "History_EditEvents" }))
-        {
-            editor.RequestRedraw();
-            _edit.Logger.Info(AppLogCategory.Events,
-                $"Section quick-add committed at {timeMs:0.###} ms. Section='{key}', phrase='{phrase}', actions={actions.Count}.");
-        }
-
+        SectionMarkerWrite.Write(_edit, _events, _target ?? _edit.Editor.ActiveArrangement, PlacementMs, key);
         Close();
         return true;
     }
@@ -157,22 +121,7 @@ public sealed class SectionQuickAddViewModel : ObservableObject
         IsOpen = false;
     }
 
-    /// <summary>The stored key the text names: a key or label exactly, else the first suggestion that starts with it.</summary>
-    private static string? Resolve(string text)
-    {
-        var typed = text.Trim();
-        if (typed.Length == 0) return null;
-        return RsSectionCatalog.Normalize(typed) ?? Filter(typed).FirstOrDefault()?.Key;
-    }
+    private static string? Resolve(string text) => SectionNameSearch.Resolve(text);
 
-    private static List<SectionSuggestion> Filter(string text)
-    {
-        var typed = text.Trim();
-        var all = RsSectionCatalog.Names.Select(n => new SectionSuggestion(n, RsSectionCatalog.DisplayName(n))).ToList();
-        if (typed.Length == 0) return all;
-        var starts = all.Where(s => s.Display.StartsWith(typed, StringComparison.OrdinalIgnoreCase) ||
-                                    s.Key.StartsWith(typed, StringComparison.OrdinalIgnoreCase));
-        var contains = all.Where(s => s.Display.Contains(typed, StringComparison.OrdinalIgnoreCase));
-        return [.. starts.Concat(contains).Distinct()];
-    }
+    private static List<SectionSuggestion> Filter(string text) => SectionNameSearch.Filter(text);
 }

@@ -92,7 +92,7 @@ public sealed class DcSongProjectUnpacker
         var folderName = FolderName(artist, title);
         // NewProjectFolder may hand back an existing EMPTY folder (one the user made in
         // the picker); a failed open must leave that one standing.
-        var existing = ExistingFolders(baseDirectory, folderName);
+        var existing = ExistingFolders(baseDirectory, NewProjectFolder.OnDiskName(folderName));
         var projectDir = NewProjectFolder.Create(baseDirectory, folderName);
         var madeHere = !existing.Contains(Path.GetFullPath(projectDir));
         var written = new List<string>();

@@ -3,7 +3,7 @@
 /// <summary>
 ///     Builds the empty "draft layer" arrangement the draft importers add
 ///     beside the arrangement the user is editing — the MIDI import
-///     (<c>ChartMaintenanceService.ApplyMidiDraft</c>).
+///     (<c>PowerToolMaintenance.ApplyMidiDraft</c>).
 /// </summary>
 /// <remarks>
 ///     <b>It exists because both call sites carried the same five-property

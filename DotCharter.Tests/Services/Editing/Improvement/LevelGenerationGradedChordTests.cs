@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.ChordShapes;
 namespace DotCharter.Tests.Services.Editing.Improvement;
 
 /// <summary>
@@ -53,7 +54,7 @@ public sealed class LevelGenerationGradedChordTests
         var arrangement = BarreArrangement(out var source);
         var snapshot = source.Clone();
 
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, ElevenLevels));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, ElevenLevels));
 
         for (var k = 0; k <= 4; k++)
         {
@@ -86,7 +87,7 @@ public sealed class LevelGenerationGradedChordTests
             var arrangement = BarreArrangement(out var source);
             flavour.ApplyTo(source);
 
-            Assert.True(new LevelGenerationService().TryGenerate(arrangement, ElevenLevels));
+            Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, ElevenLevels));
 
             var reduced = TemplateOf(arrangement, Assert.Single(Level(arrangement, 5).Chords));
             Assert.Equal(flavour, ArpeggioFlavour.Of(reduced));
@@ -105,7 +106,7 @@ public sealed class LevelGenerationGradedChordTests
         arrangement.ChordTemplates.Add(otherHand);
         arrangement.ChordTemplates.Add(sameHand);
 
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, ElevenLevels));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, ElevenLevels));
 
         var twoStrings = TemplateOf(arrangement, Assert.Single(Level(arrangement, 5).Chords));
         Assert.NotSame(otherHand, twoStrings);
@@ -118,7 +119,7 @@ public sealed class LevelGenerationGradedChordTests
     public void TryGenerate_Twice_MintsNoSecondSetOfTemplates()
     {
         var arrangement = BarreArrangement(out _);
-        var service = new LevelGenerationService();
+        var service = new LevelGenerationService(FixedChordNamingPolicy.Default);
         Assert.True(service.TryGenerate(arrangement, ElevenLevels));
         var afterFirst = arrangement.ChordTemplates.ToList();
 
@@ -136,7 +137,7 @@ public sealed class LevelGenerationGradedChordTests
         arrangement.Levels[0].HandShapes.Add(new HandShape
         { Position = new FractionalPosition(0), EndPosition = new FractionalPosition(1), TemplateId = source.Id });
 
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, ElevenLevels));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, ElevenLevels));
 
         Assert.Empty(Level(arrangement, 2).HandShapes);
         var reducedChord = Assert.Single(Level(arrangement, 5).Chords);
@@ -169,7 +170,7 @@ public sealed class LevelGenerationGradedChordTests
         level.HandShapes.Add(new HandShape
         { Position = new FractionalPosition(8), EndPosition = new FractionalPosition(9), TemplateId = 0 });
 
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, 5));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, 5));
 
         var easiest = Level(arrangement, 0);
         Assert.Equal(5, easiest.Notes.Count);
@@ -195,7 +196,7 @@ public sealed class LevelGenerationGradedChordTests
         });
         level.Chords.Add(FourStringChord(new FractionalPosition(1)));
 
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, ElevenLevels));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, ElevenLevels));
 
         // Depth 0.6: a four-string chord keeps strings 0 and 1 — nothing lands on string 2.
         Assert.Equal(2, Assert.Single(Level(arrangement, 6).Chords).ChordNotes.Count);

@@ -1,0 +1,62 @@
+namespace DotCharter.Tests.Infrastructure;
+
+/// <summary>
+///     The file count of every product partial type that is split over files or is partial without a generator need,
+///     measured 2026-12-13 (#1754). Read by <see cref="PartialTypeRatchetTests" />: a count may only go down.
+/// </summary>
+internal static class PartialTypePins
+{
+    public static readonly Dictionary<string, int> FileCounts = new(StringComparer.Ordinal)
+    {
+        ["DotCharter.Mcp/DotCharter.Mcp.Tools.McpCompareTools"] = 2,
+        ["DotCharter.Mcp/DotCharter.Mcp.Tools.McpProposalTools"] = 1,
+        ["DotCharter.Presentation.Fakes/DotCharter.Presentation.Fakes.Home.FakeHomeScreen"] = 2,
+        ["DotCharter.Presentation.Fakes/DotCharter.Presentation.Fakes.PlayMode.FakeSongSelectScreen"] = 2,
+        ["DotCharter.Presentation.Fakes/DotCharter.Presentation.Fakes.Settings.FakeStemModelsSettingsScreen"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Dialogs.DcSongExportViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Dialogs.ExportTargetViewModel"] = 1,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Dialogs.GpImportViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Dialogs.LatencyWizardViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Dialogs.NewProjectViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Dialogs.RocksmithExportViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Dialogs.ToneDesignerViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Dialogs.ToneEditorViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Editor.InspectorV2.InspectorSoundViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Editor.ShapesPanelViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Settings.AiSettingsViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Settings.AudioSettingsViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Settings.CuratedSettingsViewModel"] = 1,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Settings.GraphicsSettingsViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Settings.SettingsShellViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Settings.StemBackendViewModel"] = 2,
+        ["DotCharter.Presentation/DotCharter.Presentation.Screens.Settings.StemModelsSettingsViewModel"] = 2,
+        ["DotCharter.Services/DotCharter.Services.Ai.Match.RigSampler"] = 3,
+        ["DotCharter.Services/DotCharter.Services.Editing.FretAnchors.FretAnchorGenerationService"] = 2,
+        ["DotCharter.Services/DotCharter.Services.Editing.Proposals.ChartProposalHost"] = 2,
+        ["DotCharter.Services/DotCharter.Services.Export.RocksmithPackageBuilder"] = 2,
+        ["DotCharter.Services/DotCharter.Services.Infrastructure.Configuration.KeybindConfig"] = 2,
+        ["DotCharter.Tone.UI/DotCharter.Tone.UI.ViewModels.PlayMode.PedalTransportParamViewModel"] = 1,
+        ["DotCharter.Tone.UI/DotCharter.Tone.UI.ViewModels.PlayMode.RigDockUnit"] = 8,
+        ["DotCharter.Tone.UI/DotCharter.Tone.UI.ViewModels.PlayMode.RigDropTuneViewModel"] = 1,
+        ["DotCharter.Tone.UI/DotCharter.Tone.UI.ViewModels.PlayMode.ToneDesignResultViewModel"] = 1,
+        ["DotCharter.Tone/DotCharter.Tone.Audio.Dsp.JuceDspChainService"] = 3,
+        ["DotCharter.Tone/DotCharter.Tone.Audio.Dsp.Presets.DspTonePresetLibrary"] = 2,
+        ["DotCharter.UI/DotCharter.UI.Controls.ChartRenderer"] = 3,
+        ["DotCharter.UI/DotCharter.UI.Controls.InspectorV3.InspectorV3Board"] = 2,
+        ["DotCharter.UI/DotCharter.UI.ViewModels.Application.StatusBarViewModel"] = 2,
+        ["DotCharter.UI/DotCharter.UI.ViewModels.Editor.Inspector.ChartProposalsViewModel"] = 2,
+        ["DotCharter.UI/DotCharter.UI.ViewModels.Editor.Inspector.ExportReadinessViewModel"] = 2,
+        ["DotCharter.UI/DotCharter.UI.ViewModels.Editor.Inspector.GripInspectorViewModel"] = 2,
+        ["DotCharter.UI/DotCharter.UI.ViewModels.Editor.Inspector.IssuesV3ViewModel"] = 2,
+        ["DotCharter.UI/DotCharter.UI.ViewModels.Editor.Inspector.StagedChordTechniqueViewModel"] = 2,
+        ["DotCharter.UI/DotCharter.UI.ViewModels.Editor.PhraseCatalogViewModel"] = 2,
+        ["DotCharter.UI/DotCharter.UI.ViewModels.Editor.SongOverviewViewModel"] = 1,
+        ["DotCharter.UI/DotCharter.UI.ViewModels.Editor.StemMixerViewModel"] = 2,
+        ["DotCharter.UI/DotCharter.UI.ViewModels.PlayMode.ToneDesignViewModel"] = 3,
+        ["DotCharter.UI/DotCharter.UI.Views.Editor.InspectorView"] = 2,
+        ["DotCharter.UI/DotCharter.UI.Views.MainWindow"] = 4,
+        ["JuceSharp/src/JuceSharp.StemSeparation/JuceSharp.StemSeparation.Runtime.DemucsWeightPins"] = 2,
+        ["JuceSharp/src/JuceSharp/JuceSharp.Dsp.JuceDspChain"] = 3,
+        ["JuceSharp/src/JuceSharp/JuceSharp.JuceAudioEngine"] = 6,
+    };
+}

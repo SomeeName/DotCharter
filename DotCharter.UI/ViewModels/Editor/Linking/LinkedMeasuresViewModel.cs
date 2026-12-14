@@ -5,6 +5,7 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Linking;
+using DotCharter.Presentation.Screens.Editor;
 using DotCharter.Services.Editing.Linking;
 using DotCharter.UI.Editing.Linking;
 
@@ -26,6 +27,9 @@ public sealed partial class LinkedMeasuresViewModel : ObservableObject
     private (LinkGroup Group, LinkPlacement Placement)? _bannerPlacement;
     private bool _bannerOnLinkedLevel;
 
+    /// <summary>"Copy bar to near repeats", which the palette and the right-click menu run.</summary>
+    public NearRepeatCopyCommand NearRepeats { get; }
+
     public LinkedMeasuresViewModel(ChartEditorViewModel editor, ProjectState state, IHistoryService history,
         ILocalizationService localization, IConfigurationService config)
     {
@@ -35,6 +39,7 @@ public sealed partial class LinkedMeasuresViewModel : ObservableObject
         _localization = localization;
         _config = config;
         Panel = new LinkPanelViewModel(state, history, localization, GoTo);
+        NearRepeats = new(state, editor.Selection, history, localization: localization, config: config);
         Highlight.Changed += RefreshHoverCard;
         history.LinksPropagated += OnLinksPropagated;
         history.HistoryChanged += OnHistoryChanged;
@@ -191,21 +196,7 @@ public sealed partial class LinkedMeasuresViewModel : ObservableObject
             LinkLaneModel.PerArrangement(project, hit.Group));
     }
 
-    private FractionalPosition? FirstSelected()
-    {
-        FractionalPosition? first = null;
-        foreach (var note in _editor.Selection.SelectedNotes)
-        {
-            if (first == null || note.Position < first) first = note.Position;
-        }
-
-        foreach (var chord in _editor.Selection.SelectedChords)
-        {
-            if (first == null || chord.Position < first) first = chord.Position;
-        }
-
-        return first;
-    }
+    private FractionalPosition? FirstSelected() => SelectionSpan.Of(_editor.Selection)?.First;
 
     private bool CanOnlyThisOne() => _bannerPlacement != null && _bannerOnLinkedLevel;
 
@@ -236,7 +227,7 @@ public sealed partial class LinkedMeasuresViewModel : ObservableObject
     public void LinkIdentical()
     {
         if (_state.ActiveProject is not { } project || _editor.ActiveArrangement is not { } arrangement) return;
-        var (start, end) = SelectionSpan(project);
+        var (start, end) = SelectionSpan.OrPlayhead(_editor.Selection, _editor.PlayheadMs, project.Beats);
         var rule = MeasureContentOptions.Detection with { Spacing = ChartSpacingEnforcer.SpacingGapOf(_config.LoadAppConfig()) };
         var plan = LinkIdenticalMeasures.Plan(project, arrangement, start, end, rule);
         _toastReport = null;
@@ -255,23 +246,6 @@ public sealed partial class LinkedMeasuresViewModel : ObservableObject
                 LinkLaneModel.PerArrangement(project, group)),
             LinkLaneModel.ColorOf(project, group), onlyHere: false);
         Highlight.Flash(group.Id, [.. group.Placements]);
-    }
-
-    private (FractionalPosition First, FractionalPosition Last) SelectionSpan(ChartProject project)
-    {
-        FractionalPosition? first = null, last = null;
-        foreach (var note in _editor.Selection.SelectedNotes) Extend(note.Position);
-        foreach (var chord in _editor.Selection.SelectedChords) Extend(chord.Position);
-        if (first is { } a && last is { } b) return (a, b);
-
-        var at = TimelineMath.PositionFromMs(_editor.PlayheadMs, project.Beats);
-        return (at, at);
-
-        void Extend(FractionalPosition p)
-        {
-            if (first == null || p < first) first = p;
-            if (last == null || p > last) last = p;
-        }
     }
 
     // ── lifetime ────────────────────────────────────────────────────────────

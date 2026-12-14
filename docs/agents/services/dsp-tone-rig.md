@@ -89,7 +89,7 @@ renders the parked and activated states through the real per-seat ABI.
   reversed ranges are supported. `DspNode`, `DcRigModule`, `UserToneModuleDto`,
   `DcRigApplier` and session snapshots carry the assignments. Macro positions
   are projections of current parameter values, not another persisted value bank.
-- **Hardware MIDI control:** `JuceAudioPlaybackService.RigMidi.cs` owns the
+- **Hardware MIDI control:** `Audio/Midi/RigMidiInput.cs` owns the
   `JuceMidiInput` under the engine gate, closes it before engine teardown and
   reopens the selected device on rebuild. Closing increments the input generation.
   `RigMidiInputViewModel` persists the device name, suspends delivery during
@@ -137,7 +137,7 @@ class doc used to say "callers must serialize `Apply` (the coordinator
 single-flights it)" and that was false: five sites reached seat 0's applier —
 `ToneSessionService.RestoreOnce` (engine-attach thread), the preset browser (UI),
 couch co-op's rig applier (since removed), `ProfileToneRigCoordinator` and
-`RsTonePlaybackCoordinator` —
+`RsTonePlaybackCoordinator` (its applies go through `RsToneBoardKeeper.Apply`) —
 and only the last did, under a PRIVATE gate no other caller could take. A PLAN is
 not an op: the whole diff comes from ONE `GetNodes()` snapshot while
 `JuceDspChainService._gate` serializes only the individual ops, so an interleave
@@ -514,7 +514,7 @@ at the end of this file, and in `JuceSharp/AGENTS.md`.
 
     **The choruses (2026-10, #76).** Six chorus gears map through the curves and
     the delay read from the install (`RsFlangerChorus`,
-    `RsToneConverter.GameCurveChorus`): Mix → wet/dry %, Depth → % of the delay
+    `RsModulationMapper`): Mix → wet/dry %, Depth → % of the delay
     (peak deviation = depth × delay / 2, inferred), Rate → Hz through its curve
     (the "Hz" label is not what plays), one voice per effect object, Stereo →
     phase spread. When a chain names several, the FIRST IN THE BANK's object
@@ -548,11 +548,11 @@ at the end of this file, and in `JuceSharp/AGENTS.md`.
     and Mid Frequency follow their curves read from it. The `eq` bell stops at
     −18 dB, so the band rides a NOTCH `svf` blended with dry
     (`mix = 1 − 10^(dB/20)`, exact at the centre), the node after `acousticsim`
-    (`RsToneConverter.GameCurveAcoustic`). Body / Tone stay on `acousticsim`.
+    (`RsFilterMapper`). Body / Tone stay on `acousticsim`.
 
     **The cab mic layer (2026-10).** 441 of the 450 `Cab_*` keys encode mic ∈
     {57, Condenser, Ribbon, Tube} × position ∈ {Cone, Edge, OffAxis};
-    `RsToneConverter.BuildCabMic` puts a `micpos` node after every such cab
+    `RsCabMapper.BuildCabMic` puts a `micpos` node after every such cab
     (57→"57", Ribbon→"121", Condenser→Condenser, Tube→Tube (mic 4, fitted to the
     Neumann U 67's published cardioid response, #75), Cone→position 0, Edge→1,
     OffAxis→position 0 turned `angleDeg` 45° (`MicLayerOffAxisDegrees`: the
@@ -563,7 +563,7 @@ at the end of this file, and in `JuceSharp/AGENTS.md`.
     node than its RS slots — and a four-band `Rack_StudioEQ` two `eq` nodes
     (`BuildHiMidBand`), since its HiMid used to be folded away; the Lo-Fi Filter
     is two manual `svf` nodes (low cut, then high cut) and the Bass Emulator a
-    `harmonizer` plus an `eq` (`RsToneConverter.BuildCompanion` adds the second).
+    `harmonizer` plus an `eq` (`RsFilterMapper.BuildCompanion` adds the second).
     Everything else in the wave (`gatedreverb` `reversereverb` `convreverb`
     `twelvestring` `talkbox` `vocoder` `basssynth` `looper` `freqshift` `ducker`
     `expander` `tilt` `midside` `volume` `granular` `barberpole` `ensemble`
@@ -652,7 +652,7 @@ at the end of this file, and in `JuceSharp/AGENTS.md`.
     bass heads, 3 DI preamps — is a CHAIN of up to four Wwise plug-ins in its
     soundbank (the gear archive, `audio/windows/<amp>.bnk`), every knob a set of
     RTPC curves onto their parameters, and RS conversion runs THAT chain:
-    `RsToneConverter.RsAmp.cs` emits the native `rsamp` module at the amp's row
+    `RsAmpMapper.cs` emits the native `rsamp` module at the amp's row
     with each knob's POSITION; nothing is mapped by reading a label, so no amp
     knob folds. The native table is NOT compiled in (JuceSharp #25, ABI v45):
     The plugin's game-table builder builds it with the managed index `RsAmpChains` (model
@@ -663,7 +663,7 @@ at the end of this file, and in `JuceSharp/AGENTS.md`.
     `Audio/Engine/RsAmpTableHandover` (owned by `JuceAudioPlaybackService`) hands the blob
     (`RsGameTables.NativeAmpTable`, JuceSharp's `RsAmpChainTable` format) to
     `dca_rsamp_set_table` when the tables are published AND on every engine build
-    (`ReapplyMasterBusStateLocked`). The native table is process-wide; without it
+    (`RegisterEngineStateReplays`). The native table is process-wide; without it
     every `rsamp` module passes audio through, and the index is empty, so the
     converter emits no `rsamp` at all. Index and native rows share the order: amp
     keys sorted ordinal, which JuceSharp's public row list
@@ -678,7 +678,7 @@ at the end of this file, and in `JuceSharp/AGENTS.md`.
     `rsamp` runs. What the clone does exactly and what it infers (the drive law,
     the FutzBox distortion, the input level, the S-curves) is in `dcdsp_rsamp.h`'s
     header; the converter reports the inexact part PER KNOB
-    (`RsToneConverter.RsAmpKnobCaveats`). The rig labels the ten generic knobs
+    (`RsAmpMapper.RsAmpKnobCaveats`). The rig labels the ten generic knobs
     with the picked amp's own knob names (`PedalNodeViewModel.RelabelRsAmpKnobs`);
     without the tables they go inactive with the reason "Rocksmith's own amp
     chains need a Rocksmith 2014 installation" (`Rig_RsAmpNeedsInstall`).
@@ -696,7 +696,7 @@ at the end of this file, and in `JuceSharp/AGENTS.md`.
     index and native chains together (a partial one would shift every saved
     `model` int, and an index without chains would offer amps that pass audio
     through), a curve that does not decode drops that gear's set. A plugin's table loader (behind `IGameInstallReader`, Services `Plugins/`; #888) runs once per process on a pool thread, started by
-    `App.axaml.cs` after the window is up: the install is `DOTCHARTER_RS2014_DIR`
+    `AppStartupSequence.cs` after the window is up: the install is `DOTCHARTER_RS2014_DIR`
     or the install the plugin's install locator finds, the archive opens with
     the player's key file (`RocksmithKeys`, #756) — without either the tables
     stay `RsGameTables.Empty` and the converter is generic. It loads the cache
@@ -947,7 +947,7 @@ persisted; memory cannot guarantee durability through forced process termination
   **"The chain has no nodes" is NOT "no engine is attached", and `IDspChainService.HasEngine` is the only member that answers the second one.** They look identical through `GetNodes()`, and using the first as a proxy for the second is what shipped v0.44's "the app applies no tone rig at all": `ToneSessionService.Start()` restored the player's saved rig whenever the chain was empty, but the DSP chains are built during DI while the JUCE engine is built LAZILY (first audio load / first transport call), so `StartAll()` fired the whole rig at `EngineHandle == 0` on every launch. `DspNativeInterop.AddNode` returns `-1` before making a native call, so every module of every seat came back as a failed *native* op that no native code ever saw — measured on the owner's machine as 5.2 s between the chains existing and the engine existing, and the IDENTICAL rigs then applying with `FailedOps = 0` ten milliseconds after the attach. `Start()` now restores inline **only** when `HasEngine` (the case that call exists for: the engine attached before the service subscribed); otherwise it waits for `EngineAttached`. **The restore's re-entrancy guard DEFERS a concurrent attach, it does not drop it** — an attach landing mid-restore belongs to a different (or the first real) engine whose native chain is empty, and `EngineAttached` does not fire again until the next rebuild, so discarding it left the board empty for the whole session. `Audio/Dsp/ToneRestoreEngineAttachTests` pins both halves; `JuceDspChainService.AddNode` now LOGS which of the two managed refusals fired (unknown module type / no engine), because "AddNode('amp') failed" alone is indistinguishable from a native rejection and that is what made the diagnosis expensive.
   **`ProfileToneRigCoordinator.Start()` is the entry point the app actually calls, and it needs its own guard test** — those two files drive a hand-built single `ToneSessionService` and a profile SWITCH respectively, so both stayed green while the shipped startup path was broken. `ProfileToneRigTests.TheStartupRestore_FiresNothingBeforeAnEngineExists_AndEverySeatLandsWhenOneDoes` (+ `.TheFirstRunDefaultPresetAlsoWaitsForAnEngine` for the `DefaultTonePresetId` branch) covers `App.axaml.cs`'s background `Task.Run` → `Start()` → `StartAll()` over EVERY seat.
   **There is ONE premature-apply site in that log, not two, and the second cluster is a logging artefact.** A follow-up read of the same log found the identical `DcRigApplier: AddNode('namamp'/'gain'/'cab') failed` messages again at 12:40:50.124 — a pool thread, ~3.5 s before the engine attached, apparently never retried — and it was hunted as a separate caller. It is not one: those are `AppLogger`'s coalesced-repeat FLUSH SUMMARIES of the 12:40:48.44x failures, stamped at flush time (full mechanism in [infrastructure-update.md](infrastructure-update.md)). The giveaway is that all three share one millisecond while reporting internal spans of 0 ms and 2.8 ms, which no batch of real events can do; the seat-0-then-seat-1 fan-out of `StartAll` produced those two spans. An exhaustive sweep of every `DcRigApplier.Apply` reacher in `DotCharter.UI` + `DotCharter.Services` confirms `ToneSessionService.RestoreOnce` is the ONLY one reachable at startup without a user gesture — `RsTonePlaybackCoordinator` needs `BeginRun`/`BeginPreview`, `CoopRigApplier` needs a co-op run start, `PresetBrowserViewModel`/`PedalboardViewModel.ToggleCompare`/`ToneDesignerDialogViewModel` are all commands, and `TakeReampService` attaches its own offline engine first. **Do not go looking for a second one.**
-  **A handle CHANGE to a LIVE engine also raises `EngineAttached` (0.37), and that event exists to be distinguishable from `NodesChanged`.** Both end with an empty chain, so anything that REPOPULATES the rig would otherwise have to guess whether the engine was rebuilt under it or the player just removed their last pedal — and guessing wrong means fighting someone deliberately clearing their board. `ToneSessionService` (`Audio/Dsp/ToneSessionService.cs`) is the one consumer: it restores the active profile's persisted rig for its seat, or the first-run `DefaultTonePresetId`, every time a live engine appears. That is what stops the pedalboard starting EMPTY on every launch **and** what stops a device change silently wiping the board (a new engine's native chain has no nodes — this was a real, unreported data loss). It is raised LAST and outside **`JuceDspChainService`'s OWN gate** because its handler calls back in through `AddNode`/`SetParam`, which take that same gate, and its handler exceptions are swallowed-and-logged: the raise happens inside `ReplaceEngineGated`, so a tone that fails to restore must never take the audio engine's rebuild down with it. **It is NOT outside `JuceAudioPlaybackService._gate`** — read that sentence as the playback gate and you will conclude something false. `ReplaceEngineGated` calls `AttachPerPlayerStateToEngine` from inside `lock (_gate)`, so the whole tone restore (N `dca_engine_dsp_add_node` calls plus every `SetParam`/`SetNodeString`) runs with the playback gate held. That is tolerable only because the rebuild block is the engine's exclusive owner by design and already holds `_gate` across engine destroy + create; it is not a licence to add more work there, and a slow restore lands on the same UI-thread wait Play/Pause/Stop/SeekTo take through `SnapshotStems()`. **Persistence is a POLL, not an event, and deliberately so** — `NodesChanged` covers composition only, and a knob turn fires at pointer rate during a drag, so hanging a config write off param changes would put file I/O on the UI thread 60×/second. `ToneSessionService` snapshots every 5 s and writes only when a cheap ordered signature differs, which is zero I/O for an idle board. **An empty chain is never persisted**: it is indistinguishable from "the engine is down", and overwriting a good saved rig with nothing is precisely the loss the service exists to prevent.
+  **A handle CHANGE to a LIVE engine also raises `EngineAttached` (0.37), and that event exists to be distinguishable from `NodesChanged`.** Both end with an empty chain, so anything that REPOPULATES the rig would otherwise have to guess whether the engine was rebuilt under it or the player just removed their last pedal — and guessing wrong means fighting someone deliberately clearing their board. `ToneSessionService` (`Audio/Dsp/ToneSessionService.cs`) is the one consumer: it restores the active profile's persisted rig for its seat, or the first-run `DefaultTonePresetId`, every time a live engine appears. That is what stops the pedalboard starting EMPTY on every launch **and** what stops a device change silently wiping the board (a new engine's native chain has no nodes — this was a real, unreported data loss). It is raised LAST and outside **`JuceDspChainService`'s OWN gate** because its handler calls back in through `AddNode`/`SetParam`, which take that same gate, and its handler exceptions are swallowed-and-logged: the raise happens inside `ReplaceEngineGated`, so a tone that fails to restore must never take the audio engine's rebuild down with it. **It is NOT outside `JuceAudioPlaybackService._gate`** — read that sentence as the playback gate and you will conclude something false. `ReplaceEngineGated` calls `RegisterEngineStateReplays` from inside `lock (_gate)`, so the whole tone restore (N `dca_engine_dsp_add_node` calls plus every `SetParam`/`SetNodeString`) runs with the playback gate held. That is tolerable only because the rebuild block is the engine's exclusive owner by design and already holds `_gate` across engine destroy + create; it is not a licence to add more work there, and a slow restore lands on the same UI-thread wait Play/Pause/Stop/SeekTo take through `SnapshotStems()`. **Persistence is a POLL, not an event, and deliberately so** — `NodesChanged` covers composition only, and a knob turn fires at pointer rate during a drag, so hanging a config write off param changes would put file I/O on the UI thread 60×/second. `ToneSessionService` snapshots every 5 s and writes only when a cheap ordered signature differs, which is zero I/O for an idle board. **An empty chain is never persisted**: it is indistinguishable from "the engine is down", and overwriting a good saved rig with nothing is precisely the loss the service exists to prevent.
 
 ## What the live rig costs while nobody plays
 

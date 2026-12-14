@@ -97,7 +97,18 @@ internal static class DomainFieldProbe
         if (type == typeof(AudioCheckSpot))
             return new AudioCheckSpot(new FractionalPosition(5, new Fraction(1, 3)), AudioCheckReason.TempoFromTab);
         // An immutable positional record: no parameterless constructor to populate.
+        if (type == typeof(StoredTabVersion))
+            return new StoredTabVersion(3, "dc-probe/v3.gp", new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc), 1234, true);
+        // An immutable positional record: no parameterless constructor to populate.
+        if (type == typeof(TabLink)) return new TabLink("dc-probe-arr", "dc-probe-tab", 3, 2, "dc-probe-track");
+        // An immutable positional record: no parameterless constructor to populate.
         if (type == typeof(IgnoredFinding)) return new IgnoredFinding("D13", "dc-probe", "dc-probe-subject");
+        // An immutable positional record: no parameterless constructor to populate.
+        if (type == typeof(ProposalHistoryEntry))
+        {
+            var at = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+            return new ProposalHistoryEntry("dc-probe", "dc-probe-title", at, ProposalOutcome.Superseded, at.AddMinutes(1), ProposalActor.Mcp);
+        }
 
         if (type.IsArray)
         {

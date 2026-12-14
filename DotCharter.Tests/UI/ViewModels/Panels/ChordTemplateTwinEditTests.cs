@@ -41,7 +41,7 @@ public sealed class ChordTemplateTwinEditTests
         var config = new FakeConfigurationService();
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), _state, config, FakeLocalization.KeysOnly());
         var editor = _editor = new ChartEditorViewModel(_state, transport, _history, selection, new TempoService(logger),
-            new TrackContextRegistry(_state, selection), FakeLocalization.KeysOnly());
+            new TrackContextRegistry(_state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         _planner = new ChordTemplateEditPlanner(editor, _history, new FingeringGenerationService(), config, logger);
     }
 

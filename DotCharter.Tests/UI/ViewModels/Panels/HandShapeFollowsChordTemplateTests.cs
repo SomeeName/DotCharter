@@ -4,6 +4,7 @@ using DotCharter.Tone.Diagnostics;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Panels;
 using DotCharter.Services.Editing.Tracks;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Panels;
 
@@ -180,7 +181,7 @@ public sealed class HandShapeFollowsChordTemplateTests
 
             var transport = new TransportViewModel(Audio, State, Config, FakeLocalization.KeysOnly());
             Editor = new ChartEditorViewModel(State, transport, History, Selection,
-                new TempoService(logger), new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         }
 
         public ProjectState State { get; } = new();
@@ -333,6 +334,27 @@ public sealed class AnchorFollowsFingeringTests
         return chord;
     }
 
+    /// <summary>
+    ///     a typed stretch (3 on fret 7, 4 on fret 9, no finger 1) under a 4-wide anchor on
+    ///     fret 4 is fixed the way the Issues tab fixes it: the anchor stays on fret 4 and widens to 5,
+    ///     and E04 then has nothing to report.
+    /// </summary>
+    [Fact]
+    public void WithTheSettingOn_ATypedStretchWidensTheAnchorOnItsFret()
+    {
+        var (h, chord, anchor, vm) = Setup(enabled: true, anchorFret: 4);
+
+        vm.StringInputs[1].FingerText = "3";
+        vm.StringInputs[2].FingerText = "4";
+        vm.SaveFingerEditsCommand.Execute(null);
+
+        Assert.Equal((4, 5), (anchor.Fret, anchor.Width));
+        var beats = Enumerable.Range(0, 32).Select(i => new BeatMarker { Time = i * 500.0, Bpm = 120 }).ToList();
+        Assert.DoesNotContain(
+            new ArrangementValidationService(new FakeAppLogger()).Validate(h.Editor.ActiveArrangement!, beats),
+            i => i.Type == ArrangementIssueType.IndexFingerNotOnAnchorFret && i.Chord?.Position == chord.Position);
+    }
+
     [Fact]
     public void WithTheSettingOn_TheAnchorMovesToTheIndexFingersFret()
     {
@@ -472,7 +494,7 @@ public sealed class AnchorFollowsFingeringTests
 
             var transport = new TransportViewModel(Audio, State, Config, FakeLocalization.KeysOnly());
             Editor = new ChartEditorViewModel(State, transport, History, Selection,
-                new TempoService(logger), new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         }
 
         public ProjectState State { get; } = new();
@@ -658,7 +680,7 @@ public sealed class SameGripFingeringTests
 
             var transport = new TransportViewModel(Audio, State, Config, FakeLocalization.KeysOnly());
             Editor = new ChartEditorViewModel(State, transport, History, Selection,
-                new TempoService(logger), new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly());
+                new TempoService(logger), new TrackContextRegistry(State, Selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         }
 
         public ProjectState State { get; } = new();

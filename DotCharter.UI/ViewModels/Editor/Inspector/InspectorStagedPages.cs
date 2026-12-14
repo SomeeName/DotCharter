@@ -49,6 +49,15 @@ public sealed class InspectorStagedPages : IDisposable
         _sections.PropertyChanged += OnSectionsChanged;
         _projectState.PropertyChanged += OnProjectStateChanged;
         _chordPanel.PropertyChanged += OnChordPanelChanged;
+        engine.BendDiscarded += Refresh;
+        engine.StringPicked += PickBendString;
+    }
+
+    /// <summary>Inspector v3 picked a played string of the chord: the curve editor draws that string's bend.</summary>
+    private void PickBendString(int stringIndex)
+    {
+        if (Engine.Source is not Chord chord || chord.ChordNotes.FirstOrDefault(n => n.StringIndex == stringIndex) is not { } target) return;
+        Bends.BuildEditor(chord, stringIndex, () => chord.Position, () => chord.Position + target.Sustain);
     }
 
     public InspectorStagedEdits Engine { get; }
@@ -95,7 +104,7 @@ public sealed class InspectorStagedPages : IDisposable
     /// and every page re-reads the sound it changed.</summary>
     internal void Staged(StagedPageViewModel page)
     {
-        if (Engine.ApplyStep || KindOf(page) is not { } kind)
+        if (Engine.ApplyStep || (Engine.HoldsBends && page is StagedBendsViewModel) || KindOf(page) is not { } kind)
         {
             RefreshShown(page);
             return;
@@ -191,6 +200,8 @@ public sealed class InspectorStagedPages : IDisposable
     public void Dispose()
     {
         _chordPanel.PropertyChanged -= OnChordPanelChanged;
+        Engine.BendDiscarded -= Refresh;
+        Engine.StringPicked -= PickBendString;
         _history.HistoryChanged -= OnHistoryChanged;
         _editor.Selection.SelectionChanged -= OnSelectionChanged;
         _sections.PropertyChanged -= OnSectionsChanged;

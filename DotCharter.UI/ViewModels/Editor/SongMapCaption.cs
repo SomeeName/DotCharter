@@ -24,9 +24,8 @@ public static class SongMapCaption
     ///     never a "0:00 · 0 BARS", which reads as a measurement rather than as
     ///     the absence of one.
     /// </summary>
-    /// <remarks>The separator goes between the two halves. The timeline's caption cell passes a
-    ///     line break: at its 118 px the one-line form ("3:03 · 156 bars", "3:03 · 156 Takte") never
-    ///     fit and printed "3:03 · 156 …".</remarks>
+    /// <remarks>The separator goes between the two halves. The song map's tooltip passes a line
+    ///     break, so the length and the bar count read as two lines.</remarks>
     public static string Describe(double totalMs, int barCount, string barsText, string separator = " · ")
     {
         var duration = Duration(totalMs);

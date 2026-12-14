@@ -13,28 +13,31 @@ public static class ChartAnchorProposalValidator
     /// <summary>The widest anchor a proposal may set.</summary>
     public const int MaxWidth = 12;
 
-    /// <summary>Checks an anchor request against the level; a plan, or why not.</summary>
+    /// <summary>
+    ///     Checks an anchor request against the level: a plan, or null with a rejection in <paramref name="rejections" />
+    ///     for every bad note, chord and anchor (each at its own position), not only the first.
+    /// </summary>
     public static bool TryPlan(ChartProposalRequest request, Arrangement arrangement, ChartLevel level,
-        out ChartSoundPlan? plan, out ChartProposalRejection? rejection)
+        out ChartSoundPlan? plan, List<ChartProposalRejection> rejections)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(arrangement);
         ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(rejections);
         plan = null;
+        var failed = rejections.Count;
         var span = new ChartSoundPlan(request.Start!.Value, request.End, null, []);
         var templates = new Dictionary<int, ChordTemplate>();
         foreach (var t in arrangement.ChordTemplates) templates.TryAdd(t.Id, t);
-        if (!EchoesNotes(request.Notes!, level, span, out rejection) ||
-            !EchoesChords(request.Chords!, arrangement, level, span, templates, out rejection) ||
-            !TryAnchors(request.Anchors!, span, arrangement.Capo, out rejection))
-        {
-            return false;
-        }
+        EchoesNotes(request.Notes!, level, span, rejections);
+        EchoesChords(request.Chords!, arrangement, level, span, templates, rejections);
+        CheckAnchors(request.Anchors!, span, arrangement.Capo, rejections);
+        if (rejections.Count > failed) return false;
 
         var shown = ChartSoundFacts.AnchorsIn(level, span);
         if (shown.SequenceEqual(request.Anchors!))
         {
-            rejection = new(ChartProposalRejectionCodes.NoChange, "the anchors are the chart's own", span.Start);
+            rejections.Add(new(ChartProposalRejectionCodes.NoChange, "the anchors are the chart's own", span.Start));
             return false;
         }
 
@@ -56,34 +59,32 @@ public static class ChartAnchorProposalValidator
         return true;
     }
 
-    private static bool EchoesNotes(IReadOnlyList<ProposalNote> echoed, ChartLevel level, ChartSoundPlan span,
-        out ChartProposalRejection? rejection)
+    private static void EchoesNotes(IReadOnlyList<ProposalNote> echoed, ChartLevel level, ChartSoundPlan span,
+        List<ChartProposalRejection> rejections)
     {
-        rejection = null;
         var live = ChartSoundFacts.NotesIn(level, span).ToDictionary(n => (n.Position, n.StringIndex), n => n.Fret);
         var seen = new HashSet<(FractionalPosition, int)>();
         foreach (var n in echoed)
         {
             if (!live.TryGetValue((n.Position, n.StringIndex), out var fret))
-                rejection = new(ChartProposalRejectionCodes.UnknownSound, $"there is no note on string {n.StringIndex} here", n.Position);
+                rejections.Add(new(ChartProposalRejectionCodes.UnknownSound, $"there is no note on string {n.StringIndex} here", n.Position));
             else if (!seen.Add((n.Position, n.StringIndex)))
-                rejection = new(ChartProposalRejectionCodes.Duplicate, $"the note on string {n.StringIndex} is listed twice", n.Position);
+                rejections.Add(new(ChartProposalRejectionCodes.Duplicate, $"the note on string {n.StringIndex} is listed twice", n.Position));
             else if (fret != n.Fret)
-                rejection = new(ChartProposalRejectionCodes.FretsChanged, $"the note on string {n.StringIndex} is on fret {fret}, not {n.Fret}", n.Position);
-            if (rejection is not null) return false;
+                rejections.Add(new(ChartProposalRejectionCodes.FretsChanged, $"the note on string {n.StringIndex} is on fret {fret}, not {n.Fret}", n.Position));
         }
 
-        var missing = live.Keys.FirstOrDefault(k => !seen.Contains(k));
-        if (seen.Count == live.Count) return true;
-        rejection = new(ChartProposalRejectionCodes.SoundMissing,
-            $"{live.Count - seen.Count} note(s) of the span are missing from the proposal", missing.Position);
-        return false;
+        // Each note left out is named at its own spot, so the client can add exactly those.
+        foreach (var missing in live.Keys.Where(k => !seen.Contains(k)).OrderBy(k => k.Position).ThenBy(k => k.StringIndex))
+        {
+            rejections.Add(new(ChartProposalRejectionCodes.SoundMissing,
+                $"the note on string {missing.StringIndex} is missing from the proposal", missing.Position));
+        }
     }
 
-    private static bool EchoesChords(IReadOnlyList<ProposalChord> echoed, Arrangement arrangement, ChartLevel level,
-        ChartSoundPlan span, Dictionary<int, ChordTemplate> templates, out ChartProposalRejection? rejection)
+    private static void EchoesChords(IReadOnlyList<ProposalChord> echoed, Arrangement arrangement, ChartLevel level,
+        ChartSoundPlan span, Dictionary<int, ChordTemplate> templates, List<ChartProposalRejection> rejections)
     {
-        rejection = null;
         var strings = ChartSoundFacts.StringCount(arrangement);
         var live = new Dictionary<FractionalPosition, int[]>();
         foreach (var c in level.Chords.Where(c => span.Contains(c.Position)))
@@ -97,19 +98,15 @@ public static class ChartAnchorProposalValidator
         foreach (var c in echoed)
         {
             if (!live.TryGetValue(c.Position, out var frets))
-                rejection = new(ChartProposalRejectionCodes.UnknownSound, "there is no chord here", c.Position);
+                rejections.Add(new(ChartProposalRejectionCodes.UnknownSound, "there is no chord here", c.Position));
             else if (!seen.Add(c.Position))
-                rejection = new(ChartProposalRejectionCodes.Duplicate, "this chord is listed twice", c.Position);
+                rejections.Add(new(ChartProposalRejectionCodes.Duplicate, "this chord is listed twice", c.Position));
             else if (!c.Frets.SequenceEqual(frets))
-                rejection = FretsChanged(c, frets);
-            if (rejection is not null) return false;
+                rejections.Add(FretsChanged(c, frets));
         }
 
-        if (seen.Count == live.Count) return true;
-        rejection = new(ChartProposalRejectionCodes.SoundMissing,
-            $"{live.Count - seen.Count} chord(s) of the span are missing from the proposal",
-            live.Keys.First(p => !seen.Contains(p)));
-        return false;
+        foreach (var missing in live.Keys.Where(p => !seen.Contains(p)).OrderBy(p => p))
+            rejections.Add(new(ChartProposalRejectionCodes.SoundMissing, "this chord is missing from the proposal", missing));
     }
 
     private static ChartProposalRejection FretsChanged(ProposalChord c, int[] frets) =>
@@ -120,29 +117,32 @@ public static class ChartAnchorProposalValidator
         new(ChartProposalRejectionCodes.AnchorBelowCapo,
             $"fret {a.Fret} is below the lowest legal anchor fret {floor} (capo {capo}, L02)", a.Position);
 
-    private static bool TryAnchors(IReadOnlyList<ProposalAnchor> anchors, ChartSoundPlan span, int capo,
-        out ChartProposalRejection? rejection)
+    private static void CheckAnchors(IReadOnlyList<ProposalAnchor> anchors, ChartSoundPlan span, int capo,
+        List<ChartProposalRejection> rejections)
     {
-        rejection = null;
         if (anchors.Count == 0 || anchors[0].Position != span.Start)
-        {
-            rejection = new(ChartProposalRejectionCodes.AnchorAtStart, "the first anchor is not at the span's start", span.Start);
-            return false;
-        }
+            rejections.Add(new(ChartProposalRejectionCodes.AnchorAtStart, "the first anchor is not at the span's start", span.Start));
 
-        var floor = AnchorFretSuggester.MinFret(capo);
         for (var i = 0; i < anchors.Count; i++)
         {
             var a = anchors[i];
             if (!span.Contains(a.Position) || (i > 0 && a.Position <= anchors[i - 1].Position))
-                rejection = new(ChartProposalRejectionCodes.AnchorPlacement, "the anchor is outside the span or not after the one before it", a.Position);
-            else if (a.Fret < floor)
-                rejection = BelowCapo(a, floor, capo);
-            else if (a.Fret > FretLimits.MaxFret || a.Width < 1 || a.Width > MaxWidth || a.Fret + Math.Max(a.Width, 4) - 1 > FretLimits.MaxFret)
-                rejection = new(ChartProposalRejectionCodes.AnchorRange, $"fret {a.Fret} width {a.Width} is off the neck", a.Position);
-            if (rejection is not null) return false;
+                rejections.Add(new(ChartProposalRejectionCodes.AnchorPlacement, "the anchor is outside the span or not after the one before it", a.Position));
+            else if (CheckFrets(a, capo) is { } bad)
+                rejections.Add(bad);
         }
+    }
 
-        return true;
+    /// <summary>
+    ///     Why one anchor's fret and width cannot be: below the capo (L02) or off the neck. Null when they are fine.
+    ///     The per-anchor steps use the same check (<see cref="SetAnchorStep" />).
+    /// </summary>
+    internal static ChartProposalRejection? CheckFrets(ProposalAnchor a, int capo)
+    {
+        var floor = AnchorFretSuggester.MinFret(capo);
+        if (a.Fret < floor) return BelowCapo(a, floor, capo);
+        return a.Fret > FretLimits.MaxFret || a.Width < 1 || a.Width > MaxWidth || a.Fret + Math.Max(a.Width, 4) - 1 > FretLimits.MaxFret
+            ? new(ChartProposalRejectionCodes.AnchorRange, $"fret {a.Fret} width {a.Width} is off the neck", a.Position)
+            : null;
     }
 }

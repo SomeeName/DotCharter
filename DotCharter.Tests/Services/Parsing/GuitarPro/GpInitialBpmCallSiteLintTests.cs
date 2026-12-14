@@ -20,7 +20,7 @@ public sealed class GpInitialBpmCallSiteLintTests
 
     private static readonly string[] Dialogs =
     [
-        Path.Combine("DotCharter.Services", "Import", "GuitarPro", "GpImportApplier.cs")
+        Path.Combine("DotCharter.Services", "Import", "GuitarPro", "GpAddNewImport.cs")
     ];
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Tone.Audio.Dsp.Tones;
 using DotCharter.Tone.Audio.Tonelab;
@@ -329,6 +330,69 @@ public sealed class TonelabTonePreviewTests : IDisposable
         Assert.Single(game.Commands(), c => c == "tone restore");
         Assert.False(session.IsRoutingAudio);
         Assert.Empty(Directory.GetFiles(_dir));
+    }
+
+    /// <summary>
+    ///     #1233: the Tone Designer and the editor's preview both send the tone under edit. The second one
+    ///     to ask for the tone the game already has sends nothing, and a knob edit after a change of
+    ///     sender is still one <c>tone knob</c>, not a whole file.
+    /// </summary>
+    [Fact]
+    public async Task TwoPreviews_OfOneTone_SendItOnce_AndAKnobEditIsAToneKnob_WhoeverSentLast()
+    {
+        using var game = new TonelabGameMock();
+        using var session = await ReadySession(game);
+        using var designer = Preview(session);
+        using var editor = Preview(session);
+        var (knob, min, max) = AmpKnob(Tone());
+
+        designer.Apply(WithKnob(Tone(), knob, min));
+        await Fire(designer);
+        editor.Apply(WithKnob(Tone(), knob, min));
+        await Fire(editor);
+        Assert.Equal(2, game.Commands().Count());   // status, apply-file: the editor's copy went nowhere
+
+        editor.Apply(WithKnob(Tone(), knob, max));
+        await Fire(editor);
+        designer.Apply(WithKnob(Tone(), knob, max));
+        await Fire(designer);
+        var value = max.ToString("0.######", CultureInfo.InvariantCulture);
+        Assert.Equal(["status", game.Commands()[1], $"tone knob Amp {knob} {value}"], game.Commands());
+        Assert.Single(game.AppliedBodies);
+
+        // The editor holds the same tone, so the designer leaving keeps the game's tone and its route.
+        Assert.True(designer.Stop());
+        await designer.LastTask;
+        Assert.True(session.IsRoutingAudio);
+        Assert.DoesNotContain("tone restore", game.Commands());
+        Assert.True(editor.Stop());
+        await editor.LastTask;
+        Assert.Equal("tone restore", game.Commands()[^1]);
+        Assert.False(session.IsRoutingAudio);
+    }
+
+    [Fact]
+    public async Task EverySend_LogsOneLine_WithItsKindAndSize()
+    {
+        using var game = new TonelabGameMock();
+        using var session = await ReadySession(game);
+        var logger = new FakeAppLogger();
+        _lastFiles = new TonelabToneFiles(_dir);
+        using var preview = new TonelabTonePreview(session, TonePreviewTargets.Validate, _lastFiles, _scheduler, logger);
+        var (knob, min, max) = AmpKnob(Tone());
+
+        preview.Apply(WithKnob(Tone(), knob, min));
+        await Fire(preview);
+        preview.Apply(WithKnob(Tone(), knob, max));
+        await Fire(preview);
+        preview.Apply(WithKnob(Tone(), knob, max));   // nothing changed: nothing sent, nothing logged
+        await Fire(preview);
+
+        var sends = logger.Entries.Where(e => e.Message.StartsWith("tonelab: sent ", StringComparison.Ordinal)).Select(e => e.Message).ToList();
+        Assert.Equal(2, sends.Count);
+        var bytes = Encoding.UTF8.GetByteCount(RsToneJsonWriter.Write(WithKnob(Tone(), knob, min)));
+        Assert.StartsWith($"tonelab: sent apply-file for 'tl_tone' ({bytes} bytes): Ok after ", sends[0], StringComparison.Ordinal);
+        Assert.StartsWith("tonelab: sent tone knob for 'tl_tone' (1 knob): Ok after ", sends[1], StringComparison.Ordinal);
     }
 
     [Theory]

@@ -28,12 +28,14 @@ internal sealed class ApplyNotePlacementCommand : IHighwayEditCommand
     private readonly int _stringIndex;
     private readonly ObservableCollection<HandShape>? _syncedHandShapes;
     private readonly ChartProject? _project;
+    private readonly IChordNamingPolicy _policy;
     private readonly FractionalPosition _targetPosition;
 
     public ApplyNotePlacementCommand(
         ObservableCollection<GuitarNote> placedNotes,
         ObservableCollection<Chord> placedChords,
         IStrictCollisionService collisionService,
+        IChordNamingPolicy policy,
         Arrangement? arrangement,
         ChartProject? project,
         FractionalPosition targetPosition,
@@ -42,6 +44,7 @@ internal sealed class ApplyNotePlacementCommand : IHighwayEditCommand
         Action? onPostExecute,
         ObservableCollection<HandShape>? syncedHandShapes = null)
     {
+        _policy = policy;
         _syncedHandShapes = syncedHandShapes;
         _placedNotes = placedNotes;
         _placedChords = placedChords;
@@ -130,14 +133,17 @@ internal sealed class ApplyNotePlacementCommand : IHighwayEditCommand
                     Vibrato = remaining.Vibrato,
                     VibratoStrength = remaining.VibratoStrength,
                     Tremolo = remaining.Tremolo,
+                    LeftHandTap = remaining.LeftHandTap,
                     LinkNext = remaining.LinkNext,
                     SlideTo = remaining.SlideTo,
                     UnpitchedSlide = remaining.UnpitchedSlide,
+                    PickScrape = remaining.PickScrape,
                     BassPicking = remaining.BassPicking,
                     GraceFret = remaining.GraceFret,
                     BendValues = new ObservableCollection<BendValue>(
                         remaining.BendValues.Select(b => b.Clone()).ToList()),
                     Accent = existingChord.Accent,
+                    Staccato = existingChord.Staccato,
                     Ignore = existingChord.Ignore,
                     PassOtherNotes = existingChord.PassOtherNotes,
                     Fret = remaining.Fret
@@ -174,7 +180,7 @@ internal sealed class ApplyNotePlacementCommand : IHighwayEditCommand
     ///     <c>fret</c> attribute). Both go through
     ///     <see cref="ChordReshapeAction" />.
     /// </summary>
-    private IChartAction BuildReshape(Chord target, Chord oldState, Chord newState) => ChordReshapeAction.Build(_placedChords, _arrangement, _project, target, oldState, newState, _onPostExecute, _syncedHandShapes);
+    private IChartAction BuildReshape(Chord target, Chord oldState, Chord newState) => ChordReshapeAction.Build(_policy, _placedChords, _arrangement, _project, target, oldState, newState, _onPostExecute, _syncedHandShapes);
 
     private void AddExistingNotePlacementActions(
         ICollection<IChartAction> actions,

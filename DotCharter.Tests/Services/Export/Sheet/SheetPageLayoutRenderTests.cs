@@ -1,4 +1,5 @@
 using DotCharter.Services.Export.Sheet;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
 
@@ -48,7 +49,7 @@ public class SheetPageLayoutRenderTests
     public async Task PageLayout_WrapsBarsIntoStackedSystems()
     {
         var (project, arr, level, beats) = Fixture(12);
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         // Narrow page width forces several systems.
         var paged = await new SheetMusicRenderer()

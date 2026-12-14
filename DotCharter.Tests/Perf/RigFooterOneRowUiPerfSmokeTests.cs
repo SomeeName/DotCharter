@@ -26,7 +26,7 @@ public sealed class RigFooterOneRowUiPerfSmokeTests(ITestOutputHelper output)
         var metadata = new JuceDspChainService();
         metadata.LoadCatalog();
         var catalogue = metadata.Catalog;
-        Assert.SkipWhen(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
+        NativeRequirement.SkipWhenUnavailable(catalogue.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable here");
 
         using var rig = TestRigBuilders.Pedalboard(new FakeDspChainService(catalogue), new FakeDspTonePresetService(),
             LocalizationService.Instance);

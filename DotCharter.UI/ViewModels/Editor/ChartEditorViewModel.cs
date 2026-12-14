@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Services.Editing.HandShapes;
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.Export.Rocksmith;
 using DotCharter.Tone.UI.ViewModels.Shell;
 using DotCharter.UI.Constants;
@@ -25,6 +26,7 @@ public partial class ChartEditorViewModel : ViewModelBase, IChartEditorSurface
 
     /// <summary>The difficulty level the editor shows, and the way back to the hardest.</summary>
     public DifficultyLevelSelector Levels { get; }
+    public TimelineViewState TimelineView { get; } = new();
 
     public ChartEditorViewModel(
         ProjectState projectState,
@@ -33,10 +35,13 @@ public partial class ChartEditorViewModel : ViewModelBase, IChartEditorSurface
         ISelectionService selectionManager,
         ITempoService tempoManager,
         ITrackContextRegistry trackContexts,
-        ILocalizationService localization)
+        ILocalizationService localization,
+        IChordNamingPolicy chordNaming)
     {
         _projectState = projectState;
         _localization = localization;
+        ChordNaming = chordNaming;
+        SharedHandShapeSuggestions = new(chordNaming);
         _transport = transport;
         HistoryManager = historyManager;
         historyManager.HistoryChanged += () => Interlocked.Increment(ref _historyRevision);
@@ -45,6 +50,7 @@ public partial class ChartEditorViewModel : ViewModelBase, IChartEditorSurface
         Tempo = tempoManager;
         TrackContexts = trackContexts;
         Levels = new DifficultyLevelSelector(projectState);
+        StemPitchLane.Redraw = RequestRedraw;
 
         _projectState.PropertyChanged += (_, e) =>
         {
@@ -285,10 +291,20 @@ public partial class ChartEditorViewModel : ViewModelBase, IChartEditorSurface
     /// too, hence the interlocked read.</summary>
     public long HistoryRevision => Interlocked.Read(ref _historyRevision);
 
+    /// <summary>Raised on every undo-history change, on the UI thread (a held proposal's lock step changes the beat-map lock).</summary>
+    public event Action? HistoryChanged
+    {
+        add => HistoryManager.HistoryChanged += value;
+        remove => HistoryManager.HistoryChanged -= value;
+    }
+
     /// <summary>The dashed hand-shape suggestions, computed ONCE per level and edit and read by
     /// every surface that shows or hits them: the timeline and its stacked rows, the song map and
     /// the hand-shape tool. A latch per reader ran the whole-level detector once each per edit.</summary>
-    public HandShapeSuggestionLatch SharedHandShapeSuggestions { get; } = new();
+    public HandShapeSuggestionLatch SharedHandShapeSuggestions { get; }
+
+    /// <summary>The policy new chord names follow, for the editor's panels and tools.</summary>
+    public IChordNamingPolicy ChordNaming { get; }
 
     /// <summary>The repeat-chord decision, computed ONCE per level and edit and read by the 2D
     /// timeline rows and the 3D render thread alike (a thread-safe latch).</summary>
@@ -299,6 +315,18 @@ public partial class ChartEditorViewModel : ViewModelBase, IChartEditorSurface
 
     /// <summary>The timeline's SHOWLIGHTS row: its block layout, labels and the drag in progress.</summary>
     public ShowlightRow ShowlightRow { get; } = new();
+
+    /// <summary>The tempo lane's state: the layout its layer drew last, which a pointer hits.</summary>
+    public Editing.Tempo.TempoLane TempoLane { get; } = new();
+
+    /// <summary>The stem pitch lane's state: its stem, pitch map, note lines and marks.</summary>
+    public Editing.StemPitch.StemPitchLane StemPitchLane { get; } = new();
+
+    /// <summary>The open project's file, where its stems are looked up.</summary>
+    public string ProjectPath => _projectState.CurrentProjectPath;
+
+    /// <summary>The song's audio file name, where its stems are looked up.</summary>
+    public string AudioFileName => _projectState.CurrentAudioFileName;
 
     /// <summary>
     ///     The linked-measures surfaces (panel, toast, Inspector banner), for the menus and the
@@ -482,7 +510,7 @@ public partial class ChartEditorViewModel : ViewModelBase, IChartEditorSurface
     ///     True when this is a genuine LOAD (open, new, import, PSARC, checkpoint restore)
     ///     — the undo stack belongs to the project that just went away and must not
     ///     survive into this one. Left false for an in-place graph swap that happens
-    ///     INSIDE an undoable action (see <c>ChartMaintenanceService.RestoreProjectSnapshot</c>),
+    ///     INSIDE an undoable action (see <c>ChartSnapshotUndo.RestoreProjectSnapshot</c>),
     ///     where clearing the history would destroy the very stack being replayed.
     ///     <para>
     ///         Without this, opening a second project left the first project's undo stack
@@ -694,12 +722,9 @@ public partial class ChartEditorViewModel : ViewModelBase, IChartEditorSurface
     public void SeekByScreen(int direction)
     {
         var pixelsPerMs = _projectState.PixelsPerMs;
-        if (pixelsPerMs <= 0) return;
+        if (pixelsPerMs <= 0 || TimelineView.TimelineViewportWidthPx <= 0) return;
 
-        var screenMs = _projectState.EditorUi.TimelineViewportWidthPx / pixelsPerMs;
-        if (screenMs <= 0) return;
-
-        ExecuteSeek(_projectState.CurrentTimeMs + direction * screenMs);
+        ExecuteSeek(_projectState.CurrentTimeMs + direction * TimelineView.TimelineViewportWidthPx / pixelsPerMs);
     }
 
     /// <summary>

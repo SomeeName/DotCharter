@@ -33,6 +33,20 @@ internal static class BeatGridFixtures
         return beats;
     }
 
+    /// <summary>
+    ///     <paramref name="count" /> evenly spaced beats at <paramref name="bpm" /> from
+    ///     <paramref name="startMs" />; the marker defaults (4/4) stay untouched. With
+    ///     <paramref name="markMeasures" /> every fourth beat opens a measure.
+    /// </summary>
+    public static List<BeatMarker> Even(int count, double bpm = 120.0, double startMs = 0.0, bool markMeasures = false)
+    {
+        var beats = new List<BeatMarker>(count);
+        var msPerBeat = 60000.0 / bpm;
+        for (var i = 0; i < count; i++)
+            beats.Add(new BeatMarker { Time = startMs + i * msPerBeat, Bpm = bpm, IsMeasure = markMeasures && i % 4 == 0 });
+        return beats;
+    }
+
     /// <summary>120 → 150 → 96 → 120 BPM, 60 beats from 2 s.</summary>
     public static List<BeatMarker> TrueGrid() => Grid(2000, (16, 120), (16, 150), (12, 96), (16, 120));
 

@@ -71,8 +71,9 @@ public sealed class LivePlayTechniqueDowngradeTests
     private static LivePlayMetersViewModel Armed()
     {
         var meters = new LivePlayMetersViewModel(new FakeAppLogger());
-        meters.ArmRockMeter(playheadMs: 0);
-        meters.ArmCrowdMeter(playheadMs: 0);
+        meters.BindSession(new object(), () => 0);
+        meters.ArmRockMeter();
+        meters.ArmCrowdMeter();
         return meters;
     }
 }

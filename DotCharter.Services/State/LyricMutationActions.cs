@@ -159,7 +159,7 @@ public class MarkLyricReviewedAction : IChartAction, ILinkPolicyAction
 /// <para>
 /// A phrase end is chart state like any other, so the gesture that stretches one
 /// has to carry it in ITS undo node — <b>a gesture is one node</b>.
-/// <c>ChartMaintenanceService.InsertVocalAtPlayhead</c> put the placeholder lyric
+/// <c>ChordEditingMaintenance.InsertVocalAtPlayhead</c> put the placeholder lyric
 /// in through an <see cref="AddElementsAction{T}"/> and then assigned
 /// <c>EndPosition</c> as a bare statement beside it, so Ctrl+Z took the
 /// placeholder back out and left the phrase permanently longer. Nothing on screen
@@ -192,6 +192,46 @@ public class ResizeLyricPhraseAction : IChartAction, ILinkPolicyAction
     public bool HasEffect => !_oldEnd.Equals(_newEnd);
     public void Execute() => _phrase.EndPosition = _newEnd;
     public void Undo() => _phrase.EndPosition = _oldEnd;
+}
+
+/// <summary>
+/// Moves a lyric line's own start and end. A drag that moves the line's first or last
+/// syllable puts this in the same undo step, so the line's stored bounds follow its syllables.
+/// </summary>
+public class MoveLyricPhraseAction : IChartAction, ILinkPolicyAction
+{
+    /// <summary>Linked measures: cannot change linked content in beats.</summary>
+    public LinkPolicy LinkPolicy => LinkPolicy.Retain;
+
+    private readonly LyricPhrase _phrase;
+    private readonly FractionalPosition _oldPos;
+    private readonly FractionalPosition _oldEnd;
+    private readonly FractionalPosition _newPos;
+    private readonly FractionalPosition _newEnd;
+
+    public MoveLyricPhraseAction(LyricPhrase phrase, FractionalPosition oldPos, FractionalPosition oldEnd,
+        FractionalPosition newPos, FractionalPosition newEnd)
+    {
+        _phrase = phrase;
+        _oldPos = oldPos;
+        _oldEnd = oldEnd;
+        _newPos = newPos;
+        _newEnd = newEnd;
+    }
+
+    public bool HasEffect => _oldPos != _newPos || _oldEnd != _newEnd;
+
+    public void Execute()
+    {
+        _phrase.Position = _newPos;
+        _phrase.EndPosition = _newEnd;
+    }
+
+    public void Undo()
+    {
+        _phrase.Position = _oldPos;
+        _phrase.EndPosition = _oldEnd;
+    }
 }
 
 /// <summary>

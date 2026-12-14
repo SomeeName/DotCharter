@@ -30,18 +30,18 @@ public sealed class MidiImportViewModelTests : IDisposable
             project.Arrangements.Add(arrangement);
             State.ActiveProject = project;
             State.ActiveArrangement = arrangement;
-            (Maintenance, Recorder) = RecordingProxy.Create<IChartMaintenanceService>();
+            (Maintenance, Recorder) = RecordingProxy.Create<ITestMaintenance>();
             Vm = new MidiImportViewModel(Maintenance, State, FakeLocalization.English(), new FakeAppLogger(), converter);
         }
 
         public ProjectState State { get; } = new();
-        public IChartMaintenanceService Maintenance { get; }
+        public ITestMaintenance Maintenance { get; }
         public RecordingProxy Recorder { get; }
         public MidiImportViewModel Vm { get; }
 
         public List<(MidiChartDraft Draft, bool ReplaceBeatGrid)> Applied =>
         [
-            .. Recorder.Invocations.Where(i => i.Method == nameof(IChartMaintenanceService.ApplyMidiDraft))
+            .. Recorder.Invocations.Where(i => i.Method == nameof(ITestMaintenance.ApplyMidiDraft))
                 .Select(i => ((MidiChartDraft)i.Args[0]!, (bool)i.Args[1]!))
         ];
 

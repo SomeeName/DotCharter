@@ -90,7 +90,7 @@ public interface ISaveCompanionService
         CancellationToken cancellationToken);
 }
 
-public sealed class SaveCompanionService : ISaveCompanionService
+public sealed class SaveCompanionService : ISaveCompanionService, IRocksmithProjectExporter
 {
     private readonly IConfigurationService _config;
     private readonly IAppLogger _logger;
@@ -144,7 +144,8 @@ public sealed class SaveCompanionService : ISaveCompanionService
 
         var config = _config.LoadAppConfig();
         EnsureCompanionMedia(projectPath, snapshot, null, config);
-        var doc = CharterRscpProjection.Build(ExportCompanionMedia.Snapshot(snapshot), out var dropped);
+        var doc = CharterRscpProjection.Build(ExportCompanionMedia.Snapshot(snapshot), out var dropped,
+            config.ExportSlideInFretDistance);
 
         // Charter's own project format: a charter who opened and saved it in Charter,
         // or a Charter project this one was imported from, is never overwritten.
@@ -191,7 +192,8 @@ public sealed class SaveCompanionService : ISaveCompanionService
         EofExportResult? result = null;
         if (!CompanionOwnership.WriteIfUnmodified(eofPath,
                 target => result = EofExporter.ExportToFile(
-                    ExportCompanionMedia.Snapshot(snapshot), target, VocalsExportPolicy.IncludeVocals(config)),
+                    ExportCompanionMedia.Snapshot(snapshot), target, VocalsExportPolicy.IncludeVocals(config),
+                    config.ExportSlideInFretDistance),
                 out var skipReason))
         {
             _logger.Info(AppLogCategory.Project,
@@ -301,15 +303,35 @@ public sealed class SaveCompanionService : ISaveCompanionService
         ArgumentException.ThrowIfNullOrWhiteSpace(projectPath);
         ArgumentNullException.ThrowIfNull(snapshot);
 
+        if (!_config.LoadAppConfig().SaveCompanionPsarc) return null;
+        return (await BuildReleaseAsync(projectPath, snapshot, audioLengthMs, tolerateEmptyArrangements: true, cancellationToken)).Path;
+    }
+
+    public async Task<ProjectExportResult> ExportAsync(
+        string projectPath, ChartProject snapshot, double audioLengthMs, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectPath);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return await BuildReleaseAsync(projectPath, snapshot, audioLengthMs, tolerateEmptyArrangements: false, cancellationToken);
+    }
+
+    /// <summary>
+    ///     The package build both the companion and the MCP export run: the project's release name in its <c>export/</c> folder,
+    ///     built to a staging file and swapped in. A result with no path says why in <see cref="ProjectExportResult.Refusal" />.
+    ///     <paramref name="tolerateEmptyArrangements" /> lets an arrangement with no notes through (a normal early state the
+    ///     companion must not refuse); the export dialog refuses it, so an explicit export does too.
+    /// </summary>
+    private async Task<ProjectExportResult> BuildReleaseAsync(string projectPath, ChartProject snapshot, double? audioLengthMs,
+        bool tolerateEmptyArrangements, CancellationToken cancellationToken)
+    {
         var config = _config.LoadAppConfig();
-        if (!config.SaveCompanionPsarc) return null;
-        if (RefusedAsPlayOnly(snapshot, "SaveCompanionPsarc")) return null;
+        if (RefusedAsPlayOnly(snapshot, "SaveCompanionPsarc")) return ProjectExportResult.Refused("the project is play-only, which is never exported");
 
         if (snapshot.Beats.Count == 0 || snapshot.Arrangements.Count == 0)
         {
             _logger.Info(AppLogCategory.Project,
                 "Skipping companion psarc: the project has no beat map or no arrangements.");
-            return null;
+            return ProjectExportResult.Refused("the project has no beat map or no arrangements");
         }
 
         var directory = ProjectDirectory(projectPath);
@@ -318,7 +340,7 @@ public sealed class SaveCompanionService : ISaveCompanionService
         {
             _logger.Info(AppLogCategory.Project,
                 $"Skipping companion psarc: no audio file for '{snapshot.AudioFileName}'.");
-            return null;
+            return ProjectExportResult.Refused("the project has no usable audio file");
         }
 
         // Never ship a game-crashing psarc beside a save: the export dialog
@@ -328,7 +350,7 @@ public sealed class SaveCompanionService : ISaveCompanionService
         // normal early-charting state and the SNG mapper emits a valid level.
         var blocking = new ChartExportValidator().Validate(snapshot)
             .Where(f => f.Severity == ExportFindingSeverity.Error &&
-                        f.MessageKey != ChartExportValidator.KeyNoNotes)
+                        (!tolerateEmptyArrangements || f.MessageKey != ChartExportValidator.KeyNoNotes))
             .ToList();
         if (blocking.Count > 0)
         {
@@ -338,7 +360,7 @@ public sealed class SaveCompanionService : ISaveCompanionService
             _logger.Warning(AppLogCategory.Project,
                 $"Skipping companion psarc: {blocking.Count} blocking validation error(s) ({summary}). " +
                 "Open the Rocksmith export dialog for details.");
-            return null;
+            return ProjectExportResult.Refused($"{blocking.Count} blocking export error(s): {summary}");
         }
 
         var (audioVolume, previewVolume) = await VolumesForAsync(snapshot, audio);
@@ -394,7 +416,7 @@ public sealed class SaveCompanionService : ISaveCompanionService
                 destination => AtomicFile.ReplaceWithRetry(result.PsarcPath, destination), out var reason))
             {
                 _logger.Warning(AppLogCategory.Project, $"Companion psarc was left in place: {reason}.");
-                return null;
+                return ProjectExportResult.Refused($"the package on disk was left in place: {reason}");
             }
             var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { output };
             if (result.StandardPackagePaths.Count > 0)
@@ -412,7 +434,7 @@ public sealed class SaveCompanionService : ISaveCompanionService
 
             _logger.Info(AppLogCategory.Project,
                 $"Companion psarc built. Path='{output}', warnings={result.Warnings.Count}.");
-            return output;
+            return new ProjectExportResult(output, [.. result.Warnings], null);
         }
         finally
         {

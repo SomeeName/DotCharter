@@ -1,3 +1,4 @@
+using DotCharter.Services.Editing.ChordShapes;
 using DotCharter.Services.State;
 
 namespace DotCharter.Services.Editing.Catalog;
@@ -49,6 +50,7 @@ public static class PhraseCatalogFragment
     /// </summary>
     /// <returns><c>null</c> when there is nothing worth storing.</returns>
     public static ChartProject? Build(
+        IChordNamingPolicy policy,
         string name,
         Arrangement source,
         IEnumerable<GuitarNote> notes,
@@ -91,7 +93,7 @@ public static class PhraseCatalogFragment
         foreach (var chord in chordList)
         {
             chord.TemplateId = ResolveFrom(fragmentArrangement, source, chord.TemplateId, created)?.Id
-                               ?? ChordTemplateResolver.Resolve(fragmentArrangement, ChordTemplateResolver.FretsOf(chord),
+                               ?? ChordTemplateResolver.Resolve(policy, fragmentArrangement, ChordTemplateResolver.FretsOf(chord),
                                    ArpeggioFlavour.Plain, null, created).Id;
         }
 

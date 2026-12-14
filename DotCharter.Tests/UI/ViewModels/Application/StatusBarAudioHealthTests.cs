@@ -1,5 +1,6 @@
 using System.Globalization;
 using DotCharter.Services.Gameplay.Profiles;
+using DotCharter.Tone.Audio;
 using DotCharter.Tone.Diagnostics;
 using DotCharter.UI.ViewModels.Application;
 
@@ -40,7 +41,68 @@ public sealed class StatusBarAudioHealthTests
         using var vm = Create(audio, out _);
 
         Assert.True(vm.HasAudioProblem);
-        Assert.Equal("Audio: device lost", vm.AudioStatus);
+        Assert.Equal("Audio: reconnecting…", vm.AudioStatus);
+        Assert.False(vm.IsAudioRetryVisible);
+    }
+
+    // after the watchdog gives up, the rail says so and offers Retry.
+    [Fact]
+    public void AGivenUpReconnect_ShowsRetry_AndRetryAsksTheServiceAgain()
+    {
+        var audio = new FakeAudioPlaybackService { ActiveSampleRate = 48000, ActualBufferFrames = 128, IsDeviceLost = true };
+        using var vm = Create(audio, out _);
+
+        audio.IsDeviceRecoveryGaveUp = true;
+        audio.RaiseDeviceRecoveryGaveUp();
+
+        Assert.True(vm.IsAudioRetryVisible);
+        Assert.Equal("Audio: couldn't reconnect, try replugging", vm.AudioStatus);
+
+        vm.RetryAudioDeviceCommand.Execute(null);
+
+        Assert.Equal(1, audio.DeviceRecoveryRetries);
+        Assert.False(vm.IsAudioRetryVisible);
+    }
+
+    // After giving up, the restart is offered only when one USB device matched; the click restarts it, then retries.
+    [Fact]
+    public void AGivenUpReconnect_OffersTheDeviceRestart_OnlyWithAKnownDevice()
+    {
+        var audio = new FakeAudioPlaybackService { ActiveSampleRate = 48000, ActualBufferFrames = 96, IsDeviceLost = true };
+        using var vm = Create(audio, out _);
+        audio.IsDeviceRecoveryGaveUp = true;
+
+        audio.RaiseDeviceRecoveryGaveUp();
+        Assert.False(vm.IsDeviceRestartVisible);
+
+        var device = new PnpAudioDevice(@"USB\VID_1235&PID_8210&MI_00\7&1A2B3C&0&0000", "Focusrite USB Audio", "Focusrite");
+        audio.RestartableDevice = device;
+        audio.RaiseDeviceRecoveryGaveUp();
+        Assert.True(vm.IsDeviceRestartVisible);
+
+        vm.RestartAudioDeviceCommand.Execute(null);
+        Assert.Equal(device, Assert.Single(audio.RestartedDevices));
+        Assert.Equal(1, audio.DeviceRecoveryRetries);
+        Assert.False(vm.IsDeviceRestartVisible);
+    }
+
+    [Fact]
+    public void ADeclinedDeviceRestart_KeepsTheButtonAndRetriesNothing()
+    {
+        var audio = new FakeAudioPlaybackService
+        {
+            ActiveSampleRate = 48000, ActualBufferFrames = 96, IsDeviceLost = true, IsDeviceRecoveryGaveUp = true,
+            RestartDeviceResult = false,
+            RestartableDevice = new PnpAudioDevice(@"USB\VID_1235&PID_8210\X1", "Scarlett 2i2 USB", "Focusrite"),
+        };
+        using var vm = Create(audio, out _);
+        audio.RaiseDeviceRecoveryGaveUp();
+
+        vm.RestartAudioDeviceCommand.Execute(null);
+
+        Assert.Single(audio.RestartedDevices);
+        Assert.Equal(0, audio.DeviceRecoveryRetries);
+        Assert.True(vm.IsDeviceRestartVisible);
     }
 
     [Fact]

@@ -6,8 +6,12 @@
   findings. `EventLayer` draws a mark inside that pill in the lyrics lane;
   the projection changes no lyric text or timing.
 
-- `Data/` — `FrameSnapshot` (partial; the per-frame, GC-reused flat `Render*[]`
-  projection of the visible chart slice) + `Data/Render/` POD structs +
+- `Data/` — `FrameSnapshot` (the per-frame, GC-reused flat `Render*[]`
+  projection of the visible chart slice; one class since #1766, filled by its
+  collaborators `SnapshotWindowBuilder`, `SnapshotSoundProjector`, `LinkedTailJoiner`,
+  `SnapshotEventProjector`, `ChordTemplateProjector`, `SnapshotTimelineProjector` and
+  `ShowlightProjector`, which share one `SnapshotPositionCache` and one
+  `SnapshotSelectionSets`; each has its own tests under `Rendering/SnapshotProjection/`) + `Data/Render/` POD structs +
   `*Constants`. Every projection is windowed: notes/chords/anchors/beats/
   hand-shapes/ghosts by index pairs the builder computes, events/tones/lyric
   phrases/showlights internally off `SnapshotUpdateContext.ViewStartMs/
@@ -17,7 +21,7 @@
   without it the 3D HUD tone label showed nothing). Sticky consumers (pinned
   section/phrase badges, showlight fog/beam/laser state) are fed by cached
   sticky-prefix entries prepended to the windowed arrays — see
-  `FrameSnapshot.Events.cs`. Chord templates stay a FULL projection on purpose
+  `SnapshotEventProjector.cs` and `ShowlightProjector.cs`. Chord templates stay a FULL projection on purpose
   (`Templates[TemplateId]` is id-indexed).
   - Bend counts in `RenderNote` and `RenderChordNote` are `int`, matching the
     shared bend buffer; authored curves with 256 or more points must not wrap.
@@ -53,7 +57,9 @@
     grip for it. The 2D timeline keeps drawing it as one chord — the editor's
     selection unit (`SplitChordSnapshotTests`; pixels in
     `HeadlessPickScrapeRenderTests`). Pick slides have unmuted tap heads with
-    tremolo and unpitched-slide tails; the note's mute field alone controls the X.
+    tremolo and unpitched-slide tails in 3D (the snapshot reads the mark through
+    `RocksmithMarks`); the 2D timeline draws the pick-scrape mark instead
+    (`NoteFlags.PickScrape`). The note's mute field alone controls the X.
   - **…but that full projection is LATCHED, not re-run every frame.**
     `UpdateTemplates` rebuilt the whole table on both renderers at frame rate —
     per template a struct build plus 8× `GetFret` + 8× `GetFinger` DICTIONARY
@@ -80,7 +86,8 @@
     frame. The rule was written down in `FrameSnapshot.cs` and
     `SnapshotUpdateContext.cs` and then broken anyway: five walks over
     `PreviewNotes`/`PreviewChords`/`Chord.ChordNotes`/`ActiveAnchors` in
-    `FrameSnapshot.Build.cs` + `.Events.cs` stayed `foreach`, in both
+    the snapshot's build and event code (now `SnapshotWindowBuilder.cs` and the
+    projectors) stayed `foreach`, in both
     `BuildLinkedTargets` and `BuildTechniqueOrigins` — the latter's own sibling
     loop 55 lines up was already indexed. **Measured 240 B/frame → 0.**
     `FrameSnapshotPerfGateTests.WarmRebuild_WithLivePreviewCollections_StaysWithinAllocationBudget`
@@ -140,7 +147,7 @@
     Pinned by `EditTargetRenderDataTests`.
   - **Linked tails JOIN (#106):** a tail is drawn on its own
     (`SustainRenderer.Render`, one tail at a time), so after the active notes and chords are
-    projected `FrameSnapshot.JoinLinkedTails` (`FrameSnapshot.Links.cs`) pairs every
+    projected `FrameSnapshot.JoinLinkedTails` (`LinkedTailJoiner.cs`) pairs every
     `LinkNext` sound with its `LinkPrevious` target in TIME order: the source's final
     bend is carried into the target (`RenderNote.BendCarry` /
     `RenderChordNote.BendCarry`, the start value `NoteRenderMath.GetBendOffset`
@@ -151,7 +158,7 @@
     a hand-built snapshot (a headless test) calls it itself. Its index is a reused
     dictionary, so a steady frame allocates nothing. `Rendering/LinkedTailJoinTests`.
   - **Links are PER STRING, and both drivers find landings through ONE walk,
-    `FrameSnapshot.CollectLinkTargets` (#476).** A chord note links only when IT
+    `FrameSnapshot.CollectLinkTargets` (#476, implemented in `SnapshotWindowBuilder`).** A chord note links only when IT
     carries `LinkNext` — never because a sibling does (`Chord.HasLinkNext()` is
     chord-wide), and only with a sustain to land on. `Preview3DRenderDriver` kept
     its own chord-wide copy, so in "5 slides to 6 over a re-picked 8" the 8 was
@@ -162,7 +169,7 @@
     what the game shows. `Rendering/PartialChordSlideRenderTests` (snapshot, 2D
     layer, 3D quads) and `Rendering/Headless/HeadlessPartialChordSlideTests`
     (GPU) run the owner's GP fixture through both renderers.
-  - **Gameplay tone HUD:** `FrameSnapshot.ResolveActiveTone` resolves ONE
+  - **Gameplay tone HUD:** `SnapshotEventProjector.ResolveActiveTone` resolves ONE
     `ActiveToneName` per frame — the rig-applied preset when the
     `GameplayToneHud` static channel's `Rig` override is set (in-game tones
     driving), else the chart's own tone (latest `ToneChange` at/before the

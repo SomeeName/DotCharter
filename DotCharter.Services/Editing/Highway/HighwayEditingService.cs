@@ -31,6 +31,7 @@ public class HighwayEditingService : IHighwayEditingService, IDisposable
     private readonly IConfigurationService _configService;
     private readonly IHistoryService _historyManager;
     private readonly IAppLogger _logger;
+    private readonly IChordNamingPolicy _policy;
     private readonly ProjectState _projectState;
     private readonly IEditingScope _scope;
     private readonly ISelectionService _selectionManager;
@@ -44,7 +45,8 @@ public class HighwayEditingService : IHighwayEditingService, IDisposable
         IConfigurationService configService,
         IEditingScope scope,
         IEditTargetService targets,
-        IAppLogger logger)
+        IAppLogger logger,
+        IChordNamingPolicy policy)
     {
         _projectState = projectState;
         _selectionManager = selectionManager;
@@ -54,6 +56,7 @@ public class HighwayEditingService : IHighwayEditingService, IDisposable
         _scope = scope;
         _targets = targets;
         _logger = logger;
+        _policy = policy;
         _historyManager.HistoryChanged += ReconcileSelection;
         _projectState.PropertyChanged += OnProjectChanged;
     }
@@ -135,6 +138,7 @@ public class HighwayEditingService : IHighwayEditingService, IDisposable
         var command = new EditChordStringCommand(
             _scope.Notes,
             _scope.Chords,
+            _policy,
             _scope.Arrangement,
             _scope.Project,
             hitChord,
@@ -179,6 +183,7 @@ public class HighwayEditingService : IHighwayEditingService, IDisposable
             _scope.Notes,
             _scope.Chords,
             _collisionService,
+            _policy,
             _scope.Arrangement,
             _scope.Project,
             targetPos,
@@ -252,6 +257,7 @@ public class HighwayEditingService : IHighwayEditingService, IDisposable
             additionalActions,
             GetLinkNextUpdater(),
             _logger,
+            _policy,
             FormatPosition,
             FormatChord,
             incomingTemplates,
@@ -326,7 +332,8 @@ public class HighwayEditingService : IHighwayEditingService, IDisposable
             target.Chords,
             _scope.Arrangement,
             _projectState.StringEditMask,
-            GetLinkNextUpdater())
+            GetLinkNextUpdater(),
+            _policy)
         {
             SyncedHandShapes = SyncedHandShapes(),
             AnchorSelection = _selectionManager.SelectedAnchors
@@ -426,6 +433,11 @@ public class HighwayEditingService : IHighwayEditingService, IDisposable
     public void ToggleSelectedPicking() => RunTechniqueMutation(SelectedNoteMutationCommands.TogglePicking, "toggled bass picking");
 
     public void ToggleSelectedAccent() => RunTechniqueMutation(SelectedNoteMutationCommands.ToggleAccent, "toggled accent");
+
+    public void ToggleSelectedStaccato() => RunTechniqueMutation(SelectedNoteMutationCommands.ToggleStaccato, "toggled staccato");
+
+    public void ToggleSelectedSlideIn() => RunTechniqueMutation(SelectedNoteMutationCommands.ToggleSlideIn, "toggled slide-in");
+    public void ToggleSelectedLeftHandTap() => RunTechniqueMutation(SelectedNoteMutationCommands.ToggleLeftHandTap, "toggled left-hand tap");
 
     public void ToggleSelectedIgnore() => RunTechniqueMutation(SelectedNoteMutationCommands.ToggleIgnore, "toggled ignore");
 

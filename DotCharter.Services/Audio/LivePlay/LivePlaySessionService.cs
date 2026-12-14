@@ -245,7 +245,7 @@ public sealed class LivePlayTickResult
 ///     rule is unit-testable. The view model applies the returned transport
 ///     side effects (seeks, speed changes, metronome ticks).
 /// </summary>
-public sealed class LivePlaySessionService
+public sealed class LivePlaySessionService : ILiveJudgingSession, ILiveRunSession, IPracticeLoopSession
 {
     private const double SeekJumpThresholdMs = 750;
     private const int RecentMissCap = 16;

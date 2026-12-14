@@ -97,6 +97,52 @@ public sealed class EventViewModelTests
         Assert.Equal("zz9", marker.Events);
     }
 
+    // A tone change a fraction of a beat before a section sits inside the
+    // tone lookup window, and used to pull the whole edit onto its own spot.
+    [Fact]
+    public void Renaming_a_section_next_to_a_tone_change_renames_it_in_place()
+    {
+        var rig = new Rig();
+        var (section, tone) = SectionWithToneJustBefore(rig);
+
+        var vm = rig.Open(2 * OneSecond);
+        Assert.Equal("prechorus", vm.SectionName);
+        Assert.Equal("lead", vm.ToneName);
+        vm.SelectedSection = Section(vm, "Solo");
+        vm.SaveCommand.Execute(null);
+
+        var marker = Assert.Single(rig.Lead.EventPoints);
+        Assert.Equal(section.Position, marker.Position);
+        Assert.Equal("solo", marker.Section);
+        Assert.Equal("solo", marker.Phrase);
+        Assert.Same(tone, Assert.Single(rig.Lead.ToneChanges));
+        Assert.Equal(new FractionalPosition(3, new Fraction(15, 16)), tone.Position);
+
+        rig.Chart.History.Undo();
+        Assert.Same(section, Assert.Single(rig.Lead.EventPoints));
+        Assert.Equal("prechorus", section.Section);
+        Assert.Same(tone, Assert.Single(rig.Lead.ToneChanges));
+    }
+
+    [Fact]
+    public void Opening_on_the_tone_change_next_to_a_section_edits_the_tone_where_it_is()
+    {
+        var rig = new Rig();
+        var (section, tone) = SectionWithToneJustBefore(rig);
+
+        var vm = rig.Open(tone.Position.GetPositionMs(rig.Chart.Project.Beats));
+        Assert.Equal("lead", vm.ToneName);
+        vm.ToneName = "clean";
+        vm.SaveCommand.Execute(null);
+
+        var changed = Assert.Single(rig.Lead.ToneChanges);
+        Assert.Equal("clean", changed.ToneName);
+        Assert.Equal(tone.Position, changed.Position);
+        var marker = Assert.Single(rig.Lead.EventPoints);
+        Assert.Equal(section.Position, marker.Position);
+        Assert.Equal("prechorus", marker.Section);
+    }
+
     [Fact]
     public void A_marker_with_only_event_codes_is_saved()
     {
@@ -122,6 +168,44 @@ public sealed class EventViewModelTests
         vm.SaveCommand.Execute(null);
 
         Assert.Equal("never_authored", Assert.Single(rig.Lead.ToneChanges).ToneName);
+    }
+
+    /// <summary>#1275: the tone picker lists only the tones the arrangement uses (its default first), then "Add tone…".</summary>
+    [Fact]
+    public void The_tone_picker_lists_only_the_arrangements_tones_then_add_tone()
+    {
+        var rig = new Rig();
+        rig.Lead.ToneBase = "clean";
+        rig.Lead.ToneNames.Add("dist");
+        rig.Chart.Project.Arrangements.Add(new Arrangement { Name = "Bass", ToneBase = "bassy" });
+        rig.Chart.Project.ToneDefinitions.Add(new ToneDefinition { Key = "unused", Name = "unused", Json = "{}" });
+
+        var vm = rig.Open(OneSecond);
+
+        Assert.Equal(["clean", "dist", vm.AddToneOption], vm.ToneOptions);
+        Assert.Equal("Add tone…", vm.AddToneOption);
+    }
+
+    /// <summary>Picking "Add tone…" adds a new tone, ticks it for the arrangement in the same undo step, and names it.</summary>
+    [Fact]
+    public void Picking_add_tone_adds_a_ticked_tone_as_one_undo_step_and_names_it()
+    {
+        var rig = new Rig();
+        rig.Lead.ToneBase = "clean";
+        var vm = rig.Open(OneSecond);
+
+        vm.ToneName = vm.AddToneOption;
+
+        var added = Assert.Single(rig.Chart.Project.ToneDefinitions);
+        Assert.Equal("tone", added.Key);
+        Assert.Equal("tone", vm.ToneName);
+        Assert.Contains("tone", rig.Lead.ToneNames);
+        Assert.Equal(["clean", "tone", vm.AddToneOption], vm.ToneOptions);
+        Assert.Single(rig.Chart.History.GetUndoSteps());
+
+        rig.Chart.History.Undo();
+        Assert.Empty(rig.Chart.Project.ToneDefinitions);
+        Assert.DoesNotContain("tone", rig.Lead.ToneNames);
     }
 
     [Fact]
@@ -191,6 +275,16 @@ public sealed class EventViewModelTests
     private static IEventSectionOption Section(IEventScreen vm, string display) =>
         vm.SectionOptions.First(o => o.Display == display);
 
+    /// <summary>A section and phrase on beat 4 and a tone change a 16th of a beat earlier, 31 ms away at 120 BPM.</summary>
+    private static (EventPoint Section, ToneChange Tone) SectionWithToneJustBefore(Rig rig)
+    {
+        var section = new EventPoint { Position = new FractionalPosition(4), Section = "prechorus", Phrase = "prechorus" };
+        var tone = new ToneChange { Position = new FractionalPosition(3, new Fraction(15, 16)), ToneName = "lead" };
+        rig.Lead.EventPoints.Add(section);
+        rig.Lead.ToneChanges.Add(tone);
+        return (section, tone);
+    }
+
     [Fact]
     public void In_Japanese_every_section_has_a_translated_label_and_keeps_its_key()
     {
@@ -204,6 +298,55 @@ public sealed class EventViewModelTests
             vm.SelectedSection = option;
             Assert.Equal(name, vm.SectionName);
         }
+    }
+
+    [Fact]
+    public void From_the_phrases_row_empty_ground_starts_with_no_section_and_only_the_last_phrase()
+    {
+        var rig = new Rig();
+        var first = rig.Open(OneSecond);
+        first.SelectedSection = Section(first, "Solo");
+        first.EventToggles[0].IsSelected = true;
+        first.SaveCommand.Execute(null);
+
+        var phrase = rig.Open(3 * OneSecond, fromPhrasesRow: true);
+        Assert.Equal("", phrase.SectionName);
+        Assert.Same(phrase.SectionOptions[0], phrase.SelectedSection);
+        Assert.Equal("solo", phrase.PhraseName);
+        Assert.All(phrase.EventToggles, t => Assert.False(t.IsSelected));
+        Assert.True(phrase.FocusesPhrase);
+
+        phrase.PhraseName = "riff";
+        phrase.SaveCommand.Execute(null);
+        var placed = rig.Lead.EventPoints.Single(p => p.Phrase == "riff");
+        Assert.True(string.IsNullOrEmpty(placed.Section));
+        Assert.True(string.IsNullOrEmpty(placed.Events));
+        rig.Chart.History.Undo();
+        Assert.DoesNotContain(rig.Lead.EventPoints, p => p.Phrase == "riff");
+    }
+
+    [Fact]
+    public void From_the_sections_row_empty_ground_still_repeats_the_last_section()
+    {
+        var rig = new Rig();
+        var first = rig.Open(OneSecond, fromPhrasesRow: true);
+        first.SelectedSection = Section(first, "Verse");
+        first.SaveCommand.Execute(null);
+
+        var section = rig.Open(3 * OneSecond);
+        Assert.Equal("verse", section.SectionName);
+        Assert.False(section.FocusesPhrase);
+    }
+
+    [Fact]
+    public void From_the_phrases_row_an_existing_marker_still_shows_its_own_section()
+    {
+        var rig = new Rig();
+        rig.Lead.EventPoints.Add(new EventPoint
+        { Position = TimelineMath.PositionFromMs(2 * OneSecond, rig.Chart.Project.Beats), Section = "intro", Phrase = "intro" });
+
+        var existing = rig.Open(2 * OneSecond, fromPhrasesRow: true);
+        Assert.Equal("intro", existing.SectionName);
     }
 
     private sealed class Rig
@@ -222,10 +365,10 @@ public sealed class EventViewModelTests
 
         public Arrangement Lead => Chart.Project.Arrangements[0];
 
-        public EventViewModel Open(double timeMs)
+        public EventViewModel Open(double timeMs, bool fromPhrasesRow = false)
         {
             var vm = new EventViewModel(Chart.Services, Events);
-            vm.Configure(new EventRequest(timeMs, Lead));
+            vm.Configure(new EventRequest(timeMs, Lead, FromPhrasesRow: fromPhrasesRow));
             return vm;
         }
     }

@@ -20,6 +20,8 @@ internal sealed class InspectorTabActivation(
         if (tab != InspectorViewModel.LyricsTabIndex) lyrics.CommitPendingEdit();
         // The review list re-reads only while the Lyrics tab shows; opening it catches up once.
         lyrics.Syllables.IsShown = tab == InspectorViewModel.LyricsTabIndex;
+        // The v3 Issues area puts its line on the shared detail only while it is on screen.
+        issues.ShowTab(tab == InspectorViewModel.IssuesTabIndex);
         // The FEHLER groups are rebuilt on activation when an edit left them
         // stale while the tab was hidden (see RebuildIssueGroups).
         if (tab == InspectorViewModel.IssuesTabIndex)

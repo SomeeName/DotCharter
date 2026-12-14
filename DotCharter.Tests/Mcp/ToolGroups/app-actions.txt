@@ -1,0 +1,16 @@
+# The "app-actions" tool group, in list order: name, read or change, chart (refused with no chart open) or any, byte budget, a minimal call.
+# Each row's budget: the most bytes that tool may take in the tool list (name, description, input schema as JSON). The group's cap is the sum. A tool that grows raises its own number only.
+export_rocksmith change chart 640 {}
+set_synth_instrument change chart 1088 {"family":"guitar"}
+set_sound_routing change chart 832 {}
+set_eq change chart 1152 {}
+set_stem change chart 832 {"stem":"x"}
+export_guitar_pro change chart 832 {"arrangement":0,"arrangementName":"Lead"}
+export_eof change chart 512 {}
+export_dcsong change chart 768 {}
+separate_stems change chart 896 {"projectRevision":0}
+export_sheet_pdf change chart 896 {"arrangement":0,"arrangementName":"Lead"}
+render_tone_clip change chart 2001 {"key":"x"}
+measure_game_tone change chart 1664 {"key":"x"}
+start_game_session change any 768 {"waitSeconds":0}
+end_game_session change any 512 {}

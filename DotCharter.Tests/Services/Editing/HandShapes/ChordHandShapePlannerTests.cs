@@ -1,4 +1,5 @@
 using DotCharter.Services.Editing.HandShapes;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.HandShapes;
 
@@ -37,7 +38,7 @@ public sealed class ChordHandShapePlannerTests
     private static readonly (int, int)[] A5 = [(0, 5), (1, 7), (2, 7)];
 
     private static List<PlannedHandShape> PlanOnly(Arrangement arr) =>
-        ArrangementHandShapeGenerator.Plan(arr).Levels.SelectMany(l => l.HandShapes).ToList();
+        ArrangementHandShapeGenerator.Plan(FixedChordNamingPolicy.Default, arr).Levels.SelectMany(l => l.HandShapes).ToList();
 
     [Fact]
     public void RepeatedStrumsWithinTwoBeats_ShareOneBar()
@@ -67,7 +68,7 @@ public sealed class ChordHandShapePlannerTests
 
         Assert.Equal(2, bars.Count);
         Assert.Same(bars[0].Template, bars[1].Template); // one shape, minted once
-        Assert.Single(ArrangementHandShapeGenerator.Plan(arr).MintedTemplates);
+        Assert.Single(ArrangementHandShapeGenerator.Plan(FixedChordNamingPolicy.Default, arr).MintedTemplates);
     }
 
     [Fact]
@@ -97,7 +98,7 @@ public sealed class ChordHandShapePlannerTests
         level.Chords.Add(Chord(0, 1, G5));
         level.Chords.Add(Chord(1, 1, G5));
 
-        var plan = ArrangementHandShapeGenerator.Plan(arr);
+        var plan = ArrangementHandShapeGenerator.Plan(FixedChordNamingPolicy.Default, arr);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(plan.MintedTemplates);
@@ -181,7 +182,7 @@ public sealed class ChordHandShapePlannerTests
         // Level 1 already has its bar.
         arr.Levels[1].HandShapes.Add(new HandShape { Position = Pos(0), EndPosition = Pos(1), TemplateId = -1 });
 
-        var plan = ArrangementHandShapeGenerator.Plan(arr);
+        var plan = ArrangementHandShapeGenerator.Plan(FixedChordNamingPolicy.Default, arr);
 
         Assert.Equal([arr.Levels[0], arr.Levels[2]], plan.Levels.Select(l => l.Level));
         Assert.Equal(3, plan.HandShapeCount);
@@ -202,7 +203,7 @@ public sealed class ChordHandShapePlannerTests
         level.Chords.Add(arpChord);
         level.Chords.Add(Chord(1, 1, G5)); // same frets, on the sentinel ⇒ PLAIN
 
-        var plan = ArrangementHandShapeGenerator.Plan(arr);
+        var plan = ArrangementHandShapeGenerator.Plan(FixedChordNamingPolicy.Default, arr);
         var bars = plan.Levels.Single().HandShapes;
 
         Assert.Equal(2, bars.Count); // a plain strum does not join an arpeggio bar
@@ -220,7 +221,7 @@ public sealed class ChordHandShapePlannerTests
         var chord = Chord(0, 2, G5);
         level.Chords.Add(chord);
 
-        _ = ArrangementHandShapeGenerator.Plan(arr);
+        _ = ArrangementHandShapeGenerator.Plan(FixedChordNamingPolicy.Default, arr);
 
         Assert.Empty(level.HandShapes);
         Assert.Empty(arr.ChordTemplates);

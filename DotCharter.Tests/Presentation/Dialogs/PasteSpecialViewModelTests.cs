@@ -1,3 +1,4 @@
+using DotCharter.Presentation;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Services.Editing;
@@ -12,11 +13,11 @@ namespace DotCharter.Tests.Presentation.Dialogs;
 public sealed class PasteSpecialViewModelTests
 {
     private static (PasteSpecialViewModel Vm, RecordingProxy Editing, ChartEditHarness H) Open(
-        DialogMemory? memory = null, ChartEditHarness? harness = null)
+        DialogMemory? memory = null, ChartEditHarness? harness = null, TimelineViewState? view = null)
     {
         var h = harness ?? new ChartEditHarness();
         var (editing, recorder) = RecordingProxy.Create<IGlobalEditingCoordinator>();
-        return (new PasteSpecialViewModel(editing, h.Transport, h.State, memory ?? new DialogMemory(), new FakeAppLogger()),
+        return (new PasteSpecialViewModel(editing, h.Transport, h.State, view ?? new TimelineViewState(), memory ?? new DialogMemory(), new FakeAppLogger()),
             recorder, h);
     }
 
@@ -50,9 +51,9 @@ public sealed class PasteSpecialViewModelTests
     [Fact]
     public void At_the_mouse_it_pastes_where_the_pointer_last_was()
     {
-        var (vm, editing, h) = Open();
+        var view = new TimelineViewState { LastPointerTimeMs = 250 };
+        var (vm, editing, h) = Open(view: view);
         h.State.CurrentTimeMs = 1500;
-        h.State.LastPointerTimeMs = 250;
         vm.UseMousePosition = true;
 
         vm.ApplyCommand.Execute(null);

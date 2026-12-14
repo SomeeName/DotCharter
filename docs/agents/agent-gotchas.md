@@ -12,7 +12,10 @@ Moved verbatim from the root `AGENTS.md` (which keeps a one-line pointer). Read 
   config beside the install is ignored: seed `<root>\Roaming\DotCharter\appconfig.json`
   when the launch needs settings. The log says `Data root override: …` when it
   is active. `Infrastructure/UserDataFolderLintTests` fails a direct
-  `GetFolderPath` of either folder anywhere else.
+  `GetFolderPath` of either folder anywhere else. The TEST process does the same
+  for itself at start and throws on any path in the real folders (#1196,
+  `DotCharter.Tests/AGENTS.md` § Conventions), so a test can neither read nor
+  write the user's config, logs or caches.
 - **A scripted launch of the app goes on a hidden desktop** —
   `Start-HiddenDesktopProcess` from `tools/release/HiddenDesktop.psm1`, never
   `Start-Process`: a minimised launch still takes the foreground about one time

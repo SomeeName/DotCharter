@@ -6,7 +6,7 @@
              x:Class="DotCharter.UI.Views.Editor.Inspector.SoundChordAllStringsView"
              x:DataType="viewModels:InspectorViewModel">
     <!-- The Technique page of a chord, its CHORD TECHNIQUES card (#953): the note's technique rows (mute, legato,
-         harmonics and pop/slap as none-first segmented choices, Accent and Tremolo) on EVERY string of every chord the
+         harmonics, pop/slap and the slide-in as none-first segmented choices, Accent and Tremolo) on EVERY string of every chord the
          "Apply to" ladder reaches, inside the string-edit mask, in one stage (one undo step). A row with no option lit
          is mixed: the strings differ. The Strings card keeps the per-string rows for the odd string. -->
     <StackPanel Spacing="{StaticResource SpaceXs}">
@@ -16,7 +16,7 @@
                    FontSize="{StaticResource FireSizeXs}" Foreground="{DynamicResource FireTextMuted}" />
         <StackPanel x:Name="ChordAllTechniqueGroup" Spacing="{StaticResource SpaceXs}"
                     IsEnabled="{Binding Staged.ChordTechnique.CanEditAllStrings}">
-            <Grid x:Name="ChordAllTechniqueRows" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto"
+            <Grid x:Name="ChordAllTechniqueRows" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
                   ColumnSpacing="{StaticResource SpaceSm}" RowSpacing="{StaticResource SpaceXs}">
                 <TextBlock Grid.Row="0" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowLabel" VerticalAlignment="Center"
                            Text="{localization:Loc Inspector_Mute}" />
@@ -117,6 +117,29 @@
                         <PathIcon Data="{DynamicResource IconTechSlap}" />
                     </ToggleButton>
                 </WrapPanel>
+                <TextBlock Grid.Row="4" Theme="{StaticResource ColumnFlowText}" Classes="ColumnFlowLabel" VerticalAlignment="Center"
+                           Text="{localization:Loc Inspector_SlideIn}" />
+                <WrapPanel Grid.Row="4" Grid.Column="1" x:Name="ChordAllSlideInRow" Orientation="Horizontal" LineSpacing="{StaticResource SpaceXxs}">
+                    <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg" Content="—"
+                                  AutomationProperties.Name="{localization:Loc Inspector_None}"
+                                  ToolTip.Tip="{localization:Loc Inspector_None}"
+                                  IsChecked="{Binding Staged.ChordTechnique.AllSlideIn, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=0, Mode=OneWay}"
+                                  Command="{Binding Staged.ChordTechnique.SetAllSlideInCommand}" CommandParameter="0" />
+                    <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg"
+                                  AutomationProperties.Name="{localization:Loc Technique_SlideIn_Below}"
+                                  ToolTip.Tip="{localization:Loc Technique_SlideIn_Below}"
+                                  IsChecked="{Binding Staged.ChordTechnique.AllSlideIn, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=1, Mode=OneWay}"
+                                  Command="{Binding Staged.ChordTechnique.SetAllSlideInCommand}" CommandParameter="1">
+                        <PathIcon Data="{DynamicResource IconTechSlideUp}" />
+                    </ToggleButton>
+                    <ToggleButton Theme="{StaticResource FireSegToggle}" Classes="Seg"
+                                  AutomationProperties.Name="{localization:Loc Technique_SlideIn_Above}"
+                                  ToolTip.Tip="{localization:Loc Technique_SlideIn_Above}"
+                                  IsChecked="{Binding Staged.ChordTechnique.AllSlideIn, Converter={x:Static conv:IntEqualsConverter.Instance}, ConverterParameter=2, Mode=OneWay}"
+                                  Command="{Binding Staged.ChordTechnique.SetAllSlideInCommand}" CommandParameter="2">
+                        <PathIcon Data="{DynamicResource IconTechSlideDown}" />
+                    </ToggleButton>
+                </WrapPanel>
             </Grid>
             <UniformGrid Columns="2" ColumnSpacing="{StaticResource SpaceXs}">
                 <ToggleButton x:Name="ChordAccentChip" Theme="{StaticResource ColumnFlowToggle}" Classes="ColumnFlowToggle"
@@ -124,12 +147,23 @@
                               IsChecked="{Binding Staged.ChordTechnique.Accent}"
                               AutomationProperties.Name="{localization:Loc Inspector_Accent}"
                               ToolTip.Tip="{localization:Loc Inspector_Chord_AccentTip}" />
+                <ToggleButton x:Name="ChordStaccatoChip" Theme="{StaticResource ColumnFlowToggle}" Classes="ColumnFlowToggle"
+                              HorizontalAlignment="Stretch" Content="{localization:Loc Inspector_Staccato}"
+                              IsChecked="{Binding Staged.ChordTechnique.Staccato}"
+                              AutomationProperties.Name="{localization:Loc Inspector_Staccato}"
+                              ToolTip.Tip="{localization:Loc Inspector_Chord_StaccatoTip}" />
                 <ToggleButton x:Name="ChordAllTremoloToggle" Theme="{StaticResource ColumnFlowToggle}" Classes="ColumnFlowToggle"
                               HorizontalAlignment="Stretch" Content="{localization:Loc Inspector_Tremolo}"
                               IsChecked="{Binding Staged.ChordTechnique.AllTremolo, Mode=OneWay}"
                               Command="{Binding Staged.ChordTechnique.ToggleAllTremoloCommand}"
                               AutomationProperties.Name="{localization:Loc Inspector_Tremolo}"
                               ToolTip.Tip="{localization:Loc Inspector_TremoloTip}" />
+                <ToggleButton x:Name="ChordAllPickScrapeToggle" Theme="{StaticResource ColumnFlowToggle}" Classes="ColumnFlowToggle"
+                              HorizontalAlignment="Stretch" Content="{localization:Loc Inspector_PickScrape}"
+                              IsChecked="{Binding Staged.ChordTechnique.AllPickScrape, Mode=OneWay}"
+                              Command="{Binding Staged.ChordTechnique.ToggleAllPickScrapeCommand}"
+                              AutomationProperties.Name="{localization:Loc Inspector_PickScrape}"
+                              ToolTip.Tip="{localization:Loc Inspector_Chord_PickScrapeTip}" />
             </UniformGrid>
         </StackPanel>
     </StackPanel>

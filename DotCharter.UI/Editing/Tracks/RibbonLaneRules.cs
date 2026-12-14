@@ -69,8 +69,8 @@ public static class RibbonLaneRules
     public static RibbonLayout Compose(RibbonVisibility visibility, RibbonContent content, bool isStacked = false)
     {
         var lanes = Visible(visibility.Lanes(), visibility.AutoHideEmpty, content, visibility.ForcedLanes());
-        if (isStacked) lanes &= ~(RibbonLanes.Lyrics | RibbonLanes.Showlights);
-        return new RibbonLayout(lanes, visibility.Density());
+        if (isStacked) lanes &= ~(RibbonLanes.Lyrics | RibbonLanes.Showlights | RibbonLanes.Tempo | RibbonLanes.TempoOpen | RibbonLanes.StemPitch);
+        return new RibbonLayout(lanes, visibility.Density(), (float)visibility.StemPitchHeight);
     }
 
     /// <summary>Why <paramref name="lane" /> has no row (or <see cref="RibbonLaneHiddenReason.Shown" />).</summary>

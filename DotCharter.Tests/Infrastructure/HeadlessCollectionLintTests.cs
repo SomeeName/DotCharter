@@ -100,7 +100,7 @@ public sealed class HeadlessCollectionLintTests
         var usingClasses = new HashSet<string>(StringComparer.Ordinal);
         var scanned = 0;
 
-        foreach (var file in Directory.EnumerateFiles(testRoot, "*.cs", SearchOption.AllDirectories))
+        foreach (var file in RepoSnapshot.EnumerateFiles(testRoot, "*.cs", SearchOption.AllDirectories))
         {
             if (file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") ||
                 file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
@@ -114,7 +114,7 @@ public sealed class HeadlessCollectionLintTests
             if (name is "HeadlessCollectionLintTests.cs" or "HeadlessAppFixture.cs") continue;
 
             scanned++;
-            var code = SourceText.StripComments(File.ReadAllText(file));
+            var code = SourceText.StripComments(RepoSnapshot.ReadAllText(file));
             if (!SessionUse.IsMatch(code)) continue;
 
             foreach (Match m in ClassDeclaration.Matches(code))

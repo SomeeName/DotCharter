@@ -86,6 +86,7 @@ public class InspectorIssueFieldMapTests
     [InlineData(ArrangementIssueType.NoteWithoutAnchor, InspectorField.Anchor)]
     [InlineData(ArrangementIssueType.OverlappingHandShapes, InspectorField.Span)]
     [InlineData(ArrangementIssueType.NoteAfterSongEnd, InspectorField.Position)]
+    [InlineData(ArrangementIssueType.HeldGripWithoutHandShape, InspectorField.Card)]
     public void WorkedEntriesLandWhereTheDesignSaysTheyDo(
         ArrangementIssueType type, InspectorField expected) =>
         Assert.Equal(expected, InspectorIssueFieldMap.Map(type));

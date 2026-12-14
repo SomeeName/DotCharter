@@ -73,6 +73,11 @@ internal sealed class TonelabGameMock : IDisposable
 
     public float Gain { get; set; } = 0.5f;
 
+    /// <summary>The <c>tone state</c> reply for the last applied key: active by default; a game that never builds it answers pending.</summary>
+    public Func<string, string> ToneStateReply { get; set; } = key => "ok active " + key;
+
+    private volatile string _lastKey = "";
+
     public int DelaySamples { get; set; } = 3;
 
     public TonelabSharedMemoryMock CreateAudio(int blockFrames = 128, int ringBlocks = 32) =>
@@ -155,8 +160,11 @@ internal sealed class TonelabGameMock : IDisposable
                     if (UnknownGear.Contains(key)) return "err unknown-gear " + key;
                 }
 
-                return "ok applied " + doc.RootElement.GetProperty("Key").GetString();
+                _lastKey = doc.RootElement.GetProperty("Key").GetString() ?? "";
+                return "ok applied " + _lastKey;
             }
+            case ["tone", "state"]:
+                return ToneStateReply(_lastKey);
             case ["tone", "knob", _, _, _]:
                 return "ok";
             case ["tone", "dump", ..]:

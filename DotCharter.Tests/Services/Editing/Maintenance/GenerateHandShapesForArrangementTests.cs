@@ -1,3 +1,5 @@
+using DotCharter.Presentation;
+using DotCharter.Services.Editing;
 using DotCharter.Services.Editing.Fixing;
 using DotCharter.Services.Editing.Validation.Rules;
 using DotCharter.Tests.Services.Editing.HandShapes;
@@ -6,7 +8,7 @@ namespace DotCharter.Tests.Services.Editing.Maintenance;
 
 /// <summary>
 ///     Tools ▸ Hand shapes ▸ Generate hand shapes (arrangement) (#478) and the D11
-///     auto-fix (#479) through the real <c>ChartMaintenanceService</c> and history: the
+///     auto-fix (#479) through the real <c>TestMaintenance</c> and history: the
 ///     bars on every level, the templates they mint and the sentinel chords' repoints
 ///     are ONE undo node (the <c>HandShapeTemplateMintTests</c> rule).
 /// </summary>
@@ -55,24 +57,24 @@ public sealed class GenerateHandShapesForArrangementTests
         var authored = arrangement.Levels[0].HandShapes[0];
         Assert.Equal(4, Findings(arrangement)); // beats 0 (level 1 only), 1, 4 and 8
 
-        h.Maintenance.GenerateHandShapesForArrangement();
+        var result = h.Maintenance.GenerateHandShapesForArrangement();
 
         Assert.Equal(0, Findings(arrangement));
         Assert.Equal(3, arrangement.Levels[0].HandShapes.Count); // authored + G5 at 4 + A5 at 8
         Assert.Same(authored, arrangement.Levels[0].HandShapes[0]);
         Assert.Equal(new FractionalPosition(1), authored.EndPosition);
         Assert.Single(arrangement.Levels[1].HandShapes); // the strum pair shares one bar
-        // G5 minted once for both levels, A5, and the blank-name G5 twin the strum pair's second chord plays
-        // ("name only the first chord of a hand shape", on by default): one extra template, undone with the rest.
-        Assert.Equal(3, arrangement.ChordTemplates.Count);
-        Assert.Single(arrangement.ChordTemplates, t => string.IsNullOrEmpty(t.Name));
+        // G5 minted once for both levels and A5; the strum pair's second chord keeps G5, so it can ship as a repeat.
+        Assert.Equal(2, arrangement.ChordTemplates.Count);
+        Assert.DoesNotContain(arrangement.ChordTemplates, t => string.IsNullOrEmpty(t.Name));
         // Every chord a new bar holds now names its template; the one under the
         // authored bar was not this verb's to touch.
         var underAuthored = arrangement.Levels[0].Chords[0];
         Assert.Equal(-1, underAuthored.TemplateId);
         Assert.All(arrangement.Levels.SelectMany(l => l.Chords).Where(c => c != underAuthored),
             c => Assert.Contains(arrangement.ChordTemplates, t => t.Id == c.TemplateId));
-        Assert.Equal("Added 3 hand shapes over 4 chords.", h.State.MainDisplayMessage);
+        Assert.Equal("Added 3 hand shapes over 4 chords.", CommandResultText.Format(result, FakeLocalization.English()));
+        Assert.True(result.Succeeded);
 
         h.History.Undo();
 
@@ -91,10 +93,11 @@ public sealed class GenerateHandShapesForArrangementTests
         h.Maintenance.GenerateHandShapesForArrangement();
         var shapes = h.State.ActiveArrangement!.Levels.Sum(l => l.HandShapes.Count);
 
-        h.Maintenance.GenerateHandShapesForArrangement();
+        var result = h.Maintenance.GenerateHandShapesForArrangement();
 
         Assert.Equal(shapes, h.State.ActiveArrangement!.Levels.Sum(l => l.HandShapes.Count));
-        Assert.Equal("Every chord is already inside a hand shape.", h.State.MainDisplayMessage);
+        Assert.Equal("Every chord is already inside a hand shape.", CommandResultText.Format(result, FakeLocalization.English()));
+        Assert.Equal(CommandOutcome.NothingToDo, result.Outcome);
         h.History.Undo();
         Assert.False(h.History.CanUndo); // the no-op pushed no node
     }
@@ -102,7 +105,7 @@ public sealed class GenerateHandShapesForArrangementTests
     [Fact]
     public void AutoFix_CoversTheChords_AndOneUndoRestoresTheOriginal()
     {
-        var h = Seeded(new ArrangementAutoFixService());
+        var h = Seeded(new ArrangementAutoFixService(TestChordNaming.Policy));
         Assert.Equal(4, Findings(h.State.ActiveArrangement!));
 
         h.Maintenance.AutoFixChart();

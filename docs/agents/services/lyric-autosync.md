@@ -19,7 +19,7 @@ Stem time-base consumers checked for #619:
 | Guitar roles | No | `Audio/StemSeparation/StemFolderProbe.cs` supplies the declared, resolved guitar path; `GuitarRoleStemService` derives from that file and keys its sidecar by its content. |
 | Tone match | No | `Ai/Match/StemIsolator.cs` signs the input song and checks its content-keyed cache, rather than looking for a sibling guitar file. |
 | Tone sections (proposal and matching) | No | `Ai/Match/Sections/ToneSectionProposer.cs` and `ToneSetMatcher.cs` use that same isolator for the requested song and time window. |
-| Live note detection | No | `DotCharter.UI/ViewModels/Editor/LivePlayViewModel.Tick.cs` reads live input capture, never song stems (`LiveDetectionAudioSourceTests`). |
+| Live note detection | No | `DotCharter.Services/Audio/LivePlay/LivePlayTickWorker.cs` reads live input capture, never song stems (`LiveDetectionAudioSourceTests`). |
 
 - `Audio/Lyrics/` — **lyric auto-sync**: paste a song's lyrics, get every
   syllable timed. `LyricAcousticModel` (ONNX wav2vec2 CTC) +
@@ -290,6 +290,21 @@ git-ignored local Jamendo onset probe (not committed) in the test project (build
 with `IncludeLocalOnlyHarnesses=true`, set `DOTCHARTER_LYRIC_JAMENDO` to a corpus
 in `LyricProbeCorpus` form and `DOTCHARTER_LYRIC_CORPUS` to the romaji one); it
 fails under English 82% or 0.5 points under any other "before" value.
+
+**Re-measured 2026-12-09 (#1465): these numbers hold only for that run's corpus
+and probe.** JamendoLyrics was downloaded again (same dataset revision, same
+21,580 words), its vocal stems separated again, and the probe rewritten: it now
+writes one CSV row per aligned syllable (romaji: 2,036 syllables, not 945 words)
+and has no pass/fail floor. Run on that same data, the commit that shipped the
+table above and current main agree, so English did not regress; the 84.8% was
+measured on stems and a probe that no longer exist:
+
+| within 100 ms (same corpus, stems, models, probe) | en | fr | de | es | romaji (2,036 syllables) |
+|---|---:|---:|---:|---:|---:|
+| fcfb85d79 (the "after" row above) | 78.6% | 88.2% | 93.9% | 93.0% | 93.2% |
+| main @ f22a2ee8e | 79.3 | 89.6 | 93.8 | 94.0 | 93.2 |
+
+Compare later changes against the main row, not against the table above.
 
 **Model trials (#870, measured 2026-11-22): nothing beat the shipped aligner, so
 nothing ships.** Same corpora and seam as above (vocal stem, word onsets, raw

@@ -1,3 +1,5 @@
+using DotCharter.Services.Parsing.GuitarPro;
+
 namespace DotCharter.Services.Editing.Validation.Rules;
 
 /// <summary>
@@ -54,8 +56,12 @@ public sealed class CapoAnchorRangeRule : IArrangementRule
                         "Validation_NoteFretBelowCapo_SlideTarget", args: [noteTarget, capo]));
                 }
 
-                CheckAnchorCoverage(context, level, note.Position, note.Fret, note.Hopo == HopoType.Tap,
-                    timeMs, capo, issues, note: note);
+                // A pick scrape is written as a tap but is no fretted note at all: the hand position does not frame it.
+                if (!GpPickScrape.IsScrape(note))
+                {
+                    CheckAnchorCoverage(context, level, note.Position, note.Fret, RocksmithMarks.Hopo(note) == HopoType.Tap,
+                        timeMs, capo, issues, note: note);
+                }
             }
 
             foreach (var chord in level.Chords)
@@ -89,13 +95,15 @@ public sealed class CapoAnchorRangeRule : IArrangementRule
         double timeMs, int capo, ICollection<ArrangementIssue> issues,
         GuitarNote? note = null, Chord? chord = null, int? stringIndex = null)
     {
-        // Open strings and taps are anchor-independent (EOF: tap notes never
-        // require an anchor; Log Charter only ranges frets above the capo).
-        if (fret <= Math.Max(capo, 0) || isTap) return;
+        // Open strings are anchor-independent (Log Charter only ranges frets above the capo). A tap needs no
+        // anchor of its own (EOF), but the hand position in force still frames it on screen, so a tap past its
+        // span is L05 like any fretted note.
+        if (fret <= Math.Max(capo, 0)) return;
 
         var anchor = context.ActiveAnchor(level, position);
         if (anchor == null)
         {
+            if (isTap) return;
             issues.Add(ArrangementIssues.Make(ArrangementIssueType.NoteWithoutAnchor,
                 "Validation_NoteWithoutAnchor",
                 timeMs, note: note, chord: chord, stringIndex: stringIndex ?? note?.StringIndex));
@@ -105,7 +113,7 @@ public sealed class CapoAnchorRangeRule : IArrangementRule
         if (fret < anchor.Fret || fret > TopFret(anchor.Fret, anchor.Width))
         {
             issues.Add(ArrangementIssues.Make(ArrangementIssueType.NoteOutsideAnchorRange,
-                "Validation_NoteOutsideAnchorRange",
+                isTap ? "Validation_TapOutsideAnchorRange" : "Validation_NoteOutsideAnchorRange",
                 timeMs, note: note, chord: chord, anchor: anchor,
                 stringIndex: stringIndex ?? note?.StringIndex,
                 args: [fret, anchor.Fret, TopFret(anchor.Fret, anchor.Width)]));

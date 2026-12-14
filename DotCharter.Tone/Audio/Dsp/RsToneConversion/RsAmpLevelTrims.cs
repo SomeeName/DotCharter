@@ -1,14 +1,14 @@
 // RsAmpLevelTrims: the measured level trim of each Rocksmith amp's own chain (rsamp), by gear key — our measurement, not game data.
 namespace DotCharter.Tone.Audio.Dsp.RsToneConversion;
 
-/// <summary>The trailing gain's per-amp trim for <c>rsamp</c> (<see cref="RsToneConverter.TrailingGainDb" />).</summary>
+/// <summary>The trailing gain's per-amp trim for <c>rsamp</c> (<see cref="RsAmpMapper.TrailingGainDb" />).</summary>
 internal static class RsAmpLevelTrims
 {
     /// <summary>
     ///     Per-<c>rsamp</c>-amp level trim (dB), by gear key — not by model index,
     ///     because the rows come from the player's install. The loudness walker treats every amp
     ///     alike; the game's chains differ by tens of dB at equal knob positions.
-    ///     MEASURED, like <see cref="RsToneConverter.AmpVoicingTrimDb" />: -12 dBFS minus the
+    ///     MEASURED, like <see cref="RsAmpMapper.AmpVoicingTrimDb" />: -12 dBFS minus the
     ///     model's mean rendered peak through the walker-normalised chain with
     ///     every knob at 20 % and then 80 % of its travel, through a 4x12 (guitar
     ///     amps) or an 8x10 (bass heads, DI preamps) and its mic layer, over the harness's

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dlgv="clr-namespace:DotCharter.UI.Views.Dialogs;assembly=DotCharter"
              xmlns:contracts="using:DotCharter.Presentation.Contracts.Dialogs"
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
              x:Class="DotCharter.UI.Views.Dialogs.GpImportDialogView"
@@ -21,7 +22,8 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto">
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid RowDefinitions="Auto,Auto,*,Auto">
 
                     <!-- Mode. Stacked rather than three-across: the labels are
                          full sentences and a 3-column UniformGrid wrapped every
@@ -38,7 +40,7 @@
                                  Special's identical mode picker already does
                                  this — same shape, same mark. -->
                             <StackPanel Spacing="{DynamicResource SpaceMd}">
-                                <RadioButton GroupName="GpImportMode"
+                                <RadioButton GroupName="GpImportMode" dlgv:FocusOnOpen.IsTarget="True"
                                              IsChecked="{Binding IsAddNewMode, Mode=TwoWay}">
                                     <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel"
                                                Text="{localization:Loc Dialog_GpImport_Mode_AddNew}" />
@@ -52,6 +54,16 @@
                                              IsChecked="{Binding IsDiffCompareMode, Mode=TwoWay}">
                                     <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel"
                                                Text="{localization:Loc Dialog_GpImport_Mode_DiffCompare}" />
+                                </RadioButton>
+                                <RadioButton x:Name="ReplaceMeasuresMode" GroupName="GpImportMode"
+                                             IsChecked="{Binding IsReplaceMeasuresMode, Mode=TwoWay}">
+                                    <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel"
+                                               Text="{localization:Loc Dialog_GpImport_Mode_ReplaceMeasures}" />
+                                </RadioButton>
+                                <RadioButton x:Name="ReplaceNotesMode" GroupName="GpImportMode"
+                                             IsChecked="{Binding IsReplaceNotesMode, Mode=TwoWay}">
+                                    <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel"
+                                               Text="{localization:Loc Dialog_GpImport_Mode_ReplaceNotes}" />
                                 </RadioButton>
                             </StackPanel>
                         </Border>
@@ -74,6 +86,70 @@
                             <CheckBox x:Name="ReplaceTempoMapCheck" VerticalAlignment="Center" Grid.Column="1"
                                       IsChecked="{Binding ReplaceTempoMap, Mode=TwoWay}" IsEnabled="{Binding !IsTempoMapLocked}"
                                       AutomationProperties.Name="{localization:Loc Dialog_GpImport_ReplaceTempoMap}" />
+                        </Grid>
+
+                        <!-- Add-new: each track's sound switches become tone changes. -->
+                        <Grid x:Name="ToneChangesRow" Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow Sub" ColumnDefinitions="*,Auto"
+                              ColumnSpacing="12" IsVisible="{Binding ShowsTempoMapChoice}">
+                            <StackPanel VerticalAlignment="Center" Grid.Column="0">
+                                <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" TextWrapping="Wrap"
+                                           Text="{localization:Loc Dialog_GpImport_ToneChanges}" />
+                                <TextBlock Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" TextWrapping="Wrap"
+                                           Text="{localization:Loc Dialog_GpImport_ToneChanges_Desc}" />
+                            </StackPanel>
+                            <CheckBox x:Name="ImportToneChangesCheck" VerticalAlignment="Center" Grid.Column="1"
+                                      IsChecked="{Binding ImportToneChanges, Mode=TwoWay}"
+                                      AutomationProperties.Name="{localization:Loc Dialog_GpImport_ToneChanges}" />
+                        </Grid>
+
+                        <!-- Add-new and replace-notes: keep a copy of the file with the project. -->
+                        <Grid x:Name="KeepTabCopyRow" Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow Sub" ColumnDefinitions="*,Auto"
+                              ColumnSpacing="12" IsVisible="{Binding ShowsKeepTabCopy}">
+                            <StackPanel VerticalAlignment="Center" Grid.Column="0">
+                                <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" TextWrapping="Wrap"
+                                           Text="{localization:Loc Dialog_GpImport_KeepTabCopy}" />
+                                <TextBlock Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" TextWrapping="Wrap"
+                                           Text="{localization:Loc Dialog_GpImport_KeepTabCopy_Desc}" />
+                                <TextBlock x:Name="KeepTabCopyNote" Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" TextWrapping="Wrap"
+                                           IsVisible="{Binding HasTabCopyNote}" Text="{Binding TabCopyNote}" />
+                            </StackPanel>
+                            <CheckBox x:Name="KeepTabCopyCheck" VerticalAlignment="Center" Grid.Column="1"
+                                      IsChecked="{Binding KeepTabCopy, Mode=TwoWay}"
+                                      AutomationProperties.Name="{localization:Loc Dialog_GpImport_KeepTabCopy}" />
+                        </Grid>
+
+                        <!-- Replace-notes: one track's notes go into the arrangement picked
+                             here; its sections, phrases, tones and markers over unchanged notes stay. -->
+                        <Grid x:Name="ReplaceNotesRow" Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow Sub"
+                              ColumnDefinitions="*,240" ColumnSpacing="12" IsVisible="{Binding ShowsReplaceNotesTarget}">
+                            <StackPanel VerticalAlignment="Center" Grid.Column="0">
+                                <TextBlock Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" TextWrapping="Wrap"
+                                           Text="{localization:Loc Dialog_GpImport_ReplaceNotesTarget}" />
+                                <TextBlock Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" TextWrapping="Wrap"
+                                           Text="{localization:Loc Dialog_GpImport_ReplaceNotes_Desc}" />
+                            </StackPanel>
+                            <ComboBox x:Name="ReplaceNotesTargetPicker" Grid.Column="1" VerticalAlignment="Center"
+                                      HorizontalAlignment="Stretch" ItemsSource="{Binding ArrangementNames}"
+                                      SelectedIndex="{Binding ReplaceNotesTargetIndex, Mode=TwoWay}"
+                                      AutomationProperties.Name="{localization:Loc Dialog_GpImport_ReplaceNotesTarget}" />
+                        </Grid>
+
+                        <!-- Replace-measures: bar N of the tab goes onto measure N of the
+                             chart, so the range is the chart's measure numbers. -->
+                        <Grid x:Name="MeasureRangeRow" Theme="{DynamicResource DlgRowGrid}" Classes="DlgRow Sub"
+                              ColumnDefinitions="*,Auto,110,Auto,110" ColumnSpacing="8" IsVisible="{Binding ShowsMeasureRange}">
+                            <TextBlock Grid.Column="0" Theme="{DynamicResource DlgDescText}" Classes="DlgDesc" TextWrapping="Wrap"
+                                       VerticalAlignment="Center" Text="{localization:Loc Dialog_GpImport_Range_Desc}" />
+                            <TextBlock Grid.Column="1" Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" VerticalAlignment="Center"
+                                       Text="{localization:Loc Dialog_GpImport_RangeFrom}" />
+                            <NumericUpDown x:Name="RangeFromInput" Grid.Column="2" VerticalAlignment="Center" Value="{Binding RangeFrom}"
+                                           Minimum="1" Increment="1" FormatString="0"
+                                           AutomationProperties.Name="{localization:Loc Dialog_GpImport_RangeFrom}" />
+                            <TextBlock Grid.Column="3" Theme="{DynamicResource DlgLabelText}" Classes="DlgLabel" VerticalAlignment="Center"
+                                       Text="{localization:Loc Dialog_GpImport_RangeTo}" />
+                            <NumericUpDown x:Name="RangeToInput" Grid.Column="4" VerticalAlignment="Center" Value="{Binding RangeTo}"
+                                           Minimum="1" Increment="1" FormatString="0"
+                                           AutomationProperties.Name="{localization:Loc Dialog_GpImport_RangeTo}" />
                         </Grid>
                     </StackPanel>
 
@@ -106,29 +182,26 @@
                                         IsVisible="{Binding !HasTracks}">
                                     <TextBlock Text="{localization:Loc Dialog_Tracks_None}" />
                                 </Border>
-                                <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto" AllowAutoHide="False"
-                                              HorizontalScrollBarVisibility="Disabled">
-                                    <ItemsControl ItemsSource="{Binding Tracks}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="contracts:IGpTrackRow">
-                                                <Border Theme="{DynamicResource DlgListRowBorder}" Classes="DlgListRow">
-                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                                        <CheckBox Grid.Column="0" Content="{Binding Name}"
-                                                                  AutomationProperties.Name="{Binding Name}"
-                                                                  IsChecked="{Binding IsSelected}"
-                                                                  VerticalAlignment="Center" />
-                                                        <ComboBox Grid.Column="1"
-                                                                  ItemsSource="{Binding Targets}"
-                                                                  AutomationProperties.Name="{localization:Loc Dialog_GpImport_TargetArrangement}"
-                                                                  SelectedIndex="{Binding TargetIndex}"
-                                                                  IsVisible="{Binding $parent[ItemsControl].((contracts:IGpImportScreen)DataContext).RequiresTargetSelection, FallbackValue=False}"
-                                                                  MinWidth="200" VerticalAlignment="Center" />
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
+                                <ItemsControl ItemsSource="{Binding Tracks}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="contracts:IGpTrackRow">
+                                            <Border Theme="{DynamicResource DlgListRowBorder}" Classes="DlgListRow" Padding="12,0">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                    <CheckBox Grid.Column="0" Content="{Binding Name}"
+                                                              AutomationProperties.Name="{Binding Name}"
+                                                              IsChecked="{Binding IsSelected}"
+                                                              VerticalAlignment="Center" />
+                                                    <ComboBox Grid.Column="1"
+                                                              ItemsSource="{Binding Targets}"
+                                                              AutomationProperties.Name="{localization:Loc Dialog_GpImport_TargetArrangement}"
+                                                              SelectedIndex="{Binding TargetIndex}"
+                                                              IsVisible="{Binding $parent[ItemsControl].((contracts:IGpImportScreen)DataContext).RequiresTargetSelection, FallbackValue=False}"
+                                                              MinWidth="200" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </Panel>
                         </Border>
                     </Grid>
@@ -148,6 +221,7 @@
                         </Border>
                     </StackPanel>
                 </Grid>
+                </ScrollViewer>
 
                 <Border Theme="{DynamicResource DialogFooterBorder}" Grid.Row="2" Classes="DialogFooter">
                     <StackPanel Theme="{DynamicResource DlgActionsPanel}" Classes="DlgActions">

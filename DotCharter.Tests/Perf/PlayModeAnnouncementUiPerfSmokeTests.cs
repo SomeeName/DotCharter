@@ -10,6 +10,7 @@ using DotCharter.Services.Gameplay.Stats;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.Views.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf;
 
@@ -41,7 +42,7 @@ public sealed class PlayModeAnnouncementUiPerfSmokeTests : IDisposable
                 return region.Text ?? "";
             }
 
-            vm.FlowSongTitle = "Sweet Child";
+            vm.GetReady.FlowSongTitle = "Sweet Child";
             Assert.Equal("", region.Text ?? "");
             Assert.Equal(LocalizedText.Of("PlayMode_Announce_Countdown"), Say(PlayModeScreen.Countdown));
             Assert.Equal(string.Format(LocalizedText.Of("PlayMode_Announce_Playing"), "Sweet Child"), Say(PlayModeScreen.Playing));

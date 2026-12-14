@@ -466,6 +466,9 @@ public static class ChartDiffEngine
         if (a.Sustain != b.Sustain) changed.Add("Sustain");
         AppendSoundTechniqueDiffs(changed, a, b, a.Position, b.Position, tolerance);
         if (a.Accent != b.Accent) changed.Add("Accent");
+        if (a.SlideIn != b.SlideIn || a.SlideInFret != b.SlideInFret) changed.Add("SlideIn");
+        if (a.Staccato != b.Staccato) changed.Add("Staccato");
+        if (a.LeftHandTap != b.LeftHandTap) changed.Add("LeftHandTap");
         if (a.Ignore != b.Ignore) changed.Add("Ignore");
         if (a.PassOtherNotes != b.PassOtherNotes) changed.Add("PassOtherNotes");
         if (a.LeftHandFinger != b.LeftHandFinger) changed.Add("LeftHandFinger");
@@ -481,6 +484,7 @@ public static class ChartDiffEngine
         if (a.Position != b.Position) changed.Add("Position");
         if (!templatesEqual) changed.Add("Template");
         if (a.Accent != b.Accent) changed.Add("Accent");
+        if (a.Staccato != b.Staccato) changed.Add("Staccato");
         if (a.Ignore != b.Ignore) changed.Add("Ignore");
         if (a.SplitIntoNotes != b.SplitIntoNotes) changed.Add("SplitIntoNotes");
         if (a.ForceNoNotes != b.ForceNoNotes) changed.Add("ForceNoNotes");
@@ -526,6 +530,9 @@ public static class ChartDiffEngine
         FractionalPosition oldAnchor, FractionalPosition newAnchor, FractionalPosition tolerance)
     {
         if (a.Accent != b.Accent && !changed.Contains("Accent")) changed.Add("Accent");
+        if (a.Staccato != b.Staccato && !changed.Contains("Staccato")) changed.Add("Staccato");
+        if ((a.SlideIn != b.SlideIn || a.SlideInFret != b.SlideInFret) && !changed.Contains("SlideIn")) changed.Add("SlideIn");
+        if (a.LeftHandTap != b.LeftHandTap && !changed.Contains("LeftHandTap")) changed.Add("LeftHandTap");
         if (a.Ignore != b.Ignore && !changed.Contains("Ignore")) changed.Add("Ignore");
         if (a.Sustain != b.Sustain && !changed.Contains("Sustain")) changed.Add("Sustain");
         if (a.ExplicitSustain != b.ExplicitSustain && !changed.Contains("ExplicitSustain")) changed.Add("ExplicitSustain");
@@ -544,6 +551,7 @@ public static class ChartDiffEngine
         Add(a.LinkNext != b.LinkNext, "LinkNext");
         Add(a.SlideTo != b.SlideTo || a.UnpitchedSlide != b.UnpitchedSlide, "Slide");
         Add(a.BassPicking != b.BassPicking, "BassPicking");
+        Add(a.PickScrape != b.PickScrape, "PickScrape");
         Add(!BendsEqual(a.BendValues, b.BendValues, oldAnchor, newAnchor, tolerance), "Bends");
         return;
 

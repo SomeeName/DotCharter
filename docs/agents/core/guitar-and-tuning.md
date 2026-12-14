@@ -73,7 +73,7 @@ take bounded work and retain the correct pitch class.
   `fretHandMutes` are really derived (EOF hardcodes both to 0), and `dropDPower`
   is a per-chord flat-shape test rather than a whole-track tuning AND.
 - **PHRASES LIVE IN TWO STORES AND BOTH CAN BE LIVE AT ONCE — always read them
-  through `Utilities/PhraseMarkers`.** The timeline and song-overview editors
+  through `Timing/PhraseMarkers`.** The timeline and song-overview editors
   author a phrase as `EventPoint.Phrase` (the EOF-style text marker `.rscp`
   keeps); the RS-XML and psarc readers fill `Arrangement.Phrases` +
   `Arrangement.PhraseIterations` (the `<phraseIterations>` element). Open an
@@ -144,7 +144,7 @@ take bounded work and retain the correct pitch class.
   (a real `.rscp` round trip of a 6-string Eb lead + 4-string drop-D bass, plus a
   source lint over Core/Services/UI/Rendering/Analysis).
 - **The arrangement states it twice IN TURN, and everything that WRITES one goes
-  through `Utilities/TuningOffsetResolution`.** `Arrangement.Tuning` holds note LETTERS
+  through `Fretboard/TuningOffsetResolution`.** `Arrangement.Tuning` holds note LETTERS
   (what the editor shows, what Song Select stores, what `TuningNameResolver`
   reads); `Arrangement.TuningPitches` holds per-string OFFSETS (what RS-XML, SNG,
   Guitar Pro and the `.rs2dlc` write). All four exporters read the offsets
@@ -180,7 +180,7 @@ take bounded work and retain the correct pitch class.
   that need it. `RefretPlanner` and the MIDI import dialog instead read the shared
   `SoundingPitch` open pitches, including letter-only tunings.
   `Core/Utilities/UnknownTuningNameTests`.
-- **"Bass" is a PART, not only a PATH — ask `Utilities/ArrangementInstrument`
+- **"Bass" is a PART, not only a PATH — ask `Fretboard/ArrangementInstrument`
   (#161).** Rocksmith has no 5/6-string bass path, so CDLC charts one on a GUITAR
   path at A220 (`CentOffset` −1200, offsets `-5 -5 -5 -5 -4 -4` against the
   guitar's strings; a 5-string leaves the sixth slot alone). `IsBassPart` = the
@@ -368,7 +368,7 @@ take bounded work and retain the correct pitch class.
   above it the heuristic barres the outer pair (`14 15 14` → 1·2·1). Every
   other entry is a movable barre form, right at any position.
 - **Seven shapes take a LEARNED fingering before the heuristic (#502) —
-  `Utilities/LearnedChordFingerings` over the generated
+  `Chords/LearnedChordFingerings` over the generated
   `LearnedChordFingeringData.cs`.** Still a function of the shape alone: the key
   is the shape moved down to its lowest fretted fret (open and unused strings
   kept apart), so an entry serves it anywhere on the neck.
@@ -508,7 +508,7 @@ take bounded work and retain the correct pitch class.
   `UI/ViewModels/Panels/ChordAutoNamingTests` (serialized collection) and
   `ChordNoNameTests` pin it.
 - **The two Rocksmith marker vocabularies are CLOSED and live in
-  `Utilities/RsSectionCatalog` + `Utilities/RsEventCatalog`** — both ported
+  `Catalogs/RsSectionCatalog` + `Catalogs/RsEventCatalog`** — both ported
   verbatim from Editor on Fire (`eof_rs_predefined_sections[]` at
   `EOF_SRC/rs.c:31`, `eof_rs_predefined_events[]` at `:66`), including their
   display names and their order. `EventPoint.Section` and `EventPoint.Events`
@@ -658,3 +658,8 @@ take bounded work and retain the correct pitch class.
   preserves `Fingerless` and leaves its finger map empty; the resize action copies
   that map directly, as does SNG export. Automatic rebuilds must not generate
   fingering that the charter deliberately omitted.
+
+## The hand model (`Fretboard/HandModel`)
+
+- Every fretting-hand limit is a named member of `HandModel` (#1668): `HandWidth` 4 (one finger per fret, the FHP box), `WidestGrip` 6 (the grip check), `WidestFittingGrip` 5 (a grip that grows over a note and is still one hand shape), `HeldNoteStretch` 4 (a new note's distance from a held one) and `Reach(baseFret)` (4 to 7 up the neck). Values that look alike stay separate on purpose: each was tuned against the FHP and fingering evals, so changing one is a retune, not a cleanup.
+- Never declare a private copy in a product file; `Core/HandModelTests` fails on one.

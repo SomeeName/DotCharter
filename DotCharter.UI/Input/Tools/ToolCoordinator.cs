@@ -80,7 +80,7 @@ public class ToolCoordinator
             _context.ViewModel.ProjectState.PixelsPerMs,
             _context.Viewport.ViewportWidth);
         _context.ExactTimeMs = bounds.StartMs + p.X / _context.ViewModel.ProjectState.PixelsPerMs;
-        _context.ViewModel.ProjectState.LastPointerTimeMs = _context.ExactTimeMs;
+        _context.ViewModel.ChartEditor.TimelineView.LastPointerTimeMs = _context.ExactTimeMs;
 
         _context.ResetSnapCache();
 

@@ -4,6 +4,7 @@
              xmlns:editorVm="using:DotCharter.UI.ViewModels.Editor"
              xmlns:fire="clr-namespace:DotCharter.Tone.UI.Controls.Fire;assembly=DotCharter.Tone.UI"
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             xmlns:tones="using:DotCharter.Presentation.Screens.PlayMode"
              xmlns:vm="using:DotCharter.UI.ViewModels.PlayMode"
              x:Class="DotCharter.UI.Views.PlayMode.Screens.GetReadyCentreView"
              x:DataType="vm:PlayModeViewModel">
@@ -29,10 +30,10 @@
                         <StackPanel Orientation="Horizontal"
                                     Spacing="{StaticResource FireSpaceLg}">
                             <TextBlock x:Name="GetReadyExpectedTuning" Theme="{StaticResource FireTitleText}" Classes="FireTitle"
-                                       Text="{Binding FlowTunerTarget}" />
+                                       Text="{Binding GetReady.FlowTunerTarget}" />
                             <TextBlock x:Name="GetReadyExpectedTuningCaption"
                                        Theme="{StaticResource FireMonoText}" Classes="FireMono Faint" VerticalAlignment="Bottom"
-                                       Text="{Binding FlowTunerTargetCaption}" />
+                                       Text="{Binding GetReady.FlowTunerTargetCaption}" />
                         </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal"
@@ -186,7 +187,7 @@
                                    Text="{localization:Loc PlayMode_InGameTones_Title}" />
                         <ToggleSwitch Grid.Column="2" x:Name="GetReadyTonesToggle"
                                       Theme="{DynamicResource FireToggleSwitch}"
-                                      IsEnabled="{Binding HasInGameTones}"
+                                      IsEnabled="{Binding Tones.HasInGameTones}"
                                       AutomationProperties.Name="{localization:Loc PlayMode_InGameTones_Title}"
                                       IsChecked="{Binding UseInGameTones, Mode=TwoWay}" />
                     </Grid>
@@ -201,7 +202,7 @@
 
                     <StackPanel Orientation="Horizontal"
                                 Spacing="{StaticResource FireSpaceMd}"
-                                IsVisible="{Binding InGameTonesLoading}">
+                                IsVisible="{Binding Tones.InGameTonesLoading}">
                         <ProgressBar Classes="FireMeter Thin" IsIndeterminate="True"
                                      Width="60" VerticalAlignment="Center" />
                         <TextBlock Theme="{StaticResource FireRowDescText}" Classes="FireRowDesc" VerticalAlignment="Center"
@@ -213,19 +214,19 @@
                          rig will not play. Each opens its tone on
                          the rig to edit and save into the song. -->
                     <ItemsControl x:Name="GetReadyToneChips"
-                                  ItemsSource="{Binding ToneChips}">
+                                  ItemsSource="{Binding Tones.ToneChips}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:SongToneChip">
+                            <DataTemplate x:DataType="tones:SongToneChip">
                                 <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Compact"
                                         Margin="{StaticResource FireGapTag}"
                                         AutomationProperties.Name="{Binding AccessibleName}"
                                         ToolTip.Tip="{Binding AccessibleName}"
-                                        Command="{Binding $parent[ItemsControl].((vm:PlayModeViewModel)DataContext).EditSongToneCommand}"
+                                        Command="{Binding $parent[ItemsControl].((vm:PlayModeViewModel)DataContext).Tones.EditSongToneCommand}"
                                         CommandParameter="{Binding}">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource FireSpaceSm}">
                                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
@@ -237,33 +238,33 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock x:Name="GetReadyToneEditNote" Theme="{StaticResource FireRowDescText}" Classes="FireRowDesc" TextWrapping="Wrap"
-                               IsVisible="{Binding SongToneEditNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                               Text="{Binding SongToneEditNote}" />
+                               IsVisible="{Binding Tones.SongToneEditNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Text="{Binding Tones.SongToneEditNote}" />
 
                     <!-- Amber: the rig could not reproduce something
                          exactly. Informational, never a failure —
                          and REVIEWABLE, because "8 effects" without
                          "which" cannot be acted on. -->
                     <Border x:Name="GetReadyToneWarning" Theme="{StaticResource FireCardBorder}" Classes="FireCard Warn"
-                            IsVisible="{Binding HasToneApproximations}">
+                            IsVisible="{Binding Tones.HasToneApproximations}">
                         <StackPanel Spacing="{StaticResource FireSpaceMd}">
                             <Grid ColumnDefinitions="Auto,10,*,10,Auto">
                                 <Border Grid.Column="0" Theme="{StaticResource FireDotBorder}" Classes="FireDot Warn Small"
                                         VerticalAlignment="Top"
                                         Margin="{StaticResource FireGapTopSm}" />
                                 <TextBlock Grid.Column="2" Theme="{StaticResource FireRowDescText}" Classes="FireRowDesc Wide"
-                                           Text="{Binding InGameToneApproxNote}" />
+                                           Text="{Binding Tones.InGameToneApproxNote}" />
                                 <Button Grid.Column="4" x:Name="GetReadyToneReview"
                                         Theme="{StaticResource FireQuietButton}" Classes="FireQuiet Link"
-                                        Command="{Binding ReviewToneApproximationsCommand}"
+                                        Command="{Binding Tones.ReviewToneApproximationsCommand}"
                                         Content="{localization:Loc PlayMode_GetReady_Tones_Review}" />
                             </Grid>
                             <ScrollViewer MaxHeight="118"
                                           VerticalScrollBarVisibility="Auto"
                                           BringIntoViewOnFocusChange="False"
-                                          IsVisible="{Binding AreToneApproximationsExpanded}">
+                                          IsVisible="{Binding Tones.AreToneApproximationsExpanded}">
                                 <ItemsControl x:Name="GetReadyToneApproxList"
-                                              ItemsSource="{Binding ToneApproximationNotes}">
+                                              ItemsSource="{Binding Tones.ToneApproximationNotes}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="x:String">
                                             <TextBlock Theme="{StaticResource FireMonoText}" Classes="FireMono Faint"
@@ -285,7 +286,7 @@
                         <ComboBox Grid.Column="2" x:Name="GetReadyToneOverride"
                                   Classes="FireCombo" HorizontalAlignment="Stretch"
                                   AutomationProperties.Name="{localization:Loc PlayMode_SongTone_Label}"
-                                  SelectedIndex="{Binding SongTonePreferenceIndex, Mode=TwoWay}">
+                                  SelectedIndex="{Binding Tones.SongTonePreferenceIndex, Mode=TwoWay}">
                             <ComboBoxItem Content="{localization:Loc PlayMode_SongTone_Global}" />
                             <ComboBoxItem Content="{localization:Loc PlayMode_SongTone_InGame}" />
                             <ComboBoxItem Content="{localization:Loc PlayMode_SongTone_MyTone}" />
@@ -295,13 +296,13 @@
                                Text="{localization:Loc PlayMode_GetReady_Tones_Override_Consequence}" />
                     <ComboBox x:Name="GetReadyMyTonePicker" Classes="FireCombo"
                               HorizontalAlignment="Stretch"
-                              ItemsSource="{Binding MyTonePresets}"
+                              ItemsSource="{Binding Tones.MyTonePresets}"
                               AutomationProperties.Name="{localization:Loc PlayMode_SongTone_MyTone}"
-                              SelectedItem="{Binding SelectedMyTonePreset, Mode=TwoWay}"
+                              SelectedItem="{Binding Tones.SelectedMyTonePreset, Mode=TwoWay}"
                               PlaceholderText="{localization:Loc PlayMode_SongTone_NoPresets}"
-                              IsVisible="{Binding IsMyToneSelected}">
+                              IsVisible="{Binding Tones.IsMyToneSelected}">
                         <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:MyTonePresetOption">
+                            <DataTemplate x:DataType="tones:MyTonePresetOption">
                                 <TextBlock Text="{Binding Name}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
@@ -318,7 +319,7 @@
                                    Text="{localization:Loc PlayMode_BackingTrack_Title}" />
                         <TextBlock Grid.Column="2" x:Name="GetReadyNoStemsChip"
                                    Theme="{StaticResource FireMonoText}" Classes="FireMono Warn" VerticalAlignment="Center"
-                                   IsVisible="{Binding !HasStems}"
+                                   IsVisible="{Binding !GetReady.HasStems}"
                                    Text="{localization:Loc PlayMode_GetReady_Backing_NoStems}" />
                     </Grid>
 
@@ -327,8 +328,8 @@
 
                     <!-- The real mixer's stems, master excluded. -->
                     <ItemsControl x:Name="GetReadyStemList"
-                                  ItemsSource="{Binding BackingStems}"
-                                  IsVisible="{Binding HasStems}">
+                                  ItemsSource="{Binding GetReady.BackingStems}"
+                                  IsVisible="{Binding GetReady.HasStems}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="editorVm:StemTrackViewModel">
                                 <Grid ColumnDefinitions="70,12,*,12,60"
@@ -353,10 +354,10 @@
                     </ItemsControl>
 
                     <StackPanel Spacing="{StaticResource FireSpaceSm}"
-                                IsVisible="{Binding HasStems}">
-                        <CheckBox IsChecked="{Binding MuteMyInstrument, Mode=TwoWay}"
+                                IsVisible="{Binding GetReady.HasStems}">
+                        <CheckBox IsChecked="{Binding GetReady.MuteMyInstrument, Mode=TwoWay}"
                                   Content="{localization:Loc PlayMode_BackingTrack_Mute}" />
-                        <CheckBox IsChecked="{Binding DynamicStemMix, Mode=TwoWay}"
+                        <CheckBox IsChecked="{Binding GetReady.DynamicStemMix, Mode=TwoWay}"
                                   ToolTip.Tip="{localization:Loc PlayMode_BackingTrack_DynamicMix_Tip}"
                                   Content="{localization:Loc PlayMode_BackingTrack_DynamicMix}" />
                     </StackPanel>
@@ -370,13 +371,13 @@
                         <Button x:Name="GetReadySeparateStems" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Accent"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
-                                Command="{Binding RequestStemSeparationCommand}"
+                                Command="{Binding GetReady.RequestStemSeparationCommand}"
                                 Content="{localization:Loc PlayMode_GetReady_Backing_Separate}" />
                         <TextBlock x:Name="GetReadyStemEstimate"
                                    Theme="{StaticResource FireMonoText}" Classes="FireMono Faint"
                                    HorizontalAlignment="Center"
-                                   IsVisible="{Binding HasStemSeparationEstimate}"
-                                   Text="{Binding StemSeparationEstimateLabel}" />
+                                   IsVisible="{Binding GetReady.HasStemSeparationEstimate}"
+                                   Text="{Binding GetReady.StemSeparationEstimateLabel}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

@@ -39,7 +39,7 @@ public sealed class PlayModeDropTunerTests : IDisposable
         transport.InputPitchShiftSemis = 0;
         transport.PitchShift = 0;
         vm.TuningMatch.PlayInMyTuning = true; // opted in on the profile, too
-        vm.PreparePrePlay();
+        vm.GetReady.PreparePrePlay();
 
         Assert.True(vm.DropTuner.IsApplicable);
         Assert.True(vm.DropTuner.CanUseDropTuner);
@@ -63,7 +63,7 @@ public sealed class PlayModeDropTunerTests : IDisposable
     {
         var vm = NewVm(out var state, out _, out _, out _);
         Seed(state, Tuned("Lead", -1, -1, -1, -1, -1, -1));
-        vm.PreparePrePlay();
+        vm.GetReady.PreparePrePlay();
         vm.TuningMatch.IsOn = true;
         Assert.True(vm.TuningMatch.IsOn);
 
@@ -91,17 +91,17 @@ public sealed class PlayModeDropTunerTests : IDisposable
     {
         var vm = NewVm(out var state, out _, out _, out var config);
         Seed(state, Tuned("Lead", -2, -2, -2, -2, -2, -2));
-        vm.PreparePrePlay();
-        Assert.True(vm.FlowTuningNeedsAttention);
+        vm.GetReady.PreparePrePlay();
+        Assert.True(vm.GetReady.FlowTuningNeedsAttention);
 
         vm.DropTuner.IsOn = true;
 
-        Assert.Equal("E Standard", vm.FlowTuningAndCapoLabel);
-        Assert.Equal("E Standard", vm.FlowTunerTarget);
-        Assert.False(vm.FlowTuningNeedsAttention);
-        Assert.Equal("Standard: the drop tuner shifts your input", vm.FlowTunerTargetCaption);
+        Assert.Equal("E Standard", vm.GetReady.FlowTuningAndCapoLabel);
+        Assert.Equal("E Standard", vm.GetReady.FlowTunerTarget);
+        Assert.False(vm.GetReady.FlowTuningNeedsAttention);
+        Assert.Equal("Standard: the drop tuner shifts your input", vm.GetReady.FlowTunerTargetCaption);
 
-        vm.ConfirmTuningCommand.Execute(null);
+        vm.GetReady.ConfirmTuningCommand.Execute(null);
         Assert.True(string.IsNullOrEmpty(config.AppConfig.LastVerifiedTuning));
     }
 
@@ -111,7 +111,7 @@ public sealed class PlayModeDropTunerTests : IDisposable
         var vm = NewVm(out var state, out var transport, out _, out _);
         Seed(state, Tuned("Drop D", -2, 0, 0, 0, 0, 0), Tuned("Up", 1, 1, 1, 1, 1, 1),
             Tuned("Standard", 0, 0, 0, 0, 0, 0));
-        vm.PreparePrePlay();
+        vm.GetReady.PreparePrePlay();
         vm.DropTuner.UseDropTuner = true; // stored on for this song
 
         Assert.True(vm.DropTuner.IsApplicable);
@@ -124,11 +124,11 @@ public sealed class PlayModeDropTunerTests : IDisposable
         vm.DropTuner.IsOn = true;
         Assert.False(vm.DropTuner.IsOn);
 
-        vm.SelectedFlowArrangement = vm.FlowArrangements[1];
+        vm.GetReady.SelectedFlowArrangement = vm.GetReady.FlowArrangements[1];
         Assert.False(vm.DropTuner.CanUseDropTuner);
         Assert.Contains("only shifts down", vm.DropTuner.StatusText);
 
-        vm.SelectedFlowArrangement = vm.FlowArrangements[2];
+        vm.GetReady.SelectedFlowArrangement = vm.GetReady.FlowArrangements[2];
         Assert.False(vm.DropTuner.IsApplicable);
         Assert.Equal("", vm.DropTuner.StatusText);
 
@@ -195,10 +195,10 @@ public sealed class PlayModeDropTunerTests : IDisposable
     /// <c>PreparePrePlay</c>. An own chart's identity is its project path.</summary>
     private static void Pick(PlayModeViewModel vm, string projectPath)
     {
-        var field = typeof(PlayModeViewModel).GetField("_flowSong", BindingFlags.Instance | BindingFlags.NonPublic);
+        var field = typeof(GetReadyViewModel).GetField("_flowSong", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(field);
-        field!.SetValue(vm, PlaySongItem.FromProject(projectPath, fileExists: true, FakeLocalization.English()));
-        vm.PreparePrePlay();
+        field!.SetValue(vm.GetReady, PlaySongItem.FromProject(projectPath, fileExists: true, FakeLocalization.English()));
+        vm.GetReady.PreparePrePlay();
     }
 
     private PlayModeViewModel NewVm(out ProjectState state, out TransportViewModel transport,
@@ -227,19 +227,13 @@ public sealed class PlayModeDropTunerTests : IDisposable
         NewVm(out state, out transport, out livePlay, out config, shared: null);
 
     /// <summary>Drives the private run start, as <c>PlayModeTuningMatchTests</c> does.</summary>
-    private static void BeginGameplay(PlayModeViewModel vm)
-    {
-        var method = typeof(PlayModeViewModel).GetMethod("BeginGameplay",
-            BindingFlags.Instance | BindingFlags.NonPublic);
-        Assert.NotNull(method);
-        method!.Invoke(vm, null);
-    }
+    private static void BeginGameplay(PlayModeViewModel vm) => vm.Starter.BeginGameplay();
 
     public void Dispose()
     {
         foreach (var (vm, live) in _runs)
         {
-            vm.BackToSongSelectCommand.Execute(null);
+            vm.Run.BackToSongSelectCommand.Execute(null);
             live.IsActive = false;
         }
 

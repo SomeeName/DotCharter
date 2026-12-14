@@ -22,7 +22,7 @@ public enum SearchBoxKeyAction
 ///     The keyboard contract shared by the app's two song-search boxes (Play
 ///     Mode's Song Select and the editor's song browser), as a pure resolver plus
 ///     one attached property — the same split as
-///     <c>ViewModels/PlayMode/GetReadyKeys</c>: the rule is testable without a
+///     <c>Input/GetReadyKeys</c>: the rule is testable without a
 ///     window, and the two code-behinds hold nothing but the plumbing.
 ///     <para>
 ///         <b>Escape is the interesting one, and it needs the SHELL's

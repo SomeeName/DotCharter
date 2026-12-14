@@ -132,6 +132,21 @@ public sealed class PublishPayloadSettingsTests
         }
     }
 
+    /// <summary>
+    ///     The tests start the bridge exe that an ordinary build writes, and CI builds with
+    ///     a runtime identifier (#1165). Without its runtimeconfig.json that exe looks for a
+    ///     runtime in its own folder and exits at once. A build without the identifier does
+    ///     not show the fault, so the project file itself is checked, whatever the condition.
+    /// </summary>
+    [Fact]
+    public void The_bridge_project_never_switches_its_runtime_config_off()
+    {
+        var project = XDocument.Load(Path.Combine(TestPaths.RepoRoot(), "DotCharter.McpBridge", "DotCharter.McpBridge.csproj"));
+
+        Assert.NotEmpty(Named(project, "PublishAot"));
+        Assert.Empty(Named(project, "GenerateRuntimeConfigurationFiles"));
+    }
+
     [Fact]
     public void The_release_script_checks_the_published_trim()
     {

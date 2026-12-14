@@ -106,7 +106,7 @@ public sealed class MasterLimiterOptInTests
 
         // 2. …and that push is a real engine write, of the DERIVED value rather
         //    than a literal, or the user's switch is decoration.
-        var push = Body(source, "private void ApplyMasterLimiter()");
+        var push = Body(source, "public void ApplyMasterLimiter()");
         Assert.Contains("SetMasterLimiter(limiter.Enabled, limiter.CeilingDb, limiter.ReleaseMs)",
             push, StringComparison.Ordinal);
 
@@ -128,12 +128,12 @@ public sealed class MasterLimiterOptInTests
     [Fact]
     public void TheEngineRebuild_ReplaysTheLimiter()
     {
-        var replay = Body(ServiceSource(), "private void ReapplyMasterBusStateLocked(JuceAudioEngine engine)");
+        var replay = Body(ServiceSource(), "private void RegisterEngineStateReplays()");
 
         Assert.Contains("SetMasterLimiter(", replay, StringComparison.Ordinal);
         // …and inside a guarded group, like every other write in there: losing one
         // setting must cost the user that setting, never the engine.
-        Assert.Contains("Reapply(\"master limiter\"", replay, StringComparison.Ordinal);
+        Assert.Contains("AddMasterBusState(\"master limiter\"", replay, StringComparison.Ordinal);
     }
 
     // ----- helpers -----------------------------------------------------------

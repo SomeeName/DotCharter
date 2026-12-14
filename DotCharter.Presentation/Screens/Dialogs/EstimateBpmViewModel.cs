@@ -5,7 +5,6 @@ using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Dialogs;
 using DotCharter.Services.Audio.Coordination;
-using DotCharter.Services.Editing.Collisions;
 using DotCharter.Services.Editing.Tempo;
 using DotCharter.Services.Editing.Tempo.Estimate;
 using DotCharter.Services.State;
@@ -239,12 +238,7 @@ public sealed class EstimateBpmViewModel : DialogViewModel<bool>, IEstimateBpmSc
 
         var applied = _edit.History.Do(new MutateBeatsAction(editor.Beats, editor.Beats.ToList(), plan, () =>
         {
-            ChartSpacingEnforcer.EnforceProject(project, _edit.Config.LoadAppConfig());
-            if (editor.Beats.Count > 0 && editor.Beats[0].Bpm > 0)
-            {
-                project.Bpm = editor.Beats[0].Bpm;
-                _transport.Bpm = editor.Beats[0].Bpm;
-            }
+            if (TempoEstimateApplier.Settle(project, _edit.Config.LoadAppConfig())) _transport.Bpm = project.Beats[0].Bpm;
 
             editor.RequestRedraw();
         }));

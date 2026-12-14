@@ -26,55 +26,55 @@
                 <WrapPanel x:Name="PracticeControlsGroup" Orientation="Horizontal" ItemSpacing="4" LineSpacing="2">
                     <TextBlock Classes="HudLabel" Text="{localization:Loc LivePlay_Loop}" Margin="0,0,2,0" />
                     <Button Classes="HudAction"
-                            Command="{Binding LivePlay.SetLoopStartCommand}"
+                            Command="{Binding LivePlay.Loops.SetLoopStartCommand}"
                             Content="{localization:Loc LivePlay_LoopA}"
                             ToolTip.Tip="{localization:Loc LivePlay_LoopA_Tip}" />
                     <Button Classes="HudAction"
-                            Command="{Binding LivePlay.SetLoopEndCommand}"
-                            IsEnabled="{Binding LivePlay.LoopStartArmed}"
+                            Command="{Binding LivePlay.Loops.SetLoopEndCommand}"
+                            IsEnabled="{Binding LivePlay.Loops.LoopStartArmed}"
                             Content="{localization:Loc LivePlay_LoopB}"
                             ToolTip.Tip="{localization:Loc LivePlay_LoopB_Tip}" />
                     <Button Classes="HudAction"
-                            Command="{Binding LivePlay.ClearLoopCommand}"
-                            IsEnabled="{Binding LivePlay.LoopActive}"
+                            Command="{Binding LivePlay.Loops.ClearLoopCommand}"
+                            IsEnabled="{Binding LivePlay.Loops.LoopActive}"
                             Content="✕"
                             ToolTip.Tip="{localization:Loc LivePlay_LoopClear_Tip}"
                             AutomationProperties.Name="{localization:Loc LivePlay_LoopClear_Tip}" />
-                    <TextBlock Classes="HudStat" Text="{Binding LivePlay.LoopLabel}"
-                               IsVisible="{Binding LivePlay.LoopActive}" Margin="4,0,0,0" />
+                    <TextBlock Classes="HudStat" Text="{Binding LivePlay.Loops.LoopLabel}"
+                               IsVisible="{Binding LivePlay.Loops.LoopActive}" Margin="4,0,0,0" />
                     <Border Background="{DynamicResource AccentHover}" CornerRadius="{StaticResource RadiusXs}" Padding="6,1"
                             VerticalAlignment="Center" Margin="4,0,0,0"
-                            IsVisible="{Binding LivePlay.IsCountingIn}">
+                            IsVisible="{Binding LivePlay.Loops.IsCountingIn}">
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <TextBlock FontSize="{StaticResource FontSizeXs}"
                                        Text="{localization:Loc LivePlay_CountIn}" />
                             <TextBlock FontSize="{StaticResource FontSizeXs}" FontWeight="Bold"
-                                       Text="{Binding LivePlay.CountInRemaining}" />
+                                       Text="{Binding LivePlay.Loops.CountInRemaining}" />
                         </StackPanel>
                     </Border>
 
                     <Border Width="1" Background="{DynamicResource BorderSubtle}" Margin="8,1" />
 
                     <ToggleButton Classes="HudAction"
-                                  IsChecked="{Binding LivePlay.IsSpeedLadderEnabled, Mode=TwoWay}"
+                                  IsChecked="{Binding LivePlay.Judging.IsSpeedLadderEnabled, Mode=TwoWay}"
                                   Content="{localization:Loc LivePlay_SpeedLadder}"
                                   ToolTip.Tip="{localization:Loc LivePlay_SpeedLadder_Tip}" />
                     <TextBlock Classes="HudLabel" Text="{localization:Loc LivePlay_Speed}" />
                     <TextBlock Classes="HudStat"
                                Text="{Binding LivePlay.CurrentSpeedPercent, StringFormat={}{0}%}" />
                     <ToggleButton Classes="HudAction"
-                                  IsChecked="{Binding LivePlay.IsDynamicDifficultyOn, Mode=TwoWay}"
-                                  IsEnabled="{Binding LivePlay.CanUseDynamicDifficulty}"
+                                  IsChecked="{Binding LivePlay.Judging.IsDynamicDifficultyOn, Mode=TwoWay}"
+                                  IsEnabled="{Binding LivePlay.Judging.CanUseDynamicDifficulty}"
                                   Content="{localization:Loc LivePlay_DynDiff}"
                                   ToolTip.Tip="{localization:Loc LivePlay_DynDiff_Tip}" />
                     <!-- A chart with no notes cannot be levelled: the toggle is disabled and says why (#323).
                          A one-level chart rides a ladder generated per run, and says that (#295). -->
                     <TextBlock Classes="HudLabel" Text="{localization:Loc LivePlay_DynDiff_Unavailable}"
                                ToolTip.Tip="{localization:Loc LivePlay_DynDiff_Unavailable_Tip}"
-                               IsVisible="{Binding !LivePlay.CanUseDynamicDifficulty}" />
+                               IsVisible="{Binding !LivePlay.Judging.CanUseDynamicDifficulty}" />
                     <TextBlock Classes="HudLabel" Text="{localization:Loc LivePlay_DynDiff_Generated}"
                                ToolTip.Tip="{localization:Loc LivePlay_DynDiff_Generated_Tip}"
-                               IsVisible="{Binding LivePlay.IsDynamicDifficultyGenerated}" />
+                               IsVisible="{Binding LivePlay.Judging.IsDynamicDifficultyGenerated}" />
                     <!-- A song with no ladder history starts where the player usually plays, with a way back to 0 (#295). -->
                     <TextBlock x:Name="DynDiffFromHistoryText" Classes="HudLabel" Text="{localization:Loc LivePlay_DynDiff_FromHistory}"
                                ToolTip.Tip="{localization:Loc LivePlay_DynDiff_FromHistory_Tip}"
@@ -87,7 +87,7 @@
                             Content="{localization:Loc LivePlay_DynDiff_StartAtZero}"
                             ToolTip.Tip="{localization:Loc LivePlay_DynDiff_StartAtZero_Tip}"
                             IsVisible="{Binding LivePlay.IsStartingFromHistory}" />
-                    <ComboBox SelectedIndex="{Binding LivePlay.HitWindowIndex, Mode=TwoWay}"
+                    <ComboBox SelectedIndex="{Binding LivePlay.Judging.HitWindowIndex, Mode=TwoWay}"
                               FontSize="{StaticResource FontSizeSm}" Padding="8,2" MinWidth="90"
                               ToolTip.Tip="{localization:Loc LivePlay_HitWindow_Tip}"
                               AutomationProperties.Name="{localization:Loc PlayMode_HitWindow}">
@@ -100,7 +100,7 @@
                             Content="{localization:Loc LivePlay_Calibrate}"
                             ToolTip.Tip="{localization:Loc LivePlay_Calibrate_Tip}" />
                     <ToggleButton AutomationProperties.Name="{localization:Loc Gameplay_Notation}" Classes="HudAction"
-                                  IsChecked="{Binding IsSheetMusicVisible, Mode=TwoWay}"
+                                  IsChecked="{Binding Panels.IsSheetMusicVisible, Mode=TwoWay}"
                                   ToolTip.Tip="{localization:Loc Gameplay_Notation_Tip}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <PathIcon Data="{DynamicResource IconSheetMusic}" Width="12" Height="12" />
@@ -111,14 +111,14 @@
                 </WrapPanel>
 
                 <WrapPanel x:Name="PracticeStatsGroup" Orientation="Horizontal" ItemSpacing="10" LineSpacing="2">
-                    <TextBlock Classes="HudStat" Text="{Binding LivePlay.PassSummary}"
-                               IsVisible="{Binding LivePlay.PassSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="HudStat" Text="{Binding LivePlay.Loops.PassSummary}"
+                               IsVisible="{Binding LivePlay.Loops.PassSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <DropDownButton Padding="8,2" FontSize="{StaticResource FontSizeSm}"
-                                    IsVisible="{Binding !!LivePlay.MissedRecently.Count}"
+                                    IsVisible="{Binding !!LivePlay.Monitor.MissedRecently.Count}"
                                     Content="{localization:Loc LivePlay_Missed_Title}">
                         <DropDownButton.Flyout>
                             <Flyout Placement="BottomEdgeAlignedRight">
-                                <ItemsControl ItemsSource="{Binding LivePlay.MissedRecently}" MinWidth="160">
+                                <ItemsControl ItemsSource="{Binding LivePlay.Monitor.MissedRecently}" MinWidth="160">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="x:String">
                                             <TextBlock Text="{Binding}" Theme="{StaticResource MonoText}" Classes="Mono"
@@ -132,21 +132,21 @@
                     </DropDownButton>
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <TextBlock Classes="HudLabel" Text="{localization:Loc LivePlay_Best}" />
-                        <TextBlock Classes="HudStat" Text="{Binding LivePlay.BestScore}" />
+                        <TextBlock Classes="HudStat" Text="{Binding LivePlay.Scoreboard.BestScore}" />
                         <TextBlock Classes="HudStat"
-                                   Text="{Binding LivePlay.BestAccuracyPercent, StringFormat=({0:0.0}%)}" />
+                                   Text="{Binding LivePlay.Scoreboard.BestAccuracyPercent, StringFormat=({0:0.0}%)}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <TextBlock Classes="HudLabel" Text="{localization:Loc LivePlay_Mastery}" />
                         <TextBlock Classes="HudStat" FontWeight="SemiBold"
                                    Foreground="{DynamicResource AccentHover}"
-                                   Text="{Binding LivePlay.MasteryPercent, StringFormat={}{0:0.0}%}" />
+                                   Text="{Binding LivePlay.Scoreboard.MasteryPercent, StringFormat={}{0:0.0}%}" />
                     </StackPanel>
                     <controls:PracticeProgressGraph Width="110" Height="22"
                                                     VerticalAlignment="Center"
                                                     ToolTip.Tip="{localization:Loc LivePlay_Progress_Tip}"
-                                                    Sessions="{Binding LivePlay.ProfileSessions}"
-                                                    Version="{Binding LivePlay.ProfileVersion}" />
+                                                    Sessions="{Binding LivePlay.Scoreboard.ProfileSessions}"
+                                                    Version="{Binding LivePlay.Scoreboard.ProfileVersion}" />
                 </WrapPanel>
             </WrapPanel>
             <TextBlock x:Name="CalibrationStatusText" Grid.Row="1" Classes="HudLabel"

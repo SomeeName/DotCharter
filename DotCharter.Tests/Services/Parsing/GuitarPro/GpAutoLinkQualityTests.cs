@@ -171,7 +171,7 @@ public sealed class GpAutoLinkQualityTests(ITestOutputHelper output)
 
     internal static (ChartProject Project, GpImportMetadata Metadata) Load(string path)
     {
-        var importer = new GpImporter();
+        var importer = new GpImporter(TestChordNaming.Policy);
         var imported = importer.ImportTracksWithMetadata(path, [.. importer.GetAvailableTracks(path).Select(t => t.Id)]);
         var meta = imported.Metadata;
         var beats = GpImportHealthProbe.PrepareArrangements(imported);

@@ -76,9 +76,10 @@ public sealed class ReadyToRunProbeTests
     [Fact]
     public void The_startup_phase_line_carries_the_precompiled_flag()
     {
-        var src = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "App.axaml.cs")));
-        var line = src[src.IndexOf("StartupPhases:", StringComparison.Ordinal)..];
-        line = line[..line.IndexOf(");", StringComparison.Ordinal)];
+        var src = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "AppStartupSequence.cs")));
+        // StartupPhaseTimes.PhasesLine builds the line; it ends at the string's closing quote.
+        var line = src[src.IndexOf("$\"StartupPhases:", StringComparison.Ordinal)..];
+        line = line[..line.IndexOf("\";", StringComparison.Ordinal)];
 
         Assert.Contains("r2r=", line, StringComparison.Ordinal);
         Assert.Contains("ReadyToRunProbe.Describe()", line, StringComparison.Ordinal);

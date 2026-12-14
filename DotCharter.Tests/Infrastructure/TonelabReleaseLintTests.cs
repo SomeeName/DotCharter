@@ -74,7 +74,7 @@ public sealed partial class TonelabReleaseLintTests
     public void TonelabSource_IsNotInThisRepository()
     {
         Assert.False(Directory.Exists(Path.Combine(Root, "native", "tonelab")), "tonelab's source belongs in its own repository; ship the pinned build.");
-        var tracked = Directory.EnumerateFiles(Root, "*.vcxproj", SearchOption.AllDirectories)
+        var tracked = RepoSnapshot.EnumerateFiles(Root, "*.vcxproj", SearchOption.AllDirectories)
             .Where(f => !f.Contains(Path.Combine(".claude", "worktrees"), StringComparison.OrdinalIgnoreCase) &&
                         !f.Contains("JuceSharp", StringComparison.Ordinal) &&
                         TonelabProject().IsMatch(Path.GetFileName(f)))

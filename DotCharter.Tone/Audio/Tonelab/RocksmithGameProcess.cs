@@ -13,6 +13,9 @@ public interface IRocksmithProcesses
 
     /// <summary>Ends the process; false when it could not. Only ever called for a game DotCharter started and that ignored <c>quit</c>.</summary>
     bool Kill(int processId);
+
+    /// <summary>The full path of the process's exe, or null when it cannot be read (gone, or no access).</summary>
+    string? ImagePathOf(int processId) => null;
 }
 
 /// <summary>Whether a start strategy started the game, cannot run here (the next one is tried), or refused.</summary>
@@ -149,6 +152,19 @@ public sealed class RocksmithProcesses : IRocksmithProcesses
             {
                 return false;
             }
+        }
+    }
+
+    public string? ImagePathOf(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return process.MainModule?.FileName;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception)
+        {
+            return null;
         }
     }
 

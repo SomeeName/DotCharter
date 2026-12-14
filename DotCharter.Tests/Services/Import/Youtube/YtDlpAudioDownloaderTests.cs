@@ -56,7 +56,7 @@ public sealed class YtDlpAudioDownloaderTests : IDisposable
     public async Task WithNoYtDlp_ReportsFailureInsteadOfThrowing()
     {
         var downloader = new YtDlpAudioDownloader(new StubConfig(null, null), null, _toolDir, static () => []);
-        var result = await downloader.DownloadMp3Async("https://example.invalid", OutputBase(),
+        var result = await downloader.DownloadAudioAsync("https://example.invalid", OutputBase(),
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
@@ -70,7 +70,7 @@ public sealed class YtDlpAudioDownloaderTests : IDisposable
         // PATH pinned empty: this machine HAS ffmpeg installed, and the resolver's
         // PATH fallback is exactly what this test must not see.
         var downloader = new YtDlpAudioDownloader(new StubConfig(ytDlp, null), null, _toolDir, static () => []);
-        var result = await downloader.DownloadMp3Async("https://example.invalid", OutputBase(),
+        var result = await downloader.DownloadAudioAsync("https://example.invalid", OutputBase(),
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
@@ -90,19 +90,19 @@ public sealed class YtDlpAudioDownloaderTests : IDisposable
     {
         var downloader = RealChildDownloader(out var output);
 
-        var result = await downloader.DownloadMp3Async(
+        var result = await downloader.DownloadAudioAsync(
             "https://example.invalid", output, cancellationToken: TestContext.Current.CancellationToken,
             timeout: TimeSpan.Zero);
 
         Assert.False(result.Success);
         Assert.Contains("timed out", result.Error, StringComparison.OrdinalIgnoreCase);
-        Assert.False(File.Exists(output + ".mp3"), "the partial output must be cleaned up");
+        Assert.False(File.Exists(output + YtDlpAudioDownloader.OutputExtension), "the partial output must be cleaned up");
     }
 
     /// <summary>
     ///     An explicit cancel must still PROPAGATE (the dialog aborts the import
     ///     on it) rather than degrade to a failure result — and must not leave the
-    ///     partial mp3 behind.
+    ///     partial audio file behind.
     /// </summary>
     [Fact]
     public async Task AnAlreadyCancelledToken_PropagatesAndCleansUp()
@@ -112,9 +112,9 @@ public sealed class YtDlpAudioDownloaderTests : IDisposable
         await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            downloader.DownloadMp3Async("https://example.invalid", output, cancellationToken: cts.Token));
+            downloader.DownloadAudioAsync("https://example.invalid", output, cancellationToken: cts.Token));
 
-        Assert.False(File.Exists(output + ".mp3"));
+        Assert.False(File.Exists(output + YtDlpAudioDownloader.OutputExtension));
     }
 
     /// <summary>The timeout must not fire on a normal run: a child that exits on
@@ -124,7 +124,7 @@ public sealed class YtDlpAudioDownloaderTests : IDisposable
     {
         var downloader = RealChildDownloader(out var output);
 
-        var result = await downloader.DownloadMp3Async(
+        var result = await downloader.DownloadAudioAsync(
             "https://example.invalid", output, cancellationToken: TestContext.Current.CancellationToken,
             timeout: TimeSpan.FromMinutes(1));
 

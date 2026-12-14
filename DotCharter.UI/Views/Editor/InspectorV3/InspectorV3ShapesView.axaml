@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:contracts="using:DotCharter.Presentation.Contracts.Editor"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV3.InspectorV3ShapesView"
+             x:DataType="contracts:IShapePanelScreen"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}"
+             Background="{DynamicResource V3Bg}">
+    <!-- The v3 Chord area (the design's list view): a head with the All / Needs attention tabs, the list card (search,
+         the list verbs, one line a shape) and the shape's detail (board, name, frets, verbs). On the bottom dock from
+         500 px the detail stands beside the list in its own card, on a tall narrow area the same card stands under the
+         list, otherwise the detail opens under the current line.
+         InspectorV3ShapesView.Place makes that call and moves the one detail between its homes. -->
+    <Grid RowDefinitions="Auto,*">
+        <Border x:Name="V3ShapesHead" BorderBrush="{DynamicResource V3Line}" BorderThickness="0,0,0,1" Padding="10,4" MinHeight="36">
+            <Grid x:Name="V3ShapesHeadGrid" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <TextBlock Text="{localization:Loc InspectorV2_Shapes_Title}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Border x:Name="V3ShapesTabs" Grid.Column="2" Theme="{StaticResource V3Well}" Classes="V3Well" Padding="2" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button x:Name="V3ShapesAll" Theme="{StaticResource V3Button}" Classes="seg wide" Height="22"
+                                Classes.on="{Binding !ShowAttentionOnly}" Click="OnAllTab" AutomationProperties.Name="{Binding $self.Content}" />
+                        <Button x:Name="V3ShapesAttention" Theme="{StaticResource V3Button}" Classes="seg wide" Height="22"
+                                Classes.on="{Binding ShowAttentionOnly}" Click="OnAttentionTab" AutomationProperties.Name="{Binding $self.Content}" />
+                    </StackPanel>
+                </Border>
+                <!-- The two tabs' wording ("All {0}", "Needs attention {0}"), read by InspectorV3ShapesView.ShowCounts. -->
+                <TextBlock x:Name="V3ShapesAllFormat" IsVisible="False" Text="{localization:Loc InspectorV2_Shapes_All}" />
+                <TextBlock x:Name="V3ShapesAttentionFormat" IsVisible="False" Text="{localization:Loc InspectorV2_Shapes_Attention}" />
+            </Grid>
+        </Border>
+        <ScrollViewer x:Name="V3ShapesScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <Grid x:Name="V3ShapesBand" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="8">
+                <Border x:Name="V3ShapesListCard" Theme="{StaticResource V3Card}" Classes="V3Card" Padding="6" VerticalAlignment="Stretch">
+                    <!-- What sits above the list stays put; on the bottom dock the list scrolls on its own (InspectorV3DetailPlacer.SetColumns). -->
+                    <Grid x:Name="V3ShapesListColumn" RowDefinitions="Auto,*" RowSpacing="2">
+                        <StackPanel x:Name="V3ShapesListTop" Spacing="2">
+                            <StackPanel x:Name="V3ShapesTools" Spacing="6" Margin="0,0,0,4">
+                                <TextBox x:Name="V3ShapesSearch" Theme="{StaticResource V3Input}" Text="{Binding SearchText}"
+                                         PlaceholderText="{localization:Loc InspectorV2_Shapes_Search}"
+                                         AutomationProperties.Name="{localization:Loc InspectorV2_Shapes_Search}" />
+                                <WrapPanel x:Name="V3ShapesVerbs" ItemSpacing="6" LineSpacing="6">
+                                    <Button Theme="{StaticResource V3Button}" Classes="bt" Content="{localization:Loc InspectorV2_Shapes_Repeat}"
+                                            Command="{Binding RepeatPreviousChordCommand}" />
+                                    <Button Theme="{StaticResource V3Button}" Classes="bt" IsVisible="{Binding HasPinAll}" Content="{Binding PinAllLabel}"
+                                            ToolTip.Tip="{Binding PinAllTip}" Command="{Binding PinAllCommand}" />
+                                    <Button Theme="{StaticResource V3Button}" Classes="bt g" IsEnabled="{Binding HasCleanUp}" Command="{Binding CleanUpCommand}"
+                                            AutomationProperties.Name="{localization:Loc Shapes_CleanUpNone}" ToolTip.Tip="{localization:Loc Shapes_CleanUp_Tip}">
+                                        <Panel>
+                                            <TextBlock Text="{Binding CleanUpLabel}" IsVisible="{Binding HasCleanUp}" />
+                                            <TextBlock Text="{localization:Loc Shapes_CleanUpNone}" IsVisible="{Binding !HasCleanUp}" />
+                                        </Panel>
+                                    </Button>
+                                </WrapPanel>
+                                <!-- A merge waiting for its target, a question waiting for its yes, and the ticked shapes' verbs. -->
+                                <Grid IsVisible="{Binding IsChoosingMergeTarget}" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <TextBlock Text="{Binding MergeHintText}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Theme="{StaticResource V3Button}" Classes="bt sm" Content="{localization:Loc Action_Cancel}"
+                                            Command="{Binding CancelPendingCommand}" />
+                                </Grid>
+                                <StackPanel IsVisible="{Binding HasSelection}" Spacing="6">
+                                    <TextBlock Text="{Binding SelectionText}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" />
+                                    <WrapPanel ItemSpacing="6" LineSpacing="6">
+                                        <Button Theme="{StaticResource V3Button}" Classes="bt sm" Content="{localization:Loc Shapes_EditSelected}" Command="{Binding EditSelectedCommand}" />
+                                        <Button Theme="{StaticResource V3Button}" Classes="bt sm" Content="{localization:Loc Shapes_MergeSelected}" Command="{Binding MergeSelectedCommand}" />
+                                        <Button Theme="{StaticResource V3Button}" Classes="bt sm dz" Content="{localization:Loc ChordShapes_Delete}" Command="{Binding DeleteSelectedCommand}" />
+                                        <Button Theme="{StaticResource V3Button}" Classes="bt sm g" Content="{localization:Loc Shapes_ClearSelection}" Command="{Binding ClearSelectionCommand}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                                <StackPanel IsVisible="{Binding HasPending}" Spacing="6">
+                                    <TextBlock Text="{Binding PendingText}" TextWrapping="Wrap" />
+                                    <WrapPanel ItemSpacing="6" LineSpacing="6">
+                                        <Button Theme="{StaticResource V3Button}" Classes="bt sm p" Classes.dz="{Binding IsPendingDestructive}"
+                                                Content="{Binding PendingConfirmLabel}" Command="{Binding ConfirmPendingCommand}" />
+                                        <Button Theme="{StaticResource V3Button}" Classes="bt sm" Content="{localization:Loc Action_Cancel}" Command="{Binding CancelPendingCommand}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                        <ScrollViewer x:Name="V3ShapesListScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="2">
+                                <TextBlock IsVisible="{Binding !HasRows}" Text="{Binding EmptyText}" Foreground="{DynamicResource V3Muted}" TextWrapping="Wrap" Margin="8,6" />
+                                <ItemsControl x:Name="V3ShapesRows" ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="2" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="contracts:IShapePanelRow">
+                                            <StackPanel>
+                                                <Button Theme="{StaticResource V3Button}" Classes="li" Classes.on="{Binding IsCurrent}"
+                                                        Classes.candidate="{Binding CanMergeHere}" Click="OnRowClick"
+                                                        AutomationProperties.Name="{Binding FretsText}" ToolTip.Tip="{Binding UsesText}">
+                                                    <Grid ColumnDefinitions="28,Auto,*,Auto,Auto" ColumnSpacing="8">
+                                                        <CheckBox Theme="{StaticResource V3Check}" IsChecked="{Binding IsSelected}" IsVisible="{Binding CanTick}"
+                                                                  AutomationProperties.Name="{Binding FretsText}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding FretsText, Converter={x:Static v3view:InspectorV3ShapesView.CompactFrets}}" FontFamily="{StaticResource FireFontMono}"
+                                                                   VerticalAlignment="Center" />
+                                                        <Panel Grid.Column="2" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding NameText}" IsVisible="{Binding NameText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{localization:Loc InspectorV2_Shapes_Unnamed}" Foreground="{DynamicResource V3Muted}"
+                                                                       IsVisible="{Binding NameText, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                                                        </Panel>
+                                                        <Border Grid.Column="3" Theme="{StaticResource V3Tag}" Classes="V3Tag o" IsVisible="{Binding HasIssue}"
+                                                                ToolTip.Tip="{Binding IssueText}">
+                                                            <Panel>
+                                                                <TextBlock Text="{localization:Loc InspectorV2_Shapes_Check}"
+                                                                           IsVisible="{Binding NameText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                                <TextBlock Text="{localization:Loc InspectorV2_Shapes_NoNameTag}"
+                                                                           IsVisible="{Binding NameText, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                                                            </Panel>
+                                                        </Border>
+                                                        <Button Grid.Column="4" Theme="{StaticResource V3Button}" Classes="bt sm" IsVisible="{Binding CanMergeHere}"
+                                                                Content="{localization:Loc Shapes_MergeHere}" Command="{Binding MergeHereCommand}" />
+                                                    </Grid>
+                                                </Button>
+                                                <!-- The current line's detail, when it opens under the line. -->
+                                                <ContentControl x:Name="V3ShapeInlineHost" Margin="0,2,0,6" Padding="8" Background="{DynamicResource V3InlineFill}"
+                                                                CornerRadius="{StaticResource V3PopupRadius}" IsVisible="False" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+                <Border x:Name="V3ShapesDetailCard" Grid.Column="1" Theme="{StaticResource V3Card}" Classes="V3Card" VerticalAlignment="Stretch">
+                    <ScrollViewer x:Name="V3ShapesDetailScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                        <ContentControl x:Name="V3ShapesBesideHost" />
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -73,7 +73,7 @@ public sealed class GpShortRestImportTests
         try
         {
             var settings = GpImportSettings.Default with { PreserveShortRests = preserveShortRests };
-            var result = new GpImporter().ImportTracksWithMetadata(path, [0], settings);
+            var result = new GpImporter(TestChordNaming.Policy).ImportTracksWithMetadata(path, [0], settings);
             return Assert.Single(result.Arrangements).Levels[^1];
         }
         finally
@@ -100,6 +100,38 @@ public sealed class GpShortRestImportTests
         var ordered = level.Notes.OrderBy(n => n.Position).ToList();
         Assert.True(ordered[0].Accent, "the note before the rest is the staccato one");
     }
+
+    /// <summary>A quarter (here ending in a slide out, the reported case) and an eighth
+    /// rest: a quarter or longer is a held note that simply ends, never staccato. The
+    /// eighth after it, before its own eighth rest, still is.</summary>
+    [Fact]
+    public void AQuarterBeforeAShortRest_IsNotAccented_ButAnEighthIs()
+    {
+        var level = Import(Score(
+            beats: """
+                <Beat id="0"><Rhythm ref="1" /><Notes>0</Notes></Beat>
+                <Beat id="1"><Rhythm ref="0" /></Beat>
+                <Beat id="2"><Rhythm ref="0" /><Notes>1</Notes></Beat>
+                <Beat id="3"><Rhythm ref="0" /></Beat>
+                <Beat id="4"><Rhythm ref="0" /><Notes>2</Notes></Beat>
+                <Beat id="5"><Rhythm ref="2" /><Notes>3</Notes></Beat>
+                """,
+            beatIds: "0 1 2 3 4 5",
+            notes: SlideOut(0, 3, 8) + Note(1, 0, 5) + Note(2, 0, 5) + Note(3, 0, 3)), preserveShortRests: true);
+
+        var ordered = level.Notes.OrderBy(n => n.Position).ToList();
+        Assert.False(ordered[0].Accent, "a quarter is not articulated by the rest after it");
+        Assert.True(ordered[1].Accent, "an eighth before an eighth rest is staccato");
+        Assert.False(ordered[2].Accent);
+    }
+
+    private static string SlideOut(int id, int stringIndex, int fret) => $"""
+        <Note id="{id}"><Properties>
+          <Property name="String"><String>{stringIndex}</String></Property>
+          <Property name="Fret"><Fret>{fret}</Fret></Property>
+          <Property name="Slide"><Flags>4</Flags></Property>
+        </Properties></Note>
+        """;
 
     [Fact]
     public void NotesWithNoRestAfterThem_AreNotAccented()
@@ -232,7 +264,7 @@ public sealed class GpShortRestImportTests
     public void ARestBetweenIdenticalStrums_BreaksTheSharedHandShapeBar()
     {
         var (level, arr) = TwoStrumsWithARestBetween();
-        ChordHandShapeBuilder.BuildAndTrim(level, arr, splitRunsOnRests: true);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr, splitRunsOnRests: true);
 
         Assert.Equal(2, level.HandShapes.Count);
         var first = level.HandShapes.OrderBy(h => h.Position).First();
@@ -244,7 +276,7 @@ public sealed class GpShortRestImportTests
     {
         // The historical behaviour, pinned: the 2-beat merge gap spans the rest.
         var (level, arr) = TwoStrumsWithARestBetween();
-        ChordHandShapeBuilder.BuildAndTrim(level, arr);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr);
 
         var shape = Assert.Single(level.HandShapes);
         Assert.True(shape.EndPosition.CompareTo(new FractionalPosition(1)) > 0,
@@ -269,7 +301,7 @@ public sealed class GpShortRestImportTests
             level.Chords.Add(chord);
         }
 
-        ChordHandShapeBuilder.BuildAndTrim(level, arr, splitRunsOnRests: true);
+        ChordHandShapeBuilder.BuildAndTrim(TestChordNaming.Policy, level, arr, splitRunsOnRests: true);
         Assert.Single(level.HandShapes);
     }
 
@@ -281,7 +313,7 @@ public sealed class GpShortRestImportTests
         try
         {
             var settings = GpImportSettings.Default with { PreserveShortRests = preserveShortRests };
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var result = importer.ImportTracksWithMetadata(path, [.. importer.GetAvailableTracks(path).Select(t => t.Id)],
                 settings);
             return Assert.Single(result.Arrangements).Levels[^1];
@@ -302,6 +334,18 @@ public sealed class GpShortRestImportTests
             FxBeat.RestBeat(-1)));
 
         Assert.Equal([true, false, false], level.Notes.OrderBy(n => n.Position).Select(n => n.Accent));
+    }
+
+    /// <summary>The binary twin of the quarter rule: a quarter before an eighth rest stays
+    /// plain, an eighth before an eighth rest is accented.</summary>
+    [Fact]
+    public void Gp5_AQuarterBeforeAShortRest_IsNotAccented_ButAnEighthIs()
+    {
+        var level = ImportGp5(true, new FxMeasure().AddVoice(
+            FxBeat.Note(0, 3, 8), FxBeat.RestBeat(1), FxBeat.Note(1, 0, 5), FxBeat.RestBeat(1), FxBeat.Note(1, 0, 5),
+            FxBeat.Note(-1, 0, 3)));
+
+        Assert.Equal([false, true, false, false], level.Notes.OrderBy(n => n.Position).Select(n => n.Accent));
     }
 
     /// <summary>A rest longer than the note, and a rest the setting turns off, stay plain;

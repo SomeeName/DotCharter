@@ -32,11 +32,12 @@ public sealed class GeneralSplitInventoryTests
     [
         "AutoBackupEnabled", "AutoNameNewChords", "AutoBackupIntervalMinutes", "AutoBackupKeepCount", "Backup.ExportCommand", "Backup.HasStatus",
         "Backup.ImportCommand", "Backup.IsBusy", "Backup.StatusText", "CaptureExternalConsoleLogs",
-        "ClearLibraryAudioCacheCommand", "CoalesceRepeatedLogs", "CrashReportOptIn", "DefaultCharterName",
+        "CheckLyrics", "ClearLibraryAudioCacheCommand", "CoalesceRepeatedLogs", "CrashReportOptIn", "DefaultCharterName",
         "EnableConsoleColors", "EnableConsoleLogging", "EnableFileLogging", "GameplayClapsEnabled",
         "GameplayCountInIndex", "GameplayMetronomeEnabled", "GameplayRockMeterEnabled",
-        "GpImportBeatTextTechniques", "GpImportDropMidBeatTempoChanges", "GpImportMarkersToSections",
-        "GpImportPreserveShortRests", "GpImportSlideInFretDistance", "GpImportTimeSignatures",
+        "GpImportAccentMark", "GpImportBeatTextTechniques", "GpImportDropMidBeatTempoChanges", "GpImportLeftHandTapMark",
+        "GpImportMarkersToSections", "GpImportPickScrapeMark", "GpImportSlideIns", "GpImportStaccatoMark",
+        "GpImportPreserveShortRests", "ExportSlideInFretDistance", "GpImportTimeSignatures",
         "GpImportTruncateShortChords", "GpImportTruncateShortNotes", "HasLibraryAudioCacheDetail", "HiddenKeys",
         "IsAdvancedOpen", "IsMinNoteDistanceInMilliseconds", "KeepPowerChordNames", "LanguageOptions",
         "LeadingSilenceSeconds", "LogApplication", "LogAudio", "LogEditing", "LogErrors", "LogEvents",
@@ -52,7 +53,7 @@ public sealed class GeneralSplitInventoryTests
         "ExportXmlHardestLevelOnly", "ExportDdUseMlModel", "ExportApplyDlcBuilderFixes", "ExportAutoVolumeTargetLufs",
         "ExportTestDefaultFolder", "BrowseTestExportDefaultFolderCommand", "ClearTestExportDefaultFolderCommand",
         "SelectedLanguageIndex", "SelectedStartupScreenIndex", "SuppressDoubleStopChordNames",
-        "StringOrderIndex", "SyncAnchorToChordFingering", "InspectorApplyStep", "Timeline2DLaneTint", "Timeline2DPolish", "SyncHandShapeToChordTemplate", "TappedHarmonicFretOffset", "TrailingSilenceSeconds",
+        "StringOrderIndex", "SyncAnchorToChordFingering", "InspectorApplyStep", "InspectorBottomLayoutIndex", "InspectorBottomLayoutNames", "InspectorDockIndex", "InspectorSideLayoutIndex", "InspectorSideLayoutNames", "KeepRocksmithRunning", "Timeline2DLaneTint", "Timeline2DPolish", "SyncHandShapeToChordTemplate", "TappedHarmonicFretOffset", "TrailingSilenceSeconds",
         "UseFastChartingInput",
         // Play Mode's own judging, practice and HUD switches, shown on Settings ▸ Play since #1094.
         "ChordStrictnessIndex", "HitWindowIndex", "IsSpeedLadderEnabled", "JudgeBends", "JudgeSlides", "JudgeVibrato",
@@ -68,7 +69,10 @@ public sealed class GeneralSplitInventoryTests
         "Settings_ChartEditing", "Settings_CopyPaste_Title", "Settings_NewProject", "Settings_Import_Title",
         "Settings_PlaySound_Title", "Settings_PlayJudging_Title", "Settings_PlayPractice_Title", "Settings_PlayHud_Title",
         "Settings_SaveCompanions", "Settings_AutoBackups", "Settings_PsarcAudioCache_Title", "Settings_PsarcOpen_Title",
-        "Settings_TimelineView_Title", "Settings_MediaTools_Title"
+        "Settings_TimelineView_Title", "Settings_MediaTools_Title",
+        // #1410: Chart editing's conventions split into four groups, drawn on Charting rules.
+        "Settings_ChartingRules_HandShapes_Title", "Settings_ChartingRules_ChordNames_Title",
+        "Settings_ChartingRules_Spacing_Title", "Settings_ChartingRules_Lyrics_Title"
     ];
 
     /// <summary>
@@ -80,17 +84,17 @@ public sealed class GeneralSplitInventoryTests
     ///     the String order rows on Editor and Play make 65; the 2D timeline's two
     ///     rows, moved over from Graphics, make 67. Guitar Pro import moved from
     ///     Editor to Files without changing the total. The Rocksmith export defaults add two rows. Editor's
-    ///     "Inspector edits wait for Apply" (#805) makes Editor 23, and "Name only the first
-    ///     chord of a hand shape" makes it 24. Play's 5 became 16 when Play Mode's judging, practice and
+    ///     "Stage Inspector edits until Apply" (#805) makes Editor 23, and "Name only the first
+    ///     chord of a hand shape" makes it 24, "Keep Rocksmith running" 25, "Check lyrics" 26, the Inspector dock and its two layouts 29. Play's 5 became 16 when Play Mode's judging, practice and
     ///     HUD switches joined it (#1094). Files' crash recovery, snapshot interval and yt-dlp
-    ///     rows (#1096) make it 28.
+    ///     rows (#1096) make it 28, and the tab-import switches for the note marks (#1478) 33.
     /// </summary>
     private static readonly Dictionary<string, int> ExpectedRows = new(StringComparer.Ordinal)
     {
         ["GeneralSettingsView.axaml"] = 19,
-        ["EditorSettingsView.axaml"] = 24,
+        ["EditorSettingsView.axaml"] = 29,
         ["PlaySettingsView.axaml"] = 16,
-        ["FilesSettingsView.axaml"] = 28
+        ["FilesSettingsView.axaml"] = 33
     };
 
     [Fact]

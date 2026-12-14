@@ -5,6 +5,9 @@ namespace DotCharter.Tone.Audio.Tonelab;
 /// <summary>A file's identity on disk: the volume serial and the file index (what <c>GetFileInformationByHandle</c> reports). Two names with one identity are hardlinks of one file.</summary>
 public readonly record struct GameFileId(uint VolumeSerial, ulong FileIndex);
 
+/// <summary>A file's size and last write time: when both are unchanged, a hash taken earlier still holds.</summary>
+public readonly record struct GameFileStamp(long Length, DateTime LastWriteUtc);
+
 /// <summary><c>CreateHardLinkW</c> failed with <c>ERROR_NOT_SAME_DEVICE</c>: the mirror and the game are on different volumes.</summary>
 public sealed class GameMirrorCrossVolumeException(string message) : IOException(message);
 
@@ -25,6 +28,12 @@ public interface IGameMirrorFileSystem
 
     /// <summary>The identity of the file at <paramref name="path" />, or null when there is none. Opens it with no read or write access.</summary>
     GameFileId? FileId(string path);
+
+    /// <summary>The size and last write time of the file at <paramref name="path" />, or null when there is none.</summary>
+    GameFileStamp? Stamp(string path);
+
+    /// <summary>The SHA-256 of the file's bytes as lowercase hex. Opens it for reading only.</summary>
+    string Sha256(string path);
 
     /// <summary>The names (not paths) of the files directly in <paramref name="directory" /> matching <paramref name="pattern" />.</summary>
     IReadOnlyList<string> FileNames(string directory, string pattern);
@@ -65,7 +74,8 @@ public enum GameMirrorOutcome
     Failed
 }
 
-public sealed record GameMirrorResult(GameMirrorOutcome Outcome, string? Root, string Detail);
+/// <summary>What one upkeep did; <paramref name="CacheNote" /> says which file the mirror's <c>cache.psarc</c> links and why.</summary>
+public sealed record GameMirrorResult(GameMirrorOutcome Outcome, string? Root, string Detail, string CacheNote = "");
 
 /// <summary>
 ///     The tone-server folder (tonelab's HANDOVER, "The tone-server folder"): a mirror of the game
@@ -100,15 +110,41 @@ public sealed class TonelabGameMirror
         "[Config]\r\nEnableWasapiOutputs=0\r\nEnableWasapiInputs=0\r\nEnableAsio=0\r\n\r\n" +
         "[Asio.Output]\r\nDriver=\r\n\r\n[Asio.Input.0]\r\nDriver=\r\n\r\n[Asio.Input.1]\r\nDriver=\r\n\r\n[Asio.Input.Mic]\r\nDriver=\r\n");
 
+    public const string CacheName = "cache.psarc";
+
+    /// <summary>
+    ///     Known Fast Load copies of <c>cache.psarc</c> by SHA-256 (tonelab's mirror script). The stock file
+    ///     plays the full intro before the title screen, about 23 s more at a fixed frame rate even with
+    ///     the window hidden; a Fast Load copy skips it. The mirror cannot build one itself, so it links a
+    ///     copy the user already has in the game folder.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> FastCaches { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["74f522895605936266ead50c55cb7a0918d316bfec62805e0d94c08489750f0c"] = "RSMods Fast Load (2026-10-11 copy)"
+    };
+
     private const string PsarcPattern = "*.psarc";
+    private const string BakPattern = "*.bak";
 
     private readonly IGameMirrorFileSystem _files;
     private readonly string _primaryRoot;
+    private readonly IReadOnlyDictionary<string, string> _fastCaches;
 
+    // Hashes by path, valid while the file's size and write time stay the same, so a rebuild does not read a 100 MB file again.
+    private readonly Dictionary<string, (GameFileStamp Stamp, string Hash)> _hashes = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A mirror that knows the shipped Fast Load copies (<see cref="FastCaches" />).</summary>
     public TonelabGameMirror(IGameMirrorFileSystem files, string primaryRoot)
+        : this(files, primaryRoot, FastCaches)
+    {
+    }
+
+    /// <summary>A mirror with its own table of known Fast Load hashes (tests).</summary>
+    public TonelabGameMirror(IGameMirrorFileSystem files, string primaryRoot, IReadOnlyDictionary<string, string> fastCaches)
     {
         _files = files;
         _primaryRoot = primaryRoot;
+        _fastCaches = fastCaches;
     }
 
     /// <summary>tonelab's own default: <c>%LOCALAPPDATA%\tonelab\game</c>, through DotCharter's data root.</summary>
@@ -117,6 +153,20 @@ public sealed class TonelabGameMirror
     /// <summary>The mirror on the game's own volume (<c>&lt;drive&gt;:\tonelab-game</c>), for a game on another volume than the primary root.</summary>
     public static string GameVolumeRoot(string gameDirectory) =>
         Path.Combine(Path.GetPathRoot(Path.GetFullPath(gameDirectory)) ?? "", GameVolumeFolderName);
+
+    /// <summary>
+    ///     Whether <paramref name="exePath" /> is the game's exe inside one of the mirrors DotCharter starts it from:
+    ///     <see cref="DefaultRoot" /> or the one on the game's volume. Such a game is one DotCharter started earlier.
+    /// </summary>
+    public static bool IsMirrorExe(string? exePath, string? gameDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(exePath) || !string.Equals(Path.GetFileName(exePath), ExeName, StringComparison.OrdinalIgnoreCase)) return false;
+        var folder = Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(Path.GetFullPath(exePath)) ?? "");
+        return SameFolder(folder, DefaultRoot) || (!string.IsNullOrWhiteSpace(gameDirectory) && SameFolder(folder, GameVolumeRoot(gameDirectory)));
+    }
+
+    private static bool SameFolder(string a, string b) =>
+        string.Equals(a, Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     ///     Brings the mirror up to date: at the primary root, else (hardlinks across volumes) on the
@@ -158,8 +208,15 @@ public sealed class TonelabGameMirror
     {
         _files.CreateDirectory(root);
         var gamePsarcs = _files.FileNames(game, PsarcPattern);
+        var cacheNote = "";
         // The exe first: across volumes the first link fails before anything else is written.
-        foreach (var name in LinkedFiles.Concat(gamePsarcs)) LinkFile(root, game, name);
+        foreach (var name in LinkedFiles.Concat(gamePsarcs))
+        {
+            var source = Path.Combine(game, name);
+            if (string.Equals(name, CacheName, StringComparison.OrdinalIgnoreCase)) (source, cacheNote) = CacheSource(game);
+            LinkFile(source, Path.Combine(root, name));
+        }
+
         var keep = new HashSet<string>(gamePsarcs, StringComparer.OrdinalIgnoreCase);
         foreach (var stale in _files.FileNames(root, PsarcPattern).Where(n => !keep.Contains(n))) _files.DeleteFile(Path.Combine(root, stale));
 
@@ -180,14 +237,46 @@ public sealed class TonelabGameMirror
         RemoveFile(rsAsio);
         _files.WriteNewFile(rsAsio, DriverlessIni);
         _files.CreateDirectory(Path.Combine(root, TmpFolderName));
-        return new GameMirrorResult(GameMirrorOutcome.Ready, root, "");
+        return new GameMirrorResult(GameMirrorOutcome.Ready, root, "", cacheNote);
+    }
+
+    /// <summary>
+    ///     The file the mirror's <c>cache.psarc</c> links to: the game's own one when it is a known Fast Load
+    ///     copy, else a known copy beside it (<c>cache*.psarc</c>, then <c>cache*.bak</c>), else the game's
+    ///     own one with the reason the boot is slower. Only reads the game folder.
+    /// </summary>
+    private (string Source, string Note) CacheSource(string game)
+    {
+        var own = Path.Combine(game, CacheName);
+        if (FastCacheLabel(own) is { } label) return (own, label);
+        var candidates = Sorted(_files.FileNames(game, PsarcPattern)).Concat(Sorted(_files.FileNames(game, BakPattern)))
+            .Where(n => n.StartsWith("cache", StringComparison.OrdinalIgnoreCase) && !string.Equals(n, CacheName, StringComparison.OrdinalIgnoreCase));
+        foreach (var name in candidates)
+        {
+            var path = Path.Combine(game, name);
+            if (FastCacheLabel(path) is { } found) return (path, $"{found} from {name}");
+        }
+
+        return (own, "no Fast Load copy found: the boot plays the full intro (about 23 s slower)");
+    }
+
+    private static IEnumerable<string> Sorted(IEnumerable<string> names) => names.Order(StringComparer.OrdinalIgnoreCase);
+
+    private string? FastCacheLabel(string path)
+    {
+        if (_files.Stamp(path) is not { } stamp) return null;
+        if (!_hashes.TryGetValue(path, out var known) || known.Stamp != stamp)
+        {
+            known = (stamp, _files.Sha256(path));
+            _hashes[path] = known;
+        }
+
+        return _fastCaches.GetValueOrDefault(known.Hash);
     }
 
     /// <summary>A missing or stale name is dropped and linked again; a file the game lacks leaves the mirror too.</summary>
-    private void LinkFile(string root, string game, string name)
+    private void LinkFile(string source, string link)
     {
-        var source = Path.Combine(game, name);
-        var link = Path.Combine(root, name);
         if (_files.FileId(source) is not { } original)
         {
             RemoveFile(link);

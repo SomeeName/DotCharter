@@ -43,14 +43,21 @@ public sealed class LengthVerbTargetTests
     public void EveryDoorGoesThroughApplyToSelection()
     {
         var registrar = Read("DotCharter.UI", "Input", "AppKeybindRegistrar.cs");
-        Assert.Contains("Keybinds.IncreaseLength,\n            () => _shell.IncreaseLengthCommand.Execute(null)", registrar);
-        Assert.Contains("Keybinds.DecreaseLength,\n            () => _shell.DecreaseLengthCommand.Execute(null)", registrar);
+        Assert.Contains("Keybinds.IncreaseLength,\n            () => _shell.EditCommands.IncreaseLengthCommand.Execute(null)", registrar);
+        Assert.Contains("Keybinds.DecreaseLength,\n            () => _shell.EditCommands.DecreaseLengthCommand.Execute(null)", registrar);
 
-        var shell = Read("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.Editing.cs");
+        var shell = Read("DotCharter.UI", "ViewModels", "Shell", "EditorCommands.cs");
         var verb = shell[shell.IndexOf("private void IncreaseLength()", StringComparison.Ordinal)..];
         verb = verb[..verb.IndexOf("private void ToggleBookmark", StringComparison.Ordinal)];
-        Assert.Contains(".ApplyToSelection(this, deltaSteps)", verb);
+        Assert.Contains("adjustSelectionLength(deltaSteps)", verb);
         Assert.DoesNotContain("AdjustSelectedNotesSustain", verb);
+
+        // The edit commands get the length step as a delegate; the shell answers it with the adjuster.
+        var hub = Read("DotCharter.UI", "ViewModels", "Shell", "MainWindowViewModel.cs");
+        var step = hub[hub.IndexOf("private bool AdjustSelectionLength(", StringComparison.Ordinal)..];
+        step = step[..step.IndexOf("\n    }", StringComparison.Ordinal)];
+        Assert.Contains(".ApplyToSelection(this, deltaSteps)", step);
+        Assert.DoesNotContain("AdjustSelectedNotesSustain", step);
     }
 
     private static string Read(params string[] parts) =>

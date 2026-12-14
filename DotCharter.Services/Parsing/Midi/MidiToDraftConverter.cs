@@ -17,7 +17,16 @@ public sealed class MidiDraftOptions
     /// <summary>Channel 10 (index 9) is percussion in General MIDI and is
     /// skipped unless this is set.</summary>
     public bool IncludeDrumChannel { get; init; }
+
+    /// <summary>Where the hand starts: the first fretted note is placed closest to
+    /// this fret. A paste starts from the chart's own hand position near the cursor.</summary>
+    public int ReferenceFret { get; init; } = 3;
 }
+
+/// <summary>A MIDI note with the string and fret the converter chose, still on the
+/// file's own tick clock (no tempo applied).</summary>
+public readonly record struct MidiFrettedNote(
+    int Channel, int Pitch, long StartTicks, long LengthTicks, int StringIndex, int Fret);
 
 /// <summary>A draft note candidate from a MIDI file: the chartable note plus
 /// the raw source info a review UI needs.</summary>
@@ -70,8 +79,6 @@ public sealed class MidiChartDraft
 /// </summary>
 public static class MidiToDraftConverter
 {
-    private const int InitialReferenceFret = 3; // neutral hand position
-
     public static MidiChartDraft Convert(MidiFileData file, MidiDraftOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(file);
@@ -90,7 +97,7 @@ public static class MidiToDraftConverter
         // Placed once the grid exists: the grid's length depends on the last
         // note kept, and a note's position depends on the grid.
         var placements = new List<(GuitarNote Note, decimal StartTime, decimal EndTime)>(sourceNotes.Count);
-        var referenceFret = InitialReferenceFret;
+        var referenceFret = options.ReferenceFret;
         var lastEndTime = 0m;
 
         // Notes sharing an elapsed time are one onset: they compete for strings.
@@ -124,6 +131,52 @@ public static class MidiToDraftConverter
         }
 
         return new MidiChartDraft(drafts, grid.Beats);
+    }
+
+    /// <summary>
+    ///     The same string choice as <see cref="Convert"/>, but each note keeps its
+    ///     tick position instead of being placed on a grid built from the file's
+    ///     tempo map. Used by the paste from Guitar Pro, which places notes by beats
+    ///     on the chart's own grid.
+    /// </summary>
+    public static IReadOnlyList<MidiFrettedNote> AssignStrings(MidiFileData file, MidiDraftOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        options ??= new MidiDraftOptions();
+        if (options.OpenStringMidi.Count == 0)
+            throw new ArgumentException("OpenStringMidi must not be empty.", nameof(options));
+
+        var tracks = options.TrackIndex is { } index
+            ? index >= 0 && index < file.Tracks.Count ? [file.Tracks[index]] : []
+            : file.Tracks.ToArray();
+        var notes = tracks.SelectMany(t => t.Notes)
+            .Where(n => options.IncludeDrumChannel || n.Channel != 9)
+            .OrderBy(n => n.StartTicks)
+            .ThenBy(n => n.Pitch)
+            .ThenBy(n => n.Channel)
+            .ToList();
+
+        var result = new List<MidiFrettedNote>(notes.Count);
+        var referenceFret = options.ReferenceFret;
+        var usedStrings = 0;
+        long? onsetTick = null;
+        foreach (var note in notes)
+        {
+            if (note.StartTicks != onsetTick)
+            {
+                onsetTick = note.StartTicks;
+                usedStrings = 0;
+            }
+
+            if (!TryAssignString(note.Pitch, options, usedStrings, referenceFret, out var stringIndex, out var fret))
+                continue;
+
+            usedStrings |= 1 << stringIndex;
+            if (fret > 0) referenceFret = fret;
+            result.Add(new MidiFrettedNote(note.Channel, note.Pitch, note.StartTicks, note.LengthTicks, stringIndex, fret));
+        }
+
+        return result;
     }
 
     private static List<TimedNote> SelectNotes(MidiFileData file, MidiDraftOptions options, MidiTempoMap sharedMap)

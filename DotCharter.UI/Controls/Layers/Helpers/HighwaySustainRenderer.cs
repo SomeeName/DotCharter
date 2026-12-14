@@ -24,7 +24,8 @@ public static class HighwaySustainRenderer
 
         var unpitched = (data.Flags & NoteFlags.UnpitchedSlide) != 0;
         var vibrato = (data.Flags & NoteFlags.Vibrato) != 0;
-        var tremolo = (data.Flags & NoteFlags.Tremolo) != 0;
+        // A pick scrape's tremolo is what Rocksmith gets (for the 3D preview); the editor draws its plain travel.
+        var tremolo = (data.Flags & NoteFlags.Tremolo) != 0 && (data.Flags & NoteFlags.PickScrape) == 0;
         var isSelected = (data.Flags & NoteFlags.IsSelected) != 0;
         var isHovered = (data.Flags & NoteFlags.IsHovered) != 0;
         var isGhost = (data.Flags & NoteFlags.IsGhost) != 0;

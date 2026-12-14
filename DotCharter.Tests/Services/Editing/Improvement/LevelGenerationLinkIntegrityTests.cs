@@ -1,4 +1,5 @@
 using DotCharter.Services.Editing.Validation.Rules;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Improvement;
 
@@ -27,9 +28,10 @@ public sealed class LevelGenerationLinkIntegrityTests
             Position = new FractionalPosition(0), StringIndex = 2, Fret = 5,
             Sustain = new FractionalPosition(1), SlideTo = 8, LinkNext = true
         });
-        level.Notes.Add(new GuitarNote { Position = new FractionalPosition(1), StringIndex = 2, Fret = 8 });
+        // The slide target carries a tail, as a valid linked slide does (I48).
+        level.Notes.Add(new GuitarNote { Position = new FractionalPosition(1), StringIndex = 2, Fret = 8, Sustain = new FractionalPosition(1) });
 
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, LevelCount));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount));
 
         var lowest = arrangement.Levels[0];
         Assert.Equal(2, lowest.Notes.Count);
@@ -64,7 +66,7 @@ public sealed class LevelGenerationLinkIntegrityTests
             }
         });
 
-        Assert.True(new LevelGenerationService().TryGenerate(arrangement, LevelCount));
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount));
 
         var lowest = arrangement.Levels[0];
         // The chord collapsed onto string 0, so nothing lands on string 2.
@@ -77,6 +79,39 @@ public sealed class LevelGenerationLinkIntegrityTests
         var top = arrangement.Levels[^1];
         Assert.True(top.Notes[0].LinkNext);
         Assert.Single(top.Chords);
+    }
+
+    [Fact]
+    public void TryGenerate_ReportsTheSourceSlideTargetFinding_OnlyOnLevelsThatKeepTheSlide()
+    {
+        var arrangement = TwoPhraseArrangement();
+        arrangement.Levels[0].Notes.Add(new GuitarNote
+        {
+            Position = new FractionalPosition(0), StringIndex = 2, Fret = 5,
+            Sustain = new FractionalPosition(1), SlideTo = 8, LinkNext = true
+        });
+        arrangement.Levels[0].Notes.Add(new GuitarNote { Position = new FractionalPosition(1), StringIndex = 2, Fret = 8 });
+
+        Assert.True(new LevelGenerationService(FixedChordNamingPolicy.Default).TryGenerate(arrangement, LevelCount));
+
+        // The source slides into a zero-sustain note (I48). Level generation copies that fault
+        // unchanged into every level that keeps the slide, and adds it nowhere else: the
+        // simplified level 0 drops slide and link together, so it has no finding at all.
+        Assert.Empty(IssuesFor(arrangement.Levels[0]));
+        Assert.Null(arrangement.Levels[0].Notes[0].SlideTo);
+        Assert.False(arrangement.Levels[0].Notes[0].LinkNext);
+        for (var k = 1; k < LevelCount; k++)
+        {
+            var level = arrangement.Levels[k];
+            var issue = Assert.Single(IssuesFor(level));
+            Assert.Equal(ArrangementIssueType.SlideTargetWithoutSustain, issue.Type);
+            Assert.Equal(8, level.Notes[0].SlideTo);
+            Assert.True(level.Notes[0].LinkNext);
+            // The target's sustain is the source's own (zero), not something generation zeroed.
+            Assert.Equal(FractionalPosition.Zero, level.Notes[1].Sustain);
+        }
+
+        Assert.Equal(LevelCount - 1, IssuesFor(arrangement).Count);
     }
 
     // ---------------------------------------------------------------- helpers
@@ -95,6 +130,13 @@ public sealed class LevelGenerationLinkIntegrityTests
 
     /// <summary>Every Link-Next finding the inspector's own rule reports over
     /// the generated levels — the generator may not manufacture one.</summary>
+    private static List<ArrangementIssue> IssuesFor(ChartLevel level)
+    {
+        var single = new Arrangement { Name = "Lead" };
+        single.Levels.Add(level);
+        return IssuesFor(single);
+    }
+
     private static List<ArrangementIssue> IssuesFor(Arrangement arrangement)
     {
         var beats = new List<BeatMarker>();

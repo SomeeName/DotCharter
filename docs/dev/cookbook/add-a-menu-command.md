@@ -17,7 +17,7 @@ A command has up to five homes. Miss one and it exists but cannot be reached.
    `DotCharter.UI/Views/Shell/MainMenuView.axaml`.
 2. **Write the command.** Add a `[RelayCommand]` method to
    `DotCharter.UI/ViewModels/Shell/MainWindowViewModel.cs`, or to the partial file
-   next to it that owns your area (for example `MainWindowViewModel.Editing.cs`).
+   next to it that owns your area (for example `EditorCommands.cs`, bound as `EditCommands.XCommand`).
    The source generator turns `DoThing()` into `DoThingCommand`. Put the real work
    in a service, not in the view model.
 3. **Add a command-palette row** in

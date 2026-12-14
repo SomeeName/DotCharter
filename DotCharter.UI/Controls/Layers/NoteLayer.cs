@@ -157,7 +157,7 @@ public class NoteLayer : ITimelineRenderLayer
         {
             var n = rc.Snapshot.Notes[i];
             var data = new NoteDrawData(n.Time, n.Sustain, n.StringIndex, n.Fret, n.Mute, n.Hopo, n.Harmonic, n.SlideTo,
-                n.Flags, false, n.BendOffset, n.BendCount, n.BassPicking, bendCarry: n.BendCarry);
+                n.Flags, false, n.BendOffset, n.BendCount, n.BassPicking, bendCarry: n.BendCarry, slideIn: n.SlideIn);
             HighwayNoteHeadRenderer.Draw(batcher, rc, in data, _deferredLabels, _noteNextX[i]);
         }
 
@@ -165,15 +165,12 @@ public class NoteLayer : ITimelineRenderLayer
         {
             var chord = rc.Snapshot.Chords[i];
             var dimmed = IsRepeat(chord);
-            var chordAccent = (chord.Flags & ChordFlags.Accent) != 0;
             for (var n = 0; n < chord.NoteCount; n++)
             {
                 var cn = rc.Snapshot.ChordNotes[chord.NoteOffset + n];
-                var flags = cn.Flags;
-                if (chordAccent) flags |= NoteFlags.Accent;
                 var data = new NoteDrawData(chord.Time, cn.Sustain, cn.StringIndex, cn.Fret, cn.Mute, cn.Hopo,
-                    cn.Harmonic, cn.SlideTo, flags, false, cn.BendOffset, cn.BendCount, cn.BassPicking, dimmed,
-                    cn.BendCarry);
+                    cn.Harmonic, cn.SlideTo, cn.Flags, false, cn.BendOffset, cn.BendCount, cn.BassPicking, dimmed,
+                    cn.BendCarry, cn.SlideIn);
                 HighwayNoteHeadRenderer.Draw(batcher, rc, in data, _deferredLabels, _chordNoteNextX[chord.NoteOffset + n]);
             }
         }
@@ -183,21 +180,18 @@ public class NoteLayer : ITimelineRenderLayer
         {
             var n = rc.Snapshot.PreviewNotes[i];
             var data = new NoteDrawData(n.Time, n.Sustain, n.StringIndex, n.Fret, n.Mute, n.Hopo, n.Harmonic, n.SlideTo,
-                n.Flags, true, n.BendOffset, n.BendCount, n.BassPicking);
+                n.Flags, true, n.BendOffset, n.BendCount, n.BassPicking, slideIn: n.SlideIn);
             HighwayNoteHeadRenderer.Draw(batcher, rc, in data, _deferredLabels);
         }
 
         for (var i = 0; i < rc.Snapshot.PreviewChordCount; i++)
         {
             var chord = rc.Snapshot.PreviewChords[i];
-            var chordAccent = (chord.Flags & ChordFlags.Accent) != 0;
             for (var n = 0; n < chord.NoteCount; n++)
             {
                 var cn = rc.Snapshot.PreviewChordNotes[chord.NoteOffset + n];
-                var flags = cn.Flags;
-                if (chordAccent) flags |= NoteFlags.Accent;
                 var data = new NoteDrawData(chord.Time, cn.Sustain, cn.StringIndex, cn.Fret, cn.Mute, cn.Hopo,
-                    cn.Harmonic, cn.SlideTo, flags, true, cn.BendOffset, cn.BendCount, cn.BassPicking);
+                    cn.Harmonic, cn.SlideTo, cn.Flags, true, cn.BendOffset, cn.BendCount, cn.BassPicking, slideIn: cn.SlideIn);
                 HighwayNoteHeadRenderer.Draw(batcher, rc, in data, _deferredLabels);
             }
         }

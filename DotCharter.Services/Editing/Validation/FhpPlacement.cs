@@ -71,10 +71,11 @@ public static class FhpPlacement
     }
 
     /// <summary>
-    ///     True when <paramref name="anchor" /> sits on a sound whose every note is a hammer-on, moves the
-    ///     hand (the anchor before it has another fret), and that move could have come one note earlier: the
-    ///     note each hammer-on is struck from, on its string, is open or already under the new anchor. When
-    ///     it is not, the stretch itself needs the move, and a chart has no better spot for it.
+    ///     True when <paramref name="anchor" /> sits on a sound whose every note is a hammer-on struck from an
+    ///     earlier note on its string, and moves the hand (the anchor before it has another fret). The hand
+    ///     cannot move between the picked note and the hammer-on, wherever the two notes sit: the move belongs
+    ///     on the picked note, after the legato run when the anchor before it already holds the hammer-on, or
+    ///     a wider anchor before it holds the whole run.
     /// </summary>
     public static bool IsShiftOnHammerOn(ArrangementValidationContext context, ChartLevel level, FretAnchor anchor)
     {
@@ -87,21 +88,23 @@ public static class FhpPlacement
         if (notes.Count == 0 || notes.Any(n => n.Hopo != HopoType.HammerOn)) return false;
         if (level.Chords.Any(c => ValidationTimeMatch.Coincide(c.Position.GetPositionMs(beats), aMs))) return false;
         if (context.PreviousAnchor(level, anchor.Position) is not { } previous || previous.Fret == anchor.Fret) return false;
+        return notes.All(target => level.Notes.Any(n => n.StringIndex == target.StringIndex && n.Position < target.Position));
+    }
 
-        var top = anchor.Fret + Math.Max(4, anchor.Width) - 1;
-        foreach (var target in notes)
-        {
-            GuitarNote? from = null;
-            foreach (var n in level.Notes)
-            {
-                if (n.StringIndex == target.StringIndex && n.Position < target.Position && (from == null || n.Position > from.Position))
-                    from = n;
-            }
-
-            if (from == null || (from.Fret > 0 && (from.Fret < anchor.Fret || from.Fret > top))) return false;
-        }
-
-        return true;
+    /// <summary>
+    ///     True when the anchor before <paramref name="anchor" /> already holds every hammer-on note on it, so
+    ///     the hand need not move there at all (the D53 sentence that says so).
+    /// </summary>
+    public static bool PreviousHoldsHammerOn(ArrangementValidationContext context, ChartLevel level, FretAnchor anchor)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(anchor);
+        if (context.PreviousAnchor(level, anchor.Position) is not { } previous) return false;
+        var aMs = anchor.Position.GetPositionMs(context.Beats);
+        var top = previous.Fret + Math.Max(4, previous.Width) - 1;
+        return level.Notes.Where(n => ValidationTimeMatch.Coincide(n.Position.GetPositionMs(context.Beats), aMs))
+            .All(n => n.Fret <= 0 || (n.Fret >= previous.Fret && n.Fret <= top));
     }
 
     // An FHP on the landing of a pitched slide moves the hand with the slide: where the generator and
@@ -115,7 +118,7 @@ public static class FhpPlacement
     }
 
     /// <summary>
-    ///     One undo step that moves the FHP of a D50/D51/D52 finding onto the next sound, or removes it when
+    ///     One undo step that moves the FHP of a D50/D51/D52 or D120 finding onto the next sound, or removes it when
     ///     that sound already has its own (or no sound follows, so it governs nothing). Null when the finding
     ///     is another rule's, the anchor is gone, or the move is not clean: the next sound is a hammer-on or
     ///     pull-off target, or sits inside a hand shape.
@@ -125,7 +128,7 @@ public static class FhpPlacement
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(issue);
         if (issue.Type is not (ArrangementIssueType.AnchorBeforeFirstNote or ArrangementIssueType.AnchorBetweenNotes
-                or ArrangementIssueType.AnchorInsideSustain))
+                or ArrangementIssueType.AnchorInsideSustain or ArrangementIssueType.RuleFhpShiftOffNote))
         {
             return null;
         }

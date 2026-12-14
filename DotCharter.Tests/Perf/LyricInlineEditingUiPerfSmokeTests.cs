@@ -26,12 +26,12 @@ public sealed class LyricInlineEditingUiPerfSmokeTests
         var state = services.GetRequiredService<ProjectState>();
         var previous = (state.ActiveProject, state.ActiveArrangement, state.ActiveLevel,
             state.TimelineFollowsPlayhead, state.TimelineViewAnchorMs, state.PixelsPerMs, vm.ChartEditor.ActiveVocalTrack,
-            vm.SelectedMainTabIndex, vm.IsGameplayPresentation);
+            vm.SelectedMainTabIndex, vm.Panels.IsGameplayPresentation);
         foreach (var dialog in vm.Dialogs.AllDialogs)
             if (dialog.IsOpen) dialog.RequestClose();
         vm.CommandPalette.Close();
         vm.SelectedMainTabIndex = 0;
-        vm.IsGameplayPresentation = false;
+        vm.Panels.IsGameplayPresentation = false;
         var inline = vm.ShellDialogs.InlineEdit;
         var previousHost = inline.Host;
         var project = new ChartProject();
@@ -54,7 +54,7 @@ public sealed class LyricInlineEditingUiPerfSmokeTests
         window.Show();
         try
         {
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             body(window, renderer, view, vm);
         }
         finally
@@ -70,7 +70,7 @@ public sealed class LyricInlineEditingUiPerfSmokeTests
             state.PixelsPerMs = previous.PixelsPerMs;
             vm.ChartEditor.ActiveVocalTrack = previous.ActiveVocalTrack;
             vm.SelectedMainTabIndex = previous.SelectedMainTabIndex;
-            vm.IsGameplayPresentation = previous.IsGameplayPresentation;
+            vm.Panels.IsGameplayPresentation = previous.IsGameplayPresentation;
             inline.Host = previousHost;
         }
     }
@@ -226,7 +226,7 @@ public sealed class LyricInlineEditingUiPerfSmokeTests
             NarrowWidthLayout.Capture(window, "625-before-placement");
             window.MouseDown(click, MouseButton.Right);
             window.MouseUp(click, MouseButton.Right);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.True(inline.IsOpen);
             Assert.Empty(vm.ChartEditor.VocalTracks);
             var card = view.FindControl<Border>("LyricEditorCard")!;
@@ -240,7 +240,7 @@ public sealed class LyricInlineEditingUiPerfSmokeTests
             box.Text = "sing-";
             NarrowWidthLayout.Capture(window, "625-after-placement-editor");
             Press(window, PhysicalKey.Enter);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Same(renderer, window.FocusManager!.GetFocusedElement());
             var track = Assert.Single(vm.ChartEditor.VocalTracks);
             var lyric = Assert.Single(Assert.Single(track.Phrases).Lyrics);
@@ -252,7 +252,7 @@ public sealed class LyricInlineEditingUiPerfSmokeTests
 
             renderer.Focus();
             Press(window, PhysicalKey.F2);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.True(inline.IsOpen);
             Assert.Equal("sing", box.Text);
             NarrowWidthLayout.Capture(window, "625-after-rename-editor");
@@ -292,7 +292,7 @@ public sealed class LyricInlineEditingUiPerfSmokeTests
             ((Panel)window.Content!).Children.Add(destination);
             renderer.Focus();
             Press(window, PhysicalKey.F2);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var box = view.FindControl<TextBox>("LyricTextBox")!;
             Assert.True(inline.Lyric.IsOpen);
             Assert.Same(box, window.FocusManager!.GetFocusedElement());
@@ -301,7 +301,7 @@ public sealed class LyricInlineEditingUiPerfSmokeTests
             var click = destination.TranslatePoint(new Point(20, 18), window)!.Value;
             window.MouseDown(click, MouseButton.Left);
             window.MouseUp(click, MouseButton.Left);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             window.KeyTextInput("typed here");
             Assert.Equal("typed here", destination.Text);
             Assert.Same(destination, window.FocusManager!.GetFocusedElement());
@@ -325,12 +325,12 @@ public sealed class LyricInlineEditingUiPerfSmokeTests
             }
 
             Assert.Equal(2, vm.ChartEditor.ActiveVocalTrack!.Phrases.Count);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             LyricTimelineCapture.Capture(window, renderer, vm, "before", expectedPhraseCount: 2, expectedWordCount: 2);
             var click = At(window, renderer, vm, 750);
             window.MouseDown(click, MouseButton.Right);
             window.MouseUp(click, MouseButton.Right);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.True(inline.Lyric.IsOpen);
             var box = view.FindControl<TextBox>("LyricTextBox")!;
             var card = view.FindControl<Border>("LyricEditorCard")!;
@@ -343,13 +343,13 @@ public sealed class LyricInlineEditingUiPerfSmokeTests
             Assert.True(card.Bounds.Bottom <= renderer.Bounds.Height);
             LyricTimelineCapture.Capture(window, renderer, vm, "after-placement-draft", expectedPhraseCount: 2, expectedWordCount: 2);
             Press(window, PhysicalKey.Escape);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             click = At(window, renderer, vm, 0);
             window.MouseDown(click, MouseButton.Left);
             window.MouseUp(click, MouseButton.Left);
             window.MouseDown(click, MouseButton.Left);
             window.MouseUp(click, MouseButton.Left);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.True(inline.Lyric.IsOpen);
             // A line end carries no word part, so the rename shows the syllable without its dash.
             Assert.Equal("extraordinarily", box.Text);
@@ -370,34 +370,34 @@ public sealed class LyricInlineEditingUiPerfSmokeTests
             }
 
             vm.InteractionFactory.History.Clear();
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             var click = At(window, renderer, vm, 1000);
             window.MouseDown(click, MouseButton.Left);
             window.MouseUp(click, MouseButton.Left);
             window.MouseDown(click, MouseButton.Left);
             window.MouseUp(click, MouseButton.Left);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.True(inline.Lyric.IsOpen);
             var box = view.FindControl<TextBox>("LyricTextBox")!;
             Assert.Same(box, window.FocusManager!.GetFocusedElement());
             box.Text = "won";
             Press(window, PhysicalKey.Tab);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal("two", box.Text);
             Assert.Same(box, window.FocusManager!.GetFocusedElement());
             Press(window, PhysicalKey.Tab, RawInputModifiers.Shift);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal("won", box.Text);
             Assert.Same(box, window.FocusManager!.GetFocusedElement());
             box.Text = "discard";
             Press(window, PhysicalKey.Escape);
             Assert.False(inline.Lyric.IsOpen);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Same(renderer, window.FocusManager!.GetFocusedElement());
             Assert.Equal("won", vm.ChartEditor.Selection.SelectedLyric!.Text);
             renderer.Focus();
             Press(window, PhysicalKey.Enter);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.True(inline.Lyric.IsOpen);
             Assert.Equal("won", box.Text);
             Press(window, PhysicalKey.Escape);

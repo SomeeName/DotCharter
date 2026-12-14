@@ -127,6 +127,7 @@ public sealed class Rs2DlcToneBodyTests
         var project = ProjectWith(ReferenceTone());
         project.Arrangements[0].ToneBase = "Lead";
         project.Arrangements[0].ToneA = "Chorus";
+        project.Arrangements[0].ToneNames.Add("Chorus"); // ticked: an old A slot that is still ticked keeps its place
 
         using var document = JsonDocument.Parse(Rs2DlcWriter.Serialize(
             Rs2DlcProjectBuilder.Build(project, Options)));

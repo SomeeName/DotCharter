@@ -56,7 +56,7 @@ public sealed class SourceEncodingLintTests
     {
         foreach (var project in Directory.EnumerateDirectories(root, "DotCharter.*").Append(Path.Combine(root, "docs")))
         {
-            foreach (var file in Directory.EnumerateFiles(project, "*.*", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(project, "*.*", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
                 if (relative.Contains("/bin/", StringComparison.Ordinal) || relative.Contains("/obj/", StringComparison.Ordinal))

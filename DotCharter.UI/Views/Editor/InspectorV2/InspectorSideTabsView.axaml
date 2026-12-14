@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV2.InspectorSideTabsView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- Side dock, layout B "Tabs": the head, then the lead, the findings strip and the tab pane stacked (the body
+         scrolls under a thin thumb, so the tabs below the lead are hinted), then the footer. -->
+    <Grid x:Name="SideTabsRoot" RowDefinitions="Auto,*,Auto" Background="{DynamicResource V3Bg}">
+        <v3view:InspectorV3HeadView Grid.Row="0" IsSide="True" />
+        <Panel Grid.Row="1">
+            <ScrollViewer x:Name="SideTabsScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+                <v3view:InspectorV3TabsBody x:Name="SideTabsBody" IsSide="True" Margin="8" />
+            </ScrollViewer>
+            <Border x:Name="SideTabsThumb" Width="4" CornerRadius="2" Background="{DynamicResource V3Thumb}" HorizontalAlignment="Right"
+                    VerticalAlignment="Top" Margin="0,0,2,0" IsHitTestVisible="False" IsVisible="False" />
+        </Panel>
+        <v3view:InspectorV3FooterView Grid.Row="2" />
+    </Grid>
+</UserControl>

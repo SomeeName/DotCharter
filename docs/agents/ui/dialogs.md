@@ -24,5 +24,5 @@ account in [layout-traps.md](layout-traps.md) § Columns.
 
 ## Dialogs added or merged by #494
 
-- `TempoMapOperationDialogView`: Tempo map ▸ Start & end… — a choice (`OperationInput`) over the five operations; picking one re-fills the subtitle, label, range and value. Opened with a `TempoMapOperationRequest`, so each palette id lands on its own choice.
+- `TempoMapOperationDialogView`: Tempo map ▸ Start & end… — a choice (`OperationInput`) over the six operations (the sixth, Put the first beat at, starts on the default start silence); picking one re-fills the subtitle, label, range and value. Opened with a `TempoMapOperationRequest`, so each palette id lands on its own choice.
 - `BookmarksDialogView` (`IBookmarksScreen`): Edit ▸ Bookmarks… — hosted (`ScreenCatalog`, `DialogsModule`), focus on Close, constructed and prewarmed like every hosted dialog (`Perf/DialogConstructionUiPerfSmokeTests`, `rendering-perf-detail.md`).

@@ -19,38 +19,38 @@ public sealed class PlayModeLiveSettings(Func<LivePlayViewModel> livePlay, Func<
 
     public int HitWindowIndex
     {
-        get => Live.HitWindowIndex;
-        set => Live.HitWindowIndex = value;
+        get => Live.Judging.HitWindowIndex;
+        set => Live.Judging.HitWindowIndex = value;
     }
 
     public int ChordStrictnessIndex
     {
-        get => Live.ChordStrictnessIndex;
-        set => Live.ChordStrictnessIndex = value;
+        get => Live.Judging.ChordStrictnessIndex;
+        set => Live.Judging.ChordStrictnessIndex = value;
     }
 
     public bool UseCqtVerifier
     {
-        get => Live.UseCqtVerifier;
-        set => Live.UseCqtVerifier = value;
+        get => Live.Judging.UseCqtVerifier;
+        set => Live.Judging.UseCqtVerifier = value;
     }
 
     public bool JudgeBends
     {
-        get => Live.JudgeBends;
-        set => Live.JudgeBends = value;
+        get => Live.Judging.JudgeBends;
+        set => Live.Judging.JudgeBends = value;
     }
 
     public bool JudgeSlides
     {
-        get => Live.JudgeSlides;
-        set => Live.JudgeSlides = value;
+        get => Live.Judging.JudgeSlides;
+        set => Live.Judging.JudgeSlides = value;
     }
 
     public bool JudgeVibrato
     {
-        get => Live.JudgeVibrato;
-        set => Live.JudgeVibrato = value;
+        get => Live.Judging.JudgeVibrato;
+        set => Live.Judging.JudgeVibrato = value;
     }
 
     public bool ShowDetectionMonitor
@@ -61,8 +61,8 @@ public sealed class PlayModeLiveSettings(Func<LivePlayViewModel> livePlay, Func<
 
     public bool IsSpeedLadderEnabled
     {
-        get => Live.IsSpeedLadderEnabled;
-        set => Live.IsSpeedLadderEnabled = value;
+        get => Live.Judging.IsSpeedLadderEnabled;
+        set => Live.Judging.IsSpeedLadderEnabled = value;
     }
 
     public bool UseInGameTones

@@ -52,7 +52,7 @@ public sealed class EditorShortWindowUiPerfSmokeTests
             {
                 window.Width = width;
                 window.Height = height;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, $"editor-{width}x{height}");
                 AssertLayout(window, width, height, tall, selected: false);
 
@@ -62,11 +62,11 @@ public sealed class EditorShortWindowUiPerfSmokeTests
                 var level = state.ActiveArrangement!.Levels[0];
                 selection.SelectedNotes.Add(level.Notes[0]);
                 selection.SelectedNotes.Add(level.Notes[1]);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, $"editor-{width}x{height}-selected");
                 AssertLayout(window, width, height, tall, selected: true);
                 selection.ClearSelections();
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
             }
         }), CancellationToken.None);
 
@@ -88,14 +88,14 @@ public sealed class EditorShortWindowUiPerfSmokeTests
                 window.Width = width;
                 window.Height = height;
                 vm.Inspector.SelectedTabIndex = AnnotationsTab;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, $"editor-{width}x{height}-annotations");
                 AssertAnnotations(window, width, height);
 
                 for (var tab = 0; tab < InspectorTabCount; tab++)
                 {
                     vm.Inspector.SelectedTabIndex = tab;
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                     if (tab == InspectorTabCount - 1) NarrowWidthLayout.Capture(window, $"editor-{width}x{height}-riff-library");
                     AssertTabStripIsOneRow(window, width, height, tab);
                 }
@@ -235,11 +235,11 @@ public sealed class EditorShortWindowUiPerfSmokeTests
         }
 
         vm.CommandPalette.Close();
-        vm.IsGameplayPresentation = false;
+        vm.Panels.IsGameplayPresentation = false;
         vm.SelectedMainTabIndex = 0;
-        vm.IsInspectorVisible = true;
-        vm.IsPreviewVisible = true;
-        vm.IsSheetMusicVisible = false;
+        vm.Panels.IsInspectorVisible = true;
+        vm.Panels.IsPreviewVisible = true;
+        vm.Panels.IsSheetMusicVisible = false;
         var previousProject = state.ActiveProject;
         var previousArrangement = state.ActiveArrangement;
         NarrowWidthLayout.SeedSong(state);
@@ -309,7 +309,7 @@ public sealed class EditorShortWindowUiPerfSmokeTests
         // A tall window is EXACTLY as before #211: the timeline keeps its comfortable floor and the
         // dock's floor does not bind.
         var shell = (MainWindowViewModel)window.DataContext!;
-        Assert.Equal(TimelineAreaMinHeight.For(sheetVisible: false, shell.IsMinimapShown, gameplayPresentation: false),
+        Assert.Equal(TimelineAreaMinHeight.For(sheetVisible: false, shell.Panels.IsMinimapShown, gameplayPresentation: false),
             main.RowDefinitions[0].MinHeight);
         Assert.True(main.RowDefinitions[2].ActualHeight > EditorRowFloors.DockFloorPx,
             $"{at} the dock row is {main.RowDefinitions[2].ActualHeight:0.#} px — its #211 floor now binds on a tall window.");

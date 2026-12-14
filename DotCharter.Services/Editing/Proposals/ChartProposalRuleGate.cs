@@ -21,7 +21,9 @@ public sealed class ChartProposalRuleGate
     /// on the lowest fret (L08), the index finger on the anchor fret (E04), a barre over open strings
     /// (I45), the shape/anchor agreement (I46), the index above another finger (I44), an anchor inside
     /// a hand shape (I20, I21), an anchor on an unpitched slide's end (I47), a phrase with no anchor of
-    /// its own (E06), a position shift into a pull-off (I42) and a finger change during a slide (I43).</summary>
+    /// its own (E06), a position shift into a pull-off (I42), a finger change during a slide (I43) and an unplayable grip
+    /// (D114 to D117), a pitched slide with no FHP shift at its end (D123), a ring-and-pinky run under a hand that sits too
+    /// low (D124) and an FHP change that does nothing for the hand (D125 to D127).</summary>
     public static readonly IReadOnlySet<ArrangementIssueType> Guarded = new HashSet<ArrangementIssueType>
     {
         ArrangementIssueType.AnchorOnOrBelowCapo,
@@ -41,6 +43,15 @@ public sealed class ChartProposalRuleGate
         ArrangementIssueType.AnchorMissingAtPhraseStart,
         ArrangementIssueType.PositionShiftIntoPullOff,
         ArrangementIssueType.FingerChangeDuringSlide,
+        ArrangementIssueType.GripBarreOverLowerFret,
+        ArrangementIssueType.GripCrossedFingers,
+        ArrangementIssueType.GripFingerOnTwoFrets,
+        ArrangementIssueType.GripStretchTooWide,
+        ArrangementIssueType.PitchedSlideWithoutFhpShift,
+        ArrangementIssueType.FingerRunOffIndex,
+        ArrangementIssueType.FhpWidthOnlyChange,
+        ArrangementIssueType.FhpRepeated,
+        ArrangementIssueType.FhpOneFretBounce,
     };
 
     private static readonly IArrangementRule[] FingerRules =
@@ -49,6 +60,10 @@ public sealed class ChartProposalRuleGate
         new ChordRule(),
         new HandShapeRule(),
         new IndexFingerAnchorRule(),
+        new GripPlayabilityRule(),
+        new SlideHandShiftRule(),
+        new FingerRunRule(),
+        new FhpChangeRule(),
         new TemplateAndOverlapRule(),
     ];
 
@@ -65,6 +80,7 @@ public sealed class ChartProposalRuleGate
     private readonly ChartLevel _level;
     private readonly IList<BeatMarker> _beats;
     private readonly IFingeringGenerationService _fingering;
+    private readonly List<ClearedFinding> _cleared = [];
 
     /// <summary>Copies <paramref name="level" /> of <paramref name="arrangement" /> into a one-level
     /// scratch arrangement. The originals are never touched.</summary>
@@ -84,16 +100,20 @@ public sealed class ChartProposalRuleGate
         _rules = [.. RulesFor(kind)];
     }
 
+    /// <summary>The guarded findings the accepted plans clear: there before, gone after, within the plan's reach.</summary>
+    public IReadOnlyList<ClearedFinding> Cleared => _cleared;
+
     /// <summary>The production rules the gate runs for <paramref name="kind" />.</summary>
     public static IReadOnlyList<IArrangementRule> RulesFor(ChartProposalKind kind) =>
         kind == ChartProposalKind.Anchors ? AnchorRules : FingerRules;
 
     /// <summary>Applies <paramref name="plan" /> to the scratch level and keeps it when it adds no
-    /// guarded finding; otherwise undoes it and says which codes it added.</summary>
-    public bool TryAccept(ChartSoundPlan plan, out ChartProposalRejection? rejection)
+    /// guarded finding; otherwise undoes it and adds one rejection per finding it added to
+    /// <paramref name="rejections" />, each at the finding's own place (the note, the hand shape, the anchor).</summary>
+    public bool TryAccept(ChartSoundPlan plan, List<ChartProposalRejection> rejections)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        rejection = null;
+        ArgumentNullException.ThrowIfNull(rejections);
         var before = Findings();
         var action = ChartSoundProposalApplier.Build(_scratch, _level, [plan], _fingering, out _, checkGuards: false);
         if (action is null) return true;
@@ -106,19 +126,54 @@ public sealed class ChartProposalRuleGate
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             action.Undo();
-            rejection = new(ChartProposalRejectionCodes.Rules, "the chart checks could not run on this proposal: " + ex.Message, plan.Start);
+            rejections.Add(new(ChartProposalRejectionCodes.Rules, "the chart checks could not run on this proposal: " + ex.Message, plan.Start));
             return false;
         }
 
         var (fromMs, toMs) = Reach(plan);
         var counted = Count(before, fromMs, toMs);
         var added = Count(after, fromMs, toMs).Where(kv => kv.Value > counted.GetValueOrDefault(kv.Key))
-            .Select(kv => kv.Key).ToList();
-        if (added.Count == 0) return true;
+            .OrderBy(kv => kv.Key.Ms).ThenBy(kv => kv.Key.Code, StringComparer.Ordinal).ThenBy(kv => kv.Key.String).ToList();
+        if (added.Count == 0)
+        {
+            AddCleared(before, Count(after, fromMs, toMs), fromMs, toMs);
+            return true;
+        }
+
         action.Undo();
-        var codes = string.Join(" ", added.Select(k => k.Code).Distinct().OrderBy(c => c, StringComparer.Ordinal));
-        rejection = new(ChartProposalRejectionCodes.Rules, $"the proposal adds {added.Count} chart finding(s): {codes}", plan.Start);
+        foreach (var (key, count) in added)
+        {
+            var on = key.String >= 0 ? $" on string {key.String}" : "";
+            var row = new ChartProposalRejection(ChartProposalRejectionCodes.Rules, $"it adds chart finding {key.Code}{on}",
+                TimelineMath.PositionFromMs(key.Ms, _beats))
+            {
+                Finding = key.Code
+            };
+            for (var i = counted.GetValueOrDefault(key); i < count; i++) rejections.Add(row);
+        }
+
         return false;
+    }
+
+    // The findings in reach that were there before and have no match after, each as it stood (its text is the rule's own).
+    private void AddCleared(List<ArrangementIssue> before, Dictionary<(string Code, long Ms, int String), int> after, double fromMs, double toMs)
+    {
+        var left = new Dictionary<(string Code, long Ms, int String), int>(after);
+        var rows = new List<(double Ms, ClearedFinding Row)>();
+        foreach (var issue in before)
+        {
+            if (issue.TimeMs is not { } ms || ms < fromMs || ms >= toMs) continue;
+            var key = (issue.Code, (long)Math.Round(ms), issue.StringIndex ?? -1);
+            if (left.GetValueOrDefault(key) > 0)
+            {
+                left[key]--;
+                continue;
+            }
+
+            rows.Add((ms, new ClearedFinding(issue.Code, TimelineMath.PositionFromMs(ms, _beats), issue.Message)));
+        }
+
+        _cleared.AddRange(rows.OrderBy(r => r.Ms).ThenBy(r => r.Row.Code, StringComparer.Ordinal).Select(r => r.Row));
     }
 
     private (double From, double To) Reach(ChartSoundPlan plan)

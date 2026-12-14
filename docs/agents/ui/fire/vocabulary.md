@@ -14,7 +14,7 @@ A `Border.X`, `Button.X`, `TextBlock.X` or `ToggleButton.X` family is a
 (`Theme="{StaticResource FireTagBorder}" Classes="FireTag Accent"`,
 `Theme="{StaticResource FireMonoText}" Classes="FireMono Faint"`). The
 whole-template toggles are worn by theme: `FireNavRowToggle`, `FireChoiceToggle`
-(+`FireChoice`), `FireSegmentItemToggle` (+`FireSegmentItem`), `FireRailToggle`. See
+(+`FireChoice`), `FireSegmentItemToggle` (+`FireSegmentItem`), `FirePlaceToggle`. See
 [../fire-design-system.md](../fire-design-system.md) § "A button is a ControlTheme".
 The track/step/stack meters, `FireChip`, `FireCheck`, `FireTopBar`, `FireFeedDot`,
 `FireSample` and the read-only `Border.FireSegmentItem` had no wearer left and were

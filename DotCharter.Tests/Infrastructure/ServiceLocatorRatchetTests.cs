@@ -138,7 +138,7 @@ public sealed partial class ServiceLocatorRatchetTests
                 continue;
             }
 
-            var uses = UsesIn(File.ReadAllText(file));
+            var uses = UsesIn(RepoSnapshot.ReadAllText(file));
             if (uses > 0)
             {
                 yield return (relative, uses);
@@ -156,7 +156,7 @@ public sealed partial class ServiceLocatorRatchetTests
     {
         foreach (var project in ScannedProjects)
         {
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
             {
                 var relative = Relative(root, file);
                 if (!relative.Contains("/bin/", StringComparison.Ordinal) && !relative.Contains("/obj/", StringComparison.Ordinal))

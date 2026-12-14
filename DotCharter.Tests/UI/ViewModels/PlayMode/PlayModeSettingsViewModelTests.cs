@@ -100,7 +100,7 @@ public sealed class PlayModeSettingsViewModelTests : IDisposable
         if (how == "close")
             vm.Settings.IsGameplaySettingsOpen = false;
         else if (how == "esc")
-            Assert.True(vm.TryCloseOverlay());
+            Assert.True(vm.Run.TryCloseOverlay());
         else
             vm.Settings.OpenFullSettingsCommand.Execute(null);
 

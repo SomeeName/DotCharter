@@ -194,7 +194,7 @@ public static class ToneKeyEdits
 
     /// <summary>The slot state with every <paramref name="from" /> swapped for <paramref name="to" />
     /// ("" clears it). ToneNames stays distinct: a rename onto a declared name keeps one entry.</summary>
-    private static ToneSlotAssignment Replace(ToneSlotAssignment slots, string from, string to)
+    internal static ToneSlotAssignment Replace(ToneSlotAssignment slots, string from, string to)
     {
         string Swap(string value) => Same(value, from) ? to : value;
 

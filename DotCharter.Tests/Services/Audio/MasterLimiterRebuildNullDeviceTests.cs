@@ -1,4 +1,5 @@
 using System.Reflection;
+using DotCharter.Services.Audio.Coordination;
 using DotCharter.Tone.Audio;
 using DotCharter.Tone.Audio.Engine;
 using JuceSharp;
@@ -49,6 +50,9 @@ public sealed class MasterLimiterRebuildNullDeviceTests : IDisposable
         return (enabled, MathF.Round(ceiling, 2));
     }
 
+    private static float ReleaseMs(JuceAudioPlaybackService svc)
+        => MathF.Round((svc.EngineForTesting ?? throw new InvalidOperationException("no engine after the rebuild")).GetMasterLimiter().ReleaseMs, 2);
+
     [Fact]
     public void ALimiterSetFromSettings_ReachesTheRunningEngine_AndEachRebuiltOne()
     {
@@ -65,5 +69,29 @@ public sealed class MasterLimiterRebuildNullDeviceTests : IDisposable
         svc.SetMasterLimiter(MasterLimiterSetting.Create(false, -6f));
         Rebuild(svc);
         Assert.False(Limiter(svc).Enabled);
+    }
+
+    [Fact]
+    public void TheRocksmithMixsLimiter_SurvivesARebuild_AndClearingItBringsTheUsersBack()
+    {
+        // The Rocksmith mix holds the sum at the game's ceiling, with its fast release, on
+        // top of the user's own setting.
+        using var svc = new JuceAudioPlaybackService(FakeLocalization.English());
+        Rebuild(svc);
+        svc.SetMasterLimiter(MasterLimiterSetting.Create(false, -3f));
+        svc.SetMasterLimiterOverride(RocksmithMix.Limiter);
+        svc.SongVolume = 0.5;
+        Assert.Equal((true, RocksmithMix.LimiterCeilingDb), Limiter(svc));
+        Assert.Equal(RocksmithMix.LimiterReleaseMs, ReleaseMs(svc));
+
+        Rebuild(svc);
+        Assert.Equal((true, RocksmithMix.LimiterCeilingDb), Limiter(svc));
+        Assert.Equal(RocksmithMix.LimiterReleaseMs, ReleaseMs(svc));
+        Assert.Equal(0.5, svc.SongVolume);
+
+        svc.SetMasterLimiterOverride(null);
+        Assert.False(Limiter(svc).Enabled);
+        Rebuild(svc);
+        Assert.Equal((false, -3f), Limiter(svc));
     }
 }

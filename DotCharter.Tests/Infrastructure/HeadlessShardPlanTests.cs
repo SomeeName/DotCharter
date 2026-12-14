@@ -204,5 +204,84 @@ public sealed class HeadlessShardPlanTests : IDisposable
         return path;
     }
 
+    /// <summary>#1694: every caller of the shard runner gets host batching and the RAM floor
+    /// without asking, and the release script asks for them in so many words.</summary>
+    [Fact]
+    public void TheShardRunner_BatchesHostsAndKeepsAMemoryFloor_ByDefault_AndTheReleaseAsksForBoth()
+    {
+        var json = RunModule("""
+            function Get-Default($cmd, $name) {
+                $p = (Get-Command $cmd).ScriptBlock.Ast.Body.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq $name }
+                return $p.DefaultValue.Extent.Text
+            }
+            [pscustomobject]@{
+                StartBatch = Get-Default 'Start-TestShards' 'HostBatch'
+                StartFloor = Get-Default 'Start-TestShards' 'MinFreeGB'
+                RunBatch = Get-Default 'Invoke-HeadlessShards' 'HostBatch'
+                RunFloor = Get-Default 'Invoke-HeadlessShards' 'MinFreeGB'
+            } | ConvertTo-Json -Compress
+            """);
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        Assert.Equal("20", root.GetProperty("StartBatch").GetString());
+        Assert.Equal("20", root.GetProperty("RunBatch").GetString());
+        Assert.Equal("16", root.GetProperty("StartFloor").GetString());
+        Assert.Equal("16", root.GetProperty("RunFloor").GetString());
+        var release = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(), "tools", "release", "New-Release.ps1"));
+        Assert.Contains("-WorkingDirectory $RepoRoot -MinFreeGB 16 -HostBatch 20)", release);
+    }
+
     private string RunModule(string body) => HeadlessShardsModule.Run(_scratch, body);
+
+    /// <summary>
+    ///     #1659: a shard of 45 classes at 20 per host runs as 3 hosts (20, 20, 5), one after the other, and every class is
+    ///     named once. The real module starts them against a dotnet option that does not exist, so each host ends at once;
+    ///     the point is the batching, the per-host peaks and the batch logs, not a test run. A remainder shard (its own
+    ///     filter arguments) and a shard at or under the batch size stay one host.
+    /// </summary>
+    [Fact]
+    public void AShardOf45Classes_AtTwentyPerHost_RunsAsThreeHosts_AndEveryClassIsReported()
+    {
+        var output = HeadlessShardsModule.Run(_scratch, $$"""
+            $env:DOTCHARTER_FREE_MEMORY_GB = '0.1'
+            $names = [string[]]@(1..45 | ForEach-Object { "A.C$($_.ToString('00'))Tests" })
+            $b = Get-ShardBatches $names 20
+            "batches=$($b.Count) sizes=$(($b | ForEach-Object { $_.Count }) -join ',') covered=$((@($b | ForEach-Object { $_ }) | Sort-Object -Unique).Count)"
+            "small=$((Get-ShardBatches $names[0..4] 20).Count) off=$((Get-ShardBatches $names 0).Count)"
+            $plan = @(
+                [pscustomobject]@{ Index = 1; Classes = $names; Weight = 1.0 },
+                [pscustomobject]@{ Index = 2; Classes = [string[]]@('B.One'); Weight = 1.0 },
+                [pscustomobject]@{ Index = 3; Classes = $names; Weight = 1.0; CommandArgs = @('--filter-not-class', 'X') })
+            $runs = @(Start-TestShards -Plan $plan -DotnetTestArgs @('--no-such-dotnet-option') -ResultsDir '{{_scratch}}' -Label 'hb' -HostBatch 20 -MinFreeGB 0)
+            $runs = @(Wait-TestShards -Runs $runs -SampleSeconds 1 -StackTool '')
+            foreach ($r in $runs) { "shard $($r.Index) hosts=$($r.Batches) peaks=$($r.BatchPeaks.Count) exit=$($r.ExitCode -ne 0)" }
+            $log = Get-Content -LiteralPath $runs[0].LogPath -Raw
+            "named=$($log.Contains('3 hosts; peak per host GB'))"
+            "listed=$((Get-Content -LiteralPath (Join-Path '{{_scratch}}' 'hb-shard1\classes.txt')).Count)"
+            """);
+
+        Assert.Equal(
+            "batches=3 sizes=20,20,5 covered=45\nsmall=1 off=1\nshard 1 hosts=3 peaks=3 exit=True\nshard 2 hosts=1 peaks=0 exit=True\nshard 3 hosts=1 peaks=0 exit=True\nnamed=True\nlisted=45",
+            output.ReplaceLineEndings("\n"));
+    }
+
+    /// <summary>
+    ///     #1829: the memory floor prints "memory floor: ... waits for a testhost" into the shard output when memory is low.
+    ///     The probe (<c>DOTCHARTER_FREE_MEMORY_GB</c>) forces "low": with the floor at its default the line appears, and
+    ///     with the floor off (what the output-comparing tests pass) it does not, however little memory the machine has.
+    /// </summary>
+    [Fact]
+    public void LowMemory_PrintsTheFloorLine_OnlyWhileTheFloorIsOn()
+    {
+        var output = HeadlessShardsModule.Run(_scratch, $$"""
+            $env:DOTCHARTER_FREE_MEMORY_GB = '0.1'
+            $plan = @([pscustomobject]@{ Index = 1; Classes = [string[]]@('A.One'); Weight = 1.0 })
+            foreach ($floor in @(16, 0)) {
+                $text = @(Start-TestShards -Plan $plan -DotnetTestArgs @('--no-such-dotnet-option') -ResultsDir '{{_scratch}}' -Label "f$floor" -WorkingDirectory '{{_scratch}}' -MinFreeGB $floor 6>&1) | Out-String
+                "floor=$floor line=$($text.Contains('memory floor:'))"
+            }
+            """);
+
+        Assert.Equal("floor=16 line=True\nfloor=0 line=False", output.ReplaceLineEndings("\n"));
+    }
 }

@@ -1,6 +1,6 @@
 ﻿using System.Xml.Linq;
 using DotCharter.Tone.Audio.Dsp;
-using DotCharter.Tone.UI.Controls.Dsp;
+using DotCharter.Tone.UI.Logic;
 using DotCharter.Tone.UI.ViewModels.PlayMode;
 
 namespace DotCharter.Tests.UI;
@@ -241,7 +241,7 @@ public sealed class PedalboardSkinReachabilityTests
     public void EveryNativeDiscreteParam_IsEitherNamedOrOrdinal()
     {
         var native = TryLoadNativeCatalog();
-        Assert.SkipWhen(native.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(native.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
 
         var offenders = new List<string>();
         foreach (var module in native)
@@ -279,7 +279,7 @@ public sealed class PedalboardSkinReachabilityTests
     public void EveryNativeLabelledParam_CoversItsWholeRange()
     {
         var native = TryLoadNativeCatalog();
-        Assert.SkipWhen(native.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(native.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
 
         var offenders = new List<string>();
         foreach (var module in native)
@@ -305,7 +305,7 @@ public sealed class PedalboardSkinReachabilityTests
     public void EveryNativeSteppedParam_HasAConsistentGrid()
     {
         var native = TryLoadNativeCatalog();
-        Assert.SkipWhen(native.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(native.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
 
         var stepped = native.SelectMany(m => m.Params.Select(p => (Module: m.Id, Param: p)))
             .Where(x => x.Param.IsStepped)
@@ -333,7 +333,7 @@ public sealed class PedalboardSkinReachabilityTests
     public void PhaserStages_StepIsTwo_BecauseTheCoreForcesItEven()
     {
         var native = TryLoadNativeCatalog();
-        Assert.SkipWhen(native.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(native.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
 
         var stages = native.FirstOrDefault(m => m.Id == "phaser")?.Params.FirstOrDefault(p => p.Id == "stages");
         Assert.SkipWhen(stages is null, "native catalogue has no phaser 'stages' param");
@@ -351,7 +351,7 @@ public sealed class PedalboardSkinReachabilityTests
     public void EveryNativeModuleWithLabelledParams_HasThemRendered()
     {
         var native = TryLoadNativeCatalog();
-        Assert.SkipWhen(native.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(native.Count == 0, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
 
         var gaps = new List<string>();
         foreach (var module in native.Where(m => m.Params.Any(p => p.HasValueLabels)))

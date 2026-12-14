@@ -119,6 +119,14 @@
             </Transitions>
         </Setter>
     </Style>
+    <!-- NO margin along a horizontal bar (#1821). While the thumb is held, Avalonia's Track works out how far
+         the thumb really moved on every layout pass from the thumb's Bounds, which start AFTER the margin, but
+         places it by the slot, which starts BEFORE it. A 2 px left margin therefore read as a 2 px jump back on
+         every pass, so each small mouse move (and every up-down wobble of the hand) pulled the strip to the left
+         while the thumb was held. The vertical bar keeps its 2,0: that margin lies across the bar, not along it. -->
+    <Style Selector="ScrollBar:horizontal /template/ Thumb">
+        <Setter Property="Margin" Value="0" />
+    </Style>
     <Style Selector="ScrollBar:pointerover /template/ Thumb">
         <Setter Property="Background" Value="{DynamicResource SurfaceStrong}" />
     </Style>

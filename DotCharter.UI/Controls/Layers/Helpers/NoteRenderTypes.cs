@@ -40,9 +40,12 @@ public readonly ref struct NoteDrawData
     /// <summary>The bend pitch a tie carried into this note (half steps; 0 when struck or carried flat).</summary>
     public readonly float BendCarry;
 
+    /// <summary>The slide-in mark (<see cref="SlideInDirection" />): a short ramp into the head from below or above.</summary>
+    public readonly byte SlideIn;
+
     public NoteDrawData(double time, double sustain, int stringIndex, int fret, byte mute, byte hopo, byte harmonic,
         byte slideTo, NoteFlags flags, bool isPreview, int bendOffset, int bendCount, byte bassPicking = 0,
-        bool dimmed = false, float bendCarry = 0f)
+        bool dimmed = false, float bendCarry = 0f, byte slideIn = 0)
     {
         Time = time;
         Sustain = sustain;
@@ -59,5 +62,6 @@ public readonly ref struct NoteDrawData
         BendCount = bendCount;
         Dimmed = dimmed;
         BendCarry = bendCarry;
+        SlideIn = slideIn;
     }
 }

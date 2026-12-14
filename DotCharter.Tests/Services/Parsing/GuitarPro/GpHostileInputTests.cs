@@ -272,7 +272,7 @@ public sealed class GpHostileInputTests
         var path = WriteGpFile(gpif);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return Assert.Single(importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()));
         }
@@ -287,7 +287,7 @@ public sealed class GpHostileInputTests
         var path = WriteGpFile(gpif);
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList()).Metadata;
         }

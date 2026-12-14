@@ -1,6 +1,7 @@
 using DotCharter.Tone.Audio.Dsp;
 using DotCharter.Tone.Audio.Dsp.RsToneConversion;
 using DotCharter.Services.Audio.Coordination;
+using DotCharter.Services.Editing.Tones;
 
 namespace DotCharter.Tests.Services.Audio.Coordination;
 
@@ -356,6 +357,33 @@ public sealed class ChartTonePreviewControllerTests
     ///     it used to be until the toggle was cycled. History is the only signal
     ///     the gesture raises, and it covers a tempo-map edit under a marker too.
     /// </summary>
+    [Fact]
+    public void AssigningSlotsThroughHistory_FlipsAvailability_AndUndoFlipsItBack()
+    {
+        var (project, arr) = CleanToHeavyProject();
+        arr.ToneBase = "";
+        arr.ToneChanges.Clear();
+        var state = StateFor(project, arr);
+        var chain = new FakeDspChainService(Catalog());
+        var tones = new RsTonePlaybackCoordinator(
+            chain, new DcRigApplier(chain), state, new FakeConfigurationService());
+        var history = new HistoryService(new FakeAppLogger());
+        using var preview = new ChartTonePreviewController(tones, state, FakeLocalization.KeysOnly(), new FakeMixer(), null, history);
+        Assert.Equal("Toolbar_TonePreview_NoTones", preview.UnavailableReasonKey);
+
+        // The path the Tone designer records its slot rows through.
+        history.Do(new AssignArrangementTonesAction(
+            arr, ToneSlotAssignment.Capture(arr), ToneSlotAssignment.FromSlots("clean", "clean", "", "", ""), "assign"));
+        Assert.True(preview.IsAvailable);
+
+        history.Undo();
+        Assert.False(preview.IsAvailable);
+        Assert.Equal("Toolbar_TonePreview_NoTones", preview.UnavailableReasonKey);
+
+        history.Redo();
+        Assert.True(preview.IsAvailable);
+    }
+
     [Fact]
     public async Task DraggingAToneChange_IsHeardWhenHistorySaysTheChartChanged()
     {

@@ -231,7 +231,7 @@ generators — hand shapes, anchors — as measured on the import path)
   deliberately WRITES the RS-specific flag when it strips a `-arp` suffix).
   **The lint is scoped to that folder, so a find-or-create OUTSIDE it is not
   covered and one was wrong for exactly this reason:**
-  `ChartMaintenanceService.MergeSelectedNotesIntoChords` (in `DotCharter.UI`)
+  `ChordEditingMaintenance.MergeSelectedNotesIntoChords` (in `DotCharter.UI`)
   open-coded its own frets comparison filtered by `!t.Arpeggio`, so merging
   plain notes on any RS-XML/EOF chart adopted a `ForceArpeggioInRs` template
   that merely shared their frets and the new chord exported as `-arp`. It routes
@@ -349,7 +349,7 @@ generators — hand shapes, anchors — as measured on the import path)
   positional chart, a dangling id cannot meet a renumbered one. Pruning a
   non-positional chart needs an instance-keyed remap like
   `RscpTemplateManager.RemapUsers` first.
-  `ChartMaintenanceService.LevelOperationAction` puts all of it in the
+  `ChartSnapshotUndo.LevelOperationAction` puts all of it in the
   operation's ONE undo node: a mint leaves the AFTER snapshot (it sits at the
   tail); a declared orphan is PARKED in its slot there (id `-1`) and its live
   instance removed after the restore, by instance
@@ -373,6 +373,13 @@ generators — hand shapes, anchors — as measured on the import path)
   a shared template. The run's chords keep their own templates. Limits tuned and
   scored with `tools/chart-eval/HandShapeEval.cs` (README there); the gate's floor is
   `HandShapeSuggesterCorpusFloorTests`.
+  A hammer-on or pull-off that ties a run's string to another fret of it OUTSIDE the run
+  (`HandShapeSounds.WeldBack/WeldForward`) rejects the run: one string at two frets is no
+  held grip. I50 (`HeldGripWithoutHandShapeRule`, `HandShapes/HeldGripHandShapes`) is the
+  same suggester with ≥ 3 strings and ≥ 3 single notes (two strings taking turns are no
+  grip, #1596); its default fix is a normal bar on a plain template with the same frets
+  (reused when the chart has one), the arpeggio bar is its alternative, and proposal gates
+  ignore it (a hint).
 
 - **The Chord shapes list's verbs are `Editing/ChordShapes/ChordShapeEdits`, each ONE
   undo node and none of them reshaping a template (#486).** `PlanMerge` repoints every
@@ -416,13 +423,16 @@ generators — hand shapes, anchors — as measured on the import path)
 
 - **"Muted strums → muted chord" is `Editing/ChordShapes/MutedStrumChords` — ONE composite
   node, the chord's OWN template (#566).** Edit ▸ Chord, `Ctrl+Shift+M`, palette
-  `tools.mutedStrumsToChord`; `ChartMaintenanceService.ConvertMutedStrumsToChords` scopes it to
+  `tools.mutedStrumsToChord`; `ChordEditingMaintenance.ConvertMutedStrumsToChords` scopes it to
   the selected notes, else every note of the phrase iteration under the playhead (the whole
   level when there are none). A run starts at a chord and takes, position by position, a group
   of single notes that are all in scope, all `MuteType.Full`, on strings the chord plays and
   free of per-string techniques (each group becomes ONE fret-hand-muted copy: the grip's
-  strings, uniform accent/ignore/sustain, so `RepeatChords` ships it as a repeat box), and later
-  chords the grip `Holds`; anything else ends it, as do `ChordHandShapePlanner`'s breaks (merge
+  strings, uniform accent/ignore/sustain, so `RepeatChords` ships it as a repeat box), a fully
+  muted chord on another grip (every string `MuteType.Full` on the chord's strings, no per-string
+  technique, inside the span; it is replaced by the same copy keeping its own accent/ignore/sustain,
+  #1284), and later chords the grip `Holds`; a partly muted chord, a chord with a technique and
+  anything else end it, as do `ChordHandShapePlanner`'s breaks (merge
   gap, anchor, another bar, a sustain-drawn technique on the chord). The grip is
   `ResolvedGripSource.GripFor` — so a mint happens only when the chord's own template does not
   describe it, and a run that converted nothing takes its mint back. The chord's covering bar is
@@ -439,10 +449,19 @@ generators — hand shapes, anchors — as measured on the import path)
 
 ### Grips from held notes
 
-`HeldNoteGrips` carries frets across the selected, touching hand shapes in the
-focused level, using the configured minimum note distance. Open-only or
-fret-hand-muted onsets clear the carried frets. The current bar keeps every
-fret played within it, including the open fret at an open-only reset. A grip
+`HeldNoteGrips` carries frets across the selected hand shapes of the focused
+level, taken in order. Two selected shapes in a row form one run when no sound
+(note, chord or fret-hand mute) starts in the gap between them, whatever the
+gap's size, because spacing and snapping often end a shape a grid step early
+(#1354). A sound in the gap, an overlap or an unselected hand shape between them
+clears the carried frets. A fret-hand mute (a mute marker or an onset of only
+fully muted strikes) clears them too. Open strings never lift the fretting hand: a
+fretted note stays held until its string is struck at another fret or open, a
+fret-hand mute, or the hand moves out of its reach (the FHP changes and the fret
+falls outside the new anchor's span, or a newly fretted note lies more than 4
+frets away). An open string struck in the run keeps ringing as fret 0 in later
+grips until its string is struck again, a fret-hand mute or a run break. The
+current bar keeps every fret played within it, even one released later in it. A grip
 string absent from the first pitched onset the bar covers is a ghost, whether
 it is picked later or held throughout. A bar covering no pitched onset (only
 fret-hand-muted strikes, or silence) infers no ghosts, in the inspector as in the
@@ -455,7 +474,8 @@ unmatched grip. The bar owns the ghost mask, so the same grip can back bars that
 open with different strings. An explicit zero tells the inspector to use the
 bar's grip when every string is struck at the opening. Adding templates and
 rebinding bars takes one history step. A re-run of the same selection adds no
-history.
+history. When nothing changes, the status line says that no held notes carry
+into the selected shapes or that they already match them.
 
 **Hand shapes from let ring** (#742) builds bars from selected sustained notes
 and selected chord strings in the focused level. A different fret on an already

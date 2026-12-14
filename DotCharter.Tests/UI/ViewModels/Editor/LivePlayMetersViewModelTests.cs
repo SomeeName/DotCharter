@@ -30,8 +30,9 @@ public sealed class LivePlayMetersViewModelTests
     {
         var meters = new LivePlayMetersViewModel(new FakeAppLogger());
 
-        meters.ArmRockMeter(playheadMs: 1_000);
-        meters.ArmCrowdMeter(playheadMs: 1_000);
+        meters.BindSession(new object(), () => 1_000);
+        meters.ArmRockMeter();
+        meters.ArmCrowdMeter();
 
         Assert.True(meters.IsRockMeterActive);
         Assert.True(meters.IsCrowdMeterActive);
@@ -54,7 +55,8 @@ public sealed class LivePlayMetersViewModelTests
     public void Verdicts_move_only_the_armed_meters()
     {
         var meters = new LivePlayMetersViewModel(new FakeAppLogger());
-        meters.ArmRockMeter(playheadMs: 0);
+        meters.BindSession(new object(), () => 0);
+        meters.ArmRockMeter();
         Assert.True(meters.TrySampleRockEnergy(0, out var before));
 
         for (var i = 0; i < 5; i++)
@@ -126,12 +128,77 @@ public sealed class LivePlayMetersViewModelTests
         Assert.Equal(2, FailLogLines(logger));
     }
 
+    [Fact]
+    public void Arming_without_an_active_session_is_a_no_op()
+    {
+        var meters = new LivePlayMetersViewModel(new FakeAppLogger());
+        meters.BindSession(new object(), () => null);
+
+        meters.ArmRockMeter();
+        meters.ArmCrowdMeter();
+
+        Assert.False(meters.IsRockMeterActive);
+        Assert.False(meters.IsCrowdMeterActive);
+        Assert.False(meters.TrySampleRockEnergy(0, out _));
+        Assert.False(meters.TrySampleCrowdValue(0, out _));
+    }
+
+    [Fact]
+    public void Arming_reads_the_session_anchor_under_the_session_gate()
+    {
+        var gate = new object();
+        var heldWhileAnchoring = new List<bool>();
+        var meters = new LivePlayMetersViewModel(new FakeAppLogger());
+        meters.BindSession(gate, () =>
+        {
+            heldWhileAnchoring.Add(Monitor.IsEntered(gate));
+            return 2_000;
+        });
+
+        meters.ArmRockMeter();
+        meters.ArmCrowdMeter();
+
+        Assert.Equal([true, true], heldWhileAnchoring);
+        Assert.True(meters.TrySampleRockEnergy(2_000, out _));
+    }
+
+    [Fact]
+    public void The_shell_door_waits_for_the_session_gate()
+    {
+        var gate = new object();
+        var meters = new LivePlayMetersViewModel(new FakeAppLogger());
+        meters.BindSession(gate, () => 0);
+        meters.ArmRockMeter();
+        meters.ArmCrowdMeter();
+
+        var door = new Thread(() =>
+        {
+            meters.MarkRunFailed();
+            meters.DisarmRockMeter();
+            meters.DisarmCrowdMeter();
+        });
+        lock (gate)
+        {
+            // This thread holds the gate (as the worker tick would): the door must block.
+            door.Start();
+            Assert.False(door.Join(100));
+            Assert.False(meters.RunFailed);
+            Assert.True(meters.TrySampleRockEnergy(0, out _));
+        }
+
+        Assert.True(door.Join(TimeSpan.FromSeconds(10)));
+        Assert.True(meters.RunFailed);
+        Assert.False(meters.TrySampleRockEnergy(0, out _));
+        Assert.False(meters.TrySampleCrowdValue(0, out _));
+    }
+
     /// <summary>Arms a fresh meter at t=0, misses until it is empty, then
     /// crosses the debounce inside a verdict. Iteration-capped so a constants
     /// change fails loudly instead of hanging.</summary>
     private static void FailArmedRun(LivePlayMetersViewModel meters)
     {
-        meters.ArmRockMeter(playheadMs: 0);
+        meters.BindSession(new object(), () => 0);
+        meters.ArmRockMeter();
         for (var i = 0; i < 200 && meters.TrySampleRockEnergy(0, out var e) && e >= RockMeter.FailThreshold; i++)
         {
             meters.OnVerdict(LivePlayVerdict.Miss, streak: 0, detectedAtMs: 0);

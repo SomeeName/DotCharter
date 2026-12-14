@@ -5,6 +5,8 @@
              xmlns:editor="clr-namespace:DotCharter.UI.Views.Editor;assembly=DotCharter"
              xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
              xmlns:ctl="using:DotCharter.UI.Controls"
+             xmlns:inspectorV2="using:DotCharter.UI.Views.Editor.InspectorV2"
+             xmlns:inspectorV3="using:DotCharter.UI.Views.Editor.InspectorV3"
              x:Class="DotCharter.UI.Views.Editor.InspectorView"
              x:DataType="viewModels:InspectorViewModel"
              Name="InspectorRoot">
@@ -62,7 +64,17 @@
             BorderBrush="{DynamicResource FireBorderSeam}"
             BorderThickness="1,0,0,0"
             Padding="0">
-        <Grid RowDefinitions="Auto,*">
+        <Grid RowDefinitions="Auto,*" ColumnDefinitions="Auto,*">
+            <!-- A v2 layout trades the tab strip for the v3 rail down the left edge (same areas, same order). -->
+            <!-- Only a v2 layout builds the rail; InspectorView.Rail.cs places the slot and shapes the rail. -->
+            <editor:InspectorLayoutSlot x:Name="InspectorV3RailSlot" Grid.Row="0" Grid.RowSpan="2" Grid.Column="0"
+                                        ShowsV3="{Binding SoundV2.Layouts.IsV2}">
+                <editor:InspectorLayoutSlot.V3>
+                    <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                        <inspectorV3:InspectorV3RailView x:Name="InspectorV3Rail" />
+                    </DataTemplate>
+                </editor:InspectorLayoutSlot.V3>
+            </editor:InspectorLayoutSlot>
 
             <!-- Tab header strip. Each header is a ToggleButton whose IsChecked
                  is wired to the corresponding IsXxxTabSelected VM property; the
@@ -81,7 +93,8 @@
                  glyphs (`PathIcon.TabGlyph`, IsIconsOnlyGlyph) show only in the
                  icons fallback. The Issues count badge is never hidden. The
                  styles are in InspectorStyles/TabStripAndMixerRow.axaml. -->
-            <Border Grid.Row="0" Classes="TabStrip">
+            <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="*,Auto" IsVisible="{Binding !SoundV2.Layouts.IsV2}">
+            <Border Grid.Column="0" Classes="TabStrip">
                 <!-- A caption per tab (a glyph in the icons fallback); FEHLER keeps its danger count badge. -->
                 <ctl:OverflowTabStrip x:Name="InspectorTabRow" Classes="TabRow" Spacing="3" ShareSlack="False" GroupGap="{StaticResource FireSpaceMd}"
                                       DividerBrush="{DynamicResource FireBorderSeam}">
@@ -199,38 +212,139 @@
                         </ToggleButton>
                 </ctl:OverflowTabStrip>
             </Border>
+            <!-- Inspector v2 (#1470): the dock + layout picker. Each dock (bottom, side) keeps its own choice;
+                 Classic is today's Sound view. The list is InspectorLayoutViews.All. The combo shows only while
+                 a v2 layout is on screen, so Classic's tab captions keep their width. The same choice is always
+                 in the pane title row's menu (InspectorChromeLayoutMenu) and in View > Inspector layout. -->
+            <ComboBox x:Name="InspectorLayoutPicker" Grid.Column="1" VerticalAlignment="Center" Margin="{StaticResource GapRightSm}"
+                      IsVisible="{Binding SoundV2.IsV2Shown}"
+                      ItemsSource="{Binding SoundV2.Layouts.Options}" SelectedItem="{Binding SoundV2.Layouts.Selected}"
+                      AutomationProperties.Name="{localization:Loc InspectorV2_Layout_Picker}"
+                      ToolTip.Tip="{localization:Loc InspectorV2_Layout_PickerTip}" />
+            </Grid>
 
-            <!-- Cached tab panels. All seven UserControls are constructed
-                 once when InspectorView loads, but only the active one is
-                 visible (and therefore hit-testable). We previously stacked
-                 every panel with Opacity=0 + IsHitTestVisible=false to avoid
-                 first-realisation hitches when switching tabs, but Avalonia's
-                 ScrollViewer wheel-event routing does not reliably pass
-                 wheel input through stacked siblings — the topmost layer
-                 (regardless of IsHitTestVisible) absorbed the event and the
-                 user could not scroll any tab. Binding IsVisible directly
-                 makes the active panel the sole hit-test target. -->
+            <!-- Cached tab panels: one Panel per tab header, only the active one
+                 visible (and so the sole hit-test target; stacking them with
+                 Opacity=0 broke wheel scrolling). Each panel holds ONE
+                 InspectorLayoutSlot that builds only the tree of the dock's
+                 layout choice, Classic or v3 (#1683); a layout switch drops the
+                 other tree. -->
             <!-- x:Name is load-bearing: InspectorView.HiddenSurfaces() sweeps
                  this Grid's hidden children so the six inactive tabs are
                  realized off the first-switch path. A rename here is a silent
                  no-op (the lookup is by name) — HiddenSubtreePrewarmerTests
                  cross-checks it against this markup. -->
-            <Grid Grid.Row="1" x:Name="InspectorTabPanels">
-                <inspector:SoundInspectorView IsVisible="{Binding IsSoundTabSelected}" />
-                <inspector:MixerInspectorView IsVisible="{Binding IsMixerTabSelected}" />
-                <inspector:SongInspectorView
-                    IsVisible="{Binding #InspectorRoot.((viewModels:InspectorViewModel)DataContext).IsSongTabSelected}"
-                    DataContext="{Binding SongOverview}" />
-                <inspector:LyricsInspectorView
-                    IsVisible="{Binding #InspectorRoot.((viewModels:InspectorViewModel)DataContext).IsLyricsTabSelected}"
-                    DataContext="{Binding Lyrics}" />
-                <inspector:IssuesInspectorView IsVisible="{Binding IsIssuesTabSelected}" />
-                <inspector:NotesInspectorView IsVisible="{Binding IsNotesTabSelected}" />
-                <editor:PhraseCatalogView
-                    IsVisible="{Binding #InspectorRoot.((viewModels:InspectorViewModel)DataContext).IsRiffLibraryTabSelected}"
-                    DataContext="{Binding RiffLibrary}" />
+            <Grid Grid.Row="1" Grid.Column="1" x:Name="InspectorTabPanels">
+                <!-- The Note tab: Classic or the v2 host, by the dock's choice. -->
+                <Panel x:Name="SoundTabPanel" IsVisible="{Binding IsSoundTabSelected}">
+                    <editor:InspectorLayoutSlot x:Name="SoundSlot" ShowsV3="{Binding SoundV2.Layouts.IsV2}">
+                        <editor:InspectorLayoutSlot.Classic>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <inspector:SoundInspectorView />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.Classic>
+                        <editor:InspectorLayoutSlot.V3>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <inspectorV2:InspectorV2Host x:Name="SoundV2Host" DataContext="{Binding SoundV2.Sound}"
+                                                             Active="{Binding $parent[editor:InspectorView].((viewModels:InspectorViewModel)DataContext).SoundV2.Layouts.Active}" />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.V3>
+                    </editor:InspectorLayoutSlot>
+                </Panel>
+                <!-- The Mixer tab: the classic sections, or the v3 Mixer area while a v2 layout is picked. -->
+                <Panel x:Name="MixerTabPanel" IsVisible="{Binding IsMixerTabSelected}">
+                    <editor:InspectorLayoutSlot x:Name="MixerSlot" ShowsV3="{Binding SoundV2.Layouts.IsV2}">
+                        <editor:InspectorLayoutSlot.Classic>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <inspector:MixerInspectorView />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.Classic>
+                        <editor:InspectorLayoutSlot.V3>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <inspectorV3:InspectorV3MixerView x:Name="MixerV3" />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.V3>
+                    </editor:InspectorLayoutSlot>
+                </Panel>
+                <!-- The Song tab: the classic lists, or the v3 Song area. -->
+                <Panel x:Name="SongTabPanel" IsVisible="{Binding IsSongTabSelected}">
+                    <editor:InspectorLayoutSlot x:Name="SongSlot" ShowsV3="{Binding SoundV2.Layouts.IsV2}">
+                        <editor:InspectorLayoutSlot.Classic>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <inspector:SongInspectorView DataContext="{Binding SongOverview}" />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.Classic>
+                        <editor:InspectorLayoutSlot.V3>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <inspectorV3:InspectorV3SongView x:Name="SongV3" DataContext="{Binding SongOverview.Places}" />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.V3>
+                    </editor:InspectorLayoutSlot>
+                </Panel>
+                <!-- The Lyrics tab: the classic cards, or the v3 Lyrics area. -->
+                <Panel x:Name="LyricsTabPanel" IsVisible="{Binding IsLyricsTabSelected}">
+                    <editor:InspectorLayoutSlot x:Name="LyricsSlot" ShowsV3="{Binding SoundV2.Layouts.IsV2}">
+                        <editor:InspectorLayoutSlot.Classic>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <inspector:LyricsInspectorView DataContext="{Binding Lyrics}" />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.Classic>
+                        <editor:InspectorLayoutSlot.V3>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <inspectorV3:InspectorV3LyricsView x:Name="LyricsV3" DataContext="{Binding Lyrics.V3}" />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.V3>
+                    </editor:InspectorLayoutSlot>
+                </Panel>
+                <!-- The Issues tab: the classic cards, or the v3 Issues area. -->
+                <Panel x:Name="IssuesTabPanel" IsVisible="{Binding IsIssuesTabSelected}">
+                    <editor:InspectorLayoutSlot x:Name="IssuesSlot" ShowsV3="{Binding SoundV2.Layouts.IsV2}">
+                        <editor:InspectorLayoutSlot.Classic>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <inspector:IssuesInspectorView />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.Classic>
+                        <editor:InspectorLayoutSlot.V3>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <inspectorV3:InspectorV3IssuesView x:Name="IssuesV3" DataContext="{Binding Issues.V3}" />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.V3>
+                    </editor:InspectorLayoutSlot>
+                </Panel>
+                <!-- The Annotations tab: the classic cards, or the v3 Annotations area. -->
+                <Panel x:Name="NotesTabPanel" IsVisible="{Binding IsNotesTabSelected}">
+                    <editor:InspectorLayoutSlot x:Name="NotesSlot" ShowsV3="{Binding SoundV2.Layouts.IsV2}">
+                        <editor:InspectorLayoutSlot.Classic>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <inspector:NotesInspectorView />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.Classic>
+                        <editor:InspectorLayoutSlot.V3>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <inspectorV3:InspectorV3AnnotationsView x:Name="AnnotationsV3" DataContext="{Binding Annotations}" />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.V3>
+                    </editor:InspectorLayoutSlot>
+                </Panel>
+                <!-- The Riff library tab: the classic cards, or the v3 Riff library. -->
+                <Panel x:Name="RiffTabPanel" IsVisible="{Binding IsRiffLibraryTabSelected}">
+                    <editor:InspectorLayoutSlot x:Name="RiffSlot" ShowsV3="{Binding SoundV2.Layouts.IsV2}">
+                        <editor:InspectorLayoutSlot.Classic>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <editor:PhraseCatalogView DataContext="{Binding RiffLibrary}" />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.Classic>
+                        <editor:InspectorLayoutSlot.V3>
+                            <DataTemplate x:DataType="viewModels:InspectorViewModel">
+                                <inspectorV3:InspectorV3RiffsView x:Name="RiffsV3" DataContext="{Binding RiffLibrary}" />
+                            </DataTemplate>
+                        </editor:InspectorLayoutSlot.V3>
+                    </editor:InspectorLayoutSlot>
+                </Panel>
+                <!-- The Chord tab: the classic shapes cards, or the v3 Chord area (ShapesPanelView builds it only while ShowsV3). -->
                 <editor:ShapesPanelView
                     IsVisible="{Binding #InspectorRoot.((viewModels:InspectorViewModel)DataContext).IsChordShapesTabSelected}"
+                    ShowsV3="{Binding #InspectorRoot.((viewModels:InspectorViewModel)DataContext).SoundV2.Layouts.IsV2}"
                     DataContext="{Binding ChordShapes}" />
             </Grid>
         </Grid>

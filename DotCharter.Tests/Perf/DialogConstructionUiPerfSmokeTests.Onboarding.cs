@@ -63,10 +63,10 @@ public sealed partial class DialogConstructionUiPerfSmokeTests
                     var finish = LocalizationService.Instance["Onboarding_Finish"];
                     Assert.Equal(step == OnboardingStep.Done, string.Equals(primaries[0].Content as string, finish, StringComparison.Ordinal));
 
-                    if (step != OnboardingStep.Done) rig.Vm.PrimaryCommand.Execute(null);
+                    if (step != OnboardingStep.Done) rig.PressPrimary();
                 }
 
-                rig.Vm.PrimaryCommand.Execute(null);
+                rig.PressPrimary();
                 view.UpdateLayout();
                 Assert.False(view.IsMeterRunning, "closing the wizard must park the meter clock");
                 Assert.True(rig.Config.AppConfig.OnboardingCompleted);

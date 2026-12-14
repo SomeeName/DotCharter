@@ -85,7 +85,7 @@ public sealed class GpGraceSlideTests
         var level = new ChartLevel();
         level.Notes.Add(target);
 
-        GpPostProcessor.Run(level, arr);
+        GpPostProcessor.Run(TestChordNaming.Policy, level, arr);
 
         Assert.Equal(2, level.Notes.Count);
         var grace = level.Notes.Single(n => n.Fret == 15);

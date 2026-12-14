@@ -187,15 +187,18 @@
 .PARAMETER HeadlessShards
     How many concurrent testhosts each headless-UI pass, the default gate and the
     release lane are split across (tools/ci/HeadlessShards.psm1 — whole classes,
-    balanced by measured class time). Default: the CPU plan's (4 on CPUs 8-15, 8 with
+    balanced by measured class time). Default: the CPU plan's (4 on the default CPUs, 8 with
     -AllCores). The localized layout sweeps run AT THE SAME TIME, each with this
     many, at most twice it in all (ReleaseGates.psm1 Get-CultureShardSplit). Retries and isolated re-runs
     stay one fresh process.
 
 .PARAMETER AllCores
-    Use every logical processor (8 shards) instead of the default CPUs 8-15 at
-    BelowNormal (4 shards; tools/agent/DevBuild.psm1 Get-DevCpuPlan). ONLY when the
-    owner says the machine is free: CPUs 0-7 are theirs by default.
+    No-op alias: every logical processor at Normal priority (8 shards) is the default
+    now (#1619; tools/agent/DevBuild.psm1 Get-DevCpuPlan).
+
+.PARAMETER HalfCores
+    The old half-PC plan (CPUs 16-31 at Idle, or 8-15 at BelowNormal; 4 shards) for when the
+    machine must stay free.
 
 .PARAMETER SigningKeyPath
     The release-signing Ed25519 PRIVATE key (base64, 32 bytes) that signs
@@ -260,11 +263,13 @@ param(
     [switch]$ForceReleaseLane,
     [switch]$SkipRigLab,
     [string]$Tone3000ClientId,
-    # 0 = the CPU plan's (4 on CPUs 8-15, 8 with -AllCores).
+    # 0 = the CPU plan's (8 on all cores, 4 with -HalfCores).
     [ValidateRange(0, 16)]
     [int]$HeadlessShards = 0,
-    # Every core instead of CPUs 8-15: only when the owner allows it (see .PARAMETER AllCores).
+    # No-op alias: all cores is the default now (see .PARAMETER AllCores).
     [switch]$AllCores,
+    # The old half-PC plan (see .PARAMETER HalfCores).
+    [switch]$HalfCores,
     [switch]$SkipLaunchSmoke,
     [ValidateRange(10, 900)]
     [int]$SmokeTimeoutSeconds = 120,
@@ -347,12 +352,12 @@ Import-Module (Join-Path $PSScriptRoot 'ReleaseCache.psm1') -Force
 # Which gates run and which reuse a record, and the culture sweeps' shard split (pure).
 Import-Module (Join-Path $PSScriptRoot 'ReleaseGates.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'VcRedist.psm1') -Force
-# The CPU plan (#171): CPUs 8-15 at BelowNormal unless -AllCores; children inherit it.
+# The CPU plan (#171, #1619): all cores at Normal unless -HalfCores; children inherit it.
 Import-Module (Join-Path $RepoRoot 'tools/agent/DevBuild.psm1') -Force
-$CpuPlan = Set-DevCpuPlan -AllCores:$AllCores
+$CpuPlan = Set-DevCpuPlan -AllCores:$AllCores -HalfCores:$HalfCores
 if ($HeadlessShards -le 0) { $HeadlessShards = $CpuPlan.Shards }
 $GateCpuSwitch = @()
-if ($AllCores) { $GateCpuSwitch = @('-AllCores') }
+if ($HalfCores) { $GateCpuSwitch = @('-HalfCores') }
 # The key's default lives in the owner's DotCharter-local, beside the DEV checkout: for a
 # scratch export (export-origin.json) the checkout it came from, for a worktree its main one.
 if (-not $SigningKeyPath) {
@@ -963,7 +968,7 @@ function Test-PayloadBinaries([string]$PayloadDir, [string]$Label) {
 }
 
 # The StartupPhases: line out of a log folder, or $null. Pure over its input
-# folder so -SelfTest can prove it reads the shape App.axaml.cs writes. Rolled
+# folder so -SelfTest can prove it reads the shape AppStartupSequence.cs writes. Rolled
 # files are read too: the line may land in any of them.
 function Find-StartupPhasesLine([string]$LogDir) {
     if (-not (Test-Path -LiteralPath $LogDir)) { return $null }
@@ -995,7 +1000,7 @@ function Stop-ProcessTree([System.Diagnostics.Process]$Process) {
 }
 
 # Launches a payload's DotCharter.exe and fails unless it writes its
-# StartupPhases: line (App.axaml.cs logs it once the main window is interactive)
+# StartupPhases: line (AppStartupSequence.cs logs it once the main window is interactive)
 # within $TimeoutSeconds and is still running $SettleSeconds later.
 #
 # It starts the TOP DotCharter.exe - the launcher users run (#413) - on a hidden
@@ -1279,7 +1284,7 @@ function Invoke-SelfTest {
         }
         Write-Ok 'binary check REFUSES a zero-filled DotCharter.dll and a text-stub DotCharter.exe, naming both'
 
-        # 2c) The launch smoke's log reader, against the shape App.axaml.cs writes.
+        # 2c) The launch smoke's log reader, against the shape AppStartupSequence.cs writes.
         $logs = Join-Path $work 'logs'
         New-Item -ItemType Directory -Force -Path $logs | Out-Null
         if ($null -ne (Find-StartupPhasesLine $logs)) { throw 'Self-test FAILED: an empty log folder produced a StartupPhases line.' }
@@ -1547,21 +1552,29 @@ $HeadlessUiFilter = @('--filter-class', '*UiPerfSmokeTests', '--filter-not-class
 # are '*<Class>' — the lint reads them by that shape.
 $HeadlessLayoutFilter = @(
     '--filter-class', '*InspectorProjectTabsUiPerfSmokeTests',
+    '--filter-class', '*InspectorDockOperationsUiPerfSmokeTests',
+    '--filter-class', '*SideInspectorDockFitUiPerfSmokeTests',
     '--filter-class', '*CoverArtDialogsUiPerfSmokeTests',
     '--filter-class', '*NoteFingerPickStrumInspectorUiPerfSmokeTests',
     '--filter-class', '*RigFooterOneRowUiPerfSmokeTests',
+    '--filter-class', '*ToneDesignerPreviewLaunchFitUiPerfSmokeTests',
+    '--filter-class', '*ToneDesignerSearchUiPerfSmokeTests',
     '--filter-class', '*UiSweepUiPerfSmokeTests',
+    '--filter-class', '*InspectorShapeGhostHeaderUiPerfSmokeTests',
     '--filter-class', '*AlignToRecordingDialogUiPerfSmokeTests',
     '--filter-class', '*SettingsConstructionUiPerfSmokeTests',
     '--filter-class', '*SmallMovesConstructionUiPerfSmokeTests',
     '--filter-class', '*LinkedMeasuresConstructionUiPerfSmokeTests',
     '--filter-class', '*LinkDialogsUiPerfSmokeTests',
     '--filter-class', '*StatusRailNarrowWidthUiPerfSmokeTests',
+    '--filter-class', '*TitleBarPlacesUiPerfSmokeTests',
+    '--filter-class', '*SideInspectorLayoutUiPerfSmokeTests',
     '--filter-class', '*LayoutShellBatchUiPerfSmokeTests',
     '--filter-class', '*InspectorNarrowWidthUiPerfSmokeTests',
     '--filter-class', '*NarrowEditorPanesUiPerfSmokeTests',
     '--filter-class', '*EditorShortWindowUiPerfSmokeTests',
     '--filter-class', '*TimelineLaneMenuUiPerfSmokeTests',
+    '--filter-class', '*CopyStructureFitMenuUiPerfSmokeTests',
     '--filter-class', '*LyricInlineEditingUiPerfSmokeTests',
     '--filter-class', '*LibraryDetailRailUiPerfSmokeTests',
     '--filter-class', '*LibraryTuningPopoverUiPerfSmokeTests',
@@ -1571,6 +1584,7 @@ $HeadlessLayoutFilter = @(
     '--filter-class', '*DialogWindowFitUiPerfSmokeTests',
     '--filter-class', '*FireButtonMigrationUiPerfSmokeTests',
     '--filter-class', '*RocksmithExportLayoutUiPerfSmokeTests',
+    '--filter-class', '*RocksmithExportPreviewAtPlayheadUiPerfSmokeTests',
     '--filter-class', '*SixStringDropFindingUiPerfSmokeTests',
     '--filter-class', '*OnboardingSystemCheckUiPerfSmokeTests',
     '--filter-class', '*ShapesPanelConstructionUiPerfSmokeTests',
@@ -1583,11 +1597,14 @@ $HeadlessLayoutFilter = @(
     '--filter-class', '*NoteShellUiPerfSmokeTests',
     '--filter-class', '*SoundShapeViewUiPerfSmokeTests',
     '--filter-class', '*NoteFooterUiPerfSmokeTests',
+    '--filter-class', '*ShapeFooterOverlapUiPerfSmokeTests',
+    '--filter-class', '*InspectorV2BottomLayoutsUiPerfSmokeTests',
     '--filter-class', '*EditorSplitterSeamUiPerfSmokeTests',
     '--filter-class', '*InspectorTabStripUiPerfSmokeTests',
     '--filter-class', '*LiveDetectionMonitorConstructionUiPerfSmokeTests',
     '--filter-class', '*GetReadyDropTunerUiPerfSmokeTests',
     '--filter-class', '*AlignBeatGridDialogUiPerfSmokeTests',
+    '--filter-class', '*LevelGenerationTableUiPerfSmokeTests',
     '--filter-class', '*GpImportDialogUiPerfSmokeTests',
     '--filter-class', '*EstimateBpmDialogUiPerfSmokeTests',
     '--filter-class', '*DcSongExportDialogUiPerfSmokeTests',
@@ -1601,6 +1618,7 @@ $HeadlessLayoutFilter = @(
     '--filter-class', '*RigToneImportReviewUiPerfSmokeTests',
     '--filter-class', '*EditorPaneConstructionUiPerfSmokeTests',
     '--filter-class', '*EditorUiFaultsUiPerfSmokeTests',
+    '--filter-class', '*SheetToolbarOneRowFitUiPerfSmokeTests',
     '--filter-class', '*EqModulePixelUiPerfSmokeTests',
     '--filter-class', '*FireComponentUiPerfSmokeTests',
     '--filter-class', '*FireControlsUiPerfSmokeTests',
@@ -1639,22 +1657,35 @@ $HeadlessLayoutFilter = @(
     '--filter-class', '*SettingsScrollAnchorUiPerfSmokeTests',
     '--filter-class', '*ShellConstructionUiPerfSmokeTests',
     '--filter-class', '*StackedTrackHeaderConstructionUiPerfSmokeTests',
+    '--filter-class', '*TimelineGutterWidthUiPerfSmokeTests',
     '--filter-class', '*SongSelectRedesignUiPerfSmokeTests',
     '--filter-class', '*SongToneEditBarUiPerfSmokeTests',
     '--filter-class', '*ToneDesignManualRouteUiPerfSmokeTests',
-    '--filter-class', '*ToneDesignerSlotEditorUiPerfSmokeTests',
-    '--filter-class', '*ToneSlotSuggestionsUiPerfSmokeTests',
     '--filter-class', '*ToneDesignerGearSearchUiPerfSmokeTests',
+    '--filter-class', '*ToneDesignerImportedListInViewUiPerfSmokeTests',
     '--filter-class', '*UiBreakpointUiPerfSmokeTests',
     '--filter-class', '*UiResolutionAuditUiPerfSmokeTests',
     '--filter-class', '*ChartViewPolishConstructionUiPerfSmokeTests',
     '--filter-class', '*ToolbarClusterUiPerfSmokeTests',
     '--filter-class', '*InspectorGroupedTabsUiPerfSmokeTests',
+    '--filter-class', '*InspectorV2SideLayoutsUiPerfSmokeTests',
+    '--filter-class', '*InspectorV3FlowPanelUiPerfSmokeTests',
+    '--filter-class', '*InspectorV3RiffMixerUiPerfSmokeTests',
+    '--filter-class', '*InspectorV3SectionsUiPerfSmokeTests',
+    '--filter-class', '*IssuesSummaryUiPerfSmokeTests',
+    '--filter-class', '*InspectorV3PolishUiPerfSmokeTests',
+    '--filter-class', '*SongStripScrollbackUiPerfSmokeTests',
+    '--filter-class', '*InspectorV3StickyColumnsUiPerfSmokeTests',
+    '--filter-class', '*InspectorPutBackUiPerfSmokeTests',
     '--filter-class', '*InlineEditConstructionUiPerfSmokeTests',
     '--filter-class', '*IssuesTabCardsUiPerfSmokeTests',
     '--filter-class', '*ChartProposalsBlockUiPerfSmokeTests',
+    '--filter-class', '*InspectorV3ProposalsUiPerfSmokeTests',
+    '--filter-class', '*ProposalPicturesCardUiPerfSmokeTests',
+    '--filter-class', '*ChartProposalPartialAcceptUiPerfSmokeTests',
     '--filter-class', '*MixerTabCardsUiPerfSmokeTests',
     '--filter-class', '*MixerStemsMidiCardsUiPerfSmokeTests',
+    '--filter-class', '*MixerStemsSectionUiPerfSmokeTests',
     '--filter-class', '*MixLevelRowsUiPerfSmokeTests',
     '--filter-class', '*MixerSoundRoutingUiPerfSmokeTests')
 $HeadlessSweepCultures = @('de-DE', 'ja-JP')
@@ -1822,7 +1853,7 @@ function Start-HeadlessUiShardedRun([string[]]$Filter, [string]$ResultsDir, [str
     }
     $plan = @(New-HeadlessShardPlan $counts (Read-HeadlessShardWeights (Join-Path $RepoRoot 'tools/ci/headless-shard-weights.json')) $Shards)
     $runs = @(Start-TestShards -Plan $plan -DotnetTestArgs @('test', '--project', $script:HeadlessTestProject, '--no-build', '-c', 'Release') `
-        -ResultsDir $ResultsDir -Label "headless-ui-$Label" -Culture $Culture -WorkingDirectory $RepoRoot)
+        -ResultsDir $ResultsDir -Label "headless-ui-$Label" -Culture $Culture -WorkingDirectory $RepoRoot -MinFreeGB 16 -HostBatch 20)
     return [pscustomobject]@{ Runs = $runs; ResultsDir = $ResultsDir; Label = $Label; Culture = $Culture }
 }
 

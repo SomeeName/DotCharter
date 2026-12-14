@@ -3,6 +3,12 @@ namespace DotCharter.UI.ViewModels.Editor.Inspector;
 internal sealed class GripInspectorDraft
 {
     internal Dictionary<int, int> ChordFrets { get; } = [];
+
+    /// <summary>Notes the Note column adds at the opening, on strings it does not strike yet (string to fret).</summary>
+    internal Dictionary<int, int> AddedNotes { get; } = [];
+
+    /// <summary>Strings whose struck note the Note column removes from the opening.</summary>
+    internal HashSet<int> RemovedNotes { get; } = [];
     internal Dictionary<int, int?> GripFrets { get; } = [];
     internal Dictionary<int, int> Fingers { get; } = [];
     internal Dictionary<int, bool> Ghosts { get; } = [];
@@ -19,6 +25,11 @@ internal sealed class GripInspectorDraft
         DoubleStop.HasValue || NoName.HasValue || Fingerless.HasValue || Pin.HasValue ||
         GripFrets.Count + Fingers.Count + Ghosts.Count > 0;
 
+    internal bool HasNoteEdits => ChordFrets.Count + AddedNotes.Count + RemovedNotes.Count > 0;
+
+    /// <summary>The ghost bits of the strings a note is added on: a string struck at the opening is not a ghost.</summary>
+    internal int AddedBits => AddedNotes.Keys.Aggregate(0, (mask, index) => mask | ChordTemplate.GhostBit(index));
+
     internal bool AppliesTo(GripShapeFields fields) => fields switch
     {
         GripShapeFields.All => HasGripEdits,
@@ -32,7 +43,7 @@ internal sealed class GripInspectorDraft
         if (fields != GripShapeFields.All)
         {
             var matched = original.Clone();
-            matched.GhostMask = GripEdit.Ghosts(shape, original, inferGhosts);
+            matched.GhostMask = GripEdit.Ghosts(shape, original, inferGhosts) & ~AddedBits;
             if (fields == GripShapeFields.NameAndFingers) ApplyName(matched);
             ApplyFingers(matched);
             return matched;
@@ -61,6 +72,7 @@ internal sealed class GripInspectorDraft
             var bit = ChordTemplate.GhostBit(index);
             if (Ghosts.GetValueOrDefault(index, (opening & bit) != 0)) grip.GhostMask |= bit;
         }
+        grip.GhostMask &= ~AddedBits;
 
         if (Arpeggio is { } arpeggio && grip.IsArpeggio != arpeggio)
         {

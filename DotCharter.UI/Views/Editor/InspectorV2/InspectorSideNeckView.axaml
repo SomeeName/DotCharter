@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v2="using:DotCharter.Presentation.Screens.Editor.InspectorV2"
+             xmlns:v3="using:DotCharter.UI.Controls.InspectorV3"
+             xmlns:ed="using:DotCharter.UI.Views.Editor"
+             xmlns:v3view="using:DotCharter.UI.Views.Editor.InspectorV3"
+             xmlns:ctl="using:DotCharter.UI.Controls"
+             xmlns:localization="clr-namespace:DotCharter.Tone.UI.Localization;assembly=DotCharter.Tone.UI"
+             x:Class="DotCharter.UI.Views.Editor.InspectorV2.InspectorSideNeckView"
+             x:DataType="v2:InspectorSoundViewModel"
+             FontFamily="{DynamicResource V3Font}" FontSize="{StaticResource V3Size12}" Foreground="{DynamicResource V3Text}">
+    <!-- Side dock, layout C "Neck": the side head, then the shape on an upright neck (click a string's name to edit that
+         string only), the findings, the technique and the bends as sections, then the footer bar. -->
+    <Grid x:Name="SideNeckRoot" RowDefinitions="Auto,*,Auto" Background="{DynamicResource V3Bg}">
+        <v3view:InspectorV3HeadView Grid.Row="0" IsSide="True" />
+        <ScrollViewer x:Name="SideNeckBody" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="8" Spacing="8">
+                <v3:InspectorV3Section x:Name="NeckShape" Title="{localization:Loc InspectorV2_Section_Shape}" Summary="{Binding Shape.Summary}">
+                    <StackPanel Spacing="8">
+                        <v3view:InspectorV3NeckView />
+                        <v3view:InspectorV3ShapeFootView />
+                    </StackPanel>
+                </v3:InspectorV3Section>
+                <v3:InspectorV3Section x:Name="NeckFindings" Title="{localization:Loc InspectorV2_Section_Findings}" Summary="{Binding Shape.FindingsLine}">
+                    <v3:InspectorV3Section.Badge>
+                        <Border Theme="{StaticResource V3Tag}" Classes="V3Tag" IsVisible="{Binding Shape.HasFindingsBadge}"
+                                Classes.o="{Binding Shape.FindingsTone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=o}"
+                                Classes.gn="{Binding Shape.FindingsTone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=gn}">
+                            <TextBlock Text="{Binding Shape.FindingsBadge}" FontWeight="SemiBold" />
+                        </Border>
+                    </v3:InspectorV3Section.Badge>
+                    <v3view:InspectorV3FindingsView />
+                </v3:InspectorV3Section>
+                <v3:InspectorV3Section x:Name="NeckTechnique" Title="{localization:Loc InspectorV2_Section_Technique}"
+                                       Summary="{Binding Shape.TechniqueSummary}" IsEmpty="{Binding Shape.IsTechniqueEmpty}">
+                    <v3view:InspectorV3TechniqueView />
+                </v3:InspectorV3Section>
+                <v3:InspectorV3Section x:Name="NeckBends" Title="{localization:Loc InspectorV2_Section_Bends}" Summary="{Binding Shape.BendsSummary}"
+                                       IsEmpty="{Binding Shape.IsBendsEmpty}">
+                    <v3view:InspectorV3BendsView DataContext="{Binding $parent[ed:InspectorView].DataContext}" />
+                </v3:InspectorV3Section>
+            </StackPanel>
+        </ScrollViewer>
+        <v3view:InspectorV3FooterView Grid.Row="2" />
+    </Grid>
+</UserControl>

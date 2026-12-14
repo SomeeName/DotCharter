@@ -4,7 +4,7 @@ Extracted verbatim from `DotCharter.UI/AGENTS.md`. **Read this before touching
 any Play Mode screen, overlay, backdrop, Song Select filter or the
 gameplay-settings overlay.**
 
-**This file is a ROUTER.** What stays here is the partial-file map (which
+**This file is a ROUTER.** What stays here is the collaborator map (which
 sibling a member belongs in), the screen/overlay distinction and the smoke-test
 rule — the three things that apply whichever surface you came for. Everything
 else is one file per row of the table at the bottom, under
@@ -36,27 +36,28 @@ restores the previous mute while the take still owns the transport, before handi
 its source back, without persisting the temporary unmute (`RunListenBackTests`, #634).
 
 Full-difficulty run start selects `ChartLevels.Hardest` in
-`PlayModeViewModel.Gameplay.cs`, so the highway and judging agree even when
+`DotCharter.Presentation/Screens/PlayMode/RunStarter.cs`, so the highway and judging agree even when
 imported levels are stored out of difficulty order.
 
-- **`PlayModeViewModel` is split into partials (0.41)
-  — go to the sibling, not the root.** It was 5,504 lines / 251 KB (69 commands, 199 `[ObservableProperty]`,
-  no partials, no regions), the largest file in the repo. The split is the same
-  house pattern `JuceAudioPlaybackService` (six) and `ChartMaintenanceService`
-  (four) use:
+- **`PlayModeViewModel` is one file that builds and wires collaborators — go to
+  the collaborator, not the root.** It was 5,504 lines / 251 KB, then ten
+  partials; #1756 redesigned it into the classes below, each with one job, and
+  deleted every partial. A new job is a new collaborator, never a partial file:
 
   | File | What is in it |
   |---|---|
-  | `PlayModeViewModel.cs` (root) | screen enum plumbing + navigation, pause menu, rock-meter fail-out, pre-play setup, gameplay flow / count-in / end-watch, the in-game-tone state — **plus the ctor and every injected dependency and plain private field** |
-  | `SongSelectViewModel.cs` (its own type, not a partial) | Song Select's list, exposed as `SongSelect`: the library scan (`EnsureLibrary`, shared in-flight task), the facets and record filter, search, sort, the filter chips and artist groups, the empty states and the counts. Built by Play Mode's constructor over the services only it reads (`ILibraryService`, `IChartGenreIndex`). `SongSelectView` binds `{Binding SongSelect.…}`; the chosen song, `SelectedSong`, stays on Play Mode (`.FrontDoor`) because Get Ready, Pause, setlists and Home act on it. Play Mode reads back `AllSongs`, `RefreshSongStats`, `LooksLikeProjectPath` and follows `LoadingChanged` for the launch screen |
-  | `.Screens` | the screen enum, the `CurrentScreen` switch and the screen-navigation commands (they lived in `.Practice` until 2026-09-19). The practice queue, the adaptive plan and its planner, the global Stats tab, the calendar and goals were removed 2026-09-19 — restore from tag `pre-cut-2026-09` |
-  | `.Results` | entering the results screen (`OnSessionCompleted`) and the run-exit verbs (`Retry`, `BackToSongSelect`, `EndRunSideEffects`, the editor bridges) — they unwind the run chain the root owns |
+  | `PlayModeViewModel.cs` | the child view models the views bind, the shell events (`HomeRequested`, `ShowEditorSurfaceRequested`, …, raised for the run through `IRunShell`), the pause backdrop, the two AppConfig-backed tone toggles, what a screen change DOES (`OnScreenChanged`), the host halves of `IPlayModeSettingsHost` / `IPlaySetlistHost`, and the constructor that wires the children |
+  | `SongSelectViewModel.cs` (its own type, not a partial) | Song Select's list, exposed as `SongSelect`: the library scan (`EnsureLibrary`, shared in-flight task), the facets and record filter, search, sort, the filter chips and artist groups, the empty states and the counts. Built by Play Mode's constructor over the services only it reads (`ILibraryService`, `IChartGenreIndex`). `SongSelectView` binds `{Binding SongSelect.…}`; the chosen song, `SelectedSong`, is on `LaunchScreen` because Get Ready, Pause, setlists and Home act on it. Play Mode reads back `AllSongs`, `RefreshSongStats`, `LooksLikeProjectPath` and follows `LoadingChanged` for the launch screen |
+  | `PlayModeNavigator.cs` (`DotCharter.Presentation/Screens/PlayMode/`, its own type; #1756) | which screen is up, exposed as `Navigator`: `CurrentScreen`, the eight `Is*Screen` gates and the screen-reader `ScreenAnnouncement`; it raises `ScreenChanged` before the gates change. The root forwards those bound names and relays their change notifications, and keeps what a screen change DOES (`OnScreenChanged`) and the backdrop values. The `PlayModeScreen` enum is beside it. (`.Screens` and `.Overlays` were retired on 2026-12-13.) Practice` until 2026-09-19). The practice queue, the adaptive plan and its planner, the global Stats tab, the calendar and goals were removed 2026-09-19 — restore from tag `pre-cut-2026-09` |
+  | `RunStarter.cs` (`DotCharter.Presentation/Screens/PlayMode/`, #1756) | the countdown (`BeginCountdown`, `CountdownValue/Label/Pips`, bound as `Starter.…`), the run start (`BeginGameplay` in small steps: side effects, tone run, start point, meters, first-note count-in), the count-in clicks (a per-run `CancellationTokenSource`), the end watch and `EndRun` (the one place a run chain is unwound). Seams: `IRunPlayback` (transport), `ILiveRun` (judging session), `IRunMeters`, `IRunShell`, the timer seam `SchedulePeriodic`. Tests: `Presentation/PlayMode/PlayModeRunStarterTests` |
+  | `RunController.cs` (`DotCharter.Presentation/Screens/PlayMode/`, #1756) | the run once started, bound as `Run.…`: pause/resume, Riff Repeater, restart, abort, end from pause, the rock-meter fail-out and retry-from-section, the pause snapshot (`PausedRun`), the results entry (`OnSessionCompleted`) and exits (`Retry`, `BackToSongSelect`, `OpenInEditor`), the navigation commands (`Back`, `NavigateBack`, `EnterHome`) and the Esc walk (`TryCloseOverlay` over `IPlayModeOverlay` layers: launch panels, settings, rig, Amp/FX, then the count-in). Tests: `Presentation/PlayMode/PlayModeRunControllerTests` |
   | `RunResultsViewModel.cs` (its own type, not a partial) | the results BOARD, exposed as `RunResults`: score, grade, bests, the section breakdown, the technique line, the timing dashboard and the leaderboard, all filled by `Show(report)` from the `LivePlaySessionReport`. Takes only `ILocalizationService` and `ILeaderboardService`; reads no run state. `ResultsView` binds `{Binding RunResults.…}`, and its reveal reads `RunResults.ResultScoreValue` etc. |
   | `RunListenBackViewModel.cs` (its own type, not a partial) | listen-back to the run just played, exposed as `ListenBack`: borrows the one transport, mutes the stems for the take and hands the song back on every exit (`StopAsync`). Play Mode calls `Reset()` when a run starts, `OnTakeSaved(file, resultsShowing)` from the take archive, and `StopAsync()` when the screen leaves Results. `ResultsView` binds `{Binding ListenBack.…}` |
   | `RelativeTimeText.cs` | the one "4 days ago" formatter the song rows and the status bar share |
-  | `.HomeNavigation` | `OpenSongAsync`: resolves Home's statistics song key in the unfiltered library, loads through `LoadFlowSong`, restores the recorded arrangement key, and opens Get ready |
+  | `LaunchScreenViewModel.cs` (its own type, not a partial; #1756) | the front door, exposed as `LaunchScreen`: the launch screen's facts and its two panels (profiles, guest), Song Select's detail rail (`SelectedSong`, the arrangement tiles, the tuning-check line) and the song opening (`OpenSongSelect`, `PlaySong`, Home's `OpenSongAsync`). A song that loads goes to the run side as a `RunRequest` through the `RunEntry` seam (end the last run, prepare the new one, print an error); it never sees Play Mode. Views bind `{Binding LaunchScreen.…}`. Tests: `UI/ViewModels/PlayMode/LaunchScreenViewModelTests` |
+  | `GetReadyViewModel.cs` (its own type, not a partial; #1756) | the run's setup and the Get Ready screen, exposed as `GetReady`: the `Flow*` state from a `RunRequest` (`PrepareRun`, `PreparePrePlay`), path, tuning check, stems, practice and scroll speed, the input chip, the meters and the screen's keys. It starts the countdown through `GetReadyHooks`. Every screen that prints the song title binds `{Binding GetReady.FlowSongTitle}`. Tests: `UI/ViewModels/PlayMode/GetReadyViewModelTests` |
   | `PlayModeToneRigViewModel.cs` (its own type, not a partial) | the Amp & FX rig overlay, exposed as `ToneRig`: `IsPedalboardOpen`, `Pedalboard`, the gated `AmpFxRig` screen, `OpenPedalboardCommand`, `EnsureRigScreen`, the AI panel's host half (`ConfigureMatch` / `ConfigureSections` / `PlaceToneSet`) and the test seam that hands it a chain. Constructor-injected; the chain, the per-screen rig parts and the AI lane are `Func<T?>` factories built in `App.ViewModelServices`. Bindings read `ToneRig.…`; Play Mode wires the song context, forwards `OpenSettingsRequested` and ends a song-tone edit on `Closed`. Nothing in Play Mode reads `App.Services` (`UI/PlayModeToneRigInjectionTests`) |
-  | `PlayModeSettingsViewModel.cs` (its own type, not a partial; #658) | the settings window, exposed as `Settings`: `IsGameplaySettingsOpen`, its sections (`Sections`, a `CuratedSettingsViewModel` over Settings tabs from `PlayModeSettingsTabs`; #1095), closing without Save reverts, the mid-run re-arm after a Save, the input meter (Get Ready's input row binds the same `Settings.GameplayInputLevelDb`; `SampleInputLevel` is the one read) and the latency chip. A DI singleton (`App.ViewModelServices`). What it needs from Play Mode (`_runSideEffectsApplied`, the practice speed, the input tap) goes through `IPlayModeSettingsHost`, which Play Mode implements and hands it with `AttachHost`. `PlayModeView` follows `Settings.PropertyChanged` for the meter clock. Tests: `UI/ViewModels/PlayMode/PlayModeSettingsViewModelTests`, `Presentation/Settings/CuratedSettingsViewModelTests` |
+  | `PlayModeSettingsViewModel.cs` (its own type, not a partial; #658) | the settings window, exposed as `Settings`: `IsGameplaySettingsOpen`, its sections (`Sections`, a `CuratedSettingsViewModel` over Settings tabs from `PlayModeSettingsTabs`; #1095), closing without Save reverts, the mid-run re-arm after a Save, the input meter (Get Ready's input row binds the same `Settings.GameplayInputLevelDb`; `SampleInputLevel` is the one read) and the latency chip. A DI singleton (`App.ViewModelServices`). What it needs from Play Mode (`RunSideEffects.IsApplied`, the practice speed, the input tap) goes through `IPlayModeSettingsHost`, which Play Mode implements and hands it with `AttachHost`. `PlayModeView` follows `Settings.PropertyChanged` for the meter clock. Tests: `UI/ViewModels/PlayMode/PlayModeSettingsViewModelTests`, `Presentation/Settings/CuratedSettingsViewModelTests` |
   | `PlaySetlistViewModel.cs` (its own type, not a partial; #646) | Play Mode SETLISTS (solo), exposed as `Setlists`: Song Select's panel (`Views/PlayMode/Screens/SetlistPanelView`, at the foot of `SongSelectDetailRailView` — its height is capped by `SongSelectDetailRailView.SetlistPanelMaxHeight` so the picked song's Play button stays in view), Results' "Next: <song>" + "End setlist", Pause's "Skip song" / "End setlist", and Get Ready's progress line and skipped-song note. It implements the four Presentation setlist contracts (`Contracts/PlayMode/ISetlistParts.cs`: `ISetlistPanel` for Song Select, `IGetReadySetlist`, `IPausedSetlist`, `IResultsSetlist`), and every shipped setlist binding goes through them: `SetlistPanelView` is typed `ISetlistPanel`, and Get Ready / Pause / Results set `DataContext="{Binding Setlists}"` with the part's `x:DataType` (`Presentation/SetlistContractTests` fails a `Setlists.` path or an untyped scope). The same `SetlistPanelView` sits in the redesigned Song Select rail on `FakeSetlistPanel`, so the gallery shows the markup the app ships. The pure run state is `Services/Gameplay/Setlists/SetlistRunner`; lists persist per player profile as `profiles/<id>/setlists.json` through `PlaySetlistStore` (`AtomicFile`; Unreadable/Corrupt reads never write over the file). It drives Play Mode only through `IPlaySetlistHost` (`OpenSongAsync`, the two run exits, the practice speed); Song Select reached any way but a setlist verb ends the setlist. Tests: `UI/ViewModels/PlayMode/PlaySetlistFlowTests`, `Services/Gameplay/SetlistRunnerTests`, `Services/Gameplay/PlaySetlistStoreTests`, `Perf/PlaySetlistUiPerfSmokeTests` |
 
   Setlist load and refresh completions must match both their read generation
@@ -100,14 +101,10 @@ imported levels are stored out of difficulty order.
   fields so an upgraded store round-trips them and the sweep still honours a
   star (`Services/Gameplay/RemovedPracticeDataCompatibilityTests`).
 
-  **The field rule** (stated in full on the root, `PlayModeViewModel.cs`): injected
-  dependencies and plain private fields live in the ROOT, in one block, grouped
-  by which partial reads them. `[ObservableProperty]` backing fields travel WITH
-  their responsibility — the generator turns each into a public property, so it
-  declares that screen's bound surface rather than shared state. `const`s stay
-  with the algorithm that reads them. Partials are compile-time only, so the
-  split changed nothing about the type; **the reason it is worth keeping is that
-  every screen's code is now findable by FILE.**
+  **Each collaborator gets data, services or a small interface, never Play
+  Mode itself** (`Infrastructure/ParentPassingLintTests`): the run classes take
+  `IRunShell`, the launch screen takes `IPlaySongLibrary`, the settings modal
+  reaches back through `IPlayModeSettingsHost`.
 - `ViewModels/PlayMode/PlayModeViewModel` + `Views/PlayMode/PlayModeView.axaml` are
   a **single surface** (each screen its own view in `Views/PlayMode/Screens/`
   since #294, declared by `PlayModeView` under its gate) toggled by `IsVisible` off a
@@ -166,7 +163,7 @@ imported levels are stored out of difficulty order.
   a Flyout anchored to a menu button clips off-screen (that was the Amp/FX bug).
 
 - **The results board is PER DETECTOR; the library's best is NOT (#642).**
-  `RunResultsViewModel.Show` (called from `.Results`' `OnSessionCompleted`) ranks the run's own detector's board
+  `RunResultsViewModel.Show` (called from `RunController.OnSessionCompleted`) ranks the run's own detector's board
   (`ILeaderboardService.GetSongLeaderboard(…, result.Detector)`, #329) and
   captions it through `ResultsBoardCaption` (`ResultLeaderboardCaption`, one
   `PlayMode_Results_Leaderboard_{Cqt,Classic,AnyDetector}` key per

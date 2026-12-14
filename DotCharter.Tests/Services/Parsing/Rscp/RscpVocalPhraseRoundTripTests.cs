@@ -23,7 +23,7 @@ namespace DotCharter.Tests.Services.Parsing.Rscp;
 ///             A phrase whose span is not exactly its first lyric's start and
 ///             its last lyric's end (a lead-in, or a tail past the last
 ///             syllable), and an EMPTY phrase, which emitted nothing at all and
-///             was simply gone. <see cref="DotCharter.Core.Utilities.ChartProjectRestorer" />
+///             was simply gone. <see cref="DotCharter.Core.Charts.ChartProjectRestorer" />
 ///             carries both, so undo preserved what a save destroyed.
 ///         </item>
 ///     </list>

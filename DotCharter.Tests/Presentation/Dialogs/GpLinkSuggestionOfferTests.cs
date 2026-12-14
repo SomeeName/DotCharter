@@ -3,17 +3,19 @@ using System.Text;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Screens.Dialogs;
+using DotCharter.Services.Editing.Linking;
 using DotCharter.Services.Editing.Maintenance;
 using DotCharter.Services.Import.GuitarPro;
 using DotCharter.Services.Parsing.GuitarPro;
 using DotCharter.Tone.Infrastructure.Storage;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Presentation.Dialogs;
 
 /// <summary>
 ///     A real Guitar Pro import, then the link offer: a two-track score whose first bar sits in a
-///     repeat. The two-bar shared run ranks ahead of that repeat and the remaining identical
-///     bar still links across both tracks. Link All is one undo step, Review opens the
+///     repeat. The two-bar shared run ranks ahead of that repeat. Link All links only that two-bar
+///     run as one undo step and leaves the single repeated bar for Review; Review opens the
 ///     manager with the suggestions, Skip links nothing, and only an add-new import is offered.
 /// </summary>
 public sealed class GpLinkSuggestionOfferTests : IDisposable
@@ -26,9 +28,9 @@ public sealed class GpLinkSuggestionOfferTests : IDisposable
     {
         public Harness(Func<object, bool> answer)
         {
-            var (maintenance, _) = UndoStepProxy.Create<IChartMaintenanceService>();
+            var (maintenance, _) = UndoStepProxy.Create<ITestMaintenance>();
             Applier = new GpImportApplier(Edit.State, Edit.Editor, Edit.Transport, new FakeConfigurationService(), maintenance,
-                new FakeAppLogger(), FakeLocalization.English());
+                new FakeAppLogger(), FakeLocalization.English(), FixedChordNamingPolicy.Default);
             Dialogs = new ScriptedDialogs(
                 type => type == typeof(ILinkSuggestionsScreen)
                     ? new LinkSuggestionsViewModel(Edit.Services)
@@ -49,7 +51,7 @@ public sealed class GpLinkSuggestionOfferTests : IDisposable
         {
             var vm = new GpImportViewModel(Applier, new FakeFileStorageService(), new FakeConfigurationService(), Edit.State,
                 new FakeAppLogger(), FakeLocalization.English());
-            vm.Configure(new GpImportRequest(path, new GpImporter().GetAvailableTracks(path)));
+            vm.Configure(new GpImportRequest(path, new GpImporter(TestChordNaming.Policy).GetAvailableTracks(path)));
             if (techniqueOnly) vm.IsTechniqueOnlyMode = true;
             await ((IAsyncRelayCommand)vm.ImportCommand).ExecuteAsync(null);
             Assert.True(ChartEditHarness.Answer(vm.Result));
@@ -77,7 +79,7 @@ public sealed class GpLinkSuggestionOfferTests : IDisposable
     }
 
     [Fact]
-    public async Task Link_all_links_the_longer_shared_run_and_every_pass_of_the_repeated_bar_in_one_undo_step()
+    public async Task Link_all_links_only_the_two_bar_run_and_leaves_the_single_bar_for_review()
     {
         var h = new Harness(screen => Choose(screen, LinkSuggestionsChoice.LinkAll));
         await h.ImportAsync(WriteScore());
@@ -87,17 +89,22 @@ public sealed class GpLinkSuggestionOfferTests : IDisposable
 
         var linked = await h.Offer.OfferAsync();
 
-        Assert.Equal(2, linked);
+        Assert.Equal(1, linked);
         var summary = Assert.IsType<LinkSuggestionsViewModel>(Assert.Single(h.Dialogs.Opened));
         Assert.Equal("2 groups to link, 6 placements.", summary.Headline);
         Assert.Equal(steps + 1, h.Edit.History.GetUndoSteps().Count);
-        Assert.Equal(["A", "B"], project.LinkGroups.Select(g => g.Letter));
-        Assert.Equal(2, project.LinkGroups[0].Placements.Count);
-        // The leftover first pass joins the second pass inside the longer run: an edit in either reaches both parts.
-        Assert.Equal(4, project.LinkGroups[1].Placements.Count);
-        Assert.All(project.LinkGroups[0].Placements, p => Assert.Equal(8, p.EndPosition.BeatId - p.Position.BeatId));
-        Assert.All(project.LinkGroups[1].Placements, p => Assert.Equal(4, p.EndPosition.BeatId - p.Position.BeatId));
+        var group = Assert.Single(project.LinkGroups);
+        Assert.Equal(2, group.Placements.Count);
+        Assert.All(group.Placements, p => Assert.Equal(8, p.EndPosition.BeatId - p.Position.BeatId));
         Assert.Equal([0, 0, 1], project.GpSourceBars.Select(b => b.WrittenBar));
+        Assert.Equal("Linked 1 group of measures. One undo removes it. 1 single-bar suggestion left for you to link by hand in Review.",
+            h.Edit.State.MainDisplayMessage);
+
+        // The single bar is still offered in the linked-measures manager, for the charter to link by hand.
+        var review = LinkSuggestionFinder.Find(project, project.Arrangements, null, LinkSuggestionFinder.RuleFor(h.Edit.Services.Config.LoadAppConfig()));
+        var single = Assert.Single(review);
+        Assert.Equal(1, single.MeasureCount);
+        Assert.False(single.RequiresReview);
 
         h.Edit.History.Undo();
         Assert.Empty(project.LinkGroups);

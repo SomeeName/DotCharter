@@ -6,7 +6,7 @@ namespace DotCharter.UI.Views.Shell.Popovers;
 
 /// <summary>
 ///     The toolbar's overflow panel (P2-16). The four group rows open the
-///     rail's flyouts through <see cref="MainWindowViewModel.RequestPopover" />
+///     rail's flyouts through <see cref="EditorPanelLayout.RequestPopover" />
 ///     — the same routed door the ALT+M/T/A keybinds use — so the open logic
 ///     stays in ToolbarView, which owns the buttons the flyouts hang off (and
 ///     closes this overflow first).
@@ -22,6 +22,6 @@ public partial class OverflowPopoverView : UserControl
 
     private void Request(TransportPopover which)
     {
-        if (DataContext is MainWindowViewModel shell) shell.RequestPopover(which);
+        if (DataContext is MainWindowViewModel shell) shell.Panels.RequestPopover(which);
     }
 }

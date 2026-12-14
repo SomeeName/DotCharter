@@ -73,7 +73,13 @@ public sealed class TempoScaleCoordinator
         }
     }
 
-    private (double start, double end) ComputeSelectionTimeRange(IList<BeatMarker> beats)
+    private (double start, double end) ComputeSelectionTimeRange(IList<BeatMarker> beats) => SelectionTimeRange(_selectionManager, beats);
+
+    /// <summary>
+    ///     The time span the selected notes, chords and hand shapes cover, their ends included; (-1, -1) when nothing is
+    ///     selected. Double / half time and Tempo ramp take their range from it.
+    /// </summary>
+    public static (double start, double end) SelectionTimeRange(ISelectionService selection, IList<BeatMarker> beats)
     {
         var any = false;
         var min = double.MaxValue;
@@ -86,17 +92,17 @@ public sealed class TempoScaleCoordinator
             any = true;
         }
 
-        foreach (var n in _selectionManager.SelectedNotes)
+        foreach (var n in selection.SelectedNotes)
         {
             Consume(n.Position.GetPositionMs(beats));
             Consume(n.EndPosition.GetPositionMs(beats));
         }
-        foreach (var c in _selectionManager.SelectedChords)
+        foreach (var c in selection.SelectedChords)
         {
             Consume(c.Position.GetPositionMs(beats));
             Consume(c.EndPosition.GetPositionMs(beats));
         }
-        foreach (var h in _selectionManager.SelectedHandShapes)
+        foreach (var h in selection.SelectedHandShapes)
         {
             Consume(h.Position.GetPositionMs(beats));
             Consume(h.EndPosition.GetPositionMs(beats));

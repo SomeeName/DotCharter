@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using DotCharter.Services.Export;
+using DotCharter.Services.Import.GuitarPro;
 using DotCharter.Services.State;
 
 namespace DotCharter.Services.Session;
@@ -14,9 +15,13 @@ internal sealed class SaveAsMediaReferences(string? sourceProjectPath, string de
     private string _sourceCover = "";
     private string? _copiedCover;
     private bool _committed;
+    private IReadOnlyList<string> _copiedTabs = [];
 
     public void Rebase(ChartProject snapshot)
     {
+        // The stored Guitar Pro copies go with the project: Save As, and the first save of a project that had no folder yet.
+        if (snapshot.StoredTabs.Count > 0) _copiedTabs = ProjectTabStore.CopyTo(snapshot, sourceProjectPath ?? "", destinationProjectPath);
+
         _sourceAudio = snapshot.AudioFileName;
         _audio = RebaseAudio(_sourceAudio, allowAlternate: true);
         snapshot.AudioFileName = _audio;
@@ -86,6 +91,8 @@ internal sealed class SaveAsMediaReferences(string? sourceProjectPath, string de
 
     public void Settle(ProjectState state, ChartProject project)
     {
+        // The first save moved the waiting copies into the project's own folder.
+        if (string.IsNullOrWhiteSpace(sourceProjectPath)) ProjectTabStore.ClearPending(project);
         if (state.CurrentAudioFileName == _sourceAudio) state.CurrentAudioFileName = _audio;
         if (project.AudioFileName == _sourceAudio) project.AudioFileName = _audio;
         foreach (var stem in project.Stems)
@@ -96,6 +103,8 @@ internal sealed class SaveAsMediaReferences(string? sourceProjectPath, string de
 
     public void Dispose()
     {
-        if (!_committed && _copiedCover != null) BestEffortDelete.File(_copiedCover);
+        if (_committed) return;
+        if (_copiedCover != null) BestEffortDelete.File(_copiedCover);
+        foreach (var tab in _copiedTabs) BestEffortDelete.File(tab);
     }
 }

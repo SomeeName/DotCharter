@@ -111,6 +111,46 @@ public sealed class SettingsChangeSetTests
             set.TrackProperties(new Page(), "tab.", [], () => { }));
     }
 
+    /// <summary>
+    ///     Issue 1251: a host with no UI loop lands the device probe on a pool thread while Save
+    ///     rebaselines on another, and the plain dictionary threw "non-concurrent collections".
+    ///     Two threads rebaseline and read the same set; neither may throw.
+    /// </summary>
+    [Fact]
+    public async Task ConcurrentRebaselines_DoNotCorruptTheBaseline()
+    {
+        var (set, page) = Build();
+        var errors = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
+        using var start = new ManualResetEventSlim();
+
+        Task Worker(Action work) => Task.Run(() =>
+        {
+            start.Wait();
+            try
+            {
+                for (var i = 0; i < 20_000; i++) work();
+            }
+            catch (Exception ex)
+            {
+                errors.Enqueue(ex);
+            }
+        });
+
+        var tasks = new[]
+        {
+            Worker(set.Rebaseline),
+            Worker(set.Rebaseline),
+            Worker(() => set.Rebaseline("tab.Number")),
+            Worker(() => set.Differences())
+        };
+        start.Set();
+
+        await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        Assert.Empty(errors);
+        Assert.Empty(set.Differences());
+        Assert.Equal(4, page.Number);
+    }
+
     private sealed class Notifying : System.ComponentModel.INotifyPropertyChanged
     {
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;

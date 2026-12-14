@@ -15,7 +15,7 @@ for dragging and GP export. Prebends keep the exact onset; unchanged sustains ar
 untouched (`BendMathTests`, `BendRescaleConsumerTests`, `GpExporterBarLineTests`).
 
 
-- **Elapsed song labels use `Utilities/ElapsedTimeLabel.Format`.** It prints
+- **Elapsed song labels use `Labels/ElapsedTimeLabel.Format`.** It prints
   `m:ss` below an hour and `h:mm:ss` thereafter, keeping total hours beyond a
   day. Callers select 0-3 fractional digits (truncated) and optional minute
   padding below an hour. Negative times clamp to zero; punctuation is invariant.
@@ -187,11 +187,11 @@ untouched (`BendMathTests`, `BendRescaleConsumerTests`, `GpExporterBarLineTests`
   (Audited at 0.44: the restorer was already complete — every settable property
   of every type in the graph survives both paths. The guard is there so the
   next field does too.)
-- **`Utilities/ChartProjectPositions` is the one exhaustive walk over a
+- **`Charts/ChartProjectPositions` is the one exhaustive walk over a
   project's ABSOLUTE positions, and a new position-bearing element class MUST
   be added there.** The tempo-map tools (Insert Beat / Remove Beat / Add Beats
   At Start) hand-wrote that traversal TWICE in
-  `ChartMaintenanceService.TempoMap`, and both copies omitted
+  `TempoMapMaintenance`, and both copies omitted
   `ChartLevel.FretHandMutes` and `Arrangement.NotationVoices` — so every fret-hand
   mute and every imported GP voice 2-4 silently drifted a beat away from the
   notes it belongs to, with no error anywhere. Same obligation as the restorer
@@ -258,7 +258,8 @@ untouched (`BendMathTests`, `BendRescaleConsumerTests`, `GpExporterBarLineTests`
   Unrelated graphs retain the positional field-copy path. Regression coverage:
   `SingleUndoStepTests`, `ArrangementDeletionUndoTests`. `RestoreArrangement` bumps
   the target's revision (`Arrangement.MarkEdited`/`GetRevision()`, a content stamp, never copied or saved —
-  #720), and `Restore(live, snapshot, isCurrent)` leaves alone an arrangement the
+  #720; every value comes from `ChartRevisionClock`, one counter per app run that starts at the launch
+  time, so no value repeats across projects or restarts, #1409), and `Restore(live, snapshot, isCurrent)` leaves alone an arrangement the
   caller KNOWS already matches (only the quality report's spare copy does).
 - **Two parallel note stores** — don't confuse: legacy flat
   `ChartData.SingleNotes`/`Chords` vs. per-difficulty

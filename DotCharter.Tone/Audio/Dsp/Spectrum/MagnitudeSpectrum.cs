@@ -26,6 +26,32 @@ public static class MagnitudeSpectrum
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(bands, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(sampleRate, 1);
+        var power = PowerBins(samples);
+        var result = new double[bands];
+        var binHz = (double)sampleRate / FrameSize;
+        for (var b = 0; b < bands; b++)
+        {
+            var lo = BandEdgeHz(b, bands);
+            var hi = BandEdgeHz(b + 1, bands);
+            var first = Math.Clamp((int)Math.Ceiling(lo / binHz), 1, power.Length - 1);
+            var last = Math.Clamp((int)Math.Floor(hi / binHz), 1, power.Length - 1);
+            // A band narrower than one bin (the low end) reads the bin it falls in.
+            if (last < first) last = first = Math.Clamp((int)Math.Round((lo + hi) / 2 / binHz), 1, power.Length - 1);
+            var sum = 0.0;
+            for (var k = first; k <= last; k++) sum += power[k];
+            result[b] = sum > 0 ? Math.Max(FloorDb, 10 * Math.Log10(sum)) : FloorDb;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     The averaged one-sided power of each FFT bin (<see cref="FrameSize" /> / 2 + 1 of them; bin k sits at
+    ///     k x rate / <see cref="FrameSize" /> Hz), scaled so a full-scale sine reads about 1 in its bins together.
+    ///     Shorter than one frame: zero-padded.
+    /// </summary>
+    public static double[] PowerBins(ReadOnlySpan<float> samples)
+    {
         var power = new double[FrameSize / 2 + 1];
         var window = new double[FrameSize];
         var windowEnergy = 0.0;
@@ -55,23 +81,8 @@ public static class MagnitudeSpectrum
 
         // One-sided power, normalised so a full-scale sine reads about 0 dB in its band.
         var scale = 4.0 / (frames * windowEnergy * FrameSize);
-        var result = new double[bands];
-        var binHz = (double)sampleRate / FrameSize;
-        for (var b = 0; b < bands; b++)
-        {
-            var lo = BandEdgeHz(b, bands);
-            var hi = BandEdgeHz(b + 1, bands);
-            var first = Math.Clamp((int)Math.Ceiling(lo / binHz), 1, power.Length - 1);
-            var last = Math.Clamp((int)Math.Floor(hi / binHz), 1, power.Length - 1);
-            // A band narrower than one bin (the low end) reads the bin it falls in.
-            if (last < first) last = first = Math.Clamp((int)Math.Round((lo + hi) / 2 / binHz), 1, power.Length - 1);
-            var sum = 0.0;
-            for (var k = first; k <= last; k++) sum += power[k];
-            var p = sum * scale;
-            result[b] = p > 0 ? Math.Max(FloorDb, 10 * Math.Log10(p)) : FloorDb;
-        }
-
-        return result;
+        for (var k = 0; k < power.Length; k++) power[k] *= scale;
+        return power;
     }
 
     // In-place iterative radix-2 FFT; the length must be a power of two.

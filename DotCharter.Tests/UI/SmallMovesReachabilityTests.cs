@@ -100,7 +100,7 @@ public sealed class SmallMovesReachabilityTests
     public void EditBookmarks_is_one_row_that_opens_the_dialog_and_the_digit_toggles_stay_in_the_palette()
     {
         var edit = Menu("EditMenu.axaml");
-        var row = Group(edit, "Menu_Bookmarks");
+        var row = edit.Descendants(Ns + "MenuItem").Single(e => Key(e) == "Menu_Bookmarks");
 
         Assert.Equal("ShellDialogs.OpenBookmarksCommand", Command(row));
         Assert.Empty(row.Elements(Ns + "MenuItem"));

@@ -187,10 +187,10 @@ public sealed class PhraseCatalogSearchFilterTests
         public bool PatternSeedIsFromAnotherArrangement() => throw new NotSupportedException();
         public void GenerateHandShapeFromSelection() => throw new NotSupportedException();
         public void GenerateArpeggioFromSelection() => throw new NotSupportedException();
-        public void AcceptSuggestedHandShapesInSelection(bool arpeggio) => throw new NotSupportedException();
+        public CommandResult AcceptSuggestedHandShapesInSelection(bool arpeggio) => throw new NotSupportedException();
         public void SplitHandShapeAtSelection() => throw new NotSupportedException();
-        public void GripsFromHeldNotes() => throw new NotSupportedException();
-        public void HandShapesFromLetRing() => throw new NotSupportedException();
+        public CommandResult GripsFromHeldNotes() => throw new NotSupportedException();
+        public CommandResult HandShapesFromLetRing() => throw new NotSupportedException();
         public void DeleteSelected(EditorFocusArea focusArea) => throw new NotSupportedException();
         public void DeleteSelectedRelated(EditorFocusArea focusArea) => throw new NotSupportedException();
         public void SendSelectionToArrangement(Arrangement target) => throw new NotSupportedException();

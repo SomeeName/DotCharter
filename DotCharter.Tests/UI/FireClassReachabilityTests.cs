@@ -256,7 +256,7 @@ public sealed class FireClassReachabilityTests
 
     private static IEnumerable<string> MarkupRoots(string root) =>
         new[] { "DotCharter.UI", "DotCharter.Tone.UI", "DotCharter.RigLab", "DotCharter.UI.Gallery" }
-            .SelectMany(r => Directory.EnumerateFiles(Path.Combine(root, r), "*.axaml", SearchOption.AllDirectories))
+            .SelectMany(r => RepoSnapshot.EnumerateFiles(Path.Combine(root, r), "*.axaml", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                         && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
 

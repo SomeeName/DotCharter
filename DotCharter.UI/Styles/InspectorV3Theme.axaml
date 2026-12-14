@@ -1,0 +1,522 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Inspector v2's look, taken 1:1 from the v3 design file (#1517): its colours, its 28 px controls with 12 px
+         text, and the section card. Control themes only, so nothing here attaches to a control that does not name
+         one. The names follow the design's CSS classes: seg (segmented button), st (stepper), ch (chip), bt (button,
+         .p primary, .g ghost, .sm small), tg (a section's open/close toggle), rl (a rail button), tag (a pill). -->
+    <Styles.Resources>
+        <SolidColorBrush x:Key="V3Bg" Color="#15171C" />
+        <SolidColorBrush x:Key="V3InlineFill" Color="#20242C" />
+        <Thickness x:Key="V3Hairline">1</Thickness>
+        <CornerRadius x:Key="V3CellRadius">5</CornerRadius>
+        <CornerRadius x:Key="V3PopupRadius">6</CornerRadius>
+        <CornerRadius x:Key="V3CheckRadius">3</CornerRadius>
+        <SolidColorBrush x:Key="V3Rail" Color="#111317" />
+        <SolidColorBrush x:Key="V3CardFill" Color="#1C2027" />
+        <SolidColorBrush x:Key="V3Box" Color="#232831" />
+        <SolidColorBrush x:Key="V3WellFill" Color="#121418" />
+        <SolidColorBrush x:Key="V3Line" Color="#2C323D" />
+        <SolidColorBrush x:Key="V3Line2" Color="#3A4250" />
+        <SolidColorBrush x:Key="V3Focus" Color="#1D2129" />
+        <SolidColorBrush x:Key="V3FocusLine" Color="#4A72B3" />
+        <SolidColorBrush x:Key="V3Text" Color="#E9EBF1" />
+        <SolidColorBrush x:Key="V3Muted" Color="#A6AFBE" />
+        <SolidColorBrush x:Key="V3Accent" Color="#9CC2FF" />
+        <!-- The Mixer's Levels groups (#1632): Recording, Chart, My guitar, Master; each a full accent and a faint head tint. -->
+        <SolidColorBrush x:Key="V3LevelRec" Color="#E9BC7C" />
+        <SolidColorBrush x:Key="V3LevelRecHead" Color="#1EE9BC7C" />
+        <SolidColorBrush x:Key="V3LevelChart" Color="#9CC2FF" />
+        <SolidColorBrush x:Key="V3LevelChartHead" Color="#1E9CC2FF" />
+        <SolidColorBrush x:Key="V3LevelGuitar" Color="#92DCAE" />
+        <SolidColorBrush x:Key="V3LevelGuitarHead" Color="#1E92DCAE" />
+        <SolidColorBrush x:Key="V3LevelMaster" Color="#C9CFDA" />
+        <SolidColorBrush x:Key="V3LevelMasterHead" Color="#1AC9CFDA" />
+        <SolidColorBrush x:Key="V3Sel" Color="#2A4877" />
+        <SolidColorBrush x:Key="V3SelText" Color="#E6EFFF" />
+        <SolidColorBrush x:Key="V3SelLine" Color="#4A72B3" />
+        <SolidColorBrush x:Key="V3Staged" Color="#FFD596" />
+        <SolidColorBrush x:Key="V3RailOn" Color="#1D2129" />
+        <SolidColorBrush x:Key="V3Pick" Color="#22304A" />
+        <SolidColorBrush x:Key="V3ReadinessRow" Color="#2A303B" />
+        <SolidColorBrush x:Key="V3Bad" Color="#EF5350" />
+        <SolidColorBrush x:Key="V3Dot" Color="#FF6B78" />
+        <SolidColorBrush x:Key="V3Thumb" Color="#566074" />
+        <SolidColorBrush x:Key="V3BarStagedLine" Color="#5A4A22" />
+        <SolidColorBrush x:Key="V3BarStaged" Color="#1D1A12" />
+        <SolidColorBrush x:Key="V3TagRedBg" Color="#4A1D24" />
+        <SolidColorBrush x:Key="V3TagRed" Color="#FFB8BF" />
+        <SolidColorBrush x:Key="V3TagAmberBg" Color="#4A3410" />
+        <SolidColorBrush x:Key="V3TagAmber" Color="#FFD596" />
+        <SolidColorBrush x:Key="V3TagGreenBg" Color="#153D27" />
+        <SolidColorBrush x:Key="V3TagGreen" Color="#9AEAB6" />
+        <SolidColorBrush x:Key="V3TagBlueBg" Color="#1F3558" />
+        <SolidColorBrush x:Key="V3TagBlue" Color="#C4DBFF" />
+        <SolidColorBrush x:Key="V3TagStagedBg" Color="#4A3F16" />
+        <SolidColorBrush x:Key="V3TagStaged" Color="#FFE08A" />
+        <!-- The design asks for Inter, which the app does not ship; Segoe UI is what the design itself shows on Windows
+             without it. Numbers and codes are monospaced. -->
+        <x:Double x:Key="V3Size11">11</x:Double>
+        <x:Double x:Key="V3Size12">12</x:Double>
+        <x:Double x:Key="V3Size13">13</x:Double>
+        <x:Double x:Key="V3Size14">14</x:Double>
+        <FontFamily x:Key="V3Font">Segoe UI, avares://DotCharter.Tone.UI/Assets/Fonts#Atkinson Hyperlegible</FontFamily>
+
+        <!-- The rail's icons, drawn on a 24 px grid as the design draws them (stroked, round caps). -->
+        <StreamGeometry x:Key="V3IconSound">M9,17 V5 L19,3 V15 M4,17 A2.5,2.5 0 1 0 9,17 A2.5,2.5 0 1 0 4,17 M14,15 A2.5,2.5 0 1 0 19,15 A2.5,2.5 0 1 0 14,15</StreamGeometry>
+        <StreamGeometry x:Key="V3IconChord">M5,5 H19 A1,1 0 0 1 20,6 V19 A1,1 0 0 1 19,20 H5 A1,1 0 0 1 4,19 V6 A1,1 0 0 1 5,5 Z M9.3,5 V20 M14.7,5 V20 M4,10 H20 M4,15 H20</StreamGeometry>
+        <StreamGeometry x:Key="V3IconSong">M4,5 H9 A1,1 0 0 1 10,6 V9 A1,1 0 0 1 9,10 H4 A1,1 0 0 1 3,9 V6 A1,1 0 0 1 4,5 Z M13,5 H20 A1,1 0 0 1 21,6 V9 A1,1 0 0 1 20,10 H13 A1,1 0 0 1 12,9 V6 A1,1 0 0 1 13,5 Z M4,14 H13 A1,1 0 0 1 14,15 V18 A1,1 0 0 1 13,19 H4 A1,1 0 0 1 3,18 V15 A1,1 0 0 1 4,14 Z M17,14 H20 A1,1 0 0 1 21,15 V18 A1,1 0 0 1 20,19 H17 A1,1 0 0 1 16,18 V15 A1,1 0 0 1 17,14 Z</StreamGeometry>
+        <StreamGeometry x:Key="V3IconLyrics">M5,7 H19 M5,12 H19 M5,17 H13</StreamGeometry>
+        <StreamGeometry x:Key="V3IconIssues">M12,4 L3,19 H21 Z M12,10 V14 M12,16.4 V16.6</StreamGeometry>
+        <StreamGeometry x:Key="V3IconAnnot">M6,21 V4 M6,5 H17 L15,8.5 L17,12 H6</StreamGeometry>
+        <StreamGeometry x:Key="V3IconRiff">M7,4 H17 V20 L12,16.5 L7,20 Z</StreamGeometry>
+        <StreamGeometry x:Key="V3IconMixer">M6,4 V20 M12,4 V20 M18,4 V20 M4,9 H8 M10,15 H14 M16,8 H20</StreamGeometry>
+        <StreamGeometry x:Key="V3IconPin">M9,4 H15 L14,10 L17,13 H7 L10,10 L9,4 Z M12,13 V20</StreamGeometry>
+        <StreamGeometry x:Key="V3IconUnpin">M9,4 H15 L14,10 L17,13 H7 L10,10 L9,4 Z M12,13 V20 M4,4 L20,20</StreamGeometry>
+        <StreamGeometry x:Key="V3IconChevron">M6,9 L12,15 L18,9</StreamGeometry>
+
+        <!-- One rail icon: 18 px, stroked in the text colour. -->
+        <ControlTheme x:Key="V3Icon" TargetType="Path">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Stretch" Value="None" />
+            <Setter Property="StrokeThickness" Value="1.6" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="Stroke" Value="{Binding $parent[Button].Foreground}" />
+        </ControlTheme>
+
+        <!-- Every v3 button: a plain chrome whose look the classes set. -->
+        <ControlTheme x:Key="V3Button" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource V3Muted}" />
+            <Setter Property="FontFamily" Value="{DynamicResource V3Font}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="PART_Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="0.4" />
+            </Style>
+            <Style Selector="^:focus-visible /template/ Border#PART_Chrome">
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Accent}" />
+                <Setter Property="BorderThickness" Value="1" />
+            </Style>
+            <!-- seg: one option of a segmented control; lit it fills, a lit "none" option (–, Off) stays outlined. -->
+            <Style Selector="^.seg">
+                <Setter Property="Padding" Value="6,0" />
+            </Style>
+            <Style Selector="^.seg.on">
+                <Setter Property="Background" Value="{DynamicResource V3Sel}" />
+                <Setter Property="Foreground" Value="{DynamicResource V3SelText}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style Selector="^.seg.none.on">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Line2}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Foreground" Value="{DynamicResource V3Text}" />
+                <Setter Property="FontWeight" Value="Normal" />
+            </Style>
+            <!-- tab: one tab of layout B's pane, its caption and badge side by side. -->
+            <Style Selector="^.seg.tab">
+                <Setter Property="Padding" Value="12,0" />
+            </Style>
+            <Style Selector="^.wide">
+                <Setter Property="Padding" Value="10,0" />
+            </Style>
+            <!-- st: the − and + of a stepper. -->
+            <Style Selector="^.st">
+                <Setter Property="Width" Value="24" />
+                <Setter Property="FontSize" Value="14" />
+            </Style>
+            <!-- bt: a command button; .p primary, .g ghost, .sm small. -->
+            <Style Selector="^.bt">
+                <Setter Property="Padding" Value="10,0" />
+                <Setter Property="Background" Value="#272C36" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Line2}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Foreground" Value="{DynamicResource V3Text}" />
+            </Style>
+            <Style Selector="^.bt.p">
+                <Setter Property="Background" Value="#A9CBFF" />
+                <Setter Property="BorderBrush" Value="#A9CBFF" />
+                <Setter Property="Foreground" Value="#0D1830" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style Selector="^.bt.g">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="Foreground" Value="{DynamicResource V3Muted}" />
+            </Style>
+            <!-- dz: a destructive verb, red text on no ground. -->
+            <Style Selector="^.bt.dz">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="Foreground" Value="#FF9AA3" />
+            </Style>
+            <!-- li: one line of a list (the Chord area's shapes); on = the current line, candidate = a merge target. -->
+            <Style Selector="^.li">
+                <Setter Property="Foreground" Value="{DynamicResource V3Text}" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Padding" Value="0,0,8,0" />
+                <Setter Property="CornerRadius" Value="5" />
+            </Style>
+            <Style Selector="^.li:pointerover">
+                <Setter Property="Background" Value="#20242C" />
+            </Style>
+            <Style Selector="^.li.on">
+                <Setter Property="Background" Value="#26344D" />
+            </Style>
+            <Style Selector="^.li.candidate">
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Accent}" />
+                <Setter Property="BorderThickness" Value="1" />
+            </Style>
+            <Style Selector="^.bt.sm">
+                <Setter Property="Height" Value="22" />
+                <Setter Property="Padding" Value="6,0" />
+            </Style>
+            <!-- ch: a chip that turns a flag on and off. -->
+            <Style Selector="^.ch">
+                <Setter Property="Padding" Value="9,0" />
+                <Setter Property="CornerRadius" Value="14" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Line2}" />
+                <Setter Property="BorderThickness" Value="1" />
+            </Style>
+            <Style Selector="^.ch.on">
+                <Setter Property="Background" Value="{DynamicResource V3Sel}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3SelLine}" />
+                <Setter Property="Foreground" Value="{DynamicResource V3SelText}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <!-- ch.mixed: the edited strings differ (the design dashes this outline). -->
+            <Style Selector="^.ch.mixed">
+                <Setter Property="BorderBrush" Value="{DynamicResource V3SelLine}" />
+                <Setter Property="Foreground" Value="{DynamicResource V3Text}" />
+            </Style>
+            <!-- tm: one line of the per-string technique list. -->
+            <Style Selector="^.tm">
+                <Setter Property="Height" Value="20" />
+                <Setter Property="Padding" Value="6,0" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="Background" Value="{DynamicResource V3WellFill}" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+            </Style>
+            <Style Selector="^.tm.on">
+                <Setter Property="Background" Value="{DynamicResource V3RailOn}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3SelLine}" />
+                <Setter Property="BorderThickness" Value="1" />
+            </Style>
+            <!-- h24: a command button in a slim strip. -->
+            <Style Selector="^.bt.h24">
+                <Setter Property="Height" Value="24" />
+            </Style>
+            <!-- mini: one option of the dense table's 22 px segmented cells. -->
+            <Style Selector="^.mini">
+                <Setter Property="Height" Value="22" />
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+            <Style Selector="^.mini.on">
+                <Setter Property="Background" Value="{DynamicResource V3Sel}" />
+                <Setter Property="Foreground" Value="{DynamicResource V3SelText}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style Selector="^.mini.none.on">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Line2}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Foreground" Value="{DynamicResource V3Text}" />
+            </Style>
+            <!-- stm: the − and + of the dense table's 22 px stepper. -->
+            <Style Selector="^.stm">
+                <Setter Property="Width" Value="17" />
+                <Setter Property="Height" Value="22" />
+                <Setter Property="FontSize" Value="13" />
+            </Style>
+            <!-- fl: a flag cell (20 x 22): an empty well, filled when on. -->
+            <Style Selector="^.fl">
+                <Setter Property="Width" Value="20" />
+                <Setter Property="Height" Value="22" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Background" Value="{DynamicResource V3WellFill}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Line}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Foreground" Value="Transparent" />
+            </Style>
+            <Style Selector="^.fl.on">
+                <Setter Property="Background" Value="{DynamicResource V3Sel}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3SelLine}" />
+                <Setter Property="Foreground" Value="{DynamicResource V3SelText}" />
+            </Style>
+            <!-- dn: a dense row's string name, which picks the string. -->
+            <!-- vname: a string's name above the upright neck; on: that string alone is being edited. -->
+            <Style Selector="^.vname">
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="CornerRadius" Value="5" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+            </Style>
+            <Style Selector="^.vname.on">
+                <Setter Property="Background" Value="{DynamicResource V3Focus}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3FocusLine}" />
+                <Setter Property="BorderThickness" Value="1" />
+            </Style>
+            <Style Selector="^.dn">
+                <Setter Property="Width" Value="40" />
+                <Setter Property="Height" Value="22" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+            </Style>
+            <!-- ps: a bend preset, its curve over its name. -->
+            <Style Selector="^.ps">
+                <Setter Property="Height" Value="44" />
+                <Setter Property="Padding" Value="2,0" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Line}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+            <!-- stg: one staged change in the footer bar; a click undoes it. -->
+            <Style Selector="^.stg">
+                <Setter Property="Height" Value="24" />
+                <Setter Property="Padding" Value="8,0" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3BarStagedLine}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Foreground" Value="{DynamicResource V3Text}" />
+            </Style>
+            <!-- tg: a section's chevron and title. -->
+            <Style Selector="^.tg">
+                <Setter Property="Padding" Value="4,0" />
+                <Setter Property="CornerRadius" Value="0" />
+                <Setter Property="Foreground" Value="{DynamicResource V3Text}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <!-- rl: one area of the rail, icon over caption; the lit one is accent with a 2 px bar on its inner edge. -->
+            <Style Selector="^.rl">
+                <Setter Property="Height" Value="44" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                <Setter Property="CornerRadius" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+            <Style Selector="^.rl:pointerover">
+                <Setter Property="Foreground" Value="{DynamicResource V3Text}" />
+            </Style>
+            <Style Selector="^.rl.on">
+                <Setter Property="Foreground" Value="{DynamicResource V3Accent}" />
+                <Setter Property="Background" Value="{DynamicResource V3RailOn}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- The well a segmented control or a stepper sits in. Each Border theme here styles through its own class
+             (Classes="V3Well" with Theme="{StaticResource V3Well}"), as every Border theme in the app does. -->
+        <ControlTheme x:Key="V3Well" TargetType="Border">
+            <Style Selector="^.V3Well">
+                <Setter Property="Background" Value="{DynamicResource V3WellFill}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Line}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Height" Value="28" />
+            </Style>
+            <Style Selector="^.unpl">
+                <Setter Property="Background" Value="Transparent" />
+            </Style>
+            <!-- bad: a finding names this string; the cell gets a red ring. -->
+            <Style Selector="^.bad">
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Bad}" />
+                <Setter Property="BorderThickness" Value="1.5" />
+            </Style>
+        </ControlTheme>
+
+        <!-- A section card. -->
+        <ControlTheme x:Key="V3Card" TargetType="Border">
+            <Style Selector="^.V3Card">
+                <Setter Property="Background" Value="{DynamicResource V3CardFill}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Line}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+            </Style>
+        </ControlTheme>
+
+        <!-- tag: a bold pill, red / amber / green by class. -->
+        <ControlTheme x:Key="V3Tag" TargetType="Border">
+            <Style Selector="^.V3Tag">
+                <Setter Property="Background" Value="{DynamicResource V3TagRedBg}" />
+                <Setter Property="CornerRadius" Value="9" />
+                <Setter Property="Padding" Value="6,0" />
+                <Setter Property="Height" Value="18" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource V3TagRed}" />
+                <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+            </Style>
+            <Style Selector="^.o">
+                <Setter Property="Background" Value="{DynamicResource V3TagAmberBg}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource V3TagAmber}" />
+            </Style>
+            <Style Selector="^.gn">
+                <Setter Property="Background" Value="{DynamicResource V3TagGreenBg}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource V3TagGreen}" />
+            </Style>
+            <Style Selector="^.am">
+                <Setter Property="Background" Value="{DynamicResource V3TagStagedBg}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource V3TagStaged}" />
+            </Style>
+        </ControlTheme>
+
+        <!-- in: a text field. -->
+        <!-- The app's global TextBox style outranks a theme, so a v3 input also sets MinHeight, Padding, CornerRadius and
+             its brushes locally. -->
+        <ControlTheme x:Key="V3Input" TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource V3WellFill}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V3Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Foreground" Value="{DynamicResource V3Text}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource V3Text}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource V3Sel}" />
+            <Setter Property="FontFamily" Value="{DynamicResource V3Font}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="PART_Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <Panel>
+                        <!-- The placeholder shows while the box is empty. -->
+                        <TextBlock x:Name="PART_Placeholder" Text="{TemplateBinding PlaceholderText}" Foreground="{DynamicResource V3Muted}"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"
+                                   IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                        <ScrollViewer x:Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                                      VerticalContentAlignment="Center" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}">
+                            <TextPresenter x:Name="PART_TextPresenter" Text="{TemplateBinding Text, Mode=TwoWay}"
+                                           CaretIndex="{TemplateBinding CaretIndex}"
+                                           SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}"
+                                           TextAlignment="{TemplateBinding TextAlignment}" TextWrapping="NoWrap"
+                                           PasswordChar="{TemplateBinding PasswordChar}" RevealPassword="{TemplateBinding RevealPassword}"
+                                           SelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                           CaretBrush="{TemplateBinding CaretBrush}" VerticalAlignment="Center" />
+                        </ScrollViewer>
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:focus /template/ Border#PART_Chrome">
+                <Setter Property="BorderBrush" Value="{DynamicResource V3SelLine}" />
+            </Style>
+            <!-- the value between a stepper's − and +: no chrome of its own, centred. -->
+            <Style Selector="^.stv">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="2,0" />
+                <Setter Property="Width" Value="28" />
+                <Setter Property="Height" Value="26" />
+                <Setter Property="MinHeight" Value="26" />
+                <Setter Property="TextAlignment" Value="Center" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+            </Style>
+            <Style Selector="^.stv:focus /template/ Border#PART_Chrome">
+                <Setter Property="Background" Value="{DynamicResource V3RailOn}" />
+            </Style>
+            <!-- vin: a cell of the upright neck; stg: staged; unpl: the string is not played. -->
+            <Style Selector="^.vin.stg">
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Staged}" />
+                <Setter Property="Foreground" Value="{DynamicResource V3Staged}" />
+            </Style>
+            <Style Selector="^.vin.unpl">
+                <Setter Property="Foreground" Value="{DynamicResource V3Muted}" />
+                <Setter Property="Opacity" Value="0.7" />
+            </Style>
+            <Style Selector="^.vin.unpl /template/ Border#PART_Chrome">
+                <Setter Property="Background" Value="Transparent" />
+            </Style>
+        </ControlTheme>
+
+        <!-- A plain pick cell (the design's select.vin, appearance: none): the chosen value centred in a well, no arrow;
+             a click opens the list. The brushes sit in the template so the app's global ComboBox style cannot paint over
+             them; a disabled cell (a string not played) fades to 40 %. -->
+        <ControlTheme x:Key="V3Select" TargetType="ComboBox">
+            <Setter Property="Height" Value="26" />
+            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <Border x:Name="PART_Cell" Background="{DynamicResource V3WellFill}" BorderBrush="{DynamicResource V3Line}" BorderThickness="{StaticResource V3Hairline}"
+                                CornerRadius="{StaticResource V3CellRadius}">
+                            <ContentControl Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding ItemTemplate}"
+                                            Foreground="{DynamicResource V3Text}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}" PlacementTarget="PART_Cell"
+                               MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                               IsLightDismissEnabled="True" InheritsTransform="True" WindowManagerAddShadowHint="False">
+                            <Border Background="{DynamicResource V3CardFill}" BorderBrush="{DynamicResource V3Line2}" BorderThickness="{StaticResource V3Hairline}" CornerRadius="{StaticResource V3PopupRadius}" Padding="2">
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:focus-visible /template/ Border#PART_Cell">
+                <Setter Property="BorderBrush" Value="{DynamicResource V3SelLine}" />
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="0.4" />
+            </Style>
+        </ControlTheme>
+
+        <!-- A dark check box, 14 px in a 28 px cell. -->
+        <ControlTheme x:Key="V3Check" TargetType="CheckBox">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <Border x:Name="PART_Box" Width="14" Height="14" CornerRadius="{StaticResource V3CheckRadius}" BorderThickness="{StaticResource V3Hairline}"
+                                BorderBrush="#8F8F9D" Background="#3B3B3B" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path x:Name="PART_Tick" Data="M2.5,7 L5.5,10 L11,3.5" Stroke="#101216" StrokeThickness="2" IsVisible="False"
+                                  StrokeLineCap="Round" StrokeJoin="Round" />
+                        </Border>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Border#PART_Box">
+                <Setter Property="Background" Value="{DynamicResource V3Accent}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource V3Accent}" />
+            </Style>
+            <Style Selector="^:checked /template/ Path#PART_Tick">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Opacity" Value="0.4" />
+            </Style>
+        </ControlTheme>
+    </Styles.Resources>
+</Styles>

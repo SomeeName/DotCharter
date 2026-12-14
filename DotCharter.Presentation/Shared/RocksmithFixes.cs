@@ -15,12 +15,12 @@ namespace DotCharter.Presentation.Shared;
 /// <summary>
 /// The Fix beside an export finding's Go to, for the Rocksmith export dialog, the Chart
 ///     quality report and the Inspector's export-readiness view alike. A chart fix is ONE undo
-///     step (<see cref="IChartMaintenanceService" />); a tone finding
+///     step (<see cref="IExportFixMaintenance" />); a tone finding
 ///     opens the Tone designer on the finding's arrangement — except an undefined key that
 /// <see cref="ToneKeyRepair" /> can repair without doubt, which is renamed in place.
 /// </summary>
 public sealed class RocksmithFixes(
-    IChartMaintenanceService maintenance,
+    IExportFixMaintenance maintenance,
     IChartEditorSurface editor,
     ProjectState state,
     IDialogs dialogs,

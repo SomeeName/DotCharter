@@ -121,7 +121,7 @@ public sealed class LocalRsGameTablesTest
         {
             Assert.True(RsGearCatalog.Shared.TryGetGear(model.Key, out var gear));
             var knobs = (gear!.Knobs ?? []).ToDictionary(k => k.Key, StringComparer.Ordinal);
-            Assert.True(model.Knobs.Count <= RsToneConverter.RsAmpKnobParams.Length, model.Key);
+            Assert.True(model.Knobs.Count <= RsAmpMapper.RsAmpKnobParams.Length, model.Key);
             if (model.Knobs.Count != knobs.Count) drift.Add($"{model.Key}: {model.Knobs.Count} knobs, catalogue {knobs.Count}");
             foreach (var k in model.Knobs)
             {
@@ -140,7 +140,7 @@ public sealed class LocalRsGameTablesTest
         var tables = TestRsGameTables.RequireReal();
         Assert.SkipWhen(tables.AmpModels.Count == 0, "no amp banks in this source");
         var native = TryLoadNativeModelLabels();
-        Assert.SkipWhen(native is null, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
+        NativeRequirement.SkipWhenUnavailable(native is null, "native DSP ABI (juce_sharp.dll) not loadable in this test environment");
         Assert.Equal(tables.AmpModels.Select(m => m.Name), native!);
     }
 

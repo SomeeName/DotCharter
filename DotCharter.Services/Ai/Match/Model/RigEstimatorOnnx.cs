@@ -212,7 +212,7 @@ public sealed class RigEstimatorOnnx : IRigEstimator, IDisposable
         var rms = Math.Sqrt(sum / Math.Max(samples.Length, 1));
         if (rms < 1e-8) return samples;
 
-        var target = Math.Pow(10.0, targetDbfs / 20.0);
+        var target = DbMath.FromDb(targetDbfs);
         var gain = Math.Min(target / rms, 64.0);
         for (var i = 0; i < samples.Length; i++)
         {

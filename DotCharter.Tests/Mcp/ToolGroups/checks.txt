@@ -1,0 +1,11 @@
+# The "checks" tool group, in list order: name, read or change, chart (refused with no chart open) or any, byte budget, a minimal call.
+# Each row's budget: the most bytes that tool may take in the tool list (name, description, input schema as JSON). The group's cap is the sum. A tool that grows raises its own number only.
+find_marker_crossings read chart 1088 {"arrangement":0,"arrangementName":"Lead","positions":["1.1"]}
+score_playability read chart 1728 {"arrangement":0,"arrangementName":"Lead","fromMeasure":1,"toMeasure":1,"candidates":[]}
+suggest_anchors read chart 960 {"arrangement":0,"arrangementName":"Lead","fromMeasure":1,"toMeasure":1}
+get_fingering_summary read chart 960 {"arrangement":0,"arrangementName":"Lead"}
+get_level_counts read chart 960 {"arrangement":0,"arrangementName":"Lead"}
+get_findings read chart 1344 {"arrangement":0,"arrangementName":"Lead"}
+get_export_preview read chart 768 {}
+get_finding_codes read any 576 {}
+get_charting_rules read any 576 {}

@@ -102,7 +102,7 @@ public sealed class CommandUsageBucketTests
         var catalog = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(),
             "DotCharter.UI", "ViewModels", "CommandPalette", "CommandCatalog.cs")));
 
-        var flips = Regex.Matches(catalog, @"vm\.(Is\w+Visible)\s*=\s*!\s*vm\.\1")
+        var flips = Regex.Matches(catalog, @"vm\.(?:Panels\.)?(Is\w+Visible)\s*=\s*!\s*vm\.(?:Panels\.)?\1")
             .Select(m => m.Groups[1].Value)
             .Distinct(StringComparer.Ordinal)
             .ToList();
@@ -115,13 +115,13 @@ public sealed class CommandUsageBucketTests
         // Non-vacuous: the pattern really does find this shape when it is there.
         Assert.Single(Regex.Matches(
             "list.Add(FromAction(\"x\", \"y\", vw, () => vm.IsInspectorVisible = !vm.IsInspectorVisible));",
-            @"vm\.(Is\w+Visible)\s*=\s*!\s*vm\.\1"));
+            @"vm\.(?:Panels\.)?(Is\w+Visible)\s*=\s*!\s*vm\.(?:Panels\.)?\1"));
 
         // …and the four commands those rows must now name are really named.
         foreach (var command in new[]
                  {
-                     "vm.ToggleInspectorCommand", "vm.TogglePreviewCommand",
-                     "vm.TogglePhraseCatalogCommand", "vm.ToggleSheetMusicCommand"
+                     "vm.Panels.ToggleInspectorCommand", "vm.Panels.TogglePreviewCommand",
+                     "vm.Panels.TogglePhraseCatalogCommand", "vm.Panels.ToggleSheetMusicCommand"
                  })
         {
             Assert.Contains(command, catalog, StringComparison.Ordinal);

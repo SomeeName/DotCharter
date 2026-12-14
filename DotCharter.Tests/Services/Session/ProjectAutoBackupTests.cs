@@ -11,6 +11,7 @@ using DotCharter.Services.Session;
 using DotCharter.Tone.Diagnostics;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Session;
 
@@ -33,7 +34,7 @@ public sealed partial class ProjectAutoBackupTests : IDisposable
         var selection = new SelectionService();
         _history = new HistoryService(_logger);
         var editor = new ChartEditorViewModel(_state, transport, _history, selection,
-            new TempoService(_logger), new TrackContextRegistry(_state, selection), FakeLocalization.KeysOnly());
+            new TempoService(_logger), new TrackContextRegistry(_state, selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         _dirty = new ProjectDirtyTracker(_history);
         _backup = new ProjectAutoBackup(config, _dirty, _documents, _state, transport, editor, _dispatcher, _logger,
             FakeLocalization.English());

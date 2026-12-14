@@ -353,7 +353,7 @@ this type must work offline in a test with no engine.
 rots out of the catalogue, and `KnobParamKinds.IsDiscreteOverride` lets a caller
 holding live metadata replace the judgement wholesale.
 
-**Frequencies are log-scaled**, mirroring `DotCharter.UI/Controls/Dsp/KnobMath
+**Frequencies are log-scaled**, mirroring `DotCharter.Tone.UI/Logic/KnobMath
 .TaperFor`: an id ending in `Hz`/`KHz`, or any range spanning ≥ 2 decades. It is
 a MIRROR and not a call because Services may never reference UI (the layering
 test enforces that); `KnobVectorTests.TaperRule_MatchesTheUiKnobTaper` pins the

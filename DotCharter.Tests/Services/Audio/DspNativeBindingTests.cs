@@ -53,7 +53,7 @@ public sealed class DspNativeBindingTests
         foreach (var file in ProductSources())
         {
             scanned++;
-            var text = StripLineComments(File.ReadAllText(file));
+            var text = StripLineComments(RepoSnapshot.ReadAllText(file));
 
             foreach (Match m in Regex.Matches(text, @"\[\s*(DllImport|LibraryImport)\s*\(([^)]*)\)"))
             {
@@ -93,7 +93,7 @@ public sealed class DspNativeBindingTests
     [Fact]
     public void TheToneRigIsDrivenThroughTheJuceSharpWrapper()
     {
-        var src = File.ReadAllText(Path.Combine(TestPaths.RepoRoot(),
+        var src = RepoSnapshot.ReadAllText(Path.Combine(TestPaths.RepoRoot(),
             "DotCharter.Tone", "Audio", "Dsp", "DspNativeInterop.cs"));
 
         foreach (var expected in new[]
@@ -134,7 +134,7 @@ public sealed class DspNativeBindingTests
         {
             var root = Path.Combine(TestPaths.RepoRoot(), project);
             if (!Directory.Exists(root)) continue;
-            foreach (var file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in RepoSnapshot.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
             {
                 var rel = Rel(file);
                 if (rel.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")

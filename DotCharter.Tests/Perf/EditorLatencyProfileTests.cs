@@ -4,7 +4,7 @@ using DotCharter.Services.Editing.Collisions;
 using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
-using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -88,7 +88,7 @@ public sealed class EditorLatencyProfileTests
             var config = new FakeConfigurationService();
             var scope = new EditingScope(state);
             Service = new HighwayEditingService(state, Selection, History, new StrictCollisionService(),
-                config, scope, new EditTargetService(Selection, scope, config), logger);
+                config, scope, new EditTargetService(Selection, scope, config), logger, FixedChordNamingPolicy.Default);
         }
     }
 
@@ -249,19 +249,19 @@ public sealed class EditorLatencyProfileTests
             warmup: 5, iterations: 100, () =>
             {
                 var snapshot = notes.ToList();
-                _ = InspectorViewModel.AllSameNullable(snapshot, n => n.Accent);
-                _ = InspectorViewModel.AllSameNullable(snapshot, n => n.Vibrato);
-                _ = InspectorViewModel.AllSameNullable(snapshot, n => n.LinkNext);
-                _ = InspectorViewModel.AllSameNullable(snapshot, n => n.PassOtherNotes);
-                _ = InspectorViewModel.AllSameNullable(snapshot, n => n.Ignore);
-                _ = InspectorViewModel.AllSameNullable(snapshot, n => n.Tremolo);
-                _ = InspectorViewModel.AllSameNullable(snapshot, n => n.UnpitchedSlide);
+                _ = TriState.AllSame(snapshot, n => n.Accent);
+                _ = TriState.AllSame(snapshot, n => n.Vibrato);
+                _ = TriState.AllSame(snapshot, n => n.LinkNext);
+                _ = TriState.AllSame(snapshot, n => n.PassOtherNotes);
+                _ = TriState.AllSame(snapshot, n => n.Ignore);
+                _ = TriState.AllSame(snapshot, n => n.Tremolo);
+                _ = TriState.AllSame(snapshot, n => n.UnpitchedSlide);
             });
 
         RenderPerfHarness.Measure(_out,
             $"inspector chip fold over {notes.Count} notes (one pass)",
             warmup: 5, iterations: 100,
-            () => { _ = InspectorViewModel.NoteFlagAgreement.Over(notes); });
+            () => { _ = NoteFlagAgreement.Over(notes); });
     }
 
     /// <summary>

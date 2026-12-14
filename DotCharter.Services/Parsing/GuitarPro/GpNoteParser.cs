@@ -40,16 +40,15 @@ public sealed class GpNoteParser
 
     /// <summary>
     ///     Whether the most recently parsed note carried GP's <c>LeftHandTapped</c>
-    ///     property. Left-hand tapping is normalised to a hammer-on
-    ///     (<see cref="HopoType.HammerOn"/>), but unlike an ordinary legato
-    ///     hammer-on it is a fresh TAP-ON and must never be re-derived into a
-    ///     pull-off when it lands on a lower fret (<c>GpPostProcessor.AdjustSustains</c>
-    ///     flips descending hammer-ons to pull-offs). Such notes accumulate in
-    ///     <see cref="LeftHandTappedNotes"/> so that pass can skip them (owner
-    ///     report: a left-hand-tapped 3 after a 5 imported as a pull-off in an
-    ///     all-hammer tapping run). RIGHT-hand tapping (GP <c>Tapped</c>) is a
-    ///     different technique and stays <see cref="HopoType.Tap"/> — it is NOT in
-    ///     this set and NOT turned into a hammer-on.
+    ///     property. Left-hand tapping imports as the note's own mark
+    ///     (<see cref="IGuitarSound.LeftHandTap"/>, no hammer-on); only the Rocksmith
+    ///     export turns it into a hammer-on (<see cref="RocksmithMarks.Hopo"/>). It is a
+    ///     fresh TAP-ON and must never be re-derived into a pull-off when it lands on a
+    ///     lower fret (owner report: a left-hand-tapped 3 after a 5 imported as a
+    ///     pull-off in an all-hammer tapping run); with no hammer-on on the note that
+    ///     pass cannot touch it, and <see cref="LeftHandTappedNotes"/> still exempts it.
+    ///     RIGHT-hand tapping (GP <c>Tapped</c>) is a different technique and stays
+    ///     <see cref="HopoType.Tap"/>.
     /// </summary>
     public bool LastLeftHandTapped { get; private set; }
 
@@ -78,6 +77,12 @@ public sealed class GpNoteParser
     public void ResetLeftHandTappedNotes() => LeftHandTappedNotes.Clear();
 
     /// <summary>
+    ///     The tab's own <c>Slide</c> flags of every sound parsed since the import started, by reference: the raw bits,
+    ///     before the import turns them into slides, slide-ins or pick scrapes. <c>get_tab</c> lists them per note.
+    /// </summary>
+    internal Dictionary<IGuitarSound, int> SlideFlags { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
     ///     The capo fret of the track currently being parsed. Guitar Pro writes
     ///     tab numbers RELATIVE to it while our model is ABSOLUTE, so every fret
     ///     read here is converted through <see cref="GpCapoFrets.ToAbsolute"/>
@@ -104,7 +109,7 @@ public sealed class GpNoteParser
     ///     Sentinel <see cref="IGuitarSound.SlideTo"/> for a GP "slide in from
     ///     below" ornament (<c>Slide</c> flag 16): the note is approached from a
     ///     LOWER fret that GP never names. Resolved into a real lead-in note by
-    ///     <see cref="GpPostProcessor.MaterializeSlideIns"/>; it must never
+    ///     <see cref="GpPostProcessor.MarkSlideIns"/>; it must never
     ///     survive import (<see cref="GpPostProcessor.LinkSlides"/> scrubs any
     ///     leftover negative slide target on the notation-only voices too).
     /// </summary>
@@ -283,7 +288,10 @@ public sealed class GpNoteParser
         ApplyTechniques(found, note);
 
         if (found.Slide != null && int.TryParse(found.Slide.Element("Flags")?.Value, CultureInfo.InvariantCulture, out var flags))
+        {
+            SlideFlags[note] = flags;
             ApplySlideFlags(note, flags, found.Muted != null && !isGrace);
+        }
 
         if (found.Bended != null)
             ApplyBend(found.Bended, found, note, absolutePos);
@@ -298,7 +306,7 @@ public sealed class GpNoteParser
 
         // GP exposes Accent as a direct child element (not Properties). It must
         // land on chord notes too — accents on strummed beats otherwise vanish.
-        // Only the accent bits accent: staccato is a strike (StrikeIfStaccato).
+        // The accent bits accent here; staccato is its own mark, on a short strike (StrikeIfStaccato).
         // Trill is handled separately via TryCaptureTrill (Rocksmith has no
         // native trill so we expand it into alternating HO/PO notes upstream).
         if (AccentFlags(noteNode) is { } flags && (flags & AccentBits) != 0) note.Accent = true;
@@ -326,12 +334,15 @@ public sealed class GpNoteParser
     internal static bool IsStaccato(XElement noteNode) => (AccentFlags(noteNode) & StaccatoBit) is > 0;
 
     /// <summary>
-    ///     A staccato note imports as a strike — sustain 0, no accent. Applied
+    ///     A staccato note imports as a STACCATO strike: sustain 0 and the staccato mark. The
+    ///     Rocksmith export spells the mark as an accent (<see cref="RocksmithMarks" />). Applied
     ///     after every attribute (a bend is placed along the WRITTEN length first).
     /// </summary>
     private static void StrikeIfStaccato(XElement noteNode, IGuitarSound note)
     {
-        if (IsStaccato(noteNode)) note.Sustain = FractionalPosition.Zero;
+        if (!IsStaccato(noteNode)) return;
+        note.Sustain = FractionalPosition.Zero;
+        note.Staccato = true;
     }
 
     private void ApplyStringAndFret(NoteProperties found, IGuitarSound note)
@@ -396,15 +407,14 @@ public sealed class GpNoteParser
         }
     }
 
-    // Left-hand tapping is functionally a hammer-on for charting purposes,
-    // so we normalise it. Right-hand "Tapped" stays as Tap. A left-hand tap
-    // is flagged so the descending-hammer-on → pull-off derivation skips it
-    // (it is a fresh tap-on, not a legato pull-off — see LastLeftHandTapped).
+    // Left-hand tapping is the note's own mark; the Rocksmith export spells it as a
+    // hammer-on (RocksmithMarks.Hopo). Right-hand "Tapped" stays as Tap. A left-hand
+    // tap is a fresh tap-on, not a legato pull-off (see LastLeftHandTapped).
     private void ApplyHopo(NoteProperties found, IGuitarSound note)
     {
         if (found.LeftHandTapped != null)
         {
-            note.Hopo = HopoType.HammerOn;
+            note.LeftHandTap = true;
             LastLeftHandTapped = true;
         }
         else if (found.Tapped != null)

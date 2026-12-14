@@ -5,6 +5,7 @@ using DotCharter.Presentation.Screens.Dialogs;
 using DotCharter.Services.Editing;
 using DotCharter.Services.Editing.Linking;
 using DotCharter.Tests.Services.State.Linking;
+using DotCharter.Services.Editing.ChordShapes;
 using static DotCharter.Tests.Core.Linking.LinkFixture;
 
 namespace DotCharter.Tests.Presentation.Dialogs;
@@ -24,7 +25,7 @@ public sealed class LinkGroupsViewModelTests
             Link.Lead.EventPoints.Add(new EventPoint { Position = At(1, 0), Section = "chorus" });
             (var editor, Editor) = RecordingProxy.Create<IChartEditorSurface>();
             Services = new ChartEditDialogServices(editor, Link.History, Link.State,
-                new FakeConfigurationService { AppConfig = Link.Config }, FakeLocalization.English(), new FakeAppLogger());
+                new FakeConfigurationService { AppConfig = Link.Config }, FakeLocalization.English(), new FakeAppLogger(), FixedChordNamingPolicy.Default);
         }
 
         public LinkHarness Link { get; } = LinkHarness.WithRhythm();

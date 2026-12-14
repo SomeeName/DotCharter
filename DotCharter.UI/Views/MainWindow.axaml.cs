@@ -199,16 +199,16 @@ public partial class MainWindow : Window
 
         // Drag-over affordance: light up the DropOverlay while files hover
         // over the window so the user knows dropping will do something.
-        AddHandler(DragDrop.DragEnterEvent, (_, e) => SetDropOverlayVisible(HasFiles(e)));
+        AddHandler(DragDrop.DragEnterEvent, (_, e) => FileDropOverlay.Show(this, FileDropOverlay.CarriesFiles(e)));
         AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {
-            e.DragEffects = HasFiles(e) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.DragEffects = FileDropOverlay.CarriesFiles(e) ? DragDropEffects.Copy : DragDropEffects.None;
         });
-        AddHandler(DragDrop.DragLeaveEvent, (_, _) => SetDropOverlayVisible(false));
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) => FileDropOverlay.Show(this, false));
 
         AddHandler(DragDrop.DropEvent, (s, e) =>
         {
-            SetDropOverlayVisible(false);
+            FileDropOverlay.Show(this, false);
             var files = e.DataTransfer.TryGetFiles()?.ToList();
             var file = files?.FirstOrDefault()?.TryGetLocalPath();
 
@@ -274,8 +274,8 @@ public partial class MainWindow : Window
                 {
                     switch (pe.PropertyName)
                     {
-                        case nameof(MainWindowViewModel.IsInspectorVisible):
-                            _dockController?.SetPaneVisible("Inspector", vm.IsInspectorVisible);
+                        case nameof(EditorPanelLayout.IsInspectorVisible):
+                            _dockController?.SetPaneVisible("Inspector", vm.Panels.IsInspectorVisible);
                             break;
                         // Stem Mixer / Riff Library are inspector TABS since
                         // 0.42.4, so "show it" means: make sure the inspector is
@@ -283,14 +283,14 @@ public partial class MainWindow : Window
                         // menu, the palette, the keybind and the Play-Mode
                         // presentation snapshot all read them) - only what they
                         // DO changed.
-                        case nameof(MainWindowViewModel.IsStemMixerVisible):
-                            if (vm.IsStemMixerVisible) vm.ShowInspectorTab(InspectorViewModel.MixerTabIndex);
+                        case nameof(EditorPanelLayout.IsStemMixerVisible):
+                            if (vm.Panels.IsStemMixerVisible) vm.Panels.ShowInspectorTab(InspectorViewModel.MixerTabIndex);
                             break;
-                        case nameof(MainWindowViewModel.IsPhraseCatalogVisible):
-                            if (vm.IsPhraseCatalogVisible)
-                                vm.ShowInspectorTab(InspectorViewModel.RiffLibraryTabIndex);
+                        case nameof(EditorPanelLayout.IsPhraseCatalogVisible):
+                            if (vm.Panels.IsPhraseCatalogVisible)
+                                vm.Panels.ShowInspectorTab(InspectorViewModel.RiffLibraryTabIndex);
                             break;
-                        case nameof(MainWindowViewModel.IsStackedTracksVisible):
+                        case nameof(EditorPanelLayout.IsStackedTracksVisible):
                             _prewarm.EnsureStackedTracksCreated(vm);
                             break;
                         case nameof(MainWindowViewModel.IsPlayModeVisible):
@@ -299,28 +299,28 @@ public partial class MainWindow : Window
                             // change dispatch that makes the host visible.
                             if (vm.IsPlayModeVisible) _prewarm.EnsurePlayModeViewCreated(vm);
                             break;
-                        case nameof(MainWindowViewModel.IsSheetMusicVisible):
-                            _topDockController?.SetPaneVisible("SheetMusic", vm.IsSheetMusicVisible);
+                        case nameof(EditorPanelLayout.IsSheetMusicVisible):
+                            _topDockController?.SetPaneVisible("SheetMusic", vm.Panels.IsSheetMusicVisible);
                             _shellLayout.UpdateSheetRowLayout(vm);
                             break;
-                        case nameof(MainWindowViewModel.IsMinimapShown):
+                        case nameof(EditorPanelLayout.IsMinimapShown):
                             // The song map is part of what the top area cannot be smaller than.
                             _shellLayout.UpdateSheetRowLayout(vm);
                             break;
-                        case nameof(MainWindowViewModel.IsBottomDockVisible):
+                        case nameof(EditorPanelLayout.IsBottomDockVisible):
                             // The dock row's floor: 0 while it is collapsed, the
                             // Inspector's usable height while it shows.
                             _shellLayout.ApplyEditorRowFloors(vm);
                             break;
-                        case nameof(MainWindowViewModel.IsPreviewVisible):
+                        case nameof(EditorPanelLayout.IsPreviewVisible):
                             // Toggling the 3D preview off closes its pop-out
                             // window too (the Closed handler re-docks the view).
-                            if (!vm.IsPreviewVisible) PopOuts.ClosePreview3DWindow();
+                            if (!vm.Panels.IsPreviewVisible) PopOuts.ClosePreview3DWindow();
                             break;
-                        case nameof(MainWindowViewModel.IsGameplayPresentation):
+                        case nameof(EditorPanelLayout.IsGameplayPresentation):
                             // The flags are back by now; put each pane back where
                             // it lived, floating ones included.
-                            if (!vm.IsGameplayPresentation)
+                            if (!vm.Panels.IsGameplayPresentation)
                                 _gameplayDock.AfterGameplay(_dockController, _topDockController);
                             break;
                     }
@@ -331,21 +331,20 @@ public partial class MainWindow : Window
                 // layout is still the user's.
                 _shellPropertyChangingHandler = (_, pe) =>
                 {
-                    if (pe.PropertyName == nameof(MainWindowViewModel.IsGameplayPresentation)
-                        && !vm.IsGameplayPresentation)
+                    if (pe.PropertyName == nameof(EditorPanelLayout.IsGameplayPresentation)
+                        && !vm.Panels.IsGameplayPresentation)
                     {
                         _gameplayDock.BeforeGameplay(_dockController, _topDockController);
                     }
                 };
 
-                vm.PropertyChanged += _shellPropertyChangedHandler;
-                vm.PropertyChanging += _shellPropertyChangingHandler;
+                HookShellHandlers(vm);
 
                 _layoutResetHandler = () => ResetLayoutToDefaults(vm);
-                vm.LayoutResetRequested += _layoutResetHandler;
+                vm.Panels.LayoutResetRequested += _layoutResetHandler;
 
                 _timelinePopOutHandler = PopOutTimelineWindow;
-                vm.TimelinePopOutRequested += _timelinePopOutHandler;
+                vm.Panels.TimelinePopOutRequested += _timelinePopOutHandler;
 
                 // File ▸ Exit goes through Close() so OnClosing's
                 // unsaved-changes gate sees it exactly like the caption button.
@@ -386,7 +385,7 @@ public partial class MainWindow : Window
     ///         which is the ONLY copy of the last few seconds of knob tweaking,
     ///         because ToneSessionService polls rather than writing per knob), so a
     ///         silent failure here is quietly lost work with nothing anywhere to
-    ///         explain it. <c>App.TerminateNow</c> flushes the logger, so a warning
+    ///         explain it. <c>AppShutdown.TerminateNow</c> flushes the logger, so a warning
     ///         written here still reaches the file.
     ///     </para>
     /// </summary>
@@ -471,18 +470,18 @@ public partial class MainWindow : Window
         // closes normally, desktop.Exit fires, and App.ShutdownServices
         // disposes the audio stack (sandbox quit + engine destroy). The
         // TerminateNow fast-exit above stays for the legacy in-proc mode only.
-        if (App.TryBeginCleanShutdown())
+        if (AppShutdown.TryBeginCleanShutdown())
         {
             base.OnClosing(e);
             return;
         }
-        App.TerminateNow();
+        AppShutdown.TerminateNow();
     }
 
     /// <summary>
     ///     Closes this window WITHOUT the exit path, for a host that boots more
     ///     than one app per process — the headless test session (one app per
-    ///     dispatch). A plain <c>Close()</c> reaches <see cref="App.TerminateNow" />,
+    ///     dispatch). A plain <c>Close()</c> reaches <see cref="AppShutdown.TerminateNow" />,
     ///     so the session would abandon every <see cref="MainWindow" /> open
     ///     instead: Avalonia's <c>MediaContext</c> kept each one registered as a
     ///     top level, the STATIC <c>UiScaleController</c> / <c>ChartTheme</c>
@@ -605,6 +604,14 @@ public partial class MainWindow : Window
     ///     would fight over one DockControl. Registering and detaching
     ///     happen in one place each; keep them in step.
     /// </remarks>
+    /// <summary>The pane flags live on the panel layout, the surface flags on the shell: one switch hears both.</summary>
+    private void HookShellHandlers(MainWindowViewModel vm)
+    {
+        vm.PropertyChanged += _shellPropertyChangedHandler;
+        vm.Panels.PropertyChanged += _shellPropertyChangedHandler;
+        vm.Panels.PropertyChanging += _shellPropertyChangingHandler;
+    }
+
     private void DetachViewModelHandlers()
     {
         _interactionManager?.Dispose();
@@ -612,16 +619,13 @@ public partial class MainWindow : Window
 
         if (_shellHandlerSource != null)
         {
-            if (_shellPropertyChangedHandler != null)
-                _shellHandlerSource.PropertyChanged -= _shellPropertyChangedHandler;
-            if (_shellPropertyChangingHandler != null)
-                _shellHandlerSource.PropertyChanging -= _shellPropertyChangingHandler;
-            if (_layoutResetHandler != null)
-                _shellHandlerSource.LayoutResetRequested -= _layoutResetHandler;
-            if (_timelinePopOutHandler != null)
-                _shellHandlerSource.TimelinePopOutRequested -= _timelinePopOutHandler;
-            if (_exitRequestedHandler != null)
-                _shellHandlerSource.ExitRequested -= _exitRequestedHandler;
+            // Removing a null handler is a no-op, so each unhook needs no guard.
+            _shellHandlerSource.PropertyChanged -= _shellPropertyChangedHandler;
+            _shellHandlerSource.Panels.PropertyChanged -= _shellPropertyChangedHandler;
+            _shellHandlerSource.Panels.PropertyChanging -= _shellPropertyChangingHandler;
+            _shellHandlerSource.Panels.LayoutResetRequested -= _layoutResetHandler;
+            _shellHandlerSource.Panels.TimelinePopOutRequested -= _timelinePopOutHandler;
+            _shellHandlerSource.ExitRequested -= _exitRequestedHandler;
         }
 
         _shellHandlerSource = null;
@@ -645,18 +649,6 @@ public partial class MainWindow : Window
             _historyChangedSource.HistoryChanged -= _historyChangedHandler;
         _historyChangedSource = null;
         _historyChangedHandler = null;
-    }
-
-    private static bool HasFiles(DragEventArgs e)
-    {
-        try { return e.DataTransfer.TryGetFiles()?.Any() == true; }
-        catch { return false; }
-    }
-
-    private void SetDropOverlayVisible(bool visible)
-    {
-        if (this.FindControl<Avalonia.Controls.Border>("DropOverlay") is { } overlay)
-            overlay.IsVisible = visible;
     }
 
     private void RequestRendererRedraw() => DotCharter.Services.Diagnostics.UiWorkTiming.Measure(

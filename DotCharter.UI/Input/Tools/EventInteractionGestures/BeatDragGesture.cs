@@ -10,6 +10,9 @@ namespace DotCharter.UI.Input.Tools.EventInteractionGestures;
 /// <see cref="MutateBeatsAction"/> on the history stack with the
 /// pre/post beat snapshots. Cancel restores the live track to its
 /// pre-drag state without touching history.
+///
+/// Shift held at the press moves the WHOLE grid instead (<see cref="WholeGridDrag"/>):
+/// no beat spacing changes, and the release goes through the Align beat grid move.
 /// </summary>
 public sealed class BeatDragGesture : IEventGesture
 {
@@ -18,26 +21,33 @@ public sealed class BeatDragGesture : IEventGesture
     private readonly IAppLogger _logger;
 
     private readonly GestureDragThreshold _threshold = new();
+    private readonly WholeGridDrag _wholeGrid;
 
     private List<BeatMarker> _originalBeats = [];
     private BeatMarker[] _beatTargets = [];
     private double _startMouseMs;
     private int _beatIndex = -1;
+    private bool _movesWholeGrid;
+    private double _wholeGridDeltaMs;
 
-    public BeatDragGesture(IHistoryService historyManager, IConfigurationService configService, IAppLogger logger)
+    public BeatDragGesture(IHistoryService historyManager, IConfigurationService configService, IAppLogger logger,
+        WholeGridDrag wholeGrid)
     {
         _historyManager = historyManager;
         _configService = configService;
         _logger = logger;
+        _wholeGrid = wholeGrid;
     }
 
     public bool IsActive { get; private set; }
     public bool HasDragged => _threshold.HasDragged;
 
     public void Start(TrackEditorContext track, BeatMarker hitBeat, int beatIndex, double startMouseMs,
-        Point pressOrigin)
+        Point pressOrigin, bool moveWholeGrid = false)
     {
         Track = track;
+        _movesWholeGrid = moveWholeGrid;
+        _wholeGridDeltaMs = 0;
         _beatIndex = beatIndex;
         _startMouseMs = startMouseMs;
         _originalBeats = TempoMapRecalculator.Snapshot(track.Beats);
@@ -46,7 +56,7 @@ public sealed class BeatDragGesture : IEventGesture
         _threshold.Arm(pressOrigin);
         _logger.Info(AppLogCategory.Events,
             $"Started beat drag. BeatIndex={beatIndex}, originalTimeMs={hitBeat.Time:0.###}, " +
-            $"bpm={hitBeat.Bpm:0.###}, isAnchor={hitBeat.IsAnchor}, isMeasure={hitBeat.IsMeasure}.");
+            $"bpm={hitBeat.Bpm:0.###}, isAnchor={hitBeat.IsAnchor}, isMeasure={hitBeat.IsMeasure}, wholeGrid={moveWholeGrid}.");
     }
 
     public void OnMoved(ToolContext context)
@@ -57,6 +67,13 @@ public sealed class BeatDragGesture : IEventGesture
         if (!_threshold.Observe(context.Position)) return;
 
         var delta = context.ExactTimeMs - _startMouseMs;
+        if (_movesWholeGrid)
+        {
+            _wholeGridDeltaMs = delta;
+            _wholeGrid.Preview(Track.Beats, _originalBeats, _beatIndex, delta);
+            return;
+        }
+
         var newTime = _originalBeats[_beatIndex].Time + delta;
         var (lower, upper) = BeatDragBounds.ComputeBounds(_originalBeats, _beatIndex);
         newTime = BeatDragBounds.Clamp(newTime, lower, upper);
@@ -67,6 +84,12 @@ public sealed class BeatDragGesture : IEventGesture
     public void Commit(ToolContext context)
     {
         if (!IsActive || Track == null || !HasOriginalBeatOrder()) { Reset(); return; }
+
+        if (_movesWholeGrid)
+        {
+            CommitWholeGrid();
+            return;
+        }
 
         var vm = context.ViewModel;
         var beats = Track.Beats;
@@ -90,11 +113,12 @@ public sealed class BeatDragGesture : IEventGesture
 
         if (_historyManager.Do(action))
         {
+            var (first, last) = TempoMapRecalculator.MovedRange(oldSnapshot, _beatIndex);
             _logger.Info(AppLogCategory.Events,
                 $"Committed beat drag. BeatIndex={_beatIndex}, " +
                 $"newTimeMs={newBeats[_beatIndex].Time:0.###}, " +
                 $"oldTimeMs={oldSnapshot[_beatIndex].Time:0.###}, " +
-                $"bpm={newBeats[_beatIndex].Bpm:0.###}.");
+                $"bpm={newBeats[_beatIndex].Bpm:0.###}, movedBeats={first}..{last}.");
         }
 
         Reset();
@@ -103,13 +127,29 @@ public sealed class BeatDragGesture : IEventGesture
     public void Cancel(ToolContext context)
     {
         if (!IsActive || Track == null || !HasOriginalBeatOrder()) { Reset(); return; }
-        for (var i = 0; i < Track.Beats.Count && i < _originalBeats.Count; i++)
+        RestoreOriginalBeats();
+        Reset();
+    }
+
+    /// <summary>The preview only moved the live beats; the real move re-places every timed element too.</summary>
+    private void CommitWholeGrid()
+    {
+        var delta = _threshold.HasDragged ? _wholeGridDeltaMs : 0;
+        RestoreOriginalBeats();
+        var moved = _wholeGrid.Commit(delta);
+        _logger.Info(AppLogCategory.Events,
+            $"Committed whole-grid beat drag. BeatIndex={_beatIndex}, deltaMs={delta:0.###}, moved={moved}.");
+        Reset();
+    }
+
+    private void RestoreOriginalBeats()
+    {
+        for (var i = 0; i < Track!.Beats.Count && i < _originalBeats.Count; i++)
         {
             Track.Beats[i].Time = _originalBeats[i].Time;
             Track.Beats[i].Bpm = _originalBeats[i].Bpm;
             Track.Beats[i].IsAnchor = _originalBeats[i].IsAnchor;
         }
-        Reset();
     }
 
     private void Reset()
@@ -117,6 +157,8 @@ public sealed class BeatDragGesture : IEventGesture
         _originalBeats = [];
         _beatTargets = [];
         _beatIndex = -1;
+        _movesWholeGrid = false;
+        _wholeGridDeltaMs = 0;
         Track = null;
         IsActive = false;
         _threshold.Reset();

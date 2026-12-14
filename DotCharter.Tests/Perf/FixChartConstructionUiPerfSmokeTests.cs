@@ -73,7 +73,7 @@ public sealed class FixChartConstructionUiPerfSmokeTests
     public async Task TheRealViewModel_ListsEveryChange_AndTheDialogCaptures()
     {
         var harness = new ChartEditHarness();
-        var maintenance = DispatchProxy.Create<IChartMaintenanceService, FixChartViewModelTests.FakeMaintenance>();
+        var maintenance = DispatchProxy.Create<ITestMaintenance, FixChartViewModelTests.FakeMaintenance>();
         ((FixChartViewModelTests.FakeMaintenance)(object)maintenance).BothAnswer = new FixChartPreview(
             [new FixChartChange("duplicatesRemoved", 12), new FixChartChange("anchorsAddedAtPhrases", 4),
                 new FixChartChange("handShapesAddedOverChords", 6), new FixChartChange("templateFingersCleaned", 2)],

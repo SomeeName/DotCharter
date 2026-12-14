@@ -12,6 +12,7 @@ using DotCharter.Tone.UI.Controls.Fire;
 using DotCharter.UI.ViewModels.Panels;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.Views.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf;
 
@@ -96,7 +97,7 @@ public sealed class PlayModeSongListColumnsUiPerfSmokeTests : IDisposable
             window.Show();
             try
             {
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, $"playmode-song-list-{width}x{height}");
                 AssertTable(view, $"Play Mode song list {width}x{height}");
             }

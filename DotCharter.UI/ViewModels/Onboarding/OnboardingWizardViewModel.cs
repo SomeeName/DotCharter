@@ -14,6 +14,7 @@ using DotCharter.Presentation.Contracts.Onboarding;
 using DotCharter.Presentation.Screens.Onboarding;
 using DotCharter.Presentation.Screens.Settings;
 using DotCharter.Services.Plugins;
+using DotCharter.Presentation.Shared;
 
 namespace DotCharter.UI.ViewModels.Onboarding;
 
@@ -822,7 +823,7 @@ public partial class OnboardingWizardViewModel : ViewModelBase, IDialogViewModel
             if (a > peak) peak = a;
         }
 
-        InputLevelDb = peak <= 0f ? double.NegativeInfinity : 20.0 * Math.Log10(peak);
+        InputLevelDb = LevelScale.GainToDb(peak, double.NegativeInfinity);
     }
 
     // ---- tone ------------------------------------------------------------------

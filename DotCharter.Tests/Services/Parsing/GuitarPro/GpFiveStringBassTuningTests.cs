@@ -49,7 +49,7 @@ public sealed class GpFiveStringBassTuningTests
     {
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return importer.ImportTracks(path, tracks.Select(t => t.Id).ToList()).Single();
         }

@@ -46,11 +46,53 @@ public static class SoundConversion
             LinkNext = note.LinkNext,
             SlideTo = note.SlideTo,
             UnpitchedSlide = note.UnpitchedSlide,
+            PickScrape = note.PickScrape,
             Accent = note.Accent,
+            Staccato = note.Staccato,
+            SlideIn = note.SlideIn,
+            SlideInFret = note.SlideInFret,
+            LeftHandTap = note.LeftHandTap,
             Ignore = note.Ignore,
             GraceFret = note.GraceFret
         };
         foreach (var bend in note.BendValues) chordNote.BendValues.Add(bend.Clone());
         return chordNote;
+    }
+
+    /// <summary>
+    ///     The way back: <paramref name="note" /> as a loose note at <paramref name="chord" />'s position, as when a
+    ///     chord collapses to its last string. Accent, ignore and pass-other-notes come from the CHORD.
+    /// </summary>
+    public static GuitarNote ToGuitarNote(ChordNote note, Chord chord)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        ArgumentNullException.ThrowIfNull(chord);
+
+        return new GuitarNote
+        {
+            Position = chord.Position,
+            StringIndex = note.StringIndex,
+            Sustain = note.Sustain,
+            Mute = note.Mute,
+            Hopo = note.Hopo,
+            Harmonic = note.Harmonic,
+            Vibrato = note.Vibrato,
+            VibratoStrength = note.VibratoStrength,
+            Tremolo = note.Tremolo,
+            LinkNext = note.LinkNext,
+            SlideTo = note.SlideTo,
+            UnpitchedSlide = note.UnpitchedSlide,
+            PickScrape = note.PickScrape,
+            BassPicking = note.BassPicking,
+            GraceFret = note.GraceFret,
+            BendValues = new(note.BendValues.Select(b => b.Clone()).ToList()),
+            SlideIn = note.SlideIn,
+            SlideInFret = note.SlideInFret,
+            Accent = chord.Accent,
+            Staccato = chord.Staccato,
+            Ignore = chord.Ignore,
+            PassOtherNotes = chord.PassOtherNotes,
+            Fret = note.Fret
+        };
     }
 }

@@ -164,7 +164,7 @@
              IsVisible (only one is ever laid out), so the editor tree stays
              byte-for-byte unchanged. A sibling row, NOT an overlay (airspace). -->
         <Border Grid.Row="0" Classes="HudBar"
-                IsVisible="{Binding !IsGameplayPresentation}">
+                IsVisible="{Binding !Panels.IsGameplayPresentation}">
             <Border.Styles>
                 <StyleInclude Source="avares://DotCharter/Views/Editor/EditorWorkspaceStyles.axaml" />
             </Border.Styles>
@@ -172,7 +172,7 @@
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4">
                     <!-- Practice toggles (editor only). -->
                     <StackPanel Orientation="Horizontal" Spacing="4"
-                                IsVisible="{Binding !IsGameplayPresentation}">
+                                IsVisible="{Binding !Panels.IsGameplayPresentation}">
                         <ToggleButton AutomationProperties.Name="{localization:Loc LivePlay_Toggle}" Classes="HudAction"
                                                                             IsChecked="{Binding LivePlay.IsActive, Mode=TwoWay}"
                                       ToolTip.Tip="{localization:Loc LivePlay_Toggle_Tip}">
@@ -195,38 +195,38 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="0,0,14,0"
                             IsVisible="{Binding LivePlay.IsActive}">
                     <TextBlock Classes="HudLabel" Text="{localization:Loc LivePlay_Score}" />
-                    <TextBlock Classes="HudStat" FontWeight="SemiBold" Text="{Binding LivePlay.Score}" />
+                    <TextBlock Classes="HudStat" FontWeight="SemiBold" Text="{Binding LivePlay.Scoreboard.Score}" />
                 </StackPanel>
                 <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="0,0,14,0"
                             IsVisible="{Binding LivePlay.IsActive}">
                     <TextBlock Classes="HudLabel" Text="{localization:Loc LivePlay_Streak}" />
-                    <TextBlock Classes="HudStat" Text="{Binding LivePlay.Streak}" />
-                    <TextBlock Classes="HudLabel" Text="{Binding LivePlay.Multiplier, StringFormat=x{0}}"
+                    <TextBlock Classes="HudStat" Text="{Binding LivePlay.Scoreboard.Streak}" />
+                    <TextBlock Classes="HudLabel" Text="{Binding LivePlay.Scoreboard.Multiplier, StringFormat=x{0}}"
                                Foreground="{DynamicResource AccentHover}" />
                 </StackPanel>
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" Margin="0,0,14,0"
                             IsVisible="{Binding LivePlay.IsActive}">
                     <TextBlock Classes="HudLabel" Text="{localization:Loc LivePlay_Accuracy}" />
-                    <TextBlock Classes="HudStat" Text="{Binding LivePlay.AccuracyPercent, StringFormat={}{0:0.0}%}" />
+                    <TextBlock Classes="HudStat" Text="{Binding LivePlay.Scoreboard.AccuracyPercent, StringFormat={}{0:0.0}%}" />
                 </StackPanel>
                 <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4" Margin="0,0,14,0"
                             IsVisible="{Binding LivePlay.IsActive}">
                     <TextBlock Classes="HudLabel" Text="{localization:Loc LivePlay_HitsMisses}" />
-                    <TextBlock Classes="HudStat" Text="{Binding LivePlay.Hits}"
+                    <TextBlock Classes="HudStat" Text="{Binding LivePlay.Scoreboard.Hits}"
                                Foreground="{DynamicResource SuccessColor}" />
                     <TextBlock Classes="HudLabel" Text="/" />
-                    <TextBlock Classes="HudStat" Text="{Binding LivePlay.Misses}"
+                    <TextBlock Classes="HudStat" Text="{Binding LivePlay.Scoreboard.Misses}"
                                Foreground="{DynamicResource DangerColor}" />
-                    <TextBlock Classes="HudLabel" Text="{Binding LivePlay.TotalSounds, StringFormat=/ {0}}" />
+                    <TextBlock Classes="HudLabel" Text="{Binding LivePlay.Scoreboard.TotalSounds, StringFormat=/ {0}}" />
                 </StackPanel>
                 <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="6"
                             VerticalAlignment="Center"
                             IsVisible="{Binding LivePlay.IsActive}">
                     <TextBlock FontWeight="Bold" FontSize="{StaticResource FontSizeLg}"
                                VerticalAlignment="Center"
-                               Text="{Binding LivePlay.LastFeedback}"
-                               Classes.hit="{Binding LivePlay.LastWasHit}"
-                               Classes.miss="{Binding !LivePlay.LastWasHit}">
+                               Text="{Binding LivePlay.Scoreboard.LastFeedback}"
+                               Classes.hit="{Binding LivePlay.Scoreboard.LastWasHit}"
+                               Classes.miss="{Binding !LivePlay.Scoreboard.LastWasHit}">
                         <TextBlock.Styles>
                             <Style Selector="TextBlock.hit">
                                 <Setter Property="Foreground" Value="{DynamicResource SuccessColor}" />
@@ -242,8 +242,8 @@
                     <TextBlock FontWeight="SemiBold" FontSize="{StaticResource FontSizeSm}"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource WarningColor}"
-                               Text="{Binding LivePlay.LastTimingLabel}"
-                               IsVisible="{Binding LivePlay.LastTimingLabel,
+                               Text="{Binding LivePlay.Scoreboard.LastTimingLabel}"
+                               IsVisible="{Binding LivePlay.Scoreboard.LastTimingLabel,
                                            Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
 
@@ -282,7 +282,7 @@
              detection monitor is open. Sibling of the editor Border above in
              the same Grid cell (airspace: strip lives ABOVE the highway). -->
         <Border Grid.Row="0"
-                IsVisible="{Binding IsGameplayPresentation}"
+                IsVisible="{Binding Panels.IsGameplayPresentation}"
                 Background="{DynamicResource PanelGlass}"
                 BorderBrush="{DynamicResource BorderSubtle}"
                 BorderThickness="0,0,0,1"
@@ -292,20 +292,20 @@
                 <StackPanel Grid.Column="0" Orientation="Horizontal"
                             Spacing="{StaticResource SpaceXs}" VerticalAlignment="Center">
                     <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row GameIcon"
-                            Command="{Binding PauseGameplayRunCommand}"
+                            Command="{Binding PlayLaunch.PauseGameplayRunCommand}"
                             AutomationProperties.Name="{localization:Loc Gameplay_Pause_Tip}"
                             ToolTip.Tip="{localization:Loc Gameplay_Pause_Tip}">
                         <PathIcon Data="{DynamicResource IconPause}" Width="14" Height="14" />
                     </Button>
                     <Button Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row GameIcon"
-                            Command="{Binding EndGameplayRunCommand}"
+                            Command="{Binding PlayLaunch.EndGameplayRunCommand}"
                             AutomationProperties.Name="{localization:Loc Gameplay_EndRun_Tip}"
                             ToolTip.Tip="{localization:Loc Gameplay_EndRun_Tip}">
                         <PathIcon Data="{DynamicResource IconStop}" Width="14" Height="14" />
                     </Button>
                     <Border Width="1" Background="{DynamicResource BorderSubtle}" Margin="4,6" />
                     <ToggleButton Classes="Subtle GameIcon"
-                                  IsChecked="{Binding IsSheetMusicVisible, Mode=TwoWay}"
+                                  IsChecked="{Binding Panels.IsSheetMusicVisible, Mode=TwoWay}"
                                   AutomationProperties.Name="{localization:Loc Gameplay_Notation_Tip}"
                                   ToolTip.Tip="{localization:Loc Gameplay_Notation_Tip}">
                         <PathIcon Data="{DynamicResource IconSheetMusic}" Width="14" Height="14" />
@@ -383,7 +383,7 @@
                         <TextBlock Classes="GameCaption" HorizontalAlignment="Right"
                                    Text="{localization:Loc LivePlay_Accuracy}" />
                         <TextBlock Classes="GameStat" HorizontalAlignment="Right"
-                                   Text="{Binding LivePlay.AccuracyPercent, StringFormat={}{0:0.0}%}" />
+                                   Text="{Binding LivePlay.Scoreboard.AccuracyPercent, StringFormat={}{0:0.0}%}" />
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center" Spacing="{StaticResource SpaceXxs}">
                         <TextBlock Classes="GameCaption" HorizontalAlignment="Right"
@@ -391,21 +391,21 @@
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceXxs}"
                                     HorizontalAlignment="Right">
                             <TextBlock Classes="GameStat" Foreground="{DynamicResource SuccessColor}"
-                                       Text="{Binding LivePlay.Hits}" />
+                                       Text="{Binding LivePlay.Scoreboard.Hits}" />
                             <TextBlock Classes="GameStat" Foreground="{DynamicResource TextMuted}" Text="/" />
                             <TextBlock Classes="GameStat" Foreground="{DynamicResource DangerColor}"
-                                       Text="{Binding LivePlay.Misses}" />
+                                       Text="{Binding LivePlay.Scoreboard.Misses}" />
                         </StackPanel>
                     </StackPanel>
                     <!-- Score multiplier as a compact chip. -->
                     <Border Classes="MultChip" ToolTip.Tip="{localization:Loc LivePlay_Streak}">
-                        <TextBlock Text="{Binding LivePlay.Multiplier, StringFormat=×{0}}" />
+                        <TextBlock Text="{Binding LivePlay.Scoreboard.Multiplier, StringFormat=×{0}}" />
                     </Border>
                     <StackPanel VerticalAlignment="Center" Spacing="{StaticResource SpaceXxs}">
                         <TextBlock Classes="GameCaption" HorizontalAlignment="Right"
                                    Text="{localization:Loc LivePlay_Score}" />
                         <TextBlock Classes="GameScore" HorizontalAlignment="Right"
-                                   Text="{Binding LivePlay.Score}" />
+                                   Text="{Binding LivePlay.Scoreboard.Score}" />
                     </StackPanel>
                 </StackPanel>
             </Grid>
@@ -416,7 +416,7 @@
              and per-song bests. A sibling row (airspace). It wraps at a
              docked preview's width (Preview3DPracticeStripView). -->
         <editorViews:Preview3DPracticeStripView Grid.Row="1"
-                                                IsVisible="{Binding IsPracticeStripVisible}" />
+                                                IsVisible="{Binding Panels.IsPracticeStripVisible}" />
 
         <!-- Rocksmith-style section strip / riff-repeater picker: per-section
              density blocks with live accuracy heat, click a section to loop
@@ -437,7 +437,7 @@
             <Border.Styles>
                 <StyleInclude Source="avares://DotCharter/Views/Editor/EditorWorkspaceStyles.axaml" />
             </Border.Styles>
-            <editorViews:LiveDetectionMonitorView DataContext="{Binding LivePlay}" />
+            <editorViews:LiveDetectionMonitorView DataContext="{Binding LivePlay.Monitor}" />
         </Border>
 
         <Grid Grid.Row="4">

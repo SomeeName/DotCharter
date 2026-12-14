@@ -1,0 +1,8 @@
+# The "tone-proposals" tool group, in list order: name, read or change, chart (refused with no chart open) or any, byte budget, a minimal call.
+# Each row's budget: the most bytes that tool may take in the tool list (name, description, input schema as JSON). The group's cap is the sum. A tool that grows raises its own number only.
+propose_tone change chart 1216 {"key":"x","name":"x","volumeDb":-12,"descriptors":[],"gear":[]}
+propose_tone_import change chart 960 {"project":"x","key":"x"}
+propose_tone_edit change chart 1280 {"key":"x","revision":0}
+propose_tone_rename change chart 640 {"key":"x","revision":0,"newKey":"y"}
+propose_tone_delete change chart 640 {"key":"x","revision":0}
+propose_arrangement_tones change chart 1088 {"tones":["x"],"arrangement":0,"arrangementName":"Lead","revision":0}

@@ -1,0 +1,9 @@
+# The "scratch" tool group, in list order: name, read or change, chart (refused with no chart open) or any, byte budget, a minimal call.
+# Each row's budget: the most bytes that tool may take in the tool list (name, description, input schema as JSON). The group's cap is the sum. A tool that grows raises its own number only.
+open_scratch change chart 512 {}
+apply_scratch_steps change any 512 {"scratch":"x","steps":[]}
+undo_scratch_step change any 576 {"scratch":"x"}
+snapshot_scratch change any 512 {"scratch":"x","name":"a"}
+restore_scratch change any 512 {"scratch":"x","name":"a"}
+scratch_to_proposal change chart 576 {"scratch":"x"}
+close_scratch change any 448 {"scratch":"x"}

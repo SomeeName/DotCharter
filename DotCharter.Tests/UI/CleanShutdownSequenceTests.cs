@@ -17,7 +17,7 @@ namespace DotCharter.Tests.UI;
 ///     <c>ShutdownServices</c> itself is only reachable from a real app exit
 ///     under <c>AppConfig.OutOfProcessVst</c>, which no headless test can drive
 ///     — so the teardown SEQUENCE is extracted into
-///     <c>App.RunCleanShutdown</c> and pinned here instead. These would catch
+///     <c>AppShutdown.RunCleanShutdown</c> and pinned here instead. These would catch
 ///     the container dispose being dropped again, and the ordering constraint
 ///     that makes it correct.
 /// </summary>
@@ -51,7 +51,7 @@ public sealed class CleanShutdownSequenceTests
     {
         var log = new List<string>();
 
-        App.RunCleanShutdown(null, null, null, new RecordingDisposable(log, "container"));
+        AppShutdown.RunCleanShutdown(null, null, null, null, new RecordingDisposable(log, "container"));
 
         Assert.Contains("container", log);
     }
@@ -71,7 +71,8 @@ public sealed class CleanShutdownSequenceTests
     {
         var log = new List<string>();
 
-        App.RunCleanShutdown(
+        AppShutdown.RunCleanShutdown(
+            null,
             FlushConfig(log),
             new RecordingDisposable(log, "audio"),
             Flush(log),
@@ -81,7 +82,7 @@ public sealed class CleanShutdownSequenceTests
     }
 
     /// <summary>The clean path is one of the two places a coalesced config write
-    /// can still reach the disk (the other is <c>App.TerminateNow</c>, which
+    /// can still reach the disk (the other is <c>AppShutdown.TerminateNow</c>, which
     /// TerminateProcess-es). Without this step every setting changed inside the
     /// debounce window is lost on a normal quit — and nothing else would notice,
     /// because the in-memory config was right the whole time.</summary>
@@ -90,7 +91,7 @@ public sealed class CleanShutdownSequenceTests
     {
         var log = new List<string>();
 
-        App.RunCleanShutdown(FlushConfig(log), null, null, null);
+        AppShutdown.RunCleanShutdown(null, FlushConfig(log), null, null, null);
 
         Assert.Contains("config", log);
     }
@@ -102,7 +103,8 @@ public sealed class CleanShutdownSequenceTests
     {
         var log = new List<string>();
 
-        App.RunCleanShutdown(
+        AppShutdown.RunCleanShutdown(
+            null,
             FlushConfig(log, throws: true),
             new RecordingDisposable(log, "audio", throws: true),
             Flush(log, throws: true),
@@ -118,13 +120,112 @@ public sealed class CleanShutdownSequenceTests
     {
         var log = new List<string>();
 
-        App.RunCleanShutdown(null, null, null, new RecordingDisposable(log, "container", throws: true));
+        AppShutdown.RunCleanShutdown(null, null, null, null, new RecordingDisposable(log, "container", throws: true));
 
         Assert.Contains("container", log);
     }
 
+    /// <summary>A closing DotCharter that still held the AI apps pipe made every new window
+    /// report "another DotCharter already serves them" and hung AI apps. The pipe goes first,
+    /// before any step that can stall.</summary>
     [Fact]
-    public void CleanShutdown_ToleratesEverythingBeingNull() => App.RunCleanShutdown(null, null, null, null);
+    public void CleanShutdown_ReleasesTheAiAppsPipeBeforeAnythingElse()
+    {
+        var log = new List<string>();
+
+        AppShutdown.RunCleanShutdown(
+            () => log.Add("ai-apps"),
+            FlushConfig(log),
+            new RecordingDisposable(log, "audio"),
+            Flush(log),
+            new RecordingDisposable(log, "container"));
+
+        Assert.Equal(new[] { "ai-apps", "config", "audio", "flush", "container" }, log);
+    }
+
+    private sealed class FakeAiApps(bool running) : DotCharter.Services.Online.AiApps.IAiAppServer
+    {
+        public int Stops { get; private set; }
+        public bool IsRunning => running;
+        public IReadOnlyList<DotCharter.Services.Online.AiApps.AiAppClient> Clients => [];
+        public string BridgePath => string.Empty;
+        public event EventHandler? ClientsChanged { add { } remove { } }
+        public DotCharter.Services.Online.AiApps.AiAppServerStart Start() => DotCharter.Services.Online.AiApps.AiAppServerStart.Started;
+        public Task StopAsync()
+        {
+            Stops++;
+            return Task.CompletedTask;
+        }
+        public int Releases { get; private set; }
+        public Task ReleaseAsync()
+        {
+            Releases++;
+            return Task.CompletedTask;
+        }
+        public Task DisconnectAllAsync() => Task.CompletedTask;
+    }
+
+    /// <summary>The shutdown's first step releases an open pipe and leaves a closed one alone.</summary>
+    [Fact]
+    public void ReleaseForShutdown_ClosesAnOpenPipeOnly()
+    {
+        var open = new FakeAiApps(running: true);
+        var closed = new FakeAiApps(running: false);
+
+        DotCharter.Services.Online.AiApps.AiAppServerSetting.ReleaseForShutdown(open, TimeSpan.FromSeconds(60));
+        DotCharter.Services.Online.AiApps.AiAppServerSetting.ReleaseForShutdown(closed, TimeSpan.FromSeconds(60));
+
+        // Released, not stopped: the bridges are not told goodbye, so they reconnect to the next DotCharter (#1413).
+        Assert.Equal(1, open.Releases);
+        Assert.Equal(0, open.Stops);
+        Assert.Equal(0, closed.Releases);
+    }
+
+    private sealed class WedgedAudio(List<string> log)
+        : IDisposable, DotCharter.Tone.Audio.Abstractions.INativeTeardownOutcome
+    {
+        public bool TeardownLeftNativeCallRunning { get; private set; }
+
+        public void Dispose()
+        {
+            log.Add("audio");
+            TeardownLeftNativeCallRunning = true;
+        }
+    }
+
+    /// <summary>The audio teardown once gave up on a device reopen stuck in the driver; the
+    /// container disposal after it never returned and the closed app ran on, growing to 80 GB.
+    /// When the audio reports a native call left running, the log is still flushed, the
+    /// container is skipped and the caller is told to end the process hard.</summary>
+    [Fact]
+    public void CleanShutdown_SkipsTheContainer_WhenTheAudioLeftANativeCallRunning()
+    {
+        var log = new List<string>();
+
+        var end = AppShutdown.RunCleanShutdown(
+            null, null, new WedgedAudio(log), Flush(log), new RecordingDisposable(log, "container"));
+
+        Assert.Equal(AppShutdown.CleanShutdownEnd.NativeCallLeftRunning, end);
+        Assert.Equal(new[] { "audio", "flush" }, log);
+    }
+
+    /// <summary>Each step is logged with its time, so the next hang names its step.</summary>
+    [Fact]
+    public void CleanShutdown_LogsEveryStepItRuns()
+    {
+        var lines = new List<string>();
+        var steps = new DotCharter.UI.Diagnostics.ShutdownStepLog(() => 0, lines.Add);
+
+        var end = AppShutdown.RunCleanShutdown(null, null, null, null, null, steps);
+
+        Assert.Equal(AppShutdown.CleanShutdownEnd.Finished, end);
+        Assert.Equal(4, lines.Count);
+        Assert.StartsWith("Shutdown step 'release AI apps'", lines[0], StringComparison.Ordinal);
+        Assert.EndsWith("dispose container 0 ms", steps.Summary(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CleanShutdown_ToleratesEverythingBeingNull() => AppShutdown.RunCleanShutdown(null, null, null, null, null);
 
     // ---- the truncated-chain class of fault ------------------------------------
     //

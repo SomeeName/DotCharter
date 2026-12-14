@@ -34,7 +34,7 @@ public sealed class TimelineLaneMenuUiPerfSmokeTests
         {
             window.Width = 1920;
             window.Height = 1080;
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
 
             var host = NarrowWidthLayout.Named<Border>(window, "TimelineGutterHost");
             var renderer = NarrowWidthLayout.Named<ChartRenderer>(window, "MainChartRenderer");
@@ -65,7 +65,7 @@ public sealed class TimelineLaneMenuUiPerfSmokeTests
             Assert.False(renderer.TopRibbon.ShowTones, "one tone did not auto-hide the TONES lane");
 
             target.Flyout.ShowAt(host);
-            NarrowWidthLayout.Settle(window);
+            HeadlessSettle.Settle(window);
             try
             {
                 Assert.True(target.Flyout.IsOpen);
@@ -73,7 +73,7 @@ public sealed class TimelineLaneMenuUiPerfSmokeTests
                 Assert.True(menu.Bounds is { Width: > 200, Height: > 0 }, $"the lane menu measured {menu.Bounds}");
 
                 var rows = menu.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("LaneRow")).ToList();
-                Assert.Equal(10, rows.Count);
+                Assert.Equal(11, rows.Count);
                 Assert.All(rows, r => Assert.True(r.Bounds.Height >= 24, $"lane row {r.Name} is {r.Bounds.Height:0.#} px tall"));
 
                 var tones = NarrowWidthLayout.Named<ToggleButton>(menu, "LaneTones");
@@ -101,7 +101,7 @@ public sealed class TimelineLaneMenuUiPerfSmokeTests
                 // Compact rows from the menu: the ribbon gets shorter, the note lanes taller.
                 var before = renderer.TopRibbon.TotalHeight;
                 NarrowWidthLayout.Named<ToggleButton>(menu, "LaneCompact").IsChecked = true;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.True(ribbon.CompactRows);
                 Assert.True(renderer.TopRibbon.TotalHeight < before,
                     $"compact rows left the ribbon at {renderer.TopRibbon.TotalHeight} px (was {before})");
@@ -118,7 +118,7 @@ public sealed class TimelineLaneMenuUiPerfSmokeTests
                 ribbon.CompactRows = false;
                 showlights.Clear();
                 foreach (var light in savedShowlights) showlights.Add(light);
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
             }
 
             Assert.Null(menu.DataContext);
@@ -171,7 +171,7 @@ public sealed class TimelineLaneMenuUiPerfSmokeTests
                 {
                     window.Width = 1920;
                     window.Height = height;
-                    NarrowWidthLayout.Settle(window);
+                    HeadlessSettle.Settle(window);
                     NarrowWidthLayout.Report($"[lanes-81] 1920x{height}: split {main.Bounds.Height:0.#}, timeline area " +
                                              $"{main.RowDefinitions[0].ActualHeight:0.#} (min {main.RowDefinitions[0].MinHeight}), " +
                                              $"dock {main.RowDefinitions[2].ActualHeight:0.#}, timeline {renderer.Bounds.Height:0.#}");
@@ -207,11 +207,11 @@ public sealed class TimelineLaneMenuUiPerfSmokeTests
         }
 
         vm.CommandPalette.Close();
-        vm.IsGameplayPresentation = false;
+        vm.Panels.IsGameplayPresentation = false;
         vm.SelectedMainTabIndex = 0;
-        vm.IsInspectorVisible = true;
-        vm.IsPreviewVisible = true;
-        vm.IsSheetMusicVisible = false;
+        vm.Panels.IsInspectorVisible = true;
+        vm.Panels.IsPreviewVisible = true;
+        vm.Panels.IsSheetMusicVisible = false;
         var previousProject = state.ActiveProject;
         var previousArrangement = state.ActiveArrangement;
         NarrowWidthLayout.SeedSong(state);

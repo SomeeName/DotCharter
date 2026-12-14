@@ -1,3 +1,5 @@
+using DotCharter.Services.Editing;
+
 namespace DotCharter.Tests.Services.Editing.Maintenance;
 
 /// <summary>
@@ -24,10 +26,10 @@ public sealed class BeatMapLockDirtyTests
     {
         var h = new ChartPowerToolsTests.Harness();
 
-        Assert.True(h.Maintenance.ToggleBeatMapLock());
+        Assert.Equal("Status_BeatMapLocked", h.Maintenance.ToggleBeatMapLock().Key);
         Assert.True(h.State.ActiveProject!.IsBeatMapLocked);
 
-        Assert.False(h.Maintenance.ToggleBeatMapLock());
+        Assert.Equal("Status_BeatMapUnlocked", h.Maintenance.ToggleBeatMapLock().Key);
         Assert.False(h.State.ActiveProject!.IsBeatMapLocked);
     }
 
@@ -59,7 +61,7 @@ public sealed class BeatMapLockDirtyTests
         var h = new ChartPowerToolsTests.Harness();
         h.State.ActiveProject = null;
 
-        Assert.False(h.Maintenance.ToggleBeatMapLock());
+        Assert.Equal(CommandOutcome.NothingToDo, h.Maintenance.ToggleBeatMapLock().Outcome);
         Assert.Equal(0, h.Session.DirtyMarks);
     }
 }

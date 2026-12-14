@@ -1,7 +1,7 @@
 using System.Xml.Linq;
+using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.Services.Gameplay.Profiles;
 using DotCharter.UI.ViewModels.Application;
-using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.Views;
 
 namespace DotCharter.Tests.UI;
@@ -110,6 +110,7 @@ public sealed class LaunchScreenTests
 
         var launchPaths = bindings
             .Select(ExtractPath)
+            .Select(p => p.StartsWith("LaunchScreen.", StringComparison.Ordinal) ? p["LaunchScreen.".Length..] : p)
             .Where(p => p.StartsWith("Launch.", StringComparison.Ordinal))
             .Select(p => p["Launch.".Length..])
             .Distinct(StringComparer.Ordinal)
@@ -224,7 +225,7 @@ public sealed class LaunchScreenTests
                     // Key.Enter is claimed at the window tunnel and runs START (on to Home).
                     Assert.Contains("Key.Enter", window, StringComparison.Ordinal);
                     Assert.Contains("GlobalChordGate.AllowsLaunchStart", window, StringComparison.Ordinal);
-                    Assert.Contains("vm.PlayMode.EnterHomeCommand.Execute(null)", window, StringComparison.Ordinal);
+                    Assert.Contains("vm.PlayMode.Run.EnterHomeCommand.Execute(null)", window, StringComparison.Ordinal);
                     break;
                 case "PlayMode_Launch_Hint_Settings":
                     Assert.StartsWith("S ", caption, StringComparison.Ordinal);
@@ -393,33 +394,22 @@ public sealed class LaunchScreenTests
     [Fact]
     public void EscClosesAnOpenLaunchPanelBeforeItQuits()
     {
-        // The WHOLE view model: it is one class over many PlayModeViewModel*.cs
-        // partials, so reading only the root goes blind when TryCloseOverlay
-        // moves to a sibling.
-        var vmSource = string.Join("\n", UiSourceTree
-            .GetFiles(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "PlayMode")),
-                "PlayModeViewModel*.cs")
-            .OrderBy(f => f, StringComparer.Ordinal)
-            .Select(UiSourceTree.ReadAllText));
-
-        var overlayStart = vmSource.IndexOf("public bool TryCloseOverlay()", StringComparison.Ordinal);
-        Assert.True(overlayStart >= 0, "TryCloseOverlay is the Esc dismiss chain; it must still exist.");
-
-        var body = vmSource[overlayStart..];
-        var launchIndex = body.IndexOf("TryCloseLaunchPanel()", StringComparison.Ordinal);
-        var nextIndex = body.IndexOf("IsGameplaySettingsOpen", StringComparison.Ordinal);
-        Assert.True(launchIndex >= 0, "the launch panels must be dismissible by Esc");
-        Assert.True(launchIndex < nextIndex,
-            "the launch panel check must come FIRST in the dismiss chain");
+        // The Esc dismiss chain is the overlay list Play Mode hands RunController,
+        // walked in order: the launch panels must be its FIRST layer.
+        var vmSource = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels",
+            "PlayMode", "PlayModeViewModel.cs")));
+        var overlays = System.Text.RegularExpressions.Regex.Match(vmSource, @"new RunController\([^\[]*\[(?<layers>[^\]]*)\]");
+        Assert.True(overlays.Success, "the overlay list is the Esc dismiss chain; it must still exist.");
+        Assert.StartsWith("LaunchScreen, Settings", overlays.Groups["layers"].Value, StringComparison.Ordinal);
 
         // TryCloseOverlay runs ahead of the shell's Play Mode branch, so an open
         // panel is always dismissed before Esc means anything else.
-        var shell = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "Shell",
-            "MainWindowViewModel.cs")));
+        var shell = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "Input",
+            "ShellEscapeChain.cs")));
         var escStart = shell.IndexOf("public void HandleEscapeKey()", StringComparison.Ordinal);
         Assert.True(escStart >= 0);
         var chain = shell[escStart..];
-        Assert.Contains("PlayMode.TryCloseOverlay()", chain, StringComparison.Ordinal);
+        Assert.Contains("playMode.Run.TryCloseOverlay()", chain, StringComparison.Ordinal);
 
         // …and Esc does NOT quit the application from anywhere in that chain.
         // It is the key you press to back out of things; answering it by closing
@@ -439,22 +429,20 @@ public sealed class LaunchScreenTests
     [Fact]
     public void TheLaunchScreensLibraryScanStartsAfterTheFirstFrame()
     {
+        // LaunchScreenWarmupTests pins that the first entry only POSTS; this pins
+        // that the play-mode view model posts it at background priority.
         var source = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "PlayMode",
-            "PlayModeViewModel.Launch.cs")));
+            "PlayModeViewModel.cs")));
 
-        var methodStart = source.IndexOf("internal void EnterLaunchScreen()", StringComparison.Ordinal);
-        Assert.True(methodStart >= 0, "EnterLaunchScreen is the launch screen's entry hook.");
-        var methodEnd = source.IndexOf("private async Task WarmLaunchScreenAsync()", methodStart,
-            StringComparison.Ordinal);
-        Assert.True(methodEnd > methodStart,
-            "the deferred warm-up must still follow EnterLaunchScreen in the same file");
-
-        var method = source[methodStart..methodEnd];
-        Assert.Contains("DispatcherPriority.Background", method, StringComparison.Ordinal);
-        Assert.Contains("WarmLaunchScreenAsync()", method, StringComparison.Ordinal);
-
-        // The scan itself must NOT be reachable without going through that post.
-        Assert.DoesNotContain("EnsureLibrary", method, StringComparison.Ordinal);
+        // The play-mode view model hands the launch screen its background post…
+        var start = source.IndexOf("new LaunchScreenViewModel(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "the play-mode view model builds the launch screen");
+        // …and the launch screen builds its warm-up on that post.
+        var launch = UiSourceTree.ReadAllText(UiSourceTree.Resolve(Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "PlayMode",
+            "LaunchScreenViewModel.cs")));
+        Assert.Contains("new LaunchScreenWarmup(songSelect.EnsureLibrary, RefreshLaunchScreen, postBackground,", launch, StringComparison.Ordinal);
+        var statement = source[start..source.IndexOf(';', start)];
+        Assert.Contains("DispatcherPriority.Background", statement, StringComparison.Ordinal);
     }
 
     /// <summary>

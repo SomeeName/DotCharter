@@ -27,7 +27,7 @@ public sealed class PopoverSliderResetTests
         var missing = new List<string>();
         foreach (var file in PopoverViews())
         {
-            var text = File.ReadAllText(file);
+            var text = RepoSnapshot.ReadAllText(file);
             foreach (Match m in SliderTag.Matches(text))
             {
                 sliders++;
@@ -45,7 +45,7 @@ public sealed class PopoverSliderResetTests
     public void EveryResetKeyThePopoversName_PutsItsSliderBack()
     {
         var keys = PopoverViews()
-            .SelectMany(f => ResetKey.Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value))
+            .SelectMany(f => ResetKey.Matches(RepoSnapshot.ReadAllText(f)).Select(m => m.Groups[1].Value))
             .Distinct()
             .ToList();
         Assert.NotEmpty(keys);
@@ -63,13 +63,22 @@ public sealed class PopoverSliderResetTests
             ["MetronomeVolumeSlider"] = (() => transport.ClickVolumes.MetronomeVolume = 30, () => transport.ClickVolumes.MetronomeVolume == 100),
             ["ClapVolumeSlider"] = (() => transport.ClickVolumes.ClapVolume = 30, () => transport.ClickVolumes.ClapVolume == 100),
         };
+        // The Rocksmith mix's two sliders reset through their own command, not the transport's.
+        var mix = transport.RocksmithMix;
+        var ownReset = new Dictionary<string, (Action Move, Func<bool> AtDefault)>
+        {
+            ["Music"] = (() => mix.Music = 30, () => mix.Music == 100),
+            ["Instrument"] = (() => mix.Instrument = 30, () => mix.Instrument == 100),
+        };
 
         foreach (var key in keys)
         {
-            Assert.True(readers.TryGetValue(key, out var probe), $"no probe for popover reset key '{key}' — add one here");
+            var own = ownReset.TryGetValue(key, out var probe);
+            Assert.True(own || readers.TryGetValue(key, out probe), $"no probe for popover reset key '{key}' — add one here");
             probe.Move();
             Assert.False(probe.AtDefault(), $"'{key}': the probe did not move the value off its default");
-            transport.ResetMixerParameterCommand.Execute(key);
+            if (own) mix.ResetCommand.Execute(key);
+            else transport.ResetMixerParameterCommand.Execute(key);
             Assert.True(probe.AtDefault(), $"'{key}' does not reset its slider");
         }
     }

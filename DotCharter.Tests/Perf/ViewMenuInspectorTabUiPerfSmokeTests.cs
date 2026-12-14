@@ -23,16 +23,16 @@ public sealed class ViewMenuInspectorTabUiPerfSmokeTests
         HeadlessSessionFixture.Dispatch(() =>
         {
             var shell = Shell();
-            shell.IsInspectorVisible = false;
+            shell.Panels.IsInspectorVisible = false;
             Assert.Equal(-1, shell.TabMenu.ActiveIndex);
 
             shell.TabMenu.ShowRowCommand.Execute(tab.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-            Assert.True(shell.IsInspectorVisible);
+            Assert.True(shell.Panels.IsInspectorVisible);
             Assert.Equal(tab, shell.Inspector.SelectedTabIndex);
             Assert.Equal(tab, shell.TabMenu.ActiveIndex);
 
-            shell.IsInspectorVisible = false;
+            shell.Panels.IsInspectorVisible = false;
             Assert.Equal(-1, shell.TabMenu.ActiveIndex);
         }, CancellationToken.None);
 
@@ -41,12 +41,12 @@ public sealed class ViewMenuInspectorTabUiPerfSmokeTests
         HeadlessSessionFixture.Dispatch(() =>
         {
             var shell = Shell();
-            shell.IsInspectorVisible = false;
-            Assert.False(shell.IsPhraseCatalogVisible);
+            shell.Panels.IsInspectorVisible = false;
+            Assert.False(shell.Panels.IsPhraseCatalogVisible);
 
-            shell.TogglePhraseCatalogCommand.Execute(null);
+            shell.Panels.TogglePhraseCatalogCommand.Execute(null);
 
-            Assert.True(shell.IsPhraseCatalogVisible);
+            Assert.True(shell.Panels.IsPhraseCatalogVisible);
         }, CancellationToken.None);
 
     private static MainWindowViewModel Shell() =>

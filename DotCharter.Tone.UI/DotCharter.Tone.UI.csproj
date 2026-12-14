@@ -22,6 +22,7 @@
     <ItemGroup>
         <ProjectReference Include="..\DotCharter.Core\DotCharter.Core.csproj" />
         <ProjectReference Include="..\DotCharter.Tone\DotCharter.Tone.csproj" />
+        <ProjectReference Include="..\DotCharter.Tone.Ai\DotCharter.Tone.Ai.csproj" />
         <ProjectReference Include="..\DotCharter.Localization\DotCharter.Localization.csproj" />
         <ProjectReference Include="..\JuceSharp\src\JuceSharp\JuceSharp.csproj" />
     </ItemGroup>

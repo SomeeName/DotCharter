@@ -1,6 +1,5 @@
 ﻿// The in-run screens: countdown, playing, the pause and fail overlays, the results tile board, its detector-captioned leaderboard and its title colours, and the gameplay-settings overlay.
 
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -13,6 +12,7 @@ using DotCharter.Services.Audio.LivePlay;
 using DotCharter.Services.Gameplay.Leaderboards;
 using DotCharter.UI.ViewModels.PlayMode;
 using DotCharter.UI.Views.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf;
 
@@ -32,7 +32,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             // silently render nothing.
             AssertLaidOut(view, "CountdownPipRow");
             AssertLaidOut(view, "CountdownFactChips");
-            Assert.Equal(PlayModeViewModel.CountdownSteps,
+            Assert.Equal(CountInPip.Steps,
                 Find(view, "CountdownPipRow").GetVisualDescendants()
                     .OfType<Border>().Count(b => b.Bounds.Width > 1 && b.Height > 0));
 
@@ -234,8 +234,7 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
         var bests = new PracticeBests(0, 0, 0, 0);
         var report = new LivePlaySessionReport(result, bests, bests, WasRecorded: true,
             "lib:ResultsSong", "Lead:Lead", []);
-        typeof(PlayModeViewModel).GetMethod("OnSessionCompleted", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(vm, [report]);
+        vm.Run.OnSessionCompleted(report);
         Assert.Equal(PlayModeScreen.Results, vm.CurrentScreen);
         view.UpdateLayout();
     }

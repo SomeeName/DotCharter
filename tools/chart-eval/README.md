@@ -10,7 +10,7 @@ dotnet run tools/chart-eval/ChartEval.cs -- --corpus <corpus.json> [--kind guita
     [--split train|holdout|all] [--fhp-fingers auto|reference] [--free-fingering suggested|none] [--song <substr>] `
     [--json <out.json>] [--baseline <old.json>] [--detail <out.tsv>] [--octaves <out.tsv>] `
     [--sounds <out.tsv>] [--fixture <out.json>] [--style prefix|halves|loto|oracle|none]
-dotnet run tools/chart-eval/ChartEval.cs -- --corpus <corpus.json> --learn DotCharter.Core/Utilities/LearnedChordFingeringData.cs
+dotnet run tools/chart-eval/ChartEval.cs -- --corpus <corpus.json> --learn DotCharter.Core/Chords/LearnedChordFingeringData.cs
 dotnet run tools/chart-eval/ChartEval.cs -- --tabs <gp-dir> --gold <gold.tsv> [--detail <out.tsv>]
 ```
 
@@ -98,7 +98,7 @@ three-string grips with no containing template 20 %. Re-measure; never carry the
 
 ## Generated files
 
-- `--learn <file>` writes `DotCharter.Core/Utilities/LearnedChordFingeringData.cs`, the chord
+- `--learn <file>` writes `DotCharter.Core/Chords/LearnedChordFingeringData.cs`, the chord
   shapes the charters finger differently from `ChordTemplateFingerSetter`'s heuristic. TRAIN split
   only, whatever `--split` says; aggregated counts only. Regenerate it after a corpus or heuristic
   change and re-measure.

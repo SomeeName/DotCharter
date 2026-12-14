@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DotCharter.Presentation.Shared;
 
 namespace DotCharter.UI.ViewModels.Editor;
 
@@ -176,15 +177,7 @@ public partial class StemTrackViewModel : ObservableObject
     [RelayCommand]
     public void ResetLevel() => VolumeLinear = DefaultVolumeLinear;
 
-    public string VolumeDbLabel
-    {
-        get
-        {
-            if (VolumeLinear <= 0.0001) return "-∞ dB";
-            var db = 20.0 * Math.Log10(VolumeLinear);
-            return db >= 0 ? $"+{db:0.#} dB" : $"{db:0.#} dB";
-        }
-    }
+    public string VolumeDbLabel => LevelScale.Format(VolumeLinear);
 
     /// <summary>
     ///     Mutes/unmutes for the duration of a gameplay run WITHOUT writing through to
@@ -255,7 +248,7 @@ public partial class StemTrackViewModel : ObservableObject
         // NOT under a RUN-scoped mute, and that exemption is the third sibling of
         // the solo bug. The exclusion silences the other side through
         // SetMutedSilently, which writes `Stem.Muted` and `PersistOriginalMixMuted`
-        // — both PERMANENT — so `RestoreBackingTrackMutes` putting a stem back at
+        // — both PERMANENT — so `RunSideEffects.Restore` putting a stem back at
         // the end of a Play Mode run wrote `OriginalMixMuted = true` into the
         // project. A project loaded with the original audible AND a stem audible
         // (a perfectly saveable state: nothing re-applies the exclusion at load)

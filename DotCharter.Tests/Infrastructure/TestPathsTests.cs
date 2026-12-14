@@ -32,11 +32,11 @@ public sealed class TestPathsTests
     public void NoOtherTestFindsTheRepoFromItsOwnSourcePath()
     {
         var testsRoot = Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tests");
-        var offenders = Directory.EnumerateFiles(testsRoot, "*.cs", SearchOption.AllDirectories)
+        var offenders = RepoSnapshot.EnumerateFiles(testsRoot, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                         && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(f => Path.GetFileName(f) is not ("TestPaths.cs" or "TestPathsTests.cs"))
-            .Where(f => SourceText.StripComments(File.ReadAllText(f)).Contains("CallerFilePath", StringComparison.Ordinal))
+            .Where(f => SourceText.StripComments(RepoSnapshot.ReadAllText(f)).Contains("CallerFilePath", StringComparison.Ordinal))
             .Select(f => Path.GetRelativePath(testsRoot, f))
             .ToList();
 

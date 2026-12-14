@@ -95,7 +95,7 @@ public sealed class IsolatedAppTeardownTests : IDisposable
         // Disposing the logger joins its pump threads. The cap is a DEADLOCK
         // detector (tests AGENTS.md), never a budget: a release that never
         // returns would otherwise hang the gate instead of failing it.
-        var release = Task.Run(() => App.ReleaseProcessWideState(unhooks, provider));
+        var release = Task.Run(() => AppShutdown.ReleaseProcessWideState(unhooks, provider));
         Assert.True(release.Wait(TimeSpan.FromSeconds(60)),
             "releasing one app lifetime did not return within the 60 s deadlock cap — the container's "
             + "dispose (the logger's pump threads) is blocked.");
@@ -112,11 +112,11 @@ public sealed class IsolatedAppTeardownTests : IDisposable
 
         var dispatches = Regex.Matches(code, @"(?:Get\(\)|GetForDispatch\([^)]*\))\.Dispatch\(").Count;
         var released = Regex.Matches(code,
-            @"finally\s*\{\s*DrainAppBackgroundWork\(\);\s*ReleaseIsolatedApp\(\);\s*\}").Count;
+            @"finally\s*\{\s*SettleBackgroundChecks\(\);\s*DrainAppBackgroundWork\(\);\s*ReleaseIsolatedApp\(\);\s*\}").Count;
 
         Assert.True(dispatches >= 4, $"found {dispatches} Dispatch overloads — the lint lost its subject");
         Assert.True(dispatches == released,
-            $"{dispatches} Dispatch overloads but {released} release the app after the drain — every "
+            $"{dispatches} Dispatch overloads but {released} settle the background checks, drain and release the app — every "
             + "dispatch boots a whole App, and one that is not released leaks it for the rest of the run.");
         Assert.Contains("(Application.Current as DotCharter.UI.App)?.ReleaseForIsolatedTeardown()", code);
         Assert.Contains("main.ReleaseForIsolatedTeardown()", code);
@@ -141,13 +141,15 @@ public sealed class IsolatedAppTeardownTests : IDisposable
             .Select(f => SourceText.StripComments(File.ReadAllText(f))));
 
         var hooks = Regex.Matches(code,
-                @"(AppDomain\.CurrentDomain\.\w+|TaskScheduler\.\w+|ChartTheme\.ThemeChanged)\s*\+=|\.Install\(\)")
+                // The memory log's timer roots the logger for the life of the process, like an event hook.
+                @"(AppDomain\.CurrentDomain\.\w+|TaskScheduler\.\w+|ChartTheme\.ThemeChanged)\s*\+=|\.Install\(\)|new Diagnostics\.ProcessMemoryLog\(")
             .Count;
-        var recorded = Regex.Matches(code, @"_processWideUnhooks\.Add\(").Count;
+        // App hands its list to the startup collaborators, which name it processWideUnhooks or unhooks.
+        var recorded = Regex.Matches(code, @"\b_?(?:processWideU|u)nhooks\.Add\(").Count;
 
         Assert.True(hooks >= 5, $"found {hooks} process-wide hooks in App*.cs — the lint lost its subject");
         Assert.True(hooks == recorded,
-            $"App*.cs installs {hooks} process-wide hooks but records {recorded} unhooks in _processWideUnhooks — "
+            $"App*.cs installs {hooks} process-wide hooks but records {recorded} unhooks in the App's _processWideUnhooks — "
             + "add the matching unhook so ReleaseForIsolatedTeardown can undo it.");
     }
 }

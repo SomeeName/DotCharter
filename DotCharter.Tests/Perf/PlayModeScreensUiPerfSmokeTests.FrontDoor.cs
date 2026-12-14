@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.Perf;
 
@@ -33,14 +34,14 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             // The snapshot the FIRST FRAME renders is the all-unknown one: the
             // warm-up is posted at Background priority, deliberately, because
             // this screen is the app's boot surface.
-            Assert.Same(LaunchFacts.Empty, vm.Launch);
+            Assert.Same(LaunchFacts.Empty, vm.LaunchScreen.Launch);
 
             // …and then it really lands. Draining the Background queue is what
             // the first frame does for real; without it every assertion below
             // would be measuring the empty snapshot.
             Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
             view.UpdateLayout();
-            Assert.NotSame(LaunchFacts.Empty, vm.Launch);
+            Assert.NotSame(LaunchFacts.Empty, vm.LaunchScreen.Launch);
 
             foreach (var name in new[]
                      {
@@ -88,12 +89,12 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             // honest answers here are "no device" and "not scanned" — and the
             // chips must SAY so rather than print a plausible number. That is
             // the whole point of the screen: it can express "I do not know".
-            Assert.False(vm.Launch.IsInputConnected);
-            Assert.False(vm.Launch.HasLatency);
-            Assert.False(vm.Launch.IsLibraryReady);
-            Assert.False(vm.Launch.HasLibraryCount);
-            Assert.NotEqual("", vm.Launch.LibraryStateLabel);
-            Assert.NotEqual("", vm.Launch.InputLabel);
+            Assert.False(vm.LaunchScreen.Launch.IsInputConnected);
+            Assert.False(vm.LaunchScreen.Launch.HasLatency);
+            Assert.False(vm.LaunchScreen.Launch.IsLibraryReady);
+            Assert.False(vm.LaunchScreen.Launch.HasLibraryCount);
+            Assert.NotEqual("", vm.LaunchScreen.Launch.LibraryStateLabel);
+            Assert.NotEqual("", vm.LaunchScreen.Launch.InputLabel);
 
             // Every visible figure inside a chip has real text behind it — a
             // chip whose only TextBlocks are blank is the "renders wordless"
@@ -109,8 +110,8 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
             }
 
             // Both panels are collapsed on entry, and the segmented pair says so.
-            Assert.False(vm.IsLaunchProfilesOpen);
-            Assert.False(vm.IsGuestEntryOpen);
+            Assert.False(vm.LaunchScreen.IsLaunchProfilesOpen);
+            Assert.False(vm.LaunchScreen.IsGuestEntryOpen);
             Assert.False(Find(view, "LaunchProfilesPanel").IsVisible);
             Assert.False(Find(view, "LaunchGuestPanel").IsVisible);
 
@@ -146,10 +147,10 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
         await WithView((view, vm) =>
         {
             Assert.True(vm.IsStartScreen);
-            vm.ToggleLaunchProfilesCommand.Execute(null);
+            vm.LaunchScreen.ToggleLaunchProfilesCommand.Execute(null);
             view.UpdateLayout();
 
-            Assert.True(vm.IsLaunchProfilesOpen);
+            Assert.True(vm.LaunchScreen.IsLaunchProfilesOpen);
             foreach (var name in new[]
                      {
                          "StartScreenRoot", "LaunchWhoPanel", "LaunchProfilesPanel", "LaunchProfileActions",
@@ -198,10 +199,10 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
 
             // The pair is mutually exclusive: opening Guest closes Profiles, so
             // two answers to "who is playing" can never stack.
-            vm.ToggleGuestEntryCommand.Execute(null);
+            vm.LaunchScreen.ToggleGuestEntryCommand.Execute(null);
             view.UpdateLayout();
-            Assert.False(vm.IsLaunchProfilesOpen);
-            Assert.True(vm.IsGuestEntryOpen);
+            Assert.False(vm.LaunchScreen.IsLaunchProfilesOpen);
+            Assert.True(vm.LaunchScreen.IsGuestEntryOpen);
             Assert.False(Find(view, "LaunchProfilesPanel").IsVisible);
             AssertLaidOut(view, "LaunchGuestPanel");
             var guestField = Find(view, "LaunchGuestPanel").GetVisualDescendants().OfType<TextBox>().Single();
@@ -213,9 +214,9 @@ public sealed partial class PlayModeScreensUiPerfSmokeTests
 
             // …and Esc closes the open panel instead of falling through to the
             // quit branch, which is what makes "ESC QUIT" safe while typing.
-            Assert.True(vm.TryCloseOverlay());
-            Assert.False(vm.IsGuestEntryOpen);
-            Assert.False(vm.TryCloseOverlay());
+            Assert.True(vm.Run.TryCloseOverlay());
+            Assert.False(vm.LaunchScreen.IsGuestEntryOpen);
+            Assert.False(vm.Run.TryCloseOverlay());
         }, width: width, height: height);
     }
 

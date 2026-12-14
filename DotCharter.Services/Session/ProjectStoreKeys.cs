@@ -2,7 +2,7 @@ namespace DotCharter.Services.Session;
 
 /// <summary>
 ///     How an own chart's play-stats key is compared. The key IS the project's path
-///     (<c>LivePlayViewModel.ProfileSongKey</c>), written from two places that do not
+///     (<c>LivePlayProfileRecorder.SongKeyFor</c>), written from two places that do not
 ///     spell it identically (the song scan and the File ▸ Open picker), so a re-key
 ///     matches the way the file system does rather than byte for byte.
 /// </summary>

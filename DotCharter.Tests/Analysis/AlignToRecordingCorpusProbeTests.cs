@@ -194,7 +194,7 @@ public sealed class AlignToRecordingCorpusProbeTests(ITestOutputHelper output)
 
     private static RecordingAlignmentPlan Plan(string tab)
     {
-        var importer = new GpImporter();
+        var importer = new GpImporter(TestChordNaming.Policy);
         var tracks = importer.GetAvailableTracks(tab).Select(t => t.Id).ToList();
         var result = importer.ImportTracksWithMetadata(tab, tracks);
         var project = new ChartProject();
@@ -216,7 +216,11 @@ public sealed class AlignToRecordingCorpusProbeTests(ITestOutputHelper output)
     {
         var key = StemCacheSource.TryResolve(StemCacheIdentity.ForAudioFile(wav), wav)?.Key;
         if (key == null) return [];
-        var cacheRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DotCharter", "StemCache");
+        // Never the user's real stem cache: the process's own one, or a
+        // folder of stems named by DOTCHARTER_ALIGN_STEM_CACHE.
+        var cacheRoot = Environment.GetEnvironmentVariable("DOTCHARTER_ALIGN_STEM_CACHE") is { Length: > 0 } named
+            ? named
+            : StemCacheStore.DefaultRoot();
         var playback = Path.Combine(cacheRoot, "match-eval", key.DirectoryToken);
         foreach (var folder in new[] { Path.Combine(playback, "raw"), playback })
         {

@@ -14,6 +14,7 @@ using DotCharter.Services.Parsing.GuitarPro;
 using DotCharter.Tests.Presentation.Dialogs;
 using DotCharter.UI.Views.Shell;
 using Microsoft.Extensions.DependencyInjection;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Perf;
 
@@ -39,7 +40,7 @@ public sealed class GpImportDialogUiPerfSmokeTests
             {
                 Capture(window, charted ? "charted" : "empty");
                 AssertLaidOut("real", view);
-                foreach (var name in new[] { "TempoMapRow", "TempoMapNote", "ReplaceTempoMapCheck" })
+                foreach (var name in new[] { "TempoMapRow", "TempoMapNote", "ReplaceTempoMapCheck", "ToneChangesRow", "ImportToneChangesCheck" })
                 {
                     var part = view.FindControl<Control>(name);
                     Assert.True(part is { IsEffectivelyVisible: true, Bounds.Width: > 1, Bounds.Height: > 1 }, $"{name} laid out {part?.Bounds}");
@@ -48,11 +49,13 @@ public sealed class GpImportDialogUiPerfSmokeTests
                 var check = view.FindControl<CheckBox>("ReplaceTempoMapCheck")!;
                 Assert.Equal(!charted, check.IsChecked);
                 Assert.True(check.IsEffectivelyEnabled);
+                Assert.True(view.FindControl<CheckBox>("ImportToneChangesCheck")!.IsChecked);
 
                 var screen = (IGpImportScreen)view.DataContext!;
                 screen.IsTechniqueOnlyMode = true;
                 Dispatcher.UIThread.RunJobs();
                 Assert.False(view.FindControl<Control>("TempoMapRow")!.IsVisible);
+                Assert.False(view.FindControl<Control>("ToneChangesRow")!.IsVisible);
             }), TestContext.Current.CancellationToken);
     }
 
@@ -66,6 +69,77 @@ public sealed class GpImportDialogUiPerfSmokeTests
                 Assert.False(view.FindControl<CheckBox>("ReplaceTempoMapCheck")!.IsEffectivelyEnabled);
                 var why = view.FindControl<TextBlock>("TempoMapLockedNote");
                 Assert.True(why is { IsEffectivelyVisible: true, Bounds.Height: > 1 }, $"locked note laid out {why?.Bounds}");
+            }), TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>#1202: replace-measures shows the range row with both inputs measured, and hides the
+    ///     tempo-map choice and the per-track targets; the other modes hide the range.</summary>
+    [Fact]
+    public async Task ReplaceMeasures_ShowsTheRange_AndHidesTheOtherChoices()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+            WithOpenDialog(() => RealScreen(charted: true), (window, view) =>
+            {
+                Assert.False(view.FindControl<Control>("MeasureRangeRow")!.IsVisible);
+                var screen = (IGpImportScreen)view.DataContext!;
+                screen.IsReplaceMeasuresMode = true;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Capture(window, "replace-measures");
+
+                AssertLaidOut("replace-measures", view);
+                foreach (var name in new[] { "ReplaceMeasuresMode", "MeasureRangeRow", "RangeFromInput", "RangeToInput" })
+                {
+                    var part = view.FindControl<Control>(name);
+                    Assert.True(part is { IsEffectivelyVisible: true, Bounds.Width: > 1, Bounds.Height: > 1 }, $"{name} laid out {part?.Bounds}");
+                }
+
+                Assert.False(view.FindControl<Control>("TempoMapRow")!.IsVisible);
+                Assert.False(screen.RequiresTargetSelection);
+            }), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ReplaceNotes_ShowsTheArrangementPicker_OnTheActiveArrangement()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+            WithOpenDialog(() => RealScreen(charted: true), (window, view) =>
+            {
+                Assert.False(view.FindControl<Control>("ReplaceNotesRow")!.IsVisible);
+                var screen = (IGpImportScreen)view.DataContext!;
+                screen.IsReplaceNotesMode = true;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Capture(window, "replace-notes");
+
+                AssertLaidOut("replace-notes", view);
+                foreach (var name in new[] { "ReplaceNotesMode", "ReplaceNotesRow", "ReplaceNotesTargetPicker" })
+                {
+                    var part = view.FindControl<Control>(name);
+                    Assert.True(part is { IsEffectivelyVisible: true, Bounds.Width: > 1, Bounds.Height: > 1 }, $"{name} laid out {part?.Bounds}");
+                }
+
+                Assert.Equal(0, view.FindControl<ComboBox>("ReplaceNotesTargetPicker")!.SelectedIndex);
+                Assert.Equal(["Lead"], screen.ArrangementNames);
+                Assert.False(view.FindControl<Control>("TempoMapRow")!.IsVisible);
+                Assert.False(view.FindControl<Control>("MeasureRangeRow")!.IsVisible);
+            }), TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>#1644: the dialog body is the ONLY scroll area (the wheel over the track list must not
+    ///     also scroll a second one), and 8 tracks stay compact rows.</summary>
+    [Fact]
+    public async Task EightTracks_ShareOneScrollArea_WithCompactRows()
+    {
+        await HeadlessSessionFixture.Dispatch(() =>
+            WithOpenDialog(() => RealScreen(charted: true, trackCount: 8), (window, view) =>
+            {
+                Capture(window, "eight-tracks");
+                Assert.Single(view.GetVisualDescendants().OfType<ScrollViewer>(), s => s.IsEffectivelyVisible);
+                var rows = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("DlgListRow")).ToList();
+                Assert.Equal(8, rows.Count);
+                Assert.All(rows, r => Assert.True(r.Bounds.Height is > 1 and <= 36, $"row is {r.Bounds.Height} px tall"));
+                AssertLaidOut("eight-tracks", view);
             }), TestContext.Current.CancellationToken);
     }
 
@@ -84,7 +158,7 @@ public sealed class GpImportDialogUiPerfSmokeTests
         }, TestContext.Current.CancellationToken);
     }
 
-    private static GpImportViewModel RealScreen(bool charted)
+    private static GpImportViewModel RealScreen(bool charted, int trackCount = 2)
     {
         var edit = new ChartEditHarness();
         var project = new ChartProject { Bpm = 120 };
@@ -95,13 +169,13 @@ public sealed class GpImportDialogUiPerfSmokeTests
         project.Arrangements.Add(arrangement);
         edit.State.ActiveProject = project;
         edit.State.ActiveArrangement = arrangement;
-        var (maintenance, _) = UndoStepProxy.Create<IChartMaintenanceService>();
+        var (maintenance, _) = UndoStepProxy.Create<ITestMaintenance>();
         var config = new FakeConfigurationService();
         var applier = new GpImportApplier(edit.State, edit.Editor, edit.Transport, config, maintenance, new FakeAppLogger(),
-            FakeLocalization.English());
+            FakeLocalization.English(), FixedChordNamingPolicy.Default);
         var vm = new GpImportViewModel(applier, new FakeFileStorageService(), config, edit.State, new FakeAppLogger(),
             FakeLocalization.English());
-        vm.Configure(new GpImportRequest("score.gp", [new GpTrackInfo { Id = 0, Name = "Lead" }, new GpTrackInfo { Id = 1, Name = "Rhythm" }]));
+        vm.Configure(new GpImportRequest("score.gp", [.. Enumerable.Range(0, trackCount).Select(i => new GpTrackInfo { Id = i, Name = i == 0 ? "Lead" : i == 1 ? "Rhythm" : $"Track {i + 1}" })]));
         return vm;
     }
 

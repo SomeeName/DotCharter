@@ -15,7 +15,7 @@ namespace DotCharter.Tests.UI.Rendering;
 ///     <para>
 ///         The rule was already written down twice on the snapshot side — see the
 ///         comment above <c>PreviewNotes</c> in
-///         <c>DotCharter.Rendering/Data/FrameSnapshot.Build.cs</c> (~106-110) and
+///         <c>DotCharter.Rendering/Data/SnapshotWindowBuilder.cs</c> (<c>BuildLinkedTargets</c>) and
 ///         the one on <c>SelectedAnchors</c> in
 ///         <c>DotCharter.Rendering/Data/SnapshotUpdateContext.cs</c> (~93-96) —
 ///         and broken anyway, in both places and then again in the UI's own

@@ -16,15 +16,17 @@ public sealed class PasteSpecialViewModel : DialogViewModel<bool>, IPasteSpecial
     private readonly IGlobalEditingCoordinator _editing;
     private readonly IEditorTransport _transport;
     private readonly ProjectState _state;
+    private readonly TimelineViewState _view;
     private readonly DialogMemory _memory;
     private readonly IAppLogger _logger;
 
     public PasteSpecialViewModel(IGlobalEditingCoordinator editing, IEditorTransport transport, ProjectState state,
-        DialogMemory memory, IAppLogger logger)
+        TimelineViewState view, DialogMemory memory, IAppLogger logger)
     {
         _editing = editing;
         _transport = transport;
         _state = state;
+        _view = view;
         _memory = memory;
         _logger = logger;
         ApplyCommand = new RelayCommand(Apply);
@@ -97,7 +99,7 @@ public sealed class PasteSpecialViewModel : DialogViewModel<bool>, IPasteSpecial
 
     private void Apply()
     {
-        var timeMs = UseMousePosition ? _state.LastPointerTimeMs : _state.CurrentTimeMs;
+        var timeMs = UseMousePosition ? _view.LastPointerTimeMs : _state.CurrentTimeMs;
         _logger.Info(AppLogCategory.Editing,
             $"Paste Special applied: mode={Mode}, useMouse={UseMousePosition}, timeMs={timeMs:0.###}.");
         _editing.PasteSpecial(timeMs, _transport.GridDivisor, Mode);

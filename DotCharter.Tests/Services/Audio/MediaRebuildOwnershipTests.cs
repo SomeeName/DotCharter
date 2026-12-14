@@ -10,7 +10,7 @@ namespace DotCharter.Tests.Services.Audio;
 /// <summary>
 ///     Orderings around a real engine rebuild on the Null device: a stem clear, a borrowed
 ///     take's hand-back and a superseded free each land between the teardown and the replay
-///     (the service's <c>RebuildReplayHook</c> / <c>StemSetOpenedHook</c> observers), so the
+///     (the service's <c>RebuildReplayHook</c> / <c>StemPlayer.OpenedHook</c> observers), so the
 ///     service's own replay decides what comes back. Two facts guard rows found already
 ///     holding (they pass without this batch): the plain rebuild and the free during an open.
 /// </summary>
@@ -73,7 +73,7 @@ public sealed class MediaRebuildOwnershipTests : IDisposable
         await _audio.LoadStemsAsync([new StemLoadRequest("drums", Write("drums.wav"))]);
         // The replay's opens finished: after its own clear check, before the set publishes.
         var cleared = false;
-        _audio.StemSetOpenedHook = () =>
+        _audio.StemPlayer.OpenedHook = () =>
         {
             if (cleared) return;
             cleared = true;
@@ -81,7 +81,7 @@ public sealed class MediaRebuildOwnershipTests : IDisposable
         };
 
         Rebuild();
-        _audio.StemSetOpenedHook = null;
+        _audio.StemPlayer.OpenedHook = null;
 
         Assert.True(cleared, "the replay never opened the stem set");
         Assert.False(_audio.HasStems);
@@ -119,7 +119,7 @@ public sealed class MediaRebuildOwnershipTests : IDisposable
         var song = Request(Write("song-b.wav"), false, out _);
         Swap(song, null, CancellationToken.None);
         await _audio.LoadStemsAsync([new StemLoadRequest("drums", Write("drums.wav"))]);
-        _audio.FreeAudioFor(free);
+        _audio.Media.FreeFor(free);
 
         Assert.Equal(song.Identity, _audio.CurrentAudioPath);
         Assert.True(_audio.OwnsMedia(song.Identity!, song.Generation));
@@ -135,7 +135,7 @@ public sealed class MediaRebuildOwnershipTests : IDisposable
         Swap(song, null, CancellationToken.None);
         await _audio.LoadStemsAsync([new StemLoadRequest("drums", Write("drums.wav"))]);
 
-        _audio.FreeMasterAudioFor(free);
+        _audio.Media.FreeMasterFor(free);
 
         Assert.Equal(song.Identity, _audio.CurrentAudioPath);
         Assert.True(_audio.OwnsMedia(song.Identity!, song.Generation));
@@ -175,10 +175,10 @@ public sealed class MediaRebuildOwnershipTests : IDisposable
     }
 
     private MediaLoadRequest Request(string? identity, bool temporary, out MediaLoadRequest previous) =>
-        _audio.RequestMediaLoad(identity, temporary, out previous);
+        _audio.Media.RequestMediaLoad(identity, temporary, out previous);
 
     private void Swap(MediaLoadRequest request, MediaLoadRequest? previous, CancellationToken cancellation, Action? beforeOpen = null) =>
-        _audio.SwapMasterSource(request.Identity!, request, engine =>
+        _audio.Media.SwapMasterSource(request.Identity!, request, engine =>
         {
             beforeOpen?.Invoke();
             return engine.OpenMemory(_wave, "wav");

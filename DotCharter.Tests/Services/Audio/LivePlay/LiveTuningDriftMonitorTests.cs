@@ -123,6 +123,42 @@ public sealed class LiveTuningDriftMonitorTests
         Assert.Empty(hints);
     }
 
+    [Fact]
+    public void Poll_reads_the_capture_tap_on_the_check_cadence_and_answers_the_hint()
+    {
+        var monitor = new LiveTuningDriftMonitor(Strings, new FakeAppLogger());
+        var flatHz = 110.0 * Math.Pow(2, -15.0 / 1200.0);
+        var capture = new FakeAudioPlaybackService { InputCaptureWindow = new float[SampleRate] };
+        FillSine(capture.InputCaptureWindow, flatHz);
+
+        var hints = new List<string>();
+        for (var i = 0; i < 24; i++)
+        {
+            var dueMs = i * LiveTuningDriftMonitor.DriftCheckIntervalMs;
+            if (monitor.Poll(dueMs, SampleRate, capture) is { } hint) hints.Add(hint);
+            // Between checks nothing is due, so nothing is read or answered.
+            Assert.Null(monitor.Poll(dueMs + 1, SampleRate, capture));
+        }
+
+        Assert.Equal([Strings["LivePlay_TuningDrift_Flat"]], hints);
+    }
+
+    [Fact]
+    public void Poll_answers_nothing_when_the_tap_cannot_fill_the_window()
+    {
+        var monitor = new LiveTuningDriftMonitor(Strings, new FakeAppLogger());
+        var flat = new float[SampleRate];
+        FillSine(flat, 110.0 * Math.Pow(2, -15.0 / 1200.0));
+        var capture = new FakeAudioPlaybackService { InputCaptureWindow = flat };
+        Assert.Null(monitor.Poll(0, SampleRate, capture)); // one full window: not yet evidence enough
+
+        // From now on the tap delivers only a few samples. The window still holds
+        // the last full read, so judging it anyway would raise the flat hint.
+        capture.InputCaptureWindow = flat[..16];
+        for (var i = 1; i < 24; i++)
+            Assert.Null(monitor.Poll(i * LiveTuningDriftMonitor.DriftCheckIntervalMs, SampleRate, capture));
+    }
+
     /// <summary>Runs <paramref name="checks" /> due checks of a steady sine and
     /// returns every hint the monitor answered with, in order.</summary>
     private static List<string> Play(LiveTuningDriftMonitor monitor, double frequencyHz, int checks, double startMs = 0)

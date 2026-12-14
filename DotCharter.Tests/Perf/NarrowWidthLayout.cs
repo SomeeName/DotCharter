@@ -4,14 +4,13 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace DotCharter.Tests.Perf;
 
 /// <summary>
-///     Shared by the narrow-width layout cases (#130, #134): the UI sweep's seeded song, a settle
-///     loop, edge geometry in a common ancestor's space, and the optional PNG capture.
+///     Shared by the narrow-width layout cases (#130, #134): the UI sweep's seeded song,
+///     edge geometry in a common ancestor's space, and the optional PNG capture.
 /// </summary>
 internal static class NarrowWidthLayout
 {
@@ -76,18 +75,6 @@ internal static class NarrowWidthLayout
         }
 
         return window;
-    }
-
-    public static void Settle(Window window)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        }
-
-        Dispatcher.UIThread.RunJobs();
     }
 
     /// <summary>The control's horizontal extent in <paramref name="space" />'s coordinates.</summary>

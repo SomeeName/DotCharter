@@ -8,6 +8,7 @@ using DotCharter.Services.Import.GuitarPro;
 using DotCharter.Tests.Presentation.Dialogs;
 using DotCharter.Services.Parsing.GuitarPro;
 using DotCharter.Tone.Infrastructure.Storage;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Import.GuitarPro;
 
@@ -54,15 +55,15 @@ public sealed class GpImportCharterTests : IDisposable
     private async Task<ChartProject> ImportProjectAsync(string charter)
     {
         var edit = new ChartEditHarness();
-        var project = new ChartProject { Bpm = 120, Chart = { SongName = "Fixture", Artist = "DotCharter", Charter = charter } };
+        var project = new ChartProject { Bpm = 120, Chart = { SongName = "Fixture", Artist = "", Charter = charter } };
         edit.State.ActiveProject = project;
-        var (maintenance, _) = UndoStepProxy.Create<IChartMaintenanceService>();
+        var (maintenance, _) = UndoStepProxy.Create<ITestMaintenance>();
         var applier = new GpImportApplier(edit.State, edit.Editor, edit.Transport, new FakeConfigurationService(), maintenance,
-            new FakeAppLogger(), FakeLocalization.English());
+            new FakeAppLogger(), FakeLocalization.English(), FixedChordNamingPolicy.Default);
         var path = WriteGpFileWithTabber();
         var vm = new GpImportViewModel(applier, new FakeFileStorageService(), new FakeConfigurationService(), edit.State,
             new FakeAppLogger(), FakeLocalization.English());
-        vm.Configure(new GpImportRequest(path, new GpImporter().GetAvailableTracks(path)));
+        vm.Configure(new GpImportRequest(path, new GpImporter(TestChordNaming.Policy).GetAvailableTracks(path)));
         await ((IAsyncRelayCommand)vm.ImportCommand).ExecuteAsync(null);
         Assert.True(ChartEditHarness.Answer(vm.Result));
         Assert.Equal("Fixture Artist", project.Chart.Artist);

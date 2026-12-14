@@ -12,16 +12,20 @@ namespace DotCharter.Tests.Infrastructure;
 ///     (<see cref="RocksmithKeys" />, #774), and so do the tests — through the same
 ///     <see cref="RocksmithKeysConfig" />, never through a file the test writes.
 ///     <para>
-///         The process default is the owner's REAL keys when there are some
-///         (<see cref="KeyFileVariable" />, else the product's own appconfig.json,
-///         else a not-yet-migrated <c>rocksmith-keys.txt</c> beside it — all READ
-///         only), so the corpus tests can open stock packages; otherwise the
+///         The process default is the owner's REAL keys when
+///         <see cref="KeyFileVariable" /> names a file holding them (READ only),
+///         so the corpus tests can open stock packages; otherwise the
 ///         SYNTHETIC keys, so every encrypt/decrypt round trip runs on a public
 ///         checkout. A test
 ///         that needs the real keys calls <see cref="RequireRealKeys" /> and skips
 ///         without them. The real keys are recognised by their SHA-256 alone
 ///         (<see cref="RealKeySha256" />); <c>RocksmithKeyLeakLintTests</c>
 ///         keeps the keys themselves out of the tree.
+///     </para>
+///     <para>
+///         The user's own appconfig.json is NOT read: the test process never
+///         touches the real config folder. Copy it somewhere else and name the copy
+///         in <see cref="KeyFileVariable" />; a path inside the real folder is refused.
 ///     </para>
 /// </summary>
 internal static class TestRocksmithKeys
@@ -49,7 +53,12 @@ internal static class TestRocksmithKeys
     /// <summary>Points the whole test process at its keys before any test runs. Pinned:
     /// an <c>App</c> built in this process does not repoint it at a config.</summary>
     [ModuleInitializer]
-    internal static void Install() => RocksmithKeys.UseProcessKeys(RealKeys() ?? Config(SyntheticToc, SyntheticSngPc, SyntheticSngMac));
+    internal static void Install()
+    {
+        // Module initializers run before Main, in no set order: isolate first.
+        TestProcessIsolation.Apply();
+        RocksmithKeys.UseProcessKeys(RealKeys() ?? Config(SyntheticToc, SyntheticSngPc, SyntheticSngMac));
+    }
 
     /// <summary>Whether the keys in use are the real ones.</summary>
     public static bool HasRealKeys => RocksmithKeys.Current is { } keys && IsReal(keys.TocKey, 0) && IsReal(keys.SngPcKey, 1);
@@ -57,8 +66,8 @@ internal static class TestRocksmithKeys
     /// <summary>SKIPS the calling test unless the real keys are loaded (owner-only).</summary>
     public static void RequireRealKeys() =>
         Assert.SkipUnless(HasRealKeys,
-            "The real Rocksmith keys are not on this machine: put them in appconfig.json's RocksmithKeys " +
-            $"or set {KeyFileVariable} (see docs/agents/services/parsing-psarc.md).");
+            $"The real Rocksmith keys are not loaded: set {KeyFileVariable} to a copy of appconfig.json " +
+            "kept outside the user's config folder (see docs/agents/services/parsing-psarc.md).");
 
     /// <summary>The synthetic keys for the calling async flow.</summary>
     public static IDisposable UseSynthetic() => UseKeys(SyntheticToc, SyntheticSngPc, SyntheticSngMac);
@@ -93,24 +102,14 @@ internal static class TestRocksmithKeys
     private static bool IsReal(byte[]? key, int index) =>
         key != null && Convert.ToHexStringLower(SHA256.HashData(key)) == RealKeySha256[index];
 
-    /// <summary>The owner's keys, READ only: the env var's file, else the product's
-    /// appconfig.json, else an old key file beside it. Null when none has a key.</summary>
+    /// <summary>The owner's keys from the env var's file, READ only; null when it is
+    /// unset, missing or holds no key. A file in the user's real folder throws.</summary>
     private static RocksmithKeysConfig? RealKeys()
     {
-        var folder = Path.Combine(UserDataFolders.RoamingAppData, "DotCharter");
-        string?[] candidates =
-        [
-            Environment.GetEnvironmentVariable(KeyFileVariable),
-            Path.Combine(folder, "appconfig.json"),
-            Path.Combine(folder, LegacyRocksmithKeyFile.FileName)
-        ];
-        foreach (var path in candidates)
-        {
-            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) continue;
-            if (TryRead(path) is { } keys && keys.HasAnyValue()) return keys;
-        }
-
-        return null;
+        var path = Environment.GetEnvironmentVariable(KeyFileVariable);
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        UserDataFolders.GuardAgainstRealFolders(path);
+        return File.Exists(path) && TryRead(path) is { } keys && keys.HasAnyValue() ? keys : null;
     }
 
     private static RocksmithKeysConfig? TryRead(string path)

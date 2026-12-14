@@ -3,20 +3,19 @@ using DotCharter.Services.Editing.Fixing;
 namespace DotCharter.Tests.Services.Editing;
 
 /// <summary>
-///     Auto-Fix declares the tones the chart's own tone changes already name.
+///     Auto-Fix ticks the tones the chart's own tone changes already name.
 ///     <para>
-///         D01 ("tone change to 'X' is not declared on this arrangement") was
+///         D01 ("tone change to 'X' names a tone this arrangement does not use") was
 ///         raised by validation and actionable by nothing: Auto-Fix had ten
 ///         fixers and none of them touched tones. Placing a tone change is the
 ///         natural way to author tones, so a charter ends up with changes to
-///         "Clean" and "Overdrive", four empty slots, and six identical errors
-///         stating a fact rather than a remedy — the owner read it as the app
-///         inventing a concept ("tf are tone slots a to d").
+///         "Clean" and "Overdrive" and identical errors stating a fact rather
+///         than a remedy.
 ///     </para>
 ///     <para>
-///         The slots are real Rocksmith 2014: a base tone plus four switchable
-///         ones, and the game cannot switch to a tone the arrangement does not
-///         declare.
+///         The game cannot switch to a tone the arrangement does not use. Auto-Fix
+///         ticks the tone; export then gives it a slot (the slot planner), so
+///         nothing here writes Base or A to D any more.
 ///     </para>
 /// </summary>
 public sealed class ToneSlotAutoFixTests
@@ -39,26 +38,27 @@ public sealed class ToneSlotAutoFixTests
     private static ArrangementFixResult Fix(Arrangement arr)
     {
         var result = new ArrangementFixResult();
-        new ArrangementAutoFixService().Fix(arr, result);
+        new ArrangementAutoFixService(TestChordNaming.Policy).Fix(arr, result);
         return result;
     }
 
-    /// <summary>The reported case: two named changes, four empty slots.</summary>
+    /// <summary>The reported case: two named changes, nothing ticked.</summary>
     [Fact]
-    public void TheTonesAChangeNamesAreDeclaredInFreeSlots()
+    public void TheTonesAChangeNamesAreTicked_AndNoSlotIsWritten()
     {
         var arr = WithChanges("Clean", "Overdrive");
 
         Fix(arr);
 
-        Assert.Equal("Clean", arr.ToneA);
-        Assert.Equal("Overdrive", arr.ToneB);
+        Assert.Equal(["Clean", "Overdrive"], arr.ToneNames);
+        Assert.Equal("", arr.ToneA);
+        Assert.Equal("", arr.ToneB);
     }
 
-    /// <summary>Slot A is the tone the song reaches FIRST, not the first one the
-    /// collection happens to hold.</summary>
+    /// <summary>The ticks follow the song: the tone it reaches FIRST is ticked first,
+    /// not the first one the collection happens to hold.</summary>
     [Fact]
-    public void SlotsFollowFirstUseOrderNotCollectionOrder()
+    public void TicksFollowFirstUseOrderNotCollectionOrder()
     {
         var arr = new Arrangement { Name = "Lead" };
         arr.Levels.Add(new ChartLevel());
@@ -67,26 +67,26 @@ public sealed class ToneSlotAutoFixTests
 
         Fix(arr);
 
-        Assert.Equal("Early", arr.ToneA);
-        Assert.Equal("Late", arr.ToneB);
+        Assert.Equal(["Early", "Late"], arr.ToneNames);
+        Assert.Equal(["Early", "Late"], ToneSlotPlanner.Plan(arr).Slots);
     }
 
     [Fact]
-    public void ARepeatedToneTakesOneSlot()
+    public void ARepeatedToneIsTickedOnce()
     {
         var arr = WithChanges("Clean", "Overdrive", "Clean", "Overdrive");
 
         Assert.Equal(2, Fix(arr).Changes["tonesDeclared"]);
-        Assert.Equal("", arr.ToneC);
+        Assert.Equal(["Clean", "Overdrive"], arr.ToneNames);
     }
 
     /// <summary>
-    ///     A declared tone is an authoring decision and may own a body in the
-    ///     Tone Designer, so overwriting one to silence an error would trade a
-    ///     visible problem for an inaudible one.
+    ///     An old slot entry is an authoring decision and may own a body in the
+    ///     Tone Designer, so ticking must never overwrite or drop one: it is ticked
+    ///     too and keeps its place ahead of the new tone.
     /// </summary>
     [Fact]
-    public void AnOccupiedSlotIsNeverOverwritten()
+    public void AnOldSlotIsNeverOverwritten_ItIsTickedAndKeepsItsPlace()
     {
         var arr = WithChanges("Clean");
         arr.ToneA = "Acoustic";
@@ -94,33 +94,34 @@ public sealed class ToneSlotAutoFixTests
         Fix(arr);
 
         Assert.Equal("Acoustic", arr.ToneA);
-        Assert.Equal("Clean", arr.ToneB);
+        Assert.Equal(["Acoustic", "Clean"], arr.ToneNames);
+        Assert.Equal(["Acoustic", "Clean"], ToneSlotPlanner.Plan(arr).Slots);
     }
 
     [Fact]
-    public void AToneAlreadyDeclaredAnywhereIsLeftAlone()
+    public void AToneAlreadyTickedIsLeftAlone()
     {
         var arr = WithChanges("Clean");
-        arr.ToneBase = "Clean";
+        arr.ToneNames.Add("Clean");
 
         Assert.Equal(0, Fix(arr).Changes.GetValueOrDefault("tonesDeclared")); // Add() drops zeroes
+        Assert.Equal(["Clean"], arr.ToneNames);
         Assert.Equal("", arr.ToneA);
     }
 
-    /// <summary>Four slots is the format's limit, not a bug — the fifth distinct
-    /// tone keeps its issue, because only the charter can decide what to merge.</summary>
+    /// <summary>Four slots are no longer a limit on ticking: the fifth distinct tone is
+    /// ticked too and the planner gives it slot E. Whether the game switches to it
+    /// without the mod is the D111 note's business, not D01's.</summary>
     [Fact]
-    public void PastFourDistinctTonesTheRestAreLeftFlagged()
+    public void PastFourDistinctTonesTheRestAreTickedToo()
     {
         var arr = WithChanges("One", "Two", "Three", "Four", "Five");
 
-        Assert.Equal(4, Fix(arr).Changes["tonesDeclared"]);
-        Assert.Equal("Four", arr.ToneD);
+        Assert.Equal(5, Fix(arr).Changes["tonesDeclared"]);
+        Assert.Equal(["One", "Two", "Three", "Four", "Five"], ToneSlotPlanner.Plan(arr).Slots);
 
         var issues = new ArrangementValidationService(new FakeAppLogger()).Validate(arr, Beats());
-        var remaining = issues.Where(i => i.Type == ArrangementIssueType.ToneChangeWithoutMatchingTone).ToList();
-        Assert.Single(remaining);
-        Assert.Contains("Five", Assert.Single(remaining).Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(issues, i => i.Type == ArrangementIssueType.ToneChangeWithoutMatchingTone);
     }
 
     [Fact]
@@ -129,7 +130,7 @@ public sealed class ToneSlotAutoFixTests
         var arr = WithChanges("");
 
         Assert.Equal(0, Fix(arr).Changes.GetValueOrDefault("tonesDeclared")); // Add() drops zeroes
-        Assert.Equal("", arr.ToneA);
+        Assert.Empty(arr.ToneNames);
     }
 
     /// <summary>Auto-Fix clears the errors it was offered for — the whole point.</summary>
@@ -165,10 +166,10 @@ public sealed class ToneSlotAutoFixTests
         Assert.Contains("Auto-fix", issue.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>With every slot taken the remedy is different, and so is the
-    /// sentence: Auto-Fix cannot help, and the charter must reuse or free one.</summary>
+    /// <summary>Full A to D slots no longer change the remedy: ticking has no four-slot
+    /// limit, so the message still offers Auto-fix and never asks to reuse a slot.</summary>
     [Fact]
-    public void TheMessageChangesWhenNoSlotIsFree()
+    public void TheMessageStillOffersAutoFixWhenTheOldSlotsAreFull()
     {
         var arr = WithChanges("Fifth");
         arr.ToneA = "One";
@@ -179,9 +180,9 @@ public sealed class ToneSlotAutoFixTests
         var issue = new ArrangementValidationService(new FakeAppLogger()).Validate(arr, Beats())
             .First(i => i.Type == ArrangementIssueType.ToneChangeWithoutMatchingTone);
 
-        Assert.DoesNotContain("Auto-fix", issue.Message, StringComparison.Ordinal);
-        Assert.Contains("reuse", issue.Message, StringComparison.Ordinal);
-        Assert.Contains("One", issue.Message, StringComparison.Ordinal);
+        Assert.Contains("Auto-fix", issue.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("reuse", issue.Message, StringComparison.Ordinal);
+        Assert.Contains("Fifth", issue.Message, StringComparison.Ordinal);
     }
 
     private static List<BeatMarker> Beats()

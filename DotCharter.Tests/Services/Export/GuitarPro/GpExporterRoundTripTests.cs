@@ -98,7 +98,7 @@ public sealed class GpExporterRoundTripTests
         try
         {
             File.WriteAllBytes(path, bytes);
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             var track = Assert.Single(tracks);
             return importer.ImportTracksWithMetadata(path, [track.Id]);

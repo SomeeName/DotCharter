@@ -52,6 +52,18 @@ internal static class HandAbandonment
     // re-plants on a long 2 -> 4 bass figure) loses 0.9 pp instead of 1.5.
     internal const int BassStayScan = 24;
 
+    // Bass: the new position must hold the notes the hand lands on. The first
+    // BassLandingNotes struck positions from here, this one included, must all
+    // play within BassStayReach of the new root, or the hand does not re-plant:
+    // a run that climbs 5 7 9 11 13 is not a position at 7, and the walk moves
+    // when a note leaves the box. On the chart-style floor fixture (bass
+    // FHP of 1,152): off 1,003; 2 notes 1,005 (but a climb still re-plants on
+    // its second note); 3 notes 1,004; 4 notes 1,001; the whole look-ahead 979.
+    internal const int BassLandingNotes = 3;
+
+    // The frets a bass hand position spans (see LandingRoot).
+    internal const int BassBoxWidth = 4;
+
     /// <summary>
     ///     The fret to re-plant on at struck position <paramref name="ordinal" />,
     ///     or null to hold <paramref name="currentFret" />. The fret is the lowest
@@ -62,7 +74,8 @@ internal static class HandAbandonment
     ///     On bass it also holds when this position does not play that lowest fret
     ///     itself — the charters move one note later, onto the note the index
     ///     finger takes (+0.4 pp holdout, ±0 train, fewer anchor changes) — and
-    ///     when <see cref="StaysWithinReach" />.
+    ///     when <see cref="StaysWithinReach" />, and when the notes it would land on
+    ///     do not stay within reach of the new root (<see cref="BassLandingNotes" />).
     /// </summary>
     public static int? Root(IStruckSounds struck, int ordinal, int currentFret, bool bass, int minFret, int maxFret)
     {
@@ -70,15 +83,40 @@ internal static class HandAbandonment
         if (ordinal < 0 || ordinal + hold > struck.Count) return null;
 
         var min = int.MaxValue;
+        var landingHigh = int.MinValue;
         for (var i = ordinal; i < ordinal + hold; i++)
         {
             var low = struck.MinFretAt(i);
             if (low <= currentFret) return null;
             if (low < min) min = low;
+            if (i < ordinal + BassLandingNotes) landingHigh = Math.Max(landingHigh, struck.MaxFretAt(i));
         }
 
-        if (bass && (struck.MinFretAt(ordinal) != min || StaysWithinReach(struck, ordinal, currentFret))) return null;
+        var landsOutOfReach = landingHigh > min + BassStayReach;
+        if (bass && (struck.MinFretAt(ordinal) != min || landsOutOfReach || StaysWithinReach(struck, ordinal, currentFret))) return null;
         return Math.Clamp(min, minFret, maxFret);
+    }
+
+    /// <summary>
+    ///     Bass: the fret to plant on for the note at <paramref name="ordinal" />
+    ///     when the walk would plant on <paramref name="plant" /> but the next
+    ///     <see cref="BassHold" /> notes all fit one four-fret box that starts
+    ///     lower. The hand lands once on that box, instead of on the first note
+    ///     and then a fret or two lower for each dip (9 9 8 7 6 7 7 7 is one
+    ///     position at 6, not 7 then 6). Null when no lower box holds them all.
+    /// </summary>
+    public static int? LandingRoot(IStruckSounds struck, int ordinal, int plant)
+    {
+        if (ordinal < 0 || ordinal + BassHold > struck.Count) return null;
+        var low = int.MaxValue;
+        var high = int.MinValue;
+        for (var i = ordinal; i < ordinal + BassHold; i++)
+        {
+            low = Math.Min(low, struck.MinFretAt(i));
+            high = Math.Max(high, struck.MaxFretAt(i));
+        }
+
+        return low < plant && high - low + 1 <= BassBoxWidth ? low : null;
     }
 
     /// <summary>

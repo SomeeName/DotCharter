@@ -65,7 +65,7 @@ public sealed class StemPersistenceTests
         (Task)typeof(StemSeparationViewModel).GetMethod("RegisterAndPersistStemsAsync",
             BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(vm,
             [project, new StemTrack[] { new() { Name = "guitar", Path = Path.Combine(Path.GetTempPath(), "new.wav") } },
-                Path.GetTempPath(), projectPath, 0, CancellationToken.None])!;
+                Path.GetTempPath(), projectPath, 0, CancellationToken.None, null])!;
 
     private sealed class RecordingSession : IProjectSessionService
     {

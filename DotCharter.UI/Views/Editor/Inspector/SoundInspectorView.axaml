@@ -43,7 +43,7 @@
         Not a TabControl: every card is IsVisible-gated, stays in the logical tree, and is prewarmed
         through IPrewarmableSurfaces (the x:Names in SectionBodyNames are looked up by string).
     -->
-    <Grid x:Name="SoundTabGrid" RowDefinitions="Auto,Auto,*,Auto,Auto">
+    <Grid x:Name="SoundTabGrid" RowDefinitions="Auto,*,Auto">
         <!-- ── the section strip: captions only, the selection's summary at its end ── -->
         <Border x:Name="NoteSectionStrip" Grid.Row="0" Padding="8,2" IsEnabled="{Binding Staged.Footer.IsIdle}"
                 Background="{DynamicResource FireSurfaceChrome}"
@@ -167,11 +167,11 @@
             </Grid>
         </Border>
 
-        <!-- The footer and the strip over it come BEFORE the banner and the cards in the markup, though they are
-             drawn under them: the Tab order is the section strip, the queue's arrows, the "Apply to" ladder (as
+        <!-- The footer and the body (the strip over it, the banner, the cards) come in this order in the markup, the
+             footer drawn under the body: the Tab order is the section strip, the queue's arrows, the "Apply to" ladder (as
              before design D) and its preview, then the card. -->
         <!-- ── the pinned footer: queue navigation, then the "Apply to" ladder ── -->
-        <Border x:Name="NoteFooter" Grid.Row="4" Padding="8,3" IsVisible="{Binding Staged.Footer.IsIdle}"
+        <Border x:Name="NoteFooter" Grid.Row="2" Padding="8,3" IsVisible="{Binding Staged.Footer.IsIdle}"
                 Background="{DynamicResource FireSurfaceFooter}"
                 BorderBrush="{DynamicResource FireBorder}" BorderThickness="0,1,0,0">
             <ctl:FooterRail x:Name="NoteFooterRail" Spacing="{StaticResource SpaceSm}">
@@ -330,7 +330,7 @@
 
         <!-- ── the footer asking (design D's confirmation bar, in the footer's place): the review sentence with
              Confirm / Cancel, or the leave guard's Stay / Discard / Apply. The pages take no input meanwhile. ── -->
-        <Border x:Name="NoteFooterAsk" Grid.Row="4" Padding="8,3" IsVisible="{Binding Staged.Footer.IsAsking}"
+        <Border x:Name="NoteFooterAsk" Grid.Row="2" Padding="8,3" IsVisible="{Binding Staged.Footer.IsAsking}"
                 Background="{DynamicResource FireSurfaceFooter}"
                 BorderBrush="{DynamicResource FireAccent}" BorderThickness="0,1,0,0">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource SpaceSm}">
@@ -366,177 +366,186 @@
         <!-- ── pinned over the footer, outside the card scroller: a staged draft held on another sound, then what
              the "Apply to" ladder is about to reach (the #485 preview, its own arrows stepping the playhead between
              the marks) and the refused reshape hint, only where the ladder is (Sections.ShowApplyBar). ── -->
-        <StackPanel x:Name="NoteStrips" Grid.Row="3">
-            <!-- ── a staged draft left on another sound (a timeline click, a level switch): named, one click back
-                 to it (through the leave guard). Only while one is held. ── -->
-            <Border x:Name="NoteDraftsElsewhere" Padding="8,2" IsVisible="{Binding Staged.Footer.ShowsElsewhere}"
-                    Background="{DynamicResource FireSurfaceChrome}"
-                    BorderBrush="{DynamicResource FireBorder}" BorderThickness="0,1,0,0">
-                <Button x:Name="NoteDraftsElsewhereButton" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
-                        HorizontalAlignment="Left" IsEnabled="{Binding Staged.Footer.IsIdle}"
-                        Command="{Binding Staged.Footer.JumpToDraftCommand}"
-                        AutomationProperties.Name="{Binding Staged.Footer.ElsewhereText}"
-                        ToolTip.Tip="{localization:Loc Inspector_Staged_ElsewhereTip}">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceXs}">
-                        <PathIcon Data="{DynamicResource IconChevronLeft}" Width="8" Height="8" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding Staged.Footer.ElsewhereText}" TextTrimming="CharacterEllipsis"
-                                   FontSize="{StaticResource FireSizeXs}" VerticalAlignment="Center" />
+        <!-- The strips, the banner and the cards share ONE body between the section strip and the footer (#1190): the
+             strips dock at its foot and get their height first, the cards take what is left. In a short pane the strips
+             scroll inside that body; they never push the footer under the pane's bottom edge, where only the tops of
+             its row showed under the strip. -->
+        <DockPanel x:Name="NoteBody" Grid.Row="1">
+            <ScrollViewer x:Name="NoteStripsScroll" DockPanel.Dock="Bottom"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="NoteStrips">
+                    <!-- ── a staged draft left on another sound (a timeline click, a level switch): named, one click back
+                         to it (through the leave guard). Only while one is held. ── -->
+                    <Border x:Name="NoteDraftsElsewhere" Padding="8,2" IsVisible="{Binding Staged.Footer.ShowsElsewhere}"
+                            Background="{DynamicResource FireSurfaceChrome}"
+                            BorderBrush="{DynamicResource FireBorder}" BorderThickness="0,1,0,0">
+                        <Button x:Name="NoteDraftsElsewhereButton" Theme="{StaticResource ColumnFlowButton}" Classes="ColumnFlowButton"
+                                HorizontalAlignment="Left" IsEnabled="{Binding Staged.Footer.IsIdle}"
+                                Command="{Binding Staged.Footer.JumpToDraftCommand}"
+                                AutomationProperties.Name="{Binding Staged.Footer.ElsewhereText}"
+                                ToolTip.Tip="{localization:Loc Inspector_Staged_ElsewhereTip}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceXs}">
+                                <PathIcon Data="{DynamicResource IconChevronLeft}" Width="8" Height="8" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Staged.Footer.ElsewhereText}" TextTrimming="CharacterEllipsis"
+                                           FontSize="{StaticResource FireSizeXs}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Border>
+                    <StackPanel x:Name="NoteApplyStrip" IsVisible="{Binding Sections.ShowApplyBar}">
+                        <Border x:Name="NoteApplyPreviewStrip" Padding="8,2" IsVisible="{Binding ChordTemplateEditor.Preview.IsActive}"
+                                Background="{DynamicResource FireSurfaceChrome}"
+                                BorderBrush="{DynamicResource FireBorder}" BorderThickness="0,1,0,0">
+                            <Grid x:Name="SoundApplyPreview" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource SpaceXs}"
+                                  DataContext="{Binding ChordTemplateEditor.Preview}" x:DataType="panelVms:ChordApplyPreview">
+                                <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="{Binding Summary}" TextWrapping="Wrap"
+                                           FontSize="{StaticResource FireSizeNano}" Foreground="{DynamicResource FireTextSecondary}" />
+                                <Button x:Name="NoteApplyPreviewPrevious" Grid.Column="1" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact"
+                                        Command="{Binding PreviousTargetCommand}" IsEnabled="{Binding CanStep}"
+                                        ToolTip.Tip="{localization:Loc ChordTemplate_Preview_Previous}"
+                                        AutomationProperties.Name="{localization:Loc ChordTemplate_Preview_Previous}">
+                                    <PathIcon Data="{DynamicResource IconChevronLeft}" Width="9" Height="9" />
+                                </Button>
+                                <Button x:Name="NoteApplyPreviewNext" Grid.Column="2" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact"
+                                        Command="{Binding NextTargetCommand}" IsEnabled="{Binding CanStep}"
+                                        ToolTip.Tip="{localization:Loc ChordTemplate_Preview_Next}"
+                                        AutomationProperties.Name="{localization:Loc ChordTemplate_Preview_Next}">
+                                    <PathIcon Data="{DynamicResource IconChevronRight}" Width="9" Height="9" />
+                                </Button>
+                            </Grid>
+                        </Border>
                     </StackPanel>
-                </Button>
-            </Border>
-            <StackPanel x:Name="NoteApplyStrip" IsVisible="{Binding Sections.ShowApplyBar}">
-                <Border x:Name="NoteApplyPreviewStrip" Padding="8,2" IsVisible="{Binding ChordTemplateEditor.Preview.IsActive}"
-                        Background="{DynamicResource FireSurfaceChrome}"
-                        BorderBrush="{DynamicResource FireBorder}" BorderThickness="0,1,0,0">
-                    <Grid x:Name="SoundApplyPreview" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource SpaceXs}"
-                          DataContext="{Binding ChordTemplateEditor.Preview}" x:DataType="panelVms:ChordApplyPreview">
-                        <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="{Binding Summary}" TextWrapping="Wrap"
-                                   FontSize="{StaticResource FireSizeNano}" Foreground="{DynamicResource FireTextSecondary}" />
-                        <Button x:Name="NoteApplyPreviewPrevious" Grid.Column="1" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact"
-                                Command="{Binding PreviousTargetCommand}" IsEnabled="{Binding CanStep}"
-                                ToolTip.Tip="{localization:Loc ChordTemplate_Preview_Previous}"
-                                AutomationProperties.Name="{localization:Loc ChordTemplate_Preview_Previous}">
-                            <PathIcon Data="{DynamicResource IconChevronLeft}" Width="9" Height="9" />
-                        </Button>
-                        <Button x:Name="NoteApplyPreviewNext" Grid.Column="2" Theme="{StaticResource FireGhostButton}" Classes="FireGhost Row Compact"
-                                Command="{Binding NextTargetCommand}" IsEnabled="{Binding CanStep}"
-                                ToolTip.Tip="{localization:Loc ChordTemplate_Preview_Next}"
-                                AutomationProperties.Name="{localization:Loc ChordTemplate_Preview_Next}">
-                            <PathIcon Data="{DynamicResource IconChevronRight}" Width="9" Height="9" />
-                        </Button>
-                    </Grid>
-                </Border>
-            </StackPanel>
-            <!-- A reshape with nothing selected is refused (it would rewrite every use). Outside the apply strip, which
-                 hides with nothing selected: that is exactly when this shows (the Library page's template card). -->
-            <Border x:Name="NoteReshapeHint" Padding="8,3" IsVisible="{Binding ChordTemplateEditor.Ladder.ShowsReshapeHint}"
-                    Background="{DynamicResource FireSurfaceChrome}"
-                    BorderBrush="{DynamicResource FireBorder}" BorderThickness="0,1,0,0">
-                <TextBlock Text="{localization:Loc ChordTemplate_SelectToReshape}"
-                           Foreground="{DynamicResource FireWarning}"
-                           FontSize="{StaticResource FireSizeNano}" TextWrapping="Wrap" />
-            </Border>
-        </StackPanel>
+                    <!-- A reshape with nothing selected is refused (it would rewrite every use). Outside the apply strip, which
+                         hides with nothing selected: that is exactly when this shows (the Library page's template card). -->
+                    <Border x:Name="NoteReshapeHint" Padding="8,3" IsVisible="{Binding ChordTemplateEditor.Ladder.ShowsReshapeHint}"
+                            Background="{DynamicResource FireSurfaceChrome}"
+                            BorderBrush="{DynamicResource FireBorder}" BorderThickness="0,1,0,0">
+                        <TextBlock Text="{localization:Loc ChordTemplate_SelectToReshape}"
+                                   Foreground="{DynamicResource FireWarning}"
+                                   FontSize="{StaticResource FireSizeNano}" TextWrapping="Wrap" />
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
 
-        <!-- ── the selection is in a linked placement: an edit lands in N places ── -->
-        <linkViews:LinkBannerView x:Name="SoundLinkBanner" Grid.Row="1" Margin="8,4,8,0"
-                                  DataContext="{Binding LinkedMeasures}"
-                                  IsVisible="{Binding IsBannerVisible, FallbackValue=False}" />
+            <!-- ── the selection is in a linked placement: an edit lands in N places ── -->
+            <linkViews:LinkBannerView x:Name="SoundLinkBanner" DockPanel.Dock="Top" Margin="8,4,8,0"
+                                      DataContext="{Binding LinkedMeasures}"
+                                      IsVisible="{Binding IsBannerVisible, FallbackValue=False}" />
 
-        <!-- ── the cards: ONE section at a time ── -->
-        <ctl:ColumnFlowPanel x:Name="NoteCards" Grid.Row="2" Margin="8,6" IsEnabled="{Binding Staged.Footer.IsIdle}">
-            <!-- Task (#751 P5): what needs work next, the export readiness, and where the playhead is. The page titles are
-                 D's short ones, so at the Tiny tier the page buttons leave the pager row room for the "More below" cue (and
-                 the card its whole height). -->
-            <ctl:ColumnFlowCard x:Name="NoteTaskCard" IsVisible="{Binding Sections.IsTask}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Task_PageTriage}">
-                <local:SoundTaskView x:Name="SoundTaskBody" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteTaskReadinessCard" IsVisible="{Binding Sections.IsTask}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Task_PageReadiness}">
-                <local:SoundTaskReadinessView x:Name="SoundTaskReadinessBody" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteTaskPlayheadCard" IsVisible="{Binding Sections.IsTask}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Task_PagePlayhead}">
-                <local:SoundTaskPlayheadView x:Name="SoundTaskPlayheadBody" />
-            </ctl:ColumnFlowCard>
-            <!-- Library (#751 P5): the searchable template list, the picked grip, its uses, and the template card
-                 (the old browse mode's chord panel fields). -->
-            <ctl:ColumnFlowCard x:Name="NoteLibraryCard" IsVisible="{Binding Sections.IsLibrary}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Library_PageTemplates}">
-                <local:SoundLibraryView x:Name="SoundLibraryBody" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteLibraryGripCard" IsVisible="{Binding Sections.IsLibrary}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Library_Grip}">
-                <local:SoundLibraryGripView x:Name="SoundLibraryGripBody" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteLibraryUsesCard" IsVisible="{Binding Sections.IsLibrary}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Library_PageUses}">
-                <local:SoundLibraryUsesView x:Name="SoundLibraryUsesBody" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteLibraryTemplateCard" IsVisible="{Binding Sections.IsLibrary}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Library_PageTemplate}">
-                <local:SoundLibraryTemplateView x:Name="SoundLibraryTemplateBody" DataContext="{Binding ChordTemplateEditor}" />
-            </ctl:ColumnFlowCard>
-            <!-- Placement (#751 P4): the board, then the position fields and the imported values. -->
-            <ctl:ColumnFlowCard x:Name="NotePlacementBoardCard" IsVisible="{Binding Sections.IsPlacement}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageBoard}">
-                <local:SoundPlacementBoardView x:Name="SoundPlacementBoard" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NotePlacementCard" IsVisible="{Binding Sections.IsPlacement}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PagePosition}">
-                <local:SoundPlacementView x:Name="SoundPlacementCard" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NotePlacementImportCard" IsVisible="{Binding Sections.IsPlacement}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageImport}">
-                <local:SoundPlacementImportView x:Name="SoundPlacementImport" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteShapeCard" IsVisible="{Binding Sections.IsShape}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Shape}">
-                <local:SoundShapeView x:Name="SoundShapeCard" />
-            </ctl:ColumnFlowCard>
-            <!-- Selection (#751 P4): Move now, then the staged values and the summary. -->
-            <ctl:ColumnFlowCard x:Name="NoteSelectionCard" IsVisible="{Binding Sections.IsSelection}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageMove}">
-                <local:SoundBulkCardView x:Name="SoundBulkCard" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteSelectionValuesCard" IsVisible="{Binding Sections.IsSelection}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageValues}">
-                <local:SoundBulkValuesView x:Name="SoundBulkValues" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteSelectionSummaryCard" IsVisible="{Binding Sections.IsSelection}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageSummary}">
-                <local:SoundBulkSummaryView x:Name="SoundBulkSummary" />
-            </ctl:ColumnFlowCard>
-            <!-- Technique (#751 P4): a note's techniques and detail; a chord's string card and whole-chord card (a
-                 mixed selection shows the note cards and the whole-chord card, which offers to edit the chords). -->
-            <ctl:ColumnFlowCard x:Name="NoteTechniqueCard" IsVisible="{Binding Sections.ShowNoteTechnique}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageNotes}">
-                <local:SoundNoteTechniqueView x:Name="SoundNoteTechniqueCard" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteDetailCard" IsVisible="{Binding Sections.ShowNoteTechnique}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageDetail}">
-                <local:SoundNoteDetailView x:Name="SoundNoteDetail" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteChordStringsCard" IsVisible="{Binding Sections.ShowChordStrings}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageStrings}">
-                <local:SoundChordTechniqueView x:Name="SoundChordTechniqueCard" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteChordAllStringsCard" IsVisible="{Binding Sections.ShowChordStrings}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_ChordTechniques}">
-                <local:SoundChordAllStringsView x:Name="SoundChordAllStrings" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteChordWholeCard" IsVisible="{Binding Sections.ShowChordTechnique}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageChord}">
-                <local:SoundChordWholeView x:Name="SoundChordWhole" />
-            </ctl:ColumnFlowCard>
-            <!-- Bends (#751 P5): exactly one sound. The curve, the presets and the scope; every edit stages. -->
-            <ctl:ColumnFlowCard x:Name="NoteBendsCard" IsVisible="{Binding Sections.IsBends}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Bends_Curve}">
-                <local:SoundBendsCurveView x:Name="SoundBendsBody" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteBendsPresetsCard" IsVisible="{Binding Sections.IsBends}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Bends_Presets}">
-                <local:SoundBendsPresetsView x:Name="SoundBendsPresetsBody" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteBendsScopeCard" IsVisible="{Binding Sections.IsBends}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Bends_Scope}">
-                <local:SoundBendsScopeView x:Name="SoundBendsScopeBody" />
-            </ctl:ColumnFlowCard>
-            <!-- Findings (#751 P5): the list, the picked finding, and a review of the selected sounds. -->
-            <ctl:ColumnFlowCard x:Name="NoteFindingsCard" IsVisible="{Binding Sections.IsFindings}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Section_Findings}">
-                <local:SoundFindingsView x:Name="SoundFindingsBody" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteFindingsDetailCard" IsVisible="{Binding Sections.IsFindings}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Findings_PageDetail}">
-                <local:SoundFindingsDetailView x:Name="SoundFindingsDetailBody" />
-            </ctl:ColumnFlowCard>
-            <ctl:ColumnFlowCard x:Name="NoteFindingsReviewCard" IsVisible="{Binding Sections.IsFindings}"
-                                ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Findings_PageReview}">
-                <local:SoundFindingsReviewView x:Name="SoundFindingsReviewBody" />
-            </ctl:ColumnFlowCard>
-        </ctl:ColumnFlowPanel>
+            <!-- ── the cards: ONE section at a time ── -->
+            <ctl:ColumnFlowPanel x:Name="NoteCards" Margin="8,6" IsEnabled="{Binding Staged.Footer.IsIdle}">
+                <!-- Task (#751 P5): what needs work next, the export readiness, and where the playhead is. The page titles are
+                     D's short ones, so at the Tiny tier the page buttons leave the pager row room for the "More below" cue (and
+                     the card its whole height). -->
+                <ctl:ColumnFlowCard x:Name="NoteTaskCard" IsVisible="{Binding Sections.IsTask}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Task_PageTriage}">
+                    <local:SoundTaskView x:Name="SoundTaskBody" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteTaskReadinessCard" IsVisible="{Binding Sections.IsTask}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Task_PageReadiness}">
+                    <local:SoundTaskReadinessView x:Name="SoundTaskReadinessBody" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteTaskPlayheadCard" IsVisible="{Binding Sections.IsTask}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Task_PagePlayhead}">
+                    <local:SoundTaskPlayheadView x:Name="SoundTaskPlayheadBody" />
+                </ctl:ColumnFlowCard>
+                <!-- Library (#751 P5): the searchable template list, the picked grip, its uses, and the template card
+                     (the old browse mode's chord panel fields). -->
+                <ctl:ColumnFlowCard x:Name="NoteLibraryCard" IsVisible="{Binding Sections.IsLibrary}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Library_PageTemplates}">
+                    <local:SoundLibraryView x:Name="SoundLibraryBody" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteLibraryGripCard" IsVisible="{Binding Sections.IsLibrary}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Library_Grip}">
+                    <local:SoundLibraryGripView x:Name="SoundLibraryGripBody" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteLibraryUsesCard" IsVisible="{Binding Sections.IsLibrary}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Library_PageUses}">
+                    <local:SoundLibraryUsesView x:Name="SoundLibraryUsesBody" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteLibraryTemplateCard" IsVisible="{Binding Sections.IsLibrary}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Library_PageTemplate}">
+                    <local:SoundLibraryTemplateView x:Name="SoundLibraryTemplateBody" DataContext="{Binding ChordTemplateEditor}" />
+                </ctl:ColumnFlowCard>
+                <!-- Placement (#751 P4): the board, then the position fields and the imported values. -->
+                <ctl:ColumnFlowCard x:Name="NotePlacementBoardCard" IsVisible="{Binding Sections.IsPlacement}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageBoard}">
+                    <local:SoundPlacementBoardView x:Name="SoundPlacementBoard" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NotePlacementCard" IsVisible="{Binding Sections.IsPlacement}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PagePosition}">
+                    <local:SoundPlacementView x:Name="SoundPlacementCard" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NotePlacementImportCard" IsVisible="{Binding Sections.IsPlacement}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageImport}">
+                    <local:SoundPlacementImportView x:Name="SoundPlacementImport" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteShapeCard" IsVisible="{Binding Sections.IsShape}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Shape}">
+                    <local:SoundShapeView x:Name="SoundShapeCard" />
+                </ctl:ColumnFlowCard>
+                <!-- Selection (#751 P4): Move now, then the staged values and the summary. -->
+                <ctl:ColumnFlowCard x:Name="NoteSelectionCard" IsVisible="{Binding Sections.IsSelection}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageMove}">
+                    <local:SoundBulkCardView x:Name="SoundBulkCard" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteSelectionValuesCard" IsVisible="{Binding Sections.IsSelection}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageValues}">
+                    <local:SoundBulkValuesView x:Name="SoundBulkValues" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteSelectionSummaryCard" IsVisible="{Binding Sections.IsSelection}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageSummary}">
+                    <local:SoundBulkSummaryView x:Name="SoundBulkSummary" />
+                </ctl:ColumnFlowCard>
+                <!-- Technique (#751 P4): a note's techniques and detail; a chord's string card and whole-chord card (a
+                     mixed selection shows the note cards and the whole-chord card, which offers to edit the chords). -->
+                <ctl:ColumnFlowCard x:Name="NoteTechniqueCard" IsVisible="{Binding Sections.ShowNoteTechnique}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageNotes}">
+                    <local:SoundNoteTechniqueView x:Name="SoundNoteTechniqueCard" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteDetailCard" IsVisible="{Binding Sections.ShowNoteTechnique}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageDetail}">
+                    <local:SoundNoteDetailView x:Name="SoundNoteDetail" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteChordStringsCard" IsVisible="{Binding Sections.ShowChordStrings}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageStrings}">
+                    <local:SoundChordTechniqueView x:Name="SoundChordTechniqueCard" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteChordAllStringsCard" IsVisible="{Binding Sections.ShowChordStrings}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_ChordTechniques}">
+                    <local:SoundChordAllStringsView x:Name="SoundChordAllStrings" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteChordWholeCard" IsVisible="{Binding Sections.ShowChordTechnique}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Staged_PageChord}">
+                    <local:SoundChordWholeView x:Name="SoundChordWhole" />
+                </ctl:ColumnFlowCard>
+                <!-- Bends (#751 P5): exactly one sound. The curve, the presets and the scope; every edit stages. -->
+                <ctl:ColumnFlowCard x:Name="NoteBendsCard" IsVisible="{Binding Sections.IsBends}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Bends_Curve}">
+                    <local:SoundBendsCurveView x:Name="SoundBendsBody" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteBendsPresetsCard" IsVisible="{Binding Sections.IsBends}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Bends_Presets}">
+                    <local:SoundBendsPresetsView x:Name="SoundBendsPresetsBody" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteBendsScopeCard" IsVisible="{Binding Sections.IsBends}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Bends_Scope}">
+                    <local:SoundBendsScopeView x:Name="SoundBendsScopeBody" />
+                </ctl:ColumnFlowCard>
+                <!-- Findings (#751 P5): the list, the picked finding, and a review of the selected sounds. -->
+                <ctl:ColumnFlowCard x:Name="NoteFindingsCard" IsVisible="{Binding Sections.IsFindings}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Section_Findings}">
+                    <local:SoundFindingsView x:Name="SoundFindingsBody" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteFindingsDetailCard" IsVisible="{Binding Sections.IsFindings}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Findings_PageDetail}">
+                    <local:SoundFindingsDetailView x:Name="SoundFindingsDetailBody" />
+                </ctl:ColumnFlowCard>
+                <ctl:ColumnFlowCard x:Name="NoteFindingsReviewCard" IsVisible="{Binding Sections.IsFindings}"
+                                    ctl:ColumnFlowPanel.Title="{localization:Loc Inspector_Findings_PageReview}">
+                    <local:SoundFindingsReviewView x:Name="SoundFindingsReviewBody" />
+                </ctl:ColumnFlowCard>
+            </ctl:ColumnFlowPanel>
+        </DockPanel>
 
     </Grid>
 </UserControl>

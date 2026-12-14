@@ -84,7 +84,7 @@ is what eight files and this document's own name call it.
     violet, the layer's selection colour, while the danger tint the grammar
     declared never appeared.
   - **The FEHLER row is `code · message · location`**, three columns wide plus a
-    3 px spine cell. The location is `Core/Utilities/ChartPositionLabel` — the
+    3 px spine cell. The location is `Core/Labels/ChartPositionLabel` — the
     status bar's own `M{bar}.{beat}` joined to `mm:ss.ff` — reached from markup
     through a `MultiBinding` over the issue's `TimeMs` and
     `ProjectState.Beats`, because an `ArrangementIssue` is a Core record that

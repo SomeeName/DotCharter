@@ -18,7 +18,7 @@ public sealed class ExportReadinessViewModelTests
 {
     private static ExportReadinessViewModel Create(ChartEditHarness harness, ILocalizationService localization) =>
         new(harness.State, new CheckpointsViewModelTests.FakeDocumentService(), harness.Transport, harness.Editor,
-            localization, RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>().Proxy,
+            localization, RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>().Proxy,
             new DotCharter.Presentation.Dialogs.DialogsSlot(), new FakeAppLogger(),
             new DotCharter.Services.Editing.Quality.ChartQualityReporter(new DotCharter.Services.Editing.Validation.ArrangementValidationService(new FakeAppLogger())),
             new DotCharter.Tests.Infrastructure.TestUiDispatcher());

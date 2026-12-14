@@ -4,6 +4,7 @@ using DotCharter.Tests.Services.State.Linking;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.Editor.Linking;
 using DotCharter.Tests.Core.Linking;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.Linking;
 
@@ -22,7 +23,7 @@ internal sealed class LinkedMeasuresHarness
         var transport = Transport = new TransportViewModel(new FakeAudioPlaybackService(), links.State, config, localization);
         var tracks = new TrackContextRegistry(links.State, selection);
         Editor = new ChartEditorViewModel(links.State, transport, links.History, selection, new TempoService(new FakeAppLogger()),
-            tracks, localization);
+            tracks, localization, FixedChordNamingPolicy.Default);
         Vm = new LinkedMeasuresViewModel(Editor, links.State, links.History, localization, config);
     }
 

@@ -48,7 +48,25 @@ internal sealed class FakeTonelabSession : ITonelabSession
 
     public bool GameHoldsAudioDevice { get; set; } = true;
 
-    public Task<TonelabResult> SetFrameCapAsync(bool whileHidden, int framesPerSecond, CancellationToken ct = default) => Ok();
+    public List<int> HiddenFrameCaps { get; } = [];
+
+    public Task<TonelabResult> SetFrameCapAsync(bool whileHidden, int framesPerSecond, CancellationToken ct = default)
+    {
+        if (whileHidden) HiddenFrameCaps.Add(framesPerSecond);
+        return Ok();
+    }
+
+    public bool KeepGameRunningOnExit { get; set; }
+
+    public bool RestartingAfterExit { get; set; }
+
+    public bool ToneLoadFailed { get; set; }
+
+    public bool RecoveringToneLoad { get; set; }
+
+    public int LaunchAttempt { get; set; } = 1;
+
+    public int MaxLaunchAttempts { get; set; } = 1;
 
     public int Launches { get; private set; }
 
@@ -57,11 +75,15 @@ internal sealed class FakeTonelabSession : ITonelabSession
     /// <summary>Set once <see cref="LaunchAsync"/> has been entered (and counted), so a test can wait for a launch started on the pool.</summary>
     public ManualResetEventSlim LaunchEntered { get; } = new(false);
 
+    /// <summary>The state a launch brings the game to (null: whatever a probe finds).</summary>
+    public TonelabSessionState? LaunchTo { get; set; }
+
     public Task<TonelabSessionState> LaunchAsync(CancellationToken ct = default)
     {
         Launches++;
         LaunchEntered.Set();
-        return ProbeAsync(ct);
+        if (LaunchTo is { } to) Change(to);
+        return LaunchTo is null ? ProbeAsync(ct) : Task.FromResult(State);
     }
 
     public ExternalInsertStats? AudioStats => null;
@@ -126,14 +148,42 @@ internal sealed class FakeTonelabSession : ITonelabSession
     public ITonelabAudioLease? TryLeaseAudio()
     {
         if (AudioRouted || Lease is { Ended: false }) return null;
-        return Lease = new FakeLease();
+        return Lease = new FakeLease(this, []);
     }
 
-    internal sealed class FakeLease : ITonelabAudioLease
+    /// <summary>Whether <see cref="TakeOverAudioAsync" /> pauses a routed preview (the app's session does); off: the interface's refusal.</summary>
+    public bool PausesPreviews { get; set; }
+
+    public Task<ITonelabAudioLease?> TakeOverAudioAsync(CancellationToken ct = default)
+    {
+        if (!PausesPreviews || Lease is { Ended: false }) return Task.FromResult(TryLeaseAudio());
+        var owners = RouteOwners.ToList();
+        RouteOwners.Clear();
+        return Task.FromResult<ITonelabAudioLease?>(Lease = new FakeLease(this, owners));
+    }
+
+    /// <summary>What <see cref="LastToneLoadAsync" /> answers: the game plays each tone by default.</summary>
+    public TonelabToneLoadState ToneLoad { get; set; } = TonelabToneLoadState.Active;
+
+    public Task<TonelabToneLoadState> LastToneLoadAsync() => Task.FromResult(ToneLoad);
+
+    internal sealed class FakeLease(FakeTonelabSession session, List<object> paused) : ITonelabAudioLease
     {
         public bool Interrupted { get; set; }
 
         public bool Ended { get; private set; }
+
+        /// <summary>The previews this lease paused, and whether they were put back (their route back after the restore).</summary>
+        public IReadOnlyList<object> Paused => paused;
+
+        public int RestoresBeforeResume { get; private set; } = -1;
+
+        public Task ResumeAsync()
+        {
+            RestoresBeforeResume = session.Restores;
+            foreach (var owner in paused) session.RouteOwners.Add(owner);
+            return Task.CompletedTask;
+        }
 
         public void Dispose() => Ended = true;
     }

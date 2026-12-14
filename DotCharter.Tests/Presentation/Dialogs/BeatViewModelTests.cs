@@ -131,7 +131,126 @@ public sealed class BeatViewModelTests
         Assert.False(h.History.CanUndo);
     }
 
+    /// <summary>The fermata hold goes in with the rest of the dialog's edit, as one undo step.</summary>
+    [Fact]
+    public void AFermata_HoldsTheBeat_AsOneUndoStep()
+    {
+        var h = new ChartEditHarness();
+
+        var vm = Open(h, 4);
+        vm.HoldFermata = true;
+        vm.FermataAmount = 2;
+        vm.SaveCommand.Execute(null);
+
+        Assert.True(ChartEditHarness.Answer(vm.Result));
+        Assert.True(h.Project.Beats[4].HasFermata);
+        Assert.Equal(3000.0, h.Project.Beats[5].Time, 6);
+        h.History.Undo();
+        Assert.False(h.Project.Beats[4].HasFermata);
+        Assert.Equal(2500.0, h.Project.Beats[5].Time, 6);
+        Assert.False(h.History.CanUndo);
+    }
+
+    [Fact]
+    public void AFermata_InMs_KeepingLaterBeats_LeavesTheNextBarLine()
+    {
+        var h = new ChartEditHarness();
+
+        var vm = Open(h, 4);
+        vm.HoldFermata = true;
+        vm.FermataInMs = true;
+        vm.FermataAmount = 200;
+        vm.KeepLaterBeatsInPlace = true;
+        vm.SaveCommand.Execute(null);
+
+        Assert.Equal(2700.0, h.Project.Beats[5].Time, 6);
+        Assert.Equal(4000.0, h.Project.Beats[8].Time, 6);
+    }
+
+    [Fact]
+    public void AFermata_ThatDoesNotFit_KeepsTheDialogOpen_AndChangesNothing()
+    {
+        var h = new ChartEditHarness();
+
+        var vm = Open(h, 4);
+        vm.HoldFermata = true;
+        vm.FermataInMs = true;
+        vm.FermataAmount = 1500;
+        vm.KeepLaterBeatsInPlace = true;
+        vm.SaveCommand.Execute(null);
+
+        Assert.False(vm.Result.IsCompleted);
+        Assert.False(h.History.CanUndo);
+        Assert.False(h.Project.Beats[4].HasFermata);
+        Assert.Equal(2500.0, h.Project.Beats[5].Time, 6);
+    }
+
     [Fact]
     public void Conforms_to_its_contract() =>
         Assert.Empty(ContractConformanceTests.Violations(typeof(IBeatScreen), Open(new ChartEditHarness(), 4)));
+
+    [Fact]
+    public void A_tempo_point_opens_with_its_transition_and_can_be_deleted_as_one_undo_step()
+    {
+        var h = new ChartEditHarness();
+        for (var i = 8; i < 16; i++) h.Project.Beats[i].Bpm = 150;
+        var before = h.Project.Beats.Select(b => (b.Time, b.Bpm)).ToList();
+
+        var vm = Open(h, 8);
+        Assert.True(vm.CanDeletePoint);
+        Assert.False(vm.IsProgressive);
+        Assert.False(Open(h, 0).CanDeletePoint);
+        Assert.False(Open(h, 5).CanDeletePoint);
+
+        vm.DeletePointCommand.Execute(null);
+
+        Assert.True(ChartEditHarness.Answer(vm.Result));
+        Assert.All(h.Project.Beats, b => Assert.Equal(120, b.Bpm, 9));
+        h.History.Undo();
+        Assert.Equal(before, h.Project.Beats.Select(b => (b.Time, b.Bpm)).ToList());
+    }
+
+    [Fact]
+    public void Progressive_with_later_beats_kept_glides_and_leaves_the_next_point_in_place()
+    {
+        var h = new ChartEditHarness();
+        for (var i = 8; i < 16; i++) h.Project.Beats[i].Bpm = 150;
+        var nextPoint = h.Project.Beats[8].Time;
+
+        var vm = Open(h, 0);
+        vm.Bpm = 100;
+        vm.IsProgressive = true;
+        vm.KeepLaterBeats = true;
+        vm.SaveCommand.Execute(null);
+
+        Assert.True(ChartEditHarness.Answer(vm.Result));
+        Assert.Equal(nextPoint, h.Project.Beats[8].Time, 6);
+        Assert.Equal(100, h.Project.Beats[0].Bpm, 9);
+        Assert.True(h.Project.Beats[7].Bpm > h.Project.Beats[1].Bpm);
+        Assert.True(Open(h, 0).IsProgressive);
+    }
+
+    [Fact]
+    public void Keep_later_beats_starts_off_and_remembers_the_last_choice_for_the_session()
+    {
+        var h = new ChartEditHarness();
+
+        var first = Open(h, 0);
+        Assert.False(first.KeepLaterBeats);
+        first.KeepLaterBeats = true;
+        first.CancelCommand.Execute(null);
+
+        Assert.True(Open(h, 0).KeepLaterBeats);
+        Assert.False(Open(new ChartEditHarness(), 0).KeepLaterBeats);
+    }
+
+    [Fact]
+    public void An_anchor_after_the_point_is_named_as_holding_the_beats()
+    {
+        var h = new ChartEditHarness();
+        h.Project.Beats[12].IsAnchor = true;
+
+        Assert.Equal("Held by anchor at M4", Open(h, 0).HeldByAnchor);
+        Assert.Equal("", Open(h, 13).HeldByAnchor);
+    }
 }

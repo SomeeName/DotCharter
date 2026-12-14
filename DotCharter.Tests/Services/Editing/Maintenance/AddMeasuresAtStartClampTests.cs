@@ -23,11 +23,11 @@ public sealed class AddMeasuresAtStartClampTests
         var before = h.State.ActiveProject!.Beats.Count;
         var node = h.History.CurrentNodeId;
 
-        h.Maintenance.AddMeasuresAtStart(2);
+        var result = h.Maintenance.AddMeasuresAtStart(2);
 
         Assert.Equal(before, h.State.ActiveProject!.Beats.Count);
         Assert.Equal(node, h.History.CurrentNodeId);
-        Assert.Equal(StatusSeverity.Warning, h.State.MainDisplaySeverity);
+        Assert.Equal(StatusSeverity.Warning, result.Severity);
     }
 
     [Fact]
@@ -36,13 +36,13 @@ public sealed class AddMeasuresAtStartClampTests
         var h = HarnessStartingAt(4500);
         var before = h.State.ActiveProject!.Beats.Count;
 
-        h.Maintenance.AddMeasuresAtStart(3);
+        var result = h.Maintenance.AddMeasuresAtStart(3);
 
         var beats = h.State.ActiveProject!.Beats;
         Assert.Equal(before + 2 * 4, beats.Count);
         Assert.All(beats, b => Assert.True(b.Time >= 0, $"beat at {b.Time} ms is before 0:00"));
         Assert.Equal(500, beats[0].Time, 3);
-        Assert.Equal(StatusSeverity.Warning, h.State.MainDisplaySeverity);
+        Assert.Equal(StatusSeverity.Warning, result.Severity);
     }
 
     [Fact]
@@ -51,10 +51,10 @@ public sealed class AddMeasuresAtStartClampTests
         var h = HarnessStartingAt(4500);
         var before = h.State.ActiveProject!.Beats.Count;
 
-        h.Maintenance.AddMeasuresAtStart(1);
+        var result = h.Maintenance.AddMeasuresAtStart(1);
 
         Assert.Equal(before + 4, h.State.ActiveProject!.Beats.Count);
-        Assert.NotEqual(StatusSeverity.Warning, h.State.MainDisplaySeverity);
+        Assert.NotEqual(StatusSeverity.Warning, result.Severity);
     }
 
     [Theory]

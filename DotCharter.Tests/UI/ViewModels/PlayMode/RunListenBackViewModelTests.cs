@@ -7,6 +7,7 @@ using DotCharter.Tone.Audio.Abstractions;
 using DotCharter.Tone.Infrastructure.Storage;
 using DotCharter.UI.ViewModels.Editor;
 using DotCharter.UI.ViewModels.PlayMode;
+using DotCharter.Presentation.Screens.PlayMode;
 
 namespace DotCharter.Tests.UI.ViewModels.PlayMode;
 
@@ -51,7 +52,7 @@ public sealed class RunListenBackViewModelTests : IDisposable
                     host.CurrentScreen = PlayModeScreen.SongSelect;
                     break;
                 case 2:
-                    host.OpenInEditorCommand.Execute(null);
+                    host.Run.OpenInEditorCommand.Execute(null);
                     break;
                 case 3:
                     host.OpenSectionInEditorCommand.Execute(new SectionRow("Solo", "0:00", "90%", 1, true, 0)

@@ -5,6 +5,7 @@ using DotCharter.Services.Editing.Highway;
 using DotCharter.Services.Editing.Pen;
 using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Targets;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Pen;
 
@@ -447,9 +448,9 @@ public sealed class ChartPenServiceTests
             var scope = new EditingScope(State);
             Targets = new EditTargetService(Selection, scope, _config);
             var highway = new HighwayEditingService(State, Selection, History, collisions, _config, scope,
-                Targets, logger);
+                Targets, logger, FixedChordNamingPolicy.Default);
             Pen = new ChartPenService(State, scope, History, Selection, collisions, new TempoService(logger),
-                highway, Targets, _config, logger);
+                highway, Targets, _config, logger, FixedChordNamingPolicy.Default);
 
             var project = new ChartProject();
             for (var i = 0; i < 16; i++)

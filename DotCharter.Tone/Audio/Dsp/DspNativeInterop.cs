@@ -11,16 +11,16 @@ namespace DotCharter.Tone.Audio.Dsp;
 /// policy.
 /// <para>
 /// <b>This file is not a second copy of the C ABI.</b> The wrapper binds the
-/// ~30 <c>dca_engine_dsp_*</c> exports, so the app does not re-declare them
-/// against <c>JuceAudioEngine.NativeHandle</c> — a bare, UNPINNED
-/// <c>dca_engine*</c>. That bare handle is exactly why
-/// <see cref="JuceDspChainService.AttachEngine(nint)"/> has to hold its gate
-/// across the detach: nothing else stood between a pedalboard knob drag and a
-/// device change freeing the engine underneath it. Every call below pins
-/// the engine handle for its duration, so the same race surfaces as a caught
-/// <see cref="ObjectDisposedException"/> rather than a read through freed
-/// native memory. The gate stays regardless — it is also what keeps the
-/// managed mirror coherent across a re-attach.
+/// ~30 <c>dca_engine_dsp_*</c> exports, and JuceSharp keeps the raw
+/// <c>dca_engine*</c> internal, so nothing here can address the engine by a
+/// bare handle. Every call below, the meters included, goes through
+/// <see cref="JuceDspChain"/> or <see cref="JuceDspNode"/>, which pin the
+/// engine handle for the call's duration: a pedalboard knob drag racing a
+/// device change surfaces as a caught <see cref="ObjectDisposedException"/>
+/// rather than a read through freed native memory.
+/// <see cref="JuceDspChainService.AttachEngine(nint)"/> still holds its gate
+/// across the detach, because that is what keeps the managed mirror coherent
+/// across a re-attach.
 /// </para>
 /// <para>
 /// Engine-scoped ops report failure until <see cref="Engine"/> is attached;
@@ -349,22 +349,25 @@ internal sealed class DspNativeInterop : IDspNativeInterop, IDspMeterNativeInter
 
     // ---------------------------------------------------------------- meters
     //
-    // Still JuceDspMeters, the wrapper's raw-handle facade. JuceDspChain owns
-    // the pinned form, but its readers are shaped for a whole UI frame
-    // (TryReadMeters, chain-ordered) or for a node OBJECT (JuceDspNode.Meter,
-    // which returns `default` and cannot say whether the read failed). This
-    // seam is per-node and three-valued, and IDspMeterSource distinguishes "no
-    // reading" from "silent" — so the facade is still the closer fit.
+    // Through this seat's JuceDspChain, so each read pins the engine handle.
+    // TryReadMeter is per-node and answers false for "no reading" (metering
+    // off, node or engine gone), which is the distinction IDspMeterSource needs.
 
-    public bool SetMetering(bool enabled) => JuceDspMeters.SetEnabled(EngineHandle, Player, enabled);
+    public bool SetMetering(bool enabled) => Try(c => c.MeteringEnabled = enabled);
 
-    public bool GetMetering() => JuceDspMeters.IsEnabled(EngineHandle, Player);
+    public bool GetMetering()
+    {
+        var on = false;
+        return Try(c => on = c.MeteringEnabled) && on;
+    }
 
     public bool TryGetNodeMeter(int nodeId, out DspNodeMeter meter)
     {
-        var success = JuceDspMeters.TryRead(EngineHandle, nodeId, out var native);
+        var native = default(JuceDspNodeMeter);
+        var success = false;
+        var ok = Try(c => success = c.TryReadMeter(nodeId, out native));
         meter = new(native.InputPeak, native.InputRms, native.OutputPeak, native.OutputRms);
-        return success;
+        return ok && success;
     }
 
     // ------------------------------------------------------------- spillover

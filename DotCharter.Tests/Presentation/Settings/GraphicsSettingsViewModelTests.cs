@@ -134,7 +134,7 @@ public sealed class GraphicsSettingsViewModelTests
         var rig = NewRig();
         rig.Vm.SelectedMaxFps = rig.Vm.MaxFpsOptions.Single(o => o.Label == "120");
         rig.Vm.SelectedPresentMode = rig.Vm.PresentModeOptions[2];
-        rig.Vm.Show3DFingering = true;
+        rig.Vm.Show3DFingering = false;
         rig.Vm.EnableShowlightFog = !rig.Vm.EnableShowlightFog;
         var fog = rig.Vm.EnableShowlightFog;
 
@@ -142,9 +142,9 @@ public sealed class GraphicsSettingsViewModelTests
 
         Assert.Equal(120, rig.Config.AppConfig.MaxFps);
         Assert.Equal("Immediate", rig.Config.AppConfig.PresentMode);
-        Assert.True(rig.Config.AppConfig.Show3DFingering);
+        Assert.False(rig.Config.AppConfig.Show3DFingering);
         Assert.Equal(fog, rig.Config.AppConfig.EnableShowlightFog);
-        Assert.Contains("fingering:True", rig.Device.Calls);
+        Assert.Contains("fingering:False", rig.Device.Calls);
         Assert.Empty(rig.Vm.UnsavedSettings);
     }
 
@@ -154,12 +154,12 @@ public sealed class GraphicsSettingsViewModelTests
         var rig = NewRig();
         rig.Device.Calls.Clear();
 
-        rig.Vm.Show3DFingering = true;
-        Assert.Equal("fingering:True", Assert.Single(rig.Device.Calls));
-        Assert.False(rig.Config.AppConfig.Show3DFingering); // applied, not saved
+        rig.Vm.Show3DFingering = false;
+        Assert.Equal("fingering:False", Assert.Single(rig.Device.Calls));
+        Assert.True(rig.Config.AppConfig.Show3DFingering); // applied, not saved
 
         rig.Vm.Revert();
-        Assert.Equal("fingering:False", rig.Device.Calls[^1]);
+        Assert.Equal("fingering:True", rig.Device.Calls[^1]);
     }
 
     [Fact]

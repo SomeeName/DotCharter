@@ -1,11 +1,13 @@
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Chords;
+using DotCharter.Core.Keys;
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Services.Audio.Key;
 using DotCharter.Services.Editing;
+using DotCharter.Services.Import.GuitarPro;
 using DotCharter.Services.Infrastructure.Storage;
 using DotCharter.Services.Online.MusicBrainz;
 using DotCharter.Services.Session;
@@ -77,6 +79,21 @@ public sealed partial class SongMetadataViewModel : DialogViewModel<bool>, ISong
 
     [ObservableProperty] private string _keyEstimateLabel = "";
 
+    /// <summary>The tab files stored with the project, one row each.</summary>
+    public StoredTabsPart Tabs { get; } = new();
+
+    private void RefreshTabs() =>
+        Tabs.Set(_state.ActiveProject is { } project ? StoredTabRows.Build(project, _localization, DeleteOldTabVersions) : []);
+
+    /// <summary>Removes the stored versions nothing reads and that are not the newest, and their files; outside undo, like the file removal itself.</summary>
+    private void DeleteOldTabVersions(string tabId)
+    {
+        if (_state.ActiveProject is not { } project) return;
+        var removed = ProjectTabStore.DeleteOldVersions(project, _state.CurrentProjectPath, tabId);
+        if (removed > 0) _state.NotifyProjectChanged(project);
+        RefreshTabs();
+    }
+
     public SongMetadataViewModel(ProjectState state, IHistoryService history, ILocalizationService localization,
         IAppLogger logger, INewProjectSources sources, ISongKeyAudioEstimator keyAudio,
         IChartGenreIndex? genreIndex = null)
@@ -119,6 +136,7 @@ public sealed partial class SongMetadataViewModel : DialogViewModel<bool>, ISong
         }
 
         MoveToOriginalScriptCommand = new AsyncRelayCommand(MoveToOriginalScriptAsync);
+        RefreshTabs();
 
         // Read on every open: the library scan warms the index long after start-up.
         GenreSuggestions = genreIndex?.KnownGenres(MaxGenreSuggestions).ToList() ?? [];

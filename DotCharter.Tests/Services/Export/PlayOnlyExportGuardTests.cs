@@ -12,6 +12,7 @@ using DotCharter.Services.Parsing.Xml;
 using DotCharter.Tests.Services.Parsing.Eof;
 using DotCharter.Tone.Infrastructure.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Export;
 
@@ -130,7 +131,7 @@ public sealed class PlayOnlyExportGuardTests : IDisposable
         var output = P("song.pdf");
 
         await Assert.ThrowsAsync<PlayOnlyContentException>(() =>
-            new SheetPdfExporter(FakeLocalization.English()).ExportToFileAsync(project, arrangement, level,
+            new SheetPdfExporter(FakeLocalization.English(), FixedChordNamingPolicy.Default).ExportToFileAsync(project, arrangement, level,
                 project.Beats, staves: 2, SheetPageFormat.A4, output, TestContext.Current.CancellationToken));
         Assert.False(File.Exists(output));
     }
@@ -143,7 +144,7 @@ public sealed class PlayOnlyExportGuardTests : IDisposable
 
         using var sink = new MemoryStream();
         await Assert.ThrowsAsync<PlayOnlyContentException>(() =>
-            new SheetPdfExporter(FakeLocalization.English()).ExportAsync(null, arrangement, level,
+            new SheetPdfExporter(FakeLocalization.English(), FixedChordNamingPolicy.Default).ExportAsync(null, arrangement, level,
                 project.Beats, staves: 2, SheetPageFormat.A4, sink, TestContext.Current.CancellationToken));
         Assert.Equal(0, sink.Length);
     }
@@ -187,7 +188,7 @@ public sealed class PlayOnlyExportGuardTests : IDisposable
     {
         var project = PlayOnlyProject();
         var (arrangement, level) = FirstPart(project);
-        var catalog = new PhraseCatalogService(P("catalog"), new RscpChartSerializer(), new FakeAppLogger());
+        var catalog = new PhraseCatalogService(FixedChordNamingPolicy.Default, P("catalog"), new RscpChartSerializer(), new FakeAppLogger());
 
         var entry = catalog.Add("riff", arrangement, level.Notes.Take(4), [], [], []);
 

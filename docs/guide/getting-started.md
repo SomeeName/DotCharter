@@ -30,10 +30,10 @@ Play Mode opens here.
 
 ## The app's layout
 
-![The editor with the navigation rail](images/shell-overview.png)
+![The editor with the places in its title bar](images/shell-overview.png)
 
 <!-- guide:callouts shell-overview -->
-1. **Navigation rail.** The app's destinations are Home (recent projects and what to do next), Library (your songs), Chart (the editor), Rig (your tone) and Settings.
+1. **Places.** The app's places sit in the middle of the title bar: Home (recent projects and what to do next), Library (your songs), Chart (the editor) and Rig (your tone). Settings is the gear on the right.
 2. **Menu bar.** All editor commands, grouped by menu. Charting a song shows each menu.
 3. **Go to anything.** A command palette. Type part of a command, setting or song and press Enter.
 4. **Toolbar.** Transport, grid snap, undo, zoom and the most used tools.

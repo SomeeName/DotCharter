@@ -514,6 +514,7 @@ internal sealed class UiSweepDataContexts
 
         var seeder = new UiSweepDataContexts(services);
         var shell = services.GetService<DotCharter.UI.ViewModels.Shell.MainWindowViewModel>();
+        SelectOneChord(services);
         if (shell != null) seeder.Harvest(shell, depth: 0, seen: []);
         return seeder;
     }
@@ -565,6 +566,20 @@ internal sealed class UiSweepDataContexts
         state.ActiveArrangement = project.Arrangements[0];
     }
 
+    /// <summary>
+    ///     Selects one chord, as a charter would, once the shell has loaded the project (loading clears the
+    ///     selection). The Inspector v2 views show their string rows, table and board only for a selected
+    ///     sound, so without one the sweep would lay out none of their rows.
+    /// </summary>
+    private static void SelectOneChord(IServiceProvider services)
+    {
+        var level = services.GetService<ProjectState>()?.ActiveArrangement?.Levels.FirstOrDefault();
+        var selection = services.GetService<DotCharter.Services.Editing.Selection.ISelectionService>();
+        if (level is null || selection is null) return;
+        selection.SelectedChords.Clear();
+        selection.SelectedChords.Add(level.Chords.First(c => c.ChordNotes.Count > 1));
+    }
+
     /// <summary>Records the first live instance of every view-model type
     /// reachable from the shell. Depth-limited: the graph reaches the whole app,
     /// and four levels already covers every surface's own view model.</summary>
@@ -595,7 +610,11 @@ internal sealed class UiSweepDataContexts
     {
         if (declared is null) return (null, UiSweepDataContextSource.NotDeclared);
         if (_fromShellGraph.TryGetValue(declared, out var live))
+        {
+            // An earlier surface may have cleared the selection; the Inspector v2 views need a sound to show rows.
+            if (live is DotCharter.Presentation.Screens.Editor.InspectorV2.InspectorSoundViewModel { HasSound: false }) SelectOneChord(_services);
             return (live, UiSweepDataContextSource.ShellGraph);
+        }
 
         object? resolved;
         try { resolved = _services.GetService(declared); }

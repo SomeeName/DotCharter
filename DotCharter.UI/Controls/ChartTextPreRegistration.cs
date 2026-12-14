@@ -1,5 +1,6 @@
 using DotCharter.Rendering.Text;
 using DotCharter.UI.Controls.Layers.Helpers;
+using DotCharter.UI.ViewModels.Editor;
 
 namespace DotCharter.UI.Controls;
 
@@ -31,6 +32,18 @@ namespace DotCharter.UI.Controls;
 /// </summary>
 internal static class ChartTextPreRegistration
 {
+    /// <summary>
+    ///     The text the editor's own rows draw: annotations (BackgroundLayer draws them after BeginFrame, too late to add
+    ///     glyphs then; this also covers in-place edits and resolving), the showlight row and the tempo lane.
+    /// </summary>
+    public static void RegisterEditorText(ChartFontAtlas atlas, ChartEditorViewModel editor)
+    {
+        RegisterAnnotations(atlas, editor.Annotations);
+        editor.ShowlightRow.RegisterGlyphs(atlas, editor.Localization);
+        editor.TempoLane.RegisterGlyphs(atlas, editor.Localization);
+        editor.StemPitchLane.RegisterGlyphs(atlas, editor.Localization);
+    }
+
     /// <summary>Annotations are edited in place without changing the chart-text
     /// latch or visible-snapshot signature. Scan them before BeginFrame rebuilds
     /// the atlas, rather than discovering their glyphs during a layer draw.</summary>

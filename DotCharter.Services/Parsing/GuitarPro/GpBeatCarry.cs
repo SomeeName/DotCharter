@@ -451,7 +451,7 @@ internal static class GpBeatCarry
     ///     by what follows it in that pass, as the gpif path's beat stream does.
     ///     <para>
     ///     Same rule, in the parser's quarter-note positions: a single note (alone at its
-    ///     onset, not in a chord) whose authored value is followed by silence that is at most
+    ///     onset, not in a chord) written SHORTER than a quarter whose authored value is followed by silence that is at most
     ///     that value and at most a quarter before the next sound becomes ACCENTED. Runs
     ///     before <see cref="GpPostProcessor.Run" />, while <see cref="GuitarNote.NotationDuration" />
     ///     is still each beat's written value.
@@ -471,10 +471,12 @@ internal static class GpBeatCarry
             var at = onsets[i];
             if (chordAt.Contains(at) || !singles.TryGetValue(at, out var note)) continue;
             if (note.NotationDuration is not { } value || value <= Fraction.Zero) continue;
-            // A note the tab already marks STACCATO is a strike, never an accent.
-            if (note.Sustain == FractionalPosition.Zero) continue;
+            // A note the tab already marks STACCATO carries its own mark and strike.
+            if (note.Staccato || note.Sustain == FractionalPosition.Zero) continue;
 
             var own = new FractionalPosition(value);
+            // A quarter or longer is never articulated by the rest after it.
+            if (own >= quarter) continue;
             var rest = onsets[i + 1] - (at + own);
             if (rest > FractionalPosition.Zero && rest <= own && rest <= quarter) note.Accent = true;
         }
@@ -493,8 +495,9 @@ internal static class GpBeatCarry
     ///     rest gets.
     ///     </para>
     ///     <para>
-    ///     A note qualifies when the rest (or run of rests) after it is at most
-    ///     the note's own authored value AND at most a quarter, and
+    ///     A note qualifies when it is written SHORTER than a quarter (a quarter or
+    ///     longer is a held note that simply ends, owner rule), the rest (or run of
+    ///     rests) after it is at most the note's own authored value AND at most a quarter, and
     ///     something sounds again afterwards. Both length rules exist to keep an
     ///     ordinary phrase ENDING — a short note before a bar of silence — from
     ///     reading as staccato, and the "sounds again" rule is why the decision is
@@ -541,9 +544,12 @@ internal static class GpBeatCarry
             single = notesOut[i];
         }
 
-        // A note the tab already marks STACCATO imports as a strike (sustain 0):
-        // its articulation is written, so the rest after it adds no accent.
-        if (single == null || single.Sustain == FractionalPosition.Zero) return;
+        // A note the tab already marks STACCATO imports as a staccato strike
+        // (sustain 0): its articulation is written, so the rest has nothing to add.
+        if (single == null || single.Staccato || single.Sustain == FractionalPosition.Zero) return;
+        // Only a note SHORTER than a quarter reads a rest after it as staccato: a
+        // quarter or longer is a held note that simply ends (owner rule).
+        if (rhythm.Denominator <= 0 || rhythm.Numerator >= rhythm.Denominator) return;
         carry.Note = single;
         carry.OwnRhythm = rhythm;
     }

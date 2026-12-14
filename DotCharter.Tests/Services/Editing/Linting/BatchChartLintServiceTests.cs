@@ -234,7 +234,7 @@ public sealed class BatchChartLintServiceTests : IDisposable
         return new BatchChartLintService(
             serializer ?? new RscpChartSerializer(),
             new ArrangementValidationService(new FakeAppLogger()),
-            new ArrangementAutoFixService(),
+            new ArrangementAutoFixService(TestChordNaming.Policy),
             companions ?? RealCompanions());
     }
 

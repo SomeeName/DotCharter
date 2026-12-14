@@ -228,7 +228,8 @@ public static class KeybindPresets
         (nameof(KeybindConfig.RemoveBeatAtPlayhead), new(Key.Delete, Ctrl)),
         (nameof(KeybindConfig.DoubleTime), new(Key.D, Ctrl | Shift)),
         (nameof(KeybindConfig.HalfTime), new(Key.X, Ctrl | Shift)),
-        (nameof(KeybindConfig.StampSection), new(Key.S, Shift)),
+        (nameof(KeybindConfig.PlaceSection), new(Key.S, Shift)),
+        (nameof(KeybindConfig.PlacePhrase), new(Key.P, Shift)),
 
         // Fret catalog (song.c, edit.c)
         (nameof(KeybindConfig.TogglePhraseCatalog), new(Key.Q)),

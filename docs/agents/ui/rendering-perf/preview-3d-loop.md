@@ -28,9 +28,13 @@ Part of the rendering/perf reference. Router: [../rendering-perf-detail.md](../r
   wakes explicitly. **The gate's clock compare must use the UNLED transport
   clock** (`Preview3DRenderDriver._lastRenderedRawTimeMs`): the frame is
   rendered at `CurrentTimeMs` plus the lead WHILE PLAYING — the lead goes through
-  `Controls/RenderLeadEase` (the 2D timeline's rule too, #112): live while playing,
-  eased out over 120 ms on pause, then exactly 0, because a parked playhead drawn
-  at `paused + EMA` crept and flickered while paused (`RenderLeadEaseTests`). On the
+  `Controls/RenderLeadEase` (the 2D timeline's rule too, #112): exactly 0 while
+  paused, because a parked playhead drawn at `paused + EMA` crept and flickered,
+  and eased IN over 120 ms after Play. A pause parks AT the drawn playhead, lead
+  included (`TimelineViewMath.ResolvePausePlayheadMs` → `PauseAt`, #1236), so
+  nothing eases out; the audio clock holds the parked value after Play until the
+  song is heard (`PlayheadReadback.PublishTick`) (`RenderLeadEaseTests`,
+  `PausePlayheadContinuityTests`). On the
   composed path `ComposedPresentPump` folds a present-latency sample into that
   lead's EMA after EVERY present — so comparing the LED clock made
   present → EMA → "the time changed" → render self-sustaining and the park

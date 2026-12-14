@@ -72,8 +72,7 @@ public sealed class FastDeviceRecoveryTests
         var svc = new JuceAudioPlaybackService(FakeLocalization.English());
         try
         {
-            typeof(JuceAudioPlaybackService).GetProperty(nameof(JuceAudioPlaybackService.IsPlaying))!
-                .SetValue(svc, true);
+            svc.Transport.MarkPlayingForTesting();
             bool? playingWhenNotified = null;
             svc.DeviceLost += (_, _) => playingWhenNotified = svc.IsPlaying;
 
@@ -97,11 +96,11 @@ public sealed class FastDeviceRecoveryTests
     [InlineData(AudioDeviceRecoveryState.RecoveryPending)]
     [InlineData(AudioDeviceRecoveryState.Cooldown)]
     public void A_lost_device_is_checked_about_once_a_second(AudioDeviceRecoveryState state) =>
-        Assert.Equal(1000, JuceAudioPlaybackService.WatchdogIntervalFor(state));
+        Assert.Equal(1000, AudioDeviceWatchdog.WatchdogIntervalFor(state));
 
     [Fact]
     public void A_healthy_device_keeps_the_slow_check() =>
-        Assert.Equal(3000, JuceAudioPlaybackService.WatchdogIntervalFor(AudioDeviceRecoveryState.Healthy));
+        Assert.Equal(3000, AudioDeviceWatchdog.WatchdogIntervalFor(AudioDeviceRecoveryState.Healthy));
 
     [Fact]
     public void A_replug_during_the_backoff_starts_recovery_on_the_next_check()

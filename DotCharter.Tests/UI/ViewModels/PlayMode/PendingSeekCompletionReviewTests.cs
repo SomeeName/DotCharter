@@ -49,7 +49,7 @@ public sealed class PendingSeekCompletionReviewTests
         }
         Assert.Equal(1, PlayModeReviewHarness.Get<LivePlaySessionService>(h.Live, "_session").Stats!.Hits);
         Prepare(completion, clock, state);
-        var previous = PlayModeReviewHarness.Get<long>(h.Live, "_lastSeekGeneration");
+        var previous = PlayModeReviewHarness.Get<long>(h.Live.Worker, "_lastSeekGeneration");
         h.Audio.SeekTo(10000); // real callback; no worker tick before the end watch
         h.Audio.IsPlaying = false;
         if (!capture) h.Audio.InputSampleRate = 0;
@@ -70,7 +70,7 @@ public sealed class PendingSeekCompletionReviewTests
         Assert.Equal(0, saved.Misses);
         Assert.Equal(1, saved.Hits);
         Assert.Equal(h.Audio.SeekGeneration,
-            PlayModeReviewHarness.Get<long>(h.Live, "_lastSeekGeneration"));
+            PlayModeReviewHarness.Get<long>(h.Live.Worker, "_lastSeekGeneration"));
         h.EndWatch();
         Assert.Single(Assert.Single(h.Store.GetAll().Values).Sessions);
     }

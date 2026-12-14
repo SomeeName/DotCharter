@@ -1,3 +1,4 @@
+using DotCharter.UI.Diagnostics;
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Threading;

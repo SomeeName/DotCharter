@@ -2,6 +2,7 @@ using AlphaTab;
 using AlphaTab.Importer;
 using AlphaTab.Model;
 using DotCharter.Services.Export.Sheet;
+using DotCharter.Services.Editing.ChordShapes;
 using Chord = DotCharter.Core.Domain.Guitar.Chord;
 
 namespace DotCharter.Tests.Services.Export.Sheet;
@@ -74,7 +75,7 @@ public class AlphaTexMultiVoiceTests
         });
         arr.NotationVoices.Add(voice);
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var staff = Parse(tex).Tracks[0].Staves[0];
         Assert.Equal(2, staff.Bars.Count);
@@ -114,7 +115,7 @@ public class AlphaTexMultiVoiceTests
             arr.NotationVoices.Add(v);
         }
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         var bar = Parse(tex).Tracks[0].Staves[0].Bars[0];
         Assert.Equal(3, bar.Voices.Count);
@@ -136,7 +137,7 @@ public class AlphaTexMultiVoiceTests
         voice.Chords.Add(chord);
         arr.NotationVoices.Add(voice);
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         // Sidecar voices never print chord-name labels (harmony is annotated
         // once, by the chart voice).
@@ -153,7 +154,7 @@ public class AlphaTexMultiVoiceTests
         var (project, arr, level, beats) = Fixture(1);
         AddQuarterRun(level, 0, 2, 5);
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         // The single-voice shape is the pre-multi-voice output — no \voice
         // marker anywhere (old charts keep rendering byte-identically).
@@ -174,7 +175,7 @@ public class AlphaTexMultiVoiceTests
         });
         arr.NotationVoices.Add(voice);
 
-        var export = AlphaTexExporter.Export(project, arr, level, beats);
+        var export = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats);
 
         // 4 chart quarters — the sidecar whole note contributes NO entries
         // (it is not a click target; the renderer filters bounds to match).
@@ -199,7 +200,7 @@ public class AlphaTexMultiVoiceTests
         });
         arr.NotationVoices.Add(voice);
 
-        var tex = AlphaTexExporter.Export(project, arr, level, beats).AlphaTex;
+        var tex = AlphaTexExporter.Export(FixedChordNamingPolicy.Default, project, arr, level, beats).AlphaTex;
 
         // \ts and \tempo are master-bar state: exactly one occurrence each —
         // re-emitting them per voice doubles every tempo marker on the sheet.

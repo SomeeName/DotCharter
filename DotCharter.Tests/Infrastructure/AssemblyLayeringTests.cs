@@ -69,22 +69,27 @@ public sealed class AssemblyLayeringTests
         // Core + Localization only: never Services, never Analysis (note
         // detection), and see the package fact further down.
         ("DotCharter.Tone", ["DotCharter.Core", "DotCharter.Localization"]),
+        // The AI tone designer's provider clients and secret store (the Anthropic SDK, the CLI
+        // and HTTP clients, DPAPI), split out of Tone so the audio host carries none of it.
+        // Core + Localization + Tone: never Services, never the UI.
+        ("DotCharter.Tone.Ai", ["DotCharter.Core", "DotCharter.Localization", "DotCharter.Tone"]),
         // Everything below it — but never the UI. The composition root lives up
         // there; a service that reaches for it cannot be constructed in a test.
         ("DotCharter.Services",
-            ["DotCharter.Core", "DotCharter.Analysis", "DotCharter.Localization", "DotCharter.Tone"]),
+            ["DotCharter.Core", "DotCharter.Analysis", "DotCharter.Localization", "DotCharter.Tone", "DotCharter.Tone.Ai"]),
         // Screen contracts and view models (docs/agents/ui/target-architecture.md § 2).
         // Services abstractions only; the UI framework and the audio ABI are
         // held off by the fact further down.
         ("DotCharter.Presentation",
-            ["DotCharter.Core", "DotCharter.Localization", "DotCharter.Services", "DotCharter.Tone"]),
+            ["DotCharter.Core", "DotCharter.Localization", "DotCharter.Services", "DotCharter.Tone", "DotCharter.Tone.Ai"]),
         // Fakes of those contracts may share pure catalogs; runtime services remain real-app concerns.
         ("DotCharter.Presentation.Fakes",
-            ["DotCharter.Presentation", "DotCharter.Core", "DotCharter.Localization", "DotCharter.Services", "DotCharter.Tone"]),
+            ["DotCharter.Presentation", "DotCharter.Core", "DotCharter.Localization", "DotCharter.Services", "DotCharter.Tone", "DotCharter.Tone.Ai"]),
         // The MCP server for AI apps: the only project with the MCP SDK, so Services and its
-        // consumers never carry it. The UI references it, never the other way round.
+        // consumers never carry it. The UI references it, never the other way round. Analysis
+        // for the audio reads' onset, band and pitch types; it sits below Services.
         ("DotCharter.Mcp",
-            ["DotCharter.Core", "DotCharter.Localization", "DotCharter.Services", "DotCharter.Tone"]),
+            ["DotCharter.Core", "DotCharter.Analysis", "DotCharter.Localization", "DotCharter.Services", "DotCharter.Tone"]),
         // The stdio bridge an AI app starts: NativeAOT, it only copies bytes between stdio and
         // the app's pipe, so it references nothing first-party and no MCP SDK.
         ("DotCharter.McpBridge", [])
@@ -108,6 +113,7 @@ public sealed class AssemblyLayeringTests
         "DotCharter.Rendering" => typeof(Fretboard3DEngine).Assembly,
         "DotCharter.Services" => typeof(ProjectState).Assembly,
         "DotCharter.Tone" => typeof(RigConfig).Assembly,
+        "DotCharter.Tone.Ai" => typeof(DotCharter.Tone.Ai.AiProviderResolution).Assembly,
         "DotCharter.Presentation" => typeof(IStartScreen).Assembly,
         "DotCharter.Presentation.Fakes" => typeof(FakeVariantNames).Assembly,
         "DotCharter.Mcp" => typeof(DotCharter.Mcp.DotCharterMcpServer).Assembly,
@@ -265,14 +271,13 @@ public sealed class AssemblyLayeringTests
     ///     stack the standalone rig exists to leave behind — stem separation
     ///     (ONNX Runtime and JuceSharp's separators), note detection and chart
     ///     analysis (<c>DotCharter.Analysis</c>), sheet music, the psarc library
-    ///     index, the Wwise tools and the UI framework. (The Anthropic SDK is
-    ///     allowed since 2026-09-26: the text-to-tone designer moved here so the
-    ///     standalone rig can design tones, and its Claude provider needs it.)
+    ///     index, the Wwise tools and the UI framework, and the AI provider clients
+    ///     (<c>DotCharter.Tone.Ai</c>, which holds the Anthropic SDK; Tone sits below it).
     /// </summary>
     internal static readonly string[] ToneForbiddenPrefixes =
     [
         "DotCharter.Analysis", "DotCharter.Services", "Microsoft.ML.OnnxRuntime",
-        "JuceSharp.StemSeparation", "AlphaTab", "AlphaSkia", "Microsoft.Data.Sqlite", "SQLitePCL",
+        "DotCharter.Tone.Ai", "Anthropic", "JuceSharp.StemSeparation", "AlphaTab", "AlphaSkia", "Microsoft.Data.Sqlite", "SQLitePCL",
         "LWI.WwiseTools", "Ww2Ogg", "NVorbis", "Avalonia", "SkiaSharp"
     ];
 
@@ -310,7 +315,7 @@ public sealed class AssemblyLayeringTests
             .ToArray();
         Assert.Equal(["DotCharter.Mcp"], declaring);
 
-        string[] others = ["DotCharter.Core", "DotCharter.Localization", "DotCharter.Services", "DotCharter.Tone", "DotCharter.Presentation", "DotCharter.McpBridge"];
+        string[] others = ["DotCharter.Core", "DotCharter.Localization", "DotCharter.Services", "DotCharter.Tone", "DotCharter.Tone.Ai", "DotCharter.Presentation", "DotCharter.McpBridge"];
         foreach (var name in others)
         {
             var references = AssemblyNamed(name).GetReferencedAssemblies().Select(a => a.Name ?? string.Empty);

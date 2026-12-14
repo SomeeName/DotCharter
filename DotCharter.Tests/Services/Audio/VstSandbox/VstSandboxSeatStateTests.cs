@@ -58,9 +58,9 @@ public sealed class VstSandboxSeatStateTests
         f.Bridge.Arms.Clear();
         f.Bridge.EnabledSeats.Clear();
         f.Bridge.ArmResult = (player, call) => player != 2 || call != 2;
-        var gate = VstSandboxPerSeatFixture.Field<SemaphoreSlim>(f.Service, "_vstGate");
+        var gate = f.Service.Plugins.VstGate;
         await gate.WaitAsync(TestContext.Current.CancellationToken);
-        try { VstSandboxPerSeatFixture.Invoke(f.Service, "RearmSandboxAfterEngineSwapLocked", f.Engine); }
+        try { f.Service.Plugins.RearmSandboxAfterEngineSwapLocked(f.Engine); }
         finally { gate.Release(); }
         await f.Recovery(2).PendingRestart.WaitAsync(Detector, TestContext.Current.CancellationToken);
 

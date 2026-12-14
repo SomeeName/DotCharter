@@ -9,11 +9,12 @@ using DotCharter.Services.Editing.Selection;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Session;
 using DotCharter.UI.ViewModels.Editor;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.State.Linking;
 
 /// <summary>
-///     <see cref="LinkHarness" /> behind a real <see cref="ChartMaintenanceService" />, so the
+///     <see cref="LinkHarness" /> behind a real <see cref="TestMaintenance" />, so the
 ///     whole-chart tools run through the app's own commands. The FHP generator is a no-op unless
 ///     the test hands one in.
 /// </summary>
@@ -28,12 +29,12 @@ internal sealed class LinkToolHarness
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), H.State, config, FakeLocalization.KeysOnly());
         var trackContexts = new TrackContextRegistry(H.State, selection);
         Editor = new ChartEditorViewModel(H.State, transport, H.History, selection, new TempoService(logger),
-            trackContexts, FakeLocalization.KeysOnly());
-        Maintenance = new ChartMaintenanceService(
+            trackContexts, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
+        Maintenance = TestMaintenance.Create(
             config,
             new NoOpImprovementService(),
             new NoOpSquashService(),
-            new LevelGenerationService(),
+            new LevelGenerationService(FixedChordNamingPolicy.Default),
             new PhraseIterationPropagationService(H.History, new EditingScope(H.State), logger),
             anchors ?? new NoOpAnchorGenerationService(),
             new NoOpProjectSessionService(),
@@ -43,12 +44,12 @@ internal sealed class LinkToolHarness
             Editor,
             new NoOpAutoFixService(),
             new RefretService(new FretAnchorGenerationService(), new FingeringGenerationService()),
-            FakeLocalization.English());
+            FakeLocalization.English(), TestChordNaming.Policy);
     }
 
     public LinkHarness H { get; }
     public ChartEditorViewModel Editor { get; }
-    public ChartMaintenanceService Maintenance { get; }
+    public TestMaintenance Maintenance { get; }
 }
 
 internal sealed class NoOpImprovementService : IChartImprovementService

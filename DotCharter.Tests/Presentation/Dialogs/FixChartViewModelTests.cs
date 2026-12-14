@@ -1,6 +1,7 @@
 using System.Reflection;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Screens.Dialogs;
+using DotCharter.Services.Editing;
 using DotCharter.Services.Editing.Maintenance;
 
 namespace DotCharter.Tests.Presentation.Dialogs;
@@ -21,7 +22,7 @@ public sealed class FixChartViewModelTests
     private static (FixChartViewModel Vm, FakeMaintenance Maintenance) Create(FixChartGroups preselect = FixChartGroups.Both, FixChartPreview? both = null)
     {
         var harness = new ChartEditHarness();
-        var maintenance = DispatchProxy.Create<IChartMaintenanceService, FakeMaintenance>();
+        var maintenance = DispatchProxy.Create<ITestMaintenance, FakeMaintenance>();
         var fake = (FakeMaintenance)(object)maintenance;
         fake.BothAnswer = both ?? Both;
         var vm = new FixChartViewModel(harness.Services, maintenance);
@@ -126,10 +127,10 @@ public sealed class FixChartViewModelTests
             var groups = (FixChartGroups)args![0]!;
             switch (targetMethod!.Name)
             {
-                case nameof(IChartMaintenanceService.FixChart):
+                case nameof(ITestMaintenance.FixChart):
                     Applied.Add(groups);
-                    return null;
-                case nameof(IChartMaintenanceService.PreviewFixChartAsync):
+                    return CommandResult.Silent;
+                case nameof(ITestMaintenance.PreviewFixChartAsync):
                     Previews.Add(groups);
                     return Task.FromResult(groups == FixChartGroups.Polish ? PolishAlone : BothAnswer);
                 default:

@@ -212,7 +212,7 @@ with `CoverSkipped`, because the user did not just choose it.
 
 File ▸ Open offers `*.dcsong` (in "Projects and audio" and its own filter), and a drop
 routes it the same way (`DroppedFileRouter`: `.dcsong` → `Project`). Both end in
-`ProjectSessionService.LoadFile`, which hands the extension to
+`ProjectOpener.LoadFile`, which hands the extension to
 `Session/DcSongProjectOpener` (built by the session, like `ProjectSaver`):
 
 1. **One** replace prompt (`MayReplaceOpenProjectAsync`), BEFORE the folder picker; the

@@ -90,7 +90,22 @@ public class RscpChartSerializer : IChartSerializer
         // next save would then overwrite the original with that emptiness. Upgrade after
         // the normal parse, so migration only touches what the parse could not find.
         _migrations.Upgrade(doc, filePath, project);
+
+        // A chart timed against an MP3 decode that kept the encoder delay (39 ms late)
+        // moves once to where the engine plays the song.
+        var shiftedMs = Mp3PrimingMigration.Apply(doc, filePath, project);
+        if (shiftedMs != 0)
+        {
+            _logger?.Warning(AppLogCategory.Project,
+                $"RSCP '{filePath}': the song is an MP3 the engine now plays without its encoder delay; " +
+                $"moved the chart {shiftedMs:0.###} ms to stay in sync (saved on the next save).");
+        }
+
+        // Tones are ticked per arrangement now. A project saved before that named its tones
+        // only in Base, A to D and the tone changes; tick every one of them so none is lost.
+        foreach (var arrangement in project.Arrangements) ToneSlotPlanner.TickNamedTones(arrangement);
         RscpGpSource.Read(doc, project);
+        RscpStoredTabs.Read(doc, project);
 
         // Linked measures name their arrangements by index, so they are read last — and
         // checked: a copy that does not match its group (an older build edited it) is

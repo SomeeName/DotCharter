@@ -71,7 +71,7 @@ public sealed class ChartWorkflowCommandTests
         var configuration = new FakeConfigurationService();
         var handler = new ChartKeybindHandler(() => false, new FakeAppLogger());
         var registrar = new AppKeybindRegistrar(handler, state, null!, null!, null!, null!, null!,
-            configuration, null!, null!, null!, null!, null!, null!, new MatchPatternStore(configuration));
+            configuration, null!, null!, null!, null!, null!, null!, new MatchPatternStore(configuration), null!);
         registrar.RegisterAll();
         handler.RefreshBinds();
         Assert.Equal("SaveAndNextFingering", handler.DescribeBinding(chord));

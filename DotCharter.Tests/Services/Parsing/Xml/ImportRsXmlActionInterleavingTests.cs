@@ -116,7 +116,7 @@ public sealed class ImportRsXmlActionInterleavingTests
                 h.Maintenance.DeleteActiveArrangement();
                 break;
             case "LevelGeneration":
-                Assert.True(h.Maintenance.GenerateLevels(4));
+                Assert.True(h.Maintenance.GenerateLevels(4).Succeeded);
                 break;
             case "ProjectSpacing":
                 h.History.Do(ProjectSpacingEdit.Plan(project, new AppConfig

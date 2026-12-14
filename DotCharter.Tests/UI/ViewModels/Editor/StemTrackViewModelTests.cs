@@ -144,15 +144,15 @@ public sealed class StemTrackViewModelTests
     }
 
     [Theory]
-    [InlineData(0.0, "-∞ dB")]
-    [InlineData(1.0, "+0 dB")]
-    [InlineData(0.5, "-6 dB")]      // 20*log10(0.5) ≈ -6.02
-    [InlineData(2.0, "+6 dB")]      // 20*log10(2)   ≈  6.02
+    [InlineData(0.0, "−∞ dB")]
+    [InlineData(1.0, "+0.0 dB")]
+    [InlineData(0.5, "−6.0 dB")]      // 20*log10(0.5) ≈ -6.02
+    [InlineData(2.0, "+6.0 dB")]      // 20*log10(2)   ≈  6.02
     public void VolumeDbLabel_formats_common_values(double linear, string expected)
     {
         var (_, vm, _) = BuildStem();
         vm.VolumeLinear = linear;
-        // Allow either decimal-separator (de-DE vs en-US) and exact integers.
+        // Allow either decimal-separator (de-DE vs en-US).
         var label = vm.VolumeDbLabel.Replace(',', '.');
         Assert.Equal(expected, label);
     }

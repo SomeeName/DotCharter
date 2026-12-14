@@ -1,6 +1,3 @@
-using System.Collections;
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using DotCharter.Tone.Audio;
 using DotCharter.Tone.Audio.Engine;
 
@@ -28,9 +25,9 @@ public sealed class EngineReplaceStemRestoreTests
         using var svc = new JuceAudioPlaybackService(FakeLocalization.English());
         SetStem(svc, "drums", @"C:\stems\drums.wav", volume: 0.25, muted: true, soloed: false);
         SetStem(svc, "vocals", @"C:\stems\vocals.wav", volume: 1.75, muted: false, soloed: true);
-        SetField(svc, "_masterMixMuted", false);
+        svc.SetMasterMixMuted(false);
 
-        var snap = svc.SnapshotStemMixerLocked();
+        var snap = svc.StemPlayer.SnapshotLocked();
 
         Assert.NotNull(snap);
         Assert.False(snap!.MasterMixMuted);
@@ -54,7 +51,7 @@ public sealed class EngineReplaceStemRestoreTests
     public void NoStemsGivesNoSnapshot()
     {
         using var svc = new JuceAudioPlaybackService(FakeLocalization.English());
-        Assert.Null(svc.SnapshotStemMixerLocked());
+        Assert.Null(svc.StemPlayer.SnapshotLocked());
     }
 
     /// <summary>
@@ -67,11 +64,11 @@ public sealed class EngineReplaceStemRestoreTests
     public void RestoreIsANoOpWhenTheRebuildLeftNoEngine()
     {
         using var svc = new JuceAudioPlaybackService(FakeLocalization.English());
-        var snap = new JuceAudioPlaybackService.StemMixerSnapshot(
+        var snap = new StemPlayer.MixerSnapshot(
             [("drums", @"C:\stems\drums.wav", 1.0, false, false, 125)], MasterMixMuted: true);
 
         // Returns promptly instead of recursing into an engine rebuild.
-        svc.RestoreStemsAfterEngineRebuild(snap);
+        svc.StemPlayer.RestoreAfterEngineRebuild(snap);
 
         Assert.False(svc.HasStems);
     }
@@ -82,13 +79,13 @@ public sealed class EngineReplaceStemRestoreTests
         using var svc = new JuceAudioPlaybackService(FakeLocalization.English());
         SetStem(svc, "drums", "drums.wav", 0.25, true, false);
         SetStem(svc, "vocals", "vocals.wav", 1.75, false, true);
-        SetField(svc, "_masterMixMuted", false);
-        var snapshot = svc.SnapshotStemMixerLocked();
+        svc.SetMasterMixMuted(false);
+        var snapshot = svc.StemPlayer.SnapshotLocked();
         svc.FreeAudio();
         Assert.False(svc.HasStems);
-        JuceAudioPlaybackService.StemMixerSnapshot? restored = null;
+        StemPlayer.MixerSnapshot? restored = null;
         var engine = new object();
-        MediaRebuildReplay.Replay<MemoryStream, JuceAudioPlaybackService.StemMixerSnapshot>(new object(), new object(),
+        MediaRebuildReplay.Replay<MemoryStream, StemPlayer.MixerSnapshot>(new object(), new object(),
             new MediaLoadRequest("song.wav", 1), () => new MediaLoadRequest("song.wav", 2), engine, () => engine,
             () => new MemoryStream(), _ => Assert.Fail("The obsolete master must not be reopened."), () => true,
             snapshot, state => restored = state);
@@ -105,27 +102,11 @@ public sealed class EngineReplaceStemRestoreTests
     private static void SetStem(JuceAudioPlaybackService svc, string name, string path,
         double volume, bool muted, bool soloed)
     {
-        var entryType = typeof(JuceAudioPlaybackService)
-            .GetNestedType("StemEntry", BindingFlags.NonPublic)!;
-        // GetUninitializedObject rather than Activator: StemEntry has `required`
-        // members, and there is no public way to build one from outside.
-        var entry = RuntimeHelpers.GetUninitializedObject(entryType);
-        entryType.GetProperty("Name")!.SetValue(entry, name);
-        entryType.GetProperty("Path")!.SetValue(entry, path);
-        entryType.GetProperty("OffsetMs")!.SetValue(entry, 125.0);
-        entryType.GetField("UserVolume")!.SetValue(entry, volume);
-        entryType.GetField("UserMuted")!.SetValue(entry, muted);
-        entryType.GetField("UserSoloed")!.SetValue(entry, soloed);
-
-        var stems = (IDictionary)typeof(JuceAudioPlaybackService)
-            .GetField("_stems", BindingFlags.NonPublic | BindingFlags.Instance)!
-            .GetValue(svc)!;
-        stems[name] = entry;
+        // An entry with no source, then the user's mix through the stem player's own setters.
+        svc.StemPlayer.AddUnopenedForTesting(name, path, 125.0);
+        svc.StemPlayer.SetVolume(name, volume, songVolume: 1.0);
+        svc.StemPlayer.SetMute(name, muted, songVolume: 1.0);
+        svc.StemPlayer.SetSolo(name, soloed);
     }
-
-    private static void SetField(JuceAudioPlaybackService svc, string field, object value) =>
-        typeof(JuceAudioPlaybackService)
-            .GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!
-            .SetValue(svc, value);
 
 }

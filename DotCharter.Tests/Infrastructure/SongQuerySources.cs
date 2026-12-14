@@ -4,7 +4,7 @@ namespace DotCharter.Tests.Infrastructure;
 ///     The source files the song lists' filter, facet and sort work lives in, for the lints that
 ///     read it BY PATH: the shared engine (<c>DotCharter.Presentation/Shared/Library/</c>), the
 ///     Library's <c>SongBrowserViewModel</c>, Song Select's <c>SongSelectViewModel</c> and every
-///     <c>PlayModeViewModel*.cs</c> partial.
+///     <c>PlayModeViewModel.cs</c> with <c>LaunchScreenViewModel.cs</c>.
 ///     <para>
 ///         One place, so a file moved out of the set fails here ("moved — repoint") instead of
 ///         leaving a lint that names one file passing over a file that no longer holds its subject.
@@ -46,8 +46,9 @@ internal static class SongQuerySources
     public static IReadOnlyList<(string File, string Source)> SongSelectViewModel()
     {
         var folder = Path.Combine(TestPaths.RepoRoot(), "DotCharter.UI", "ViewModels", "PlayMode");
-        var files = UiSourceTree.GetFiles(folder, "PlayModeViewModel*.cs");
-        Assert.True(files.Length > 5, $"PlayModeViewModel*.cs moved out of {folder} — repoint SongQuerySources.");
+        var files = UiSourceTree.GetFiles(folder, "PlayModeViewModel*.cs")
+            .Append(Path.Combine(folder, "LaunchScreenViewModel.cs")).ToArray();
+        Assert.True(files.Length >= 2 && files.All(File.Exists), $"PlayModeViewModel*.cs or LaunchScreenViewModel.cs moved out of {folder} — repoint SongQuerySources.");
         var songSelect = Path.Combine(folder, "SongSelectViewModel.cs");
         Assert.True(File.Exists(songSelect), $"{songSelect} moved — repoint SongQuerySources.");
         return [.. files.Append(songSelect).Select(f => (Path.GetFileName(f), UiSourceTree.ReadAllText(f)))];

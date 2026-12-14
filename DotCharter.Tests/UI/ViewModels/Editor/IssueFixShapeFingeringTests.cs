@@ -1,4 +1,5 @@
 using DotCharter.UI.ViewModels.Editor.Inspector;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.UI.ViewModels.Editor;
 
@@ -61,7 +62,7 @@ public sealed class IssueFixShapeFingeringTests
     {
         var (arr, level, chord, shape, anchor) = Build();
         var history = new HistoryService(new FakeAppLogger());
-        var vm = new IssueFixViewModel(history, FakeLocalization.English());
+        var vm = new IssueFixViewModel(history, FakeLocalization.English(), FixedChordNamingPolicy.Default);
         var loc = FakeLocalization.English();
 
         vm.Offer(Assert.Single(E04s(arr)), arr, level);
@@ -91,7 +92,7 @@ public sealed class IssueFixShapeFingeringTests
     {
         var (arr, level, chord, _, anchor) = Build();
 
-        var fix = IssueFixViewModel.DefaultFix(Assert.Single(E04s(arr)), arr, level, Beats());
+        var fix = IssueFixViewModel.DefaultFix(FixedChordNamingPolicy.Default, Assert.Single(E04s(arr)), arr, level, Beats());
         Assert.NotNull(fix);
         fix.Execute();
 

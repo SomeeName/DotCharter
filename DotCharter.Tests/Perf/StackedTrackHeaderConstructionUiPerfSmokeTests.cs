@@ -82,7 +82,7 @@ public sealed class StackedTrackHeaderConstructionUiPerfSmokeTests
                 var header = Assert.Single(view.GetVisualDescendants().OfType<Border>(),
                     b => b.Classes.Contains("TrackRowCard"));
                 Assert.True(header.Bounds is { Width: > 1, Height: > 1 });
-                Assert.Equal(118, header.Bounds.Width);
+                Assert.Equal(TimelineGutterMetrics.Width, header.Bounds.Width);
                 var chips = header.GetVisualDescendants().OfType<ToggleButton>()
                     .Where(b => b.Classes.Contains("RibbonChip")).ToArray();
                 // StackedTracksView.axaml exposes the track-specific T/S/P rows in this order.

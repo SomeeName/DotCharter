@@ -34,7 +34,7 @@ public sealed class YoutubeUrlTests
         public string? YtDlpPath => null;
         public string? FfmpegPath => null;
 
-        public Task<YtDlpDownloadResult> DownloadMp3Async(string videoUrl, string outputBasePathNoExtension,
+        public Task<YtDlpDownloadResult> DownloadAudioAsync(string videoUrl, string outputBasePathNoExtension,
             IProgress<double>? progress = null, CancellationToken cancellationToken = default, TimeSpan? timeout = null) =>
             throw new NotSupportedException();
     }

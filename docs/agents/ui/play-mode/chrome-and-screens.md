@@ -143,7 +143,7 @@ Part of the Play Mode reference. Router: [../play-mode.md](../play-mode.md).
   RUN.** The gameplay metronome and the note claps are read from `AppConfig` once,
   in `BeginGameplay`, onto `TransportViewModel.GameplayMetronomeActive` /
   `GameplayClapsActive`. So `ApplyGameplaySettingsToLiveRun` re-arms them after
-  a Save, gated on Play Mode's `_runSideEffectsApplied` (read through
+  a Save, gated on Play Mode's `RunSideEffects.IsApplied` (read through
   `IPlayModeSettingsHost`) — never outside a run, because
   `AudioPlaybackCoordinator` ORs these with the EDITOR's own metronome toggle.
   Pinned by `UI/ViewModels/PlayMode/PlayModeRunChainStateTests` (Save re-arms,

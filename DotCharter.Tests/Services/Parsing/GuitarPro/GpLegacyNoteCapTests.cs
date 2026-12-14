@@ -24,8 +24,8 @@ public sealed class GpLegacyNoteCapTests
         var path = LegacyGpFixtureBuilder.WriteFile(version, measures);
         try
         {
-            var tracks = new GpLegacyImporter { MaxNotesPerTrack = cap }.GetTracks(path);
-            var result = new GpLegacyImporter { MaxNotesPerTrack = cap }
+            var tracks = new GpLegacyImporter(TestChordNaming.Policy) { MaxNotesPerTrack = cap }.GetTracks(path);
+            var result = new GpLegacyImporter(TestChordNaming.Policy) { MaxNotesPerTrack = cap }
                 .Import(path, tracks.Select(t => t.Id).ToList());
             return Assert.Single(result.Arrangements).Levels.Sum(l => l.Notes.Count);
         }
@@ -71,5 +71,5 @@ public sealed class GpLegacyNoteCapTests
 
     [Fact]
     public void TheDefaultCapIsTheSharedBound() =>
-        Assert.Equal(GpFormatBounds.MaxNotesPerTrack, new GpLegacyImporter().MaxNotesPerTrack);
+        Assert.Equal(GpFormatBounds.MaxNotesPerTrack, new GpLegacyImporter(TestChordNaming.Policy).MaxNotesPerTrack);
 }

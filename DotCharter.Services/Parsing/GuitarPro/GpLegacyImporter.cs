@@ -18,7 +18,7 @@ namespace DotCharter.Services.Parsing.GuitarPro;
 ///     (<see cref="GpPostProcessor"/>, <see cref="DotCharter.Services.Editing.FretAnchors.FretAnchorGenerationService"/>) are
 ///     reused unchanged.
 /// </summary>
-internal sealed class GpLegacyImporter
+internal sealed class GpLegacyImporter(IChordNamingPolicy policy)
 {
     private readonly Dictionary<int, ChartLevel> _levelByTrack = [];
     private readonly Dictionary<int, NotationVoice> _sidecarByTrack = [];
@@ -198,16 +198,16 @@ internal sealed class GpLegacyImporter
                 GpLegacyMarkers.Apply(arr, _measureHeaders, _unfolded, _unfoldedBarStarts);
             if (_settings.PreserveShortRests) GpBeatCarry.MarkStaccatoNotes(level);
             // Preserve GP5's BeforeBeat/OnBeat grace placement in the single-note materializer.
-            var naming = NewChordNames.NamingFor(arr, sourceChart);
+            var naming = NewChordNames.NamingFor(policy, arr, sourceChart);
             importResult.DroppedNotes[arr] = _state.DroppedNotes(track.Id);
-            importResult.SlideInsMaterialized[arr] = GpPostProcessor.Run(level, arr, _settings, _onBeatGraces,
+            importResult.SlideInsMarked[arr] = GpPostProcessor.Run(policy, level, arr, _settings, _onBeatGraces,
                 authoredFingers: AuthoredFingersFor(track.Id),
                 authoredChordNames: AuthoredChordNamesFor(track.Id), lastFret: GpPickScrape.LastFret(track.Frets),
                 deadSlideSounds: importResult.DeadSlideSounds, naming: naming,
                 assumedGraces: _assumedGraces, graceTimingGuesses: _graceTimingGuesses,
                 bars: _swing.TimelineFor(track.Id, _unfoldedBarStarts));
             _state.LetRingByLevel.TryGetValue(level, out var letRingSet);
-            GpHandShapeBuilder.BuildLetRingHandShapes(level, arr, letRingSet, naming: naming,
+            GpHandShapeBuilder.BuildLetRingHandShapes(policy, level, arr, letRingSet, naming: naming,
                 bars: _swing.TimelineFor(track.Id, _unfoldedBarStarts));
             // Clamp the combined chord and let-ring shapes after adding the rings, as gpif does.
             // Otherwise a ring can overlap the next chord shape until save-time spacing repair.
@@ -230,6 +230,7 @@ internal sealed class GpLegacyImporter
         }
 
         GpPickScrape.RunImportFhpPasses(fhpJobs);
+        GpImportMarks.ApplyAll(fhpJobs, _settings);
         importResult.GraceTimingGuesses.UnionWith(_graceTimingGuesses);
         return importResult;
     }
@@ -880,8 +881,10 @@ internal sealed class GpLegacyImporter
         var note = entry.Note;
         note.Position = beat.Position;
         note.StringIndex = entry.StringIndex;
-        // A staccato is a strike; its written value stays on NotationDuration.
-        note.Sustain = _state.StaccatoNotes.Remove(note) ? FractionalPosition.Zero : new FractionalPosition(0, sustain);
+        // A staccato is a marked strike; its written value stays on NotationDuration.
+        var staccato = _state.StaccatoNotes.Remove(note);
+        note.Sustain = staccato ? FractionalPosition.Zero : new FractionalPosition(0, sustain);
+        if (staccato) note.Staccato = true;
         // GP's beat-level tap (string-effect type 1) is RIGHT-hand
         // tapping — the same technique gpif spells as the note property
         // `Tapped`, which GpNoteParser maps to HopoType.Tap. Importing it
@@ -961,9 +964,12 @@ internal sealed class GpLegacyImporter
                 Mute = entry.Note.Mute,
                 Harmonic = entry.Note.Harmonic,
                 Accent = entry.Note.Accent,
+                Staccato = entry.Note.Staccato,
+                LeftHandTap = entry.Note.LeftHandTap,
                 BassPicking = entry.Note.BassPicking,
                 SlideTo = entry.Note.SlideTo,
-                UnpitchedSlide = entry.Note.UnpitchedSlide
+                UnpitchedSlide = entry.Note.UnpitchedSlide,
+                PickScrape = entry.Note.PickScrape
             };
             MaterializeBends(entry.Note, cn, beat.Position, sustain);
             chord.ChordNotes.Add(cn);
@@ -973,8 +979,9 @@ internal sealed class GpLegacyImporter
         }
 
         GpChordSlideOut.Align(chord.ChordNotes, beat.Track.Capo);
-        // An accent on any string accents the strum.
+        // An accent or a staccato on any string marks the strum.
         chord.Accent = chord.ChordNotes.Any(cn => cn.Accent);
+        chord.Staccato = chord.ChordNotes.Any(cn => cn.Staccato);
 
         if (technique is { } tech)
         {
@@ -1354,9 +1361,8 @@ internal sealed class GpLegacyImporter
             }
             if ((fx2 & 0x40) != 0) note.Vibrato = true;
             // GP's authored STACCATO (alphaTab's Gp3To5Importer.readNoteEffects:
-            // note-effects-2 bit 0x01, flag-only). It imports as a STRIKE — sustain 0
-            // at placement, and NO accent: the accents are the note header's
-            // 0x40 / 0x02 above. Ungated, as gpif's <Accent> staccato bit is: a rule
+            // note-effects-2 bit 0x01, flag-only). It imports as a STACCATO STRIKE —
+            // sustain 0 and the staccato mark, both set at placement, as gpif does. Ungated, as gpif's <Accent> staccato bit is: a rule
             // on one tab path only is what the legacy-vs-gpif parity rule forbids.
             if ((fx2 & 0x01) != 0) _state.StaccatoNotes.Add(note);
             if ((fx2 & 0x02) != 0 && !pickScrape) note.Mute = MuteType.Palm;

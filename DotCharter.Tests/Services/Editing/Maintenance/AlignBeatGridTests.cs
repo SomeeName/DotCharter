@@ -1,5 +1,7 @@
 using DotCharter.Tests.Services.State;
 using DotCharter.Tests.Services.Tempo;
+using DotCharter.Presentation;
+using DotCharter.Services.Editing;
 
 namespace DotCharter.Tests.Services.Editing.Maintenance;
 
@@ -10,6 +12,11 @@ namespace DotCharter.Tests.Services.Editing.Maintenance;
 /// </summary>
 public sealed class AlignBeatGridTests
 {
+    private CommandResult? _last;
+
+    /// <summary>The status line the last command's result reads as (#1667: the caller shows it).</summary>
+    private string StatusText() => CommandResultText.Format(_last!, FakeLocalization.English());
+
     [Fact]
     public void OneUndo_RestoresTheGridAndEveryPositionExactly()
     {
@@ -18,11 +25,11 @@ public sealed class AlignBeatGridTests
         var before = ChartProjectCloner.Clone(project);
         var times = Notes(h).Select(n => n.Position.GetPositionMs(project.Beats)).ToList();
 
-        Assert.True(h.Maintenance.AlignBeatGridToNotes(121));
+        Assert.True((_last = h.Maintenance.AlignBeatGridToNotes(121)).Succeeded);
 
         Assert.Equal(before.Beats[0].Time + 121, project.Beats[0].Time, 6);
         Assert.Equal(times, Notes(h).Select(n => n.Position.GetPositionMs(project.Beats)), new WithinOneMs());
-        Assert.Contains("121", h.State.MainDisplayMessage, StringComparison.Ordinal);
+        Assert.Contains("121", StatusText(), StringComparison.Ordinal);
 
         h.History.Undo();
 
@@ -39,11 +46,11 @@ public sealed class AlignBeatGridTests
         project.IsBeatMapLocked = true;
         var before = ChartProjectCloner.Clone(project);
 
-        Assert.False(h.Maintenance.AlignBeatGridToNotes(121));
+        Assert.False((_last = h.Maintenance.AlignBeatGridToNotes(121)).Succeeded);
 
         Assert.False(h.History.CanUndo);
         Assert.Empty(ModelGraphWalker.Compare(before, project, "project"));
-        Assert.Equal(FakeLocalization.English()["Status_BeatMapLocked"], h.State.MainDisplayMessage);
+        Assert.Equal(FakeLocalization.English()["Status_BeatMapLocked"], StatusText());
     }
 
     [Fact]
@@ -52,7 +59,7 @@ public sealed class AlignBeatGridTests
         var h = new ChartPowerToolsTests.Harness();
         h.State.ActiveProject = null;
 
-        Assert.False(h.Maintenance.AlignBeatGridToNotes(121));
+        Assert.False((_last = h.Maintenance.AlignBeatGridToNotes(121)).Succeeded);
         Assert.False(h.History.CanUndo);
     }
 

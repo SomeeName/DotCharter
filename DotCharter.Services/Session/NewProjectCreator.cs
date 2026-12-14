@@ -1,6 +1,7 @@
 using DotCharter.Localization;
 using DotCharter.Services.Audio.Coordination;
 using DotCharter.Services.Editing;
+using DotCharter.Services.Editing.Maintenance;
 using DotCharter.Services.Editing.Tempo;
 using DotCharter.Services.Export.Audio;
 using DotCharter.Services.Import.Audio;
@@ -94,7 +95,9 @@ public sealed class NewProjectCreator(
             // Silence padding (EOF-exact): the leading amount is BAKED into the working
             // audio and the grid starts at that boundary. The grid offset is the same
             // whether the bake succeeded or fell back to a verbatim copy.
-            var leadingSeconds = appConfig.PadSilenceOnNewProject ? Math.Max(0, appConfig.LeadingSilenceSeconds) : 0;
+            // Put the first beat at's rule, so the first beat lands on the default exactly.
+            var leadingSeconds = FirstBeatPlacement.NewProjectLeadingSeconds(appConfig.PadSilenceOnNewProject,
+                appConfig.LeadingSilenceSeconds);
             var trailingSeconds = appConfig.PadSilenceOnNewProject ? Math.Max(0, appConfig.TrailingSilenceSeconds) : 0;
             var leadingMs = leadingSeconds * 1000.0;
 

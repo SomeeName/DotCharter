@@ -12,7 +12,7 @@ namespace DotCharter.UI.Views.Shell;
 ///         <c>Show()</c>n in the headless session, so a row-containment
 ///         assertion had nowhere to live while this markup was inline. Its
 ///         visibility is still the shell's decision
-///         (<c>MainWindowViewModel.IsEditorLaunchCardVisible</c>); this view
+///         (<c>EditorSongSummary.IsEditorLaunchCardVisible</c>); this view
 ///         owns no state and inherits its DataContext.
 ///     </para>
 /// </summary>

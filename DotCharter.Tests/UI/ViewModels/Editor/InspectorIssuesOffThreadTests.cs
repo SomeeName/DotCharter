@@ -154,10 +154,10 @@ public sealed class InspectorIssuesOffThreadTests
         var rules = new FakeRules();
         var ui = new ManualDispatcher();
         var vm = new InspectorIssuesViewModel(harness.State, harness.Editor, rules,
-            RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>().Proxy,
+            RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>().Proxy,
             new ExportReadinessViewModel(harness.State, new CheckpointsViewModelTests.FakeDocumentService(),
                 harness.Transport, harness.Editor, FakeLocalization.KeysOnly(),
-                RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.IChartMaintenanceService>().Proxy,
+                RecordingProxy.Create<DotCharter.Services.Editing.Maintenance.ITestMaintenance>().Proxy,
                 new DotCharter.Presentation.Dialogs.DialogsSlot(), new FakeAppLogger(),
                 new DotCharter.Services.Editing.Quality.ChartQualityReporter(new DotCharter.Services.Editing.Validation.ArrangementValidationService(new FakeAppLogger())),
                 new DotCharter.Tests.Infrastructure.TestUiDispatcher()),

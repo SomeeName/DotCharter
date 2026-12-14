@@ -8,7 +8,7 @@ namespace DotCharter.Services.Infrastructure.Process;
 ///     Guarantees that nothing DotCharter spawns outlives DotCharter.
 ///     <para>
 ///         <b>The problem.</b> The app shuts down through
-///         <c>App.TerminateNow</c>, which calls <c>TerminateProcess</c> on itself
+///         <c>AppShutdown.TerminateNow</c>, which calls <c>TerminateProcess</c> on itself
 ///         — that exists to dodge a VST3 teardown access violation, and it is not
 ///         negotiable. But <c>TerminateProcess</c> runs no managed code: no
 ///         <c>finally</c>, no <c>ProcessExit</c>, no <c>Dispose</c>. Every child

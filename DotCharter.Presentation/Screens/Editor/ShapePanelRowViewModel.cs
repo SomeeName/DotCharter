@@ -2,7 +2,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Guitar;
-using DotCharter.Core.Utilities;
+using DotCharter.Core.Fretboard;
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Editor;
 using DotCharter.Services.Editing.ChordShapes;
@@ -88,7 +88,11 @@ public sealed partial class ShapePanelRowViewModel : ObservableObject, IShapePan
         _localization = localization;
         CommitNameCommand = new RelayCommand(() => _owner.CommitName(this, NameText));
         UseSuggestionCommand = new RelayCommand(() => _owner.CommitName(this, _suggestedName));
-        FixCommand = new RelayCommand(() => _owner.Fix(this));
+        FixCommand = new RelayCommand(() =>
+        {
+            if (Issue.Kind == ChordShapeIssueKind.NoName) _owner.CommitName(this, _suggestedName);
+            else _owner.Fix(this);
+        });
         EditCommand = new RelayCommand(() => _owner.Edit(this));
         PlaceCommand = new RelayCommand(() => _owner.Place(this));
         SelectUsesCommand = new RelayCommand(() => _owner.SelectUses(this));
@@ -199,7 +203,7 @@ public sealed partial class ShapePanelRowViewModel : ObservableObject, IShapePan
         }
 
         // A ghost grip is pinned by definition, so its box shows ticked and cannot change.
-        CanTogglePin = template.GhostMask == 0;
+        CanTogglePin = GripPins.CanToggle(template);
         if (_isPinned != template.IsPinned)
         {
             _isPinned = template.IsPinned;
@@ -225,12 +229,14 @@ public sealed partial class ShapePanelRowViewModel : ObservableObject, IShapePan
         {
             ChordShapeIssueKind.SameFrets => _localization.Format("Shapes_Issue_SameFrets", keeperTitle),
             ChordShapeIssueKind.NoFingering => _localization["Shapes_Issue_NoFingering"],
+            ChordShapeIssueKind.NoName => _localization["Shapes_Issue_NoName"],
             _ => ""
         };
         FixLabel = issue.Kind switch
         {
             ChordShapeIssueKind.SameFrets => _localization["Shapes_Fix_Merge"],
             ChordShapeIssueKind.NoFingering => _localization["Shapes_Fix_Finger"],
+            ChordShapeIssueKind.NoName => SuggestionLabel,
             _ => ""
         };
     }

@@ -18,8 +18,9 @@ public sealed class FakeEventScreen : FakeDialog<bool>, IEventScreen
 
     private FakeEventScreen(string section, string phrase, string tone, int status, bool solo,
         IReadOnlyList<string> arrangements, string[]? selectedCodes = null, string? unknownSection = null,
-        bool toneHasNoBody = false)
+        bool toneHasNoBody = false, bool focusesPhrase = false)
     {
+        FocusesPhrase = focusesPhrase;
         var options = new List<IEventSectionOption> { new Option("None") };
         options.AddRange(Sections.Select(s => new Option(char.ToUpperInvariant(s[0]) + s[1..])));
         if (unknownSection != null) options.Add(new Option(unknownSection));
@@ -45,8 +46,15 @@ public sealed class FakeEventScreen : FakeDialog<bool>, IEventScreen
         new(FakeVariantNames.Default, Default),
         new(FakeVariantNames.Empty, Empty),
         new(FakeVariantNames.LongText, LongText),
-        new(FakeVariantNames.Full, Full)
+        new(FakeVariantNames.Full, Full),
+        new(PhrasesRowVariant, PhrasesRow)
     ];
+
+    /// <summary>The variant opened from the timeline's Phrases row.</summary>
+    public const string PhrasesRowVariant = "PhrasesRow";
+
+    /// <summary>Opened from the Phrases row on empty ground: no section, the last phrase, the phrase name focused.</summary>
+    public static FakeEventScreen PhrasesRow() => new("", "p7", "", 0, false, ["Lead"], focusesPhrase: true);
 
     /// <summary>A chorus marker with its phrase following it, on a lead and a rhythm arrangement.</summary>
     public static FakeEventScreen Default() =>
@@ -78,9 +86,11 @@ public sealed class FakeEventScreen : FakeDialog<bool>, IEventScreen
 
     public string PhraseName { get; set; }
 
+    public bool FocusesPhrase { get; }
+
     public bool SoloPhrase { get; set; }
 
-    public IReadOnlyList<string> ToneOptions { get; } = ["clean_chorus", "lead_solo", "crunch_verse", "base"];
+    public IReadOnlyList<string> ToneOptions { get; } = ["clean_chorus", "lead_solo", "crunch_verse", "base", "Add tone…"];
 
     public string ToneName { get; set; }
 

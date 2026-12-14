@@ -37,6 +37,11 @@ public sealed class RscpFixtureCoverageTests
             + "so the session can warn and the saver can keep a .bak. A fixture value would assert a round trip that "
             + "is deliberately not implemented; RscpForwardCompatibilityTests owns it (#355)."),
 
+        new(typeof(ChartProject), nameof(ChartProject.AudioTiming),
+            "Settled on every load: Mp3PrimingMigration sets it to the current value unless the song is an MP3 "
+            + "that cannot be found, so a fixture value would not survive the open by design. "
+            + "Mp3PrimingMigrationTests owns its round trip, written and absent."),
+
         new(typeof(Arrangement), nameof(Arrangement.Provenance),
             "Same as ChartProject.Provenance: OfficialContentProvenanceTests round-trips it per arrangement (#822)."),
 

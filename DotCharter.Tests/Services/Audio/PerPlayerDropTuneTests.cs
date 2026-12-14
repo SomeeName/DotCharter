@@ -163,9 +163,8 @@ public sealed class PerPlayerDropTuneTests
     [Fact]
     public void TheEngineRebuild_ReplaysEverySeatsDropTune_NotJustSeat0()
     {
-        var replay = SourceOf("DotCharter.Tone", "Audio",
-            "JuceAudioPlaybackService.PlayerRouting.cs");
-        var body = replay[replay.IndexOf("AttachPerPlayerStateToEngine", StringComparison.Ordinal)..];
+        var replay = SourceOf("DotCharter.Tone", "Audio", "Engine", "LiveInputRouting.cs");
+        var body = replay[replay.IndexOf("internal void ReplayTo(JuceAudioEngine engine)", StringComparison.Ordinal)..];
 
         Assert.Contains("_playerRouting.PitchShiftSemitones.Count", body, StringComparison.Ordinal);
         Assert.Contains("engine.SetInputPitchShift(player,", body, StringComparison.Ordinal);
@@ -180,7 +179,7 @@ public sealed class PerPlayerDropTuneTests
     [Fact]
     public void Seat0sProperty_GoesThroughThePerSeatWrite()
     {
-        var mixer = SourceOf("DotCharter.Tone", "Audio", "JuceAudioPlaybackService.Mixer.cs");
+        var mixer = SourceOf("DotCharter.Tone", "Audio", "JuceAudioPlaybackService.cs");
 
         Assert.Contains("set => SetPlayerInputPitchShift(0, value);", mixer, StringComparison.Ordinal);
         Assert.Contains("set => SetPlayerInputPitchShiftMode(0, value);", mixer, StringComparison.Ordinal);

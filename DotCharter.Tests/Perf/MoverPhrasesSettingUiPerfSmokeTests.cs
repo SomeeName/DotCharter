@@ -24,7 +24,7 @@ public sealed class MoverPhrasesSettingUiPerfSmokeTests
             WithLaidOutTab(FakeFilesSettingsScreen.Default(), tab =>
             {
                 var window = (Window)TopLevel.GetTopLevel(tab)!;
-                NarrowWidthLayout.Settle(window);
+                HeadlessSettle.Settle(window);
                 NarrowWidthLayout.Capture(window, "files-settings-mover");
             }), CancellationToken.None);
     }

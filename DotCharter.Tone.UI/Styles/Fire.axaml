@@ -897,7 +897,7 @@
     <StyleInclude Source="avares://DotCharter.Tone.UI/Styles/Fire/FirePopoverBody.axaml" />
     <StyleInclude Source="avares://DotCharter.Tone.UI/Styles/Fire/FirePopoverButtons.axaml" />
     <StyleInclude Source="avares://DotCharter.Tone.UI/Styles/Fire/FireRigEditors.axaml" />
-    <StyleInclude Source="avares://DotCharter.Tone.UI/Styles/Fire/FireShellRail.axaml" />
+    <StyleInclude Source="avares://DotCharter.Tone.UI/Styles/Fire/FireShellPlaces.axaml" />
     <StyleInclude Source="avares://DotCharter.Tone.UI/Styles/Fire/FireShellTitle.axaml" />
 
 </Styles>

@@ -90,7 +90,7 @@ public sealed class GpLegacySlideAndFeelTests
     {
         try
         {
-            var importer = new GpImporter();
+            var importer = new GpImporter(TestChordNaming.Policy);
             var tracks = importer.GetAvailableTracks(path);
             return importer.ImportTracksWithMetadata(path, tracks.Select(t => t.Id).ToList());
         }
@@ -198,7 +198,7 @@ public sealed class GpLegacySlideAndFeelTests
 
     /// <summary>
     ///     The whole GP4 path: a −1 slide value must arrive as a REAL pitched
-    ///     lead-in below the target (<c>GpPostProcessor.MaterializeSlideIns</c>),
+    ///     lead-in below the target (<c>GpPostProcessor.MarkSlideIns</c> (the start fret is built at export, <c>RocksmithSlideIns</c>)),
     ///     exactly what the GPIF path produces for <c>Slide=16</c>. Before the fix
     ///     the file imported as a bare note with no slide at all. The origin sits at
     ///     the default distance of TWO frets below (owner default; EOF uses 1 —
@@ -210,7 +210,7 @@ public sealed class GpLegacySlideAndFeelTests
         var measure = new FxMeasure().AddVoice(
             new FxBeat { Duration = 0, Notes = { new FxNote(0, 5, Slide: -1) } });
 
-        var level = ImportLevel(LegacyGpFixtureBuilder.WriteFile("4.06", new[] { measure }));
+        var level = RocksmithSlideIns.ForRocksmith(new Arrangement { Levels = [ImportLevel(LegacyGpFixtureBuilder.WriteFile("4.06", new[] { measure }))] }).Levels[0];
 
         var notes = level.Notes.OrderBy(n => n.Position).ToList();
         Assert.Equal(2, notes.Count);
@@ -225,6 +225,32 @@ public sealed class GpLegacySlideAndFeelTests
         Assert.Equal(notes[0].Position + notes[0].Sustain, notes[1].Position);
     }
 
+    /// <summary>
+    ///     A GP4 double stop sliding in from below: the lead-in is a normal chord
+    ///     with its own chord template and hand shape, not split into notes.
+    /// </summary>
+    [Fact]
+    public void Gp4SlideInDoubleStop_LeadInIsARealChordWithTemplateAndHandShape()
+    {
+        var measure = new FxMeasure().AddVoice(
+            new FxBeat { Duration = 0, Notes = { new FxNote(1, 5, Slide: -1), new FxNote(2, 7, Slide: -1) } });
+
+        var arrangement = RocksmithSlideIns.ForRocksmith(Assert.Single(Import(LegacyGpFixtureBuilder.WriteFile("4.06", new[] { measure })).Arrangements));
+        var level = Assert.Single(arrangement.Levels);
+
+        var chords = level.Chords.OrderBy(c => c.Position).ToList();
+        Assert.Equal(2, chords.Count);
+        var leadIn = chords[0];
+        Assert.False(leadIn.SplitIntoNotes);
+        Assert.All(leadIn.ChordNotes, cn => Assert.True(cn.LinkNext));
+        var template = Assert.Single(arrangement.ChordTemplates, t => t.Id == leadIn.TemplateId);
+        Assert.Equal(3, template.Frets.Values.Min()); // both strings two frets below 5 and 7
+        Assert.Equal(5, template.Frets.Values.Max());
+        var shape = Assert.Single(level.HandShapes, hs => hs.Covers(leadIn.Position));
+        Assert.Equal(leadIn.TemplateId, shape.TemplateId);
+        Assert.True(shape.EndPosition.CompareTo(chords[1].Position) <= 0);
+    }
+
     /// <summary>The mirror case: −2 arrives from ABOVE the target (default two frets).</summary>
     [Fact]
     public void Gp4SlideInFromAbove_ImportsAsAPitchedLeadIn()
@@ -232,7 +258,7 @@ public sealed class GpLegacySlideAndFeelTests
         var measure = new FxMeasure().AddVoice(
             new FxBeat { Duration = 0, Notes = { new FxNote(0, 7, Slide: -2) } });
 
-        var level = ImportLevel(LegacyGpFixtureBuilder.WriteFile("4.06", new[] { measure }));
+        var level = RocksmithSlideIns.ForRocksmith(new Arrangement { Levels = [ImportLevel(LegacyGpFixtureBuilder.WriteFile("4.06", new[] { measure }))] }).Levels[0];
 
         var notes = level.Notes.OrderBy(n => n.Position).ToList();
         Assert.Equal(2, notes.Count);

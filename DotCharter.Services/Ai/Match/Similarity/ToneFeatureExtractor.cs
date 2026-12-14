@@ -145,12 +145,12 @@ public sealed class ToneFeatureExtractor : IToneFeatureExtractor
         }
 
         var rms = resampled.Length > 0 ? Math.Sqrt(sq / resampled.Length) : 0;
-        rmsDbfs = 20.0 * Math.Log10(Math.Max(rms, 1e-9));
-        peakDbfs = 20.0 * Math.Log10(Math.Max(peak, 1e-9));
+        rmsDbfs = DbMath.ToDb(Math.Max(rms, 1e-9), double.NegativeInfinity);
+        peakDbfs = DbMath.ToDb(Math.Max(peak, 1e-9), double.NegativeInfinity);
 
         if (rms < 1e-9) return [];
 
-        var gain = (float)(Math.Pow(10.0, AnalysisRmsDbfs / 20.0) / rms);
+        var gain = (float)(DbMath.FromDb(AnalysisRmsDbfs) / rms);
         for (var i = 0; i < work.Length; i++) work[i] *= gain;
         return work;
     }
@@ -549,7 +549,7 @@ public sealed class ToneFeatureExtractor : IToneFeatureExtractor
             double sq = 0;
             var start = f * hop;
             for (var i = start; i < start + window; i++) sq += work[i] * (double)work[i];
-            envelope[f] = 20.0 * Math.Log10(Math.Sqrt(sq / window) + 1e-9);
+            envelope[f] = DbMath.ToDb(Math.Sqrt(sq / window) + 1e-9, double.NegativeInfinity);
         }
 
         double mean = 0;
@@ -638,11 +638,11 @@ public sealed class ToneFeatureExtractor : IToneFeatureExtractor
             double sq = 0;
             for (var i = start; i < start + window; i++) sq += work[i] * (double)work[i];
             var rms = Math.Sqrt(sq / window);
-            if (rms > 1e-7) levels.Add(20.0 * Math.Log10(rms));
+            if (rms > 1e-7) levels.Add(DbMath.ToDb(rms, double.NegativeInfinity));
         }
 
         var at = ToneFeatureLayout.DynamicsOffset;
-        vector[at] = (float)(20.0 * Math.Log10(Math.Max(peak, 1e-9) / Math.Max(overallRms, 1e-9)) / 20.0);
+        vector[at] = (float)(DbMath.ToDb(Math.Max(peak, 1e-9) / Math.Max(overallRms, 1e-9), double.NegativeInfinity) / 20.0);
 
         if (levels.Count == 0) return;
         levels.Sort();

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!--
+        The AI tone designer's provider clients (Claude API, Claude Code and Codex
+        CLIs, OpenAI-compatible servers), the design service and the DPAPI secret
+        store, split out of DotCharter.Tone so the audio host carries no HTTP, CLI
+        process or credential code. Namespaces stay DotCharter.Tone.Ai.
+        The persisted AiProviderSettings stay in DotCharter.Tone (RigConfig owns them).
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <RootNamespace>DotCharter.Tone.Ai</RootNamespace>
+        <AssemblyName>DotCharter.Tone.Ai</AssemblyName>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\DotCharter.Core\DotCharter.Core.csproj" />
+        <ProjectReference Include="..\DotCharter.Localization\DotCharter.Localization.csproj" />
+        <ProjectReference Include="..\DotCharter.Tone\DotCharter.Tone.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <!-- The Claude provider (ClaudeToneModel). The other providers need only
+             HttpClient and a child process. -->
+        <PackageReference Include="Anthropic" />
+        <!-- DPAPI (CurrentUser) encryption of the AI provider key (DpapiAiSecretStore). -->
+        <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+    </ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="DotCharter.Services" />
+        <InternalsVisibleTo Include="DotCharter.RigLab" />
+        <InternalsVisibleTo Include="DotCharter.Tests" />
+    </ItemGroup>
+    <!-- Optional plugins (Directory.Build.props). -->
+    <ItemGroup Condition="'$(DotCharterPlugins)' != 'false'">
+        <DotCharterPluginInternalsProject Include="..\plugins\*\*.csproj;..\plugins\*\*\*.csproj" />
+        <InternalsVisibleTo Include="@(DotCharterPluginInternalsProject->'%(Filename)')" />
+    </ItemGroup>
+</Project>

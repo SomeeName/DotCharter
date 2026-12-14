@@ -108,7 +108,7 @@ public sealed class HeldNoteGripUiPerfSmokeTests
         var transport = new TransportViewModel(new FakeAudioPlaybackService(), state, new FakeConfigurationService(),
             FakeLocalization.KeysOnly());
         var editor = new ChartEditorViewModel(state, transport, chart.History, chart.Selection,
-            new TempoService(logger), new TrackContextRegistry(state, chart.Selection), FakeLocalization.KeysOnly());
+            new TempoService(logger), new TrackContextRegistry(state, chart.Selection), FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
         return new ChordTemplateEditorViewModel(editor, chart.History, new FingeringGenerationService(),
             FakeLocalization.English());
     }

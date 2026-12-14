@@ -32,7 +32,7 @@ public sealed class InspectorCaptureUiPerfSmokeTests
             var level = InspectorCaptureFixture.Seed(state);
             InspectorCaptureFixture.SeedApp(vm, state.ActiveArrangement!, level);
             vm.Issues.RefreshIssues();
-            HeadlessIssuePass.Settle(vm.Issues);
+            HeadlessIssuePass.Await(vm.Issues);
             var culture = HeadlessSessionFixture.SweptCulture;
             try
             {
@@ -51,7 +51,7 @@ public sealed class InspectorCaptureUiPerfSmokeTests
                             state.ClearStringEditMask();
                             vm.SelectedTabIndex = tab;
                             prepare(selection);
-                            InspectorCaptureFixture.Settle(window);
+                            HeadlessSettle.Settle(window);
                             Assert.True(vm.Staged.Footer.Count == 0,
                                 $"{name}: showing it staged an edit ({vm.Staged.Engine.Placement}, {vm.Staged.Engine.Bulk})");
                             InspectorCaptureFixture.Save(window, dir, name);

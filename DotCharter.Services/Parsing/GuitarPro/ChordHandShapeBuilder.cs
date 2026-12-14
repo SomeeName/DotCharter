@@ -43,11 +43,12 @@ public static class ChordHandShapeBuilder
     /// default lives on <see cref="GpImportSettings.PreserveShortRests" /> (on);
     /// this parameter defaults OFF so a direct caller keeps the historical
     /// merge.</param>
+    /// <param name="policy">The chord-naming policy a new template is named by.</param>
     /// <param name="naming">The chord naming style and the imported score key.</param>
     /// <param name="bars">The track's swing timeline: a strum's written length ends on the
     /// swung grid (<see cref="GpBarTimeline.PlacedEnd" />), so swing alone never opens a rest.
     /// Null ⇒ no swing (position plus written length).</param>
-    public static void BuildAndTrim(ChartLevel level, Arrangement arrangement,
+    public static void BuildAndTrim(IChordNamingPolicy policy, ChartLevel level, Arrangement arrangement,
         GpAuthoredFingering? authoredFingers = null,
         GpAuthoredChordNames? authoredChordNames = null,
         bool splitRunsOnRests = false, ChordNamingOptions? naming = null, GpBarTimeline? bars = null)
@@ -56,7 +57,7 @@ public static class ChordHandShapeBuilder
         // shapes" runs the same one, so the two can never drift apart. What stays
         // HERE is what only an import does: the file's own fingering and names on a
         // minted template, and the strike trim.
-        var grips = new ImportGripSource(arrangement, authoredFingers, authoredChordNames, naming ?? NewChordNames.NamingFor(arrangement));
+        var grips = new ImportGripSource(policy, arrangement, authoredFingers, authoredChordNames, naming ?? NewChordNames.NamingFor(policy, arrangement));
         var minted = new List<ChordTemplate>();
         var plan = ChordHandShapePlanner.Plan(level, grips, minted,
             new ChordHandShapePlanOptions(SplitRunsOnRests: splitRunsOnRests, EndRunsAtStaccatoStrike: true,
@@ -127,6 +128,7 @@ public static class ChordHandShapeBuilder
     ///     Otherwise mint a separate template; existing templates are never mutated.
     /// </summary>
     private sealed class ImportGripSource(
+        IChordNamingPolicy policy,
         Arrangement arrangement,
         GpAuthoredFingering? authoredFingers,
         GpAuthoredChordNames? authoredChordNames, ChordNamingOptions naming) : IHandShapeGripSource
@@ -215,7 +217,7 @@ public static class ChordHandShapeBuilder
             if (authoredChordNames != null && authoredChordNames.TryGet(chord.Position, out var authoredName))
                 template.Name = authoredName;
             else
-                template.Name = NewChordNames.For(arrangement, template.Frets, naming);
+                template.Name = NewChordNames.For(policy, arrangement, template.Frets, naming);
 
             template.Id = _nextTemplateId++;
             minted.Add(template);

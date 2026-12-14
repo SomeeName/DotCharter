@@ -20,7 +20,9 @@
          tree and is measured while paged away, so a page switch lays out nothing new. A page caption keeps
          what the rail entry said: the findings count, a dot on Project when it needs a look. -->
     <!-- The "AI proposals" block sits full width ABOVE the cards, only while a proposal waits
-         (IsVisible, so an empty block takes no space and the cards keep the whole tab). -->
+         (IsVisible, so an empty block takes no space and the cards keep the whole tab). Its height is capped at a
+         share of the tab (IssuesInspectorView.MeasureOverride): many proposals scroll inside the block and never
+         squash the cards. -->
     <DockPanel>
     <local:ChartProposalsView DockPanel.Dock="Top" x:Name="IssuesProposals" DataContext="{Binding Proposals}" />
     <ctl:ColumnFlowPanel x:Name="IssuesCards" Margin="8,6">

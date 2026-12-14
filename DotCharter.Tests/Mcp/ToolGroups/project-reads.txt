@@ -1,0 +1,10 @@
+# The "project-reads" tool group, in list order: name, read or change, chart (refused with no chart open) or any, byte budget, a minimal call.
+# Each row's budget: the most bytes that tool may take in the tool list (name, description, input schema as JSON). The group's cap is the sum. A tool that grows raises its own number only.
+get_song_metadata read chart 704 {}
+get_showlights read chart 704 {}
+get_audio_check_spots read chart 768 {"arrangement":0,"arrangementName":"Lead"}
+get_annotations read chart 576 {}
+get_bookmarks read chart 512 {}
+get_riffs read any 704 {}
+get_lyrics read chart 896 {}
+get_mixer read chart 832 {}

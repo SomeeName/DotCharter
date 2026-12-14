@@ -78,7 +78,8 @@ public sealed class CharterRscpCompanionTests : IDisposable
         var companion = new RscpChartSerializer().Load(written!);
 
         full.AudioFileName = "song.ogg";
-        Assert.Equal(Chart(full), Chart(companion));
+        // Charter has no slide-in mark: the companion holds the chart as Rocksmith plays it (#1423).
+        Assert.Equal(Chart(RocksmithSlideIns.ForRocksmith(full)), Chart(companion));
     }
 
     [Fact]

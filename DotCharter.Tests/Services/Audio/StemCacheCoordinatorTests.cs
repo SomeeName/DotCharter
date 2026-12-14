@@ -1,5 +1,6 @@
 using DotCharter.Services.Audio.StemSeparation;
 using DotCharter.Services.Audio.StemSeparation.Cache;
+using DotCharter.Tests.Services.Import.Audio;
 using DotCharter.Tone.Infrastructure.Storage;
 
 namespace DotCharter.Tests.Services.Audio;
@@ -533,5 +534,40 @@ public sealed class StemCacheCoordinatorTests : IDisposable
         }
 
         Assert.True(File.Exists(archivePath), "an unreadable-by-ACL archive must not be deleted");
+    }
+
+    // ---- #1503: stems an old archive separated from an MP3 --------------------
+
+    [Fact]
+    public async Task Stems_separated_from_an_mp3_before_the_decoder_change_come_back_with_an_offset()
+    {
+        var audio = Path.Combine(_tmp, "song.mp3");
+        File.WriteAllBytes(audio, Mp3TagFixture.LameInfoFrame(576, 960, 2000));
+        var id = StemCacheIdentity.ForLibrary("lib:MP3");
+        await SeedCacheAsync(NewStore(), id, audio);
+        var archive = NewStore().ArchivePath(StemCacheKey.Derive(id, StemAudioSignature.ComputeFile(audio)));
+
+        var fresh = await new StemCacheCoordinator(NewStore()).TryLoadCachedAsync(id, audio, Path.Combine(_tmp, "play"),
+            TestContext.Current.CancellationToken);
+        RewriteManifest(archive, json => json.Replace("\"AudioTiming\": 1", "\"AudioTiming\": 0", StringComparison.Ordinal));
+        var legacy = await new StemCacheCoordinator(NewStore()).TryLoadCachedAsync(id, audio, Path.Combine(_tmp, "play2"),
+            TestContext.Current.CancellationToken);
+
+        Assert.All(fresh!, t => Assert.Equal(0, t.OffsetMs));
+        Assert.NotNull(legacy);
+        Assert.All(legacy, t => Assert.Equal(-1729 * 1000.0 / 44100, t.OffsetMs, 9));
+    }
+
+    private static void RewriteManifest(string archive, Func<string, string> edit)
+    {
+        using var zip = System.IO.Compression.ZipFile.Open(archive, System.IO.Compression.ZipArchiveMode.Update);
+        var entry = zip.GetEntry("manifest.json")!;
+        string json;
+        using (var reader = new StreamReader(entry.Open())) json = reader.ReadToEnd();
+        var edited = edit(json);
+        Assert.NotEqual(json, edited);
+        entry.Delete();
+        using var writer = new StreamWriter(zip.CreateEntry("manifest.json").Open());
+        writer.Write(edited);
     }
 }

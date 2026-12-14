@@ -1,11 +1,12 @@
+using DotCharter.Services.Editing.ChordShapes;
 using System.Windows.Input;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DotCharter.Core.Domain.Project;
 using DotCharter.Localization;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Dialogs;
 using DotCharter.Services.Import.GuitarPro;
+using DotCharter.Services.Infrastructure.Storage;
 using DotCharter.Services.Infrastructure.Configuration;
 using DotCharter.Tone.Infrastructure.Configuration;
 using DotCharter.Tone.Infrastructure.Storage;
@@ -21,7 +22,7 @@ namespace DotCharter.Presentation.Screens.Dialogs;
 ///     UI thread; applying it touches the live project, so <see cref="GpImportApplier" />
 ///     does that on it.
 /// </summary>
-public sealed class GpImportViewModel : DialogViewModel<bool>, IGpImportScreen, IDialogSetup<GpImportRequest>,
+public sealed partial class GpImportViewModel : DialogViewModel<bool>, IGpImportScreen, IDialogSetup<GpImportRequest>,
     ICancelableDialog
 {
     private readonly GpImportApplier _applier;
@@ -31,7 +32,7 @@ public sealed class GpImportViewModel : DialogViewModel<bool>, IGpImportScreen, 
     private readonly IAppLogger _logger;
     private readonly ILocalizationService _localization;
     private readonly AsyncRelayCommand _import;
-    private readonly Func<string, List<int>, GpImportSettings, GpImportResult> _parse;
+    private readonly GpImporterFactory _importers;
     private IReadOnlyList<TrackRow> _tracks = [];
     private IReadOnlyList<Arrangement> _arrangements = [];
     private string _filePath = "";
@@ -40,14 +41,20 @@ public sealed class GpImportViewModel : DialogViewModel<bool>, IGpImportScreen, 
     private string _errorMessage = "";
     private bool _isBusy;
     private bool _replaceTempoMap = true;
+    private bool _importToneChanges = true;
+    private bool _keepTabCopy = true;
+    private string _tabCopyNote = "";
     private bool _isTempoMapLocked;
+    private double _rangeFrom = 1;
+    private double _rangeTo = 1;
+    private int _replaceNotesTarget = -1;
     private CancellationTokenSource? _cts;
 
-    /// <summary>The <c>parse</c> is replaceable so a test can hold a parse in flight or make one throw.</summary>
+    /// <summary>The <c>importers</c> factory is replaceable so a test can hold a parse in flight or make one throw.</summary>
     public GpImportViewModel(GpImportApplier applier, IFileStorageService storage, IConfigurationService config,
-        ProjectState state, IAppLogger logger, ILocalizationService localization, Func<string, List<int>, GpImportSettings, GpImportResult>? parse = null)
+        ProjectState state, IAppLogger logger, ILocalizationService localization, GpImporterFactory? importers = null)
     {
-        _parse = parse ?? new GpImporter().ImportTracksWithMetadata;
+        _importers = importers ?? new GpImporterFactory(FixedChordNamingPolicy.Default, config);
         _applier = applier;
         _storage = storage;
         _config = config;
@@ -77,6 +84,42 @@ public sealed class GpImportViewModel : DialogViewModel<bool>, IGpImportScreen, 
         set => SetMode(GpImportMode.DiffCompare, value);
     }
 
+    public bool IsReplaceMeasuresMode
+    {
+        get => _mode == GpImportMode.ReplaceMeasures;
+        set => SetMode(GpImportMode.ReplaceMeasures, value);
+    }
+
+    public bool ShowsMeasureRange => _mode == GpImportMode.ReplaceMeasures;
+
+    public bool IsReplaceNotesMode
+    {
+        get => _mode == GpImportMode.ReplaceNotes;
+        set => SetMode(GpImportMode.ReplaceNotes, value);
+    }
+
+    public bool ShowsReplaceNotesTarget => _mode == GpImportMode.ReplaceNotes;
+
+    public IReadOnlyList<string> ArrangementNames { get; private set; } = [];
+
+    public int ReplaceNotesTargetIndex
+    {
+        get => _replaceNotesTarget;
+        set => SetProperty(ref _replaceNotesTarget, value);
+    }
+
+    public double RangeFrom
+    {
+        get => _rangeFrom;
+        set => SetProperty(ref _rangeFrom, value);
+    }
+
+    public double RangeTo
+    {
+        get => _rangeTo;
+        set => SetProperty(ref _rangeTo, value);
+    }
+
     public bool RequiresOldFile => _mode == GpImportMode.DiffCompare;
 
     public string OldFilePath
@@ -87,7 +130,7 @@ public sealed class GpImportViewModel : DialogViewModel<bool>, IGpImportScreen, 
 
     public ICommand PickOldFileCommand { get; }
 
-    public bool RequiresTargetSelection => _mode != GpImportMode.AddNew;
+    public bool RequiresTargetSelection => _mode is GpImportMode.TechniqueOnly or GpImportMode.DiffCompare;
 
     public bool ShowsTempoMapChoice => _mode == GpImportMode.AddNew;
 
@@ -95,6 +138,34 @@ public sealed class GpImportViewModel : DialogViewModel<bool>, IGpImportScreen, 
     {
         get => _replaceTempoMap;
         set => SetProperty(ref _replaceTempoMap, value);
+    }
+
+    /// <summary>Add-new and replace-notes can store a copy of the file with the project.</summary>
+    public bool ShowsKeepTabCopy => _mode is GpImportMode.AddNew or GpImportMode.ReplaceNotes;
+
+    /// <summary>Store a copy of the tab with the project. On unless the file is too large to store unasked.</summary>
+    public bool KeepTabCopy
+    {
+        get => _keepTabCopy;
+        set => SetProperty(ref _keepTabCopy, value);
+    }
+
+    /// <summary>Why the copy is off, or what it leaves out; empty when there is nothing to say.</summary>
+    public string TabCopyNote
+    {
+        get => _tabCopyNote;
+        private set
+        {
+            if (SetProperty(ref _tabCopyNote, value)) OnPropertyChanged(nameof(HasTabCopyNote));
+        }
+    }
+
+    public bool HasTabCopyNote => _tabCopyNote.Length > 0;
+
+    public bool ImportToneChanges
+    {
+        get => _importToneChanges;
+        set => SetProperty(ref _importToneChanges, value);
     }
 
     public bool IsTempoMapLocked
@@ -134,7 +205,13 @@ public sealed class GpImportViewModel : DialogViewModel<bool>, IGpImportScreen, 
         _arrangements = [.. _state.ActiveProject?.Arrangements ?? []];
         ReplaceTempoMap = GpImportApplier.DefaultReplacesTempoMap(_state.ActiveProject);
         IsTempoMapLocked = _state.ActiveProject?.IsBeatMapLocked == true;
+        ImportToneChanges = _config.LoadAppConfig().GpImportToneChanges;
+        PlanTabCopy();
         var names = _arrangements.Select(a => a.Name).ToList();
+        ArrangementNames = names;
+        OnPropertyChanged(nameof(ArrangementNames));
+        var activeIndex = _state.ActiveArrangement is { } active ? _arrangements.ToList().IndexOf(active) : -1;
+        ReplaceNotesTargetIndex = activeIndex >= 0 ? activeIndex : names.Count > 0 ? 0 : -1;
         _tracks = [.. request.Tracks.Select(t => new TrackRow(t.Id, t.Name, names, OnTrackChanged))];
         OnPropertyChanged(nameof(Tracks));
         OnPropertyChanged(nameof(HasTracks));
@@ -165,9 +242,32 @@ public sealed class GpImportViewModel : DialogViewModel<bool>, IGpImportScreen, 
         OnPropertyChanged(nameof(IsAddNewMode));
         OnPropertyChanged(nameof(IsTechniqueOnlyMode));
         OnPropertyChanged(nameof(IsDiffCompareMode));
+        OnPropertyChanged(nameof(IsReplaceMeasuresMode));
+        OnPropertyChanged(nameof(ShowsMeasureRange));
+        OnPropertyChanged(nameof(IsReplaceNotesMode));
+        OnPropertyChanged(nameof(ShowsReplaceNotesTarget));
         OnPropertyChanged(nameof(RequiresOldFile));
         OnPropertyChanged(nameof(RequiresTargetSelection));
         OnPropertyChanged(nameof(ShowsTempoMapChoice));
+        OnPropertyChanged(nameof(ShowsKeepTabCopy));
+    }
+
+    /// <summary>A file over 50 MB is stored only when the box is ticked (that tick is the confirmation); a large .gp is stored without its audio.</summary>
+    private void PlanTabCopy()
+    {
+        KeepTabCopy = true;
+        TabCopyNote = "";
+        if (ProjectTabStore.TryPlan(_filePath) is not { } plan) return;
+        const double mb = 1024.0 * 1024.0;
+        if (plan.NeedsConfirm)
+        {
+            KeepTabCopy = false;
+            TabCopyNote = _localization.Format("Dialog_GpImport_KeepTabCopy_Large", Math.Round(plan.BytesToStore / mb));
+        }
+        else if (plan.StripsAudio)
+        {
+            TabCopyNote = _localization.Format("Dialog_GpImport_KeepTabCopy_Stripped", Math.Round(plan.Bytes / mb), Math.Round(plan.BytesToStore / mb));
+        }
     }
 
     private void OnTrackChanged() => _import.NotifyCanExecuteChanged();
@@ -188,15 +288,23 @@ public sealed class GpImportViewModel : DialogViewModel<bool>, IGpImportScreen, 
         var selected = _tracks.Where(t => t.IsSelected).ToList();
         var ids = selected.Select(t => t.Id).ToList();
         var (mode, filePath, oldFilePath, replaceTempoMap) = (_mode, _filePath, _oldFilePath, _replaceTempoMap);
+        var keepTabCopy = _keepTabCopy && ShowsKeepTabCopy;
+        var projectAudio = ProjectAudioLocator.TryResolve(_state.CurrentProjectPath, _state.ActiveProject?.AudioFileName);
+        var range = new GpMeasureRange((int)Math.Round(_rangeFrom), (int)Math.Round(_rangeTo));
         _logger.Info(AppLogCategory.Import,
-            $"Guitar Pro import requested. Mode={mode}, file='{filePath}', oldFile='{oldFilePath}', selectedTrackIds={string.Join(",", ids)}, replaceTempoMap={replaceTempoMap}.");
+            $"Guitar Pro import requested. Mode={mode}, file='{filePath}', oldFile='{oldFilePath}', selectedTrackIds={string.Join(",", ids)}, replaceTempoMap={replaceTempoMap}, range={range.From}-{range.To}.");
         if (mode == GpImportMode.DiffCompare && string.IsNullOrEmpty(oldFilePath))
         {
             ErrorMessage = _localization["Status_GpImport_DiffNeedsOldFile"];
             return;
         }
 
-        var settings = GpImportSettings.FromConfig(_config.LoadAppConfig());
+        var importToneChanges = _importToneChanges;
+        _config.Update(c => c.GpImportToneChanges = importToneChanges);
+        var settings = GpImportSettings.FromConfig(_config.LoadAppConfig()) with
+        {
+            ImportToneChanges = mode == GpImportMode.AddNew && importToneChanges
+        };
         using var cts = new CancellationTokenSource();
         _cts = cts;
         IsBusy = true;
@@ -204,18 +312,22 @@ public sealed class GpImportViewModel : DialogViewModel<bool>, IGpImportScreen, 
         {
             var parsed = await Task.Run(() =>
             {
-                var importer = new GpImporter();
+                var importer = _importers.Create();
                 var sourceIds = mode == GpImportMode.DiffCompare ? importer.GetAvailableTracks(filePath).Select(t => t.Id).ToList() : ids;
-                var newer = _parse(filePath, sourceIds, settings);
+                var newer = _importers.Parse(filePath, sourceIds, settings);
+                // Hashing the audio is file work, so it runs here, off the UI thread, before the import applies.
+                if (mode == GpImportMode.AddNew && replaceTempoMap)
+                    newer.Metadata.UsesTabAudio = GpTabAudio.IsProjectAudio(newer.Metadata, filePath, projectAudio);
                 var older = mode == GpImportMode.DiffCompare
-                    ? _parse(oldFilePath, importer.GetAvailableTracks(oldFilePath).Select(t => t.Id).ToList(), settings)
+                    ? _importers.Parse(oldFilePath, importer.GetAvailableTracks(oldFilePath).Select(t => t.Id).ToList(), settings)
                     : null;
                 return (Newer: newer, Older: older);
             }, cts.Token);
             cts.Token.ThrowIfCancellationRequested();
 
-            _applier.Apply(mode, filePath, [.. selected.Select(t => new GpTrackTarget(t.Id, t.Name, TargetOf(t)))],
-                parsed.Newer, parsed.Older, replaceTempoMap);
+            _applier.Apply(mode, filePath, [.. selected.Select(t => new GpTrackTarget(t.Id, t.Name, TargetOf(t, mode)))],
+                parsed.Newer, parsed.Older, replaceTempoMap, mode == GpImportMode.ReplaceMeasures ? range : null,
+                keepTabCopy: keepTabCopy, allowLargeTabCopy: true);
         }
         catch (OperationCanceledException)
         {
@@ -240,45 +352,9 @@ public sealed class GpImportViewModel : DialogViewModel<bool>, IGpImportScreen, 
         Close(true);
     }
 
-    private Arrangement? TargetOf(TrackRow track) =>
-        track.TargetIndex >= 0 && track.TargetIndex < _arrangements.Count ? _arrangements[track.TargetIndex] : null;
-
-    /// <summary>One track of the score; chosen by default, merging into its same-named arrangement when there is one.</summary>
-    internal sealed class TrackRow : ObservableObject, IGpTrackRow
+    private Arrangement? TargetOf(TrackRow track, GpImportMode mode)
     {
-        private readonly Action _changed;
-        private bool _isSelected = true;
-        private int _targetIndex;
-
-        public TrackRow(int id, string name, IReadOnlyList<string> targets, Action changed)
-        {
-            Id = id;
-            Name = name;
-            Targets = targets;
-            _changed = changed;
-            var sameName = targets.ToList().FindIndex(t => string.Equals(t, name, StringComparison.OrdinalIgnoreCase));
-            _targetIndex = sameName >= 0 ? sameName : targets.Count > 0 ? 0 : -1;
-        }
-
-        public int Id { get; }
-
-        public string Name { get; }
-
-        public bool IsSelected
-        {
-            get => _isSelected;
-            set
-            {
-                if (SetProperty(ref _isSelected, value)) _changed();
-            }
-        }
-
-        public IReadOnlyList<string> Targets { get; }
-
-        public int TargetIndex
-        {
-            get => _targetIndex;
-            set => SetProperty(ref _targetIndex, value);
-        }
+        var index = mode == GpImportMode.ReplaceNotes ? _replaceNotesTarget : track.TargetIndex;
+        return index >= 0 && index < _arrangements.Count ? _arrangements[index] : null;
     }
 }

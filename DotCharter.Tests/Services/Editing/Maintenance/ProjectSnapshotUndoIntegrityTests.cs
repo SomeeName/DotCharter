@@ -9,6 +9,7 @@ using DotCharter.UI.ViewModels.Editor;
 using DotCharter.Services.Editing.Tracks;
 using DotCharter.Services.Editing.Maintenance;
 using DotCharter.Services.Session;
+using DotCharter.Services.Editing.ChordShapes;
 
 namespace DotCharter.Tests.Services.Editing.Maintenance;
 
@@ -217,13 +218,13 @@ public sealed class ProjectSnapshotUndoIntegrityTests
             var selection = new SelectionService();
             var transport = new TransportViewModel(new FakeAudioPlaybackService(), State, config, FakeLocalization.KeysOnly());
             var trackContexts = new TrackContextRegistry(State, selection);
-            var editor = new ChartEditorViewModel(State, transport, History, selection, tempo, trackContexts, FakeLocalization.KeysOnly());
+            var editor = new ChartEditorViewModel(State, transport, History, selection, tempo, trackContexts, FakeLocalization.KeysOnly(), FixedChordNamingPolicy.Default);
 
-            Maintenance = new ChartMaintenanceService(
+            Maintenance = TestMaintenance.Create(
                 config,
                 new NoOpImprovementService(),
                 new NoOpSquashService(),
-                new LevelGenerationService(),
+                new LevelGenerationService(FixedChordNamingPolicy.Default),
                 new PhraseIterationPropagationService(History, new EditingScope(State), logger),
                 new NoOpAnchorGenerationService(),
                 new NoOpProjectSessionService(),
@@ -233,12 +234,12 @@ public sealed class ProjectSnapshotUndoIntegrityTests
                 editor,
                 new NoOpAutoFixService(),
                 new RefretService(new FretAnchorGenerationService(), new FingeringGenerationService()),
-                FakeLocalization.English());
+                FakeLocalization.English(), TestChordNaming.Policy);
         }
 
         public ProjectState State { get; } = new();
         public HistoryService History { get; }
-        public ChartMaintenanceService Maintenance { get; }
+        public TestMaintenance Maintenance { get; }
     }
 
     private sealed class NoOpImprovementService : IChartImprovementService

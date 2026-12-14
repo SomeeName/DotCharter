@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DotCharter.Presentation.Contracts.Dialogs;
 using DotCharter.Presentation.Dialogs;
@@ -43,7 +42,7 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
         {
             var slot = vm.Editor.GearSlots.First(s => !s.HasGear);
             vm.Editor.SelectedGearSlot = slot;
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var picker = OpenPicker(view);
             Click(window, picker);
 
@@ -53,7 +52,7 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
 
             var target = slot.Options.First(o => o.Gear is not null);
             window.KeyTextInput(target.DisplayName);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Contains(target, Shown(picker));
             Assert.DoesNotContain(Shown(picker), o => o.Gear is null);
         });
@@ -65,7 +64,7 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
         {
             var slot = vm.Editor.GearSlots.First(s => !s.HasGear);
             vm.Editor.SelectedGearSlot = slot;
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var picker = OpenPicker(view);
             var gear = slot.Options.Where(o => o.Gear is not null).Take(2).ToList();
             foreach (var choice in new[] { gear[0], gear[1], slot.Options.Single(o => o.Gear is null), gear[0] })
@@ -80,7 +79,7 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
                 Click(window, picker);
                 AssertOpenAndEmpty(window, picker, slot);
                 window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-                Settle(window);
+                HeadlessSettle.Settle(window);
                 Assert.False(picker.IsOpen, "Escape left the list open");
                 Assert.Same(choice, slot.SelectedOption);
             }
@@ -122,28 +121,28 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
             var picker = OpenPicker(view);
             Assert.True(picker.Focus(NavigationMethod.Tab), "the closed picker is no tab stop");
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             AssertOpenAndEmpty(window, picker, slot);
             var start = picker.List!.SelectedIndex;
             window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(start + 1, picker.List.SelectedIndex);
             var target = ((ChoiceRow)picker.List.SelectedItem!).Choice;
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Same(target, slot.SelectedOption);
             Assert.True(picker.IsFocused, "the focus did not come back to the field");
 
             // Typing on the closed field starts the search with that letter.
             var other = slot.Options.First(o => o.Gear is not null && !ReferenceEquals(o, target));
             window.KeyTextInput(other.DisplayName[..1]);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(other.DisplayName[..1], picker.SearchBox!.Text);
             window.KeyTextInput(other.DisplayName[1..]);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(other.DisplayName, picker.SearchBox.Text);
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Contains(other.DisplayName, slot.SelectedOption.DisplayName, StringComparison.OrdinalIgnoreCase);
         });
 
@@ -159,7 +158,7 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
             var away = new Point(window.Bounds.Width - 2, window.Bounds.Height - 2);
             window.MouseDown(away, MouseButton.Left);
             window.MouseUp(away, MouseButton.Left);
-            Settle(window);
+            HeadlessSettle.Settle(window);
 
             Assert.False(picker.IsOpen, "a click elsewhere left the list open");
             Assert.Same(before, slot.SelectedOption);
@@ -181,7 +180,7 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
             var mark = Assert.Single(card.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>(), e => e.Name == "CurrentMark" && e.IsVisible);
             Assert.Equal(PickedSlot(vm).SelectedOption.DisplayName, mark.GetVisualParent()!.GetVisualChildren().OfType<TextBlock>().Single().Text);
             picker.List!.ScrollIntoView(0);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Contains(card.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "GroupHeading" && t.Bounds.Width > 1);
         });
 
@@ -205,7 +204,7 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
             var empty = DotCharter.Localization.LocalizationService.Instance["GearPicker_NoMatch"];
             Assert.Contains(card.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == empty && t.Bounds.Width > 1);
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Same(before, slot.SelectedOption);
         });
 
@@ -232,14 +231,14 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
         {
             var slot = vm.Editor.GearSlots.First(s => s.Options.Any(o => o.GroupName.Length > 0) && s.SlotIndex > 0);
             vm.Editor.SelectedGearSlot = slot;
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var picker = OpenPicker(view);
             Click(window, picker);
             var row = picker.List!.ItemsSource!.OfType<ChoiceRow>().First(r => r.Heading is not null);
             picker.List.SelectedItem = row;
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var item = Row(picker, (ToneGearOption)row.Choice);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, "tone-picker");
             Assert.True(item.IsSelected);
             var heading = item.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "GroupHeading");
@@ -263,12 +262,12 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
             vm.Editor.VolumeDb -= 3;
             vm.EndEditGesture(true);
             vm.Editor.SelectedGearSlot = vm.Editor.GearSlots[onTheReloadedRow ? 0 : 3];
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var picker = OpenPicker(view);
             Click(window, picker);
             Assert.True(picker.IsOpen);
             vm.UndoCommand.Execute(null);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.False(picker.IsOpen, "the undo left the gear list open");
         });
 
@@ -280,7 +279,7 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
             var picker = OpenPicker(view);
             Click(window, picker);
             vm.Editor.SelectedGearSlot = vm.Editor.GearSlots[3];
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.False(picker.IsOpen, "the list outlived its row");
         });
 
@@ -295,18 +294,18 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
             var picker = OpenPicker(view);
             Click(window, picker);
             window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(volume, vm.Editor.VolumeDb);
             Type(window, picker, "ch");
             window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.NotEqual("ch", picker.SearchBox!.Text);
             Assert.Equal(volume, vm.Editor.VolumeDb);
             Assert.True(picker.IsOpen);
 
             window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.NotEqual(volume, vm.Editor.VolumeDb);
         });
 
@@ -316,13 +315,13 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
         await InDesigner((view, window, vm) =>
         {
             vm.Editor.SelectedGearSlot = vm.Editor.GearSlots[6];
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var picker = OpenPicker(view);
             var behind = picker.GetVisualAncestors().OfType<ScrollViewer>().ToList();
             var gearList = view.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "GearSlotList");
             var page = behind.First(gearList.IsVisualAncestorOf);
             page.Offset = new Vector(0, (page.Extent.Height - page.Viewport.Height) / 2);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.True(page.Offset.Y > 20, $"the gear list is not scrolled ({page.Offset.Y:0}), so nothing is tested");
             var before = behind.Select(s => s.Offset).ToList();
             Click(window, picker);
@@ -338,13 +337,13 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
             Assert.Equal(0, Notch(search, -1));
             Assert.Equal(0, Notch(search, 1));
             own.Offset = new Vector(0, own.Extent.Height);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(0, Notch(list, -1), 0.5);
             own.Offset = default;
-            Settle(window);
+            HeadlessSettle.Settle(window);
             Assert.Equal(0, Notch(list, 1));
             list.ScrollIntoView(list.ItemsSource!.OfType<ChoiceRow>().First(r => r.Heading is not null));
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var heading = list.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "GroupHeading" && t.Bounds.Width > 1);
             Notch(heading, 1, heading.FindAncestorOfType<ListBoxItem>());
             Type(window, picker, "zzqqxx");
@@ -382,7 +381,7 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
             var names = vm.Editor.DescriptorOptions.Skip(1).Select(d => d.DisplayName).Append(none).ToList();
             vm.Editor.Descriptor1 = vm.Editor.Descriptor2 = vm.Editor.Descriptor3 = vm.Editor.DescriptorOptions.Single(d => d.DisplayName == "Special Effect");
             localization.SetConfiguredCulture(culture);
-            Settle(window);
+            HeadlessSettle.Settle(window);
             NarrowWidthLayout.Capture(window, $"tone-descriptors-{culture}");
             foreach (var box in boxes)
             {
@@ -426,7 +425,7 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
         window.MouseMove(point);
         window.MouseDown(point, MouseButton.Left);
         window.MouseUp(point, MouseButton.Left);
-        Settle(window);
+        HeadlessSettle.Settle(window);
     }
 
     /// <summary>Replaces what the search box holds with <paramref name="text" />, the way a user does: select all, type.</summary>
@@ -434,7 +433,7 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
     {
         picker.SearchBox!.SelectAll();
         window.KeyTextInput(text);
-        Settle(window);
+        HeadlessSettle.Settle(window);
     }
 
     private static List<ToneGearOption> Shown(DeferredChoiceBox picker) =>
@@ -461,18 +460,11 @@ public sealed class ToneDesignerGearSearchUiPerfSmokeTests
         SurfaceShowRewarmUiPerfSmokeTests.WithDialogHost(provider, (host, window) =>
         {
             _ = host.ShowAsync<IToneDesignerScreen, bool>();
-            Settle(window);
+            HeadlessSettle.Settle(window);
             var view = host.OpenViews[^1];
             act(view, window, Assert.IsType<ToneDesignerViewModel>(view.DataContext));
             host.CloseTop();
-            Settle(window);
+            HeadlessSettle.Settle(window);
         });
-    }
-
-    private static void Settle(Window window)
-    {
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
-        Dispatcher.UIThread.RunJobs();
     }
 }

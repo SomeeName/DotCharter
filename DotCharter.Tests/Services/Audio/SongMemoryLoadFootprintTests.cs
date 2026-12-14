@@ -23,7 +23,7 @@ public sealed class SongMemoryLoadFootprintTests
     [Fact]
     public void LoadAudioFromMemoryAsync_HandsTheCallersBytesToTheEngine_WithoutAManagedCopy()
     {
-        var (file, body) = MethodBody("public Task LoadAudioFromMemoryAsync(");
+        var (file, body) = MethodBody("public Task LoadFromMemoryAsync(");
 
         Assert.Contains("OpenMemory(", body);
         foreach (var shape in CopyShapes)
@@ -37,9 +37,7 @@ public sealed class SongMemoryLoadFootprintTests
 
     private static (string File, string Body) MethodBody(string signature)
     {
-        var file = Directory
-            .EnumerateFiles(Path.Combine(TestPaths.RepoRoot(), "DotCharter.Tone", "Audio"),
-                "JuceAudioPlaybackService*.cs")
+        var file = PlaybackServiceSourceFiles.All()
             .FirstOrDefault(f => File.ReadAllText(f).Contains(signature, StringComparison.Ordinal));
 
         Assert.False(file is null,

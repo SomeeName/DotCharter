@@ -190,18 +190,19 @@ threads and 12 GB in 621 s**, with a worst drain of 27.6 s at drain #599. It
 was killed there, and left alone it runs on to 24–26 GB and never finishes.
 Fixed, all 991 cases ran in 584 s with ~30 threads and a 8.75 GB peak, and the
 worst drain at #599 was 6.0 s. `HeadlessSessionFixture.Dispatch` now ends with
-`DrainAppBackgroundWork(); ReleaseIsolatedApp();`. That closes every tracked
+`SettleBackgroundChecks(); DrainAppBackgroundWork(); ReleaseIsolatedApp();` (the first waits for
+every shown shell's inspector issue pass and project check to land, #1785). The release closes every tracked
 open window (a `MainWindow` through `MainWindow.ReleaseForIsolatedTeardown`,
-because its `Close()` reaches `App.TerminateNow`), calls
+because its `Close()` reaches `AppShutdown.TerminateNow`), calls
 `App.ReleaseForIsolatedTeardown` (it undoes `_processWideUnhooks` newest first,
 disposes the container and drops the static UI events' subscribers), and stops
 every timer left in `Dispatcher._timers`. Pinned in the DEFAULT gate by
 `UI/IsolatedAppTeardownTests`: five boot+release lifetimes must free their
 logger and restore `Console.Out`, App*.cs must record an unhook for every
 process-wide hook, and the fixture must release after every `Dispatch` overload.
-**A new process-wide hook in `App.OnFrameworkInitializationCompleted`
-(a static event, an `AppDomain` event, a console writer) needs its
-`_processWideUnhooks.Add(…)`, or the leak comes back one app per dispatch.**
+**A new process-wide hook in the startup (`AppStartupSequence` in `AppStartupSequence.cs` or a
+collaborator it hands the list to; a static event, an `AppDomain` event, a console writer) needs its
+`processWideUnhooks.Add(…)` / `unhooks.Add(…)`, or the leak comes back one app per dispatch.**
 The thread count is the cheap tell: watch it, not the drain log.
 
 **…and a released app can still be pinned from OUTSIDE it (found 2026-10-04).**
@@ -302,7 +303,7 @@ green alone. The cause was two harmless-looking things in sequence:
 `EscapeKeyRoutingUiPerfSmokeTests` (like `TitleBarDrag…`, `UiPerfSmokeTests`
 and every other class that builds a `MainWindow`) left its window shown for
 the rest of the process — a test cannot `Close()` one, that reaches
-`App.TerminateNow` (since 2026-10-04 the fixture closes it at the end of the
+`AppShutdown.TerminateNow` (since 2026-10-04 the fixture closes it at the end of the
 dispatch, see above) — and the window stayed subscribed to the STATIC
 `UiScaleController.ScaleChanged`. `InterfaceScaleUiPerfSmokeTests.Dispose` then
 reset the scale from a bare `Dispose`, i.e. with no application alive. The
@@ -541,3 +542,18 @@ for real-shell integration tests needing an injected backend, such as a fixture-
 recycle archive. The next default dispatch resets the callback. Do not change the
 production recycle guard or rely on the machine's bin settings to make a positive
 UI deletion test pass.
+
+## Retained heap per class (#1697)
+
+`Invoke-Gate.ps1 -Headless` (so every merge train that runs the headless lane) points each
+testhost at its own `memlog*.tsv` through `DOTCHARTER_HEADLESS_MEMLOG`. `HeadlessMemoryProbe`
+appends the managed heap after a full GC for every released app, measured when the NEXT dispatch
+starts (inside the release Avalonia's last-app statics still reach the app, which made every
+editor-shell class look like it kept 340-600 MB, #1721). The gate summary lists the top 10 classes
+by growth over the class before them (`Get-HeadlessMemoryGrowth` / `Format-HeadlessMemoryReport`
+in `tools/ci/HeadlessShards.psm1`). A class above `-MemoryGrowthThresholdMB` (default 50) is
+marked `OVER THRESHOLD` and fails the headless lane; `Perf/EditorShellReleaseUiPerfSmokeTests`
+pins the measurement point. A background check still running at the end of a case used to keep
+the whole released app alive into that reading (about 250 MB, only on slow runs); the dispatch now
+waits for the inspector's checks to land (#1785, `Perf/InspectorCheckReleaseUiPerfSmokeTests`). To probe a few classes by hand, set the variable yourself and use `-FilterClass`
+without `-Headless` (`-Headless` ignores the filter).
